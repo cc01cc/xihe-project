@@ -423,7 +423,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 "method", "tools/call",
                 "id", 21,
                 "params", Map.of("name", ACQUIRE_TOOL, "arguments", arguments)));
-        return restTemplate.postForEntity(
+        return restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
     }
 

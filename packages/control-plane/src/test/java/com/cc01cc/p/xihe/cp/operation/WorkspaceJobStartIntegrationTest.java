@@ -112,7 +112,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "ws-job-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "WsJobTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -193,7 +193,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> postStart(String idempotencyKey, Map<String, Object> body) {
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs",
                 HttpMethod.POST, new HttpEntity<>(body, headers(idempotencyKey)), Map.class);
     }
@@ -495,7 +495,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         when(runtimeJobClient.cancelJob(workspaceId, "job-session-1"))
                 .thenReturn(new RuntimeJobClient.JobCancelResult(true, true, "cancelled"));
 
-        restTemplate.exchange(baseUrl + "/api/v1/sessions/" + sessionId, HttpMethod.DELETE,
+        restClient.exchange(baseUrl + "/api/v1/sessions/" + sessionId, HttpMethod.DELETE,
                 new HttpEntity<>(headers(null)), Void.class);
 
         verify(runtimeJobClient).cancelJob(workspaceId, "job-session-1");

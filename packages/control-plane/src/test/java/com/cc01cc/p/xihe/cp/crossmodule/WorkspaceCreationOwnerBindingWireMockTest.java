@@ -51,7 +51,7 @@ class WorkspaceCreationOwnerBindingWireMockTest extends AbstractWireMockPgTest {
     void workspaceCreationViaApiBindsTheCreatorAsOwner() {
         // register → token + user id
         String email = "seam-creator-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<Map> registration = restTemplate.postForEntity(
+        ResponseEntity<Map> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Seam Creator"),
                 Map.class);
@@ -81,7 +81,7 @@ class WorkspaceCreationOwnerBindingWireMockTest extends AbstractWireMockPgTest {
             throw new IllegalStateException("cannot create the fixture host directory", cause);
         }
 
-        ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
+        ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 new HttpEntity<>(Map.of(
                         "name", "seam-created-" + UUID.randomUUID(),
                         "storageMode", "direct_attach",
@@ -100,7 +100,7 @@ class WorkspaceCreationOwnerBindingWireMockTest extends AbstractWireMockPgTest {
         assertEquals(List.of("WS_OWNER"), roles,
                 "the creator holds exactly one workspace-tier binding");
 
-        ResponseEntity<String> members = restTemplate.exchange(
+        ResponseEntity<String> members = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/members"), HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
         assertEquals(HttpStatus.OK, members.getStatusCode(), members.getBody());

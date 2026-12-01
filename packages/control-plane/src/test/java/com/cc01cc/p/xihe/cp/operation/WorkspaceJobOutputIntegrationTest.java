@@ -78,7 +78,7 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "job-out-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "JobOutputTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -128,7 +128,7 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> getOutput(UUID jobId, String token, String query) {
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs/" + jobId + "/output" + query,
                 HttpMethod.GET, new HttpEntity<>(authHeaders(token)), Map.class);
     }
@@ -224,9 +224,9 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
 
         // 无关用户：404（不泄露存在性）
         String otherEmail = "job-out-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(otherEmail, TestDataFactory.PASSWORD, "Other"), AuthResponse.class);
-        String otherToken = restTemplate.postForEntity(baseUrl + "/api/v1/auth/login",
+        String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", TestDataFactory.PASSWORD), Map.class)
                 .getBody().get("accessToken").toString();
         ResponseEntity<Map> foreign = getOutput(domainJobId, otherToken, "");
@@ -245,7 +245,7 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
         when(runtimeJobClient.jobOutput(eq(workspaceId), eq(jobId), anyString(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobOutputResult(false, true, null));
 
-        // 测试基础 restTemplate 把 5xx 视为异常（生产行为一致）
+        // 测试基础 restClient 把 5xx 视为异常（生产行为一致）
         try {
             getOutput(domainJobId, authToken, "");
             fail("502 must be raised for an unreachable Runtime");

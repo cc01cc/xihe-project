@@ -82,7 +82,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         String email = "attach-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "AttachInt"), AuthResponse.class);
         String baseToken = reg.getBody().getAccessToken();
 
@@ -137,7 +137,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, request, Map.class);
 
@@ -153,7 +153,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> file = (Map<String, Object>) success.get(0);
         String fileId = (String) file.get("id");
 
-        ResponseEntity<byte[]> fileResponse = restTemplate.exchange(
+        ResponseEntity<byte[]> fileResponse = restClient.exchange(
                 baseUrl + "/api/v1/files/" + fileId,
                 HttpMethod.GET, new HttpEntity<>(authHeaders()), byte[].class);
         assertEquals(HttpStatus.OK, fileResponse.getStatusCode());
@@ -173,7 +173,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, request, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
@@ -211,7 +211,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, request, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);

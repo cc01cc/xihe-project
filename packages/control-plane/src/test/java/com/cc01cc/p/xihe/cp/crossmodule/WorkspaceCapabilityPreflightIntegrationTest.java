@@ -66,7 +66,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
                                 + "\"executionMode\":\"windows-mxc\",\"available\":true}")));
 
         String token = registerAndLogin();
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/capabilities/preflight"),
                 entityWithAuth(Map.of("hostPath", "C:/work/repo", "executionMode", "windows-mxc"), token),
                 Map.class);
@@ -96,7 +96,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
                                 + "\"reason\":\"MXC_EXECUTABLE_MISSING\"}")));
 
         String token = registerAndLogin();
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/capabilities/preflight"),
                 entityWithAuth(Map.of(
                         "storageMode", "direct_attach",
@@ -120,7 +120,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
 
         String token = registerAndLogin();
         try {
-            restTemplate.postForEntity(
+            restClient.postForEntity(
                     url("/api/v1/workspaces/capabilities/preflight"),
                     entityWithAuth(Map.of("hostPath", "C:/work/repo", "executionMode", "windows-host"), token),
                     Map.class);
@@ -140,7 +140,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
 
         String token = registerAndLogin();
         try {
-            restTemplate.postForEntity(
+            restClient.postForEntity(
                     url("/api/v1/workspaces/capabilities/preflight"),
                     entityWithAuth(Map.of("hostPath", "C:/work/repo", "executionMode", "windows-host"), token),
                     Map.class);
@@ -155,7 +155,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
     void preflightRejectsIncompatibleStorageAndExecutionModes() {
         String token = registerAndLogin();
 
-        ResponseEntity<Map> managedImport = restTemplate.postForEntity(
+        ResponseEntity<Map> managedImport = restClient.postForEntity(
                 url("/api/v1/workspaces/capabilities/preflight"),
                 entityWithAuth(Map.of(
                         "storageMode", "managed_import",
@@ -165,7 +165,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
         assertNotNull(managedImport.getBody());
         assertEquals("INVALID_STORAGE_MODE", managedImport.getBody().get("code"));
 
-        ResponseEntity<Map> docker = restTemplate.postForEntity(
+        ResponseEntity<Map> docker = restClient.postForEntity(
                 url("/api/v1/workspaces/capabilities/preflight"),
                 entityWithAuth(Map.of(
                         "storageMode", "direct_attach",
@@ -176,7 +176,7 @@ class WorkspaceCapabilityPreflightIntegrationTest extends AbstractWireMockTest {
         assertNotNull(docker.getBody());
         assertEquals("INVALID_EXECUTION_MODE", docker.getBody().get("code"));
 
-        ResponseEntity<Map> missingPath = restTemplate.postForEntity(
+        ResponseEntity<Map> missingPath = restClient.postForEntity(
                 url("/api/v1/workspaces/capabilities/preflight"),
                 entityWithAuth(Map.of("executionMode", "windows-host"), token),
                 Map.class);

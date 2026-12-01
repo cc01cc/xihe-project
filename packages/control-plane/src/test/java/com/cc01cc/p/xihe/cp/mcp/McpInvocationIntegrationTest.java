@@ -582,7 +582,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Authorization", "Bearer " + SERVICE_TOKEN);
         HttpEntity<String> request = new HttpEntity<>("{\"confirmed\":true}", headers);
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/mcp/invocations/" + invocationId + "/late-termination"),
                 HttpMethod.POST, request, String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
@@ -597,7 +597,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         assertTrue(history.stream().anyMatch(h -> "attempt.unknown".equals(h.getEventType())));
 
         // Replay must stay idempotent for status and never rewrite the settled invocation.
-        ResponseEntity<String> replay = restTemplate.exchange(
+        ResponseEntity<String> replay = restClient.exchange(
                 url("/internal/v1/mcp/invocations/" + invocationId + "/late-termination"),
                 HttpMethod.POST, request, String.class);
         assertEquals(HttpStatus.OK, replay.getStatusCode());
@@ -605,7 +605,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
                 .orElseThrow().getStatus());
 
         // An unknown invocation id is a 404 in the contract vocabulary.
-        ResponseEntity<String> missing = restTemplate.exchange(
+        ResponseEntity<String> missing = restClient.exchange(
                 url("/internal/v1/mcp/invocations/" + UUID.randomUUID() + "/late-termination"),
                 HttpMethod.POST, request, String.class);
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());

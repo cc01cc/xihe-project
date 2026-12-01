@@ -56,7 +56,7 @@ class JobStateServiceIntegrationTest extends AbstractReusableIntegrationTest {
     void setUp() {
         String email = "job-state-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "JobStateTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();

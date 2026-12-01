@@ -72,7 +72,7 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
     @BeforeEach
     void createFixture() {
         String email = "range-http-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "RangeHttp"),
                 AuthResponse.class);
@@ -254,7 +254,7 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
         });
         HttpHeaders headers = authHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + sessionId + "/attachments"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
         assertNotNull(response.getBody());
@@ -269,7 +269,7 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
         if (range != null) {
             headers.set(HttpHeaders.RANGE, range);
         }
-        return restTemplate.exchange(
+        return restClient.exchange(
                 url("/api/v1/files/" + fileId), HttpMethod.GET,
                 new HttpEntity<>(headers), byte[].class);
     }

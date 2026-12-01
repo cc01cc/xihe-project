@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -195,7 +196,7 @@ class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTe
         return parse(response.getBody()).path("result").asText();
     }
 
-    /** RestTemplate's default HttpURLConnection cannot send PATCH; the JDK client can. */
+    /** TestRestClient's default HttpURLConnection cannot send PATCH; the JDK client can. */
     private JdkResponse patch(String path, Map<String, Object> body) {
         try {
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
@@ -267,7 +268,7 @@ class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTe
 
     private UUID registerUserViaHttp(String prefix) {
         String email = "instance-mcp-" + prefix + "-" + UUID.randomUUID() + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Instance MCP API"),
                 AuthResponse.class);
@@ -285,7 +286,7 @@ class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTe
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
-        return restTemplate.exchange(baseUrl + path, method, entity, String.class);
+        return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
 
     private JsonNode parse(String json) {

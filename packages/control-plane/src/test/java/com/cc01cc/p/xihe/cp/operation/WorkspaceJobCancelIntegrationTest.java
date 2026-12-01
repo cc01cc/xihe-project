@@ -90,7 +90,7 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
     void setUp() {
         String email = "job-cancel-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "JobCancelTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -142,7 +142,7 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> postCancel(UUID jobId, String token) {
-        return restTemplate.postForEntity(
+        return restClient.postForEntity(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs/" + jobId + "/cancel",
                 new HttpEntity<>(authHeaders(token)), Map.class);
     }
@@ -268,9 +268,9 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
 
         // 无关用户：404（不泄露存在性），不写审计
         String otherEmail = "job-cancel-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(otherEmail, TestDataFactory.PASSWORD, "Other"), AuthResponse.class);
-        String otherToken = restTemplate.postForEntity(baseUrl + "/api/v1/auth/login",
+        String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", TestDataFactory.PASSWORD), Map.class)
                 .getBody().get("accessToken").toString();
         ResponseEntity<Map> foreign = postCancel(domainJobId, otherToken);
@@ -289,7 +289,7 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
     @Test
     void workspaceMemberCanCancelJob() {
         String email = "job-cancel-member-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        AuthResponse registered = restTemplate.postForEntity(
+        AuthResponse registered = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "Member"),
                 AuthResponse.class).getBody();
@@ -309,7 +309,7 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void rejectsNonUuidJobId() {
-        ResponseEntity<Map> bad = restTemplate.postForEntity(
+        ResponseEntity<Map> bad = restClient.postForEntity(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs/not-a-uuid/cancel",
                 new HttpEntity<>(authHeaders(authToken)), Map.class);
         assertEquals(HttpStatus.BAD_REQUEST, bad.getStatusCode());

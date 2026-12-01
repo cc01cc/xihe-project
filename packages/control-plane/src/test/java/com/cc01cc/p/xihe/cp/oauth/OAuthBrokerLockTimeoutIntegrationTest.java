@@ -100,7 +100,7 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         String email = "oauth-broker-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registration = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "OAuth Broker PG Test"),
                 AuthResponse.class);
@@ -197,7 +197,7 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         try (LockHolder ignored = holdLock()) {
             long start = System.nanoTime();
             HttpServerErrorException error = assertThrows(HttpServerErrorException.class, () ->
-                    restTemplate.exchange(baseUrl + "/internal/v1/oauth/token", HttpMethod.POST,
+                    restClient.exchange(baseUrl + "/internal/v1/oauth/token", HttpMethod.POST,
                             new HttpEntity<>(body, headers), Map.class));
             long elapsedMs = (System.nanoTime() - start) / 1_000_000;
             assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
@@ -207,7 +207,7 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
             assertTrue(elapsedMs < 5_000, "wait must be bounded (elapsed=" + elapsedMs + "ms)");
         }
 
-        ResponseEntity<Map> ok = restTemplate.exchange(baseUrl + "/internal/v1/oauth/token", HttpMethod.POST,
+        ResponseEntity<Map> ok = restClient.exchange(baseUrl + "/internal/v1/oauth/token", HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode(), "retry after lock release must succeed");
         assertEquals(1, provider.refreshRequests.get());

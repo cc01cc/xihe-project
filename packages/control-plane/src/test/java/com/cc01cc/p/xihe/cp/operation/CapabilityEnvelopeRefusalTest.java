@@ -171,7 +171,7 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
 
     private void registerFixture() {
         String email = "cap-envelope-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "CapEnvelopeTest"),
                 AuthResponse.class);
@@ -196,7 +196,7 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
         headers.setBearerAuth(bearerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("Idempotency-Key", idempotencyKey);
-        return restTemplate.exchange(
+        return restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs",
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }

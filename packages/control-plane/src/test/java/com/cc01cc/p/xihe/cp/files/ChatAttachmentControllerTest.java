@@ -18,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -85,8 +85,8 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
     @BeforeEach
     void setUp() {
         this.baseUrl = "http://localhost:" + serverPort;
-        this.restTemplate = new RestTemplate();
-        restTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+        this.restClient = new TestRestClient();
+        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws IOException {
                 HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
@@ -95,7 +95,7 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         });
 
         String email = "attach-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> reg = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "AttachCtrl"), AuthResponse.class);
         reg.getBody().getAccessToken();
 
@@ -142,7 +142,7 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, request, Map.class);
 
@@ -201,7 +201,7 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> request = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, request, Map.class);
 
@@ -228,13 +228,13 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> uploadRequest = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, uploadRequest, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
         String fileId = (String) file.get("id");
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + fileId,
                 HttpMethod.GET, new HttpEntity<>(authHeaders()), Map.class);
 
@@ -257,13 +257,13 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
         Map<String, Object> uploaded = (Map<String, Object>)
                 ((List<?>) uploadResponse.getBody().get("success")).get(0);
 
-        ResponseEntity<byte[]> response = restTemplate.exchange(
+        ResponseEntity<byte[]> response = restClient.exchange(
                 baseUrl + uploaded.get("url"), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), byte[].class);
 
@@ -286,14 +286,14 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         HttpEntity<MultiValueMap<String, Object>> uploadRequest = new HttpEntity<>(body, headers);
 
-        ResponseEntity<Map> uploadResponse = restTemplate.exchange(
+        ResponseEntity<Map> uploadResponse = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 HttpMethod.POST, uploadRequest, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
         String fileId = (String) file.get("id");
         assertTrue(fileRepository.findById(UUID.fromString(fileId)).isPresent());
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + fileId,
                 HttpMethod.DELETE, new HttpEntity<>(authHeaders()), Map.class);
 
@@ -312,13 +312,13 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         fileRepository.save(owned);
 
         String otherEmail = "attach-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        restTemplate.postForEntity(baseUrl + "/api/v1/auth/register",
+        restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(otherEmail, TestDataFactory.PASSWORD, "Other"), AuthResponse.class);
         User other = userRepository.findByEmail(otherEmail).orElseThrow();
         workspaceFixture.bindWorkspaceRole(workspaceId, other.getId().toString(), WorkspaceRole.MEMBER);
         String otherToken = jwtTokenProvider.createAccessToken(other.getId().toString(), otherEmail, "USER", workspaceId, 0);
 
-        ResponseEntity<Map> response = restTemplate.exchange(
+        ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + owned.getId().toString(),
                 HttpMethod.GET, new HttpEntity<>(authHeaders(otherToken)), Map.class);
 
@@ -327,7 +327,7 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
     @Test
     void uploadAttachments_withoutAuth_returns401() {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
                 new LinkedMultiValueMap<>(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());

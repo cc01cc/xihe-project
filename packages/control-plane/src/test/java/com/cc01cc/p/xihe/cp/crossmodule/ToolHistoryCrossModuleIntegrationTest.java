@@ -65,7 +65,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
 
     @BeforeEach
     void setUpContext() {
-        // 父类 AbstractWireMockTest 的 @BeforeEach 已负责 restTemplate/wireMock。
+        // 父类 AbstractWireMockTest 的 @BeforeEach 已负责 restClient/wireMock。
         token = registerAndLogin();
         userId = jwtTokenProvider.getUserIdFromToken(token);
         Workspace ws = workspaceFixture.createOwnedWorkspace("Tool history test", userId);
@@ -84,7 +84,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
     }
 
     private void postEvent(String sessionId, String type, Map<String, Object> payload) {
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events"),
                 HttpMethod.POST,
                 entityWithAuth(Map.of("type", type, "payload", payload), SERVICE_TOKEN),
@@ -93,7 +93,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
     }
 
     private JsonNode getSnapshot(String sessionId) throws Exception {
-        ResponseEntity<String> response = restTemplate.exchange(
+        ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/snapshot?afterSequence=0"),
                 HttpMethod.GET,
                 entityWithAuth(null, SERVICE_TOKEN),
@@ -153,7 +153,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         assertEquals("completed", messages.get(1).path("status").asText());
 
         // V15: read DTO payload is an object even though the persistence column is JSON text.
-        ResponseEntity<String> eventsResponse = restTemplate.exchange(
+        ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
                 HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
         JsonNode events = objectMapper.readTree(eventsResponse.getBody());
@@ -172,7 +172,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         // V10：下一轮恢复 = 再取 snapshot 得到等价序列，且无新增事件（不重执行、不重复注入）。
         JsonNode round2 = getSnapshot(sessionId);
         assertEquals(snapshot.get("messages").toString(), round2.get("messages").toString());
-        ResponseEntity<String> eventsAgain = restTemplate.exchange(
+        ResponseEntity<String> eventsAgain = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
                 HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
         assertEquals(events.size(), objectMapper.readTree(eventsAgain.getBody()).size(),
@@ -236,7 +236,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         ));
 
         // 正向：码与失败状态在 durable payload 与投影里都在。
-        ResponseEntity<String> eventsResponse = restTemplate.exchange(
+        ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
                 HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
         assertEquals(HttpStatus.OK, eventsResponse.getStatusCode());
@@ -279,7 +279,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
                     "result", "placeholder"
             ));
 
-            ResponseEntity<String> eventsResponse = restTemplate.exchange(
+            ResponseEntity<String> eventsResponse = restClient.exchange(
                     url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
                     HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
             JsonNode payload = objectMapper.readTree(eventsResponse.getBody()).get(0).path("payload");
@@ -318,7 +318,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         assertEquals("tc-dup-1", messages.get(0).path("tool_calls").get(0).path("call_id").asText());
         assertEquals("tc-dup-1", messages.get(1).path("tool_call_id").asText());
         // 事件层仍是 4 条（append 不去重）——幂等发生在 projection，对账可区分两层。
-        ResponseEntity<String> eventsResponse = restTemplate.exchange(
+        ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
                 HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
         assertEquals(4, objectMapper.readTree(eventsResponse.getBody()).size());

@@ -127,7 +127,7 @@ class McpProxyRunContextTest extends AbstractH2Test {
             headers.set("X-Session-Id", sessionHeader);
         }
         String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
-        return restTemplate.exchange(url("/api/v1/mcp"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/mcp"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 }

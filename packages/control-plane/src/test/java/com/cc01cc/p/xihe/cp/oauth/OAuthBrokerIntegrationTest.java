@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.oauth;
 
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import java.io.IOException;
@@ -148,7 +149,7 @@ class OAuthBrokerIntegrationTest {
         return new RawResponse(response.statusCode(), response.body());
     }
 
-    /** RestTemplate discards problem bodies on 401, so the raw client is used. */
+    /** TestRestClient discards problem bodies on 401, so the raw client is used. */
     private record RawResponse(int status, String body) {}
 
     // ---------------------------------------------------------------- scenarios

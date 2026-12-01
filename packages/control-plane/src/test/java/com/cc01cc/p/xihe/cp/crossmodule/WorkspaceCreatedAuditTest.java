@@ -62,7 +62,7 @@ class WorkspaceCreatedAuditTest extends AbstractWireMockTest {
         body.put("executionMode", "windows-host");
         body.put("roots", List.of(Map.of("path", rootPath)));
 
-        ResponseEntity<String> created = restTemplate.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
+        ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 entityWithAuth(body, token), String.class);
         assertThat(created.getStatusCode().value()).isEqualTo(201);
 

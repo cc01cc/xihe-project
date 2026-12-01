@@ -123,7 +123,7 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         RECEIVED_AUTH.set(null);
         RECEIVED_BODY.set(null);
         String email = "llm-dispatch-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        ResponseEntity<AuthResponse> registered = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "LlmDispatchTest"), AuthResponse.class);
         assertEquals(201, registered.getStatusCode().value());

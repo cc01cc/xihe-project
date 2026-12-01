@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -90,7 +92,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         body.put("storageMode", "direct_attach");
         body.put("executionMode", "windows-host");
         body.put("roots", roots);
-        return restTemplate.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 entityWithAuth(body, token), String.class);
     }
 
@@ -109,7 +111,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
         headers.set("Idempotency-Key", idempotencyKey);
-        return restTemplate.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
+        return restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 new org.springframework.http.HttpEntity<>(body, headers), String.class);
     }
 
@@ -132,7 +134,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     }
 
     private JsonNode getWorkspace(String workspaceId) throws IOException {
-        ResponseEntity<String> view = restTemplate.exchange(
+        ResponseEntity<String> view = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId), HttpMethod.GET,
                 new HttpEntity<>(authHeaders()), String.class);
         assertEquals(HttpStatus.OK, view.getStatusCode(), String.valueOf(view.getBody()));
@@ -148,11 +150,11 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
 
     /**
      * PATCH is not supported by the default {@code SimpleClientHttpRequestFactory}; the JDK client
-     * factory speaks it. Same non-error handling for 4xx as the base {@link RestTemplate} so the
+     * factory speaks it. Same non-error handling for 4xx as the base {@link TestRestClient} so the
      * conflict assertions can read the problem body instead of catching an exception.
      */
-    private org.springframework.web.client.RestTemplate patchTemplate() {
-        org.springframework.web.client.RestTemplate client = new org.springframework.web.client.RestTemplate(
+    private com.cc01cc.p.xihe.cp.support.TestRestClient patchTemplate() {
+        com.cc01cc.p.xihe.cp.support.TestRestClient client = new com.cc01cc.p.xihe.cp.support.TestRestClient(
                 new org.springframework.http.client.JdkClientHttpRequestFactory());
         client.getInterceptors().add(
                 com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor.INSTANCE);
@@ -223,7 +225,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String workspaceId = createWorkspaceOrFail(primary);
         String second = tempPath("second");
 
-        ResponseEntity<String> added = restTemplate.exchange(
+        ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", second, "alias", "beta"), token), String.class);
         assertEquals(HttpStatus.CREATED, added.getStatusCode(), String.valueOf(added.getBody()));
@@ -245,7 +247,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String primary = tempPath("primary-dup");
         String workspaceId = createWorkspaceOrFail(primary);
 
-        ResponseEntity<String> duplicate = restTemplate.exchange(
+        ResponseEntity<String> duplicate = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", primary), token), String.class);
 
@@ -275,7 +277,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     void addRootRejectsDuplicateAcrossSeparators() {
         String primary = tempPath("primary-dup-sep");
         String workspaceId = createWorkspaceOrFail(primary);
-        ResponseEntity<String> duplicate = restTemplate.exchange(
+        ResponseEntity<String> duplicate = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", otherSeparator(primary)), token), String.class);
         assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode(), String.valueOf(duplicate.getBody()));
@@ -302,7 +304,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
 
         // `…-primary-overlap-2` shares a textual prefix with the primary root but is neither
         // equal nor nested — creation would answer 400 and POST /roots must agree.
-        ResponseEntity<String> overlapping = restTemplate.exchange(
+        ResponseEntity<String> overlapping = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", primary + "-2"), token), String.class);
 
@@ -317,7 +319,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String workspaceId = createWorkspaceOrFail(primary);
 
         // D39-5b: fully nested is allowed (own shadow repo, deepest-root attribution).
-        ResponseEntity<String> nested = restTemplate.exchange(
+        ResponseEntity<String> nested = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", primary + "\\nested"), token), String.class);
 
@@ -330,7 +332,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String primary = tempPath("primary-patch");
         String workspaceId = createWorkspaceOrFail(primary);
         String second = tempPath("patch-second");
-        ResponseEntity<String> added = restTemplate.exchange(
+        ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", second, "alias", "beta"), token), String.class);
         String rootId = objectMapper.readTree(added.getBody()).path("id").asText();
@@ -353,12 +355,12 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String primary = tempPath("primary-del");
         String workspaceId = createWorkspaceOrFail(primary);
         String second = tempPath("delete-second");
-        ResponseEntity<String> added = restTemplate.exchange(
+        ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", second), token), String.class);
         String rootId = objectMapper.readTree(added.getBody()).path("id").asText();
 
-        ResponseEntity<String> deleted = restTemplate.exchange(
+        ResponseEntity<String> deleted = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots/" + rootId), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
         assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode(), String.valueOf(deleted.getBody()));
@@ -373,7 +375,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     void deleteUnknownRootIsNotFound() {
         String workspaceId = createWorkspaceOrFail(tempPath("primary-404"));
 
-        ResponseEntity<String> missing = restTemplate.exchange(
+        ResponseEntity<String> missing = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots/" + UUID.randomUUID()), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
 
@@ -388,7 +390,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
 
         // task-17 ruling: root[0] == workspace itself, so DELETE must not be able to remove it
         // (captureRoots always puts it first; a deletable primary would contradict that).
-        ResponseEntity<String> refused = restTemplate.exchange(
+        ResponseEntity<String> refused = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots/" + workspaceId), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
 
@@ -414,7 +416,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         java.nio.file.Path nested = java.nio.file.Path.of(host, "vendor", "lib");
         Files.createDirectories(nested);
 
-        ResponseEntity<String> added = restTemplate.exchange(
+        ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", nested.toAbsolutePath().toString()), token), String.class);
         assertEquals(HttpStatus.CREATED, added.getStatusCode(), String.valueOf(added.getBody()));
@@ -445,7 +447,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
                 UUID.randomUUID().toString(), workspaceId,
                 "idem-" + UUID.randomUUID(), "hash", "openai", "model", "chat", "running"));
 
-        ResponseEntity<String> refused = restTemplate.exchange(
+        ResponseEntity<String> refused = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", nested.toAbsolutePath().toString()), token), String.class);
 
@@ -463,7 +465,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         java.nio.file.Path nested = java.nio.file.Path.of(host, "vendor", "lib");
         Files.createDirectories(nested);
 
-        ResponseEntity<String> added = restTemplate.exchange(
+        ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
                 entityWithAuth(Map.of("path", nested.toAbsolutePath().toString()), token), String.class);
         assertEquals(HttpStatus.CREATED, added.getStatusCode(), String.valueOf(added.getBody()));
