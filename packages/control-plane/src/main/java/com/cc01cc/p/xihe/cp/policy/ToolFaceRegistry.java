@@ -268,7 +268,11 @@ public class ToolFaceRegistry {
             "move_file", List.of(ACTION_WRITE));
 
     private static final Set<String> EXEC_TOOLS = Set.of(
-            "execute_command", "start_background_process", "cancel_background_process");
+            "execute_command", "start_background_process", "cancel_background_process",
+            // D-1985: the terminal face is real MXC PTY, not a one-shot command;
+            // it still consumes the same `exec` action atom.
+            "terminal_start", "terminal_write", "terminal_read", "terminal_resize",
+            "terminal_close", "terminal_wait");
 
     private static final Set<String> NETWORK_TOOLS = Set.of("web_fetch");
 

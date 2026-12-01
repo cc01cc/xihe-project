@@ -54,6 +54,7 @@ fn host_plan(root: &Path, program: &str, args: &[&str], timeout_ms: u64) -> Laun
             read_write_roots: vec![root.to_path_buf()],
         },
         policy_artifact: Some(policy_artifact),
+        mxc_sdk: None,
     }
 }
 

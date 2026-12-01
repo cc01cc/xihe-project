@@ -62,6 +62,7 @@ public class McpInvocationService {
     private final ChatRunRepository chatRuns;
     private final DbLockTimeout dbLockTimeout;
     private final McpBudgetChargeService budgetChargeService;
+    private final TerminalSandboxRegistry terminalSandboxes;
     /**
      * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
      * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
@@ -76,7 +77,7 @@ public class McpInvocationService {
                                 ChatRunRepository chatRuns,
                                 DbLockTimeout dbLockTimeout,
                                 PlatformTransactionManager transactionManager) {
-        this(invocations, attempts, history, chatRuns, dbLockTimeout, null, transactionManager);
+        this(invocations, attempts, history, chatRuns, dbLockTimeout, null, null, transactionManager);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -86,6 +87,7 @@ public class McpInvocationService {
                                 ChatRunRepository chatRuns,
                                 DbLockTimeout dbLockTimeout,
                                 McpBudgetChargeService budgetChargeService,
+                                TerminalSandboxRegistry terminalSandboxes,
                                 PlatformTransactionManager transactionManager) {
         this.invocations = invocations;
         this.attempts = attempts;
@@ -93,6 +95,7 @@ public class McpInvocationService {
         this.chatRuns = chatRuns;
         this.dbLockTimeout = dbLockTimeout;
         this.budgetChargeService = budgetChargeService;
+        this.terminalSandboxes = terminalSandboxes;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -396,6 +399,25 @@ public class McpInvocationService {
         } else {
             settle(invocationId, McpInvocation.STATUS_COMPLETED, null);
         }
+    }
+
+    /**
+     * task-1726 (D-1985): best-effort CP projection of a terminal_start /
+     * terminal_close result. Registry failures are logged by the caller and
+     * never change the tool outcome.
+     */
+    public void recordTerminalSandbox(UUID invocationId, String toolName, String responseBody) {
+        if (terminalSandboxes == null || invocationId == null || toolName == null) {
+            return;
+        }
+        if (!"terminal_start".equals(toolName) && !"terminal_close".equals(toolName)) {
+            return;
+        }
+        McpInvocation invocation = invocations.findById(invocationId).orElse(null);
+        if (invocation == null) {
+            return;
+        }
+        terminalSandboxes.observe(invocation, toolName, responseBody);
     }
 
     /**

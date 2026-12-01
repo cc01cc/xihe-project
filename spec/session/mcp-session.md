@@ -17,7 +17,7 @@ Runtime MCP session 是某个 stdio MCP server 的执行承载，不是 Chat Ses
 | executionMode | stdio MCP 进程 | 说明 |
 | --- | --- | --- |
 | `windows-host` | Windows 宿主进程 | 产品默认；路径范围只是 advisory，不是 OS 事实 |
-| `windows-mxc` | Windows 宿主进程，受 MXC policy 前缀限制 | 仍受 CP actor/权限判定 |
+| `windows-mxc` | Windows 宿主进程 | 进程落点在宿主；MXC 路径 policy 只约束命令执行面，不把该进程伪装成已隔离 |
 | `docker` | 不启动（retired） | 容器内 stdio MCP 冻结，返回 `MCP_SESSION_FAILED`，不得回落宿主 |
 
 唯一 key 是 `(workspaceId, serverId, lane)`。lane 变化必须重建会话；不同 Workspace、server 或
@@ -33,11 +33,15 @@ Runtime 当前状态为：
 
 ## 规范条款
 
-1. Runtime MCP session MUST 在 `windows-host`/`windows-mxc` 下以宿主子进程运行，不向 CP/Agent 泄漏
+1. Runtime MCP session 在 `windows-host`/`windows-mxc` 下 MUST 以宿主子进程运行，不向 CP/Agent 泄漏
    Docker 或 transport 细节；`docker` 模式 MUST 显式失败，不得回落到宿主（D-1983）。
+   当前 `windows-mxc` lane 与 `windows-host` 共用同一宿主 spawn，尚未单独施加 MXC policy；
+   不得把这一 lane 声明为“MXC 隔离后的 MCP”。
 2. v1 请求 MUST FIFO 单飞；JSON-RPC response 只能按 request `id` 配对，无 id notification 不得充当响应。
 3. Workspace cleanup、容器重建或 server config removal MUST 停止对应 session 并释放进程资源。
-4. session unavailable、frame overflow、process exit 和 timeout MUST 返回显式错误；不得回退到默认 Workspace 或其他 server session。
+4. session unavailable、frame overflow、process exit 和 timeout MUST 返回显式错误；
+   不得回退到默认 Workspace 或其他 server session。
+   错误码以 `MCP_SESSION_UNAVAILABLE` / `MCP_SESSION_FAILED` / `MCP_SESSION_BUSY` 为准。
 5. Runtime MCP session 不负责 User/Agent authorization；CP 下发的 Workspace/能力输入必须在调用链上游完成校验。
 
 ## 恢复与资源边界
@@ -45,6 +49,7 @@ Runtime 当前状态为：
 - server process 退出后由 Runtime session driver 按预算重启；`failed` 冷却期间请求显式失败。
 - 进程终止使用既有 cleanup/kill 路径；不能因请求 timeout 留下孤儿 session。
 - MCP frame 上限、超时和 capability probe 以 Runtime `mcp_session.rs`/DEV-015/016 为事实源。
+- 当前 `windows-host` / `windows-mxc` lane 都用同一宿主子进程实现；`McpExecutionLane::Mxc` 目前不单独施加 MXC policy。把 MXC 隔离延伸到 MCP 进程属于后续设计，未接线前不得宣称“MXC 下的 MCP 已隔离”。
 
 ## 验证映射
 

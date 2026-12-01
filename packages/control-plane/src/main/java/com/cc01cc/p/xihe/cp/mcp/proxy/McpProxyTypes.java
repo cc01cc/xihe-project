@@ -66,7 +66,7 @@ public final class McpProxyTypes {
         }
     }
 
-    public static record McpDispatch(String toolCallId, UUID invocationId, UUID dispatchAttemptId,
+    public static record McpDispatch(String toolName, String toolCallId, UUID invocationId, UUID dispatchAttemptId,
                                LineageInvocationService.Reservation lineageReservation) {}
 
     public static enum McpResultKind { COMPLETED, TOOL_ERROR, PROTOCOL_ERROR }

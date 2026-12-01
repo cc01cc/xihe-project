@@ -1,4 +1,5 @@
-//! PLAN-0347 T1.3：stdio MCP 会话承载（`exec attach` 直连，替代容器内 HTTP bridge）。
+//! stdio MCP 会话承载：windows-host / windows-mxc 走宿主子进程；
+//! Docker `exec attach` lane 已 retired（D-1983），保留仅为显式拒绝。
 //!
 //! 规范：`plans/PLAN-0347-XH-backend-seam-bridge/spec/session-lifecycle.md`。
 //! 要点：`(workspace, serverId)` 一条会话；非 TTY；换行分隔 JSON-RPC；v1 FIFO 单飞；

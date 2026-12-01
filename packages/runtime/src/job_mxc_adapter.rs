@@ -1,9 +1,11 @@
 //! MXC job adapter (PLAN-0394).
 //!
-//! Translates a route-level request into a PLAN-0393 `LaunchPlan` whose
-//! `program` is `wxc-exec.exe` and whose only argument is a Runtime-generated
-//! policy artifact. The engine owns the process; this module only assembles
-//! the policy (decision #3/#5) and never leaks the artifact path upward.
+//! Translates a route-level request into a PLAN-0393 `LaunchPlan`. The
+//! production path executes the policy in-process through `mxc-sdk`
+//! (`LaunchPlan::mxc_sdk`); `program` is a diagnostic placeholder, not a
+//! requirement that `wxc-exec.exe` exists. The engine owns whichever launcher
+//! the plan selects; this module only assembles the policy (decision #3/#5) and
+//! never leaks the artifact path upward.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -72,11 +74,10 @@ pub fn build_mxc_job_with_roots(
     } else {
         resolve_mxc_env(&request.env, true).map_err(policy_env_error)?
     };
-    // task-992: the job/file-worker path shares the same resolver as the probe and
-    // one-shot execution, so a managed install is used here too.
-    let executable = crate::mxc_install::resolve_mxc_executable_or_path()
-        .map(|resolved| resolved.path.to_string_lossy().into_owned())
-        .map_err(|error| JobEngineError::LaunchPending(format!("{}: {error}", error.code())))?;
+    // D-1985: the SDK path must not depend on `wxc-exec.exe`. The field stays
+    // populated for the serialized plan contract/debug tooling, but resolution
+    // of the legacy executable is deliberately not a launch precondition.
+    let executable = "mxc-sdk".to_string();
     let mut args = request.args;
     let granted_roots = mxc_granted_roots(&workspace, roots);
     let mut worker_parents = BTreeSet::new();
@@ -152,6 +153,9 @@ pub fn build_mxc_job_with_roots(
             read_write_roots: readwrite,
         },
         policy_artifact: Some(policy_path),
+        mxc_sdk: Some(crate::job_engine::MxcSdkPlan {
+            containment: crate::job_engine::MxcContainment::ProcessContainer,
+        }),
     })
 }
 
@@ -286,6 +290,10 @@ mod tests {
         assert!(policy_path.starts_with(std::env::current_dir().unwrap().join(&root)));
         assert_eq!(plan.args, vec![policy_path.to_string_lossy().into_owned()]);
         assert_eq!(plan.backend_kind, "windows-mxc");
+        assert_eq!(
+            plan.program, "mxc-sdk",
+            "the SDK path must not require wxc-exec.exe to be installed"
+        );
         assert_eq!(plan.timeout_ms, 5_000);
         assert!(
             plan.env.is_empty(),

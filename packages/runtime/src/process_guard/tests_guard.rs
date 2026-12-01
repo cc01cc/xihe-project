@@ -1,19 +1,5 @@
     /// and silently *returning* from the test reported "passed" for a boundary nobody measured.
     /// `#[ignore]` shows up in the test summary; this helper turns a missing env var into one
-    /// actionable message instead of a confusing "backend unavailable" deep inside `execute`.
-    #[cfg(windows)]
-    fn mxc_executable_for_test() -> std::path::PathBuf {
-        std::env::var_os("XIHE_MXC_EXECUTABLE")
-            .map(std::path::PathBuf::from)
-            .filter(|candidate| candidate.is_file())
-            .unwrap_or_else(|| {
-                panic!(
-                    "MXC boundary cases need XIHE_MXC_EXECUTABLE pointing at the installed wxc-exec.exe; \
-                     run `mise run test:runtime:lib:ignored:mxc` with it set (see the mxc-windows-sandbox-ops skill)"
-                )
-            })
-    }
-
     #[test]
     fn capability_contract_has_stable_identity_and_available_reason() {
         let snapshot = BackendCapabilitySnapshot::unavailable(
@@ -50,11 +36,11 @@
     }
 
     /// task-839 tripwire: a constant test cannot tell whether a spawn site used
-    /// it, so scan this module's source and require exactly four window-less
-    /// call sites -- `execute_host`, `execute_mxc`, the `taskkill` in
-    /// `terminate_process_tree`, and `run_mxc_probe_command`. A fifth spawn
-    /// site without the flag should make a reviewer ask why before bumping the
-    /// count. The needle is concatenated so this test's own source cannot match.
+    /// it, so scan this module's source and require exactly three window-less
+    /// call sites -- `execute_host`, the `taskkill` in
+    /// `terminate_process_tree`, and `run_mxc_probe_command`. D-1985 moved
+    /// `execute_mxc` in-process, so a fourth spawn site is a regression.
+    /// The needle is concatenated so this test's own source cannot match.
     #[cfg(windows)]
     #[test]
     fn every_windows_spawn_site_applies_create_no_window() {
@@ -68,8 +54,8 @@
         let needle = ["hide_console", "_window(&mut "].concat();
         let call_sites = source.matches(&needle).count();
         assert_eq!(
-            call_sites, 4,
-            "expected four window-less spawn sites (execute_host, execute_mxc, taskkill, \
+            call_sites, 3,
+            "expected three window-less spawn sites (execute_host, taskkill, \
              run_mxc_probe_command), found {call_sites}"
         );
     }
@@ -270,9 +256,8 @@
 
     #[cfg(windows)]
     #[tokio::test]
-    #[ignore = "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`"]
+    #[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
     async fn mxc_execution_captures_process_output() {
-        let _executable = mxc_executable_for_test();
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let result = super::execute(super::ProcessRequest {
             contract_version: CONTRACT_VERSION.to_string(),
@@ -299,9 +284,8 @@
 
     #[cfg(windows)]
     #[tokio::test]
-    #[ignore = "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`"]
+    #[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
     async fn mxc_execution_passes_cwd_and_environment() {
-        let _executable = mxc_executable_for_test();
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let mut env = BTreeMap::new();
         env.insert(
@@ -343,9 +327,8 @@
 
     #[cfg(windows)]
     #[tokio::test]
-    #[ignore = "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`"]
+    #[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
     async fn mxc_timeout_terminates_the_wrapper_process_tree() {
-        let _executable = mxc_executable_for_test();
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let error = super::execute(super::ProcessRequest {
             contract_version: CONTRACT_VERSION.to_string(),
@@ -371,9 +354,8 @@
 
     #[cfg(windows)]
     #[tokio::test]
-    #[ignore = "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`"]
+    #[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
     async fn mxc_execution_rejects_cwd_outside_granted_root() {
-        let _executable = mxc_executable_for_test();
         let allowed = tempfile::tempdir().expect("allowed directory");
         let outside = tempfile::tempdir().expect("outside directory");
         let result = super::execute(super::ProcessRequest {

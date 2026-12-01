@@ -559,6 +559,7 @@
             mcp_sessions: Arc::new(
                 McpSessionManager::new().expect("mcp session manager (docker) for tests"),
             ),
+            terminals: Arc::new(xihe_runtime::terminal::TerminalManager::new()),
             sandbox_backend,
             lifecycle: lifecycle.clone(),
             // Checkpoint tests replace this with a tempdir-scoped service; other

@@ -86,7 +86,7 @@ public class McpProxyAttempt {
             throw new CpApiException(HttpStatus.CONFLICT, "RECONCILIATION_REQUIRED",
                     "Mutation dispatch provenance is unavailable");
         }
-        return new McpDispatch(toolCallId, invocationId, dispatchAttemptId, lineageReservation);
+        return new McpDispatch(toolName, toolCallId, invocationId, dispatchAttemptId, lineageReservation);
     }
 
     public void finishMcpDispatchAttempt(McpDispatch dispatch, int httpStatus,
@@ -109,6 +109,18 @@ public class McpProxyAttempt {
             } catch (RuntimeException e) {
                 logger.error("[LIFECYCLE] service=cp event=mcp_dispatch_attempt_finish_failed invocationId={} attemptId={} failureType={}",
                         dispatch.invocationId(), dispatch.dispatchAttemptId(),
+                        e.getClass().getName(), e);
+            }
+        }
+        if (httpStatus >= 200 && httpStatus < 300 && errorCode == null
+                && mcpResult != null && mcpResult.kind() == McpResultKind.COMPLETED
+                && dispatch.invocationId() != null) {
+            try {
+                mcpInvocationService.recordTerminalSandbox(
+                        dispatch.invocationId(), dispatch.toolName(), responseBody);
+            } catch (RuntimeException e) {
+                logger.error("[LIFECYCLE] service=cp event=terminal_sandbox_record_failed invocationId={} tool={} failureType={}",
+                        dispatch.invocationId(), dispatch.toolName(),
                         e.getClass().getName(), e);
             }
         }

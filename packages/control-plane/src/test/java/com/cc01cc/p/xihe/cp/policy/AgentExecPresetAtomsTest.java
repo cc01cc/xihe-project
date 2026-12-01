@@ -152,6 +152,32 @@ class AgentExecPresetAtomsTest {
                         + "preset that silently gained it, fails here");
     }
 
+    /**
+     * D-1985: the five `terminal_*` faces consume the existing {@code exec} atom.
+     * A PTY is not a new privilege and is never a silent downgrade to a
+     * one-shot command path.
+     */
+    @Test
+    void terminalFacesConsumeTheExistingExecAtom() {
+        ToolFaceRegistry registry = new ToolFaceRegistry();
+        for (String tool : List.of(
+                "terminal_start",
+                "terminal_write",
+                "terminal_read",
+                "terminal_resize",
+                "terminal_close",
+                "terminal_wait")) {
+            assertTrue(registry.known(tool), tool + " must be a registered tool face");
+            assertEquals(
+                    List.of(AtomNames.action(ToolFaceRegistry.ACTION_EXEC)),
+                    registry.actionClassesOf(tool).stream().map(AtomNames::action).toList(),
+                    tool + " must consume exactly the exec atom");
+        }
+        assertFalse(
+                registry.known("terminal_exec"),
+                "the terminal face must not be folded into a one-shot execute_command alias");
+    }
+
     @Test
     void thePresetAtomsAreExactlyTheReviewedOnes() {
         for (Map.Entry<String, Set<String>> role : EXPECTED.entrySet()) {

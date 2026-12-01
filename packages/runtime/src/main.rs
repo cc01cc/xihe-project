@@ -90,6 +90,8 @@ pub struct AppState {
     /// PLAN-0347 T1.3: stdio MCP sessions (`exec attach`), replacing the
     /// in-container HTTP bridge (Q2-A).
     pub mcp_sessions: Arc<McpSessionManager>,
+    /// D-1985: independent PTY tool face (`terminal_*`).
+    pub terminals: Arc<xihe_runtime::terminal::TerminalManager>,
     /// PLAN-0347 T1.1/T1.2: execution seam (`SandboxBackend`) used by the
     /// destroy path; the ensure path still resolves the CP spec first.
     pub sandbox_backend: Arc<dyn SandboxBackend>,

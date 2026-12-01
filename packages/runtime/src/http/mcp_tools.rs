@@ -274,6 +274,62 @@ pub struct BrowserClickRequest {
     pub target: String,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalStartRequest {
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// The ChatRun that owns this state-aware sandbox. Required so the per-run
+    /// cap is explicit rather than inferred from a process-global id.
+    #[serde(rename = "runId")]
+    pub run_id: String,
+    #[serde(default)]
+    pub rows: Option<u16>,
+    #[serde(default)]
+    pub cols: Option<u16>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalWriteRequest {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub data: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalReadRequest {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    #[serde(default)]
+    pub limit: Option<usize>,
+    /// Bounded wait for new output. The read never parks a tool call
+    /// indefinitely; an empty result means "no output within this window".
+    #[serde(default, rename = "waitMs")]
+    pub wait_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalResizeRequest {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub rows: u16,
+    pub cols: u16,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalCloseRequest {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TerminalWaitRequest {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    #[serde(default, rename = "timeoutMs")]
+    pub timeout_ms: Option<u64>,
+}
+
 #[derive(Clone)]
 pub struct XiheRuntime {
     #[allow(dead_code)]
@@ -283,6 +339,7 @@ pub struct XiheRuntime {
     profile: SecurityProfile,
     router: Arc<WorkspaceExecutionRouter>,
     browser: Arc<browser_tools::BrowserTools>,
+    terminals: Arc<xihe_runtime::terminal::TerminalManager>,
 }
 
 #[tool_router]
@@ -301,6 +358,7 @@ impl XiheRuntime {
             profile,
             router,
             Arc::new(browser_tools::BrowserTools::new(workspace_path)),
+            Arc::new(xihe_runtime::terminal::TerminalManager::new()),
         )
     }
 
@@ -312,6 +370,7 @@ impl XiheRuntime {
         profile: SecurityProfile,
         router: Arc<WorkspaceExecutionRouter>,
         browser: Arc<browser_tools::BrowserTools>,
+        terminals: Arc<xihe_runtime::terminal::TerminalManager>,
     ) -> Self {
         Self {
             workspace: workspace_path.to_string(),
@@ -319,6 +378,7 @@ impl XiheRuntime {
             profile,
             router,
             browser,
+            terminals,
         }
     }
 
@@ -798,6 +858,196 @@ impl XiheRuntime {
             .and_then(|v| v.as_str())
             .unwrap_or("cancelled")
             .to_string())
+    }
+
+    #[tool(
+        description = "Start an interactive terminal (real MXC PTY on IsolationSession; never a one-shot command). The process runs under an independent Windows agent user that is NOT mapped to any XH member and has no filesystem policy. Returns a terminalId for terminal_write / terminal_read / terminal_resize / terminal_close. Requires the windows-mxc execution mode and the mxc-sdk-isolation-session build feature."
+    )]
+    pub(crate) async fn terminal_start(
+        &self,
+        Parameters(TerminalStartRequest {
+            command,
+            args,
+            run_id,
+            rows,
+            cols,
+        }): Parameters<TerminalStartRequest>,
+    ) -> Result<Json<serde_json::Value>, String> {
+        #[cfg(not(windows))]
+        {
+            let _ = (command, args, run_id, rows, cols);
+            return Err("UNSUPPORTED: terminal requires Windows MXC SDK".to_string());
+        }
+        #[cfg(windows)]
+        {
+            let correlation = tool_timeout::current_correlation();
+            let run_id = match correlation.run_id {
+                Some(header_run_id) => {
+                    if !run_id.trim().is_empty() && run_id != header_run_id {
+                        return Err(format!(
+                            "TERMINAL_RUN_ID_MISMATCH: body runId={run_id} does not match the CP-issued runId={header_run_id}"
+                        ));
+                    }
+                    header_run_id
+                }
+                None => run_id,
+            };
+            if run_id.trim().is_empty() {
+                return Err("TERMINAL_RUN_ID_REQUIRED: terminal_start requires the CP-issued runId".to_string());
+            }
+            let size = xihe_runtime::terminal::TerminalSize {
+                rows: rows.unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_ROWS),
+                cols: cols.unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_COLS),
+                ..Default::default()
+            };
+            let mode = self
+                .router
+                .materialized_execution_mode(&self.ws_id)
+                .await
+                .map_err(|error| {
+                    format!("TERMINAL_WORKSPACE_UNAVAILABLE: workspace materialization failed: {error}")
+                })?;
+            if mode != "windows-mxc" {
+                return Err(format!(
+                    "UNSUPPORTED: terminal requires windows-mxc, got {mode}"
+                ));
+            }
+            let command_line = std::iter::once(command)
+                .chain(args)
+                .map(|part| xihe_runtime::process_guard::quote_windows_argument(&part))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let execution = xihe_runtime::mxc_sdk::IsolationSessionExecution {
+                command_line,
+                // The IsolationSession agent account cannot see the caller's
+                // workspace path. Leave cwd unset so MXC uses the sandbox's
+                // own session default; stage files through the shared
+                // `ephemeralWorkspacePath` returned by terminal_start.
+                cwd: None,
+                timeout_ms: None,
+            };
+            let handle = self
+                .terminals
+                .start(&self.ws_id, &run_id, &execution, size)
+                .map_err(|error| error.to_string())?;
+            Ok(Json(serde_json::json!({
+                "terminalId": handle.terminal_id,
+                "runId": handle.run_id,
+                "sandboxId": handle.sandbox_id,
+                "ephemeralWorkspacePath": handle.ephemeral_workspace_path,
+                "workspaceLimit": handle.workspace_limit,
+                "size": handle.size,
+            })))
+        }
+    }
+
+    #[tool(
+        description = "Write stdin bytes to an existing terminal; data is passed through byte-for-byte (send a trailing newline explicitly when the program expects Enter)"
+    )]
+    pub(crate) async fn terminal_write(
+        &self,
+        Parameters(TerminalWriteRequest { terminal_id, data }): Parameters<TerminalWriteRequest>,
+    ) -> Result<String, String> {
+        self.terminals
+            .write(&self.ws_id, &terminal_id, data.as_bytes())
+            .map_err(|error| error.to_string())?;
+        Ok("written".to_string())
+    }
+
+    #[tool(
+        description = "Read pending merged terminal output with a bounded wait (default 500 ms); an empty result means no output arrived in the window"
+    )]
+    pub(crate) async fn terminal_read(
+        &self,
+        Parameters(TerminalReadRequest {
+            terminal_id,
+            limit,
+            wait_ms,
+        }): Parameters<TerminalReadRequest>,
+    ) -> Result<Json<serde_json::Value>, String> {
+        let output = self
+            .terminals
+            .read(
+                &self.ws_id,
+                &terminal_id,
+                limit.unwrap_or(xihe_runtime::terminal::TERMINAL_OUTPUT_LIMIT_BYTES),
+                wait_ms
+                    .unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_READ_WAIT_MS)
+                    .min(xihe_runtime::terminal::TERMINAL_READ_MAX_WAIT_MS),
+            )
+            .map_err(|error| error.to_string())?;
+        Ok(Json(serde_json::json!({
+            "terminalId": terminal_id,
+            "output": String::from_utf8_lossy(&output.data),
+            "bytes": output.data.len(),
+            "eof": output.eof,
+            "droppedBytes": output.dropped_bytes,
+            "pendingBytes": output.pending_bytes,
+        })))
+    }
+
+    #[tool(description = "Resize an existing terminal")]
+    pub(crate) async fn terminal_resize(
+        &self,
+        Parameters(TerminalResizeRequest {
+            terminal_id,
+            rows,
+            cols,
+        }): Parameters<TerminalResizeRequest>,
+    ) -> Result<Json<serde_json::Value>, String> {
+        let handle = self
+            .terminals
+            .resize(
+                &self.ws_id,
+                &terminal_id,
+                xihe_runtime::terminal::TerminalSize {
+                    rows,
+                    cols,
+                    ..Default::default()
+                },
+            )
+            .map_err(|error| error.to_string())?;
+        Ok(Json(serde_json::json!({ "terminalId": handle.terminal_id, "size": handle.size })))
+    }
+
+    #[tool(description = "Close an existing terminal")]
+    pub(crate) async fn terminal_close(
+        &self,
+        Parameters(TerminalCloseRequest { terminal_id }): Parameters<TerminalCloseRequest>,
+    ) -> Result<String, String> {
+        let handle = self
+            .terminals
+            .close(&self.ws_id, &terminal_id)
+            .map_err(|error| error.to_string())?;
+        Ok(format!("closed {}", handle.terminal_id))
+    }
+
+    #[tool(
+        description = "Wait up to timeoutMs for an existing terminal to exit; returns exitCode/timedOut/eof. The terminal remains owned by terminal_close."
+    )]
+    pub(crate) async fn terminal_wait(
+        &self,
+        Parameters(TerminalWaitRequest {
+            terminal_id,
+            timeout_ms,
+        }): Parameters<TerminalWaitRequest>,
+    ) -> Result<Json<serde_json::Value>, String> {
+        let wait = self
+            .terminals
+            .wait(
+                &self.ws_id,
+                &terminal_id,
+                timeout_ms
+                    .unwrap_or(xihe_runtime::terminal::DEFAULT_TERMINAL_READ_WAIT_MS)
+                    .min(xihe_runtime::terminal::TERMINAL_READ_MAX_WAIT_MS),
+            )
+            .map_err(|error| error.to_string())?;
+        Ok(Json(serde_json::json!({
+            "terminalId": wait.terminal_id,
+            "exitCode": wait.exit_code,
+            "timedOut": wait.timed_out,
+            "eof": wait.eof,
+        })))
     }
 }
 

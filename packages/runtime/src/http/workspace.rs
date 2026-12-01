@@ -588,11 +588,13 @@ pub(crate) async fn workspace_release_handler(
     app.workspace_event_watchers.stop_workspace(&ws_id).await;
     let terminated = app.job_engine.terminate_workspace(&ws_id);
     app.mcp_sessions.cleanup_workspace(&ws_id).await;
+    let terminals = app.terminals.close_workspace(&ws_id);
     app.lifecycle.release(&ws_id, "USER_RELEASED").await;
     tracing::info!(
-        "Workspace runtime released: ws_id={} terminatedJobs={} (WorkspaceStorage preserved, no container touched)",
+        "Workspace runtime released: ws_id={} terminatedJobs={} terminals={} (WorkspaceStorage preserved, no container touched)",
         ws_id,
-        terminated
+        terminated,
+        terminals
     );
     Ok((
         StatusCode::OK,

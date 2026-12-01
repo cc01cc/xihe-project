@@ -19,11 +19,19 @@ use crate::http::errors::runtime_problem;
 /// and never workspace contents.
 pub(crate) async fn runtime_diagnostics_handler(State(app): State<Arc<AppState>>) -> Response {
     let checkpoint = app.checkpoints.diagnostics().await;
+    let mxc = xihe_runtime::mxc_sdk::capability();
     AxumJson(serde_json::json!({
         "deviceId": app.device_id,
         "bootId": app.boot_id,
         "status": "ok",
         "checkpoint": checkpoint,
+        "mxc": {
+            "sdk": mxc.sdk,
+            "sdkVersion": xihe_runtime::mxc_sdk::MXC_SDK_VERSION,
+            "isolationSession": mxc.isolation_session,
+            "processContainerPty": mxc.process_container_pty,
+        },
+        "terminal": xihe_runtime::terminal::capability("windows-mxc"),
     }))
     .into_response()
 }

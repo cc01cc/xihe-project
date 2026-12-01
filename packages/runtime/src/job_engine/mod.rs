@@ -136,6 +136,26 @@ pub struct LaunchPlan {
     /// it to the program, it never parses it.
     #[serde(default)]
     pub policy_artifact: Option<PathBuf>,
+    /// D-1985: `windows-mxc` executes in-process through `mxc-sdk`; the
+    /// artifact is read by the SDK adapter rather than by `policy_artifact`.
+    #[serde(default)]
+    pub mxc_sdk: Option<MxcSdkPlan>,
+}
+
+/// Per-job MXC SDK selection. The policy remains the exact-JSON artifact built
+/// by the existing `process_guard` policy builder.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MxcSdkPlan {
+    pub containment: MxcContainment,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MxcContainment {
+    #[default]
+    ProcessContainer,
+    IsolationSession,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -347,11 +367,20 @@ struct JobEntry {
     handle: JobHandle,
     job_object: Arc<sys::JobObject>,
     child: Mutex<Option<Child>>,
+    /// D-1985: `windows-mxc` runs in-process; this handle owns the live SDK
+    /// process so cancel/timeout terminate the real process rather than only
+    /// abandoning a wait result.
+    sdk: Mutex<Option<SdkExecution>>,
     state: Mutex<JobState>,
     outputs: OutputPaths,
     stdout: OutputCounters,
     stderr: OutputCounters,
     cancel_requested: AtomicBool,
+}
+
+#[cfg(windows)]
+struct SdkExecution {
+    process: crate::mxc_sdk::MxcJobProcess,
 }
 
 impl JobEntry {
@@ -772,6 +801,9 @@ impl JobEngine {
         stdin: Option<Vec<u8>>,
         capture_cap: u64,
     ) -> Result<JobHandle, JobEngineError> {
+        if plan.mxc_sdk.is_some() {
+            return self.start_mxc_sdk(workspace_id, job_id, plan, stdin, capture_cap);
+        }
         use std::os::windows::io::AsRawHandle;
 
         // Ordering contract: InvalidPath first (unchanged behaviour for a bad cwd),
@@ -871,6 +903,7 @@ impl JobEngine {
             },
             job_object: Arc::clone(&job_object),
             child: Mutex::new(Some(child)),
+            sdk: Mutex::new(None),
             state: Mutex::new(JobState {
                 status: JobStatus::Running,
                 exit_code: None,
@@ -918,6 +951,105 @@ impl JobEngine {
             .expect("job table poisoned")
             .insert(job_id.to_string(), Arc::clone(&entry));
         spawn_watcher(Arc::clone(&entry), plan.timeout_ms);
+        Ok(entry.handle.clone())
+    }
+
+    #[cfg(windows)]
+    fn start_mxc_sdk(
+        &self,
+        workspace_id: Option<&str>,
+        job_id: &str,
+        plan: LaunchPlan,
+        stdin: Option<Vec<u8>>,
+        capture_cap: u64,
+    ) -> Result<JobHandle, JobEngineError> {
+        let cwd = validate_cwd(&plan)?;
+        let _ = cwd;
+        let artifact = plan.policy_artifact.as_deref().ok_or_else(|| {
+            JobEngineError::PolicyDenied("MXC SDK policy artifact missing".to_string())
+        })?;
+        let policy_json = crate::mxc_sdk::read_policy_artifact(artifact)
+            .map_err(|error| JobEngineError::PolicyDenied(error.to_string()))?;
+        let policy_json = crate::mxc_sdk::policy_for_sdk(&policy_json)
+            .map_err(|error| JobEngineError::PolicyDenied(error.to_string()))?;
+        let (process, streams) = crate::mxc_sdk::MxcJobProcess::spawn(&policy_json).map_err(
+            |error| match error.code {
+                crate::mxc_sdk::SDK_UNSUPPORTED_CODE => {
+                    JobEngineError::Unsupported(error.to_string())
+                }
+                _ => JobEngineError::Unavailable(error.to_string()),
+            },
+        )?;
+        if let Some(bytes) = stdin {
+            let Some(mut pipe) = streams.stdin else {
+                let _ = process.kill();
+                return Err(JobEngineError::Unavailable(
+                    "file worker stdin pipe was not created".to_string(),
+                ));
+            };
+            if let Err(error) = pipe.write_all(&bytes).and_then(|()| pipe.flush()) {
+                let _ = process.kill();
+                return Err(JobEngineError::Unavailable(format!(
+                    "file worker stdin write failed: {error}"
+                )));
+            }
+        }
+        let outputs = OutputPaths::for_job(&self.output_root, job_id);
+        fs::create_dir_all(&outputs.dir).map_err(|error| {
+            let _ = process.kill();
+            JobEngineError::Unavailable(format!("job output dir creation failed: {error}"))
+        })?;
+        let job_object = Arc::new(
+            sys::JobObject::create_kill_on_close()
+                .map_err(|error| JobEngineError::Unavailable(format!("job object creation failed (os error {error})")))?,
+        );
+        let entry = Arc::new(JobEntry {
+            job_id: job_id.to_string(),
+            workspace_id: workspace_id.map(|value| value.to_string()),
+            handle: JobHandle {
+                opaque_handle_id: uuid::Uuid::new_v4().to_string(),
+                backend_kind: plan.backend_kind.clone(),
+                backend_revision: plan.backend_revision.clone(),
+                runtime_boot_id: self.boot_id.clone(),
+                job_id: job_id.to_string(),
+                started_at: iso8601(SystemTime::now()),
+            },
+            job_object: Arc::clone(&job_object),
+            child: Mutex::new(None),
+            sdk: Mutex::new(Some(SdkExecution { process })),
+            state: Mutex::new(JobState {
+                status: JobStatus::Running,
+                exit_code: None,
+                started_at: SystemTime::now(),
+                finished_at: None,
+                cleanup: CleanupState::NotStarted,
+            }),
+            outputs,
+            stdout: OutputCounters::with_cap(capture_cap),
+            stderr: OutputCounters::default(),
+            cancel_requested: AtomicBool::new(false),
+        });
+        self.jobs
+            .lock()
+            .expect("job table poisoned")
+            .insert(job_id.to_string(), Arc::clone(&entry));
+        if let Some(stdout) = streams.stdout {
+            spawn_pump(
+                stdout,
+                entry.outputs.stdout.clone(),
+                Arc::clone(&entry),
+                OutputStream::Stdout,
+            );
+        }
+        if let Some(stderr) = streams.stderr {
+            spawn_pump(
+                stderr,
+                entry.outputs.stderr.clone(),
+                Arc::clone(&entry),
+                OutputStream::Stderr,
+            );
+        }
+        spawn_sdk_watcher(Arc::clone(&entry), plan.timeout_ms);
         Ok(entry.handle.clone())
     }
 }
@@ -1004,6 +1136,76 @@ fn spawn_watcher(entry: Arc<JobEntry>, timeout_ms: u64) {
         });
 }
 
+#[cfg(windows)]
+fn spawn_sdk_watcher(entry: Arc<JobEntry>, timeout_ms: u64) {
+    let _ = std::thread::Builder::new()
+        .name(format!("job-sdk-watch-{}", entry.job_id))
+        .spawn(move || {
+            let deadline = (timeout_ms > 0).then(|| {
+                std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms)
+            });
+            loop {
+                if entry.cancel_requested.load(Ordering::SeqCst) {
+                    if terminate_sdk(&entry, false) {
+                        entry.finish(JobStatus::Cancelled, None);
+                    } else {
+                        entry.finish(JobStatus::Failed, None);
+                    }
+                    return;
+                }
+                if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
+                    if terminate_sdk(&entry, true) {
+                        entry.finish(JobStatus::TimedOut, None);
+                    } else {
+                        entry.finish(JobStatus::Failed, None);
+                    }
+                    return;
+                }
+                let exited = {
+                    let mut sdk = entry.sdk.lock().expect("job sdk poisoned");
+                    let Some(process) = sdk.as_mut().map(|sdk| &sdk.process) else {
+                        return;
+                    };
+                    match process.try_wait() {
+                        Ok(code) => code,
+                        Err(error) => {
+                            tracing::warn!(
+                                job_id = %entry.job_id,
+                                error = %error,
+                                "MXC SDK try_wait failed"
+                            );
+                            None
+                        }
+                    }
+                };
+                if let Some(code) = exited {
+                    let status = if entry.cancel_requested.load(Ordering::SeqCst) {
+                        JobStatus::Cancelled
+                    } else if code == 0 {
+                        JobStatus::Succeeded
+                    } else {
+                        JobStatus::Failed
+                    };
+                    let wait_result = {
+                        let mut sdk = entry.sdk.lock().expect("job sdk poisoned");
+                        sdk.as_mut().map(|sdk| sdk.process.wait())
+                    };
+                    if let Some(Err(error)) = wait_result {
+                        tracing::warn!(
+                            job_id = %entry.job_id,
+                            code = error.code,
+                            message = %error.message,
+                            "MXC SDK wait failed"
+                        );
+                    }
+                    entry.finish(status, Some(code));
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        });
+}
+
 /// Waits (bounded by the cancel timeout) until the job object reports no
 /// process; records a `taskkill` fallback when the default path fails.
 struct TerminateReport {
@@ -1013,6 +1215,14 @@ struct TerminateReport {
 }
 
 fn terminate_and_confirm(entry: &Arc<JobEntry>) -> TerminateReport {
+    if entry.sdk.lock().expect("job sdk poisoned").is_some() {
+        let confirmed = terminate_sdk(entry, false);
+        return TerminateReport {
+            confirmed,
+            reclaimed: 0,
+            taskkill_fallback: false,
+        };
+    }
     let before = entry.job_object.pids().unwrap_or_default();
     let default_ok = entry.job_object.terminate(1).is_ok();
     let mut fallback = !default_ok;
@@ -1040,6 +1250,49 @@ fn terminate_and_confirm(entry: &Arc<JobEntry>) -> TerminateReport {
         confirmed,
         reclaimed: before.len() as u32,
         taskkill_fallback: fallback,
+    }
+}
+
+/// Stops the live SDK process and confirms it is gone before reporting the
+/// termination as successful.
+#[cfg(windows)]
+fn terminate_sdk(entry: &Arc<JobEntry>, timed_out: bool) -> bool {
+    let sdk = entry.sdk.lock().expect("job sdk poisoned");
+    let Some(process) = sdk.as_ref().map(|sdk| &sdk.process) else {
+        return true;
+    };
+    let kill_result = if timed_out {
+        process.kill_for_timeout()
+    } else {
+        process.kill()
+    };
+    if let Err(error) = kill_result {
+        tracing::warn!(
+            job_id = %entry.job_id,
+            code = error.code,
+            message = %error.message,
+            "MXC SDK kill failed"
+        );
+        return false;
+    }
+    let started = std::time::Instant::now();
+    loop {
+        match process.try_wait() {
+            Ok(None) => {}
+            Ok(Some(_)) => return true,
+            Err(error) => {
+                tracing::warn!(
+                    job_id = %entry.job_id,
+                    code = error.code,
+                    message = %error.message,
+                    "MXC SDK termination probe failed"
+                );
+            }
+        }
+        if started.elapsed() >= CANCEL_CONFIRM_TIMEOUT {
+            return false;
+        }
+        std::thread::sleep(CANCEL_POLL_INTERVAL);
     }
 }
 
@@ -1112,6 +1365,22 @@ fn taskkill_tree(entry: &Arc<JobEntry>) {
 }
 
 fn reap_child(entry: &Arc<JobEntry>) -> Option<i32> {
+    if entry.sdk.lock().expect("job sdk poisoned").is_some() {
+        let exit_code = {
+            let mut sdk = entry.sdk.lock().expect("job sdk poisoned");
+            sdk.as_mut()
+                .and_then(|sdk| sdk.process.try_wait().ok().flatten())
+        };
+        if exit_code.is_none() {
+            let exit_code = {
+                let mut sdk = entry.sdk.lock().expect("job sdk poisoned");
+                sdk.as_mut()
+                    .and_then(|sdk| sdk.process.wait().ok().and_then(|result| result.exit_code))
+            };
+            return exit_code;
+        }
+        return exit_code;
+    }
     let mut guard = entry.child.lock().expect("job child poisoned");
     let Some(child) = guard.as_mut() else {
         return entry.state.lock().expect("job state poisoned").exit_code;
@@ -1660,6 +1929,162 @@ mod tests {
     mod windows_processes {
         use super::*;
 
+        #[test]
+        fn mxc_sdk_job_runs_in_process_and_captures_output() {
+            let root = temp_root("mxc-sdk-job");
+            let engine = JobEngine::new("boot-sdk", root.clone());
+            let policy_dir = root.join("policy");
+            std::fs::create_dir_all(&policy_dir).expect("policy dir");
+            let policy = crate::process_guard::build_mxc_policy_checked(
+                &crate::process_guard::MxcPolicyRequest {
+                    program: "cmd.exe".to_string(),
+                    args: vec![
+                        "/C".to_string(),
+                        "echo MXC_SDK_JOB_OK".to_string(),
+                    ],
+                    cwd: std::env::temp_dir(),
+                    env: BTreeMap::new(),
+                    timeout_ms: 10_000,
+                    read_only_roots: vec![std::env::temp_dir()],
+                    read_write_roots: Vec::new(),
+                },
+            )
+            .expect("mxc policy");
+            let policy_path = policy_dir.join("policy.json");
+            std::fs::write(
+                &policy_path,
+                serde_json::to_vec(&policy).expect("policy bytes"),
+            )
+            .expect("write policy");
+            let plan = LaunchPlan {
+                backend_kind: "windows-mxc".to_string(),
+                backend_revision: "test".to_string(),
+                program: "wxc-exec.exe".to_string(),
+                args: vec![policy_path.to_string_lossy().into_owned()],
+                cwd: Some(std::env::temp_dir()),
+                env: BTreeMap::new(),
+                timeout_ms: 10_000,
+                shell: false,
+                grants: FilesystemPolicy {
+                    read_only_roots: Vec::new(),
+                    read_write_roots: vec![std::env::temp_dir()],
+                },
+                policy_artifact: Some(policy_path),
+                mxc_sdk: Some(crate::job_engine::MxcSdkPlan {
+                    containment: crate::job_engine::MxcContainment::ProcessContainer,
+                }),
+            };
+            let handle = engine.start("mxc-sdk-job", plan).expect("start sdk job");
+            assert_eq!(handle.backend_kind, "windows-mxc");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+            loop {
+                let snapshot = engine.snapshot("mxc-sdk-job").expect("snapshot");
+                if snapshot.status.is_terminal() {
+                    assert!(
+                        matches!(snapshot.status, JobStatus::Succeeded),
+                        "unexpected sdk job status: {snapshot:?}"
+                    );
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "sdk job did not finish: {snapshot:?}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let output = engine
+                .read_output("mxc-sdk-job", "stdout", Some(0), Some(4096))
+                .expect("read sdk job output");
+            assert!(
+                output.data.contains("MXC_SDK_JOB_OK"),
+                "sdk job output missing marker: {:?}",
+                output.data
+            );
+            let _ = engine.cleanup("mxc-sdk-job");
+        }
+
+        #[test]
+        fn mxc_sdk_job_cancel_kills_the_live_process() {
+            let root = temp_root("mxc-sdk-cancel");
+            let engine = JobEngine::new("boot-sdk-cancel", root.clone());
+            let policy_dir = root.join("policy");
+            std::fs::create_dir_all(&policy_dir).expect("policy dir");
+            let policy = crate::process_guard::build_mxc_policy_checked(
+                &crate::process_guard::MxcPolicyRequest {
+                program: "powershell.exe".to_string(),
+                args: vec![
+                    "-NoProfile".to_string(),
+                    "-Command".to_string(),
+                    "Start-Sleep -Seconds 60".to_string(),
+                ],
+                    cwd: std::env::temp_dir(),
+                    env: BTreeMap::new(),
+                    timeout_ms: 60_000,
+                    read_only_roots: vec![std::env::temp_dir()],
+                    read_write_roots: Vec::new(),
+                },
+            )
+            .expect("mxc policy");
+            let policy_path = policy_dir.join("policy.json");
+            std::fs::write(
+                &policy_path,
+                serde_json::to_vec(&policy).expect("policy bytes"),
+            )
+            .expect("write policy");
+            let plan = LaunchPlan {
+                backend_kind: "windows-mxc".to_string(),
+                backend_revision: "test".to_string(),
+                program: "mxc-sdk".to_string(),
+                args: vec![policy_path.to_string_lossy().into_owned()],
+                cwd: Some(std::env::temp_dir()),
+                env: BTreeMap::new(),
+                timeout_ms: 60_000,
+                shell: false,
+                grants: FilesystemPolicy {
+                    read_only_roots: Vec::new(),
+                    read_write_roots: vec![std::env::temp_dir()],
+                },
+                policy_artifact: Some(policy_path),
+                mxc_sdk: Some(crate::job_engine::MxcSdkPlan {
+                    containment: crate::job_engine::MxcContainment::ProcessContainer,
+                }),
+            };
+            engine.start("mxc-sdk-cancel", plan).expect("start sdk job");
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let observed = engine.snapshot("mxc-sdk-cancel").expect("snapshot");
+            if observed.status != JobStatus::Running {
+                let stdout = engine
+                    .read_output("mxc-sdk-cancel", "stdout", Some(0), Some(4096))
+                    .map(|chunk| chunk.data)
+                    .unwrap_or_default();
+                let stderr = engine
+                    .read_output("mxc-sdk-cancel", "stderr", Some(0), Some(4096))
+                    .map(|chunk| chunk.data)
+                    .unwrap_or_default();
+                panic!("sdk job exited before cancel: {observed:?} stdout={stdout:?} stderr={stderr:?}");
+            }
+            let cancel = engine.cancel("mxc-sdk-cancel").expect("cancel sdk job");
+            assert_eq!(cancel.outcome, CancelOutcome::Cancelled, "{cancel:?}");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            loop {
+                let snapshot = engine.snapshot("mxc-sdk-cancel").expect("snapshot");
+                if snapshot.status == JobStatus::Cancelled {
+                    break;
+                }
+                assert_eq!(
+                    snapshot.status,
+                    JobStatus::Running,
+                    "unexpected sdk cancel status: {snapshot:?}"
+                );
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "sdk cancel did not converge: {snapshot:?}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            let _ = engine.cleanup("mxc-sdk-cancel");
+        }
+
         fn plan_for(arguments: &[&str], timeout_ms: u64) -> LaunchPlan {
             let root = std::env::temp_dir();
             // task-204: windows-host plans must carry a policy artifact; the
@@ -1689,6 +2114,7 @@ mod tests {
                     read_write_roots: vec![root],
                 },
                 policy_artifact: Some(policy_artifact),
+                mxc_sdk: None,
             }
         }
 

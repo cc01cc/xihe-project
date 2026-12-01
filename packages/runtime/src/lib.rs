@@ -29,6 +29,7 @@ pub mod log_redact;
 pub mod mcp_protocol;
 pub mod mcp_session;
 pub mod mxc_install;
+pub mod mxc_sdk;
 pub mod nested_repo_kind;
 pub mod observability;
 pub mod plugin;
@@ -39,6 +40,8 @@ pub mod security_defaults;
 pub mod storage;
 pub mod tool_timeout;
 pub mod workspace;
+
+pub mod terminal;
 
 /// SIMD-accelerated standard base64 engine (base64 0.23 `simd-unsafe`,
 /// default-on). `Simd` selects AVX2/NEON at runtime and falls back to the

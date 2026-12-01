@@ -1,6 +1,12 @@
 # XH Runtime 运行拓扑
 
-> 契约状态：`proposed`；实现状态：`partial`（拓扑已落地；Windows backend 一次性执行 + Job 引擎已落地——PLAN-0379/0393/0394/0395/0397；release/resume 与 Docker Job adapter 未完成）；Profile：`architecture`；Owner：Runtime owner；消费者：CP Workspace/Job owner、Agent tool path、UI Workspace、Security capability owner、审查者；来源：PLAN-0389（用户指示补充）；更新：2026-09-21。
+> 契约状态：`proposed`；实现状态：`partial`。
+> 拓扑、Windows 一次性执行、Job 引擎、`root + access` 双隔离、MXC Rust SDK 与 IsolationSession PTY 已落地
+> （PLAN-0379/0393/0394/0395/0397、D-1982/task-1723、D-1985/task-1726）。
+> release/resume 与 Docker Job adapter 未完成。
+> Profile：`architecture`；Owner：Runtime owner；
+> 消费者：CP Workspace/Job owner、Agent tool path、UI Workspace、Security capability owner、审查者；
+> 来源：PLAN-0389（用户指示补充）；更新：2026-12-01。
 
 ## 1. 范围
 
@@ -53,7 +59,9 @@ flowchart LR
 读图结论与适用边界：
 
 - 控制面（CP）与执行面（Runtime）均为宿主机原生进程，UI 只连 CP；PostgreSQL 经 Docker 运行且只由 CP 访问，Runtime 不触达数据库。
-- 每个 Workspace 对应一个 Sandbox 执行实体（当前为 Docker 容器）；宿主 WorkspaceStorage 目录以 bind mount 进入容器 `/workspace`，容器内对 `/workspace` 的读写即宿主目录读写。
+- 每个 Workspace 对应一个由 `executionMode` 选定的 Sandbox 执行实体：
+  `docker` 是容器，`windows-mxc` 是宿主侧 MXC `ProcessContainer`，`windows-host` 是宿主裸进程。
+  图中容器与 bind mount 只表示 `dev:host` 的 Docker 基线；非 Docker 模式不经过容器。
 - shadow Git 与 WorkspaceStorage 同在宿主文件系统；checkpoint slice 由 Runtime host 侧引擎直接操作，不 bind 进 Sandbox。
 - 本图以 `dev:host` 开发拓扑为基准；Compose 部署把 CP/Agent/Runtime 放入容器，但职责划分与通信方向不变。
 
@@ -94,7 +102,7 @@ flowchart LR
 | Checkpoint | `checkpoint.rs` | host-side shadow Git slice capture/revert/GC |
 | Import | `import_job.rs` | source browser、managed copy、进度/取消/失败清理 |
 | Workspace events | `workspace_events.rs` | 递归 watcher → CP event ingress（bounded queue） |
-| 容器内执行器 | `xihe-container-runtime`（镜像内） | `--oneshot` stdin 单帧 op JSON → stdout 单帧 result JSON；管理 `/tmp/xihe-jobs` |
+| 容器内执行器 | `xihe-container-runtime`（镜像内） | Docker baseline 的 `--oneshot` stdin 单帧 op JSON → stdout 单帧 result JSON；管理 `/tmp/xihe-jobs` |
 
 ## 5. 执行通道与 Sandbox
 
@@ -115,7 +123,9 @@ flowchart TB
 
 读图结论与适用边界：
 
-- `executionMode` 决定执行实体；通道决定一次操作如何进出执行实体。Docker backend 支持三条通道；`session` 在其他 backend 是可选能力，缺失时按 `UNSUPPORTED` 显式返回，不因 Docker 支持就声称所有 backend 支持长驻会话。
+- `executionMode` 决定执行实体；通道决定一次操作如何进出执行实体。
+  Docker backend 支持三条通道；host/MXC 的 stdio MCP 是宿主进程（D-1983），不走 Docker `exec attach`。
+  `session` 仍是可选能力，缺失时按 `UNSUPPORTED` 显式返回。
 - MXC 与宿主执行均已支持一次性命令与后台 Job（Job Object 归属、kill-on-close、有界输出、取消确认，PLAN-0393/0397）；`windows-host` 直接在宿主产生裸进程，不经过任何收容。
 
 执行通道语义：
@@ -125,7 +135,7 @@ flowchart TB
 | Job cleanup / capabilities | CP `.../jobs/cleanup`（`{jobId}` → outcome/reason/processes）、`.../jobs/capabilities`（0390 形能力，含 `unavailableReason`） | 非 Docker 模式由 `job_engine` 提供；Docker 模式 capabilities 显式 501 `JOB_BACKEND_LAUNCH_PENDING` | 能力经 CP environment `jobCapability` 上行 UI |
 | backend-neutral Job start | CP `POST /internal/v1/runtime/workspaces/{ws_id}/jobs/start` → 该 Workspace backend 的 launcher | request `jobId` 是 Workspace Job domain ID；response echo `jobId` 并返回 backend handle `runtimeJobId`。无 launcher 显式 `501 JOB_BACKEND_LAUNCH_PENDING` | Workspace Job（scope `run/session/workspace`）；CP 是 durable 唯一写者 |
 | per-request oneshot exec | create_exec → start_exec(attach) → 单帧 op JSON → 读首个完整 result JSON → EOF 清理 | 单次操作 | 文件/命令/PDF/审批后 apply_patch |
-| 宿主 stdio 会话 | 宿主子进程（非 TTY，换行分隔 JSON-RPC） | `(workspace, serverId, lane)` 会话，FIFO 单飞 | stdio MCP server |
+| 宿主 stdio 会话 | 宿主子进程（非 TTY，换行分隔 JSON-RPC） | `(workspace, serverId, lane)` 会话，FIFO 单飞 | stdio MCP server（host/MXC lane；Docker lane retired） |
 | detach job（Docker backend 实现） | start_exec(detach) + `/tmp/xihe-jobs/{runtimeJobId}` 状态文件 | job 终态或 TTL 清理 | 后台进程 |
 
 Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 bind mount `workspacePath:/workspace:rw`；Strict profile `network_mode=none`；无端口发布；`cap_drop=ALL` + `no-new-privileges`；Strict/Isolated readonly rootfs；资源默认 512MB / 2 CPU / 100 pids，经 `XIHE_SANDBOX_MEMORY_MB` / `XIHE_SANDBOX_CPUS` / `XIHE_SANDBOX_PIDS_LIMIT` 覆盖（env 为部署权威）。
@@ -135,13 +145,16 @@ Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 b
 | `executionMode` | 执行实体 | 宿主机资源使用 | 状态 |
 |---|---|---|---|
 | `docker` | Linux 容器（Docker Engine） | WorkspaceStorage 以 bind mount 进入容器；容器 FS 临时 | 当前实现 |
-| `windows-mxc` | MXC 收容进程（base container） | 允许目录内执行与文件访问，受 probe 能力约束 | experimental，须标注实验性 |
-| `windows-host` | 宿主裸进程 | 完整宿主资源，无 Workspace 外写保护 | 用户显式选择；非 fallback |
+| `windows-mxc` | MXC `ProcessContainer`（base container） | 路径授权按 `root + access` 分流；另有 IsolationSession PTY | experimental；两档能力不重叠 |
+| `windows-host` | 宿主裸进程 | 完整宿主资源；路径范围只是 advisory，无 Workspace 外写保护 | 用户显式选择；非 fallback |
 
 条款：
 
 - `windows-host/unrestricted` **MUST** 由用户显式选择，**MUST NOT** 由 Docker/MXC 失败自动触发；且必须有权限、确认、审计、超时与取消。
 - `windows-mxc` **MUST** 对 policy 与 UI 消费者可见 experimental 状态；能力缺失显式 `UNSUPPORTED` 并给出 reason。
+- `windows-mxc` 的 `ProcessContainer` 路径授权与 `IsolationSession` 的独立 OS 账户是两档不重叠能力，均已接线。
+  `IsolationSession` 拒绝全部 `policy.filesystem`，其 Windows agent user 与 XH 成员没有映射；
+  不得把任一档写成「路径级授权 + 独立 OS 身份」的单一 backend（D-1984/D-1985）。
 - 缺能力、探测失败、未知 Workspace **MUST** fail-closed；禁止静默 fallback 到其他 backend 或只读降级。
 - Windows 进程收容机制与进程树不变式（Job Object 回收归引擎、无 PID namespace、超时/取消/父退出清空整树）见 `spec/workspace/sandbox-backend.md`「Windows 进程收容与进程树语义」；Job 生命周期与恢复语义见 `spec/workspace/execution-job.md`。
 - 执行模式切换（MXC ↔ 宿主）复用既有 Workspace generation/operation identity；切换时旧模式的 Job 与在飞一次性执行由 Runtime 引擎终止，CP 侧另有 `WORKSPACE_BUSY` 门禁（PLAN-0379 T3.5）。
@@ -152,6 +165,9 @@ Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 b
 - CP `Workspace.hostPath` 原值持久化与「CP 保存逻辑 binding、Runtime 保存 canonical path」目标存在 drift（PLAN-0389 `evidence/current-state.md`）。
 - `ensure/destroy` 接缝当前位于 WorkspaceManager/WorkspaceRegistry 双路径，收敛由后续生命周期专项承接（DEV-031 §1）。
 - `windows-mxc` / `windows-host` backend 实现与真实运行证据已落地（PLAN-0379 一次性执行 + 0393 Job 引擎 + 0394/0395 adapter + 0397 one-shot 收敛；10 条 conformance 两适配器 10/10，浏览器证据见 0396）。
+- MXC Rust SDK、官方 PTY（`spawn_with_pty`）与 `IsolationSession` 已由 `task-1726` 接线
+  （D-1985 冻结上限、工具面归属与 exe 兜底）；生产构建必须显式启用
+  `mxc-sdk-isolation-session`，缺失时显式 `UNSUPPORTED`，不静默回退 `wxc-exec.exe`。
 
 ## 8. 验证映射
 

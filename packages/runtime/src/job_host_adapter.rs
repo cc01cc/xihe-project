@@ -78,6 +78,7 @@ pub fn build_host_job(
             read_write_roots: vec![workspace],
         },
         policy_artifact: Some(policy_artifact),
+        mxc_sdk: None,
     })
 }
 

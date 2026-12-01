@@ -140,6 +140,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         router: router.clone(),
         job_engine: job_engine.clone(),
         mcp_sessions: mcp_sessions.clone(),
+        terminals: Arc::new(xihe_runtime::terminal::TerminalManager::new()),
         sandbox_backend: sandbox_backend.clone(),
         lifecycle: lifecycle.clone(),
         checkpoints: Arc::new(checkpoint_service),
@@ -245,6 +246,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
 
     let service_ensurer = workspace_ensurer;
     let service_workspace_event_watchers = app_state.workspace_event_watchers.clone();
+    let mcp_app_state = Arc::clone(&app_state);
     let service = StreamableHttpService::new(
         move || {
             let ws_id = CURRENT_WS_ID
@@ -306,6 +308,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
                 profile,
                 router.clone(),
                 browser,
+                mcp_app_state.terminals.clone(),
             );
             Ok(runtime)
         },
@@ -352,6 +355,8 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     // This is bounded: each stop has 10s timeout inside WorkspaceManager::stop_container.
     tracing::info!("runtime_shutdown_started: draining and stopping managed sandboxes");
     app_state.mcp_sessions.shutdown_all().await;
+    let terminals = app_state.terminals.shutdown_all();
+    tracing::info!("runtime_shutdown_terminals_closed: {}", terminals);
     {
         let ids: Vec<String> = {
             let mgr = app_state.manager.lock().await;

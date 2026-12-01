@@ -77,7 +77,7 @@ run = "pnpm run build"
 dir = "packages/ui"
 
 [tasks."build:runtime"]
-run = "node ../../packages/xhkit/src/gates/cargo-run.mts build --release"
+run = "node ../../packages/xhkit/src/gates/cargo-run.mts build --release --features mxc-sdk-isolation-session"
 dir = "packages/runtime"
 
 [tasks.test]

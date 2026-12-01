@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 #[cfg(windows)]
 use std::process::Stdio;
+#[cfg(windows)]
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -536,12 +538,9 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
 
     #[cfg(windows)]
     {
-        // task-992: every launch path shares one resolver so a product-managed
-        // install is actually used (env > instance override > managed > PATH).
-        let executable = crate::mxc_install::resolve_mxc_executable_or_path()
-            .map(|resolved| resolved.path.to_string_lossy().into_owned())
-            .map_err(|error| RuntimeError::Command(format!("{}: {error}", error.code())))?;
-        // PLAN-0394: the same builder serves one-shot and job paths.
+        // D-1985: production executes the policy in-process through mxc-sdk.
+        // `wxc-exec.exe` is a debug/probe path only and must never be a
+        // precondition here.
         let cwd = request.cwd.clone().expect("validated cwd");
         let config = build_mxc_policy_checked(&MxcPolicyRequest {
             program: request.program.clone(),
@@ -553,55 +552,19 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
             read_write_roots: request.filesystem.read_write_roots.clone(),
         })
         .map_err(|error| RuntimeError::Command(format!("{}: {error}", error.code())))?;
-        let config_path = std::env::temp_dir().join(format!(
-            "xihe-mxc-{}-{}.json",
-            std::process::id(),
-            uuid::Uuid::new_v4()
-        ));
-        let config_bytes = serde_json::to_vec(&config)
+        let policy_json = serde_json::to_string(&config)
             .map_err(|error| RuntimeError::Command(format!("serialize MXC policy: {error}")))?;
-        tokio::fs::write(&config_path, config_bytes).await?;
-        let mut command = tokio::process::Command::new(&executable);
-        command
-            .arg(&config_path)
-            .kill_on_drop(true)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        hide_console_window(&mut command);
-        let mut child = command.spawn().map_err(RuntimeError::Io)?;
-        let pid = child.id();
-        let captured = match capture_capped(
-            &mut child,
+        let policy_json = crate::mxc_sdk::policy_for_sdk(&policy_json)
+            .map_err(|error| RuntimeError::Command(error.to_string()))?;
+        let (process, streams) = crate::mxc_sdk::MxcJobProcess::spawn(&policy_json)
+            .map_err(|error| RuntimeError::Command(error.to_string()))?;
+        let captured = capture_mxc_sdk(
+            process,
+            streams,
             request.timeout_ms,
             request.output_limit_bytes,
-            "MXC process",
         )
-        .await
-        {
-            Ok(captured) => captured,
-            Err(error) => {
-                if let Some(pid) = pid
-                    && matches!(error, RuntimeError::ProcessTimeout { .. })
-                {
-                    // BL-606: cleanup runs exactly when the child misbehaved, so the cleanup leg
-                    // fails exactly when we most need the original error. Propagating it (`?`)
-                    // replaced `ProcessTimeout` with `ProcessTreeCleanupFailed`, which flips the
-                    // caller's retry/idempotency decision on a run whose child may still be alive.
-                    // Keep the original error; log the cleanup failure instead of promoting it.
-                    if let Err(cleanup_error) = terminate_process_tree(pid).await {
-                        tracing::warn!(
-                            pid,
-                            error = %cleanup_error,
-                            original = %error,
-                            "process tree cleanup failed after timeout; keeping the original error"
-                        );
-                    }
-                }
-                let _ = tokio::fs::remove_file(&config_path).await;
-                return Err(error);
-            }
-        };
-        let _ = tokio::fs::remove_file(&config_path).await;
+        .await?;
         Ok(ProcessResult {
             exit_code: captured.exit_code,
             timed_out: false,
@@ -611,6 +574,82 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
             stderr_truncated: captured.stderr_truncated,
         })
     }
+}
+
+#[cfg(windows)]
+async fn capture_mxc_sdk(
+    process: crate::mxc_sdk::MxcJobProcess,
+    streams: crate::mxc_sdk::MxcJobStreams,
+    timeout_ms: u64,
+    output_limit_bytes: Option<u64>,
+) -> Result<CappedCapture> {
+    let cap = output_limit_bytes
+        .unwrap_or(DEFAULT_OUTPUT_CAP_BYTES)
+        .max(1024) as usize;
+    let stdout_task = streams
+        .stdout
+        .map(|stream| tokio::task::spawn_blocking(move || read_capped_blocking(stream, cap)));
+    let stderr_task = streams
+        .stderr
+        .map(|stream| tokio::task::spawn_blocking(move || read_capped_blocking(stream, cap)));
+    let process = Arc::new(process);
+    let outcome = tokio::task::spawn_blocking(move || process.wait_bounded(timeout_ms))
+        .await
+        .map_err(|error| RuntimeError::Command(format!("MXC SDK wait join: {error}")))?
+        .map_err(|error| RuntimeError::Command(error.to_string()))?;
+    if outcome.timed_out {
+        return Err(RuntimeError::ProcessTimeout {
+            detail: format!("MXC process exceeded {timeout_ms}ms"),
+        });
+    }
+    let (stdout, stdout_truncated) = match stdout_task {
+        Some(task) => task
+            .await
+            .map_err(|error| RuntimeError::Command(format!("MXC stdout join: {error}")))?,
+        None => (Vec::new(), false),
+    };
+    let (stderr, stderr_truncated) = match stderr_task {
+        Some(task) => task
+            .await
+            .map_err(|error| RuntimeError::Command(format!("MXC stderr join: {error}")))?,
+        None => (Vec::new(), false),
+    };
+    Ok(CappedCapture {
+        exit_code: outcome.exit_code,
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&stderr).into_owned(),
+        stdout_truncated,
+        stderr_truncated,
+    })
+}
+
+#[cfg(windows)]
+fn read_capped_blocking<R: std::io::Read>(mut reader: R, cap: usize) -> (Vec<u8>, bool) {
+    let mut collected: Vec<u8> = Vec::with_capacity(cap.min(16 * 1024));
+    let mut buffer = [0u8; 16 * 1024];
+    let mut truncated = false;
+    loop {
+        match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => {
+                let remaining = cap.saturating_sub(collected.len());
+                if remaining == 0 {
+                    truncated = true;
+                    continue;
+                }
+                let take = read.min(remaining);
+                collected.extend_from_slice(&buffer[..take]);
+                if take < read || collected.len() >= cap {
+                    truncated = true;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "MXC SDK capped capture read failed");
+                break;
+            }
+        }
+    }
+    (collected, truncated)
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -708,6 +747,7 @@ pub use policy::build_mxc_policy_for_test as build_mxc_policy;
 pub use policy::{
     MxcEnvError, MxcPolicyRequest, SANDBOX_ENV_ALLOWLIST, build_mxc_policy_checked, resolve_mxc_env,
 };
+pub use probe::quote_windows_argument;
 
 /// BL-606 regression seam (compiled into **test builds on Windows only**).
 ///
@@ -751,7 +791,7 @@ pub(crate) async fn terminate_process_tree(pid: u32) -> Result<()> {
 }
 
 mod probe;
-use probe::{mxc_path, probe_mxc, quote_windows_argument};
+use probe::{mxc_path, probe_mxc};
 // Only the in-module tests drive these two directly.
 #[cfg(test)]
 use probe::{MxcProbeCommandFailure, run_mxc_probe_command};

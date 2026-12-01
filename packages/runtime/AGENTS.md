@@ -50,9 +50,11 @@ src/
 ├── workspace.rs       # 容器 + bridge 生命周期（Strict network-none + per-request exec）
 ├── container_runtime.rs # 容器内 runtime CLI（oneshot + /tmp/xihe-jobs；HTTP daemon 已退役）
 ├── inventory.rs       # 启动时 negative fallback 扫描
+├── mxc_sdk.rs         # 进程内 mxc-sdk 一次性执行 + IsolationSession PTY adapter
+├── terminal.rs        # 独立 terminal_* 工具面（PTY 生命周期 / 并发 admission）
 ├── job_engine/        # Windows 进程 Job 引擎（Job Object 归属 / 有界输出 / 取消与清理）
 ├── backend.rs         # SandboxBackend 接缝（ensure/destroy/execute/capabilities）
-├── mcp_session.rs     # stdio MCP 会话（exec attach 直连；状态机 / 预算 / kill 回收）
+├── mcp_session.rs     # stdio MCP 会话（windows-host/mxc 宿主子进程；状态机 / 预算 / kill 回收）
 ├── remote_mcp.rs      # 远程 MCP 出网
 ├── ws_file_handler.rs # workspace 文件处理
 ├── workspace_events.rs # host notify watcher（有界队列 + 防抖；overflow → snapshot_required）

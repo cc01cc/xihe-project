@@ -184,12 +184,21 @@ impl WorkspaceExecutionRouter {
             .cloned()
     }
 
+    /// Materialize the workspace and return its current execution mode.
+    ///
+    /// `execution_mode` is intentionally a last-materialized fact; tools that
+    /// need a live backend decision (the PTY face) must use this instead so the
+    /// first tool call does not report a false `UNSUPPORTED`.
+    pub async fn materialized_execution_mode(&self, workspace_id: &str) -> Result<String> {
+        Ok(self.ensure(workspace_id).await?.execution_mode)
+    }
+
     /// PLAN-0317 T2.9：追偿未确认终止；返回需要回调 CP 的迟到终止列表。
     pub async fn retry_unconfirmed_terminations(&self) -> Vec<LateTermination> {
         self.in_flight.retry_unconfirmed(&self.docker).await
     }
 
-    pub(super) async fn ensure(
+    pub(crate) async fn ensure(
         &self,
         workspace_id: &str,
     ) -> Result<crate::gateway::XiheRuntimeInstance> {

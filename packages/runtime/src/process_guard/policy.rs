@@ -219,6 +219,10 @@ pub fn build_mxc_policy_checked(request: &MxcPolicyRequest) -> MxcEnvResult<serd
         }
     }
     Ok(serde_json::json!({
+        // Contract 0.8.0-alpha remains the legacy `wxc-exec.exe` debug/probe
+        // shape. The SDK adapter upgrades a copy to 1.0.0 before calling
+        // `mxc_sdk`, so the explicit exe path keeps working and production
+        // never silently depends on it.
         "version": "0.8.0-alpha",
         "containment": "processcontainer",
         "process": process,

@@ -249,6 +249,7 @@ mod tests {
                 read_write_roots: vec![std::env::temp_dir()],
             },
             policy_artifact: artifact,
+            mxc_sdk: None,
         }
     }
 

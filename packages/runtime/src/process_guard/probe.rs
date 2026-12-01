@@ -11,7 +11,7 @@ pub(super) fn mxc_path(path: &Path) -> String {
     }
 }
 
-pub(super) fn quote_windows_argument(value: &str) -> String {
+pub fn quote_windows_argument(value: &str) -> String {
     if value.is_empty() || value.chars().any(char::is_whitespace) {
         format!("\"{}\"", value.replace('"', "\\\""))
     } else {
@@ -60,6 +60,45 @@ pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
 
     #[cfg(windows)]
     {
+        // D-1985: capability is answered by the compiled SDK first. The legacy
+        // `wxc-exec.exe --probe` is a debug/compatibility path only and must not
+        // decide whether production MXC is available.
+        let sdk_available = match crate::mxc_sdk::probe_backend(
+            crate::job_engine::MxcContainment::ProcessContainer,
+        ) {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(
+                    backend = "windows-mxc",
+                    code = error.code,
+                    message = %error.message,
+                    "mxc SDK capability probe failed"
+                );
+                false
+            }
+        };
+        if sdk_available {
+            return Ok(BackendCapabilitySnapshot::available(
+                "windows-mxc",
+                "builtin",
+                "experimental",
+                "windows-mxc",
+                Some(diagnostics(None)),
+            ));
+        }
+        // D-1985: the SDK is the production path. The legacy executable is a
+        // debug/probe-only fallback and must be opted in explicitly; a machine
+        // that merely has an old exe installed does not make MXC available.
+        if std::env::var("XIHE_MXC_LEGACY_EXE_PROBE").ok().as_deref() != Some("1") {
+            return Ok(BackendCapabilitySnapshot::unavailable(
+                "windows-mxc",
+                "builtin",
+                "experimental",
+                "windows-mxc",
+                crate::mxc_sdk::SDK_UNAVAILABLE_CODE,
+                Some(diagnostics(None)),
+            ));
+        }
         let executable = match crate::mxc_install::resolve_mxc_executable() {
             Ok(resolved) => resolved.path.to_string_lossy().into_owned(),
             Err(error) => {

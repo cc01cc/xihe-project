@@ -250,6 +250,10 @@ pub(crate) async fn workspace_job_capabilities_handler(
         if let Some(file_operations) = file_projection.get("fileOperations") {
             object.insert("fileOperations".to_string(), file_operations.clone());
         }
+        object.insert(
+            "terminal".to_string(),
+            xihe_runtime::terminal::capability(&instance.execution_mode),
+        );
     }
     Ok(AxumJson(capability))
 }

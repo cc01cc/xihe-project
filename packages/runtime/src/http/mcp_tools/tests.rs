@@ -22,6 +22,31 @@ fn tool_router_lists_builtin_tools() {
     );
 }
 
+/// D-1985: the PTY face is independent from `execute_command` and must be
+/// visible even when the backend is unavailable; the call itself fails closed.
+#[test]
+fn tool_router_lists_the_six_terminal_tools() {
+    let tools = XiheRuntime::tool_router().list_all();
+    let names: Vec<String> = tools.iter().map(|tool| tool.name.to_string()).collect();
+    for expected in [
+        "terminal_start",
+        "terminal_write",
+        "terminal_read",
+        "terminal_resize",
+        "terminal_close",
+        "terminal_wait",
+    ] {
+        assert!(
+            names.iter().any(|name| name == expected),
+            "{expected} missing from the tool surface"
+        );
+    }
+    assert!(
+        !names.iter().any(|name| name == "execute_command_terminal"),
+        "the terminal face must not be folded into execute_command"
+    );
+}
+
 /// task-993: the browser slice is exactly the four native tools; the unsafe ones stay absent.
 #[test]
 fn tool_router_exposes_exactly_the_four_browser_tools() {

@@ -201,7 +201,7 @@
       "file": "src/process_guard.rs",
       "line": 1163,
       "category": "bl",
-      "reason": "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`",
+      "reason": "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`",
       "ref": "BL-568/task-46",
       "note": null,
       "tier": "test:runtime:lib:ignored:mxc"
@@ -211,7 +211,7 @@
       "file": "src/process_guard.rs",
       "line": 1192,
       "category": "bl",
-      "reason": "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`",
+      "reason": "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`",
       "ref": "BL-568/task-46",
       "note": null,
       "tier": "test:runtime:lib:ignored:mxc"
@@ -221,7 +221,7 @@
       "file": "src/process_guard.rs",
       "line": 1236,
       "category": "bl",
-      "reason": "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`",
+      "reason": "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`",
       "ref": "BL-568/task-46",
       "note": null,
       "tier": "test:runtime:lib:ignored:mxc"
@@ -231,7 +231,7 @@
       "file": "src/process_guard.rs",
       "line": 1264,
       "category": "bl",
-      "reason": "needs host MXC (XIHE_MXC_EXECUTABLE); run `mise run test:runtime:lib:ignored:mxc`",
+      "reason": "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`",
       "ref": "BL-568/task-46",
       "note": null,
       "tier": "test:runtime:lib:ignored:mxc"

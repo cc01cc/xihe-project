@@ -106,6 +106,7 @@ futures-util = "0.3"
 
 # === NEW: Windows Process Job engine (PLAN-0393) ===
 [target.'cfg(windows)'.dependencies]
+mxc-sdk = { version = "1.1.0", default-features = false }
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -117,6 +118,11 @@ windows-sys = { version = "0.61.2", features = [
 [dependencies.tower]
 version = "0.5"
 features = ["util"]
+
+[features]
+default = []
+# D-1985: opt-in only; absent means the SDK reports MXC_SDK_UNAVAILABLE.
+mxc-sdk-isolation-session = ["mxc-sdk/isolation_session"]
 
 [lints.rust]
 unsafe_code = "deny"

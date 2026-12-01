@@ -141,6 +141,22 @@ MCP 侧审计动作（T2.3 读回契约，新增动作须同批改本节与 [`se
 | P-a 只看 | 主体持有 `read`（`WS_VIEWER`+ 或实例 `read`），且为该 workspace 成员 | 真实 Agent run 调 `git_status`（并及 `git_diff`/`git_log`） | tool-result 成功且与工作树实际一致；审计流新增 `tool=git_status action=request`；**无** `authorization_grant_denied` |
 | P-b 只看 | 构造无 `read` 的主体（仅 `workspace:admin` 或空原子）且在该 workspace | 同一 run 调 `git_status` | 无副作用；返回编码 `TOOL_GRANT_DENIED` tool-result（**非裸 403**）；SSE `tool_exec_denied`；审计流新增 `action=authorization_grant_denied`、`detail=no matching grant or workspace membership`；**无** pending approval 行 |
 | P-c 未知工具 | 调用未登记工具名（此处「未登记」指 `ToolFaceRegistry` 无该工具面，**不是**工具目录里不存在；目录中不存在名字走 §2 的显式错误路径：实测 400 `UNKNOWN_TOOL` + 审计 `unknown_tool`，`McpProxyController#handleToolsCall:983-989`） | `tools/call` | `TOOL_GRANT_DENIED`；审计流有 `policy_hard_deny` 或 `authorization_grant_denied` |
+
+### 3.7 terminal 工具面（D-1985）
+
+`terminal_start` / `terminal_write` / `terminal_read` / `terminal_resize` /
+`terminal_close` / `terminal_wait` 是独立 PTY 面，**不是** `execute_command`
+的交互模式。
+
+- `terminal_start` 必须携带 `runId`；每个 run 最多一个 state-aware sandbox。
+- 每 workspace 默认同时 8 个 IsolationSession sandbox，达上限显式
+  `TERMINAL_CAPACITY_EXCEEDED`，不静默排队或串行。
+- 六个工具面都消耗既有 `exec` 原子；不新增原子。
+- PTY 只落在 IsolationSession；`ProcessContainer` 返回 `UNSUPPORTED`。
+- `mxc-sdk-isolation-session` feature 缺失时返回
+  `UNSUPPORTED`/`MXC_SDK_UNAVAILABLE`，不静默回退 `wxc-exec.exe`。
+- `terminal_read` 带 `waitMs`（默认 500 ms），返回 `eof`/`droppedBytes`/
+  `pendingBytes`；不得让一次工具调用无限阻塞。
 | P-d 目录基线 | 同 P-b 主体 | `tools/list` | 记录当前行为为基线（目录仍含三工具）；v1 不要求过滤，**不判失败** |
 | P-e 回归 | G8 合入后的 L1 波次 | checkpoint capture/restore；`git_diff`/`git_log` 与 CLI 对照 | checkpoint 链绿（V4）；读工具不改 index/refs（前后 `git status` 一致）；运行日志无 `ShadowGit` 路径命中 |
 

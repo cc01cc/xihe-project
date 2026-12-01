@@ -105,6 +105,7 @@
                 xihe_runtime::mcp_session::McpSessionManager::new()
                     .expect("session manager for tests"),
             ),
+            terminals: Arc::new(xihe_runtime::terminal::TerminalManager::new()),
             sandbox_backend: Arc::new(xihe_runtime::backend::DockerBackend::new(
                 ensurer.clone(),
                 manager.clone(),
@@ -206,6 +207,7 @@
                 xihe_runtime::mcp_session::McpSessionManager::new()
                     .expect("session manager for tests"),
             ),
+            terminals: Arc::new(xihe_runtime::terminal::TerminalManager::new()),
             sandbox_backend: Arc::new(xihe_runtime::backend::DockerBackend::new(
                 ensurer.clone(),
                 manager.clone(),

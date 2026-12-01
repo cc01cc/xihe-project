@@ -131,7 +131,11 @@ capabilities() -> { available, reason, diagnostics? }
 
 ## 6. 长驻 stdio MCP 三档映射
 
-> stdio（标准输入输出管道）是 MCP 连接本地进程的默认传输方式；这类 MCP server 进程需要它所在执行环境内的文件与环境。当前实现是 **docker 后端专用**：宿主用 `exec attach` 在已物化的 workspace 容器内拉起该进程（`mcp_session.rs` 的 `start_process` 调 `create_exec(container_name(ws), ...)`），`windows-mxc` / `windows-host` 后端没有等价进程承载，会话能力未声明。本节「三档」指契约对这类长驻进程的支持等级。
+> stdio（标准输入输出管道）是 MCP 连接本地进程的默认传输方式。
+> 这类 server 需要所在执行环境内的文件与环境。
+> 当前实现按 `executionMode` 选择 lane（`mcp_session.rs`）：`windows-host` / `windows-mxc` 拉起宿主子进程；
+> `docker` lane 已 retired，显式失败，不回退宿主（D-1983）。
+> 本节「三档」指契约对这类长驻进程的支持等级。
 
 | 档 | 条件 | 行为 |
 |---|---|---|
@@ -139,7 +143,12 @@ capabilities() -> { available, reason, diagnostics? }
 | 2. per-call execute | 仅有 `execute` | 每次调用启动一个新进程（MCP 本身无会话状态；代价是冷启动、无进程内状态） |
 | 3. 不支持 | 两者皆无 | 返回 `UNSUPPORTED`（fail-closed，不静默改走其他方式） |
 
-现状：`session` 档已在 docker 后端落地（PLAN-0347 起宿主 `exec attach` 长驻会话直连，容器内 HTTP bridge、端口发布与容器 IP 解析已删除）；`windows-mxc` / `windows-host` 后端尚未声明 `session`，stdio MCP 在它们上面不可用——按第 3 档 fail-closed 返回 `UNSUPPORTED`，不会静默改走 per-call execute。
+现状：stdio MCP 的宿主子进程承载已落地（`windows-host` / `windows-mxc`，`McpExecutionLane`）。
+Docker 的 `exec attach` lane 已 retired，不得作为当前产品路径。
+驱动式交互式 PTY 是另一档能力，已通过 `terminal_*` 工具面接入
+（D-1985，`task-1726`）：MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
+该面要求显式启用 `mxc-sdk-isolation-session` Cargo feature；未启用时 fail-closed。
+不得用一次性执行伪装长驻终端。
 
 ## 7. 现状映射（三后端）
 
@@ -147,7 +156,7 @@ capabilities() -> { available, reason, diagnostics? }
 |---|---|---|
 | `execute` | per-request exec（`xihe-container-runtime --oneshot`） | 已在接缝上 |
 | `ensure` / `destroy` | 容器生命周期 + 物化重建；`WorkspaceManager`/`Registry` 双路径 | 双路径收敛归工作区生命周期专项 |
-| `session` | 长驻 `exec attach` 会话（`mcp_session.rs`）；原容器内 bridge 已随 PLAN-0347 删除 | 仅 docker 后端声明；MXC/host 无等价承载 |
+| `session` | 宿主子进程会话（`mcp_session.rs`，`windows-host` / `windows-mxc`）；Docker lane retired | PTY 是独立的 IsolationSession 工具面（`terminal_*`） |
 | `endpoint(port)` | 无端口发布（原 39001 发布方案已退役） | 「vestigial（残留、已无消费者）」 |
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
 | 快照/回滚 | 不在沙盒层（属工作区文件变更层，归 PLAN-0328 范围） | 与执行实体解耦 |
@@ -155,10 +164,21 @@ capabilities() -> { available, reason, diagnostics? }
 
 | 后端 | 当前状态 | 能力边界 |
 |---|---|---|
-| `windows-mxc` | 可用，优先 | 宿主侧受限沙盒；路径白名单来自 ExecutionRoot |
-| `windows-host` | 可用，需用户显式选择 | 只做路径守卫，不是进程级隔离 |
+| `windows-mxc` | 可用，优先 | MXC `ProcessContainer` 路径前缀 + `root`/`access`；Rust SDK 一次性执行与 IsolationSession PTY 已接线 |
+| `windows-host` | 可用，需用户显式选择 | 只做路径守卫；path scope 仅 advisory，不是进程级隔离 |
 | `docker` | 完全冻结 | `managed_import` 保留 identity，产品与测试面一起冻 |
+
 当前 backend 方向：`windows-mxc` 由 PLAN-0379 承接，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线由 PLAN-0377/0380 后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
+
+MXC 两档能力不得混写（D-1984）：
+
+- `ProcessContainer` + `readwritePaths`/`readonlyPaths` 是路径前缀授权。
+- `IsolationSession` 每次 provision 创建独立 Windows agent user 与会话，拒绝全部 `policy.filesystem`；
+  其 agent user 与 XH 成员没有映射。
+- `ephemeralWorkspacePath` 是 calling user 与 agent user 的共享暂存目录；
+  caller 能访问所有并发 sandbox 的 workspace，
+  因此 per-sandbox OS 边界不是 per-XH-member 文件边界。
+- 路径冲突/写冲突检测属 agent/CP 编排层，不属沙箱。
 
 `docker` 没有退役，但**当前不可用**：它仍是 `managed_import` 的唯一执行后端（backend identity 保留、代码不删），按 PLAN-0618（2026-11-01 用户裁定）**完全冻结**——产品面（新建/执行/聊天）+ 测试面 + 默认值一起冻，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。解冻后行为恢复（改 `XIHE_WORKSPACE_DOCKER_BACKEND` + 恢复冻结测试组，见 [DEV-018](DEV-018-known-issues.md)「docker 后端冻结范围」）。用户侧入口（新建 direct-attach、挂载已有目录、MXC 与宿主的能力/风险差异、受管工作区不可转换）见 USER-001 §2.6。
 
