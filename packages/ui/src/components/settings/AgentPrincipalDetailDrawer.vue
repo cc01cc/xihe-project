@@ -933,6 +933,7 @@ function discardAndClose() {
                             field-prefix="apd-model-binding"
                             hint-prefix="apd-model-binding-hint"
                             :intent="modelIntent"
+                            hide-restrict
                             :disabled="!canEdit('model')"
                         />
                         <p

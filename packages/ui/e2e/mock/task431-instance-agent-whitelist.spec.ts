@@ -1,23 +1,18 @@
-import { expect, test } from "./helpers/mock-test";
-import { setupMockAuth } from "./helpers/auth";
-import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
-// task-264 / D-1654：补回批2(4c3d90c0c)误删的 Page 类型——下方函数签名仍用它作类型标注。
 import type { Page } from "@playwright/test";
+import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { setupMockAuth } from "./helpers/auth";
+import { expect, test } from "./helpers/mock-test";
 
 /**
- * task-431：编辑面 dirty-check 按**规范化白名单三态**比对的真指针链路。
+ * task-431：智能体详情模型意图的 dirty-check。
  *
- * <p>真因（cp-1 task-423 / c7ace6f42 核实）：列表投影**本来就带** `allowedModels`（契约 required、
- * `array|null`、键恒在），而 UI 旧口径以为它不在投影里 ⇒ 「勾了白名单就算改动」，预填原样保存也会
- * 白写一次 PATCH（多一条审计）。现在比的是语义：null 与 [] 同义、条目排序去重后逐项比。</p>
- *
- * <p>为什么在浏览器里验：勾选框是 reka Checkbox、三段是 reka Select（jsdom 里程序化交互不可靠，
- * `packages/ui/AGENTS.md`：交互归 Playwright）。单测钉载荷与三态判据，这里钉「预填真的勾上了、
- * 原样保存真的点不动、取消勾选真的发出 allowedModels:null」。</p>
+ * <p>原卡的“允许模型白名单”已退役。当前抽屉只保留 provider + model 意图；
+ * 本节保留原卡真正的防白写判据：预填即基线，原样保存不能发 PATCH；改了模型才发，
+ * 且只发变化的键，绝不携带 allowedModels。</p>
  */
-// task-96/task-97（用户裁定「智能体是组织成员，不是资源」）：实例层平台智能体不再是
-// `/resources/agents?layer=INSTANCE`（该 URL 现 302 到本页），而是设置区的独立页。
-const PANEL_URL = "/settings/instance/agent-principals";
+
+const UNIT_ID = "ou-root";
+const PRINCIPAL_ID = "agent-seed";
 
 function json(body: unknown, status = 200) {
     return { status, contentType: "application/json", body: JSON.stringify(body) };
@@ -40,16 +35,63 @@ const CHAT_CONNECTION = {
     revision: 1,
 };
 
-async function stubPermissions(page: Page): Promise<void> {
-    await page.route("**/api/v1/me/permissions", (route) =>
+let agent: Record<string, unknown> = {};
+
+function seedAgent(): Record<string, unknown> {
+    return {
+        principalId: PRINCIPAL_ID,
+        name: "存量助手",
+        description: null,
+        origin: "USER",
+        templateId: null,
+        templateName: null,
+        defaultModelProvider: "anthropic",
+        defaultModelName: "claude-sonnet-4-5",
+        allowedModels: [{ provider: "anthropic", model: "claude-sonnet-4-5" }],
+        createdAt: "2026-11-14T00:00:00.000Z",
+        disabled: false,
+        hooks: null,
+        contextPolicy: null,
+        delegationPolicy: null,
+        systemPrompt: null,
+    };
+}
+
+async function stubMemberIA(page: Page): Promise<void> {
+    await page.route(/\/api\/v1\/org-units(\?.*)?$/, (route) =>
         route.fulfill(
             json({
-                userId: "user-1",
-                instanceCapabilities: ["config:instance:admin"],
-                instancePermissions: [{ actionClass: "MANAGE_AGENT_PRINCIPALS", resource: "*" }],
+                nodes: [
+                    {
+                        id: UNIT_ID,
+                        name: "研发部",
+                        parentId: null,
+                        depth: 0,
+                        hasChildren: false,
+                    },
+                ],
             }),
         ),
     );
+    await page.route(/\/api\/v1\/org-units\/[^/]+\/members(\?.*)?$/, (route) =>
+        route.fulfill(
+            json({
+                members: [
+                    {
+                        memberKind: "agent_principal",
+                        memberId: PRINCIPAL_ID,
+                        orgUnitId: UNIT_ID,
+                        displayName: "存量助手",
+                        origin: "USER",
+                    },
+                ],
+            }),
+        ),
+    );
+    await page.route("**/api/v1/bindings*", (route) =>
+        route.fulfill(json({ scopeType: "instance", scopeId: null, bindings: [] })),
+    );
+    await page.route(/\/api\/v1\/presets(\?.*)?$/, (route) => route.fulfill(json([])));
 }
 
 async function stubModelFaces(page: Page): Promise<void> {
@@ -68,9 +110,9 @@ async function stubModelFaces(page: Page): Promise<void> {
         route.fulfill(
             json({
                 providers: {
-                    "conn-claude-primary": {
+                    [CHAT_CONNECTION.id]: {
                         providerId: "anthropic",
-                        connectionId: "conn-claude-primary",
+                        connectionId: CHAT_CONNECTION.id,
                         status: "ready",
                         models: [
                             { name: "claude-sonnet-4-5", capabilities: { chat: true } },
@@ -83,147 +125,108 @@ async function stubModelFaces(page: Page): Promise<void> {
     );
 }
 
-const SONNET = { provider: "anthropic", model: "claude-sonnet-4-5" };
-
-function seed(allowedModels: unknown) {
-    return {
-        principalId: "agent-seed",
-        name: "存量助手",
-        templateId: null,
-        templateName: null,
-        defaultModelProvider: "anthropic",
-        defaultModelName: "claude-sonnet-4-5",
-        allowedModels,
-        createdAt: "2026-11-14T00:00:00.000Z",
-        disabled: false,
-    };
-}
-
-/** 智能体面：GET 列表（带存量白名单）/ PATCH 模型意图（照 cp-1 task-413 语义回 UpdateView）。 */
-async function stubAgentFace(page: Page, allowedModels: unknown): Promise<void> {
-    const rows: Array<Record<string, unknown>> = [seed(allowedModels)];
-    await page.route(/\/api\/v1\/instance\/agent-principals(\?.*)?$/, (route) =>
-        route.fulfill(json({ principals: rows, count: rows.length })),
-    );
-    await page.route(/\/api\/v1\/instance\/agent-principals\/[^/?]+(\?.*)?$/, async (route) => {
-        if (route.request().method() !== "PATCH") {
-            return route.fulfill(json({ code: "METHOD_NOT_ALLOWED" }, 405));
-        }
-        const body = route.request().postDataJSON() as Record<string, unknown>;
-        const row = rows[0]!;
-        for (const key of ["defaultModelProvider", "defaultModelName", "allowedModels"]) {
-            if (key in body) row[key] = body[key];
-        }
+async function stubAgentFace(page: Page): Promise<void> {
+    await page.route(new RegExp(`/api/v1/agent-principals/${PRINCIPAL_ID}$`), async (route) => {
+        if (route.request().method() === "GET") return route.fulfill(json(agent));
+        if (route.request().method() !== "PATCH") return route.fallback();
+        const patch = route.request().postDataJSON() as Record<string, unknown>;
+        agent = { ...agent, ...patch };
         return route.fulfill(
             json({
-                principalId: row.principalId,
-                defaultModelProvider: row.defaultModelProvider,
-                defaultModelName: row.defaultModelName,
-                allowedModels: row.allowedModels,
+                principalId: PRINCIPAL_ID,
+                defaultModelProvider: agent.defaultModelProvider ?? null,
+                defaultModelName: agent.defaultModelName ?? null,
+                allowedModels: agent.allowedModels ?? null,
+                hooks: agent.hooks ?? null,
+                contextPolicy: agent.contextPolicy ?? null,
+                delegationPolicy: agent.delegationPolicy ?? null,
+                disabled: agent.disabled ?? false,
             }),
         );
     });
+    await page.route(
+        new RegExp(`/api/v1/agent-principals/${PRINCIPAL_ID}/(skills|presets)(\\?.*)?$`),
+        (route) =>
+            route.fulfill(
+                json(route.request().url().includes("/skills") ? { items: [] } : { bindings: [] }),
+            ),
+    );
 }
 
-async function openEdit(page: Page): Promise<void> {
-    await page.goto(PANEL_URL);
-    await page.getByTestId("instance-agent-edit-agent-seed").click({ timeout: ACTION_TIMEOUT_MS });
-    await expect(page.getByTestId("instance-agents-edit-dialog")).toBeVisible({
+async function openModelDetail(page: Page): Promise<void> {
+    await page.goto("/members");
+    await page.getByTestId(`org-member-open-${PRINCIPAL_ID}`).click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(page.getByTestId("org-member-detail-instance-agent")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
+    await page
+        .getByTestId("org-member-detail-instance-agent-detail")
+        .click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(page.getByTestId("agent-principal-detail-drawer")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("apd-model-binding-model-name")).toContainText(
+        "claude-sonnet-4-5",
+        { timeout: EXPECT_TIMEOUT_MS },
+    );
 }
 
 function capturePatch(page: Page) {
     return page.waitForRequest(
         (request) =>
             request.method() === "PATCH" &&
-            new URL(request.url()).pathname === "/api/v1/instance/agent-principals/agent-seed",
+            new URL(request.url()).pathname === `/api/v1/agent-principals/${PRINCIPAL_ID}`,
         { timeout: EXPECT_TIMEOUT_MS },
     );
 }
 
-test.describe("instance agent whitelist dirty-check (task-431)", () => {
+test.describe("agent model intent dirty-check (task-431)", () => {
     test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
-        await stubPermissions(page);
+        agent = seedAgent();
+        await setupMockAuth(page);
+        await stubMemberIA(page);
         await stubModelFaces(page);
+        await stubAgentFace(page);
     });
 
-    test("存量白名单=同一模型一项：预填勾选 + 照实显示，原样保存点不动（不白写 PATCH）", async ({
+    test("prefilled intent is the baseline; unchanged save stays disabled", async ({ page }) => {
+        await openModelDetail(page);
+        await expect(page.getByTestId("apd-save-all")).toBeDisabled();
+        await expect(page.getByTestId("apd-model-unsaved")).toHaveCount(0);
+        await expect(page.getByTestId("apd-model-binding-restrict")).toHaveCount(0);
+    });
+
+    test("changing only the model sends only that key and never allowedModels", async ({
         page,
     }) => {
-        await stubAgentFace(page, [SONNET]);
-        await openEdit(page);
-        await expect(page.getByTestId("instance-agents-edit-form-restrict")).toBeChecked({
-            timeout: EXPECT_TIMEOUT_MS,
+        await openModelDetail(page);
+        await page.getByTestId("apd-model-binding-model-name").click({
+            timeout: ACTION_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("instance-agents-edit-whitelist")).toContainText(
-            "anthropic / claude-sonnet-4-5",
+        await page
+            .getByRole("option", { name: "claude-haiku-4-5", exact: true })
+            .click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("apd-model-unsaved")).toBeVisible();
+        await expect(page.getByTestId("apd-save-all")).toBeEnabled();
+
+        const patched = capturePatch(page);
+        await page.getByTestId("apd-save-all").click({ timeout: ACTION_TIMEOUT_MS });
+        const body = (await patched).postDataJSON() as Record<string, unknown>;
+        expect(body).toEqual({ defaultModelName: "claude-haiku-4-5" });
+        expect(body).not.toHaveProperty("allowedModels");
+        await expect(page.getByTestId("apd-model-binding-model-name")).toContainText(
+            "claude-haiku-4-5",
+            { timeout: EXPECT_TIMEOUT_MS },
         );
-        await expect(page.getByTestId("instance-agents-edit-submit")).toBeDisabled();
-        await expect(page.getByTestId("instance-agents-edit-nochange")).toBeVisible();
-    });
-
-    test("取消勾选 ⇒ 真发 PATCH 且 allowedModels 为 null（模型没变也是真改动）", async ({
-        page,
-    }) => {
-        await stubAgentFace(page, [SONNET]);
-        await openEdit(page);
-        await expect(page.getByTestId("instance-agents-edit-form-restrict")).toBeChecked({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        await page
-            .getByTestId("instance-agents-edit-form-restrict")
-            .click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(page.getByTestId("instance-agents-edit-submit")).toBeEnabled();
-        const patched = capturePatch(page);
-        await page.getByTestId("instance-agents-edit-submit").click({ timeout: ACTION_TIMEOUT_MS });
-        const request = await patched;
-        expect(request.postDataJSON()).toEqual({
-            defaultModelProvider: "anthropic",
-            defaultModelName: "claude-sonnet-4-5",
-            allowedModels: null,
-        });
-        await expect(page.getByTestId("instance-agents-edit-dialog")).toHaveCount(0, {
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-    });
-
-    test("存量不限制：预填不勾选 + 显示「不限制」；勾选后真发白名单一项", async ({ page }) => {
-        await stubAgentFace(page, null);
-        await openEdit(page);
-        await expect(page.getByTestId("instance-agents-edit-form-restrict")).not.toBeChecked({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        await expect(page.getByTestId("instance-agents-edit-whitelist")).toContainText("不限制");
-        await expect(page.getByTestId("instance-agents-edit-submit")).toBeDisabled();
-
-        await page
-            .getByTestId("instance-agents-edit-form-restrict")
-            .click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(page.getByTestId("instance-agents-edit-submit")).toBeEnabled();
-        const patched = capturePatch(page);
-        await page.getByTestId("instance-agents-edit-submit").click({ timeout: ACTION_TIMEOUT_MS });
-        expect((await patched).postDataJSON()).toEqual({
-            defaultModelProvider: "anthropic",
-            defaultModelName: "claude-sonnet-4-5",
-            allowedModels: [SONNET],
-        });
+        await expect(page.getByTestId("apd-save-all")).toBeDisabled();
     });
 
     test.describe("mobile viewport", () => {
         test.use({ viewport: { width: 390, height: 844 } });
 
-        test("390×844：存量 [] 与 null 同义（预填不勾选、原样保存禁用）", async ({ page }) => {
-            await stubAgentFace(page, []);
-            await openEdit(page);
-            await expect(page.getByTestId("instance-agents-edit-form-restrict")).not.toBeChecked({
-                timeout: EXPECT_TIMEOUT_MS,
-            });
-            await expect(page.getByTestId("instance-agents-edit-whitelist")).toContainText(
-                "不限制",
-            );
-            await expect(page.getByTestId("instance-agents-edit-submit")).toBeDisabled();
+        test("390×844 keeps the same no-white-write baseline", async ({ page }) => {
+            await openModelDetail(page);
+            await expect(page.getByTestId("apd-save-all")).toBeDisabled();
         });
     });
 });

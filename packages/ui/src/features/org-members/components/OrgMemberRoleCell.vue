@@ -178,7 +178,13 @@ const stateReason = computed(() => {
                             {{ t("orgMembers.roleNoneAvailable") }}
                         </li>
                     </ul>
-                    <p v-if="problem" class="text-xs break-words text-destructive">{{ problem }}</p>
+                    <p
+                        v-if="problem"
+                        class="text-xs break-words text-destructive"
+                        :data-testid="`org-member-role-problem-${member.memberId}`"
+                    >
+                        {{ problem }}
+                    </p>
                     <div class="flex justify-end gap-2">
                         <Button
                             type="button"

@@ -3,21 +3,16 @@ import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1134：task-1010（用户 2026-11-24 裁定 A）已把 `/members` 里的独立「智能体主体」区块
- * 删除，只保留一个去「设置 → 平台智能体」的轻量入口（`org-members-agents-link`）。
+ * task-1450 / task-1471：智能体主体统一为组织成员。
  *
- * <p>旧 spec（PLAN-0750 M3）断言的 `agent-principals-panel` / `agent-principals-empty` /
- * `agent-principals-create-*` 现在没有任何路由挂载 —— 组件文件仍在，但已不是可达界面。
- * 因此这里改钉**当前 IA**：成员页能到达平台智能体页、旧区块不再渲染。</p>
- *
- * <p>平台智能体的创建契约（不同端点 `/instance/agent-principals`）由
- * `task430-instance-agent-create-contract.spec.ts` 与 `task431-instance-agent-whitelist.spec.ts`
- * 覆盖；旧的用户级创建 U1 网络断言随 UI 移除失效，不能靠改选择器保留。</p>
+ * <p>`/settings/instance/agent-principals` 及其独立面板已删除；实例主体的创建、模型、
+ * 技能与详情都在组织成员页 `/members`。本 spec 保留旧用例的防回流意图：独立主体面板
+ * 不得复活，同时智能体必须在合并成员表里可见且可进入当前创建入口。</p>
  */
-test.describe("agent-principals entry after task-1010", () => {
+test.describe("agent-principals entry after unified member IA", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test("members page links to the platform agents page without the removed panel", async ({
+    test("agents are organization members and the removed instance panel stays absent", async ({
         page,
     }) => {
         await setupMockAuth(page);
@@ -33,30 +28,62 @@ test.describe("agent-principals entry after task-1010", () => {
                 }),
             }),
         );
-        await page.route("**/api/v1/instance/agent-principals", (route) =>
+        await page.route("**/api/v1/org-units**", (route) => {
+            const pathname = new URL(route.request().url()).pathname;
+            const body = pathname.endsWith("/members")
+                ? {
+                      members: [
+                          {
+                              memberKind: "agent_principal",
+                              memberId: "agent-1",
+                              orgUnitId: "unit-root",
+                              displayName: "编码助手",
+                              origin: "USER",
+                          },
+                      ],
+                  }
+                : {
+                      nodes: [
+                          {
+                              id: "unit-root",
+                              name: "默认组织",
+                              parentId: null,
+                              depth: 0,
+                              hasChildren: false,
+                          },
+                      ],
+                  };
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(body),
+            });
+        });
+        await page.route("**/api/v1/bindings**", (route) =>
             route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                body: JSON.stringify({ agents: [], count: 0 }),
+                body: JSON.stringify({ scopeType: "instance", scopeId: null, bindings: [] }),
+            }),
+        );
+        await page.route("**/api/v1/presets**", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: "[]",
             }),
         );
 
         await page.goto("/members");
 
-        // 当前宿主页仍在；旧的独立区块必须**不在**（防止有人把已删形态加回来）。
         await expect(page.getByTestId("org-members-page")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
         await expect(page.getByTestId("agent-principals-panel")).toHaveCount(0);
-
-        const link = page.getByTestId("org-members-agents-link");
-        await expect(link).toBeVisible();
-        await expect(link).toContainText("平台智能体属于整个实例");
-
-        await link.getByRole("link").click();
-        await expect(page).toHaveURL(/\/settings\/instance\/agent-principals$/);
-        await expect(page.getByTestId("settings-instance-agents")).toBeVisible({
-            timeout: ACTION_TIMEOUT_MS,
-        });
+        await expect(page.getByTestId("org-member-table")).toBeVisible();
+        await expect(page.getByTestId("org-member-kind-agent-1")).toContainText("智能体");
+        await expect(page.getByTestId("org-member-open-agent-1")).toContainText("编码助手");
+        await expect(page.getByTestId("org-member-add-new")).toBeVisible();
+        await expect(page).toHaveURL(/\/members$/);
     });
 });

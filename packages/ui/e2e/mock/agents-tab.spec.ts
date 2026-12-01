@@ -48,6 +48,7 @@ function agentBinding(): Record<string, unknown> {
     return {
         principalId: AGENT_ID,
         name: "Ops Agent",
+        origin: "USER",
         templateId: null,
         templateName: "Ops",
         createdAt: "2026-11-02T00:00:00Z",
@@ -208,6 +209,8 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
         await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
 
         // ── PLAN-0629 C: the read-only memory section survived the migration ─────────
+        // task-1561：智能体行现在与人类成员共用一张表，记忆区在行内展开后挂载。
+        await page.getByTestId(`workspace-agent-expand-${AGENT_ID}`).click();
         await expect(page.getByTestId("agent-memory-section")).toHaveCount(1);
         await page.getByTestId(`agent-memory-toggle-${AGENT_ID}`).click();
         await expect(page.getByTestId("agent-memory-readonly-hint")).toBeVisible();

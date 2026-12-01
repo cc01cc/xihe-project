@@ -66,6 +66,12 @@ const nameCheck = computed(() =>
             : null
         : validateField("principal.name", agentName.value),
 );
+const agentNameInvalid = computed(
+    () =>
+        kind.value === "agent_principal" &&
+        agentName.value.trim().length > 0 &&
+        (nameCheck.value?.submitDisabled ?? false),
+);
 
 const submitDisabled = computed(() => {
     if (busy.value) return true;
@@ -125,6 +131,9 @@ onMounted(() => {
 
 function problemText(cause: unknown): string {
     if (cause instanceof ApiError) {
+        if (cause.problem.code === "INVALID_NAME_FORMAT") {
+            return t("settings.instanceResources.agents.nameInvalid");
+        }
         const detail = cause.problem.detail ?? cause.message;
         return `${cause.problem.code ? cause.problem.code + " · " : ""}${detail}`;
     }
@@ -355,9 +364,18 @@ async function submit(): Promise<void> {
                             data-form-field="principal.name"
                             data-testid="org-member-create-agent-name"
                             :disabled="fieldsDisabled"
+                            :aria-invalid="agentNameInvalid"
                         />
-                        <p class="text-xs text-muted-foreground">
-                            {{ t("orgMembers.createAgentNameHint") }}
+                        <p
+                            class="text-xs"
+                            :class="agentNameInvalid ? 'text-destructive' : 'text-muted-foreground'"
+                            data-testid="org-member-create-agent-name-hint"
+                        >
+                            {{
+                                agentNameInvalid
+                                    ? t("settings.instanceResources.agents.nameInvalid")
+                                    : t("orgMembers.createAgentNameHint")
+                            }}
                         </p>
                     </div>
                 </div>

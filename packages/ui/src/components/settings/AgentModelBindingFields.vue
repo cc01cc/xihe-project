@@ -167,8 +167,15 @@ onMounted(async () => {
     await loadOptions();
     const intent = props.intent;
     if (!intent?.provider || !intent.model) return;
-    // 已有草稿就不覆盖（用户可能已经动过手）。
-    if (props.modelValue.provider || props.modelValue.model) return;
+    // 存量 provider/model 可以保留，但 connectionId 仍需在目录到达后补齐一次。
+    // 只有“用户已经改到与传入 intent 不同”时才完全让草稿优先。
+    if (
+        (props.modelValue.provider || props.modelValue.model) &&
+        (props.modelValue.provider !== intent.provider || props.modelValue.model !== intent.model)
+    ) {
+        return;
+    }
+    if (props.modelValue.connectionId) return;
     const match = chatConnections.value.find(
         (item) =>
             item.providerId === intent.provider &&

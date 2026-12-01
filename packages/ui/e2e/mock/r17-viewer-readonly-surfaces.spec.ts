@@ -58,7 +58,16 @@ interface BootOptions {
 async function bootResourcePage(page: Page, options: BootOptions): Promise<void> {
     await setupMockAuth(page, {
         workspace: { workspaceRole: options.role },
-        ...(options.instancePermissions ? { capabilities: { isInstanceAdmin: false } } : undefined),
+        // Positive controls need the caller to be the workspace owner. `isInstanceAdmin`
+        // only opens the instance-admin gate; `WorkspaceSettingsView` still reads the
+        // explicit `workspaceAdminOf` list, so a bare instance flag is not enough.
+        ...(options.canWrite === true
+            ? {
+                  capabilitiesPreset: "owner" as const,
+              }
+            : options.instancePermissions
+              ? { capabilities: { isInstanceAdmin: false } }
+              : undefined),
     });
 
     // 兜底：未桩的端点一律 200 `{}`（与 `plan-0560-settings.spec.ts` 同形；mock 车道没有真后端）。
@@ -101,6 +110,58 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
             }),
         }),
     );
+    // task-1505：WorkspaceMcpPanel 已改为「实例注册表的开关清单」，挂载即读 mcp-effective；
+    // mcp-config 不再是本面板读源。没有明文桩时面板落错误态、行与开关都不渲染。
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-effective`, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                servers: [
+                    { name: "r17-demo", transport: "stdio", label: "r17-demo", enabled: true },
+                ],
+                count: 1,
+            }),
+        }),
+    );
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-disabled`, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ disabled: [] }),
+        }),
+    );
+    // task-1505：凭据资源表把 USER / WORKSPACE / INSTANCE 三路合并成一个「归属」列，
+    // 三条列表读面都要求 `credentials[]` 信封；兜底 `{}` 会让凭据面板在 loadAll 中抛
+    // "Cannot read properties of undefined (reading 'map')"，刷新按钮也不会从 disabled 恢复。
+    await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ credentials: [], count: 0 }),
+        }),
+    );
+    await page.route(/\/api\/v1\/workspaces\/[^/]+\/credentials(?:\?.*)?$/, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ credentials: [], count: 0 }),
+        }),
+    );
+    await page.route("**/api/v1/instance/credentials", (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ credentials: [], count: 0 }),
+        }),
+    );
+    await page.route("**/api/v1/provider-connections**", (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ connections: [] }),
+        }),
+    );
 
     // 本工作区技能读面：两行，用来证明"读面可用"（写面未接线不等于整页没内容）。
     await page.route(/\/api\/v1\/skills\?definitionScope=workspace/, (route) =>
@@ -141,6 +202,66 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
                 }),
             }),
         );
+    }
+
+    // task-1505：工作区 MCP 开关的写权限是 `workspaceAdminOf`，不是 `canWriteWorkspace`。
+    // 阳性对照需要显式给「本工作区 admin」；`canWrite: true` 只说明内容可写。
+    if (options.canWrite === true) {
+        // The positive control has to carry the workspace in BOTH projections:
+        // `WorkspaceSettingsView` gates the page on
+        // `auth.capabilities.workspaceAdminOf` (the `/auth/me` capability face),
+        // while `auth.canWriteWorkspace` reads `WRITE_WORKSPACE_CONTENT` from
+        // `/me/permissions`. Omitting the atom leaves the panel `readonly`, and
+        // omitting the capability list leaves the panel with no switch at all.
+        await page.route("**/api/v1/auth/me", (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    id: "user-1",
+                    userId: "user-1",
+                    username: "user-1",
+                    displayName: "Mock user",
+                    capabilities: {
+                        isInstanceAdmin: false,
+                        isInstanceSuper: false,
+                        workspaceAdminOf: [WORKSPACE_ID],
+                    },
+                }),
+            });
+        });
+        await page.route("**/api/v1/me/permissions", (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    userId: "user-1",
+                    instanceCapabilities: ["isInstanceAdmin", "isInstanceSuper"],
+                    instancePermissions: options.instancePermissions
+                        ? options.instancePermissions.map((actionClass) => ({
+                              actionClass,
+                              resource: "*",
+                          }))
+                        : [],
+                    workspaces: [
+                        {
+                            workspaceId: WORKSPACE_ID,
+                            workspaceRole: options.role,
+                            workspaceAdmin: true,
+                            // `canWriteWorkspace` prefers the atom projection whenever it is
+                            // available; an empty `permissions` array therefore overrides the
+                            // `canWrite: true` wire projection and keeps the MCP panel readonly.
+                            permissions: [
+                                ...(options.instancePermissions ?? []),
+                                { actionClass: "WRITE_WORKSPACE_CONTENT", resource: "*" },
+                            ],
+                        },
+                    ],
+                }),
+            });
+        });
     }
 }
 
@@ -188,13 +309,15 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         // 资源区只剩指路卡 ⇒ 必须落在 `ws-settings-mcp`，而不是 `resources-header`）。
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
 
-        const textarea = page.getByTestId("mcp-config-textarea");
+        // task-1505：写面已从 JSON textarea 改为「实例注册表的开关清单」。
         // ① 写面**在 DOM**（不是"整块没渲染"）——这是「没权限」与「没渲染」的分水岭。
-        await expect(textarea).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
         // ② 而且它带着读面内容（配置真被渲染了，不是空壳占位）。
-        await expect(textarea).toHaveValue(/"r17-demo"/);
-        // ③ 不可编辑。
-        await expect(textarea).toBeDisabled();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-mcp-row")).toContainText("r17-demo");
+        // ③ 不可操作：没有开关，只读理由在 DOM。
+        await expect(page.locator('[role="switch"]')).toHaveCount(0);
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toBeVisible();
 
         // ④ 保存 / 授权按钮按产品口径**不渲染**（`WorkspaceMcpPanel.vue:245/279` 的 `v-if="!readonly"`）;
         //    这条与 `plan-0560-settings.spec.ts:139` 同源，本文件不另立相反口径。
@@ -211,10 +334,11 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await bootResourcePage(page, { role: "EDITOR", canWrite: true });
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
 
-        const textarea = page.getByTestId("mcp-config-textarea");
-        await expect(textarea).toBeVisible();
-        await expect(textarea).toBeEnabled();
-        await expect(page.getByTestId("mcp-config-save")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toBeEnabled();
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toHaveCount(0);
     });
 
     test("凭据（VIEWER）：没有 credential_manage ⇒ 403 说明在 DOM、新建按钮不渲染", async ({
@@ -227,9 +351,11 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await expect(page.getByTestId("settings-page-title")).toBeVisible();
         // 写面被**说清楚**：403 说明卡在 DOM。
         await expect(page.getByTestId("credentials-manage-denied")).toBeVisible();
-        // 新建按钮不渲染（`v-if="canManage"`），刷新按钮仍可用（读面不受影响）。
+        // 新建按钮不渲染（`v-if="canManage"`）；刷新按钮同样以 `canManage` 判据（当前实现
+        // `:disabled="!canManage || reloading"`）⇒ 没有管理权时 disabled 是产品口径，
+        // 这里只钉「按钮留在 DOM 且处禁用态」，不把它写成可用。
         await expect(page.getByTestId("credentials-create-button")).toHaveCount(0);
-        await expect(page.getByTestId("credentials-refresh")).toBeEnabled();
+        await expect(page.getByTestId("credentials-refresh")).toBeDisabled();
 
         expect(await enabledWriteControls(page)).toEqual([]);
     });

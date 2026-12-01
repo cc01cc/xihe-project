@@ -8,7 +8,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
  * 旧 URL 一律 **302 到新家**，不是 404。本 spec 是这条分流的**唯一** e2e 契约：
  *
  * <ul>
- *   <li>`?layer=INSTANCE` ⇒ 实例层「平台智能体」页（`settings-instance-agent-principals`）；</li>
+ *   <li>`?layer=INSTANCE` ⇒ 统一组织成员页（智能体与人类共用成员表）；</li>
  *   <li>`?layer=WORKSPACE` + `?workspaceId=` ⇒ 该工作区成员页（`/workspace/<id>/members`）；</li>
  *   <li>`?layer=WORKSPACE` 无 id/无页签上下文、`?layer=USER`、缺省、非法 ⇒ 组织成员页（`/members`）；</li>
  *   <li>详情深链 `/resources/agents/<pk>` 同样 302 到**列表级**落点（不 404）。</li>
@@ -27,8 +27,9 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 // 旧入口：这条字符串在本库只出现在本文件 —— 它就是被 302 的那个 URL，删掉它就没法证明分流。
 const OLD = "/resources/agents";
 const WS = "11111111-1111-4111-8111-111111111111";
-const INSTANCE_URL = "/settings/instance/agent-principals";
+const INSTANCE_URL = "/members";
 const MEMBERS_URL = "/members";
+const WORKSPACE_MEMBERS_URL = "/workbench/" + WS + "/members";
 
 type Landing = { expectUrl: string; marker: string };
 
@@ -45,20 +46,18 @@ async function expectLanding(page: Page, entry: string, landing: Landing): Promi
 }
 
 test.describe("task-97：旧智能体资源 URL 的 302 分流", () => {
-    test("?layer=INSTANCE ⇒ 平台智能体页（settings-instance-agent-principals）", async ({
-        page,
-    }) => {
+    test("?layer=INSTANCE ⇒ 统一组织成员页（org-members-page）", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         await expectLanding(page, OLD + "?layer=INSTANCE", {
             expectUrl: INSTANCE_URL,
-            marker: "settings-instance-agents",
+            marker: "org-members-page",
         });
     });
 
     test("?layer=WORKSPACE + ?workspaceId ⇒ 该工作区成员页", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         await expectLanding(page, OLD + "?layer=WORKSPACE&workspaceId=" + WS, {
-            expectUrl: "/workspace/" + WS + "/members",
+            expectUrl: WORKSPACE_MEMBERS_URL,
             marker: "workspace-members-page",
         });
     });
@@ -114,7 +113,7 @@ test.describe("task-97：旧智能体资源 URL 的 302 分流", () => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         await expectLanding(page, OLD + "/principal-0001?layer=INSTANCE", {
             expectUrl: INSTANCE_URL,
-            marker: "settings-instance-agents",
+            marker: "org-members-page",
         });
     });
 });

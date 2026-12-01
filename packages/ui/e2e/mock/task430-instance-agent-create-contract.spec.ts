@@ -1,77 +1,114 @@
-import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
-import { setupMockAuth } from "./helpers/auth";
-import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
-// task-264 / D-1654：补回批2(4c3d90c0c)误删的 Page 类型——下方函数签名仍用它作类型标注。
 import type { Page } from "@playwright/test";
+import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { setupMockAuth } from "./helpers/auth";
+import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 
 /**
- * task-430：实例智能体**创建面照契约收紧**的真指针链路。
+ * task-430：智能体创建面照契约收紧。
  *
- * <p>两笔都由真 HTTP 照出（stack-1，CP e06c55fe6044，2026-11-14 02:35，
- * `.tmp/xh/task-402/probe-report.json`）：① 契约 `AgentPrincipalCreateRequest` 没有 description，
- * UI 却发它 ⇒ 填说明必 400；② 名字格式 `^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$`，
- * 带连字符即 400 `INVALID_NAME_FORMAT`，而 UI 既无提示也把该码显示成通用「操作失败」。</p>
- *
- * <p>这里钉「真浏览器里」的三件事：说明框真的不在了、发出去的 body 真的没有 description 键、
- * 格式提示与禁用态真的按输入变化（含服务端码的本地化）。单测钉载荷与判据，交互归 Playwright。</p>
+ * <p>当前入口是组织成员表的表内创建行。名称文法与 CP 同为字母 / 汉字 / 数字，
+ * 不得以数字开头；创建请求不携带已退役的 description，也不携带模型白名单。</p>
  */
-// task-96/task-97（用户裁定「智能体是组织成员，不是资源」）：实例层平台智能体不再是
-// `/resources/agents?layer=INSTANCE`（该 URL 现 302 到本页），而是设置区的独立页。
-const PANEL_URL = "/settings/instance/agent-principals";
+
+const UNIT_ID = "ou-root";
 
 function json(body: unknown, status = 200) {
     return { status, contentType: "application/json", body: JSON.stringify(body) };
 }
 
-async function stubPermissions(page: Page): Promise<void> {
-    await page.route("**/api/v1/me/permissions", (route) =>
-        route.fulfill(
-            json({
-                userId: "user-1",
-                instanceCapabilities: ["config:instance:admin"],
-                instancePermissions: [{ actionClass: "MANAGE_AGENT_PRINCIPALS", resource: "*" }],
-            }),
-        ),
-    );
-}
+let members: Array<Record<string, unknown>> = [];
 
-/** 创建面：GET 列表 + POST 创建（可按用例改成回 400）。 */
-async function stubAgentFace(
+async function stubMemberIA(
     page: Page,
     onCreate?: (body: Record<string, unknown>) => { status: number; body: unknown },
 ): Promise<void> {
-    const rows: Array<Record<string, unknown>> = [];
-    await page.route(/\/api\/v1\/instance\/agent-principals(\?.*)?$/, async (route) => {
+    await page.route(/\/api\/v1\/org-units(\?.*)?$/, (route) =>
+        route.fulfill(
+            json({
+                nodes: [
+                    {
+                        id: UNIT_ID,
+                        name: "研发部",
+                        parentId: null,
+                        depth: 0,
+                        hasChildren: false,
+                    },
+                ],
+            }),
+        ),
+    );
+    await page.route(/\/api\/v1\/org-units\/[^/]+\/members(\?.*)?$/, (route) =>
+        route.fulfill(json({ members })),
+    );
+    await page.route(/\/api\/v1\/org-units\/[^/]+\/members\/[^/]+(\?.*)?$/, async (route) => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        const memberId = new URL(route.request().url()).pathname.split("/").pop();
+        members = [
+            {
+                memberKind: "agent_principal",
+                memberId,
+                orgUnitId: UNIT_ID,
+                displayName: "评审助手",
+                origin: "USER",
+            },
+        ];
+        return route.fulfill(
+            json({
+                memberId,
+                fromOrgUnitId: null,
+                toOrgUnitId: UNIT_ID,
+                affectedWorkspaceIds: [],
+                auditEvent: "org_membership_moved",
+            }),
+        );
+    });
+    await page.route("**/api/v1/bindings*", (route) =>
+        route.fulfill(json({ scopeType: "instance", scopeId: null, bindings: [] })),
+    );
+    await page.route(/\/api\/v1\/presets(\?.*)?$/, (route) => route.fulfill(json([])));
+    await page.route(/\/api\/v1\/agent-templates(\?.*)?$/, (route) =>
+        route.fulfill(json({ templates: [] })),
+    );
+    await page.route(/\/api\/v1\/agent-principals(\?.*)?$/, async (route) => {
         const method = route.request().method();
-        if (method === "GET") return route.fulfill(json({ principals: rows, count: rows.length }));
-        if (method === "POST") {
-            const body = route.request().postDataJSON() as Record<string, unknown>;
-            if (onCreate) {
-                const answer = onCreate(body);
-                return route.fulfill(json(answer.body, answer.status));
-            }
-            const row = {
-                principalId: "agent-" + (rows.length + 1),
-                name: body.name,
-                templateId: null,
-                templateName: null,
-                defaultModelProvider: body.defaultModelProvider ?? null,
-                defaultModelName: body.defaultModelName ?? null,
-                allowedModels: body.allowedModels ?? null,
-                createdAt: new Date().toISOString(),
-                disabled: false,
-            };
-            rows.push(row);
-            return route.fulfill(json(row, 201));
+        if (method !== "POST") {
+            return route.fulfill(json({ principals: [] }));
         }
-        return route.fulfill(json({ code: "METHOD_NOT_ALLOWED" }, 405));
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        if (onCreate) {
+            const answer = onCreate(body);
+            return route.fulfill(json(answer.body, answer.status));
+        }
+        return route.fulfill(
+            json(
+                {
+                    principalId: "agent-1",
+                    name: body.name,
+                    origin: "USER",
+                    templateId: null,
+                    templateName: null,
+                    defaultModelProvider: null,
+                    defaultModelName: null,
+                    allowedModels: null,
+                    createdAt: "2026-12-02T00:00:00Z",
+                    disabled: false,
+                },
+                201,
+            ),
+        );
     });
 }
 
-async function openCreate(page: Page): Promise<void> {
-    await page.goto(PANEL_URL);
-    await page.getByTestId("instance-agents-create").click({ timeout: ACTION_TIMEOUT_MS });
-    await expect(page.getByTestId("instance-agents-create-dialog")).toBeVisible({
+async function openCreateAgent(page: Page): Promise<void> {
+    await page.goto("/members");
+    await expect(page.getByTestId("org-member-add-new")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await page.getByTestId("org-member-add-new").click();
+    await page.getByTestId("org-member-create-kind-agent").click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("org-member-create-agent-name")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
 }
@@ -80,103 +117,105 @@ function captureCreate(page: Page) {
     return page.waitForRequest(
         (request) =>
             request.method() === "POST" &&
-            new URL(request.url()).pathname === "/api/v1/instance/agent-principals",
+            new URL(request.url()).pathname === "/api/v1/agent-principals",
         { timeout: EXPECT_TIMEOUT_MS },
     );
 }
 
 test.describe("instance agent create contract (task-430)", () => {
     test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
-        await stubPermissions(page);
-        await stubAgentFace(page);
+        members = [];
+        await setupMockAuth(page);
+        await stubMemberIA(page);
     });
 
-    test("说明框已撤；合法名字创建 ⇒ body 只有 name（没有 description 键）", async ({ page }) => {
-        await openCreate(page);
-        await expect(page.getByTestId("instance-agents-form-description")).toHaveCount(0);
-        await page.getByTestId("instance-agents-form-name").fill("评审助手");
+    test("description is retired; a valid name sends only name", async ({ page }) => {
+        await openCreateAgent(page);
+        await expect(page.getByTestId("org-member-create-agent-description")).toHaveCount(0);
+        await page.getByTestId("org-member-create-agent-name").fill("评审助手");
         const posted = captureCreate(page);
-        await page
-            .getByTestId("instance-agents-create-submit")
-            .click({ timeout: ACTION_TIMEOUT_MS });
-        const request = await posted;
-        expect(Object.keys(request.postDataJSON() as Record<string, unknown>)).toEqual(["name"]);
-        await expect(page.getByTestId("instance-agents-create-dialog")).toHaveCount(0, {
+        await page.getByTestId("org-member-create-submit").click({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        expect(Object.keys((await posted).postDataJSON() as Record<string, unknown>)).toEqual([
+            "name",
+        ]);
+        await expect(page.getByTestId("org-member-create-row")).toHaveCount(0, {
             timeout: EXPECT_TIMEOUT_MS,
         });
     });
 
-    test("名字带连字符/空格/数字开头：提交禁用 + 提示变红；改合法即恢复", async ({ page }) => {
-        await openCreate(page);
-        const hint = page.getByTestId("instance-agents-form-name-hint");
-        const submit = page.getByTestId("instance-agents-create-submit");
-        await expect(hint).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    test("invalid name disables submit and turns the shared format hint destructive", async ({
+        page,
+    }) => {
+        await openCreateAgent(page);
+        const hint = page.getByTestId("org-member-create-agent-name-hint");
+        const submit = page.getByTestId("org-member-create-submit");
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveClass(/text-muted-foreground/);
         await expect(submit).toBeDisabled();
 
         for (const bad of ["task-402-probe", "评审 助手", "1号助手"]) {
-            await page.getByTestId("instance-agents-form-name").fill(bad);
+            await page.getByTestId("org-member-create-agent-name").fill(bad);
             await expect(submit).toBeDisabled();
             await expect(hint).toHaveClass(/text-destructive/);
-            await expect(hint).toContainText("不能以数字开头");
+            await expect(hint).toContainText("名称格式不正确");
         }
 
-        await page.getByTestId("instance-agents-form-name").fill("评审助手2");
+        await page.getByTestId("org-member-create-agent-name").fill("评审助手2");
         await expect(submit).toBeEnabled();
         await expect(hint).toHaveClass(/text-muted-foreground/);
     });
 
-    test("空名字只算必填：提示不冒充格式错", async ({ page }) => {
-        await openCreate(page);
-        await expect(page.getByTestId("instance-agents-create-submit")).toBeDisabled();
-        await expect(page.getByTestId("instance-agents-form-name-hint")).toHaveClass(
+    test("empty name is required, not mislabeled as a format error", async ({ page }) => {
+        await openCreateAgent(page);
+        await expect(page.getByTestId("org-member-create-submit")).toBeDisabled();
+        await expect(page.getByTestId("org-member-create-agent-name-hint")).toHaveClass(
             /text-muted-foreground/,
         );
     });
 
     test.describe("server-side name rejection", () => {
-        // 故意桩 400：逐条放行该路径的 400（来源 = 本用例夹具），不整体跳过失败信号门禁。
         test.use({
-            mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`400.*instance/agent-principals`],
+            mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`400.*agent-principals`],
         });
 
-        test("服务端 400 INVALID_NAME_FORMAT ⇒ 本地化点名，不直显英文 detail，弹窗保窗", async ({
+        test("INVALID_NAME_FORMAT is localized, keeps the row open, and hides English detail", async ({
             page,
         }) => {
-            await stubAgentFace(page, () => ({
+            await stubMemberIA(page, () => ({
                 status: 400,
                 body: { code: "INVALID_NAME_FORMAT", detail: "name format rejected by server" },
             }));
-            await openCreate(page);
-            await page.getByTestId("instance-agents-form-name").fill("评审助手");
-            await page
-                .getByTestId("instance-agents-create-submit")
-                .click({ timeout: ACTION_TIMEOUT_MS });
-            const error = page.getByTestId("instance-agents-action-error");
+            await openCreateAgent(page);
+            await page.getByTestId("org-member-create-agent-name").fill("评审助手");
+            await page.getByTestId("org-member-create-submit").click({
+                timeout: ACTION_TIMEOUT_MS,
+            });
+            const error = page.getByTestId("org-member-create-problem");
             await expect(error).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
             await expect(error).toContainText("名称格式不正确");
             await expect(error).not.toContainText("name format rejected by server");
-            await expect(page.getByTestId("instance-agents-create-dialog")).toBeVisible();
+            await expect(page.getByTestId("org-member-create-row")).toBeVisible();
         });
     });
 
     test.describe("mobile viewport", () => {
         test.use({ viewport: { width: 390, height: 844 } });
 
-        test("移动端：格式提示与禁用态同样成立，合法名字真发得出去", async ({ page }) => {
-            await openCreate(page);
-            await page.getByTestId("instance-agents-form-name").fill("bad-name");
-            await expect(page.getByTestId("instance-agents-create-submit")).toBeDisabled();
-            await expect(page.getByTestId("instance-agents-form-name-hint")).toHaveClass(
+        test("format validation and submission hold on mobile", async ({ page }) => {
+            await openCreateAgent(page);
+            await page.getByTestId("org-member-create-agent-name").fill("bad-name");
+            await expect(page.getByTestId("org-member-create-submit")).toBeDisabled();
+            await expect(page.getByTestId("org-member-create-agent-name-hint")).toHaveClass(
                 /text-destructive/,
             );
-            await page.getByTestId("instance-agents-form-name").fill("移动端助手");
+            await page.getByTestId("org-member-create-agent-name").fill("移动端助手");
             const posted = captureCreate(page);
-            await page
-                .getByTestId("instance-agents-create-submit")
-                .click({ timeout: ACTION_TIMEOUT_MS });
-            const request = await posted;
-            expect(Object.keys(request.postDataJSON() as Record<string, unknown>)).toEqual([
+            await page.getByTestId("org-member-create-submit").click({
+                timeout: ACTION_TIMEOUT_MS,
+            });
+            expect(Object.keys((await posted).postDataJSON() as Record<string, unknown>)).toEqual([
                 "name",
             ]);
         });

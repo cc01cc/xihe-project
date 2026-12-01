@@ -362,10 +362,21 @@ export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> =
 export const PERMISSION_ATOMS = [
     { actionClass: "MANAGE_ROLES", resource: "*" },
     { actionClass: "MANAGE_AGENT_PRINCIPALS", resource: "*" },
+    { actionClass: "MANAGE_ORG_UNITS", resource: "*" },
+    { actionClass: "MANAGE_ORG_UNIT_MEMBERS", resource: "*" },
+    { actionClass: "READ_ORG_UNIT_MEMBERS", resource: "*" },
     { actionClass: "MANAGE_INSTANCE_CONFIG", resource: "*" },
     { actionClass: "MANAGE_WORKSPACE_DEFAULT_CONFIG", resource: "*" },
     { actionClass: "VIEW_INSTANCE_AUDIT", resource: "*" },
     { actionClass: "MANAGE_SKILL_LIBRARY", resource: "*" },
+    /**
+     * `MANAGE_WORKSPACE_POLICY`: CP's tool-face classifier
+     * (`PolicyController.isAdmin()`) gates BOTH the instance and workspace
+     * classifier on this instance-scope action atom. Omitting it from the
+     * shared word list made `/resources/tool-faces` always render its
+     * read-only banner, even for the `instanceAdmin` preset.
+     */
+    { actionClass: "MANAGE_WORKSPACE_POLICY", resource: "*" },
     /**
      * task-76（2026-11-15）：实例层**读面**原子。此前词表缺它 ⇒ 夹具层任何用户都没有
      * `READ_INSTANCE_CONTENT` ⇒ `SettingsDomainView` 的实例层域页在 mock 车道**恒 403**
@@ -1321,7 +1332,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // 组织单元树：信封 `{ nodes }`（裸数组会被 api.ts 的信封校验抛）。
     // `q` 名字搜、`parentId` 懒加载子级 —— 两者都按夹具过滤，不忽略参数
     // （忽略 `parentId` 会让展开任意节点都返回根节点，树看起来「有内容」但是错的）。
-    await page.route("**/api/v1/org-units", async (route) => {
+    await page.route(/\/api\/v1\/org-units(\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
         const parentId = url.searchParams.get("parentId");
@@ -1338,6 +1349,58 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // The merged members table reads instance role bindings as soon as a unit loads.
+    // An empty set is the honest fixture here: no explicit role bindings in mock data.
+    await page.route("**/api/v1/bindings*", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const url = new URL(route.request().url());
+        const scope = url.searchParams.get("scope") === "workspace" ? "workspace" : "instance";
+        const scopeId = scope === "workspace" ? (url.searchParams.get("scopeId") ?? null) : null;
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ scopeType: scope, scopeId, bindings: [] }),
+        });
+    });
+    await page.route(
+        /\/api\/v1\/workspaces\/[^/]+\/agents\/[^/]+\/effective-cap(?:\?.*)?$/,
+        async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            const pathname = new URL(route.request().url()).pathname;
+            const parts = pathname.split("/");
+            const workspaceId = parts[4] ?? "";
+            const principalId = parts[6] ?? "";
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    principalId,
+                    workspaceId,
+                    effectiveCap: [],
+                    capSource: { binding: "role-binding" },
+                    provenance: {
+                        principalGrantIds: [],
+                        bindingGrantIds: [],
+                        grantSources: {},
+                    },
+                    defaultGrants: { readFace: [] },
+                    bound: false,
+                }),
+            });
+        },
+    );
+    await page.route(
+        /\/api\/v1\/agent-principals\/[^/]+\/persona\/revisions(?:\?.*)?$/,
+        async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: "[]",
+            });
+        },
+    );
+
     await page.route("**/api/v1/agent-templates*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
@@ -1350,6 +1413,23 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                     url.searchParams.get("workspaceId"),
                 ),
             ),
+        });
+    });
+    // `api.getAgentTemplates()` uses the merged config-domain alias rather than the
+    // legacy `/agent-templates` path. An empty template set is the valid default.
+    await page.route("**/api/v1/agent-config*", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const url = new URL(route.request().url());
+        const layer = url.searchParams.get("layer");
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                layer: layer === "workspace" || layer === "instance" ? layer : "user",
+                workspaceId:
+                    layer === "workspace" ? (url.searchParams.get("workspaceId") ?? null) : null,
+                templates: [],
+            }),
         });
     });
 

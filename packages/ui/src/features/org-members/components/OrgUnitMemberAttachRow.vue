@@ -287,11 +287,37 @@ async function confirmMove(): Promise<void> {
                             <p v-else data-testid="org-member-attach-affected-count">
                                 {{ t("orgMembers.writeConfirmCountUnknown") }}
                             </p>
-                            <p class="mt-1 font-mono text-xs break-words">
+                            <p
+                                class="mt-1 font-mono text-xs break-words"
+                                data-testid="org-member-attach-problem-detail"
+                            >
                                 {{ writes.pendingMove.value.detail }}
                             </p>
                         </AlertDescription>
                     </Alert>
+                    <div class="text-xs text-muted-foreground">
+                        <p class="font-medium text-foreground">
+                            {{ t("orgMembers.writeConfirmDerivedTitle") }}
+                        </p>
+                        <p v-if="!writes.pendingMove.value.derivable">
+                            {{ t("orgMembers.writeConfirmDerivedNone") }}
+                        </p>
+                        <p v-else-if="writes.pendingMove.value.derived.length === 0">
+                            {{ t("orgMembers.writeConfirmDerivedEmpty") }}
+                        </p>
+                        <ul
+                            v-else
+                            class="list-disc pl-4"
+                            data-testid="org-member-attach-affected-list"
+                        >
+                            <li v-for="row in writes.pendingMove.value.derived" :key="row.id">
+                                {{ row.name }}
+                            </li>
+                        </ul>
+                        <p class="mt-1" data-testid="org-member-attach-affected-partial">
+                            {{ t("orgMembers.writeConfirmDerivedPartial") }}
+                        </p>
+                    </div>
                     <p v-if="writes.pendingMove.value.isSelf" class="text-xs text-destructive">
                         {{ t("orgMembers.writeConfirmSelf") }}
                     </p>
