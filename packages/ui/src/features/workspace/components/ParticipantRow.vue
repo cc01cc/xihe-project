@@ -279,6 +279,7 @@ function requestAdvance(): void {
                         <SelectTrigger
                             class="rounded border bg-background px-1 py-0.5 text-xs disabled:opacity-50"
                             :data-testid="`participant-wake-select-${participant.participantId}`"
+                            :aria-label="t('workspace.participantWakeLabel')"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -309,6 +310,7 @@ function requestAdvance(): void {
                         <SelectTrigger
                             class="rounded border bg-background px-1 py-0.5 text-xs disabled:opacity-50"
                             :data-testid="`participant-respond-select-${participant.participantId}`"
+                            :aria-label="t('workspace.participantRespondLabel')"
                         >
                             <SelectValue />
                         </SelectTrigger>

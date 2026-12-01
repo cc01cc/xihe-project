@@ -999,6 +999,41 @@ export const useChatStore = defineStore("chat", () => {
         }
     }
 
+    /**
+     * task-1719：SSE 没有 replay（openapi `/api/v1/events` 明写「a reconnect is a fresh
+     * subscription」）。首屏 hydration 的 epoch 换代会把建连后到达的 `approval_request`
+     * 整帧丢弃 —— 客户端此后只剩 `approvals/pending` 的**计数**，永远拿不到可决定信封。
+     *
+     * <p>恢复读面是 CP 自己声明的：会话 run 列表给出在途 runId，`GET /chat/runs/{runId}`
+     * 的 `pendingApprovals` 是 durable 信封（openapi `getChatRunStatus` 明确写着它用于
+     * reconnect/reload recovery）。只补读非终态 run，次数有界。</p>
+     */
+    async function recoverPendingApprovals(sessionId: string): Promise<void> {
+        const agentStore = useAgentStore();
+        let runs: Awaited<ReturnType<typeof api.listSessionRuns>>["runs"];
+        try {
+            runs = (await api.listSessionRuns(sessionId, { page: 0, size: 50 })).runs;
+        } catch (cause) {
+            logger.warn("failed to list session runs for approval recovery", cause);
+            return;
+        }
+        for (const run of runs) {
+            if (run.status !== "running" && run.status !== "awaiting_approval") continue;
+            try {
+                const status = await api.getChatRunStatus(run.runId);
+                if (status.sessionId !== sessionId) continue;
+                for (const approval of status.pendingApprovals ?? []) {
+                    agentStore.addApprovalRequest(approval);
+                }
+                if ((status.pendingApprovals ?? []).length > 0) {
+                    setSessionRunState(sessionId, "awaiting_approval", run.runId);
+                }
+            } catch (cause) {
+                logger.warn("failed to read pending approvals for run recovery", cause);
+            }
+        }
+    }
+
     function dismissRunRecovery(sessionId: string) {
         if (recoveryRunIds.has(sessionId) || runRecovery.value[sessionId]) {
             recoveryGeneration += 1;
@@ -1134,6 +1169,7 @@ export const useChatStore = defineStore("chat", () => {
         interruptForOverflowRetry,
         markStreamingError,
         refreshRunRecovery,
+        recoverPendingApprovals,
         dismissRunRecovery,
         invalidateRunRecovery,
         clearSession,

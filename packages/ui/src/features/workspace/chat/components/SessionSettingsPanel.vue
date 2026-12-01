@@ -133,6 +133,22 @@ watch(
 );
 
 /**
+ * task-1719：登录态 hydration 会 `usePolicyStore().reset()`（`stores/auth.ts`），把已加载的
+ * mode 清成 null；本面板是**已挂载**的消费者，不会因 sessionId 变化重新拉取，于是
+ * 「自动放行」横幅永久消失而 CP 侧仍是 auto —— 安全提示缺失。
+ *
+ * 判据是 mode 从有值变成空值（reset 的副作用），加载中不重入；失败重试留给 `load()` 自身去重，
+ * 失败后 mode 仍为 null 但不会再次触发本 watch，因此不会成环。
+ */
+watch(
+    () => policyStore.generation,
+    () => {
+        if (!props.sessionId) return;
+        void policyStore.load(props.sessionId);
+    },
+);
+
+/**
  * D-1907 rev10（task-129）：这 32px 摘要条是**快捷开关** —— 桌面点它开/聚焦「会话配置」
  * 容器页签（`pane:right:session-config:<sid>`，已开则聚焦、不重复开）；移动端没有 dock，
  * 仍在 sheet 内就地展开。它**不再是面板本体**，也不再有「33px 折叠态」这层语义。

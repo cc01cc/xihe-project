@@ -42,6 +42,13 @@ export const usePolicyStore = defineStore("policy", () => {
     const states = ref<Record<string, SessionPolicyState>>({}),
         loadPromises = new Map<string, Promise<void>>(),
         mutationGenerations = new Map<string, number>();
+    /**
+     * task-1719：`reset()`（登录态 hydration 每轮都会调，`stores/auth.ts:612`）会把整个
+     * `states` 换成空对象。修前在途的 `load()` 仍把结果写进**它捕获的那个旧对象**，而读取方
+     * 只看新对象 ⇒ mode 永久 null，安全横幅（auto 放行）无声消失。
+     * 代数（generation）让 reset 前的在途请求作废，并让就绪的消费方重新拉取一次。
+     */
+    const generation = ref(0);
 
     function getState(sessionId: string): SessionPolicyState | undefined {
         return states.value[sessionId];
@@ -66,23 +73,42 @@ export const usePolicyStore = defineStore("policy", () => {
 
         const state = stateFor(sessionId);
         if (state.loaded) return;
+        const storeGeneration = generation.value;
         const mutationGeneration = mutationGenerations.get(sessionId) ?? 0;
         state.loading = true;
         state.error = null;
         const request = Promise.resolve().then(async () => {
             try {
                 const result = await api.getPolicyMode(sessionId);
-                if ((mutationGenerations.get(sessionId) ?? 0) === mutationGeneration) {
+                if (
+                    generation.value === storeGeneration &&
+                    (mutationGenerations.get(sessionId) ?? 0) === mutationGeneration
+                ) {
                     state.mode = result.mode;
                     state.loaded = true;
+                } else {
+                    // reset 之后才到达的合法响应：写进**当前**状态表（而不是被换掉的旧对象）。
+                    if (
+                        generation.value !== storeGeneration &&
+                        (mutationGenerations.get(sessionId) ?? 0) === mutationGeneration
+                    ) {
+                        const current = stateFor(sessionId);
+                        current.mode = result.mode;
+                        current.loaded = true;
+                        current.error = null;
+                    }
                 }
             } catch (cause) {
-                if ((mutationGenerations.get(sessionId) ?? 0) === mutationGeneration) {
+                if (
+                    generation.value === storeGeneration &&
+                    (mutationGenerations.get(sessionId) ?? 0) === mutationGeneration
+                ) {
                     state.error = errorCopy(cause, i18n.global.t("errors.requestFailed"));
                     logger.warn("Failed to load session policy mode", cause);
                 }
             } finally {
-                if (states.value[sessionId] === state) state.loading = false;
+                if (generation.value === storeGeneration && states.value[sessionId] === state)
+                    state.loading = false;
                 if (loadPromises.get(sessionId) === request) loadPromises.delete(sessionId);
             }
         });
@@ -95,33 +121,34 @@ export const usePolicyStore = defineStore("policy", () => {
         mode: SessionPolicyMode,
     ): Promise<SessionPolicyModeState> {
         const state = stateFor(sessionId),
-            generation = (mutationGenerations.get(sessionId) ?? 0) + 1;
-        mutationGenerations.set(sessionId, generation);
+            mutationGeneration = (mutationGenerations.get(sessionId) ?? 0) + 1;
+        mutationGenerations.set(sessionId, mutationGeneration);
         state.changing = true;
         state.error = null;
         try {
             const result = await api.setPolicyMode(sessionId, mode);
-            if (mutationGenerations.get(sessionId) === generation) {
+            if (mutationGenerations.get(sessionId) === mutationGeneration) {
                 state.mode = result.mode;
                 state.loaded = true;
             }
             return result;
         } catch (cause) {
-            if (mutationGenerations.get(sessionId) === generation) {
+            if (mutationGenerations.get(sessionId) === mutationGeneration) {
                 state.error = errorCopy(cause, i18n.global.t("errors.requestFailed"));
                 logger.warn("Failed to change session policy mode", cause);
             }
             throw cause;
         } finally {
-            if (mutationGenerations.get(sessionId) === generation) state.changing = false;
+            if (mutationGenerations.get(sessionId) === mutationGeneration) state.changing = false;
         }
     }
 
     function reset() {
+        generation.value += 1;
         states.value = {};
         loadPromises.clear();
         mutationGenerations.clear();
     }
 
-    return { states, getState, stateFor, load, change, reset };
+    return { states, generation, getState, stateFor, load, change, reset };
 });

@@ -107,7 +107,14 @@ function connectSession(id: string) {
     const isCurrentSession = () => props.sessionId === id;
     connect({
         onOpen: () => {
-            if (isCurrentSession()) emit("derivedStateRefresh");
+            if (!isCurrentSession()) return;
+            emit("derivedStateRefresh");
+            // task-1719：SSE 无 replay（openapi `/api/v1/events` 明写）。epoch 换代（首屏 hydration
+            // 的 reset）会把重建前那一帧 `approval_request` 整帧丢弃；服务端权威读面是 run 读面的
+            // `pendingApprovals`（openapi `getChatRunStatus` 为此专门提供），重连后必须按它补读，
+            // 否则界面显示「有 1 待审批」却永远不会弹卡。
+            void agentStore.refreshPendingApprovals(true);
+            void chatStore.recoverPendingApprovals(id);
         },
         onDerivedStateChanged: () => {
             if (isCurrentSession()) emit("derivedStateRefresh");
