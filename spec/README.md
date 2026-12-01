@@ -169,6 +169,10 @@ PLAN-0495 建立凭据管理 proposed 草案（存储、生命周期与轮换；
 
 - [凭据管理](security/credential-management.md)
 
+task-1715 建立入站 webhook 契约（endpoint 鉴权、重放/幂等、大小与速率、Action 边界）：
+
+- [入站 Webhook](security/webhook.md)
+
 PLAN-0522 建立前端遥测上报与中央中继 proposed 草案（本地 sink 与实例级中继边界；接收端契约与 wire 归 A11 PLAN-0521）：
 
 - [遥测上报与中央中继](security/telemetry-reporting.md)
