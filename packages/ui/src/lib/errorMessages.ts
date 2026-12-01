@@ -108,17 +108,17 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
         case "JOB_BACKEND_LAUNCH_PENDING":
             return "当前执行后端尚未提供 Job 启动器，暂不可用";
         case "PROVIDER_REQUIRED":
-            return "会话尚未绑定模型，无法发送：请先绑定 provider 连接（可在发送时选择自动绑定）";
+            return "智能体配置存在问题：没有可补齐的默认模型或可用连接，请检查智能体配置与 Provider 连接";
         case "PROVIDER_CONNECTION_AMBIGUOUS":
-            return "有多个可用的 provider 连接，无法自动选择：请在设置中指定默认模型或连接";
+            return "智能体配置存在问题：同一 Provider 有多个可用连接，无法自动选择，请在设置中指定默认连接";
         case "LLM_PROFILE_CONFLICT":
-            return "生效的 LLM Provider 配置没有可用连接：请在设置中检查 Provider 与连接状态";
+            return "智能体配置存在问题：生效的模型默认配置没有可用连接，请在设置中检查 Provider 与连接状态";
         case "UNMAPPED_ERROR":
             return "执行失败，后端未映射具体错误";
         // PLAN-0706 / BL-152: codes whose CP used to ship an English `detail`; CP now emits only
         // the stable code, so the UI owns the copy (code names are the CP names).
         case "LLM_NOT_CONFIGURED":
-            return "模型凭据未配置，请在设置中检查 LLM Provider";
+            return "智能体配置存在问题：无法解析默认模型或可用连接，请检查智能体配置与 Provider 连接";
         case "LLM_CREDENTIALS_INVALID":
             return "模型凭据被拒绝，请在设置中重新填写密钥";
         case "LLM_PROVIDER_UNREACHABLE":

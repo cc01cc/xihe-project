@@ -1,155 +1,274 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { MATRIX_AGENT_ALPHA, MATRIX_OWNER, setupMockParticipants } from "./helpers/session-matrix";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * C1（2026-11-04 用户裁定）：会话 UI 不绑定模型 ⇒ 新建会话是裸会话，发送前必须被引导，
- * 不允许静默失败（BL-204 B：`modelDisplay` 曾显示 profile 兜底模型名，用户一发言就 409
- * `PROVIDER_REQUIRED`）。
+ * task-1741 / D-1995: model binding is not a Session property.
  *
- * 本 spec 钉住完整链路：裸会话发送 → 引导弹窗（消息**没有**发出）→ 点「自动绑定」→
- * CP `bind-defaults` 200 → toast「已自动绑定 …」→ 被拦下的消息自动重发 → 上屏。
- *
- * Runs in the mock lane: `pnpm exec playwright test --config e2e/playwright.config.ts
- * e2e/mock/provider-binding-guide.spec.ts`（`XIHE_UI_PORT` 需指向空闲端口）。
+ * - no TO/CC: the message is posted even when no model/connection exists;
+ * - TO an Agent with no default model: fail before `/chat` and say the Agent configuration is wrong;
+ * - auto-bind patches only the Agent's default model intent, then replays the original send.
  */
 const SESSION_ID = "c1-provider-binding-guide";
+const AGENT_PRINCIPAL_ID = "agent-alpha";
+const BRANCH_ID = "00000000-0000-4000-8000-000000000001";
 
-// 第一次 bind-defaults 的 400 是**故意**造出的引导路径；page-failures 门禁只放行这一条。
 test.use({
-    mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`bind-defaults`],
+    mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`agent-principals`],
 });
 
-test.describe("C1: provider binding guide before send", () => {
-    test("guides an unbound session, auto-binds on retry, then the message goes through", async ({
+function participantsWithoutModel() {
+    return [
+        MATRIX_OWNER,
+        {
+            ...MATRIX_AGENT_ALPHA,
+            principalId: AGENT_PRINCIPAL_ID,
+            defaultModelProvider: null,
+            defaultModelName: null,
+        },
+    ];
+}
+
+function readyDeepseekConnection() {
+    return {
+        id: "connection-deepseek-default",
+        providerId: "deepseek",
+        connectionKey: "default",
+        apiTypeId: "openai-chat",
+        apiTypeVersion: 1,
+        operation: "chat",
+        label: "DeepSeek default",
+        scope: "USER",
+        modelDiscovery: "curated",
+        manualModels: [],
+        hasKey: true,
+        enabled: true,
+        status: "READY",
+        revision: 1,
+    };
+}
+
+async function selectAgentTo(page: Parameters<typeof setupMockAuth>[0]) {
+    const field = page.getByTestId("to-targets").locator("input");
+    await expect(field).toBeVisible();
+    await field.fill("Agent Alpha");
+    await field.press("Enter");
+    await expect(page.getByTestId("to-targets")).toContainText("Agent Alpha");
+}
+
+test.describe("task-1741: Agent model configuration guard", () => {
+    test("no TO/CC sends and persists even when the session has no model", async ({ page }) => {
+        await setupMockAuth(page);
+        await setupMockSessions(page, {
+            sessions: [
+                {
+                    id: SESSION_ID,
+                    title: "Plain message",
+                    providerConnectionId: null,
+                },
+            ],
+        });
+        await setupMockParticipants(page, SESSION_ID, {
+            participants: participantsWithoutModel(),
+        });
+
+        const chatBodies: Array<Record<string, unknown>> = [];
+        await page.route("**/api/v1/chat", async (route) => {
+            chatBodies.push(route.request().postDataJSON() as Record<string, unknown>);
+            await route.fulfill({
+                status: 202,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    status: "message_only",
+                    sessionId: SESSION_ID,
+                    runId: null,
+                    messageId: "message-plain-1741",
+                }),
+            });
+        });
+        await page.route(`**/api/v1/sessions/${SESSION_ID}/messages*`, async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    messages: [
+                        {
+                            id: "message-plain-1741",
+                            sessionId: SESSION_ID,
+                            branchId: BRANCH_ID,
+                            role: "user",
+                            content: "plain message without a model",
+                            createdAt: "2026-12-02T10:00:00Z",
+                            runId: null,
+                        },
+                    ],
+                    items: [],
+                }),
+            });
+        });
+
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
+        const textarea = page.locator('[data-testid="chat-input"]');
+        await expect(textarea).toBeVisible();
+        await textarea.fill("plain message without a model");
+        await textarea.press("Enter");
+
+        await expect(page.locator("text=plain message without a model")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("provider-binding-guide-body")).toHaveCount(0);
+        expect(chatBodies).toHaveLength(1);
+        expect(chatBodies[0]).not.toHaveProperty("toParticipantIds");
+    });
+
+    test("TO an Agent with no default model blocks /chat with Agent-config copy", async ({
         page,
     }) => {
-        await setupMockAuth(page, { sse: { tokens: ["bound reply"] } });
-        await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "C1 guide" }] });
-        // 绑成功后重发走 POST /api/v1/chat（catch-all {} 无 runId）；补 202 最小契约。
+        await setupMockAuth(page);
+        await setupMockSessions(page, {
+            sessions: [{ id: SESSION_ID, title: "Agent without model" }],
+        });
+        await setupMockParticipants(page, SESSION_ID, {
+            participants: participantsWithoutModel(),
+        });
+
+        let chatCalls = 0;
         await page.route("**/api/v1/chat", async (route) => {
+            chatCalls += 1;
+            await route.fulfill({
+                status: 202,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    status: "message_only",
+                    sessionId: SESSION_ID,
+                    runId: null,
+                }),
+            });
+        });
+
+        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
+        await selectAgentTo(page);
+        const textarea = page.locator('[data-testid="chat-input"]');
+        await textarea.fill("run the agent");
+        await textarea.press("Enter");
+
+        const guide = page.getByTestId("provider-binding-guide-body");
+        await expect(guide).toBeVisible();
+        await expect(page.getByText("智能体配置存在问题")).toBeVisible();
+        await expect(guide).toContainText("Agent Alpha");
+        await expect(guide).toContainText("缺少可解析的默认模型");
+        await expect(page.getByTestId("provider-binding-guide-retry")).toHaveCount(0);
+        expect(chatCalls).toBe(0);
+    });
+
+    test("auto-bind patches the Agent default, then replays the original message", async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                "xihe-config-merged",
+                JSON.stringify({
+                    "model-config": {
+                        profile: JSON.stringify({
+                            providerId: "deepseek",
+                            connectionKey: "default",
+                            model: "deepseek-flash",
+                        }),
+                    },
+                }),
+            );
+        });
+        await setupMockAuth(page);
+        await setupMockSessions(page, {
+            sessions: [{ id: SESSION_ID, title: "Agent auto-bind" }],
+        });
+        await setupMockParticipants(page, SESSION_ID, {
+            participants: participantsWithoutModel(),
+        });
+        await page.route("**/api/v1/provider-connections", async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ connections: [readyDeepseekConnection()] }),
+            });
+        });
+
+        let patchAttempts = 0;
+        const patchBodies: Array<Record<string, unknown>> = [];
+        await page.route(`**/api/v1/agent-principals/${AGENT_PRINCIPAL_ID}`, async (route) => {
+            if (route.request().method() !== "PATCH") return route.fallback();
+            patchBodies.push(route.request().postDataJSON() as Record<string, unknown>);
+            patchAttempts += 1;
+            if (patchAttempts === 1) {
+                await route.fulfill({
+                    status: 503,
+                    contentType: "application/problem+json",
+                    body: JSON.stringify({
+                        type: "https://xihe.dev/problems/service-unavailable",
+                        title: "Service Unavailable",
+                        status: 503,
+                        code: "SERVICE_UNAVAILABLE",
+                        detail: "temporary provider update failure",
+                        requestId: "req-1741-patch",
+                    }),
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    principalId: AGENT_PRINCIPAL_ID,
+                    defaultModelProvider: "deepseek",
+                    defaultModelName: "deepseek-flash",
+                    allowedModels: null,
+                    hooks: null,
+                    contextPolicy: null,
+                    delegationPolicy: null,
+                    systemPrompt: null,
+                }),
+            });
+        });
+
+        const chatBodies: Array<Record<string, unknown>> = [];
+        await page.route("**/api/v1/chat", async (route) => {
+            chatBodies.push(route.request().postDataJSON() as Record<string, unknown>);
             await route.fulfill({
                 status: 202,
                 contentType: "application/json",
                 body: JSON.stringify({
                     status: "accepted",
                     sessionId: SESSION_ID,
-                    runId: "run-c1-guide",
-                }),
-            });
-        });
-
-        let bindAttempts = 0;
-        await page.route(`**/api/v1/sessions/${SESSION_ID}/bind-defaults`, async (route) => {
-            bindAttempts += 1;
-            if (bindAttempts === 1) {
-                // 第一次：CP 没有可解析的默认绑定（无模型身份）⇒ 引导，而不是 409 到聊天区。
-                await route.fulfill({
-                    status: 400,
-                    contentType: "application/problem+json",
-                    body: JSON.stringify({
-                        type: "https://xihe.dev/problems/provider_required",
-                        title: "Bad Request",
-                        status: 400,
-                        code: "PROVIDER_REQUIRED",
-                        detail: "No provider binding: set an agent default model",
-                        requestId: "req-c1-guide",
-                    }),
-                });
-                return;
-            }
-            // 第二次（用户点「自动绑定」）：CP 解析出默认连接并落库。
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    id: SESSION_ID,
-                    title: "C1 guide",
-                    workspaceId: "11111111-1111-4111-8111-111111111111",
-                    // normalizeSession 的 detail 契约要求 archived 为 boolean；缺字段会被判成
-                    // InvalidSessionProjectionError → onBlocked(BIND_FAILED)，toast 永远不会出现。
-                    archived: false,
-                    agentPrincipalId: "00000000-0000-4000-8000-0000000000a1",
-                    modelProvider: "deepseek",
-                    modelName: "deepseek-flash",
-                    providerConnectionId: "conn-1",
-                    connectionRevision: 2,
-                    createdAt: "2026-11-04T10:00:00Z",
-                    updatedAt: "2026-11-04T10:00:00Z",
+                    runId: "run-1741-auto-bind",
+                    messageId: "message-1741-auto-bind",
                 }),
             });
         });
 
         await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
+        await selectAgentTo(page);
         const textarea = page.locator('[data-testid="chat-input"]');
-        await expect(textarea).toBeVisible();
-        await textarea.fill("hello from c1");
+        await textarea.fill("prepare from the original message");
         await textarea.press("Enter");
 
-        // 1) 发送被拦下：引导弹窗可见，消息没有上屏（不是静默失败，也不是直接 409）。
-        const guide = page.locator('[data-testid="provider-binding-guide-body"]');
-        await expect(guide).toBeVisible();
-        await expect(page.getByText("作答智能体还没有可用模型连接")).toBeVisible();
-        await expect(page.locator("text=hello from c1")).toHaveCount(0);
+        await expect(page.getByTestId("provider-binding-guide-body")).toBeVisible();
+        expect(chatBodies).toHaveLength(0);
+        await page.getByTestId("provider-binding-guide-retry").click();
 
-        // 2) 点「自动绑定」→ CP 200 → toast 提示 + 引导关闭。
-        await page.locator('[data-testid="provider-binding-guide-retry"]').click();
-        await expect(page.getByText(/已自动绑定/)).toBeVisible();
-        await expect(guide).toBeHidden();
-
-        // 3) 被拦下的消息自动重发并上屏，回复到达。
-        await expect(page.locator("text=hello from c1")).toBeVisible({
-            timeout: EXPECT_TIMEOUT_MS,
+        await expect(page.getByText(/已补齐智能体默认模型/)).toBeVisible();
+        await expect(page.getByTestId("provider-binding-guide-body")).toHaveCount(0);
+        await expect.poll(() => chatBodies.length).toBe(1);
+        expect(chatBodies[0]).toMatchObject({
+            content: "prepare from the original message",
+            sessionId: SESSION_ID,
+            toParticipantIds: [MATRIX_AGENT_ALPHA.participantId],
         });
-        await expect(page.locator("text=bound reply")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-
-        expect(bindAttempts).toBe(2);
-    });
-
-    /**
-     * task-154：引导弹窗的「去设置」曾 `router.push({ name: "settings-config" })`，而该路由名
-     * 自 `6002ea603`（task-253/PLAN-0752 设置区收敛两层）起已不存在 ⇒ 点击后弹窗消失、
-     * **什么都没发生**（`push` 对未知 name 同步 throw，被 `void` 丢弃，连日志都没有）。
-     *
-     * 判据刻意分两层：①URL 落到真实域路由；②**目标页真的渲染出内容**。只断言 URL 会重蹈
-     * "判据级覆盖"——URL 对了但页面白屏/403/空壳同样会绿，而那正是用户看到的东西。
-     */
-    test("「去设置」落到用户层 llm-provider 域页，并真的渲染出连接管理（task-154）", async ({
-        page,
-    }) => {
-        await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "C1 guide" }] });
-        await page.route(`**/api/v1/sessions/${SESSION_ID}/bind-defaults`, (route) =>
-            route.fulfill({
-                status: 400,
-                contentType: "application/problem+json",
-                body: JSON.stringify({
-                    type: "https://xihe.dev/problems/provider_required",
-                    title: "Bad Request",
-                    status: 400,
-                    code: "PROVIDER_REQUIRED",
-                    detail: "No provider binding: set an agent default model",
-                    requestId: "req-c1-guide-settings",
-                }),
-            }),
-        );
-
-        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
-        const textarea = page.locator('[data-testid="chat-input"]');
-        await expect(textarea).toBeVisible();
-        await textarea.fill("hello from settings entry");
-        await textarea.press("Enter");
-
-        await expect(page.locator('[data-testid="provider-binding-guide-body"]')).toBeVisible();
-        await page.locator('[data-testid="provider-binding-guide-settings"]').click();
-
-        // ① URL：真实域路由（instance|user|workspace-default/<domain>），不是已删的 /settings/config。
-        await expect(page).toHaveURL(/\/settings\/user\/model-config/);
-        // ② 目标页渲面：域页外壳 + model-config 分区 + 连接管理面（ProviderHub）。
-        await expect(page.locator('[data-testid="settings-domain-view"]')).toBeVisible();
-        await expect(page.locator('[data-testid="provider-partition"]')).toBeVisible();
-        await expect(page.locator('[data-testid="provider-hub"]')).toBeVisible();
-        // ③ 弹窗已关（旧缺陷的表象是"弹窗消失了但什么也没发生"，这条钉住"消失"是正常收尾）。
-        await expect(page.locator('[data-testid="provider-binding-guide-body"]')).toBeHidden();
+        expect(patchBodies).toHaveLength(2);
+        expect(patchBodies[1]).toEqual({
+            defaultModelProvider: "deepseek",
+            defaultModelName: "deepseek-flash",
+        });
     });
 });

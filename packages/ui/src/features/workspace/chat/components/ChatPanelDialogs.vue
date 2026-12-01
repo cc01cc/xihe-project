@@ -3,7 +3,6 @@ import ApprovalModal from "./ApprovalModal.vue";
 import RevertPreviewDialog from "./RevertPreviewDialog.vue";
 import RevertResultDialog from "./RevertResultDialog.vue";
 import ProviderBindingGuideDialog from "./ProviderBindingGuideDialog.vue";
-import type { ProviderBindingGuideReason } from "../composables/ensureProviderBinding";
 import type {
     ApprovalDecisionEnvelope,
     ApprovalRequest,
@@ -30,8 +29,9 @@ defineProps<{
     revertError: string | null;
     revertResult: CheckpointResult | null;
     providerShow: boolean;
-    providerReason: ProviderBindingGuideReason;
+    providerAgentName: string | null;
     providerDetail: string | null;
+    providerCanAutoBind: boolean;
 }>();
 
 defineEmits<{
@@ -85,8 +85,9 @@ defineEmits<{
     />
     <ProviderBindingGuideDialog
         :show="providerShow"
-        :reason="providerReason"
+        :agent-name="providerAgentName"
         :detail="providerDetail"
+        :can-auto-bind="providerCanAutoBind"
         @close="$emit('providerClose')"
         @retry="$emit('providerRetry')"
         @settings="$emit('providerSettings')"

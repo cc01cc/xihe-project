@@ -49,7 +49,6 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             getSessionDerivedState: vi.fn<typeof api.getSessionDerivedState>(),
             listSessionRuns: vi.fn<typeof api.listSessionRuns>(),
             getSessionDispatchQueue: vi.fn<typeof api.getSessionDispatchQueue>(),
-            bindSessionDefaults: vi.fn<typeof api.bindSessionDefaults>(),
         },
     };
 });
@@ -121,20 +120,6 @@ let wrapper: ReturnType<typeof mountPanel>;
 beforeEach(() => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
-    vi.mocked(api.bindSessionDefaults)
-        .mockReset()
-        .mockResolvedValue({
-            id: SESSION_ID,
-            title: "T",
-            workspaceId: "workspace-1",
-            agentPrincipalId: "00000000-0000-4000-8000-0000000000a1",
-            modelProvider: "deepseek",
-            modelName: "deepseek-flash",
-            providerConnectionId: "conn-1",
-            connectionRevision: 2,
-            createdAt: "2026-11-04T10:00:00Z",
-            updatedAt: "2026-11-04T10:00:00Z",
-        } as never);
     vi.mocked(api.getPendingApprovals).mockReset().mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset().mockResolvedValue([]);
     vi.mocked(api.getSessionBranches)

@@ -3,25 +3,25 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
 import BaseModal from "../../../../components/shared/BaseModal.vue";
-import type { ProviderBindingGuideReason } from "../composables/ensureProviderBinding";
 
 /**
- * C1（2026-11-04 用户裁定）：裸会话发送前的引导弹窗。
+ * task-1741 (D-1995): Agent configuration issue for a Run-targeting message.
  *
- * 不静默失败：守卫（`ensureProviderBinding`）在 Agent Run 发送前拦下，这里给两条出路 ——
- * 「按默认配置补齐」重试 CP 的 `bind-defaults`（方案 A：只覆盖有模型身份的情形），
- * 「去设置」跳配置页手动绑定。`provider_ambiguous` 时按钮禁用并说明；
- * `profile_conflict` 仍可重试一次以给出同样引导。
+ * This dialog never says the Session needs a model binding. It names the addressed Agent and the
+ * missing configuration; auto-bind is offered only when the effective default profile supplies a
+ * complete provider + model + connection identity.
  */
 const props = withDefaults(
     defineProps<{
         show: boolean;
-        reason?: ProviderBindingGuideReason;
+        agentName?: string | null;
         detail?: string | null;
+        canAutoBind?: boolean;
     }>(),
     {
-        reason: "provider_required",
+        agentName: null,
         detail: null,
+        canAutoBind: false,
     },
 );
 
@@ -32,12 +32,12 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const retryDisabled = computed(() => props.reason === "provider_ambiguous");
 
 const body = computed(() =>
-    props.reason === "profile_conflict"
-        ? t("chat.providerBindingGuideProfileConflict")
-        : t("chat.providerBindingGuideProviderRequired"),
+    t("chat.providerBindingGuideProviderRequired", {
+        agent: props.agentName ?? t("chat.providerBindingGuideUnknownAgent"),
+        missing: t("chat.providerBindingGuideMissingDefaultModel"),
+    }),
 );
 </script>
 
@@ -71,8 +71,8 @@ const body = computed(() =>
                 {{ t("chat.providerBindingGuideSettings") }}
             </Button>
             <Button
+                v-if="canAutoBind"
                 data-testid="provider-binding-guide-retry"
-                :disabled="retryDisabled"
                 @click="emit('retry')"
             >
                 {{ t("chat.providerBindingGuideRetry") }}

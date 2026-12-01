@@ -111,7 +111,7 @@ describe("errorCopyKey 指向的键在 zh/en 两侧都可解析（task-102）", 
     it.each(KEYED_CODES)("%s 的键两侧都存在", (code) => {
         const key = errorCopyKey(code);
         expect(key, `${code} 没有 i18n 通道`).toBeTruthy();
-        for (const locale of ["zh-CN", "en-US"]) {
+        for (const locale of ["zh-Hans", "en"]) {
             expect(i18n.global.te(key!, locale), `${locale} 缺 ${key}`).toBe(true);
         }
     });
@@ -177,7 +177,7 @@ describe("humanizeErrorCode", () => {
 
     it("maps the CP codes whose English detail was removed (PLAN-0706)", () => {
         const cases: Record<string, string> = {
-            LLM_NOT_CONFIGURED: "凭据未配置",
+            LLM_NOT_CONFIGURED: "智能体配置存在问题",
             LLM_CREDENTIALS_INVALID: "凭据被拒绝",
             LLM_PROVIDER_UNREACHABLE: "暂不可达",
             AGENT_CIRCUIT_OPEN: "暂不可用",
@@ -339,17 +339,19 @@ describe("problemDetailText (BL-288)", () => {
     });
 });
 
-describe("provider binding errors (C1 / BL-204)", () => {
-    it("maps the three provider-binding codes to actionable Chinese copy", () => {
-        expect(mappedErrorCopy("PROVIDER_REQUIRED")).toContain("尚未绑定");
-        expect(mappedErrorCopy("PROVIDER_CONNECTION_AMBIGUOUS")).toContain("多个");
+describe("Agent model configuration errors (task-1741 / D-1995)", () => {
+    it("maps provider/model codes to Agent-configuration copy, never Session binding", () => {
+        expect(mappedErrorCopy("PROVIDER_REQUIRED")).toContain("智能体配置存在问题");
+        expect(mappedErrorCopy("PROVIDER_CONNECTION_AMBIGUOUS")).toContain("多个可用连接");
         expect(mappedErrorCopy("LLM_PROFILE_CONFLICT")).toContain("没有可用连接");
+        expect(mappedErrorCopy("LLM_NOT_CONFIGURED")).toContain("智能体配置存在问题");
+        expect(mappedErrorCopy("PROVIDER_REQUIRED")).not.toContain("会话");
     });
 
     it("keeps the raw code visible in the toast so support can identify it", () => {
         const text = chatErrorToastText("PROVIDER_REQUIRED", "some detail");
         expect(text).toContain("PROVIDER_REQUIRED");
-        expect(text).toContain("尚未绑定");
+        expect(text).toContain("智能体配置存在问题");
     });
 });
 
@@ -437,7 +439,7 @@ describe("presentError（task-45：错误面单一入口）", () => {
     });
 
     it("文案键两侧都可解析（静态 i18n 扫描看不见拼出来的键）", () => {
-        for (const locale of ["zh-CN", "en-US"]) {
+        for (const locale of ["zh-Hans", "en"]) {
             for (const key of [
                 "errors.requestFailed",
                 "errors.unknownCode",

@@ -1,0 +1,232 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
+import { defineComponent, h, ref } from "vue";
+import { mount } from "@vue/test-utils";
+import { api, ApiError } from "../../../../composables/api";
+import { i18n } from "../../../../i18n";
+import { useConfigStore } from "../../../../stores/config";
+import type { SessionParticipantView } from "../../../../types/participant";
+import type { ProviderConnection } from "../../../../types/providerConnection";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
+import { useChatProviderBinding } from "../composables/useChatProviderBinding";
+
+vi.mock("vue-sonner", () => ({
+    toast: {
+        success: vi.fn<(message: string) => void>(),
+        error: vi.fn<(message: string) => void>(),
+        warning: vi.fn<(message: string) => void>(),
+        info: vi.fn<(message: string) => void>(),
+    },
+}));
+
+const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const PARTICIPANT_ID = "participant-agent";
+const PRINCIPAL_ID = "agent-principal";
+
+function participant(overrides: Partial<SessionParticipantView> = {}): SessionParticipantView {
+    return {
+        participantId: PARTICIPANT_ID,
+        principalKind: "AGENT",
+        principalId: PRINCIPAL_ID,
+        displayName: "Agent One",
+        role: "PRIMARY",
+        orderIndex: 10,
+        wakePolicy: "ALL_MESSAGES",
+        respondPolicy: "ALWAYS",
+        disabledAt: null,
+        defaultModelProvider: null,
+        defaultModelName: null,
+        ...overrides,
+    };
+}
+
+function connection(overrides: Partial<ProviderConnection> = {}): ProviderConnection {
+    return {
+        id: "connection-deepseek-default",
+        providerId: "deepseek",
+        connectionKey: "default",
+        apiTypeId: "openai-chat",
+        apiTypeVersion: 1,
+        operation: "chat",
+        label: "DeepSeek default",
+        scope: "USER",
+        modelDiscovery: "curated",
+        manualModels: [],
+        hasKey: true,
+        enabled: true,
+        status: "READY",
+        revision: 1,
+        ...overrides,
+    };
+}
+
+function testRouter() {
+    return createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/:pathMatch(.*)*", component: { template: "<div />" } }],
+    });
+}
+
+function mountBinding() {
+    let binding!: ReturnType<typeof useChatProviderBinding>;
+    const send = vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
+    const Host = defineComponent({
+        setup() {
+            binding = useChatProviderBinding({
+                sessionId: () => SESSION_ID,
+                inputComponent: ref(null),
+                send,
+            });
+            return () => h("div");
+        },
+    });
+    const wrapper = mount(Host, {
+        global: { plugins: [i18n, testRouter()] },
+    });
+    return { wrapper, binding, send };
+}
+
+beforeEach(() => {
+    setActivePinia(createPinia());
+    const participants = useSessionParticipantsStore();
+    participants.sessionId = SESSION_ID;
+    participants.participants = [participant()];
+
+    const config = useConfigStore();
+    config.mergedConfig["model-config"] = {
+        profile: JSON.stringify({
+            providerId: "deepseek",
+            connectionKey: "default",
+            model: "deepseek-flash",
+        }),
+    };
+    vi.spyOn(config, "loadProviderConnections").mockResolvedValue();
+    vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+        defaultModelProvider: "deepseek",
+        defaultModelName: "deepseek-flash",
+    } as never);
+});
+
+describe("useChatProviderBinding · task-1741 auto-bind", () => {
+    it("offers auto-bind only when the profile resolves to one enabled READY chat connection", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [connection()];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            true,
+        );
+
+        expect(api.updateAgentPrincipal).toHaveBeenCalledWith(PRINCIPAL_ID, {
+            defaultModelProvider: "deepseek",
+            defaultModelName: "deepseek-flash",
+        });
+        expect(binding.providerBindingGuide.value).toBeNull();
+        wrapper.unmount();
+    });
+
+    it("does not offer auto-bind when the profile has no enabled READY chat connection", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [
+            connection({ status: "UNVERIFIED" }),
+            connection({ id: "connection-embedding", operation: "embedding" }),
+        ];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            false,
+        );
+
+        expect(api.updateAgentPrincipal).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toMatchObject({
+            agentName: "Agent One",
+            canAutoBind: false,
+        });
+        wrapper.unmount();
+    });
+
+    it("does not offer auto-bind when multiple same-key connections are usable", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [
+            connection(),
+            connection({ id: "connection-deepseek-default-2" }),
+        ];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            false,
+        );
+
+        expect(api.updateAgentPrincipal).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toMatchObject({
+            agentName: "Agent One",
+            canAutoBind: false,
+        });
+        wrapper.unmount();
+    });
+
+    it("checks the first Agent in TO order, matching CP's Run owner", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            participant({ role: "MEMBER" }),
+            participant({
+                participantId: "participant-agent-2",
+                principalId: "agent-principal-2",
+                displayName: "Agent Two",
+                role: "PRIMARY",
+            }),
+        ];
+        const config = useConfigStore();
+        config.providerConnections = [connection()];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(
+            binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID, "participant-agent-2"]),
+        ).resolves.toBe(true);
+
+        expect(api.updateAgentPrincipal).toHaveBeenCalledWith(PRINCIPAL_ID, {
+            defaultModelProvider: "deepseek",
+            defaultModelName: "deepseek-flash",
+        });
+        wrapper.unmount();
+    });
+
+    it("keeps the original message pending until a transient repair failure succeeds", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [connection()];
+        vi.mocked(api.updateAgentPrincipal)
+            .mockRejectedValueOnce(
+                new ApiError({
+                    status: 503,
+                    code: "SERVICE_UNAVAILABLE",
+                    detail: "try again",
+                    requestId: "req-1741-retry",
+                }),
+            )
+            .mockResolvedValueOnce({
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            } as never);
+        const { wrapper, binding, send } = mountBinding();
+        const pending: [string, undefined, undefined, undefined, string[], string[]] = [
+            "original message",
+            undefined,
+            undefined,
+            undefined,
+            ["cc-1"],
+            [PARTICIPANT_ID],
+        ];
+        binding.pendingProviderBindingSend.value = pending;
+
+        await expect(binding.retryProviderBindingGuide()).resolves.toBeUndefined();
+        expect(binding.pendingProviderBindingSend.value).toStrictEqual(pending);
+        expect(send).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toMatchObject({ canAutoBind: true });
+
+        await expect(binding.retryProviderBindingGuide()).resolves.toBeUndefined();
+        expect(binding.pendingProviderBindingSend.value).toBeNull();
+        expect(send).toHaveBeenCalledWith(...pending);
+        wrapper.unmount();
+    });
+});

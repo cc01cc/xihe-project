@@ -4,6 +4,7 @@ import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useSessionStore } from "../../../../stores/session";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import ChatPanel from "../components/ChatPanel.vue";
 import ApprovalModal from "../components/ApprovalModal.vue";
 import SessionDerivedStatePanel from "../components/SessionDerivedStatePanel.vue";
@@ -46,7 +47,6 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             getSessionDerivedState: vi.fn<typeof api.getSessionDerivedState>(),
             listSessionRuns: vi.fn<typeof api.listSessionRuns>(),
             getSessionDispatchQueue: vi.fn<typeof api.getSessionDispatchQueue>(),
-            bindSessionDefaults: vi.fn<typeof api.bindSessionDefaults>(),
             // task-29：首条消息后的那一次会话重读走这里，必须可计数（否则测不到「只读一次」）。
             getSession: vi.fn<typeof api.getSession>(),
         },
@@ -135,8 +135,7 @@ function testRouter() {
 }
 
 function mountPanel(attachedTo?: HTMLElement) {
-    // C1：这些用例钉 enqueue/branch 契约，不是"未绑定引导"——种子一个已绑会话，让守卫零开销放行
-    // （未绑定路径由 ensureProviderBinding.spec / mock e2e 单独覆盖）。
+    // task-1741：这些用例钉 enqueue/branch 契约；会话行模型列不参与 Agent Run 守卫。
     useSessionStore().applySessionRecord({
         id: SESSION_ID,
         title: "T",
@@ -171,18 +170,23 @@ function mountPanel(attachedTo?: HTMLElement) {
 
 beforeEach(() => {
     setActivePinia(createPinia());
-    vi.mocked(api.bindSessionDefaults).mockReset().mockResolvedValue({
-        id: SESSION_ID,
-        title: "T",
-        workspaceId: "workspace-1",
-        agentPrincipalId: "00000000-0000-4000-8000-0000000000a1",
-        modelProvider: "deepseek",
-        modelName: "deepseek-flash",
-        providerConnectionId: "conn-1",
-        connectionRevision: 2,
-        createdAt: "2026-11-04T10:00:00Z",
-        updatedAt: "2026-11-04T10:00:00Z",
-    });
+    const participants = useSessionParticipantsStore();
+    participants.sessionId = SESSION_ID;
+    participants.participants = [
+        {
+            participantId: "p-other",
+            principalKind: "AGENT",
+            principalId: "agent-other",
+            displayName: "Agent Other",
+            role: "PRIMARY",
+            orderIndex: 10,
+            wakePolicy: "ALL_MESSAGES",
+            respondPolicy: "ALWAYS",
+            disabledAt: null,
+            defaultModelProvider: "deepseek",
+            defaultModelName: "deepseek-flash",
+        },
+    ];
     vi.mocked(api.decideChatApproval).mockReset();
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
@@ -804,9 +808,9 @@ describe("ChatPanel approval dismiss and reopen pill (PLAN-0404)", () => {
         expect(wrapper.find('[data-testid="pending-approval-reopen-pill"]').exists()).toBe(false);
     });
 
-    it("ships reopen pill i18n keys in zh-CN and en-US without placeholders", () => {
+    it("ships reopen pill i18n keys in zh-Hans and en without placeholders", () => {
         const keys = ["pendingApprovalReopenLabel", "pendingApprovalReopenAction"];
-        for (const locale of ["zh-CN", "en-US"] as const) {
+        for (const locale of ["zh-Hans", "en"] as const) {
             const messages = i18n.global.getLocaleMessage(locale) as {
                 chat: Record<string, string>;
             };
@@ -1449,9 +1453,8 @@ describe("错误面本地化（task-755，替代 BL-288 的 detail 直显）", (
  * 这里钉的是**函数边界**（`ChatPanel.handleSend` → `SSEStream.sendMessage` 的实参）—— 即
  * 「UI 有没有在发出去之前把用户选的 to/cc/as 悄悄删掉」这件事，它在哪一层被决定就在哪一层被断言。</p>
  *
- * <p>为什么不在 dev mock 实例里抓 `POST /api/v1/chat`：该实例的 `POST /sessions/{id}/bind-defaults`
- * 路由缺失（404）且 SSE 未建立 ⇒ 发送路径在 mock 实例上根本走不到发请求那一步，抓不到请求体。
- * 这条缺口本身另立卡，见交付说明 —— **别把「抓不到」当成「没问题」**。</p>
+ * <p>这里断言的是函数边界：Agent Run 的模型守卫不能改写 TO/CC/AS 三个字段。
+ * 线级行为由 mock spec 发送真实 `POST /api/v1/chat` 覆盖。</p>
  */
 describe("task-49 独立会话预剥离（2a：函数边界，非 wire）", () => {
     const WORKSPACE_LESS_SID = SESSION_ID;

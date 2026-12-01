@@ -16,15 +16,15 @@ export const shardMessages = {
         branchLoadFailed: "无法加载对话分支，暂时无法发送消息",
         // PLAN-0663 M2/T2.1：审批过期是终态——弹窗关闭，用非模态提示告知（不再要求用户点）。
         approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
-        providerAutoBound: "已自动绑定",
+        providerAutoBound: "已补齐智能体默认模型：{agent} · {model}",
         failedSendTarget: "连接：{connection} · 模型：{model}",
-        providerBindingGuideTitle: "智能体未绑定模型",
+        providerBindingGuideTitle: "智能体配置存在问题",
         providerBindingGuideProviderRequired:
-            "点「按默认配置补齐」按工作区→用户→实例的默认配置补齐智能体模型，或去设置手动选择。",
-        providerBindingGuideProfileConflict:
-            "生效的 LLM Provider 配置没有可用连接，无法按默认配置补齐。请前往设置检查 Provider 与连接状态。",
-        providerBindingGuideRetry: "按默认配置补齐",
+            "发送给「{agent}」需要 Agent Run，但缺少{missing}。请检查智能体配置与 Provider 连接。",
+        providerBindingGuideMissingDefaultModel: "可解析的默认模型",
+        providerBindingGuideRetry: "补齐默认模型",
         providerBindingGuideSettings: "去设置",
+        providerBindingGuideUnknownAgent: "未知智能体",
         thinking: "思考中...",
         error: "发送失败",
         stop: "停止生成",
@@ -41,15 +41,15 @@ export const shardMessages = {
         // non-modal notice explains it instead of asking for a decision that cannot be taken.
         approvalExpiredNotice:
             "This approval request expired and was closed automatically; start it again if you still need it.",
-        providerAutoBound: "Auto-bound",
+        providerAutoBound: "Agent default model completed: {agent} · {model}",
         failedSendTarget: "Connection: {connection} · Model: {model}",
-        providerBindingGuideTitle: "Agent model not bound",
+        providerBindingGuideTitle: "Agent configuration needs attention",
         providerBindingGuideProviderRequired:
-            "Choose “Fill from defaults” to complete the agent model from the workspace → user → instance defaults, or pick one in Settings.",
-        providerBindingGuideProfileConflict:
-            "The effective LLM Provider profile has no usable connection, so the defaults cannot complete it. Check the provider and its connections in Settings.",
-        providerBindingGuideRetry: "Fill from defaults",
+            "Sending to “{agent}” requires an Agent Run, but {missing} is missing. Check the Agent configuration and Provider connection.",
+        providerBindingGuideMissingDefaultModel: "a resolvable default model",
+        providerBindingGuideRetry: "Fill default model",
         providerBindingGuideSettings: "Open Settings",
+        providerBindingGuideUnknownAgent: "Unknown agent",
         thinking: "Thinking...",
         error: "Failed to send",
         stop: "Stop generating",

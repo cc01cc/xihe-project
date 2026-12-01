@@ -29,7 +29,11 @@ export function useChatSend(opts: {
     pendingProviderBindingSend: Ref<
         [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] | null
     >;
-    guardProviderBinding: (sessionId: string) => Promise<boolean>;
+    guardProviderBinding: (
+        sessionId: string,
+        toParticipantIds?: string[],
+        speakAsParticipantId?: string,
+    ) => Promise<boolean>;
     isSteerMode: () => boolean;
     steer: (content: string, attachments?: AttachmentFile[]) => Promise<void>;
 }) {
@@ -111,7 +115,7 @@ export function useChatSend(opts: {
         // (or a human-only TO) must land as a message and never open a model-binding dialog.
         if (
             targetsAgentRun(id, toParticipantIds, speakAsParticipantId) &&
-            !(await opts.guardProviderBinding(id))
+            !(await opts.guardProviderBinding(id, toParticipantIds, speakAsParticipantId))
         ) {
             opts.pendingProviderBindingSend.value = [
                 content,
