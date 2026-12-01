@@ -1,20 +1,14 @@
 {
-    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
+    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
     "domain": "settings",
     "root": "settings",
-    "expectedLeaves": 1338,
+    "expectedLeaves": 1411,
     "source": "settings.ts",
     "groups": [
         {
             "file": "settings-overview",
             "family": "设置页外壳：外观/信息架构/权限总览/页签导航",
             "keys": [
-                "colorScheme",
-                "eyebrow",
-                "permissionAtom",
-                "commandk",
-                "authorizationOverview",
-                "ia",
                 "title",
                 "model",
                 "theme",
@@ -24,14 +18,19 @@
                 "dataControls",
                 "configTab",
                 "tabUser",
-                "tabInstance"
+                "tabInstance",
+                "colorScheme",
+                "eyebrow",
+                "permissionAtom",
+                "commandk",
+                "authorizationOverview",
+                "ia"
             ]
         },
         {
             "file": "settings-provider",
             "family": "实例级 Provider 分区与 ProviderHub 连接管理",
             "keys": [
-                "mcpCatalog",
                 "providerPartitionKicker",
                 "providerPartitionTitle",
                 "providerPartitionDesc",
@@ -57,6 +56,7 @@
                 "llmInstanceSaved",
                 "llmInstanceCleared",
                 "llmInstanceSaveFailed",
+                "mcpCatalog",
                 "providerHub"
             ]
         },
@@ -73,8 +73,6 @@
                 "agentTemplatesHeading",
                 "agentTemplateSnapshotNote",
                 "agentTemplateCreate",
-                "apiRequest",
-                "contextTemplate",
                 "agentTemplateEdit",
                 "agentTemplateName",
                 "agentTemplateDescription",
@@ -117,7 +115,9 @@
                 "groupAgentConfigDesc",
                 "groupAgentConfigJump",
                 "fieldDefaultTimeoutSecs",
-                "fieldMaxTimeoutSecs"
+                "fieldMaxTimeoutSecs",
+                "apiRequest",
+                "contextTemplate"
             ]
         },
         {
@@ -174,7 +174,6 @@
                 "mcpStatusEmpty",
                 "mcpStatusEmptyHint",
                 "mcpStatusNoneHint",
-                "mcpStatus",
                 "provider",
                 "providerSelect",
                 "apiKey",
@@ -182,7 +181,8 @@
                 "save",
                 "saved",
                 "addProvider",
-                "deleteProvider"
+                "deleteProvider",
+                "mcpStatus"
             ]
         },
         {
@@ -269,7 +269,6 @@
                 "ctxModelsUnknownKept",
                 "ctxSummaryProviderLlm",
                 "ctxSummaryProviderRule",
-                "ctx",
                 "envLockedHint",
                 "configSourceTitle",
                 "configOwnCredentialNote",
@@ -305,6 +304,7 @@
                 "configSummaryShow",
                 "configSummaryHide",
                 "configKeyInstanceOnlyHint",
+                "configLockedByLayer",
                 "languageLabel",
                 "languageZh",
                 "languageEn",
@@ -315,9 +315,10 @@
                 "ctxGroupSummary",
                 "ctxDefaultValue",
                 "ctxNoDefault",
-                "ctxHint",
                 "jsonFieldDoubleQuotes",
                 "configSourceThisLayer",
+                "ctx",
+                "ctxHint",
                 "codeFont"
             ]
         },
@@ -454,7 +455,6 @@
             "file": "settings-instance-data",
             "family": "配置锁/管理员锁、导入导出、MCP 服务器、知识库/技能/实例资源",
             "keys": [
-                "errorSurface",
                 "configLockTitle",
                 "configLockSubtitle",
                 "configLockDomain",
@@ -506,8 +506,6 @@
                 "removeServer",
                 "knowledgeBase",
                 "knowledgeDeleteWarning",
-                "skills",
-                "instanceResources",
                 "export",
                 "import",
                 "exportSettings",
@@ -518,7 +516,10 @@
                 "importFile",
                 "importSize",
                 "importChats",
-                "importMessages"
+                "importMessages",
+                "errorSurface",
+                "skills",
+                "instanceResources"
             ]
         },
         {
@@ -549,7 +550,6 @@
                 "auditTypeWorkspaceJob",
                 "auditTypeMcpInvocation",
                 "auditTypeApproval",
-                "auditStatusLabels",
                 "auditKind",
                 "auditRun",
                 "auditNotAvailable",
@@ -626,7 +626,8 @@
                 "checkpointCleanupConfirm",
                 "checkpointCleanupDone",
                 "checkpointCleanupEmpty",
-                "checkpointCleanupFailed"
+                "checkpointCleanupFailed",
+                "auditStatusLabels"
             ]
         }
     ]

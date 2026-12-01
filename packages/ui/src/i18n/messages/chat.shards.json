@@ -31,12 +31,23 @@
         {
             "file": "chat-composer-basics",
             "family": "输入区基础：发送/建议/run 头/投递/占位",
-            "keys": ["send", "suggest", "runHeader", "delivery", "reasoning", "placeholder"]
+            "keys": [
+                "send",
+                "reasoning",
+                "placeholder",
+                "suggest",
+                "runHeader",
+                "delivery"
+            ]
         },
         {
             "file": "chat-delegation-input",
             "family": "委派、输入面板与斜杠命令",
-            "keys": ["delegation", "input", "commands"]
+            "keys": [
+                "input",
+                "commands",
+                "delegation"
+            ]
         },
         {
             "file": "chat-branch-provider",
@@ -66,7 +77,6 @@
             "file": "chat-follow-up",
             "family": "composer 元信息与 follow-up 队列",
             "keys": [
-                "composerMeta",
                 "followUpQueueTitle",
                 "followUpCount",
                 "followUpEnqueue",
@@ -105,7 +115,8 @@
                 "followUpPausedBranch",
                 "followUpPausedStale",
                 "followUpPausedGeneric",
-                "followUpContentUnavailable"
+                "followUpContentUnavailable",
+                "composerMeta"
             ]
         },
         {
@@ -155,12 +166,7 @@
                 "derivedStateUnnamedChild",
                 "derivedStateRefreshError",
                 "derivedStateLoading",
-                "anchor",
                 "waitingOnChild",
-                "derivedStateStatus",
-                "derivedStateOutcome",
-                "toolStatus",
-                "runState",
                 "toolDiagnosticsTitle",
                 "toolDiagnosticsSummary",
                 "toolDiagnosticsMore",
@@ -168,6 +174,11 @@
                 "runRecoveryDismiss",
                 "brandName",
                 "emptyGreeting",
+                "anchor",
+                "derivedStateStatus",
+                "derivedStateOutcome",
+                "toolStatus",
+                "runState",
                 "toolCard"
             ]
         },

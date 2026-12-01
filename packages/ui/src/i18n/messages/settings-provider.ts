@@ -49,7 +49,7 @@ export const shardMessages = {
             version: "版本",
             notes: "说明",
         },
-        providerPartitionKicker: "",
+        providerPartitionKicker: "连接分区",
         providerPartitionTitle: "LLM 连接与默认身份",
         providerPartitionDesc:
             "自上而下：先在连接管理新建连接并就地设定默认（默认连接置顶、每连接默认模型置顶、每模型参数就地配置）。",
@@ -354,7 +354,7 @@ export const shardMessages = {
             version: "Version",
             notes: "Notes",
         },
-        providerPartitionKicker: "",
+        providerPartitionKicker: "Connection partition",
         providerPartitionTitle: "LLM Connections & Default Identity",
         providerPartitionDesc:
             "Top-down: create connections in Connections and set defaults in place (default connection pinned, each connection's default model pinned, per-model parameters inline).",

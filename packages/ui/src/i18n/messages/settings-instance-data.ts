@@ -335,7 +335,7 @@ export const shardMessages = {
                 // task-1493 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
                 // 非管理员不取数、不渲染管理面；这里只解释原因，不显示 403 原文。
                 adminOnlyTitle: "仅实例管理员可见。",
-                adminOnlyBody: "含出口地址与凭据引用，读面与管理面同一道门。",
+                adminOnlyBody: "出口地址与凭据引用共用同一道管理门。",
                 count: "{count} 个服务",
                 emptyTitle: "还没有实例级 MCP 服务",
                 emptyCta: "注册第一个 MCP 服务",

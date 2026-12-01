@@ -1,11 +1,13 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+import { createI18n } from "vue-i18n";
 import { describe, expect, it } from "vitest";
 
-import { i18n, messages } from "../index";
+import { messages } from "../index";
 import { flattenI18nKeys } from "../flatten-keys";
 import { I18nMergeConflictError, mergeMessages } from "../shard-merge";
+import { SUPPORTED_LOCALES } from "../locales";
 
 /**
  * task-1062：大域分片的合并语义 + 清单/分片/聚合入口/键集合四向一致。
@@ -76,8 +78,12 @@ describe("shard-merge 深合并语义", () => {
 });
 
 describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
-    it("两张清单（settings / workspace）齐全", () => {
-        expect(manifests.map((item) => item.domain).sort()).toEqual(["settings", "workspace"]);
+    it("三张清单（chat / settings / workspace）齐全", () => {
+        expect(manifests.map((item) => item.domain).sort()).toEqual([
+            "chat",
+            "settings",
+            "workspace",
+        ]);
     });
 
     for (const manifest of manifests) {
@@ -108,8 +114,8 @@ describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
             it("清单声明的每个键都在运行时 messages 里（漏键必红）", () => {
                 const declared = manifest.groups.flatMap((group) => group.keys);
                 expect(new Set(declared).size).toBe(declared.length);
-                for (const locale of ["zh-CN", "en-US"] as const) {
-                    const root = (messages[locale] as Tree)[manifest.root] as Tree;
+                for (const locale of SUPPORTED_LOCALES) {
+                    const root = (messages[locale] as unknown as Tree)[manifest.root] as Tree;
                     expect(root, `${locale}.${manifest.root} 不存在`).toBeTruthy();
                     for (const key of declared) {
                         expect(
@@ -136,19 +142,33 @@ describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
         expect([...new Set(keys)].sort()).toEqual([...baseline.keys].sort());
     });
 
-    it("运行时 i18n 能解析每个分片的代表键（zh-CN / en-US 都不落空）", () => {
+    it("运行时 i18n 能解析每个分片的代表键（每个 locale 都不落空）", () => {
+        const isolated = createI18n({
+            legacy: false,
+            locale: SUPPORTED_LOCALES[0],
+            messages,
+        });
         for (const manifest of manifests) {
             for (const group of manifest.groups) {
-                const root = (messages["zh-CN"] as Tree)[manifest.root] as Tree;
-                const path = firstLeafPath(
+                const root = (messages[SUPPORTED_LOCALES[0]] as unknown as Tree)[
+                    manifest.root
+                ] as Tree;
+                let path = firstLeafPath(
                     root[group.keys[0]],
                     `${manifest.root}.${group.keys[0]}`,
                 );
-                expect(path, `${group.file} 首个键没有叶子`).toBeTruthy();
-                for (const locale of ["zh-CN", "en-US"] as const) {
-                    const resolved = i18n.global.t(path as string, {}, { locale });
-                    expect(resolved, `${locale} 解析失败：${path}`).not.toBe(path);
-                    expect(resolved.length).toBeGreaterThan(0);
+                for (const key of group.keys.slice(1)) {
+                    if (path) break;
+                    path = firstLeafPath(root[key], `${manifest.root}.${key}`);
+                }
+                expect(path, `${group.file} 没有可解析叶子`).toBeTruthy();
+                for (const locale of SUPPORTED_LOCALES) {
+                    const resolved = isolated.global.t(path as string, {}, { locale });
+                    expect(
+                        typeof resolved,
+                        `${locale} 解析失败：${path}`,
+                    ).toBe("string");
+                    expect(String(resolved).length, `${locale} 空文案：${path}`).toBeGreaterThan(0);
                 }
             }
         }

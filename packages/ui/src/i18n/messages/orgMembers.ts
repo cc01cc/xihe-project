@@ -462,7 +462,8 @@ export const messages = {
             detailPackTitle: "Own permissions",
             detailPackDesc: "Permission packs assigned to this member and their capability atoms.",
             detailPackPending: "Reading the permission projection…",
-            detailPackUnread: "Could not read permissions; this does not mean none.",
+            detailPackUnread:
+                "Could not read permissions; this does not mean you lack permission.",
             detailPackGated: "Requires an instance administrator.",
             detailPackLoading: "Reading permission packs…",
             detailPackEmpty: "This member has no assigned permission packs.",

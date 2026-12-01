@@ -120,7 +120,7 @@ export const shardMessages = {
                 "The instance has no model connection yet; create and verify one first.",
             modelConnectionUnready: "Connection not ready (missing key or unverified) · Fix it",
             modelConnectionUnreadyHint:
-                "Model connections exist, but none is READY; add the key or finish verification.",
+                "Model connections exist, but no connection is READY; add the key or finish verification.",
             modelAgentUnbound: "Agent has no model bound · Choose one for it",
             modelAgentUnboundHint:
                 "A model connection is ready, but this agent has no model bound; choose one for it.",

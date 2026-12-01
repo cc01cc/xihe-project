@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { messages } from "../index";
+import { SUPPORTED_LOCALES } from "../locales";
 
 /**
  * task-1011: user-visible copy must not leak internal vocabulary.
@@ -32,7 +33,7 @@ const BANNED: Array<{ label: string; pattern: RegExp }> = [
     },
     {
         // task-1022：布尔 wire 值与来源短语拼起来会变成「true（代码默认）」；人话是
-        // 「开启（代码默认）」。中英括号都算（en-US 用半角括号）。
+        // 「开启（代码默认）」。中英括号都算（英文侧用半角括号）。
         label: "wire 布尔 true（…）",
         pattern: /\btrue\s*[（(]/,
     },
@@ -63,7 +64,7 @@ describe("user-visible copy gate", () => {
     }));
 
     it("scans both locales (a gate over an empty set is a false green)", () => {
-        expect(entries.map((entry) => entry.locale)).toEqual(["zh-CN", "en-US"]);
+        expect(entries.map((entry) => entry.locale)).toEqual([...SUPPORTED_LOCALES]);
         for (const entry of entries) {
             expect(entry.strings.length).toBeGreaterThan(500);
         }

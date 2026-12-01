@@ -78,7 +78,7 @@ export const messages = {
             approvalsOpen: "Review",
             noPermissionTitle: "No permission to view messages",
             noPermissionDesc:
-                "Your current permission set does not include the read faces behind these items; this does not mean nothing is pending.",
+                "Your current permission set does not cover these items; this does not mean nothing is pending.",
             goAnswer: "Answer",
             retry: "Retry",
             loadingPage: "Reading messages…",

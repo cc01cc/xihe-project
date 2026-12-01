@@ -1,8 +1,8 @@
 {
-    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
+    "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填、--write-manifest 回填。禁止手改键清单。",
     "domain": "workspace",
     "root": "workspace",
-    "expectedLeaves": 969,
+    "expectedLeaves": 1011,
     "source": "workspace.ts",
     "groups": [
         {
@@ -241,15 +241,21 @@
                 "panelPickerTitle",
                 "panelPickerHint",
                 "panelPickerSearch",
-                "panelPickerEmpty",
                 "panelPickerOpenGroup",
                 "panelPickerResults",
-                "panelPickerAllPanels",
+                "panelPickerSettingsGroup",
+                "panelPickerSettingsTitle",
+                "panelPickerSettingsHint",
                 "panelPickerPinToggle",
                 "panelPickerCustomize",
                 "panelPickerReset",
                 "panelPickerMoveUp",
-                "panelPickerMoveDown"
+                "panelPickerMoveDown",
+                "panelPickerSearchEmptyTitle",
+                "panelPickerSearchEmptyBody",
+                "panelPickerClearSearch",
+                "panelPickerUnavailableTitle",
+                "panelPickerUnavailableBody"
             ]
         },
         {
@@ -324,7 +330,6 @@
                 "agentEffectiveCapProvenanceBinding",
                 "agentEffectiveCapReadFace",
                 "agentEffectiveCapProvenanceLabelled",
-                "agentEffectiveCapSource",
                 "editAgentCap",
                 "saveAgentCap",
                 "unbindAgent",
@@ -503,7 +508,8 @@
                 "agentAtomPluginData",
                 "agentAtomManageOrgUnits",
                 "agentAtomManageOrgUnitMembers",
-                "agentAtomReadOrgUnitMembers"
+                "agentAtomReadOrgUnitMembers",
+                "agentEffectiveCapSource"
             ]
         },
         {
@@ -534,11 +540,8 @@
                 "checkpointTruncated",
                 "checkpointFilesTruncated",
                 "checkpointRestore",
-                "checkpointState",
                 "managedImport",
-                "managedImportDesc",
                 "managedImportFrozen",
-                "managedImportFrozenHint",
                 "directAttach",
                 "directAttachDesc",
                 "executionBackendFrozenTitle",
@@ -549,7 +552,6 @@
                 "rootsEmptyHint",
                 "browseDirectory",
                 "removeDirectory",
-                "storageAdvanced",
                 "executionBackend",
                 "hostBackend",
                 "hostBackendDesc",
@@ -572,8 +574,6 @@
                 "sourceBrowserHint",
                 "useThisDirectory",
                 "submitBlockedSaving",
-                "submitBlockedName",
-                "submitBlockedDescription",
                 "submitBlockedEmptyRoot",
                 "submitBlockedInvalidRoot",
                 "submitBlockedNoRoot",
@@ -662,6 +662,20 @@
                 "importStartFailed",
                 "importCancelFailed",
                 "importSourceFailed",
+                "checkpointState",
+                "overviewNoDescription",
+                "overviewEditEntry",
+                "overviewOpenWorkbench",
+                "overviewSeeDetail",
+                "overviewEnvironmentUnavailable",
+                "overviewEnvironmentUnknownMode",
+                "overviewExecutionModeLine",
+                "overviewMembersHeading",
+                "overviewMembersHidden",
+                "overviewSessionsHeading",
+                "overviewSessionNoHistory",
+                "overviewSessionTimeUnknown",
+                "overviewLoadFailed",
                 "scheduledTasks"
             ]
         },
@@ -787,12 +801,7 @@
                 "environmentJobCapabilityUnknownIsolation",
                 "environmentJobCount",
                 "environmentJobsEmpty",
-                "environmentRecovery",
                 "environmentState",
-                "environmentJobStatus",
-                "environmentJobCancelReason",
-                "environmentJobCleanupStatus",
-                "environmentStatus",
                 "environmentStatusUnknown",
                 "environmentStatusUnprobed",
                 "environmentStatusUnprobedHint",
@@ -802,13 +811,9 @@
                 "environmentSpecDigestHide",
                 "environmentDigestCopied",
                 "environmentDigestCopyFailed",
-                "environmentExecutionMode",
                 "environmentExecutionModeUnknown",
-                "environmentMaturity",
                 "environmentMaturityUnknown",
-                "environmentJobSource",
                 "environmentJobSourceUnknown",
-                "environmentJobScope",
                 "environmentJobScopeUnknown",
                 "environmentJobStatusUnknown",
                 "environmentJobCancelReasonUnknown",
@@ -849,7 +854,16 @@
                 "memberPermissionDefaultLoadFailed",
                 "memberPermissionDefaultSaveFailed",
                 "memberPermissionDefaultExceedsBase",
-                "memberPermissionDefaultInvalid"
+                "memberPermissionDefaultInvalid",
+                "environmentRecovery",
+                "environmentJobStatus",
+                "environmentJobCancelReason",
+                "environmentJobCleanupStatus",
+                "environmentStatus",
+                "environmentExecutionMode",
+                "environmentMaturity",
+                "environmentJobSource",
+                "environmentJobScope"
             ]
         }
     ]

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { i18n } from "../index";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "../locales";
 
 /**
  * task-52 / batch-02（P1-2，`D-1703`）：**用量行的三段文案不得是内部标记**。
@@ -42,7 +43,10 @@ function leaves(node: unknown, path = ""): Leaf[] {
  * 后面不是点 —— 结果是「用量键一个都没被扫」，断言空集合永远绿。**变异跑一次就露馅**：
  * 把 `usageCostUnmapped` 改回 `未映射`，旧写法仍然 5 passed。</p>
  */
-function under(locale: "zh-CN" | "en-US", prefix: string): Leaf[] {
+const ZH_LOCALE = DEFAULT_LOCALE;
+const EN_LOCALE = SUPPORTED_LOCALES.find((locale) => locale !== ZH_LOCALE) as Locale;
+
+function under(locale: Locale, prefix: string): Leaf[] {
     return leaves(i18n.global.getLocaleMessage(locale)).filter((leaf) =>
         leaf.path.startsWith(prefix),
     );
@@ -52,7 +56,7 @@ const USAGE_PREFIX = "workspace.usage";
 
 describe("task-52 ①：用量行文案不出现 wire 内部标记", () => {
     it("zh：用量行文案不含裸 未映射 / unmapped", () => {
-        const offenders = under("zh-CN", USAGE_PREFIX)
+        const offenders = under(ZH_LOCALE, USAGE_PREFIX)
             .filter((leaf) => /未映射|unmapped/i.test(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
@@ -66,7 +70,7 @@ describe("task-52 ①：用量行文案不出现 wire 内部标记", () => {
             "workspace.usageSourceEstimated",
             "workspace.usageSourceFallback",
         ]);
-        const offenders = leaves(i18n.global.getLocaleMessage("zh-CN"))
+        const offenders = leaves(i18n.global.getLocaleMessage(ZH_LOCALE))
             .filter((leaf) => sourceKeys.has(leaf.path))
             .filter((leaf) => /^(real|estimated|fallback)$/i.test(leaf.value.trim()))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
@@ -77,7 +81,7 @@ describe("task-52 ①：用量行文案不出现 wire 内部标记", () => {
         // **只查 `unmapped`**：`real / estimated / fallback` 在英文里本来就是正常单词
         // （"Estimated"、"Usage fallback" 读者看得懂），中文侧才是「英文枚举混进中文界面」。
         // 判据按语言分开写，不为了少写一行把英文也误伤 —— 那会逼译文改成别扭说法。
-        const offenders = under("en-US", USAGE_PREFIX)
+        const offenders = under(EN_LOCALE, USAGE_PREFIX)
             .filter((leaf) => /unmapped/i.test(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
@@ -86,7 +90,7 @@ describe("task-52 ①：用量行文案不出现 wire 内部标记", () => {
 
 describe("task-52 ②：新建会话的默认标题已本地化", () => {
     it("zh 默认标题不是英文占位（New Chat / Untitled）", () => {
-        const leaf = under("zh-CN", "workspace.sessionDefaultTitle");
+        const leaf = under(ZH_LOCALE, "workspace.sessionDefaultTitle");
         expect(leaf, "workspace.sessionDefaultTitle 必须存在于 zh 树").toHaveLength(1);
         expect(/New Chat|Untitled/i.test(leaf[0].value)).toBe(false);
         // 也不能为空：空标题会让侧栏渲染出一行没有名字的会话项。
@@ -96,10 +100,10 @@ describe("task-52 ②：新建会话的默认标题已本地化", () => {
     it("默认标题与页签回落文案是两个键（同名不同物的根因就在这里）", () => {
         // `tabChatFallback` = 页签占位「对话」，`sessionDefaultTitle` = 会话名。
         // 两者若被合并成一个键，侧栏会话项与页签又会同字 —— 本卡要修的正是这件事。
-        expect(under("zh-CN", "workspace.sessionDefaultTitle")).toHaveLength(1);
-        expect(under("zh-CN", "workspace.tabChatFallback")).toHaveLength(1);
-        const [title] = under("zh-CN", "workspace.sessionDefaultTitle");
-        const [fallback] = under("zh-CN", "workspace.tabChatFallback");
+        expect(under(ZH_LOCALE, "workspace.sessionDefaultTitle")).toHaveLength(1);
+        expect(under(ZH_LOCALE, "workspace.tabChatFallback")).toHaveLength(1);
+        const [title] = under(ZH_LOCALE, "workspace.sessionDefaultTitle");
+        const [fallback] = under(ZH_LOCALE, "workspace.tabChatFallback");
         expect(title.path).not.toBe(fallback.path);
         expect(title.value).not.toBe(fallback.value);
     });
