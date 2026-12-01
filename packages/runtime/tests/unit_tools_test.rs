@@ -208,62 +208,33 @@ mod tests {
     }
 
     #[test]
-    fn test_web_fetch_unreachable_host_returns_error() {
+    fn test_web_fetch_rejects_unreachable_documentation_range() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let result = rt.block_on(xihe_runtime::fetch::web_fetch(
-            "http://192.0.2.1:1", // TEST-NET, unreachable
+            "https://192.0.2.1/",
             Some("text"),
             Some(2),
         ));
         assert!(
             result.is_err(),
-            "unreachable host should return error, got: {:?}",
+            "non-public documentation range should return error, got: {:?}",
             result
         );
     }
 
     #[test]
-    fn test_web_fetch_localhost_returns_content() {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-
-        std::thread::spawn(move || {
-            // Accept more than one connection because clients may retry while
-            // negotiating a local connection on different Windows stacks.
-            for _ in 0..3 {
-                let Ok((mut stream, _)) = listener.accept() else {
-                    break;
-                };
-                let mut request = [0u8; 1024];
-                let _ = stream.read(&mut request);
-                let response =
-                    b"HTTP/1.1 200 OK\r\nContent-Length: 13\r\nConnection: close\r\n\r\nHello, world!";
-                if stream.write_all(response).is_err() {
-                    continue;
-                }
-            }
-        });
-
+    fn test_web_fetch_rejects_loopback() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let result = rt.block_on(xihe_runtime::fetch::web_fetch(
-            &format!("http://127.0.0.1:{}", port),
+            "https://127.0.0.1/",
             Some("text"),
             Some(5),
         ));
         assert!(
-            result.is_ok(),
-            "localhost fetch should succeed, got: {:?}",
+            result.is_err(),
+            "loopback fetch should fail closed, got: {:?}",
             result
         );
-        let fetch_result = result.unwrap();
-        assert!(
-            fetch_result.content.contains("Hello, world!"),
-            "content mismatch: {}",
-            fetch_result.content
-        );
-        assert!(!fetch_result.truncated);
-        assert_eq!(fetch_result.url, format!("http://127.0.0.1:{}", port));
     }
 
     #[test]

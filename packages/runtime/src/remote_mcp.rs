@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -588,7 +588,7 @@ pub fn validate_endpoint_with_allowlist(
     Ok(url)
 }
 
-fn host_matches_allowlist(host: &str, allowed: &str) -> bool {
+pub(crate) fn host_matches_allowlist(host: &str, allowed: &str) -> bool {
     let allowed = allowed.trim().trim_end_matches('.').to_ascii_lowercase();
     if allowed.is_empty() {
         return false;
@@ -611,19 +611,34 @@ pub async fn validate_endpoint_dns(endpoint: &Url) -> Result<(), RemoteMcpError>
     let port = endpoint
         .port_or_known_default()
         .ok_or_else(|| RemoteMcpError::InvalidEndpoint("endpoint must include a port".into()))?;
+    resolve_public_addresses(host, port).await?;
+    Ok(())
+}
+
+pub(crate) async fn resolve_public_addresses(
+    host: &str,
+    port: u16,
+) -> Result<Vec<SocketAddr>, RemoteMcpError> {
     let addresses = tokio::net::lookup_host((host, port))
         .await
         .map_err(|error| {
             RemoteMcpError::EndpointNotAllowed(format!("DNS lookup failed: {error}"))
         })?;
-    for address in addresses {
-        if is_private_or_local(address.ip()) {
-            return Err(RemoteMcpError::EndpointNotAllowed(
-                "DNS resolved to a private or local IP".into(),
-            ));
-        }
+    let addresses = addresses.collect::<Vec<_>>();
+    if addresses.is_empty() {
+        return Err(RemoteMcpError::EndpointNotAllowed(
+            "DNS lookup returned no addresses".into(),
+        ));
     }
-    Ok(())
+    if addresses
+        .iter()
+        .any(|address| is_private_or_local(address.ip()))
+    {
+        return Err(RemoteMcpError::EndpointNotAllowed(
+            "DNS resolved to a private or local IP".into(),
+        ));
+    }
+    Ok(addresses)
 }
 
 fn is_local_development_host(host: &str) -> bool {
@@ -635,16 +650,9 @@ fn is_local_development_host(host: &str) -> bool {
         || normalized == "::1"
 }
 
-fn is_private_or_local(ip: IpAddr) -> bool {
+pub(crate) fn is_private_or_local(ip: IpAddr) -> bool {
     match ip {
-        IpAddr::V4(ip) => {
-            ip.is_private()
-                || ip.is_loopback()
-                || ip.is_link_local()
-                || ip.is_unspecified()
-                || ip.is_multicast()
-                || ip.is_broadcast()
-        }
+        IpAddr::V4(ip) => is_private_or_local_v4(ip),
         IpAddr::V6(ip) => {
             ip.is_loopback()
                 || ip.is_unspecified()
@@ -652,6 +660,9 @@ fn is_private_or_local(ip: IpAddr) -> bool {
                 || ip.is_unicast_link_local()
                 || ip.is_multicast()
                 || is_ipv4_mapped_local(ip)
+                || is_documentation_v6(ip)
+                || is_deprecated_site_local_v6(ip)
+                || is_nat64_v6(ip)
         }
     }
 }
@@ -661,12 +672,48 @@ fn is_ipv4_mapped_local(ip: Ipv6Addr) -> bool {
 }
 
 fn is_private_or_local_v4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
     ip.is_private()
         || ip.is_loopback()
         || ip.is_link_local()
         || ip.is_unspecified()
         || ip.is_multicast()
         || ip.is_broadcast()
+        || octets[0] == 0
+        || (octets[0] == 100 && (64..=127).contains(&octets[1]))
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] <= 2)
+        || (octets[0] == 192 && octets[1] == 88 && octets[2] == 99)
+        || (octets[0] == 198 && (octets[1] == 18 || octets[1] == 19))
+        || (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
+        || (octets[0] == 203 && octets[1] == 0 && octets[2] == 113)
+        || octets[0] >= 240
+        || ip == Ipv4Addr::new(100, 100, 100, 200)
+        || ip == Ipv4Addr::new(169, 254, 170, 2)
+        || ip == Ipv4Addr::new(192, 0, 0, 192)
+}
+
+fn is_documentation_v6(ip: Ipv6Addr) -> bool {
+    let segments = ip.segments();
+    segments[0] == 0x2001 && segments[1] == 0x0db8
+}
+
+fn is_deprecated_site_local_v6(ip: Ipv6Addr) -> bool {
+    ip.segments()[0] & 0xffc0 == 0xfec0
+}
+
+fn is_nat64_v6(ip: Ipv6Addr) -> bool {
+    let segments = ip.segments();
+    if segments[0] != 0x0064 || segments[1] != 0xff9b {
+        return false;
+    }
+    if segments[2] == 0x0001 {
+        return true;
+    }
+    if segments[2..6].iter().any(|segment| *segment != 0) {
+        return false;
+    }
+    let embedded = u32::from(segments[6]) << 16 | u32::from(segments[7]);
+    is_private_or_local_v4(Ipv4Addr::from(embedded))
 }
 
 fn parse_response(body: Value) -> Result<Value, RemoteMcpError> {
