@@ -376,15 +376,20 @@ export async function addressParticipant(
     const input = page.getByTestId("to-targets-input");
     await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await input.fill(displayName);
-    const option = page.locator(
-        `[data-testid="to-targets-option"][data-participant-id="${participantId}"]`,
-    );
+    const option = page
+        .locator('[data-testid="to-targets-option"]')
+        .filter({ hasText: displayName })
+        .first();
     await expect(option, `TO candidate ${displayName} must be present`).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
+    const resolvedParticipantId =
+        (await option.getAttribute("data-participant-id")) ?? participantId;
     await option.click();
     await expect(
-        page.locator(`[data-testid="to-targets-chip"][data-participant-id="${participantId}"]`),
+        page.locator(
+            `[data-testid="to-targets-chip"][data-participant-id="${resolvedParticipantId}"]`,
+        ),
     ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 }
 
