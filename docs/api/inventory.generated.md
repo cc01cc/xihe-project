@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**454** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 348 · 服务间 106
+- 规模：**455** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 349 · 服务间 106
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（450 / 454 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（451 / 455 个操作带 tag）。
 
-## public（342 operations · 公开 · 17 tags）
+## public（343 operations · 公开 · 17 tags）
 
 ### auth（17）
 
@@ -182,7 +182,7 @@
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List the child sessions this Workspace Agent has been delegated (workspace-level honest count) | 公开 |
 
-### session（39）
+### session（40）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -202,7 +202,6 @@
 | `GET /api/v1/sessions/{sessionId}/commands` | `listSessionCommands` | `bearerAuth` | List commands recorded in one session | 公开 |
 | `POST /api/v1/sessions/{sessionId}/compact` | `compactSessionContext` | `bearerAuth` | Compact the context of one session | 公开 |
 | `GET /api/v1/sessions/{sessionId}/config` | `getSessionConfig` | `bearerAuth` | Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3) | 公开 |
-| `PATCH /api/v1/sessions/{sessionId}/config` | `patchSessionConfig` | `bearerAuth` | Change a session's frozen configuration (task-1541 / DEV-017 §3) | 公开 |
 | `POST /api/v1/sessions/{sessionId}/delegation-spawn` | `delegateSpawn` | `bearerAuth` | Human delegation — create a budgeted child Session owned by an agent principal (PLAN-0655) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/delegation-usage` | `getSessionDelegationUsage` | `bearerAuth` | Read-only delegation budget view for the Session's delegation root (PLAN-0655); the SAME evaluation… | 公开 |
 | `GET /api/v1/sessions/{sessionId}/derived-state` | `getSessionDerivedState` | `bearerAuth` | Get derived state of one session | 公开 |
@@ -212,6 +211,8 @@
 | `POST /api/v1/sessions/{sessionId}/follow-ups/continue` | `continueFollowUpQueue` | `bearerAuth` | Continue processing the follow-up queue | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/follow-ups/{itemId}` | `withdrawFollowUp` | `bearerAuth` | Withdraw one follow-up item | 公开 |
 | `POST /api/v1/sessions/{sessionId}/fork` | `forkSession` | `bearerAuth` | Create an independent child Session from a terminal branch anchor | 公开 |
+| `GET /api/v1/sessions/{sessionId}/isolation` | `getSessionIsolation` | `bearerAuth` | Read a session's MXC isolation mode (task-1723 / D-1982) | 公开 |
+| `PATCH /api/v1/sessions/{sessionId}/isolation` | `patchSessionConfig` | `bearerAuth` | Change a session's frozen configuration (task-1541 / DEV-017 §3) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/messages` | `listMessages` | `bearerAuth` | List messages of one session | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/messages/{messageId}` | `deleteMessage` | `bearerAuth` | Delete one message | 公开 |
 | `GET /api/v1/sessions/{sessionId}/participants` | `listSessionParticipants` | `bearerAuth` | List the session participants (PLAN-0623 M0 contract; wired in M1) | 公开 |

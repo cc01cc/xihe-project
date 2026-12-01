@@ -1908,6 +1908,48 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+  /api/v1/sessions/{sessionId}/isolation:
+    get:
+      tags: [session]
+      operationId: getSessionIsolation
+      summary: Read a session's MXC isolation mode (task-1723 / D-1982)
+      description: |
+        Returns {sessionId, isolation}. `workspace` is the pre-D-1982 whole-workspace grant and is
+        the default for every existing session; `scoped` narrows a run's root set while preserving
+        each root's declared read/write access. This value affects the NEXT run only: an admitted
+        run keeps whatever it froze in chat_runs.permission_snapshot.
+        Read authorization is the same session read guard as the config face (owner or enabled
+        invited HUMAN participant).
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The current isolation mode, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+    patch:
+      tags: [session]
+      operationId: patchSessionIsolation
+      summary: Switch a session's MXC isolation mode (task-1723 / D-1982)
+      description: |
+        Body {isolation: scoped|workspace}. The switch changes only the NEXT run; an active run is
+        unaffected. Write authorization is exactly SessionConfigWriteGuard: the session creator
+        (participant role=OWNER) needs no atom; anyone else needs MANAGE_SESSION_CONFIG in this
+        workspace. A successful decision carries the same durable audit row as the config write.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionIsolationUpdate' }
+      responses:
+        '200': { description: The isolation mode after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionIsolation' } } } }
+        '400': { description: INVALID_REQUEST — isolation must be scoped or workspace, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
     patch:
       tags: [session]
       operationId: patchSessionConfig
@@ -9993,6 +10035,8 @@ components:
         modelProvider: { type: [string, 'null'] }
         modelName: { type: [string, 'null'] }
     Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId], properties: { id: { type: string }, workspaceId: { type: string }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
+    SessionIsolation: { type: object, additionalProperties: false, required: [sessionId, isolation], properties: { sessionId: { type: string, format: uuid }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root''s declared read/write access.' } } }
+    SessionIsolationUpdate: { type: object, additionalProperties: false, required: [isolation], properties: { isolation: { type: string, enum: [scoped, workspace], description: 'Only the next run freezes this value; an admitted run keeps permission_snapshot.' } } }
     SessionForkResponse:
       allOf:
         - { $ref: '#/components/schemas/Session' }
@@ -11902,7 +11946,7 @@ components:
         requestId: { type: string }
     RagIngestResponse: { type: object, required: [status, chunks, docIds], properties: { status: { type: string }, chunks: { type: integer }, docIds: { type: array, items: { type: string } } } }
     RagStatsResponse: { type: object, required: [totalDocuments], properties: { totalDocuments: { type: integer } } }
-    WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat).' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
+    WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath, access}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat). task-1723: access is read|write for every root; legacy rows without access default to read in Runtime (fail-closed), while CP writes explicit access.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
     WorkspaceRootCreateRequest:
       type: object
       additionalProperties: false
@@ -11910,6 +11954,7 @@ components:
       properties:
         path: { type: string, description: 'Absolute host directory for the new root. Must not partially overlap existing roots; fully-nested roots are allowed.' }
         alias: { type: [string, 'null'], maxLength: 128, description: 'Optional display name; UI-only, not a path component.' }
+        access: { type: string, enum: [read, write], default: write, description: 'task-1723: the read|write axis for this root. Default write preserves pre-D-1982 behaviour.' }
     WorkspaceRootPatchRequest:
       type: object
       additionalProperties: false
@@ -11917,6 +11962,7 @@ components:
       properties:
         alias: { type: [string, 'null'], maxLength: 128 }
         position: { type: integer, minimum: 0, description: 'New position in the ordered root list; triggers sequential shift of siblings.' }
+        access: { type: string, enum: [read, write], description: 'task-1723: change this root''s read|write axis.' }
     WorkspaceRoot:
       type: object
       required: [id, position]
@@ -11924,6 +11970,7 @@ components:
         id: { type: string, format: uuid, description: 'Root key. root[0].id == workspace.id (primary root invariant).' }
         alias: { type: [string, 'null'], maxLength: 128 }
         position: { type: integer, minimum: 0 }
+        access: { type: string, enum: [read, write] }
         path: { type: [string, 'null'], description: 'PLAN-0641 B12: workspace-relative POSIX path (nullable). Null for the primary root, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.' }
     WorkspaceNestedRepos:
       type: object

@@ -49,6 +49,7 @@ final class WorkspaceWireView {
         view.put("id", root.getId());
         view.put("alias", root.getAlias());
         view.put("position", root.getPosition());
+        view.put("access", root.getAccess() == null ? WorkspaceRoot.ACCESS_WRITE : root.getAccess());
         view.put("path", canSeePaths ? workspaceRelativeRootPath(workspace, root) : null);
         return view;
     }

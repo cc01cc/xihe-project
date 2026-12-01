@@ -20,6 +20,10 @@ public class Session {
 
     public static final String KIND_SPAWN = "spawn";
     public static final String KIND_FORK = "fork";
+    /** D-1982: per-run minimal root set (read roots stay read; unneeded roots are dropped). */
+    public static final String ISOLATION_SCOPED = "scoped";
+    /** D-1982: today's behaviour — the whole workspace is granted at write. */
+    public static final String ISOLATION_WORKSPACE = "workspace";
 
     @Id
     @Column(name = "id", columnDefinition = "uuid")
@@ -85,6 +89,13 @@ public class Session {
      */
     @Column(name = "approval_mode", length = 16)
     private String approvalMode;
+
+    /**
+     * D-1982 (V232): the MXC isolation mode this Session's <b>next</b> Run freezes. Existing rows
+     * default to {@code workspace}; a change here never rewrites an in-flight Run's snapshot.
+     */
+    @Column(name = "isolation_mode", nullable = false, length = 16)
+    private String isolationMode = ISOLATION_WORKSPACE;
 
     @Column(nullable = false)
     private boolean archived;
@@ -194,6 +205,9 @@ public class Session {
 
     public String getApprovalMode() { return approvalMode; }
     public void setApprovalMode(String approvalMode) { this.approvalMode = approvalMode; }
+
+    public String getIsolationMode() { return isolationMode; }
+    public void setIsolationMode(String isolationMode) { this.isolationMode = isolationMode; }
 
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }

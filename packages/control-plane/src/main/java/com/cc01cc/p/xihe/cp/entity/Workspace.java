@@ -17,6 +17,9 @@ import java.util.UUID;
 @Table(name = "workspaces")
 public class Workspace {
 
+    public static final String ACCESS_READ = "read";
+    public static final String ACCESS_WRITE = "write";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", columnDefinition = "uuid")
@@ -39,6 +42,13 @@ public class Workspace {
 
     @Column(name = "host_path", columnDefinition = "TEXT")
     private String hostPath;
+
+    /**
+     * D-1982 (V232): access of the primary root ({@link #hostPath}); the primary root has no
+     * {@code workspace_roots} row, so its read/write axis lives here.
+     */
+    @Column(name = "access", nullable = false, length = 8)
+    private String access = ACCESS_WRITE;
 
     @Column(name = "execution_mode", nullable = false, length = 32)
     private String executionMode = "docker";
@@ -106,6 +116,9 @@ public class Workspace {
 
     public String getHostPath() { return hostPath; }
     public void setHostPath(String hostPath) { this.hostPath = hostPath; }
+
+    public String getAccess() { return access; }
+    public void setAccess(String access) { this.access = access; }
 
     public String getExecutionMode() { return executionMode; }
     public void setExecutionMode(String executionMode) { this.executionMode = executionMode; }

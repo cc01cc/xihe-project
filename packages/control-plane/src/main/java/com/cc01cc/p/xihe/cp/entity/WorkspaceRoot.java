@@ -19,6 +19,9 @@ import java.util.UUID;
 @Table(name = "workspace_roots")
 public class WorkspaceRoot {
 
+    public static final String ACCESS_READ = "read";
+    public static final String ACCESS_WRITE = "write";
+
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
@@ -34,6 +37,10 @@ public class WorkspaceRoot {
 
     @Column(name = "host_path", nullable = false, columnDefinition = "TEXT")
     private String hostPath;
+
+    /** D-1982 (V232): the read/write axis of this additional root. */
+    @Column(name = "access", nullable = false, length = 8)
+    private String access = ACCESS_WRITE;
 
     @Column(name = "created_by", nullable = false, length = 64)
     private String createdBy;
@@ -97,6 +104,14 @@ public class WorkspaceRoot {
 
     public void setHostPath(String hostPath) {
         this.hostPath = hostPath;
+    }
+
+    public String getAccess() {
+        return access;
+    }
+
+    public void setAccess(String access) {
+        this.access = access;
     }
 
     public String getCreatedBy() {

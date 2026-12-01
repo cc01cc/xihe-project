@@ -26,6 +26,11 @@ class WorkspaceRootSupport {
     }
 
     public WorkspaceRoot addRoot(String workspaceId, String actorId, String path, String alias) {
+        return addRoot(workspaceId, actorId, path, alias, null);
+    }
+
+    public WorkspaceRoot addRoot(String workspaceId, String actorId, String path, String alias,
+                                 String access) {
         Workspace workspace = s.access.requireActiveWorkspace(workspaceId);
         s.access.requireOwnerOrAdmin(workspace, actorId);
         // PLAN-0641 M2 T3.2 (conservative ruling): declaring a root changes the root set
@@ -78,6 +83,7 @@ class WorkspaceRootSupport {
         root.setWorkspaceId(UUID.fromString(workspaceId));
         root.setPosition(nextPosition);
         root.setCreatedBy("user:" + actorId);
+        root.setAccess(normalizeAccess(access));
         s.workspaceRootRepository.save(root);
 
         // Bump execution spec so Runtime picks up the new root.
@@ -141,6 +147,11 @@ class WorkspaceRootSupport {
 
     public WorkspaceRoot patchRoot(String workspaceId, String rootId, String actorId,
                                    String alias, Integer position) {
+        return patchRoot(workspaceId, rootId, actorId, alias, position, null);
+    }
+
+    public WorkspaceRoot patchRoot(String workspaceId, String rootId, String actorId,
+                                   String alias, Integer position, String access) {
         Workspace workspace = s.access.requireActiveWorkspace(workspaceId);
         s.access.requireOwnerOrAdmin(workspace, actorId);
 
@@ -154,6 +165,9 @@ class WorkspaceRootSupport {
         if (alias != null) {
             root.setAlias(alias.isBlank() ? null
                     : (alias.trim().length() > 128 ? alias.trim().substring(0, 128) : alias.trim()));
+        }
+        if (access != null) {
+            root.setAccess(normalizeAccess(access));
         }
 
         if (position != null && !position.equals(root.getPosition())) {
@@ -183,6 +197,19 @@ class WorkspaceRootSupport {
         return root;
     }
 
+    private static String normalizeAccess(String access) {
+        if (access == null || access.isBlank()) {
+            return WorkspaceRoot.ACCESS_WRITE;
+        }
+        String normalized = access.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!WorkspaceRoot.ACCESS_READ.equals(normalized)
+                && !WorkspaceRoot.ACCESS_WRITE.equals(normalized)) {
+            throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "access must be read or write");
+        }
+        return normalized;
+    }
+
     public List<WorkspaceRoot> listRoots(String workspaceId) {
         return s.workspaceRootRepository
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId));
@@ -202,7 +229,9 @@ class WorkspaceRootSupport {
         // a bare drive letter), which used to surface as 502. Wrap on the way out only.
         String outboundPrimary = PathKey.runtimeHostPath(primaryPath);
         List<Map<String, String>> payload = new java.util.ArrayList<>();
-        payload.add(Map.of("rootId", workspace.getId().toString(), "hostPath", outboundPrimary));
+        payload.add(Map.of("rootId", workspace.getId().toString(), "hostPath", outboundPrimary,
+                "access", workspace.getAccess() == null
+                        ? Workspace.ACCESS_WRITE : workspace.getAccess()));
         if (roots != null) {
             for (WorkspaceRoot root : roots) {
                 if (root == null || root.getId() == null || root.getHostPath() == null
@@ -215,7 +244,9 @@ class WorkspaceRootSupport {
                 // 声明根行可能保存 workspace 相对路径（legacy hostPath 形态）；Runtime 注册
                 // 契约要求绝对宿主路径，这里统一解析到绝对路径再下发（T7.2 实测 400 修复）。
                 payload.add(Map.of("rootId", root.getId().toString(),
-                        "hostPath", WorkspaceService.absoluteRootPath(primaryPath, root.getHostPath())));
+                        "hostPath", WorkspaceService.absoluteRootPath(primaryPath, root.getHostPath()),
+                        "access", root.getAccess() == null
+                                ? WorkspaceRoot.ACCESS_WRITE : root.getAccess()));
             }
         }
         String executionMode = workspace.getExecutionMode() == null || workspace.getExecutionMode().isBlank()

@@ -319,7 +319,8 @@ public class WorkspaceController {
         try {
             String path = request == null ? null : request.path();
             String alias = request == null ? null : request.alias();
-            WorkspaceRoot root = workspaceService.addRoot(workspaceId, userId, path, alias);
+            String access = request == null ? null : request.access();
+            WorkspaceRoot root = workspaceService.addRoot(workspaceId, userId, path, alias, access);
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(WorkspaceWireView.rootToMap(workspace, root, canSeeHostPaths(workspace)));
@@ -339,7 +340,8 @@ public class WorkspaceController {
         try {
             String alias = request == null ? null : request.alias();
             Integer position = request == null ? null : request.position();
-            WorkspaceRoot root = workspaceService.patchRoot(workspaceId, rootId, userId, alias, position);
+            String access = request == null ? null : request.access();
+            WorkspaceRoot root = workspaceService.patchRoot(workspaceId, rootId, userId, alias, position, access);
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             return ResponseEntity.ok(WorkspaceWireView.rootToMap(workspace, root, canSeeHostPaths(workspace)));
         } catch (CpApiException e) {
@@ -392,8 +394,8 @@ public class WorkspaceController {
         }
     }
 
-    public record RootCreateRequest(String path, String alias) {}
-    public record RootPatchRequest(String alias, Integer position) {}
+    public record RootCreateRequest(String path, String alias, String access) {}
+    public record RootPatchRequest(String alias, Integer position, String access) {}
 
     private ResponseEntity<Map<String, Object>> toView(Workspace workspace, String userId,
             boolean includeRuntimeEnvValues) {

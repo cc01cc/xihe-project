@@ -38,6 +38,8 @@ public final class SessionViews {
         view.put("contextTemplateLayer", session.getContextTemplateLayer());
         view.put("contextTemplateId", session.getContextTemplateId());
         view.put("contextTemplateVersion", session.getContextTemplateVersion());
+        view.put("isolation", session.getIsolationMode() == null
+                ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
         // PLAN-0668 M2: detail symmetry with SessionSummary — list and detail both carry the
         // delegation lineage now that the wire contract declares it on Session as well.
         view.put("kind", session.getKind());

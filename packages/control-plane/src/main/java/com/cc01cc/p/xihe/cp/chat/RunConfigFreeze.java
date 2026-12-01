@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -44,15 +45,18 @@ public class RunConfigFreeze {
     private final WorkspaceAgentRepository workspaceAgents;
     private final SessionParticipantRepository sessionParticipants;
     private final GrantPrincipalPathResolver principalPaths;
+    private final WorkspacePermissionRootsService permissionRoots;
     private final ObjectMapper objectMapper;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
                            GrantPrincipalPathResolver principalPaths,
+                           WorkspacePermissionRootsService permissionRoots,
                            ObjectMapper objectMapper) {
         this.workspaceAgents = workspaceAgents;
         this.sessionParticipants = sessionParticipants;
         this.principalPaths = principalPaths;
+        this.permissionRoots = permissionRoots;
         this.objectMapper = objectMapper;
     }
 
@@ -162,6 +166,7 @@ public class RunConfigFreeze {
         root.put("capturedAt", java.time.Instant.now().toString());
         root.put("sessionId", session.getId() == null ? "" : session.getId().toString());
         root.put("modelBinding", unbound ? "unbound" : "bound");
+        freezeFileRoots(root, session);
         freezeMembers(root, session);
         try {
             GrantPrincipalPathResolver.AgentPath path = principalPaths.resolveAgent(
@@ -195,6 +200,29 @@ public class RunConfigFreeze {
             root.put("reason", unavailable.getClass().getSimpleName());
         }
         return root;
+    }
+
+    /**
+     * D-1982: the root + access result is part of the same admission snapshot. It is written
+     * beside the permission path (not nested under it) so the two failure markers stay independent:
+     * a broken principal path must not erase the roots the Run was admitted with, and vice versa.
+     */
+    private void freezeFileRoots(ObjectNode root, Session session) {
+        try {
+            WorkspacePermissionRootsService.FrozenRoots frozen =
+                    permissionRoots.freeze(session.getWorkspaceId(), session.getIsolationMode());
+            root.setAll(permissionRoots.snapshot(frozen));
+        } catch (RuntimeException unavailable) {
+            ObjectNode marker = objectMapper.createObjectNode();
+            marker.put("isolation", session.getIsolationMode() == null
+                    ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
+            marker.put("rootsStatus", "unavailable");
+            marker.put("reason", unavailable.getClass().getSimpleName());
+            root.setAll(marker);
+            logger.warn("[LIFECYCLE] service=cp event=run_roots_freeze_unavailable"
+                            + " sessionId={} workspaceId={} reason={}",
+                    session.getId(), session.getWorkspaceId(), unavailable.getMessage());
+        }
     }
 
     /**

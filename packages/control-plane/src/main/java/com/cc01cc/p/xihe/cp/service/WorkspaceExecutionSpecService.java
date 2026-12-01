@@ -6,9 +6,7 @@ import java.util.UUID;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 
 import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 
 import com.cc01cc.p.xihe.cp.repository.WorkspaceExecutionSpecRepository;
 
@@ -20,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Map;
 
 @Service
@@ -28,18 +25,19 @@ public class WorkspaceExecutionSpecService {
 
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceExecutionSpecRepository specRepository;
+    private final WorkspacePermissionRootsService permissionRoots;
 
-    /** PLAN-0641 T7.5/T7.2: execution-spec roots are the Runtime's declared-root truth. */
-    @org.springframework.beans.factory.annotation.Autowired
-    private WorkspaceRootRepository workspaceRootRepository;
+    /** PLAN-0641 T7.5/T7.2: the shared resolver owns executions-spec roots (primary + access). */
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     public WorkspaceExecutionSpecService(WorkspaceRepository workspaceRepository,
-                                         WorkspaceExecutionSpecRepository specRepository) {
+                                         WorkspaceExecutionSpecRepository specRepository,
+                                         WorkspacePermissionRootsService permissionRoots) {
         this.workspaceRepository = workspaceRepository;
         this.specRepository = specRepository;
+        this.permissionRoots = permissionRoots;
     }
 
     @Transactional
@@ -117,30 +115,9 @@ public class WorkspaceExecutionSpecService {
         return value == null || value.isBlank() ? fallback : value;
     }
 
-    /** Ordered roots [{rootId, hostPath}] with absolute host paths (primary first). */
+    /** Ordered roots [{rootId, hostPath, access}] with absolute host paths (primary first). */
     private String resolveRootsJson(Workspace workspace, String workspaceId) {
-        java.util.List<Map<String, String>> pairs = new java.util.ArrayList<>();
-        String primaryPath = workspace.getHostPath();
-        if (primaryPath != null && !primaryPath.isBlank()) {
-            pairs.add(Map.of("rootId", workspaceId, "hostPath", primaryPath));
-        }
-        List<WorkspaceRoot> roots = workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId));
-        for (WorkspaceRoot root : roots) {
-            if (root.getId() == null || root.getId().toString().equals(workspaceId)) {
-                continue;
-            }
-            String path = absoluteRootPath(primaryPath, root.getHostPath());
-            if (path != null) {
-                pairs.add(Map.of("rootId", root.getId().toString(), "hostPath", path));
-            }
-        }
-        try {
-            return objectMapper.writeValueAsString(pairs);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "INVALID_EXECUTION_SPEC", "roots could not be serialized", e);
-        }
+        return permissionRoots.executionSpecRootsJson(workspaceId);
     }
 
     /**

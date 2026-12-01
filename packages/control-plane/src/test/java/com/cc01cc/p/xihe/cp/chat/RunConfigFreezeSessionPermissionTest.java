@@ -43,8 +43,19 @@ class RunConfigFreezeSessionPermissionTest {
         when(paths.resolveAgent(userId, workspaceId, sessionId.toString())).thenReturn(
                 new GrantPrincipalPathResolver.AgentPath(narrowed.getPrincipalId(), List.of()));
 
+        com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService roots =
+                mock(com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.class);
+        when(roots.freeze(workspaceId, session.getIsolationMode())).thenReturn(
+                new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.FrozenRoots(
+                        "workspace", java.util.List.of(), false));
+        when(roots.snapshot(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new ObjectMapper().createObjectNode()
+                        .put("isolation", "workspace")
+                        .put("rootsStatus", "frozen"));
         RunConfigFreeze freeze = new RunConfigFreeze(mock(WorkspaceAgentRepository.class),
-                participants, paths, new ObjectMapper());
+                participants, paths,
+                roots,
+                new ObjectMapper());
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), sessionId.toString(), userId,
                 workspaceId, "idem", "hash", "provider", "model", "none", "accepted");
 

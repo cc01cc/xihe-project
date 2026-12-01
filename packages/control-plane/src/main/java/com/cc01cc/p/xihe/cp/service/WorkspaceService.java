@@ -432,7 +432,14 @@ public class WorkspaceService {
      * the shadow repo is created lazily on first checkpoint capture.
      */
     @Transactional
-    public WorkspaceRoot addRoot(String workspaceId, String actorId, String path, String alias) { return this.roots.addRoot(workspaceId, actorId, path, alias); }
+    public WorkspaceRoot addRoot(String workspaceId, String actorId, String path, String alias) {
+        return this.roots.addRoot(workspaceId, actorId, path, alias, null);
+    }
+
+    public WorkspaceRoot addRoot(String workspaceId, String actorId, String path, String alias,
+                                 String access) {
+        return this.roots.addRoot(workspaceId, actorId, path, alias, access);
+    }
     /**
      * PLAN-0639 M1: soft-delete a root.  Shadow repo is archived in-place; historical slices
      * are frozen-readable but execute-revert is rejected with 409 ROOT_DELETED.
@@ -455,7 +462,14 @@ public class WorkspaceService {
      */
     @Transactional
     public WorkspaceRoot patchRoot(String workspaceId, String rootId, String actorId,
-                                   String alias, Integer position) { return this.roots.patchRoot(workspaceId, rootId, actorId, alias, position); }
+                                   String alias, Integer position) {
+        return this.roots.patchRoot(workspaceId, rootId, actorId, alias, position, null);
+    }
+
+    public WorkspaceRoot patchRoot(String workspaceId, String rootId, String actorId,
+                                   String alias, Integer position, String access) {
+        return this.roots.patchRoot(workspaceId, rootId, actorId, alias, position, access);
+    }
     @Transactional(readOnly = true)
     public List<WorkspaceRoot> listRoots(String workspaceId) { return this.roots.listRoots(workspaceId); }
     public Map<String, Object> capabilitySnapshot(Workspace workspace) { return this.probe.capabilitySnapshot(workspace); }

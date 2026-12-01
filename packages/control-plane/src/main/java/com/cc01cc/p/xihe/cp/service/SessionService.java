@@ -458,6 +458,32 @@ public class SessionService {
         return updated;
     }
 
+    /**
+     * task-1723 (D-1982): switch the Session's isolation mode. The row is re-read inside the
+     * write transaction; the authorization decision happened in the controller's
+     * {@code SessionConfigWriteGuard}. Only the next Run will freeze this value.
+     */
+    @Transactional
+    public Session updateIsolation(String sessionId, String isolation) {
+        if (!Session.ISOLATION_SCOPED.equals(isolation)
+                && !Session.ISOLATION_WORKSPACE.equals(isolation)) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "isolation must be scoped or workspace");
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(sessionId);
+        } catch (IllegalArgumentException malformed) {
+            throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
+        }
+        Session session = sessionRepository.findById(id)
+                .filter(found -> !found.isArchived())
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "SESSION_NOT_FOUND", "Session not found"));
+        session.setIsolationMode(isolation);
+        return sessionRepository.save(session);
+    }
+
     @Transactional(readOnly = true)
     public Session requireCurrent(String sessionId, String userId, String workspaceId) {
         // PLAN-0668 D1: owner-only semantics preserved verbatim; the primitive lives in
