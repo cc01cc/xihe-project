@@ -132,7 +132,7 @@ public abstract class AbstractPluginKvIntegrationTest extends AbstractIntegratio
         if (ifMatch != null) {
             headers.set("If-Match", ifMatch);
         }
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), String.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), String.class);
     }
 
     protected JsonNode json(ResponseEntity<String> response) {

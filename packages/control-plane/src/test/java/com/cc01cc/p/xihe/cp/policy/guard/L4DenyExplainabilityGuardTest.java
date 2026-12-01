@@ -140,7 +140,7 @@ class L4DenyExplainabilityGuardTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(user.getAccessToken());
-        ResponseEntity<String> explained = restTemplate.exchange(
+        ResponseEntity<String> explained = restClient.exchange(
                 baseUrl + "/api/v1/authorization/explain", HttpMethod.POST,
                 new HttpEntity<>(Map.of("actionClass", "READ_INSTANCE_CONTENT"), headers),
                 String.class);
@@ -198,7 +198,7 @@ class L4DenyExplainabilityGuardTest extends AbstractReusableIntegrationTest {
                 "name", "L4"));
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        String response = restTemplate.postForObject(baseUrl + "/api/v1/auth/register",
+        String response = restClient.postForObject(baseUrl + "/api/v1/auth/register",
                 new HttpEntity<>(body, headers), String.class);
         return objectMapper.readValue(response, AuthResponse.class);
     }

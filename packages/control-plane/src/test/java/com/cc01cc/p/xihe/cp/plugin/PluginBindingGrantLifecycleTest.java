@@ -117,7 +117,7 @@ class PluginBindingGrantLifecycleTest extends AbstractH2Test {
 
     @BeforeEach
     void usePatchCapableClient() {
-        restTemplate.setRequestFactory(new JdkClientHttpRequestFactory(HttpClient.newHttpClient()));
+        restClient.setRequestFactory(new JdkClientHttpRequestFactory(HttpClient.newHttpClient()));
     }
 
     // ------------------------------------------------------------------ create ⇒ issue
@@ -352,7 +352,7 @@ class PluginBindingGrantLifecycleTest extends AbstractH2Test {
 
     private Actor actor() {
         String email = "plugin-grant-" + UUID.randomUUID() + "@example.test";
-        ResponseEntity<Map> registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 new HttpEntity<>(Map.of("email", email, "password", "pw-12345678",
                         "name", "Grant Tester"), jsonHeaders()), Map.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(),
@@ -399,7 +399,7 @@ class PluginBindingGrantLifecycleTest extends AbstractH2Test {
         HttpHeaders headers = jsonHeaders();
         headers.setBearerAuth(actor.token());
         headers.set("X-Workspace-Id", workspaceId);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 
     private ResponseEntity<Map> patch(Actor actor, String bindingId, String state) {

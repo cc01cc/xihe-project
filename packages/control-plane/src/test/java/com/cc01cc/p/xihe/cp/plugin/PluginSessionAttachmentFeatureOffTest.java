@@ -96,7 +96,7 @@ class PluginSessionAttachmentFeatureOffTest extends AbstractH2Test {
         // dispatcher, so an anonymous call is 401. It does not disclose that the route exists.
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Workspace-Id", "00000000-0000-0000-0000-000000000000");
-        ResponseEntity<String> anonymous = restTemplate.exchange(
+        ResponseEntity<String> anonymous = restClient.exchange(
                 url("/api/v1/sessions/" + UUID.randomUUID() + "/plugins"), HttpMethod.POST,
                 new HttpEntity<>(Map.of("bindingId", UUID.randomUUID().toString()), headers),
                 String.class);
@@ -111,7 +111,7 @@ class PluginSessionAttachmentFeatureOffTest extends AbstractH2Test {
         HttpHeaders headers = jsonHeaders();
         headers.setBearerAuth(actor.token());
         headers.set("X-Workspace-Id", actor.workspaceId());
-        ResponseEntity<String> response = restTemplate.exchange(url("/api/v1/workspaces"),
+        ResponseEntity<String> response = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.GET, new HttpEntity<>(null, headers), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(),
                 "the flag must not disturb unrelated user surfaces");
@@ -123,7 +123,7 @@ class PluginSessionAttachmentFeatureOffTest extends AbstractH2Test {
 
     private Actor actor() {
         String email = "attach-off-" + UUID.randomUUID() + "@example.test";
-        ResponseEntity<Map> registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 new HttpEntity<>(Map.of("email", email, "password", "pw-12345678",
                         "name", "Off Tester"), jsonHeaders()), Map.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(),
@@ -154,7 +154,7 @@ class PluginSessionAttachmentFeatureOffTest extends AbstractH2Test {
         HttpHeaders headers = jsonHeaders();
         headers.setBearerAuth(actor.token());
         headers.set("X-Workspace-Id", actor.workspaceId());
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 
     private static HttpHeaders jsonHeaders() {

@@ -139,7 +139,7 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
     // ------------------------------------------------------------------ helpers
 
     private AuthResponse register(String label) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest(label + "-" + UUID.randomUUID() + "@test.com",
                         TestDataFactory.PASSWORD, label), AuthResponse.class);
         assertEquals(HttpStatus.CREATED.value(), response.getStatusCode().value());
@@ -207,6 +207,6 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
         headers.setBearerAuth(ownerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Workspace-Id", workspaceId);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
 }

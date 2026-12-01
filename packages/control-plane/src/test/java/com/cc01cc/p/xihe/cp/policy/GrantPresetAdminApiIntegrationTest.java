@@ -27,7 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 /**
  * PLAN-0610 W3-2a: the access-role administration surface on real PostgreSQL.
@@ -71,11 +71,11 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     @Autowired
     private RequesterAuthority requesterAuthority;
 
-    private RestTemplate api;
+    private TestRestClient api;
 
     @BeforeEach
     void resetState() {
-        api = new RestTemplate(new JdkClientHttpRequestFactory());
+        api = new TestRestClient(new JdkClientHttpRequestFactory());
         api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {

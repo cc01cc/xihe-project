@@ -18,7 +18,7 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
 import java.util.List;
@@ -40,8 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrationTest {
 
-    /** The shared RestTemplate uses HttpURLConnection: no PATCH and it drops non-2xx bodies. */
-    private RestTemplate patchClient;
+    /** The shared TestRestClient uses HttpURLConnection: no PATCH and it drops non-2xx bodies. */
+    private TestRestClient patchClient;
 
     @Autowired
     private UserRepository userRepository;
@@ -63,7 +63,7 @@ class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrat
 
     @BeforeEach
     void usePatchCapableClient() {
-        patchClient = new RestTemplate(new JdkClientHttpRequestFactory());
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) throws IOException {

@@ -15,7 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,11 +52,11 @@ class PresetGovernanceApiIntegrationTest extends AbstractReusableIntegrationTest
     @Autowired
     private AuthzContext authzContext;
 
-    private RestTemplate api;
+    private TestRestClient api;
 
     @BeforeEach
     void resetState() {
-        api = new RestTemplate(new JdkClientHttpRequestFactory());
+        api = new TestRestClient(new JdkClientHttpRequestFactory());
         api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {

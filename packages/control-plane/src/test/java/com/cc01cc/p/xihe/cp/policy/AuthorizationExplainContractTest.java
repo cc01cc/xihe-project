@@ -72,7 +72,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
 
     @Test
     void anAnonymousCallerIsRefused() {
-        ResponseEntity<String> response = restTemplate.exchange(baseUrl + EXPLAIN, HttpMethod.POST,
+        ResponseEntity<String> response = restClient.exchange(baseUrl + EXPLAIN, HttpMethod.POST,
                 new HttpEntity<>(Map.of("actionClass", "read"), jsonHeaders(null, null)), String.class);
         assertTrue(response.getStatusCode() == HttpStatus.UNAUTHORIZED
                         || response.getStatusCode() == HttpStatus.FORBIDDEN,
@@ -298,7 +298,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
     }
 
     private AuthResponse registerAuth(String email) {
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "t125"), AuthResponse.class);
         assertTrue(response.getStatusCode().is2xxSuccessful(), String.valueOf(response.getBody()));
@@ -316,7 +316,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
 
     private ResponseEntity<String> post(String token, String path, Map<String, Object> body,
                                         String workspaceId) {
-        return restTemplate.exchange(baseUrl + path, HttpMethod.POST,
+        return restClient.exchange(baseUrl + path, HttpMethod.POST,
                 new HttpEntity<>(body, jsonHeaders(token, workspaceId)), String.class);
     }
 

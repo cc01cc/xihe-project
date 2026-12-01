@@ -149,7 +149,7 @@ class PluginManifestControllerTest extends AbstractH2Test {
         assertEquals("1.1.0", repository.findCurrentById("official.rollback").orElseThrow()
                 .getVersion());
 
-        ResponseEntity<Void> deleted = restTemplate.exchange(
+        ResponseEntity<Void> deleted = restClient.exchange(
                 url("/api/v1/plugins/official.rollback"), HttpMethod.DELETE,
                 authEntity(token), Void.class);
         assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode());
@@ -172,7 +172,7 @@ class PluginManifestControllerTest extends AbstractH2Test {
 
     private String token() {
         String email = "plugin-" + UUID.randomUUID() + "@example.test";
-        ResponseEntity<Map> registered = restTemplate.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 new HttpEntity<>(Map.of("email", email, "password", "pw-12345678",
                         "name", "Plugin Tester"), jsonHeaders()), Map.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(),
@@ -189,7 +189,7 @@ class PluginManifestControllerTest extends AbstractH2Test {
             Object body) {
         HttpHeaders headers = jsonHeaders();
         headers.setBearerAuth(token);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers),
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers),
                 Map.class);
     }
 

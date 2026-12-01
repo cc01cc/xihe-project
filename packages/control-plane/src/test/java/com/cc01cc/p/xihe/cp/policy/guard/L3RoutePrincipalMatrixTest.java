@@ -82,6 +82,7 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
             Map.entry("POST /api/v1/auth/login", "login"),
             Map.entry("POST /api/v1/auth/register", "registration"),
             Map.entry("POST /api/v1/auth/refresh", "token refresh"),
+            Map.entry("POST /api/v1/webhooks/{endpointId}", "endpoint HMAC secret, no user JWT"),
             Map.entry("GET /api/v1/oauth/callback", "provider callback"),
             Map.entry("POST /api/v1/bootstrap/first-run-account", "first-run disclosure (local-only gate)"),
             Map.entry("POST /api/v1/bootstrap/first-run-account/rewrite",
@@ -389,7 +390,7 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                 "name", "L3"));
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        String response = restTemplate.postForObject(baseUrl + "/api/v1/auth/register",
+        String response = restClient.postForObject(baseUrl + "/api/v1/auth/register",
                 new HttpEntity<>(body, headers), String.class);
         return objectMapper.readValue(response, AuthResponse.class);
     }

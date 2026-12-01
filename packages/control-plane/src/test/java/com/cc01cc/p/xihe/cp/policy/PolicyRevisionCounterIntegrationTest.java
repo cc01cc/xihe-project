@@ -98,7 +98,7 @@ class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTe
     void setUpIdentity() {
         String email = "policy-rev-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "PolicyRevisionTest");
-        ResponseEntity<AuthResponse> response = restTemplate.postForEntity(
+        ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertNotNull(response.getBody());
 

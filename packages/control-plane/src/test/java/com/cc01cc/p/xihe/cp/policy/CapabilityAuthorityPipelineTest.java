@@ -108,7 +108,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(INTERNAL_TOKEN);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> heartbeat = restTemplate.exchange(
+        ResponseEntity<Map> heartbeat = restClient.exchange(
                 baseUrl + "/internal/v1/runtime/heartbeat", HttpMethod.POST,
                 new HttpEntity<>(Map.of("deviceId", "cap-pipeline-test", "status", "READY"), headers),
                 Map.class);
@@ -185,7 +185,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(operator.token());
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> replaced = restTemplate.exchange(url("/api/v1/bindings?scope=instance"),
+        ResponseEntity<Map> replaced = restClient.exchange(url("/api/v1/bindings?scope=instance"),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("bindings", desired), headers), Map.class);
         assertEquals(HttpStatus.OK.value(), replaced.getStatusCode().value(),
                 String.valueOf(replaced.getBody()));
@@ -204,7 +204,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
     }
 
     private Session register(String email) {
-        ResponseEntity<Map> response = restTemplate.postForEntity(
+        ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
                 Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "CapPipeline"),
                 Map.class);
@@ -237,7 +237,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
             headers.setBearerAuth(token);
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/logs",
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/logs",
                 HttpMethod.POST, new HttpEntity<>(Map.of("entries", List.of()), headers), Map.class);
         return response.getStatusCode().value();
     }
@@ -247,7 +247,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
         if (token != null) {
             headers.setBearerAuth(token);
         }
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/sessions",
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/sessions",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         return response.getBody();
     }
@@ -257,7 +257,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
         if (token != null) {
             headers.setBearerAuth(token);
         }
-        ResponseEntity<Map> response = restTemplate.exchange(baseUrl + "/api/v1/sessions",
+        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/sessions",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         return response.getStatusCode().value();
     }
@@ -267,7 +267,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
     private List<Map<String, String>> instanceBindingPairs(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        ResponseEntity<Map> listed = restTemplate.exchange(baseUrl + "/api/v1/bindings?scope=instance",
+        ResponseEntity<Map> listed = restClient.exchange(baseUrl + "/api/v1/bindings?scope=instance",
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK.value(), listed.getStatusCode().value(),
                 String.valueOf(listed.getBody()));

@@ -84,7 +84,7 @@ class PluginKvFeatureFlagTest extends AbstractIntegrationTest {
         if (token != null) {
             headers.setBearerAuth(token);
         }
-        return restTemplate.exchange(url(path), HttpMethod.GET,
+        return restClient.exchange(url(path), HttpMethod.GET,
                 new HttpEntity<>(null, headers), String.class);
     }
 }
