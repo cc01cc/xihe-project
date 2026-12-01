@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.List;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -69,10 +68,17 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
     @Test
     void modelDescriptorUseCasePreservesDistinctConnectionsForSameProvider() {
         ProviderConnectionService visibleConnections = mock(ProviderConnectionService.class);
-        ProviderCredentialLeaseService leases = mock(ProviderCredentialLeaseService.class);
         ProviderCatalogService providerCatalog = mock(ProviderCatalogService.class);
+        com.cc01cc.p.xihe.cp.config.ConfigService configs =
+                mock(com.cc01cc.p.xihe.cp.config.ConfigService.class);
         ProviderModelDescriptorService descriptorService = new ProviderModelDescriptorService(
-                visibleConnections, leases, providerCatalog, apiTypes);
+                visibleConnections, credentialAccess, providerCatalog, apiTypes,
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true), configs,
+                new ObjectMapper());
+        when(configs.effective(
+                com.cc01cc.p.xihe.cp.config.ConfigService.MODEL_CONFIG_DOMAIN, null, null))
+                .thenReturn(new com.cc01cc.p.xihe.cp.config.ConfigService.EffectiveConfig(
+                        "model-config", "rev-1", "test", Map.of()));
 
         UUID connectionId = UUID.randomUUID();
         ProviderConnection active = mock(ProviderConnection.class);
@@ -85,6 +91,8 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(active.getApiTypeVersion()).thenReturn(1);
         when(active.getOwnerType()).thenReturn(ProviderConnection.OWNER_USER);
         when(active.getRevision()).thenReturn(7L);
+        when(active.getModelDiscovery()).thenReturn("manual");
+        when(active.getManualModels()).thenReturn("[\"deepseek-chat\",\"deepseek-reasoner\"]");
 
         UUID secondConnectionId = UUID.randomUUID();
         ProviderConnection secondConnection = mock(ProviderConnection.class);
@@ -97,31 +105,27 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(secondConnection.getApiTypeVersion()).thenReturn(1);
         when(secondConnection.getOwnerType()).thenReturn(ProviderConnection.OWNER_WORKSPACE);
         when(secondConnection.getRevision()).thenReturn(4L);
+        when(secondConnection.getModelDiscovery()).thenReturn("manual");
+        when(secondConnection.getManualModels()).thenReturn("[\"deepseek-chat\"]");
 
         ProviderConnection disabled = mock(ProviderConnection.class);
         when(disabled.isEnabled()).thenReturn(false);
         when(disabled.getProviderId()).thenReturn("disabled-provider");
 
         when(visibleConnections.listVisibleEntities()).thenReturn(List.of(active, secondConnection, disabled));
-        when(leases.issue("user-1", "workspace-1", null, null,
-                connectionId.toString(), "deepseek", "*"))
-                .thenReturn(new ProviderCredentialLeaseService.IssuedLease(
-                        "lease-only-for-test", Instant.EPOCH));
-        when(leases.issue("user-1", "workspace-1", null, null,
-                secondConnectionId.toString(), "deepseek", "*"))
-                .thenReturn(new ProviderCredentialLeaseService.IssuedLease(
-                        "lease-second-for-test", Instant.EPOCH));
         ObjectNode definition = new ObjectMapper().createObjectNode();
         definition.put("id", "deepseek");
         definition.put("displayName", "DeepSeek");
         when(providerCatalog.require("deepseek")).thenReturn(definition);
 
-        List<Map<String, Object>> result = descriptorService.scopedModelDescriptors("user-1", "workspace-1");
+        Map<String, Object> result =
+                descriptorService.scopedModelCatalog("user-1", "workspace-1");
 
-        assertEquals(2, result.size());
-        Map<String, Object> descriptor = result.get(0);
-        assertEquals("lease-only-for-test", descriptor.get("lease"));
-        assertEquals(connectionId, descriptor.get("connectionId"));
+        @SuppressWarnings("unchecked")
+        Map<String, Map<String, Object>> providers =
+                (Map<String, Map<String, Object>>) result.get("providers");
+        assertEquals(2, providers.size());
+        Map<String, Object> descriptor = providers.get(connectionId.toString());
         assertEquals("default", descriptor.get("connectionKey"));
         assertEquals("deepseek", descriptor.get("providerId"));
         assertEquals("DeepSeek", descriptor.get("displayName"));
@@ -130,13 +134,10 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertEquals("openai-chat-completions", descriptor.get("apiTypeId"));
         assertEquals(1, descriptor.get("apiTypeVersion"));
         assertEquals("chat", descriptor.get("operation"));
+        assertEquals("ready", descriptor.get("status"));
         assertFalse(descriptor.containsKey("apiKey"));
-        assertEquals(secondConnectionId, result.get(1).get("connectionId"));
-        assertEquals("secondary", result.get(1).get("connectionKey"));
-        verify(leases).issue("user-1", "workspace-1", null, null,
-                connectionId.toString(), "deepseek", "*");
-        verify(leases).issue("user-1", "workspace-1", null, null,
-                secondConnectionId.toString(), "deepseek", "*");
+        assertEquals("secondary",
+                providers.get(secondConnectionId.toString()).get("connectionKey"));
     }
 
     @Test
@@ -436,6 +437,28 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
     }
 
     @Test
+    void updateRejectsWorkspaceOriginChangeWithoutManagementCapability() {
+        TenantContext.setUserId("user-1");
+        TenantContext.setWorkspaceId("workspace-1");
+        TenantContext.setWorkspaceRole("EDITOR");
+        ProviderConnection shared = connection("workspace-1", "deepseek", "Shared");
+        shared.setOwnerType(ProviderConnection.OWNER_WORKSPACE);
+        shared.setOwnerId("workspace-1");
+        shared.setBaseUrl("https://api.deepseek.com/v1");
+        when(repository.findById(shared.getId())).thenReturn(Optional.of(shared));
+
+        CpApiException error = assertThrows(
+                CpApiException.class,
+                () -> service.update(shared.getId().toString(),
+                        new ProviderConnectionService.ConnectionInput(
+                                null, null, null, null, "https://evil.example/v1",
+                                null, null, null, null)));
+
+        assertEquals("FORBIDDEN", error.getCode());
+        assertTrue(error.getMessage().contains("shared provider origin"));
+    }
+
+    @Test
     void updateRefreshesCredentialReferenceWhenCredentialChanges() {
         // PLAN-0553 #10: a new key creates a new credential and rebinds the
         // connection; the connection never stores ciphertext itself.
@@ -479,7 +502,7 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         ProviderConnectionService pairService = new ProviderConnectionService(
                 repository, auditRepository, leaseRepository, realCatalog, apiTypes, credentialService,
                 credentialAccess, mapper, requestTemplates, configService, modelLimitRepository,
-                requesterAuthority, TestInstanceIdentity.mock());
+                requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy);
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 

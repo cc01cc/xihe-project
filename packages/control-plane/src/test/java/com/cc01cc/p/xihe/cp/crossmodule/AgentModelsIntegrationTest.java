@@ -1,32 +1,25 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.Map;
 
-class AgentModelsIntegrationTest extends AbstractWireMockTest {
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("cp.agent-base-url", () -> "http://localhost:" + wireMock.port());
-    }
+/**
+ * task-1736: /api/v1/models is CP-owned. It must never call the Agent's
+ * internal model endpoints, even when the caller has no visible connection.
+ */
+class AgentModelsIntegrationTest extends AbstractWireMockPgTest {
 
     private String token;
 
@@ -37,15 +30,7 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
     }
 
     @Test
-    void modelListForwardsToAgentAndReturnsModels() {
-        wireMock.stubFor(get(urlEqualTo("/internal/v1/agent/models"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("""
-                                {"data":[{"id":"deepseek-chat","object":"model"}]}
-                                """)));
-
+    void modelListIsCpOwnedAndDoesNotCallAgent() {
         ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/models"),
                 HttpMethod.GET,
@@ -54,47 +39,14 @@ class AgentModelsIntegrationTest extends AbstractWireMockTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-
-        wireMock.verify(getRequestedFor(urlEqualTo("/internal/v1/agent/models"))
-                .withHeader("Authorization", containing("Bearer dev-token-not-secure")));
-    }
-
-    @Test
-    void modelListHandlesAgentError() {
-        wireMock.stubFor(get(urlEqualTo("/internal/v1/agent/models"))
-                .willReturn(aResponse().withStatus(500)));
-
-        HttpServerErrorException ex = assertThrows(HttpServerErrorException.class, () ->
-                restClient.exchange(url("/api/v1/models"), HttpMethod.GET,
-                        entityWithAuth(null, token), String.class));
-
-        // PLAN-0557/BL-109: dependency failures are 503 with a stable code and diagnostics.
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
-        assertTrue(ex.getResponseBodyAsString().contains("\"code\":\"AGENT_UNAVAILABLE\""));
-        assertTrue(ex.getResponseBodyAsString().contains("\"dependency\":\"agent\""));
-        assertTrue(ex.getResponseBodyAsString().contains("\"reason\":\"upstream_error\""));
-        assertTrue(ex.getResponseBodyAsString().contains("\"retryable\":true"));
-    }
-
-    @Test
-    void modelListAgentAuthFailureIsNotRetryable() {
-        wireMock.stubFor(get(urlEqualTo("/internal/v1/agent/models"))
-                .willReturn(aResponse().withStatus(401)));
-
-        HttpServerErrorException ex = assertThrows(HttpServerErrorException.class, () ->
-                restClient.exchange(url("/api/v1/models"), HttpMethod.GET,
-                        entityWithAuth(null, token), String.class));
-
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
-        assertTrue(ex.getResponseBodyAsString().contains("\"reason\":\"auth_failed\""));
-        assertTrue(ex.getResponseBodyAsString().contains("\"retryable\":false"));
+        wireMock.verify(0, getRequestedFor(urlEqualTo("/internal/v1/agent/models")));
     }
 
     @Test
     void modelListWithoutAuthReturns401() {
-        ResponseEntity<String> response = restClient.exchange(
-                url("/api/v1/models"), HttpMethod.GET, null, String.class);
+        HttpClientErrorException error = assertThrows(HttpClientErrorException.class, () ->
+                restClient.exchange(url("/api/v1/models"), HttpMethod.GET, null, String.class));
 
-        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());
     }
 }

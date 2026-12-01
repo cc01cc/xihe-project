@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
@@ -43,6 +44,7 @@ public class LlmDispatchResolver {
     private final ProviderCredentialLeaseRepository leaseRepository;
     private final ApiInputTypeService apiTypes;
     private final ObjectMapper mapper;
+    private final OutboundUrlPolicy outboundUrlPolicy;
 
     public LlmDispatchResolver(ChatRunRepository chatRuns,
                                ProviderConnectionService connections,
@@ -50,7 +52,8 @@ public class LlmDispatchResolver {
                                ProviderCredentialLeaseService leases,
                                ProviderCredentialLeaseRepository leaseRepository,
                                ApiInputTypeService apiTypes,
-                               ObjectMapper mapper) {
+                               ObjectMapper mapper,
+                               OutboundUrlPolicy outboundUrlPolicy) {
         this.chatRuns = chatRuns;
         this.connections = connections;
         this.credentials = credentials;
@@ -58,6 +61,7 @@ public class LlmDispatchResolver {
         this.leaseRepository = leaseRepository;
         this.apiTypes = apiTypes;
         this.mapper = mapper;
+        this.outboundUrlPolicy = outboundUrlPolicy;
     }
 
     /** Identity is exactly one of runId (chat) or lease (judge/probe); both or neither is a 400. */
@@ -206,6 +210,14 @@ public class LlmDispatchResolver {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
                     "provider base URL does not end with " + requiredSuffix);
         }
+        try {
+            // This is an actual outbound request, not a save: a DNS failure or a
+            // private address must fail closed before any credential leaves CP.
+            outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
+        } catch (IllegalArgumentException invalid) {
+            throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
+                    invalid.getMessage());
+        }
         byte[] payload = request.bodyBytes();
         if (payload.length == 0) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_BODY_REQUIRED",
@@ -220,7 +232,21 @@ public class LlmDispatchResolver {
         return new AttemptContext(run, leaseIdentity, request.apiTypeId(),
                 request.apiTypeVersion(), shape, readString(payload, "model"),
                 readBoolean(payload, "stream"), payload,
-                URI.create(baseUrl.stripTrailing() + path), scheme.headers(apiKey), scheme.token());
+                URI.create(baseUrl.stripTrailing() + endpointPath(path, requiredSuffix)),
+                scheme.headers(apiKey), scheme.token());
+    }
+
+    /**
+     * API Type paths are written from the public host. Some families (DashScope
+     * multimodal embedding) repeat the version prefix that is already part of the
+     * connection base URL; append only the suffix-relative remainder so CP does
+     * not produce {@code /api/v1/api/v1/...}.
+     */
+    private static String endpointPath(String path, String requiredSuffix) {
+        if (!requiredSuffix.isBlank() && path.startsWith(requiredSuffix + "/")) {
+            return path.substring(requiredSuffix.length());
+        }
+        return path;
     }
 
     /** Mirrors ProviderCredentialLeaseService: sha256(token) as url-safe base64 without padding. */

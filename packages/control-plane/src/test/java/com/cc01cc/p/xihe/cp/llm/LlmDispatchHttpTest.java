@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -53,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * attach the registry-declared credential header in memory, scan usage on the CP side into a
  * {@code llm.usage} event, and never let a header reach the audit row.
  */
+@TestPropertySource(properties = "cp.egress.allow-loopback=true")
 class LlmDispatchHttpTest extends AbstractIntegrationTest {
 
     private static HttpServer provider;

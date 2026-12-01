@@ -2,12 +2,15 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PolicyEngineTest {
 
@@ -44,6 +47,23 @@ class PolicyEngineTest {
     void requireApproval_applyPatch_returnsApproval() {
         PolicyVerdict verdict = createEngine().evaluateVerdict("apply_patch", "{}", "s1", null, null, null);
         assertEquals(PolicyEffect.ASK, verdict.effect());
+    }
+
+    @Test
+    void webFetch_withoutNetworkGrantIsDeniedByTheGrantGate() {
+        GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
+        when(grants.allows(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(false);
+        PolicyEngine engine = new PolicyEngine(
+                mock(AuditLogger.class), new BuiltinPolicyContextProvider(), grants);
+
+        assertFalse(engine.allowsByGrant(PolicyContext.EMPTY, "web_fetch", "{}", "s1",
+                "u1", "ws1", false, java.util.List.of(), java.util.List.of(), null, null, null));
+
+        ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
+        verify(grants).allows(request.capture(), org.mockito.ArgumentMatchers.isNull());
+        assertTrue(request.getValue().actionClasses()
+                .contains(ToolFaceRegistry.ACTION_NETWORK));
     }
 
     @Test

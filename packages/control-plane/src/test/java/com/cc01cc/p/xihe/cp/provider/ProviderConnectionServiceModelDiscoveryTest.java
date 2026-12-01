@@ -1,7 +1,9 @@
 package com.cc01cc.p.xihe.cp.provider;
 
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -175,6 +177,81 @@ class ProviderConnectionServiceModelDiscoveryTest extends ProviderConnectionServ
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void verifyDoesNotSendCredentialToCrossOriginDiscovery() throws Exception {
+        var authHeaders = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        HttpServer discovery = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        discovery.createContext("/", exchange -> {
+            authHeaders.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] body = "{\"data\":[{\"id\":\"m1\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        discovery.start();
+        try {
+            TenantContext.setUserId("user-1");
+            ProviderConnection connection = connection("user-1", "deepseek", "Cross-origin discovery");
+            connection.setBaseUrl("https://api.deepseek.com/v1");
+            connection.setModelDiscovery("remote-models");
+            connection.setModelDiscoveryUrl(
+                    "http://127.0.0.1:" + discovery.getAddress().getPort() + "/models");
+            connection.setCredentialId(java.util.UUID.randomUUID());
+            when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+            when(credentialAccess.decryptForUse(any(), any(), any())).thenReturn("sk-secret");
+
+            ProviderConnection verified = service.verify(connection.getId().toString());
+
+            assertEquals(ProviderConnection.STATUS_READY, verified.getStatus());
+            assertEquals(1, authHeaders.size());
+            assertNull(authHeaders.get(0));
+            verify(credentialAccess, never()).decryptForUse(any(), any(), any());
+        } finally {
+            discovery.stop(0);
+        }
+    }
+
+    @Test
+    void createRejectsPrivateBaseUrl() {
+        TenantContext.setUserId("user-1");
+        stubCatalogForCreate();
+        when(repository.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
+                "USER", "user-1", "deepseek", "private")).thenReturn(Optional.empty());
+
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.create(new ProviderConnectionService.ConnectionInput(
+                        "deepseek", "Private", "USER", "sk-test-key", "https://10.0.0.1/v1",
+                        "manual", List.of("m1"), null, "private")));
+
+        assertTrue(error.getMessage().contains("private"));
+    }
+
+    @Test
+    void workspaceWriterCannotMoveSharedConnectionToAnotherOrigin() {
+        TenantContext.setUserId("user-1");
+        TenantContext.setWorkspaceId("workspace-1");
+        TenantContext.setWorkspaceRole("EDITOR");
+        ProviderConnection connection = connection("workspace-1", "deepseek", "Shared");
+        connection.setOwnerType(ProviderConnection.OWNER_WORKSPACE);
+        connection.setBaseUrl("https://api.deepseek.com/v1");
+        when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+        var pair = new ObjectMapper().createObjectNode();
+        pair.put("defaultBaseUrl", "https://api.deepseek.com/v1");
+        when(catalog.supportedPair("deepseek", "openai-chat-completions", 1)).thenReturn(pair);
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.update(connection.getId().toString(),
+                        new ProviderConnectionService.ConnectionInput(
+                                null, null, null, null, "https://evil.example/v1",
+                                null, null, null, null)));
+
+        assertEquals(403, error.getStatus().value());
+        assertTrue(error.getMessage().contains("instance administrator"));
     }
 
     @Test

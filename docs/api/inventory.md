@@ -127,8 +127,10 @@ one turn span several runs.
 #### Workspace 路由详细说明
 
 - `/api/v1/mcp`
-  - 调用方：Agent, UI; Agent `spawn_agent` is a CP-owned MCP tool behind the normal grant/approval gate and local CP dispatch (PLAN-0407 T2.10); Agent `acquire_credential` (PLAN-0497 T2.1) is the
-    CP-owned credential delivery tool — face `credential_use`, resource `credential:<uuid>`, same grant/approval gate, one-step lease delivery (SPEC `spec/security/credential-management.md` §7);
+  - 调用方：Agent, UI; `spawn_agent` is a CP-owned MCP tool behind the normal grant/approval gate
+    and local CP dispatch (PLAN-0407 T2.10); `acquire_credential` (PLAN-0497 T2.1) returns a
+    run-bound `xhcred_` token; face `credential_use`, resource `credential:<uuid>`,
+    same grant/approval gate (SPEC `spec/security/credential-management.md` §7);
     PLAN-0557 error contract: 400 `UNKNOWN_TOOL` only after a successful catalog fetch, 503 `RUNTIME_UNAVAILABLE` for unreachable/timeout/auth_failed/upstream_error with `dependency`/`reason`/
     `retryable`; **PLAN-0628 M2b** adds the third CP-owned tool, Agent `skill_read` — face `read`/`STRUCTURED`, resource `skill:<uuid>`, **no new atom** and no approval by default; the read credential
     is the Run's frozen `skills_snapshot` (readable iff the Run was admitted with that entry, D28-39), the body always comes from the live row, and "deleted after your listing" / "updated since your
@@ -991,7 +993,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 | Type impact and binding | `GET /api/v1/provider-connections/{connectionId}/api-type-change-impact`, `PATCH /api/v1/sessions/{sessionId}/api-request-template` | — | Impact… | — |
 | Delete impact and cascade | `GET /api/v1/provider-connections/{connectionId}/delete-impact`, `DELETE /api/v1/provider-connections/{connectionId}` | user/admin… | PLAN-0505… | — |
 | Embedding profile | `GET /api/v1/config/embedding/effective`, `POST /api/v1/config/embedding/test`, `PUT /api/v1/config/{layer}/embedding` | user/admin… | Whole-unit… | — |
-| `/models` | `/api/v1/models` | user/admin Bearer | UI model selector; proxies provider… | — |
+| `/models` | `/api/v1/models` | user/admin Bearer | UI model selector; CP-owned catalog over visible connections… | — |
 | — | `GET/POST /api/v1/plugin-bindings`, `GET/PATCH/DELETE /api/v1/plugin-bindings/{bindingId}`, `GET /api/v1/plugin-bindings/{bindingId}/authorization` | — | — | — |
 | `GET /api/v1/chat/runs/{runId}/provider-request-fingerprint` | — | user Bearer + current workspace + Run… | UI SessionMonitorPanel provider fingerprint block… | — |
 | `GET/POST /api/v1/credentials`, `POST /api/v1/credentials/precheck`, `POST /api/v1/credentials/{id}/replace`, `DELETE /api/v1/credentials/{id}` | — | 用户 Bearer | 0498 UI（凭据… | — |
@@ -1159,7 +1161,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 | stdio MCP session call | `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}` | service Bearer | CP MCP 代理（PLAN-0347：exec attach 直连会话… | — |
 | stdio MCP session snapshots | `GET /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers` | service Bearer | 运维/测试与后续 CP/UI 状态面（PLAN-0347；spawn… | — |
 | `/chat`, `/rag/**`, `/approval/**`, `/mcp/reinit`, `/registry/**` | `/internal/v1/agent/...` | service Bearer | CP/admin service; approval response/status are… | — |
-| `/v1/models`, `/v1/embedding-models` | `/internal/v1/agent/models`, `/internal/v1/agent/embedding-models` | service Bearer | UI through CP proxy | — |
+| `/v1/models`, `/v1/embedding-models` | `/internal/v1/agent/models`, `/internal/v1/agent/embedding-models` | service Bearer | Retained Agent routes; `/api/v1/models` no longer calls them | — |
 | `/internal/v1/agent/health`, `/internal/v1/agent/tools` | `/internal/v1/agent/...` | health public/tools service Bearer | probes/admin | — |
 | `/summarize` | `/internal/v1/agent/summarize` | service Bearer | CP `LlmSummaryProvider`（PLAN-0354）：CP 签发 2… | — |
 | —（**new**, PLAN-0660 T5.12） | `POST /internal/v1/agent/user-question/respond` | service Bearer（与其它… | CP `UserQuestionAgentClient`… | — |
@@ -1366,11 +1368,11 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 说明：equivalent
   - 调用方：CP/admin service; approval response/status are never browser routes; chat payload carries CP-resolved `userOverrides`/`workspaceOverrides` (PLAN-0307 T2.7, env-locked keys excluded, merged
     per run without side effects); PLAN-0415 additively carries admission `contextTemplateSnapshot`, bounded path-only `componentSources`, and optional CP-selected instructions text; principal
-    IDs/permission snapshots are forbidden; RAG 路由按请求携带非密 `embeddingProfile`
-    + 一次性 `embeddingCredentialLease`（含 `/internal/v1/agent/rag/embedding/test`），
-    Agent 只逐请求换取 grant 并返回向量。
+    IDs/permission snapshots are forbidden. task-1736 moved RAG embedding dispatch into CP:
+    CP builds the pinned request and calls the provider through its own `LlmDispatcher`;
+    the Agent no longer redeems a provider lease or receives an `embeddingCredentialLease`.
     文档、向量与审计都由 CP 在 `app.workspace_id` + RLS 事务内读写；
-    `/internal/v1/agent/rag/embed` 是唯一 RAG 数据依赖。
+    the retained `/internal/v1/agent/rag/embed*` routes are not called by the CP RAG data plane.
     **PLAN-0635 M2（加法、可选、无破坏性）**：chat payload 可增带 `pathMentions:[{path,kind,content?,truncated?}]`——
     CP 解析消息里 `@文件/目录` 令牌（**参与者优先**：roster 已解析的令牌不当
     路径；路径规则复用 PLAN-0627 normalizer、读取复用 `read_file`/`list_directory` 策略，单文件 ≤64KiB 并回 `truncated`）；**token 计数与 run 级预算账本归 Agent**（`source="nested"` + 路径为 key，与

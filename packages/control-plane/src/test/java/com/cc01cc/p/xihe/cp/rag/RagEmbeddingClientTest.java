@@ -2,87 +2,89 @@ package com.cc01cc.p.xihe.cp.rag;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
+import com.cc01cc.p.xihe.cp.llm.LlmUsage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.http.HttpClient;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class RagEmbeddingClientTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final AtomicReference<String> requestBody = new AtomicReference<>();
-    private HttpServer server;
-    private RagEmbeddingClient client;
-
-    @BeforeEach
-    void startServer() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/internal/v1/agent/rag/embed", this::embed);
-        server.start();
-        client = new RagEmbeddingClient(
-                objectMapper,
-                "http://127.0.0.1:" + server.getAddress().getPort(),
-                "service-token",
-                HttpClient.newHttpClient());
-    }
-
-    @AfterEach
-    void stopServer() {
-        if (server != null) {
-            server.stop(0);
-        }
-    }
+    private final LlmDispatcher dispatcher = mock(LlmDispatcher.class);
+    private final RagEmbeddingClient client = new RagEmbeddingClient(objectMapper, dispatcher);
 
     @Test
-    void sendsTheFrozenEmbedOnlyBodyAndReturnsVectors() {
+    void dispatchesThroughCpWithThePinnedEmbeddingBodyAndReturnsVectors() throws Exception {
+        when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
+            ((OutputStream) invocation.getArgument(2)).write(
+                    ("{\"output\":{\"embeddings\":["
+                            + vectorJson() + "," + vectorJson()
+                            + "]}}").getBytes(StandardCharsets.UTF_8));
+            return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
+        });
+
         List<float[]> vectors = client.embed(profile(), "lease-one", List.of("alpha", "beta"));
 
         assertEquals(2, vectors.size());
         assertEquals(768, vectors.get(0).length);
-        JsonNode body = read(requestBody.get());
-        assertEquals("lease-one", body.path("embeddingCredentialLease").asText());
-        assertEquals(2, body.path("texts").size());
+        ArgumentCaptor<LlmDispatchRequest> request =
+                ArgumentCaptor.forClass(LlmDispatchRequest.class);
+        verify(dispatcher).embed(request.capture(), any(), any());
+        assertEquals("lease-one", request.getValue().lease());
+        assertEquals("dashscope-multimodal-embedding", request.getValue().apiTypeId());
+        assertEquals(1, request.getValue().apiTypeVersion());
+        assertEquals(3L, request.getValue().connectionRevision());
+
+        JsonNode body = objectMapper.readTree(
+                Base64.getDecoder().decode(request.getValue().bodyBase64()));
         assertEquals("tongyi-embedding-vision-flash-2026-03-06",
-                body.path("embeddingProfile").path("modelId").asText());
+                body.path("model").asText());
+        assertEquals(2, body.path("input").path("contents").size());
+        assertEquals(768, body.path("parameters").path("dimension").asInt());
     }
 
     @Test
-    void providerFailureKeepsAStableSafeCodeAndNeverEchoesBody() {
-        server.removeContext("/internal/v1/agent/rag/embed");
-        server.createContext("/internal/v1/agent/rag/embed", exchange ->
-                respond(exchange, 503, "{\"code\":\"EMBEDDING_PROVIDER_UNAVAILABLE\","
-                        + "\"detail\":\"secret-value\"}"));
+    void providerFailureKeepsAStableSafeCodeAndNeverEchoesBody() throws Exception {
+        when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
+            ((OutputStream) invocation.getArgument(2)).write(
+                    "{\"detail\":\"secret-value\"}".getBytes(StandardCharsets.UTF_8));
+            return new LlmDispatchResult(503, false, 0, 1, LlmUsage.EMPTY);
+        });
 
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
 
         assertEquals(502, failure.getStatus().value());
-        assertEquals("EMBEDDING_PROVIDER_UNAVAILABLE", failure.getCode());
+        assertEquals("EMBEDDING_PROVIDER_UNREACHABLE", failure.getCode());
         assertTrue(!failure.getMessage().contains("secret-value"));
     }
 
     @Test
-    void vectorDimensionMismatchFailsClosed() {
-        server.removeContext("/internal/v1/agent/rag/embed");
-        server.createContext("/internal/v1/agent/rag/embed", exchange ->
-                respond(exchange, 200, "{\"status\":\"ok\","
-                        + "\"model\":\"tongyi-embedding-vision-flash-2026-03-06\","
-                        + "\"dimension\":768,\"vectors\":[[1.0,2.0]]}"));
+    void vectorDimensionMismatchFailsClosed() throws Exception {
+        when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
+            ((OutputStream) invocation.getArgument(2)).write(
+                    "{\"output\":{\"embeddings\":[{\"type\":\"text\",\"embedding\":[1.0,2.0]}]}}"
+                            .getBytes(StandardCharsets.UTF_8));
+            return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
+        });
 
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
@@ -90,47 +92,15 @@ class RagEmbeddingClientTest {
         assertEquals("EMBEDDING_DIMENSION_MISMATCH", failure.getCode());
     }
 
-    private void embed(HttpExchange exchange) throws IOException {
-        requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-        String authorization = exchange.getRequestHeaders().getFirst("Authorization");
-        if (!"Bearer service-token".equals(authorization)) {
-            respond(exchange, 401, "{\"code\":\"UNAUTHORIZED\"}");
-            return;
-        }
-        StringBuilder vectors = new StringBuilder("[");
-        for (int row = 0; row < 2; row++) {
-            if (row > 0) {
-                vectors.append(',');
+    private static String vectorJson() {
+        StringBuilder vector = new StringBuilder("{\"type\":\"text\",\"embedding\":[");
+        for (int i = 0; i < 768; i++) {
+            if (i > 0) {
+                vector.append(',');
             }
-            vectors.append('[');
-            for (int i = 0; i < 768; i++) {
-                if (i > 0) {
-                    vectors.append(',');
-                }
-                vectors.append(i == 0 ? "1.0" : "0.0");
-            }
-            vectors.append(']');
+            vector.append(i == 0 ? "1.0" : "0.0");
         }
-        vectors.append(']');
-        respond(exchange, 200, "{\"status\":\"ok\","
-                + "\"model\":\"tongyi-embedding-vision-flash-2026-03-06\","
-                + "\"dimension\":768,\"vectors\":" + vectors + "}");
-    }
-
-    private JsonNode read(String raw) {
-        try {
-            return objectMapper.readTree(raw);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static void respond(HttpExchange exchange, int status, String body) throws IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(status, bytes.length);
-        exchange.getResponseBody().write(bytes);
-        exchange.close();
+        return vector.append("]}").toString();
     }
 
     private static EmbeddingProfileService.ResolvedProfile profile() {

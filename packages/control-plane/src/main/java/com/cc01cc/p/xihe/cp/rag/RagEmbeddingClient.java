@@ -2,31 +2,30 @@ package com.cc01cc.p.xihe.cp.rag;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchException;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * CP's only Agent RAG dependency: the frozen embed-only endpoint.
+ * CP-owned embedding dispatch for RAG.
  *
- * <p>The Agent never receives workspace ownership, database credentials or
- * document storage responsibilities. CP sends the resolved non-secret profile,
- * one single-use lease, and a bounded text batch; only vectors return.</p>
+ * <p>task-1736: the Agent no longer redeems a provider lease and calls the
+ * provider itself. CP builds the pinned DashScope request, dispatches it through
+ * the existing {@link LlmDispatcher}, and returns only validated vectors to the
+ * RAG transaction. The provider key never leaves CP.</p>
  */
 @Component
 public class RagEmbeddingClient {
@@ -36,26 +35,11 @@ public class RagEmbeddingClient {
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Z0-9_.-]{1,80}");
 
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
-    private final String agentBaseUrl;
-    private final String agentApiToken;
+    private final LlmDispatcher dispatcher;
 
-    @Autowired
-    public RagEmbeddingClient(
-            ObjectMapper objectMapper,
-            @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken) {
-        this(objectMapper, agentBaseUrl, agentApiToken, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .build());
-    }
-
-    RagEmbeddingClient(ObjectMapper objectMapper, String agentBaseUrl,
-                       String agentApiToken, HttpClient httpClient) {
+    public RagEmbeddingClient(ObjectMapper objectMapper, LlmDispatcher dispatcher) {
         this.objectMapper = objectMapper;
-        this.agentBaseUrl = agentBaseUrl.replaceAll("/+$", "");
-        this.agentApiToken = agentApiToken;
-        this.httpClient = httpClient;
+        this.dispatcher = dispatcher;
     }
 
     public List<float[]> embed(EmbeddingProfileService.ResolvedProfile profile,
@@ -69,93 +53,85 @@ public class RagEmbeddingClient {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Embedding batch is too large");
         }
-        String requestId = UUID.randomUUID().toString();
+        if (credentialLease == null || credentialLease.isBlank()) {
+            throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
+        }
+
         Map<String, Object> body = new LinkedHashMap<>();
-        Map<String, Object> profileView = new LinkedHashMap<>();
-        profileView.put("workspaceId", value(profile.workspaceId()));
-        profileView.put("userId", value(profile.userId()));
-        profileView.put("connectionOwnerType", profile.connectionOwnerType());
-        profileView.put("connectionOwnerId", profile.connectionOwnerId());
-        profileView.put("connectionOwnerScope", profile.connectionOwnerScope());
-        profileView.put("providerId", profile.providerId());
-        profileView.put("providerConnectionId", profile.providerConnectionId());
-        profileView.put("connectionKey", profile.connectionKey());
-        profileView.put("connectionRevision", profile.connectionRevision());
-        profileView.put("apiTypeId", profile.apiTypeId());
-        profileView.put("apiTypeVersion", profile.apiTypeVersion());
-        profileView.put("modelId", profile.modelId());
-        profileView.put("dimension", profile.dimension());
-        profileView.put("profileScope", profile.profileScope());
-        profileView.put("modelSource", profile.modelSource());
-        body.put("embeddingProfile", profileView);
-        body.put("embeddingCredentialLease", credentialLease);
-        body.put("texts", texts);
+        body.put("model", profile.modelId());
+        body.put("input", Map.of("contents", texts.stream()
+                .map(text -> Map.of("text", text == null ? "" : text))
+                .toList()));
+        body.put("parameters", Map.of("dimension", profile.dimension()));
+
         try {
-            HttpRequest request = HttpRequest.newBuilder(
-                            URI.create(agentBaseUrl + "/internal/v1/agent/rag/embed"))
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .header("Authorization", "Bearer " + agentApiToken)
-                    .header("X-Request-Id", requestId)
-                    .timeout(Duration.ofSeconds(60))
-                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
-                    .build();
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonNode payload = response.body() == null || response.body().isBlank()
-                    ? objectMapper.createObjectNode()
-                    : objectMapper.readTree(response.body());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw unavailable(requestId, payload.path("code").asText(null));
+            byte[] payload = objectMapper.writeValueAsBytes(body);
+            LlmDispatchRequest request = new LlmDispatchRequest(
+                    null,
+                    profile.apiTypeId(),
+                    profile.apiTypeVersion(),
+                    profile.connectionRevision(),
+                    Base64.getEncoder().encodeToString(payload),
+                    credentialLease);
+            ByteArrayOutputStream response = new ByteArrayOutputStream();
+            LlmDispatchResult result = dispatcher.embed(request, status -> { }, response);
+            if (result.httpStatus() == 401 || result.httpStatus() == 403) {
+                throw unavailable("EMBEDDING_PROVIDER_AUTH_FAILED");
             }
-            if (!"ok".equals(payload.path("status").asText())) {
-                throw unavailable(requestId, null);
+            if (result.httpStatus() < 200 || result.httpStatus() >= 300) {
+                throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
             }
-            if (!profile.modelId().equals(payload.path("model").asText())
-                    || profile.dimension() != payload.path("dimension").asInt(-1)) {
-                throw unavailable(requestId, "EMBEDDING_DIMENSION_MISMATCH");
-            }
-            JsonNode vectors = payload.path("vectors");
-            if (!vectors.isArray() || vectors.size() != texts.size()) {
-                throw unavailable(requestId, null);
-            }
-            List<float[]> output = new ArrayList<>(vectors.size());
-            for (JsonNode row : vectors) {
-                if (!row.isArray() || row.size() != profile.dimension()) {
-                    throw unavailable(requestId, "EMBEDDING_DIMENSION_MISMATCH");
-                }
-                float[] vector = new float[row.size()];
-                for (int i = 0; i < row.size(); i++) {
-                    JsonNode component = row.get(i);
-                    if (!component.isNumber()) {
-                        throw unavailable(requestId, null);
-                    }
-                    vector[i] = component.floatValue();
-                    if (!Float.isFinite(vector[i])) {
-                        throw unavailable(requestId, null);
-                    }
-                }
-                output.add(vector);
-            }
-            return List.copyOf(output);
-        } catch (CpApiException e) {
-            throw e;
-        } catch (InterruptedException e) {
+            JsonNode payloadNode = objectMapper.readTree(response.toByteArray());
+            return parseVectors(payloadNode.path("output").path("embeddings"),
+                    texts.size(), profile.dimension());
+        } catch (CpApiException failure) {
+            throw failure;
+        } catch (LlmDispatchException rejected) {
+            // Dispatch rejection text can carry provider/contract details; expose
+            // only the stable embedding category, never the underlying detail.
+            throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw unavailable(requestId, null);
-        } catch (Exception e) {
-            throw unavailable(requestId, null);
+            throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
+        } catch (Exception failure) {
+            throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
         }
     }
 
-    private CpApiException unavailable(String requestId, String code) {
+    private List<float[]> parseVectors(JsonNode embeddings, int expected, int dimension) {
+        if (!embeddings.isArray() || embeddings.size() != expected) {
+            throw unavailable("EMBEDDING_RESPONSE_INVALID");
+        }
+        List<float[]> output = new ArrayList<>(embeddings.size());
+        for (JsonNode item : embeddings) {
+            if (!"text".equals(item.path("type").asText())) {
+                throw unavailable("EMBEDDING_RESPONSE_INVALID");
+            }
+            JsonNode row = item.path("embedding");
+            if (!row.isArray() || row.size() != dimension) {
+                throw unavailable("EMBEDDING_DIMENSION_MISMATCH");
+            }
+            float[] vector = new float[row.size()];
+            for (int i = 0; i < row.size(); i++) {
+                JsonNode component = row.get(i);
+                if (!component.isNumber()) {
+                    throw unavailable("EMBEDDING_RESPONSE_INVALID");
+                }
+                vector[i] = component.floatValue();
+                if (!Float.isFinite(vector[i])) {
+                    throw unavailable("EMBEDDING_RESPONSE_INVALID");
+                }
+            }
+            output.add(vector);
+        }
+        return List.copyOf(output);
+    }
+
+    private static CpApiException unavailable(String code) {
         String safe = code != null && SAFE_CODE.matcher(code).matches() && code.startsWith("EMBEDDING_")
                 ? code
                 : "EMBEDDING_PROVIDER_UNREACHABLE";
         return new CpApiException(HttpStatus.BAD_GATEWAY, safe,
-                "Embedding provider request failed", requestId);
-    }
-
-    private static String value(UUID id) {
-        return id == null ? null : id.toString();
+                "Embedding provider request failed");
     }
 }

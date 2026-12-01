@@ -35,6 +35,9 @@ public record PolicyContext(Map<String, ToolFaceRegistry.Face> extraFaces,
      */
     public static final List<String> DEFAULT_ASK_ACTION_CLASSES = List.of(
             "write", "exec", "delete",
+            // task-1736: web_fetch is outbound I/O, not a local read. The default
+            // ask list must therefore include network instead of auto-allowing it.
+            ToolFaceRegistry.ACTION_NETWORK,
             "CREATE_ACCOUNT", "CREATE_TEMPLATE", "MANAGE_WORKSPACE_AGENTS", "SPAWN_AGENT");
 
     public PolicyContext(Map<String, ToolFaceRegistry.Face> extraFaces,

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
@@ -70,6 +71,7 @@ public class ProviderConnectionService {
     private final com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository;
     private final RequesterAuthority requesterAuthority;
     private final InstanceIdentityService instanceIdentity;
+    private final OutboundUrlPolicy outboundUrlPolicy;
 
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
@@ -84,7 +86,8 @@ public class ProviderConnectionService {
             org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService,
             com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository,
             RequesterAuthority requesterAuthority,
-            InstanceIdentityService instanceIdentity) {
+            InstanceIdentityService instanceIdentity,
+            OutboundUrlPolicy outboundUrlPolicy) {
         this.repository = repository;
         this.auditRepository = auditRepository;
         this.leaseRepository = leaseRepository;
@@ -98,6 +101,7 @@ public class ProviderConnectionService {
         this.modelLimitRepository = modelLimitRepository;
         this.requesterAuthority = requesterAuthority;
         this.instanceIdentity = instanceIdentity;
+        this.outboundUrlPolicy = outboundUrlPolicy;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -282,6 +286,8 @@ public class ProviderConnectionService {
         ProviderConnection connection = requestTemplates.lockConnection(id);
         requireVisible(id);
         ensureCanManage(connection);
+        String originalBaseUrl = connection.getBaseUrl();
+        String originalModelDiscoveryUrl = connection.getModelDiscoveryUrl();
         if (input.connectionKey() != null
                 && !input.connectionKey().equals(connection.getConnectionKey())) {
             throw new KeyImmutableException("Connection key cannot be changed");
@@ -364,19 +370,30 @@ public class ProviderConnectionService {
         if (input.hasLimitChanges()) {
             applyLimits(connection, input);
         }
+        if (originChanged(connection, originalBaseUrl, originalModelDiscoveryUrl)
+                && ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())
+                && !isInstanceAdmin()) {
+            throw forbidden(
+                    "Changing a shared provider origin requires instance administrator permission");
+        }
         ProviderConnection saved = saveAndFlushTranslatingLabelConflict(connection);
         audit(saved, "UPDATED", null, saved.getStatus());
         return saved;
     }
 
-    @Transactional
+    /*
+     * Deliberately not transactional: the provider HTTP call must not hold a DB
+     * transaction open. The VERIFYING transition is committed first, then the
+     * bounded outbound request runs, and the terminal status is persisted after
+     * it returns. Authorization and ownership are re-read before the transition.
+     */
     public ProviderConnection verify(String id) {
         ProviderConnection connection = requireVisible(id);
         ensureCanManage(connection);
         String previousStatus = connection.getStatus();
         connection.setStatus(ProviderConnection.STATUS_VERIFYING);
         connection.setLastErrorCode(null);
-        repository.save(connection);
+        repository.saveAndFlush(connection);
 
         if ("manual".equals(connection.getModelDiscovery())) {
             if (connection.getManualModels() == null || connection.getManualModels().isBlank()) {
@@ -385,17 +402,6 @@ public class ProviderConnectionService {
             return markReady(connection, previousStatus);
         }
 
-        // D-922: INSTANCE verifies the admin-owned credential by shape only. A required provider
-        // with no link is a diagnosed failure, not a 500; credential-less providers verify (task-1403).
-        if (connection.getCredentialId() == null
-                && catalog.requiresCredential(connection.getProviderId())) {
-            return markVerificationFailure(connection, "LLM_CREDENTIALS_INVALID", previousStatus);
-        }
-        String apiKey = connection.getCredentialId() == null ? null
-                : ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
-                        ? credentialAccess.decryptForDelivery(connection.getCredentialId())
-                        : credentialAccess.decryptForUse(connection.getCredentialId(),
-                                requireUserId(), TenantContext.getWorkspaceId());
         String baseUrl = connection.getBaseUrl();
         if (baseUrl == null || baseUrl.isBlank()) {
             return markVerificationFailure(connection, "LLM_PROVIDER_BASE_URL_MISSING", previousStatus);
@@ -404,18 +410,44 @@ public class ProviderConnectionService {
                 && connection.getModelDiscoveryUrl() != null
                 ? connection.getModelDiscoveryUrl()
                 : baseUrl.replaceAll("/$", "") + "/models";
+        URI modelsUri;
+        try {
+            outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
+            modelsUri = outboundUrlPolicy.requireSafe(modelsUrl, "modelDiscoveryUrl", false);
+        } catch (IllegalArgumentException invalidUrl) {
+            logger.warn("Provider verification URL rejected provider={} connectionId={} reason={}",
+                    connection.getProviderId(), connection.getId(), invalidUrl.getMessage());
+            return markVerificationFailure(connection, "LLM_PROVIDER_URL_INVALID", previousStatus);
+        }
+        boolean sameOrigin = outboundUrlPolicy.isSameOrigin(URI.create(baseUrl), modelsUri);
+        // D-922: INSTANCE verifies the admin-owned credential by shape only. A required provider
+        // with no link is a diagnosed failure, not a 500; credential-less providers verify (task-1403).
+        // A cross-origin discovery URL is deliberately anonymous, so it must not trigger decryption.
+        if (connection.getCredentialId() == null
+                && catalog.requiresCredential(connection.getProviderId())) {
+            return markVerificationFailure(connection, "LLM_CREDENTIALS_INVALID", previousStatus);
+        }
+        String apiKey = connection.getCredentialId() == null || !sameOrigin ? null
+                : ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
+                        ? credentialAccess.decryptForDelivery(connection.getCredentialId())
+                        : credentialAccess.decryptForUse(connection.getCredentialId(),
+                                requireUserId(), TenantContext.getWorkspaceId());
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(URI.create(modelsUrl))
+                    .uri(modelsUri)
                     .timeout(VERIFY_TIMEOUT)
                     .header("Accept", "application/json")
                     .GET();
-            if (apiKey != null) {
+            // A model-discovery URL may live on a different origin, but a
+            // credential may only travel to the connection's own origin.
+            if (apiKey != null && sameOrigin) {
                 builder.header("Authorization", "Bearer " + apiKey);
             }
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 401 || response.statusCode() == 403) {
-                return markVerificationFailure(connection, "LLM_CREDENTIALS_INVALID", previousStatus);
+                return markVerificationFailure(connection,
+                        apiKey == null ? "LLM_PROVIDER_UNREACHABLE" : "LLM_CREDENTIALS_INVALID",
+                        previousStatus);
             }
             if (response.statusCode() >= 400) {
                 return markVerificationFailure(connection, "LLM_PROVIDER_UNREACHABLE", previousStatus);
@@ -752,12 +784,12 @@ public class ProviderConnectionService {
                 throw new ModelDiscoveryUrlInvalidException(
                         "modelDiscoveryUrl must be an absolute URL with a host");
             }
+            outboundUrlPolicy.requireSafe(normalized, "modelDiscoveryUrl", true);
         } catch (IllegalArgumentException e) {
             if (e instanceof ModelDiscoveryUrlInvalidException invalid) {
                 throw invalid;
             }
-            throw new ModelDiscoveryUrlInvalidException(
-                    "modelDiscoveryUrl must be a valid http(s) URL");
+            throw new ModelDiscoveryUrlInvalidException(e.getMessage());
         }
         return normalized;
     }
@@ -768,33 +800,19 @@ public class ProviderConnectionService {
     }
 
     /** Cross-origin is a warning, never a rejection: same-origin/unknown stay false. */
-    private static boolean isCrossOrigin(String modelDiscovery, String baseUrl, String url) {
+    private boolean isCrossOrigin(String modelDiscovery, String baseUrl, String url) {
         if (!MODEL_DISCOVERY_REMOTE.equals(modelDiscovery)
                 || url == null || url.isBlank() || baseUrl == null || baseUrl.isBlank()) {
             return false;
         }
         try {
-            String baseOrigin = originOf(URI.create(baseUrl.trim()));
-            String urlOrigin = originOf(URI.create(url.trim()));
-            return baseOrigin != null && urlOrigin != null && !baseOrigin.equals(urlOrigin);
+            return outboundUrlPolicy.isCrossOrigin(
+                    URI.create(baseUrl.trim()), URI.create(url.trim()));
         } catch (IllegalArgumentException e) {
             // A malformed stored value must not break the read projection; it simply cannot be
             // classified as cross-origin.
             return false;
         }
-    }
-
-    private static String originOf(URI uri) {
-        String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
-        String host = uri.getHost() == null ? null : uri.getHost().toLowerCase(Locale.ROOT);
-        if (scheme == null || host == null) {
-            return null;
-        }
-        int port = uri.getPort();
-        if (port == -1) {
-            port = "https".equals(scheme) ? 443 : 80;
-        }
-        return scheme + "://" + host + ":" + port;
     }
 
     private String normalizeBaseUrl(String input, JsonNode definition) {
@@ -844,6 +862,28 @@ public class ProviderConnectionService {
             }
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid provider Base URL", e);
+        }
+        outboundUrlPolicy.requireSafe(value, "Base URL", true);
+    }
+
+    private boolean originChanged(
+            ProviderConnection connection, String originalBaseUrl, String originalModelDiscoveryUrl) {
+        return originChanged(originalBaseUrl, connection.getBaseUrl())
+                || originChanged(originalModelDiscoveryUrl, connection.getModelDiscoveryUrl());
+    }
+
+    /** A path-only edit is not an origin change; scheme/host/port changes are. */
+    private boolean originChanged(String before, String after) {
+        if (java.util.Objects.equals(before, after)) {
+            return false;
+        }
+        if (before == null || before.isBlank() || after == null || after.isBlank()) {
+            return true;
+        }
+        try {
+            return !outboundUrlPolicy.isSameOrigin(URI.create(before), URI.create(after));
+        } catch (IllegalArgumentException malformed) {
+            return true;
         }
     }
 

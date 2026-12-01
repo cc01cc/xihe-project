@@ -128,7 +128,8 @@ class LlmLeaseDispatchTest {
         }
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
-                leases, leaseRepo, apiTypes, MAPPER);
+                leases, leaseRepo, apiTypes, MAPPER,
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
                 LlmRetrySettings.disabled());
         byte[] payload = CHAT_BODY.getBytes(StandardCharsets.UTF_8);

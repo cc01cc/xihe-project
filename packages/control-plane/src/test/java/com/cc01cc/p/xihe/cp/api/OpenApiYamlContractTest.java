@@ -916,9 +916,9 @@ class OpenApiYamlContractTest {
      * can be derived). A mutation on either side fails here: edit the YAML enum away from the
      * producer, or teach the producer a new literal without contracting it, and this test goes red.</p>
      *
-     * <p>The catalog is two <b>disjoint</b> shapes on one endpoint (scoped POST when the caller has
-     * visible connections, legacy GET fallback when it has none); the producer's own literal scan
-     * covers both, and each shape's required keys are asserted separately below.</p>
+     * <p>task-1736 moved the live producer to CP. The scoped shape is validated against CP's
+     * constants; the legacy schema remains documented for old producers but is no longer emitted
+     * by {@code /api/v1/models}.</p>
      */
     @Test
     void openApiCatalogStatusVocabularyIsDerivedFromTheProducer() throws Exception {
@@ -933,20 +933,16 @@ class OpenApiYamlContractTest {
 
         Set<String> probeVocabulary = producerStatusLiterals();
         assertFalse(probeVocabulary.isEmpty(),
-                "the producer vocabulary must be discoverable from xihe_agent/llm/models.py");
+                "the producer vocabulary must be discoverable from CP ProviderModelDescriptorService");
 
-        for (Map.Entry<String, Map<?, ?>> shape : Map.of(
-                "ScopedProviderModelProvider", scoped,
-                "LegacyProviderModelProvider", legacy).entrySet()) {
-            Set<String> documented = enumValuesOf(
-                    ((Map<?, ?>) ((Map<?, ?>) shape.getValue()).get("properties")).get("status"));
-            assertFalse(documented.isEmpty(),
-                    shape.getKey() + ".status must carry a readable enum (empty set would make every "
-                            + "assertion below vacuously true)");
-            assertTrue(probeVocabulary.containsAll(documented),
-                    shape.getKey() + ".status documents values the producer never emits: "
-                            + minus(documented, probeVocabulary) + " (producer emits " + probeVocabulary + ")");
-        }
+        Set<String> documented = enumValuesOf(
+                ((Map<?, ?>) scoped.get("properties")).get("status"));
+        assertFalse(documented.isEmpty(),
+                "ScopedProviderModelProvider.status must carry a readable enum (empty set would make "
+                        + "every assertion below vacuously true)");
+        assertTrue(probeVocabulary.containsAll(documented),
+                "ScopedProviderModelProvider.status documents values the producer never emits: "
+                        + minus(documented, probeVocabulary) + " (producer emits " + probeVocabulary + ")");
 
         // The scoped shape is the narrower one: the CP only forwards READY connections, so the
         // connection-lifecycle values are unreachable there and must not be documented.
@@ -1032,19 +1028,17 @@ class OpenApiYamlContractTest {
 
     /** The producer source is the only acceptable source of truth (D-1409). */
     private static Set<String> producerStatusLiterals() throws Exception {
-        Path producer = Path.of("..", "..", "packages", "agent", "src", "xihe_agent", "llm", "models.py");
+        Path producer = Path.of("src", "main", "java", "com", "cc01cc", "p", "xihe", "cp",
+                "provider", "ProviderModelDescriptorService.java");
         String source = Files.readString(producer);
         Set<String> literals = new HashSet<>();
         for (String line : source.split("\\R")) {
-            Matcher assignment =
-                    Pattern.compile("status\\s*=\\s*\"([a-z_]+)\"").matcher(line);
+            Matcher assignment = Pattern.compile(
+                    "private static final String (?:READY|INVALID_CREDENTIALS|INVALID_RESPONSE|UNREACHABLE)"
+                            + "\\s*=\\s*\"([a-z_]+)\"")
+                    .matcher(line);
             if (assignment.find()) {
                 literals.add(assignment.group(1));
-            }
-            Matcher dictionary =
-                    Pattern.compile("\"status\":\\s*\"([a-z_]+)\"").matcher(line);
-            if (dictionary.find()) {
-                literals.add(dictionary.group(1));
             }
         }
         return literals;

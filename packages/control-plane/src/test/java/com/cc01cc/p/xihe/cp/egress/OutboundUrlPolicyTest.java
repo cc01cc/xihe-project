@@ -1,0 +1,65 @@
+package com.cc01cc.p.xihe.cp.egress;
+
+import org.junit.jupiter.api.Test;
+
+import java.net.URI;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class OutboundUrlPolicyTest {
+
+    @Test
+    void rejectsLoopbackWhenDisabled() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
+
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> policy.requireSafe("https://127.0.0.1/v1", "Base URL", true));
+
+        assertTrue(error.getMessage().contains("loopback"));
+    }
+
+    @Test
+    void allowsExplicitLoopbackDevelopment() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
+
+        URI uri = policy.requireSafe("http://127.0.0.1:11434/v1", "Base URL", true);
+
+        assertEquals("127.0.0.1", uri.getHost());
+    }
+
+    @Test
+    void rejectsPrivateAndMetadataAddresses() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://10.0.0.1/v1", "Base URL", true));
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://169.254.169.254/latest", "Base URL", true));
+    }
+
+    @Test
+    void enforcesConfiguredHostAllowlist() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("api.example.com,*.trusted.example", false);
+
+        assertEquals("api.example.com",
+                policy.requireSafe("https://api.example.com/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://other.example.com/v1", "Base URL", true));
+    }
+
+    @Test
+    void comparesOriginsWithDefaultPorts() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
+
+        assertTrue(policy.isSameOrigin(
+                URI.create("https://api.example.com/v1"),
+                URI.create("https://api.example.com:443/models")));
+        assertFalse(policy.isSameOrigin(
+                URI.create("https://api.example.com/v1"),
+                URI.create("http://api.example.com/models")));
+    }
+}

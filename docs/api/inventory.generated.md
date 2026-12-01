@@ -272,7 +272,7 @@
 | `GET /api/v1/config/bundle/export` | `exportConfigBundle` | `bearerAuth` | Export the instance config as a zip bundle | 公开 |
 | `POST /api/v1/config/bundle/import` | `importConfigBundle` | `bearerAuth` | Import a zip bundle of the instance config | 公开 |
 | `GET /api/v1/config/embedding/effective` | `getEmbeddingEffectiveProfile` | `bearerAuth` | Read-only effective embedding profile for the settings surface | 公开 |
-| `POST /api/v1/config/embedding/test` | `testEmbeddingProfile` | `bearerAuth` | Probe the resolved embedding profile through the Agent | 公开 |
+| `POST /api/v1/config/embedding/test` | `testEmbeddingProfile` | `bearerAuth` | Probe the resolved embedding profile through CP | 公开 |
 | `GET /api/v1/config/export` | `exportConfig` | `bearerAuth` | Export the config bundle | 公开 |
 | `POST /api/v1/config/import` | `importConfig` | `bearerAuth` | Import an instance config bundle | 公开 |
 | `PUT /api/v1/config/instance/{domain}` | `putInstanceConfig` | `bearerAuth` | Write instance-layer config of one domain | 公开 |
@@ -463,8 +463,8 @@
 | `POST /internal/v1/agent/mcp/reinit` | `reinitializeAgentMcp` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/agent/models` | `agentModelsLegacy` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/models` | `agentScopedModels` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/agent/rag/embed` | `agentRagEmbed` | `bearerAuth` | Embed a bounded text batch for the CP-owned RAG data plane | 服务间 |
-| `POST /internal/v1/agent/rag/embedding/test` | `agentRagEmbeddingTest` | `bearerAuth` | Embedding provider probe behind the CP settings test action | 服务间 |
+| `POST /internal/v1/agent/rag/embed` | `agentRagEmbed` | `bearerAuth` | Retained Agent embed endpoint; CP RAG no longer calls it | 服务间 |
+| `POST /internal/v1/agent/rag/embedding/test` | `agentRagEmbeddingTest` | `bearerAuth` | Retained Agent probe; CP settings test is CP-owned | 服务间 |
 | `GET /internal/v1/agent/registry/workers` | `listWorkers` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/disable` | `disableWorker` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/enable` | `enableWorker` | `bearerAuth` | — | 服务间 |

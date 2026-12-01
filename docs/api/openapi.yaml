@@ -3482,7 +3482,7 @@ paths:
       tags: [config]
       operationId: listModels
       summary: List verified provider models for Chat
-      description: Returns the current user's visible provider connections and verified models without credentials or raw provider configuration.
+      description: CP-owned catalog for the current user's visible provider connections. CP applies the shared outbound URL policy and sends a credential only to the connection's bound origin; the Agent is not a model-discovery broker.
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -3491,7 +3491,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProviderModelCatalog' }
         '401': { $ref: '#/components/responses/Problem' }
-        '503': { description: 'AGENT_UNAVAILABLE — Agent unreachable, timed out, rejected the service credential, or returned an unusable body. Problem Details carries dependency=agent, reason (unreachable|timeout|auth_failed|upstream_error) and retryable.', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/api-input-types:
     get:
       tags: [config]
@@ -4463,8 +4462,8 @@ paths:
     post:
       tags: [config]
       operationId: testEmbeddingProfile
-      summary: Probe the resolved embedding profile through the Agent
-      description: 'PLAN-0485: resolves the authenticated caller profile, issues a one-use credential lease and asks the Agent to embed a probe text. Takes no request body (a non-empty body is rejected). The response is sanitized: no credential, provider payload or vector is returned.'
+      summary: Probe the resolved embedding profile through CP
+      description: 'PLAN-0485: resolves the authenticated caller profile, issues a one-use credential lease and dispatches the pinned embedding request through CP. The Agent is not in this path. Takes no request body (a non-empty body is rejected). The response is sanitized: no credential, provider payload or vector is returned.'
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Sanitized probe result, content: { application/json: { schema: { $ref: '#/components/schemas/EmbeddingTestResult' } } } }
@@ -5287,11 +5286,11 @@ paths:
     post:
       tags: [service-agent]
       operationId: agentRagEmbed
-      summary: Embed a bounded text batch for the CP-owned RAG data plane
+      summary: Retained Agent embed endpoint (not called by CP RAG after task-1736)
       description: >-
-        The Agent owns no RAG document or vector state. CP sends the resolved
-        non-secret embedding profile, one single-use credential lease, and a
-        bounded text batch; the Agent returns vectors in request order.
+        Legacy internal route. CP's RAG data plane now builds the pinned
+        embedding request and dispatches it through CP; it no longer sends an
+        embedding profile or credential lease to this Agent endpoint.
       security: [{ bearerAuth: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RagEmbedRequest' } } } }
       responses:
@@ -5305,8 +5304,8 @@ paths:
     post:
       tags: [service-agent]
       operationId: agentRagEmbeddingTest
-      summary: Embedding provider probe behind the CP settings test action
-      description: 'PLAN-0485: request-scoped embedding call. CP sends the non-secret embeddingProfile plus a separate one-use embeddingCredentialLease; the Agent redeems the lease and calls the pinned Multimodal-Embedding endpoint. Errors are sanitized RFC 9457 problems with stable codes.'
+      summary: Retained Agent embedding probe (CP settings test is CP-owned)
+      description: 'Legacy internal route. CP settings test now calls the provider through RagEmbeddingClient/LlmDispatcher; this endpoint is retained only for old clients and is not called by the CP UI path.'
       security: [{ bearerAuth: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [embeddingProfile, embeddingCredentialLease], properties: { embeddingProfile: { type: string, description: 'JSON string of the non-secret profile (providerId/connectionKey/modelId/providerConnectionId/connectionRevision/dimension).' }, embeddingCredentialLease: { type: string, writeOnly: true }, requestId: { type: string } } } } } }
       responses:
@@ -11481,12 +11480,12 @@ components:
          models: { type: object, additionalProperties: { type: array, items: { type: string } } }
          configRevision: { type: string }
     ProviderModelProvider:
-       description: "One entry under ProviderModelCatalog.providers. The /api/v1/models proxy returns TWO DISJOINT shapes from the same endpoint: scoped (POST /internal/v1/agent/models, when the caller has visible provider connections) and legacy instance-fallback (GET /internal/v1/agent/models, when it has none). Both are contracted explicitly so neither shape can silently inherit the required fields of the other. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase)."
+       description: "One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId; the legacy shape remains documented for old producers but CP's /api/v1/models no longer forwards to the Agent. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase)."
        oneOf:
          - $ref: '#/components/schemas/ScopedProviderModelProvider'
          - $ref: '#/components/schemas/LegacyProviderModelProvider'
     ScopedProviderModelProvider:
-       description: 'Scoped catalog entry produced by xihe_agent/llm/models.py fetch_connection_catalog. Keyed by connectionId. The field is named status (not probeStatus, D-1709 defers that rename); its vocabulary is the live probe result, which is a narrower set than the legacy shape.'
+       description: 'Scoped catalog entry produced by CP ProviderModelDescriptorService. Keyed by connectionId. The field is named status (not probeStatus, D-1709 defers that rename); its vocabulary is the live probe result, which is a narrower set than the legacy shape.'
        type: object
        additionalProperties: false
        required: [connectionId, connectionKey, providerId, apiTypeId, apiTypeVersion, operation, scope, displayName, status, reasonCode, models, verifiedAt, connectionRevision, configRevision]
@@ -11499,14 +11498,14 @@ components:
          operation: { type: string, enum: [chat, embedding] }
          scope: { type: string, enum: [USER, WORKSPACE, INSTANCE, SYSTEM] }
          displayName: { type: string }
-         status: { type: string, enum: [ready, invalid_response, invalid_credentials, unreachable], description: 'Live probe result of the credential-lease run. Never the DB lifecycle state: the CP only forwards connections whose DB status is READY (ProviderModelDescriptorService).' }
+         status: { type: string, enum: [ready, invalid_response, invalid_credentials, unreachable], description: 'Live probe result of the CP-owned discovery request. Never the DB lifecycle state: CP only probes connections whose DB status is READY (ProviderModelDescriptorService).' }
          reasonCode: { type: [string, 'null'] }
          models: { type: array, items: { $ref: '#/components/schemas/ProviderModel' } }
          verifiedAt: { type: [string, 'null'], format: date-time }
          connectionRevision: { type: [integer, 'null'] }
          configRevision: { type: string }
     LegacyProviderModelProvider:
-       description: 'Legacy instance-fallback catalog entry produced by xihe_agent/llm/models.py fetch_model_catalog. Keyed by providerId, carries no connection identity.'
+       description: 'Legacy instance-fallback catalog entry retained for old producers. CP no longer emits it from /api/v1/models; the current producer is ProviderModelDescriptorService.'
        type: object
        additionalProperties: false
        required: [status, reasonCode, models, verifiedAt, configRevision]

@@ -131,17 +131,18 @@ class GatewayToolRegistryContractTest {
     }
 
     /**
-     * PLAN-290 §3.6-B: web_fetch was Gateway-public but unregistered in
-     * Policy → unknown deny. Minimal fix: classify as AUTO_ALLOW
-     * (read-only egress fetch; runtime-side allowlist still applies).
+     * task-1736: web_fetch performs CP-governed outbound I/O. It must pass the
+     * network action grant and the approval policy, never the local read
+     * auto-allow set.
      */
     @Test
-    void webFetch_isAutoAllowed() {
-        assertTrue(PolicyEngine.autoAllowTools().contains("web_fetch"),
-            "web_fetch must be AUTO_ALLOW per PLAN-290 §3.6-B minimal fix");
+    void webFetch_isApprovalGated() {
+        assertTrue(PolicyEngine.requireApprovalTools().contains("web_fetch"));
         PolicyVerdict verdict =
             createEngine().evaluateVerdict("web_fetch", "{}", "contract-s3", null, null, null);
-        assertEquals(PolicyEffect.ALLOW, verdict.effect());
+        assertEquals(PolicyEffect.ASK, verdict.effect());
+        assertEquals(ToolFaceRegistry.ACTION_NETWORK,
+            new ToolFaceRegistry().faceOf("web_fetch").actionClass());
     }
 
     @Test

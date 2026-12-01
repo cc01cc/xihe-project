@@ -270,13 +270,14 @@ public class PolicyEngine {
 
     // PLAN-290 M0.2: Gateway public set is the single source of truth
     // (packages/runtime/src/main.rs #[tool_router]). AUTO_ALLOW covers Gateway
-    // read-only tools; web_fetch added per PLAN-290 §3.6-B minimal fix (was
-    // Gateway-public but unregistered → fail-closed unknown deny).
+    // read-only tools. web_fetch is deliberately not here: it performs
+    // outbound network I/O and must pass the network grant plus the approval
+    // policy (task-1736).
     private static final Set<String> AUTO_ALLOW_TOOLS = Set.of(
         "read_file", "read_file_range", "list_directory", "glob", "grep",
         "get_file_info", "watch_directory", "extract_pdf_text",
         "read_command_output", "list_background_processes",
-        "get_background_process", "web_fetch"
+        "get_background_process"
     );
 
     // PLAN-292 M2 (T2/T4): names aligned with container_runtime implementations
@@ -288,7 +289,7 @@ public class PolicyEngine {
         "write_file", "edit_file", "delete_file",
         "delete_directory", "move_file", "copy_file", "mkdir",
         "execute_command", "start_background_process", "cancel_background_process",
-        "apply_patch"
+        "apply_patch", "web_fetch"
     );
 
     /** Package-private for contract tests (PLAN-290 M0.2); not a public API. */

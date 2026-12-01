@@ -134,7 +134,8 @@ class LlmDispatchRetryTest {
                 "authScheme", "bearer"));
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
-                null, null, apiTypes, MAPPER);
+                null, null, apiTypes, MAPPER,
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings);
         byte[] payload = payload();
         LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
@@ -185,6 +186,17 @@ class LlmDispatchRetryTest {
         assertEquals(sha256(captured.payloads().get(0)), sha256(captured.payloads().get(1)),
                 "retry must resend the identical bytes");
         assertEquals(seenSha.get(0), seenSha.get(1), "provider saw the same bytes twice");
+    }
+
+    @Test
+    void rejectsPrivateProviderAtDispatch() {
+        Harness harness = harness("https://10.0.0.1/v1", settings(3, 5000, 50, 200));
+
+        LlmDispatchException error = assertThrows(
+                LlmDispatchException.class,
+                () -> harness.dispatcher().dispatch(harness.request(), ignored -> { }, new ByteArrayOutputStream()));
+
+        assertEquals("PROVIDER_BASE_URL_INVALID", error.code());
     }
 
     @Test

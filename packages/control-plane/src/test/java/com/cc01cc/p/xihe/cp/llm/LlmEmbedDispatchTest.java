@@ -142,7 +142,8 @@ class LlmEmbedDispatchTest {
         when(apiTypes.require(anyString(), anyInt())).thenReturn(definition);
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
-                null, null, apiTypes, MAPPER);
+                null, null, apiTypes, MAPPER,
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
                 LlmRetrySettings.disabled());
         byte[] payload = EMBED_BODY.getBytes(StandardCharsets.UTF_8);
@@ -199,6 +200,36 @@ class LlmEmbedDispatchTest {
                 anyInt(), outcome.capture());
         assertEquals(List.of("streamed"), outcome.getAllValues());
         assertEquals(sha256(EMBED_BODY.getBytes(StandardCharsets.UTF_8)), sha256(sent.getAllValues().get(0)));
+    }
+
+    @Test
+    void dashscopePathDoesNotDuplicateTheConnectionBasePrefix() throws Exception {
+        provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        provider.createContext("/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
+                exchange -> {
+                    seenHostPath.set(exchange.getRequestURI().getPath());
+                    byte[] body = "{\"output\":{\"embeddings\":[]}}"
+                            .getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, body.length);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        out.write(body);
+                    }
+                });
+        provider.start();
+        String baseUrl = "http://127.0.0.1:" + provider.getAddress().getPort() + "/api/v1";
+        Map<String, Object> dashscopeType = Map.of(
+                "operation", "embedding",
+                "shape", "dashscope-multimodal-embedding",
+                "path", "/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
+                "requiredBaseSuffix", "/api/v1",
+                "authScheme", "bearer");
+        Harness harness = harness(baseUrl, dashscopeType,
+                "dashscope-multimodal-embedding", "dashscope-multimodal-embedding");
+
+        harness.dispatcher().embed(harness.request(), status -> { }, new ByteArrayOutputStream());
+
+        assertEquals("/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
+                seenHostPath.get());
     }
 
     @Test
