@@ -160,6 +160,29 @@ async function bootFreshTab(
             body: JSON.stringify(MCP_CONFIG),
         }),
     );
+    // task-1505：WorkspaceMcpPanel 改为「实例注册表的开关清单」，挂载即读 mcp-effective；
+    // JSON 配置面（mcp-config）已不再是本面板的读源。没有明文桩时面板落错误态。
+    await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-effective`, (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                servers: [
+                    { name: "task63-demo", transport: "stdio", label: "task63-demo", enabled: true },
+                ],
+                count: 1,
+            }),
+        }),
+    );
+    if (options.manage) {
+        await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-disabled`, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ disabled: [] }),
+            }),
+        );
+    }
 
     return probes;
 }
@@ -246,41 +269,45 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
     });
 
     test("canWrite（EDITOR + wire canWrite=false）：规范化后 MCP 写面只读", async ({ page }) => {
-        const probes = await bootFreshTab(page, { workspaceRole: "EDITOR", canWrite: false }),
-            textarea = page.getByTestId("mcp-config-textarea");
+        const probes = await bootFreshTab(page, { workspaceRole: "EDITOR", canWrite: false });
         await hydrateThenOpenMcp(page);
 
         // 线路自查：`canWrite` 只能来自 wire（seed 里没有它）。
         expect(probes.detailHits.count).toBeGreaterThan(0);
 
-        // 写面在 DOM 且带读面内容 —— 只读 ≠ 空。
-        await expect(textarea).toBeVisible();
-        await expect(textarea).toHaveValue(/"task63-demo"/);
-        // CP 说不可写 ⇒ 控件必须禁用；保存按钮按产品口径不渲染（`WorkspaceMcpPanel.vue:245`）。
-        await expect(textarea).toBeDisabled();
+        // task-1505：写面已变成实例注册表的开关清单（只维护关闭清单），不再有 JSON textarea。
+        // 只读 ≠ 空：行仍在 DOM、仍显示读面内容。
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-mcp-row")).toContainText("task63-demo");
+        // CP 说不可写 ⇒ 不渲染任何开关，也不渲染保存按钮。
+        await expect(page.locator('[role="switch"]')).toHaveCount(0);
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toBeVisible();
         await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
     });
 
     test("canWrite（EDITOR + wire canWrite=true，阳性对照）：同一屏可写", async ({ page }) => {
-        const textarea = page.getByTestId("mcp-config-textarea");
-        await bootFreshTab(page, { workspaceRole: "EDITOR", canWrite: true });
+        await bootFreshTab(page, { workspaceRole: "EDITOR", canWrite: true }, { manage: true });
         await hydrateThenOpenMcp(page);
 
-        await expect(textarea).toBeVisible();
-        await expect(textarea).toBeEnabled();
-        await expect(page.getByTestId("mcp-config-save")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toBeEnabled();
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toHaveCount(0);
+        await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
     });
 
     test("canWrite（EDITOR + wire 省略该字段，回落语义）：回落成可写", async ({ page }) => {
         // 钉住回落：`canWriteWorkspace = canWrite ?? workspaceRole !== "VIEWER"`（`stores/auth.ts:203-205`）
-        // ⇒ 少了 wire 字段，CP 明确拒绝的 EDITOR 会显示为可写（按钮可点、CP 仍拒 = 假可用）。
-        const textarea = page.getByTestId("mcp-config-textarea");
-        await bootFreshTab(page, { workspaceRole: "EDITOR" });
+        // ⇒ 少了 wire 字段，CP 明确拒绝的 EDITOR 会显示为可写（开关可点、CP 仍拒 = 假可用）。
+        await bootFreshTab(page, { workspaceRole: "EDITOR" }, { manage: true });
         await hydrateThenOpenMcp(page);
 
-        await expect(textarea).toBeVisible();
-        await expect(textarea).toBeEnabled();
-        await expect(page.getByTestId("mcp-config-save")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toBeEnabled();
+        await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
     });
 
     test("【深链落地回执】直接落设置页 mcp tab：投影被取回，wire 的 VIEWER + canWrite=false 生效", async ({
@@ -298,10 +325,11 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
 
         // ① 设置页会自己取投影（`WorkspaceSettingsView` 的 loadWorkspace）。
         await expect.poll(() => probes.detailHits.count).toBeGreaterThan(0);
-        // ② CP 的投影生效：写面禁用、保存按钮不渲染。
-        const textarea = page.getByTestId("mcp-config-textarea");
-        await expect(textarea).toBeVisible();
-        await expect(textarea).toBeDisabled();
+        // ② CP 的投影生效：写面（开关清单）不渲染可操作开关、保存按钮不渲染。
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.locator('[role="switch"]')).toHaveCount(0);
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toBeVisible();
         await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
     });
 });

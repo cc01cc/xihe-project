@@ -71,6 +71,26 @@ test.describe("PLAN-0560 workspace settings", () => {
                     body: JSON.stringify({ servers: [], count: 0 }),
                 }),
         );
+        // task-1505：工作区 MCP 面板挂载即读 `mcp-effective`（实例注册表的成员可见清单）。
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        servers: [
+                            {
+                                name: "mock-mcp",
+                                transport: "stdio",
+                                label: "mock-mcp",
+                                enabled: true,
+                            },
+                        ],
+                        count: 1,
+                    }),
+                }),
+        );
         await page.route("**/api/v1/config/**", (route) => {
             const url = new URL(route.request().url()),
                 domain = url.pathname.split("/").pop() ?? "";
@@ -151,6 +171,25 @@ test.describe("PLAN-0560 workspace settings", () => {
                     body: JSON.stringify({ servers: [], count: 0 }),
                 }),
         );
+        await page.route(
+            "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
+            (route) =>
+                route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        servers: [
+                            {
+                                name: "mock-mcp",
+                                transport: "stdio",
+                                label: "mock-mcp",
+                                enabled: true,
+                            },
+                        ],
+                        count: 1,
+                    }),
+                }),
+        );
         await page.addInitScript(() => {
             sessionStorage.setItem(
                 "xihe-workspace",
@@ -174,11 +213,15 @@ test.describe("PLAN-0560 workspace settings", () => {
         // 工作区配置面的只读判定不再有产品对象（实例/用户两层的锁定语义由 config-settings 覆盖）。
 
         // MCP 区块（**工作区设置 · mcp tab**）：JSON textarea 禁用、保存按钮不渲染。
-        // D-1432/task-41 把 WORKSPACE 层 MCP 从资源区搬回设置页；资源区现在只有指路卡
-        // （`WorkspaceLayerMovedNotice`）⇒ 断言对象换成 `ws-settings-mcp` 容器。
+        // task-1505：面板已从 JSON 编辑改为「实例注册表的开关清单」，只维护关闭清单，
+        // 不渲染保存按钮。VIEWER 仍看到读面（行与状态），但没有可操作开关。
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
-        await expect(page.getByTestId("mcp-config-textarea")).toBeDisabled();
+        await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
+        await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
+        await expect(page.getByTestId("workspace-mcp-row")).toContainText("mock-mcp");
+        await expect(page.getByTestId("workspace-mcp-readonly-reason")).toBeVisible();
+        await expect(page.locator('[role="switch"]')).toHaveCount(0);
         await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
     });
 
