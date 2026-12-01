@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
 import { request } from "@/composables/api";
+import { api } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { isMaskedFieldKey } from "../../../components/settings/configDraft";
 import type { components } from "@/types/generated/openapi";
@@ -70,6 +72,77 @@ const workspaceId = computed(
     () => sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId ?? "",
 );
 
+type IsolationMode = "scoped" | "workspace";
+const isolation = ref<IsolationMode>("workspace");
+const isolationLoading = ref(false);
+const isolationSaving = ref(false);
+const isolationError = ref("");
+const executionMode = ref("");
+
+const isolationOptions = computed(() => [
+    { value: "workspace", label: t("sessionSettings.isolationWorkspaceLabel") },
+    { value: "scoped", label: t("sessionSettings.isolationScopedLabel") },
+]);
+const mxcAvailable = computed(() => executionMode.value === "windows-mxc");
+const scopedDisabled = computed(() => !mxcAvailable.value);
+
+async function loadIsolation(sessionId: string | null): Promise<void> {
+    isolationError.value = "";
+    if (!sessionId) return;
+    isolationLoading.value = true;
+    try {
+        const current = await request<{ isolation?: IsolationMode }>(
+            `/sessions/${sessionId}/isolation`,
+        );
+        isolation.value = current.isolation === "scoped" ? "scoped" : "workspace";
+    } catch (cause) {
+        isolationError.value = presentCauseError(
+            t,
+            cause,
+            t("sessionSettings.isolationReadFailed"),
+        ).copy;
+    } finally {
+        isolationLoading.value = false;
+    }
+}
+
+async function loadExecutionMode(id: string): Promise<void> {
+    executionMode.value = "";
+    if (!id) return;
+    try {
+        const environment = await api.getWorkspaceEnvironment(id);
+        executionMode.value = environment.executionMode ?? "";
+    } catch {
+        executionMode.value = "";
+    }
+}
+
+async function changeIsolation(value: unknown): Promise<void> {
+    const next: IsolationMode = value === "scoped" ? "scoped" : "workspace";
+    if (!props.sessionId || next === isolation.value || isolationSaving.value) return;
+    if (next === "scoped" && scopedDisabled.value) return;
+    const previous = isolation.value;
+    isolationSaving.value = true;
+    isolationError.value = "";
+    try {
+        const saved = await request<{ isolation?: IsolationMode }>(
+            `/sessions/${props.sessionId}/isolation`,
+            { method: "PATCH", body: JSON.stringify({ isolation: next }) },
+        );
+        isolation.value = saved.isolation === "scoped" ? "scoped" : "workspace";
+        toast.success(t("sessionSettings.isolationSaved"));
+    } catch (cause) {
+        isolation.value = previous;
+        isolationError.value = presentCauseError(
+            t,
+            cause,
+            t("sessionSettings.isolationSaveFailed"),
+        ).copy;
+    } finally {
+        isolationSaving.value = false;
+    }
+}
+
 type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
 
 /**
@@ -132,7 +205,16 @@ watch(
     () => props.sessionId,
     (sessionId) => {
         void loadSnapshot(sessionId);
+        void loadIsolation(sessionId);
         void participantStore.ensureLoaded(sessionId);
+    },
+    { immediate: true },
+);
+
+watch(
+    workspaceId,
+    (id) => {
+        void loadExecutionMode(id);
     },
     { immediate: true },
 );
@@ -165,6 +247,81 @@ async function reloadParticipants(): Promise<void> {
             data-testid="session-settings-expanded"
             class="divide-y divide-border"
         >
+            <SettingsSectionCard
+                :title="t('sessionSettings.isolationTitle')"
+                variant="nested"
+                data-testid="session-settings-section-isolation"
+            >
+                <div
+                    class="space-y-2 px-3 py-2"
+                    data-testid="session-isolation-section"
+                    :data-isolation="isolation"
+                    :data-execution-mode="executionMode"
+                >
+                    <p class="text-muted-foreground">
+                        {{ t("sessionSettings.isolationAffectsNextRun") }}
+                    </p>
+                    <p
+                        v-if="isolationLoading"
+                        class="text-muted-foreground"
+                        data-testid="session-isolation-loading"
+                    >
+                        {{ t("sessionSettings.isolationLoading") }}
+                    </p>
+                    <Select
+                        v-else
+                        :model-value="isolation"
+                        :disabled="isolationSaving"
+                        data-testid="session-isolation-select"
+                        @update:model-value="changeIsolation"
+                    >
+                        <SelectTrigger
+                            class="w-full"
+                            data-testid="session-isolation-select-trigger"
+                            :aria-label="t('sessionSettings.isolationTitle')"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="option in isolationOptions"
+                                :key="option.value"
+                                :value="option.value"
+                                :disabled="option.value === 'scoped' && scopedDisabled"
+                            >
+                                {{ option.label }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p
+                        v-if="scopedDisabled"
+                        class="text-muted-foreground"
+                        data-testid="session-isolation-scoped-disabled"
+                    >
+                        {{ t("sessionSettings.isolationScopedDisabled") }}
+                    </p>
+                    <p class="text-muted-foreground">
+                        {{ t("sessionSettings.isolationMxcPerCall") }}
+                    </p>
+                    <p class="text-muted-foreground">
+                        {{ t("sessionSettings.isolationScopedMeaning") }}
+                    </p>
+                    <p
+                        class="text-muted-foreground"
+                        data-testid="session-isolation-host-advisory"
+                    >
+                        {{ t("sessionSettings.isolationHostAdvisory") }}
+                    </p>
+                    <p
+                        v-if="isolationError"
+                        class="text-destructive"
+                        data-testid="session-isolation-error"
+                    >
+                        {{ isolationError }}
+                    </p>
+                </div>
+            </SettingsSectionCard>
+
             <SettingsSectionCard
                 :title="t('sessionSettings.configSnapshotTitle')"
                 variant="nested"

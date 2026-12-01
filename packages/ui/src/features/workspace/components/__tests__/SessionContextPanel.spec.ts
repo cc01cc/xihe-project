@@ -4,7 +4,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import { defineComponent, h } from "vue";
 import SessionContextPanel from "../SessionContextPanel.vue";
-import { setOnlySelectValue } from "../../../../test-utils/select";
+import { setSelectValue } from "../../../../test-utils/select";
+import { useSessionStore } from "@/stores/session";
+import { messages as realMessages } from "@/i18n";
 import { shortId } from "../../../../lib/shortId";
 import type * as apiModule from "../../../../composables/api";
 import type * as chatModule from "../../chat/stores/chat";
@@ -15,6 +17,8 @@ import type { SessionParticipantListResponse } from "../../../../types/participa
 const {
     selectBranch,
     getSessionParticipants,
+    getWorkspaceEnvironment,
+    requestMock,
     SESSION_ID,
     ROOT_BRANCH_ID,
     CHILD_BRANCH_ID,
@@ -34,6 +38,8 @@ const {
         });
     return {
         selectBranch: vi.fn<(sessionId: string, id: string) => boolean>(),
+        getWorkspaceEnvironment: vi.fn<(id: string) => Promise<{ executionMode: string }>>(),
+        requestMock: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
         getSessionParticipants:
             vi.fn<(sessionId: string) => Promise<SessionParticipantListResponse>>(),
         SESSION_ID: SESSION,
@@ -72,54 +78,16 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
     return {
         ...actual,
-        api: { ...actual.api, getSessionParticipants },
+        api: { ...actual.api, getSessionParticipants, getWorkspaceEnvironment },
+        request: requestMock,
     };
 });
 
 const i18n = createI18n({
     legacy: false,
     locale: "en",
-    messages: {
-        en: {
-            workspace: {
-                noSession: "No active session",
-                viewerReadOnly: "Read-only workspace",
-                participantsLoading: "Loading members…",
-                participantsLoadFailed: "Could not load members.",
-                participantsEmptyNone: "No members.",
-                participantUnknownName: "Unknown user",
-            },
-            chat: {
-                approvalModeLabel: "Approval",
-                contextTemplateLabel: "Template",
-                branchSelectorLabel: "Branch",
-                branchMainPath: "Main path",
-                branchPathOption: "Branch",
-            },
-            sessionSettings: {
-                title: "Session settings",
-                memberPermissionTitle: "Member permissions",
-                memberPermissionEffectiveCount: "{count} effective",
-                openInPanel: "Open session config",
-                configSnapshotTitle: "Config snapshot sources",
-                configSnapshotLoading: "Reading the config snapshot…",
-                configSnapshotReadFailed: "Could not read the config snapshot.",
-                configSnapshotEmpty: "No readable config items in this session.",
-                configSnapshotEmptyValue: "(empty)",
-                configSnapshotClampedFrom: "Before narrowing: {value}",
-                configSnapshotSourceInstance: "Instance",
-                configSnapshotSourceUser: "User",
-                configSnapshotSourceWorkspaceDefault: "Workspace default",
-                configSnapshotSourceWorkspace: "Workspace",
-                configSnapshotSourceDefault: "Default",
-                configSnapshotSourceEnv: "Env",
-                configSnapshotSourceInherited: "Inherited",
-                configSnapshotSourceSession: "Session",
-                modelLabel: "Model",
-                modelStateUnavailable: "Session projection is not loaded.",
-            },
-        },
-    },
+    fallbackLocale: "en",
+    messages: { en: realMessages.en },
 });
 
 const TemplateStub = defineComponent({
@@ -149,6 +117,12 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    useSessionStore().sessions = [
+        {
+            id: SESSION_ID,
+            workspaceId: "22222222-2222-4222-8222-222222222222",
+        } as never,
+    ];
     branchState.branches = [
         {
             branchId: ROOT_BRANCH_ID,
@@ -172,6 +146,22 @@ beforeEach(() => {
     getSessionParticipants.mockResolvedValue({
         participants: [],
         capabilities: { view: true, manage: true, mention: true, speakAs: true },
+    });
+    getWorkspaceEnvironment.mockReset();
+    getWorkspaceEnvironment.mockResolvedValue({ executionMode: "windows-host" });
+    requestMock.mockReset();
+    requestMock.mockImplementation((path: string, options?: RequestInit) => {
+        if (path.endsWith("/isolation")) {
+            if (options?.method === "PATCH") {
+                const body = JSON.parse(String(options.body ?? "{}"));
+                return Promise.resolve({ isolation: body.isolation ?? "workspace" });
+            }
+            return Promise.resolve({ isolation: "workspace" });
+        }
+        if (path.endsWith("/config")) {
+            return Promise.resolve({ values: {} });
+        }
+        return Promise.resolve({});
     });
 });
 
@@ -233,7 +223,11 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         const wrapper = mountPanel();
         await flushPromises();
 
-        await setOnlySelectValue(wrapper, CHILD_BRANCH_ID);
+        await setSelectValue(
+            wrapper,
+            '[data-testid="session-branch-select"]',
+            CHILD_BRANCH_ID,
+        );
 
         expect(selectBranch).toHaveBeenCalledWith(SESSION_ID, CHILD_BRANCH_ID);
     });
@@ -286,6 +280,39 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                 },
             ];
             expect(await labelOf(ORPHAN_BRANCH_ID)).toBe(`Branch ${shortId(ORPHAN_BRANCH_ID)}`);
+        });
+    });
+
+    describe("task-1724 isolation mode", () => {
+        it("defaults to workspace and renders the host advisory copy", async () => {
+            const wrapper = mountPanel();
+            await flushPromises();
+            const section = wrapper.get('[data-testid="session-isolation-section"]');
+            expect(section.attributes("data-isolation")).toBe("workspace");
+            expect(section.text()).toContain("host = unrestricted");
+        });
+
+        it("disables scoped when the workspace is not MXC", async () => {
+            const wrapper = mountPanel();
+            await flushPromises();
+            expect(
+                wrapper.find('[data-testid="session-isolation-scoped-disabled"]').exists(),
+            ).toBe(true);
+        });
+
+        it("switches to scoped through PATCH and keeps the value on success", async () => {
+            getWorkspaceEnvironment.mockResolvedValue({ executionMode: "windows-mxc" });
+            const wrapper = mountPanel();
+            await flushPromises();
+            const section = wrapper.get('[data-testid="session-isolation-section"]');
+            expect(section.attributes("data-execution-mode")).toBe("windows-mxc");
+            await setSelectValue(
+                wrapper,
+                '[data-testid="session-isolation-select-trigger"]',
+                "scoped",
+            );
+            await flushPromises();
+            expect(section.attributes("data-isolation")).toBe("scoped");
         });
     });
 });
