@@ -97,6 +97,12 @@ const CAPABILITIES = {
     canCreateWorkspace: true,
 };
 
+/** task-1724 isolation projection: neutral default + in-memory writes for the preview lane. */
+const mockIsolationModes = new Map<string, "scoped" | "workspace">();
+function mockIsolation(sessionId: string): "scoped" | "workspace" {
+    return mockIsolationModes.get(sessionId) ?? "workspace";
+}
+
 /** task-149：mock lane 的「当前工作区」（字段对齐 ApiWorkspace，storageMode 用产品默认 direct_attach）。 */
 const MOCK_WORKSPACE = {
     id: "9f8e7d6c-5b4a-4321-8fed-cba987654321",
@@ -681,6 +687,44 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, {
                         sessions: sessionsOfWorkspace(workspaceSessionsMatch[1]),
                     });
+                }
+                const sessionIsolationMatch = path.match(/^\/sessions\/([^/]+)\/isolation$/);
+                if (sessionIsolationMatch) {
+                    const sessionId = sessionIsolationMatch[1];
+                    if (!mockSessions.some((item) => item.id === sessionId)) {
+                        return respond(404, { code: "SESSION_NOT_FOUND" });
+                    }
+                    if (methodIsGet) {
+                        return respond(200, { sessionId, isolation: mockIsolation(sessionId) });
+                    }
+                    if (req.method === "PATCH") {
+                        let raw = "";
+                        req.on("data", (chunk) => {
+                            raw += String(chunk);
+                        });
+                        req.on("end", () => {
+                            let isolation: unknown;
+                            try {
+                                isolation = (JSON.parse(raw || "{}") as { isolation?: unknown })
+                                    .isolation;
+                            } catch {
+                                return respond(400, {
+                                    code: "INVALID_REQUEST",
+                                    detail: "isolation must be scoped or workspace",
+                                });
+                            }
+                            if (isolation !== "scoped" && isolation !== "workspace") {
+                                return respond(400, {
+                                    code: "INVALID_REQUEST",
+                                    detail: "isolation must be scoped or workspace",
+                                });
+                            }
+                            mockIsolationModes.set(sessionId, isolation);
+                            return respond(200, { sessionId, isolation });
+                        });
+                        return;
+                    }
+                    return respond(405, { code: "METHOD_NOT_ALLOWED" });
                 }
                 /**
                  * 会话子资源读面（task-25 D）。四类投影的形状照 `e2e/mock/helpers/session-projections.ts`
