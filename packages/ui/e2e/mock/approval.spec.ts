@@ -139,7 +139,7 @@ async function readModeFromApi(page: Page): Promise<string> {
 }
 
 async function openApprovalChat(page: Page) {
-    await page.goto(`/workspace/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
@@ -497,7 +497,7 @@ test.describe("Chat approval flow", () => {
         await banner.locator('[data-testid="global-pending-approval-go-to"]').click();
 
         await expect(page).toHaveURL(
-            new RegExp(`/workspace/${WORKSPACE_ID}/session/${SECOND_SESSION_ID}$`),
+            new RegExp(`/workbench/${WORKSPACE_ID}/session/${SECOND_SESSION_ID}$`),
         );
     });
 
@@ -716,7 +716,7 @@ test.describe("Chat approval flow", () => {
             });
         });
 
-        await page.goto(`/workspace/${WORKSPACE_ID}`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
         if ((await page.locator('[aria-label="Open chat"]:visible').count()) > 0) {
             await page.locator('[aria-label="Open chat"]:visible').click();
         }
@@ -747,7 +747,7 @@ test.describe("Chat approval flow", () => {
             timeout: ACTION_TIMEOUT_MS,
         });
         await pushApproval(page, approvalEvent(REQUEST_ID));
-        await page.goto(`/workspace/${WORKSPACE_ID}/session/${SECOND_SESSION_ID}`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SECOND_SESSION_ID}`);
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

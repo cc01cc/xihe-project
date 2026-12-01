@@ -256,6 +256,35 @@ export async function stubSessionProjectionsForAllSessions(
             }),
         });
     });
+    // task-1724: the isolation card is mounted in the same context panel. Keep a
+    // per-session in-memory projection so PATCH read-back is truthful, while the
+    // neutral default remains the pre-D-1982 `workspace` grant.
+    const isolationModes = new Map<string, "scoped" | "workspace">();
+    await page.route("**/api/v1/sessions/*/isolation", async (route) => {
+        const sessionId =
+            new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-2) ?? "";
+        if (route.request().method() === "GET") {
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    sessionId,
+                    isolation: isolationModes.get(sessionId) ?? "workspace",
+                }),
+            });
+        }
+        if (route.request().method() === "PATCH") {
+            const body = route.request().postDataJSON() as { isolation?: string } | null;
+            const isolation = body?.isolation === "scoped" ? "scoped" : "workspace";
+            isolationModes.set(sessionId, isolation);
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ sessionId, isolation }),
+            });
+        }
+        return route.fallback();
+    });
 }
 
 /**

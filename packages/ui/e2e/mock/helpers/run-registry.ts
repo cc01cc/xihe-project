@@ -45,6 +45,8 @@ export interface MockRunRegistry {
         runId: string,
         patch: { status: string; terminalOutcome?: string | null; errorCode?: string | null },
     ): MockRunRecord | undefined;
+    /** 某会话登记过的 run（会话 run 摘要读面用；与 `/chat/runs/{id}` 同一份表）。 */
+    runsForSession(sessionId: string): MockRunRecord[];
     readonly size: number;
 }
 
@@ -90,6 +92,9 @@ export function createMockRunRegistry(): MockRunRegistry {
             };
             runs.set(runId, settled);
             return settled;
+        },
+        runsForSession(sessionId) {
+            return [...runs.values()].filter((record) => record.sessionId === sessionId);
         },
         get size() {
             return runs.size;

@@ -9,10 +9,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * 容器内页签 `pane:right:session-config:<sid>` 打开 —— 面板体仍是同一份 `SessionContextPanel`，
  * 所以「面板可见」这条判据**认不出页签**，要判"开的是哪个页签"必须看芯片的 `aria-selected`。
  *
- * 本帮助器因此固定开 session-config 页签，走产品面上唯一稳定的入口：**中栏「+」组件选择器**
- * （触发器 `workspace-container-plus-main` → 项 `workspace-add-item-session-config`，见
- * `WorkspaceWorkbench.mainAddEntries` 与 `WorkspaceContainerAddButton`）。它经
- * `openDockTab` 开进右栏并激活目标标签。
+ * 本帮助器因此固定开 session-config 页签，走产品面上的稳定入口：
+ * **中栏「+」新建空白页签 → 页签内 `DockPanelPicker` 选面板**
+ * （触发器 `workspace-container-plus-main` → 磁贴 `dock-panel-picker-tile-session-config`）。
+ * 旧下拉项 `workspace-add-item-*` 已随「+」改为空白页签而退役。
  *
  * **为什么不点聊天列摘要行**（task-151 的教训）：32px 摘要行 `session-settings-summary` 确实也开
  * 同一个 session-config 页签，但它是**用户快捷键**，点它会顺带验证"摘要行可用"这件事 —— 只想验证面板
@@ -42,8 +42,12 @@ export const DOCK_PINNED_MIN_VIEWPORT = 1800;
  * 帮助器不猜它，按前缀定位）。这段前缀同时是 `dockTab` 的 id 形态示例。 */
 const SESSION_CONFIG_TAB_SELECTOR = '[data-testid^="dock-tab-pane:right:session-config:"]';
 
-/** 中栏「+」里会话设置项的稳定 testid（task-129：**不拼 id**，否则每个会话一个选择器）。 */
-const SESSION_CONFIG_MENU_ITEM = "workspace-add-item-session-config";
+/**
+ * task-1726（Workbench 页签壳）：中栏「+」现在是「新建空白页签」，
+ * 面板选择改在空白页签内部的 `DockPanelPicker`（`dock-panel-picker-tile-<view>`），
+ * 旧下拉项 `workspace-add-item-*` 已退役。
+ */
+const SESSION_CONFIG_VIEW = "session-config";
 
 /** dock 根节点（`WorkspaceDock.vue` 的 `<aside>`）；`data-dock-mode` 是 `pinned|focus` 的投影。 */
 export function dockRoot(page: Page): Locator {
@@ -248,12 +252,24 @@ async function openViaAddMenu(
     timeout: number,
 ): Promise<void> {
     await page.getByTestId("workspace-container-plus-main").click({ timeout });
-    const item = page.getByTestId(
-        tab === undefined ? SESSION_CONFIG_MENU_ITEM : `workspace-add-item-${tab}`,
-    );
-    await item.waitFor({ state: "visible", timeout });
-    await item.click({ timeout });
-    await expect(item, `中栏「+」选中 "${label}" 后浮层应关闭`).toBeHidden({ timeout });
+    const picker = page.getByTestId("dock-panel-picker");
+    await picker.waitFor({ state: "visible", timeout });
+    const view = tab === undefined ? SESSION_CONFIG_VIEW : tab;
+    const tile = page.getByTestId(`dock-panel-picker-tile-${view}`);
+    if ((await tile.count()) > 0) {
+        await tile.waitFor({ state: "visible", timeout });
+        await tile.click({ timeout });
+    } else {
+        // Only the pinned defaults are rendered as tiles; session-config is in
+        // the searchable remainder. Waiting for a tile that cannot exist turns a
+        // valid entry path into a timeout.
+        const search = page.getByTestId("dock-panel-picker-search");
+        await search.fill(view, { timeout });
+        const option = page.getByTestId(`dock-panel-picker-option-${view}`);
+        await option.waitFor({ state: "visible", timeout });
+        await option.click({ timeout });
+    }
+    await expect(picker, `空白页签选 "${label}" 后面板选择器应关闭`).toBeHidden({ timeout });
 }
 
 /**

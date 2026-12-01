@@ -52,6 +52,8 @@ export interface MockApprovalRegistry {
     summaries(): MockPendingApprovalSummary[];
     size(): number;
     pendingIds(): string[];
+    /** 按页内保存的完整信封（wire 形状）；run 读面用它补读重连期间漏掉的审批。 */
+    envelopesForRun(runId: string): unknown[];
 }
 
 /** 决定请求路径：`/api/v1/chat/approvals/{requestId}/decision`（`src/composables/api.ts:4565`）。 */
@@ -63,7 +65,8 @@ export function parseApprovalDecisionPath(pathname: string): string | null {
 }
 
 export function createApprovalRegistry(): MockApprovalRegistry {
-    const records = new Map<string, MockApprovalRecord>();
+    const records = new Map<string, MockApprovalRecord>(),
+        envelopes = new Map<string, Record<string, unknown>>();
     return {
         record(event) {
             // 同一 requestId 重复推送（重连重放）用**首次**接收时间：真实 CP 的
@@ -76,10 +79,13 @@ export function createApprovalRegistry(): MockApprovalRegistry {
                 requestedAt: existing?.requestedAt ?? event.requestedAt ?? new Date().toISOString(),
                 state: existing?.state === "decided" ? "decided" : "pending",
             });
+            envelopes.set(event.requestId, { ...event });
         },
         decide(requestId) {
             const record = records.get(requestId);
             if (record) record.state = "decided";
+            const envelope = envelopes.get(requestId);
+            if (envelope) envelopes.set(requestId, { ...envelope, state: "approved" });
         },
         summaries() {
             const grouped = new Map<string, MockPendingApprovalSummary>();
@@ -110,6 +116,15 @@ export function createApprovalRegistry(): MockApprovalRegistry {
             return [...records.values()]
                 .filter((record) => record.state === "pending")
                 .map((record) => record.requestId);
+        },
+        envelopesForRun(runId) {
+            const pending = new Set(this.pendingIds());
+            return [...envelopes.values()].filter(
+                (envelope) =>
+                    envelope.runId === runId &&
+                    typeof envelope.requestId === "string" &&
+                    pending.has(envelope.requestId),
+            );
         },
     };
 }
@@ -152,6 +167,13 @@ export async function pushMockApproval(
     page: Page,
     event: Record<string, unknown> & MockApprovalEvent,
 ): Promise<void> {
+    // task-1719：审批事件带 runId ⇒ 必须同时把 run 登记进 run 表。真实 CP 在该 run 有 pending
+    // approval 时一定存在 run 行（`GET /chat/runs/{id}` 是 openapi 指定的恢复读面），
+    // 登记表缺这一行会让「重连补读」变成 404 —— 是夹具缺口，不是产品行为。
+    if (typeof event.runId === "string" && event.runId.length > 0) {
+        const { registerMockRun } = await import("./run-registry");
+        registerMockRun(page, { runId: event.runId, sessionId: event.sessionId });
+    }
     mockApprovalsFor(page).record(event);
     await page.evaluate((payload) => {
         const push = (window as unknown as Record<string, unknown>).__pushApprovalEvent as

@@ -1564,10 +1564,18 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
             return;
         }
+        // task-1719：审批事件是页面内推的，网络层看不到；重连那一帧会被 epoch 校验丢掉，
+        // 客户端只能靠 run 读面（`pendingApprovals`，见 openapi `getChatRunStatus`）补读。
+        // 这里按同一张 approval registry 派生待决信封，保证「补读」与「推送」是同一份事实。
         await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify(chatRunProjection(record)),
+            body: JSON.stringify(
+                chatRunProjection({
+                    ...record,
+                    pendingApprovals: mockApprovalsFor(page).envelopesForRun(record.runId),
+                }),
+            ),
         });
     });
 
@@ -1822,23 +1830,8 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
         },
     );
-    // SessionContextPanel reads the frozen `sessions.config_snapshot` document on mount
-    // (task-1541). An empty values map is the valid "nothing pinned in this fixture"
-    // projection; without it every chat surface logs a 404 and the mock page-failure gate
-    // turns unrelated assertions red.
-    await page.route(/\/api\/v1\/sessions\/[^/]+\/config(?:\?.*)?$/, async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                digest: "0000000000000000000000000000000000000000000000000000000000000000",
-                capturedAt: "2026-12-01T00:00:00.000Z",
-                values: {},
-            }),
-        });
-    });
-
+    // task-1724: the session context panel reads the isolation projection on mount.
+    // "workspace" is the pre-D-1982 default, so it is the neutral fixture state.
     // task-1719: `/workspaces/mxc-install` looks like a workspace detail URL, so the
     // workspace fixture would otherwise answer 404 WORKSPACE_NOT_FOUND. The create dialog
     // probes it whenever it mounts; a "system MXC" snapshot is the neutral fixture state
@@ -2069,7 +2062,21 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 sessionId,
                 page: Number(url.searchParams.get("page") ?? 0),
                 size: Number(url.searchParams.get("size") ?? 20),
-                runs: [],
+                // task-1719：本会话登记过的 run 必须出现在摘要里 —— 审批恢复读面
+                // 是「会话 run 列表 → `GET /chat/runs/{id}` 的 pendingApprovals」。
+                // 回空数组等于断言「本会话没有在途 run」，重连补读就永远没有入口。
+                runs: runs.runsForSession(sessionId).map((record) => ({
+                    runId: record.runId,
+                    sessionId: record.sessionId,
+                    origin: record.origin,
+                    status: record.status,
+                    terminalOutcome: record.terminalOutcome,
+                    errorCode: record.errorCode,
+                    createdAt: null,
+                    terminalAt: null,
+                    waitingOnRunId: null,
+                    waitingToolCallId: null,
+                })),
             }),
         });
     });
