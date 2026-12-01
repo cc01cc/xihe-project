@@ -89,7 +89,7 @@ flowchart LR
 | WorkspaceExecutionRouter | `executor.rs` | per-request 执行分发、backend-neutral Job start（`workspaces/{ws_id}/jobs/start`）、InFlight 注册、取消与 late-termination 回调 |
 | Lifecycle | `lifecycle.rs` | 六态权威状态机单一写路径；Registry 为可重建缓存 |
 | SandboxBackend seam | `backend.rs` | ensure/destroy/execute/capabilities；declared/probed/reason；冲突 fail-closed |
-| stdio MCP session | `mcp_session.rs` | exec attach 长驻会话，按 `(workspace, serverId)` 共享 |
+| stdio MCP session | `mcp_session.rs` | 宿主进程（`windows-host`/`windows-mxc`）按 `(workspace, serverId, lane)` 共享；`docker` 模式 retired |
 | Workspace storage | `storage.rs` | `hostRoot + storageRef` canonical 校验（escape/TOCTOU） |
 | Checkpoint | `checkpoint.rs` | host-side shadow Git slice capture/revert/GC |
 | Import | `import_job.rs` | source browser、managed copy、进度/取消/失败清理 |
@@ -108,9 +108,9 @@ flowchart TB
     MODE -->|"windows-host"| HOST["宿主裸进程（用户显式选择）"]
     DK --> CH{"通道"}
     CH -->|"oneshot exec"| OS["xihe-container-runtime --oneshot"]
-    CH -->|"exec attach"| ATT["stdio MCP 长驻会话"]
     CH -->|"detach"| JOB["后台 job /tmp/xihe-jobs"]
     OS --> WSB["容器 /workspace（bind mount WorkspaceStorage）"]
+    MODE -->|"windows-host / windows-mxc"| ATT["宿主 stdio MCP 子进程"]
 ```
 
 读图结论与适用边界：
@@ -125,7 +125,7 @@ flowchart TB
 | Job cleanup / capabilities | CP `.../jobs/cleanup`（`{jobId}` → outcome/reason/processes）、`.../jobs/capabilities`（0390 形能力，含 `unavailableReason`） | 非 Docker 模式由 `job_engine` 提供；Docker 模式 capabilities 显式 501 `JOB_BACKEND_LAUNCH_PENDING` | 能力经 CP environment `jobCapability` 上行 UI |
 | backend-neutral Job start | CP `POST /internal/v1/runtime/workspaces/{ws_id}/jobs/start` → 该 Workspace backend 的 launcher | request `jobId` 是 Workspace Job domain ID；response echo `jobId` 并返回 backend handle `runtimeJobId`。无 launcher 显式 `501 JOB_BACKEND_LAUNCH_PENDING` | Workspace Job（scope `run/session/workspace`）；CP 是 durable 唯一写者 |
 | per-request oneshot exec | create_exec → start_exec(attach) → 单帧 op JSON → 读首个完整 result JSON → EOF 清理 | 单次操作 | 文件/命令/PDF/审批后 apply_patch |
-| exec attach 长驻会话 | exec attach（非 TTY，换行分隔 JSON-RPC） | `(workspace, serverId)` 会话，FIFO 单飞 | stdio MCP server |
+| 宿主 stdio 会话 | 宿主子进程（非 TTY，换行分隔 JSON-RPC） | `(workspace, serverId, lane)` 会话，FIFO 单飞 | stdio MCP server |
 | detach job（Docker backend 实现） | start_exec(detach) + `/tmp/xihe-jobs/{runtimeJobId}` 状态文件 | job 终态或 TTL 清理 | 后台进程 |
 
 Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 bind mount `workspacePath:/workspace:rw`；Strict profile `network_mode=none`；无端口发布；`cap_drop=ALL` + `no-new-privileges`；Strict/Isolated readonly rootfs；资源默认 512MB / 2 CPU / 100 pids，经 `XIHE_SANDBOX_MEMORY_MB` / `XIHE_SANDBOX_CPUS` / `XIHE_SANDBOX_PIDS_LIMIT` 覆盖（env 为部署权威）。
