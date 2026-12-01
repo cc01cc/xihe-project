@@ -152,7 +152,7 @@ function closeTab(tab: RouteTab): void {
     <nav
         v-if="onWorkbenchRoute && tabs.length > 0 && tabRowClaims === 0"
         data-testid="workspace-tab-bar"
-        data-scope="workbench"
+        data-scope="session"
         :data-scope-id="sessionId ?? undefined"
         :aria-label="t('workspace.tabBarAriaLabel')"
         class="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b bg-card px-2"

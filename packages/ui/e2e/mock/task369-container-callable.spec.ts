@@ -35,11 +35,11 @@ async function openSession(page: Page, sessionId: string): Promise<void> {
         state: "visible",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expect(page.getByTestId(`workspace-container-tab-main-session:${sessionId}`)).toBeVisible(
-        {
-            timeout: EXPECT_TIMEOUT_MS,
-        },
-    );
+    await expect(
+        page.getByTestId(`workspace-container-tab-main-session:${sessionId}:chat`),
+    ).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
     await expect(row(page, "main")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await waitForSettledLayout(page, { timeoutMs: 3000 });
 }
@@ -110,7 +110,7 @@ test("每会话只有 main/right 两个手写容器，不存在 dockview 单实�
     expect(
         await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-container"))),
     ).toEqual(["main", "right"]);
-    await expect(row(page, "main")).toHaveAttribute("data-scope", "workbench");
+    await expect(row(page, "main")).toHaveAttribute("data-scope", "session");
     await expect(row(page, "right")).toHaveAttribute("data-scope", "session");
     await expect(page.locator(".dv-dockview")).toHaveCount(0);
     await expect(page.locator(".dv-groupview")).toHaveCount(0);

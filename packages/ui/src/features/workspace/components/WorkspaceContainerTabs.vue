@@ -417,7 +417,7 @@ function chooseMenuTransfer(): void {
         :class="{ 'bg-primary/5 ring-2 ring-inset ring-primary/60': isForeignDrag && rowHover }"
         data-testid="workspace-container-tabs"
         :data-container="containerId"
-        :data-scope="containerId === 'right' ? 'session' : 'workbench'"
+        data-scope="session"
         :data-dock-drop-target="isForeignDrag && rowHover ? 'true' : 'false'"
         :aria-label="containerTabsLabel"
         @keydown="onRowKeydown"
