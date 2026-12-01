@@ -83,17 +83,14 @@ export const test = base.extend<MockGateFixtures>({
                     body: JSON.stringify({ status: "UP" }),
                 });
             });
-            await page.route(
-                /\/api\/v1\/bootstrap\/first-run-account\/status$/,
-                (route) => {
-                    if (route.request().method() !== "GET") return route.fallback();
-                    return route.fulfill({
-                        status: 200,
-                        contentType: "application/json",
-                        body: JSON.stringify({ pending: false }),
-                    });
-                },
-            );
+            await page.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, (route) => {
+                if (route.request().method() !== "GET") return route.fallback();
+                return route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ pending: false }),
+                });
+            });
             const allow = (Array.isArray(mockAllow) ? mockAllow : DEFAULT_MOCK_ALLOW).map(
                 (pattern) => new RegExp(pattern),
             );

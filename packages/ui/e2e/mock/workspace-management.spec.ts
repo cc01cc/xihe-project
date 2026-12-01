@@ -222,9 +222,7 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
         // PLAN-0560: workspace settings entry routes to the workspace settings page.
         // C3: the entry now lives in the secondary nav (tab bar is session-only).
         await page.getByTestId("workspace-nav-settings").click();
-        await expect(page).toHaveURL(
-            /\/workbench\/11111111-1111-4111-8111-111111111111\/settings/,
-        );
+        await expect(page).toHaveURL(/\/workbench\/11111111-1111-4111-8111-111111111111\/settings/);
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
 
         await page.getByTestId("ws-settings-name-input").fill("Renamed Workspace");
