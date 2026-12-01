@@ -96,7 +96,7 @@ public abstract class AbstractReusableIntegrationTest {
     protected TestRestClient restClient;
 
     @BeforeEach
-    void bindClassDatabaseAndRestTemplate(TestInfo testInfo) {
+    void bindClassDatabaseAndRestClient(TestInfo testInfo) {
         String testClass = testInfo.getTestClass().map(Class::getName).orElse("?");
         ReusableContextSupport.bind(testClass);
         // task-11 R-D：首个类测试开始前取「启动期写入快照」（默认上下文已就绪 ⇒ DataSeeder/

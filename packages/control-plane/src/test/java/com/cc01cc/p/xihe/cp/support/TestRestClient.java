@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * Test-side synchronous HTTP client backed by Spring's RestClient.
  *
- * <p>Keeps the small RestTemplate-shaped surface used by the CP integration
+ * <p>Keeps the small synchronous convenience surface used by the CP integration
  * tests while every request is executed by RestClient. Error handling and
  * interceptors can be configured before a request; the client is rebuilt for
  * each call so those test fixtures stay simple and deterministic.</p>

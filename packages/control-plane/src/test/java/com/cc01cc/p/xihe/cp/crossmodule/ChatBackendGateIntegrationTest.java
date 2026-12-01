@@ -43,13 +43,13 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
     private WorkspaceBackendPolicy backendPolicy;
 
     /** Returns 5xx responses verbatim instead of throwing, so the 503 body can be asserted. */
-    private com.cc01cc.p.xihe.cp.support.TestRestClient gateRestTemplate;
+    private com.cc01cc.p.xihe.cp.support.TestRestClient gateClient;
 
     @BeforeEach
     void freezeDockerBackend() {
         doReturn(false).when(backendPolicy).dockerEnabled();
-        gateRestTemplate = new com.cc01cc.p.xihe.cp.support.TestRestClient();
-        gateRestTemplate.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+        gateClient = new com.cc01cc.p.xihe.cp.support.TestRestClient();
+        gateClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
                 return false;
@@ -88,7 +88,7 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
         String workspaceId = workspaceFixture
                 .createDockerOwnedWorkspace("gate-docker-session", session.userId()).getId().toString();
 
-        ResponseEntity<Map> response = gateRestTemplate.postForEntity(
+        ResponseEntity<Map> response = gateClient.postForEntity(
                 url("/api/v1/sessions"),
                 new HttpEntity<>(Map.of("title", "gated"), headers(session.token(), workspaceId)),
                 Map.class);
@@ -107,7 +107,7 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
         String workspaceId = workspaceFixture
                 .createDockerOwnedWorkspace("gate-docker-chat", session.userId()).getId().toString();
 
-        ResponseEntity<Map> response = gateRestTemplate.postForEntity(
+        ResponseEntity<Map> response = gateClient.postForEntity(
                 url("/api/v1/chat"),
                 new HttpEntity<>(Map.of(
                         "sessionId", UUID.randomUUID().toString(),
@@ -127,7 +127,7 @@ class ChatBackendGateIntegrationTest extends AbstractWireMockTest {
         String workspaceId = workspaceFixture
                 .createOwnedWorkspace("gate-direct-attach", session.userId()).getId().toString();
 
-        ResponseEntity<Map> response = gateRestTemplate.exchange(
+        ResponseEntity<Map> response = gateClient.exchange(
                 url("/api/v1/sessions"),
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "allowed"), headers(session.token(), workspaceId)),

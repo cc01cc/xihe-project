@@ -88,7 +88,7 @@ public abstract class AbstractIntegrationTest {
     protected TestRestClient restClient;
 
     @BeforeEach
-    void initRestTemplate(TestInfo testInfo) {
+    void initRestClient(TestInfo testInfo) {
         String testClass = testInfo.getTestClass().map(Class::getName).orElse("?");
         if (LOGGED_CLASSES.add(testClass)) {
             System.out.println("[test-db] class=" + testClass
