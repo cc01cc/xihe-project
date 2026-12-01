@@ -99,7 +99,7 @@ public final class WorkspaceWriteGuard {
         if (isOwnerOnly(verb, path)) {
             return Requirement.MANAGE;
         }
-        if (isWorkspaceWrite(path)) {
+        if (isWorkspaceWrite(verb, path)) {
             return Requirement.WRITE;
         }
         return Requirement.READ;
@@ -164,7 +164,7 @@ public final class WorkspaceWriteGuard {
         return "POST".equals(verb) && path.matches("^/api/v1/workspaces/[^/]+/runtime/release$");
     }
 
-    private static boolean isWorkspaceWrite(String path) {
+    private static boolean isWorkspaceWrite(String verb, String path) {
         return path.startsWith("/api/v1/chat/")
                 || path.equals("/api/v1/chat")
                 || path.matches("^/api/v1/workspaces/[^/]+/.*")
@@ -174,7 +174,8 @@ public final class WorkspaceWriteGuard {
                 || path.startsWith("/api/v1/config/workspace/")
                 || path.startsWith("/api/v1/agent-templates/")
                 || path.equals("/api/v1/agent-templates")
-                || path.equals("/api/v1/rag/ingest");
+                || path.equals("/api/v1/rag/ingest")
+                || ("DELETE".equals(verb) && path.matches("^/api/v1/rag/documents/[^/]+$"));
     }
 
     private static String normalize(String uri) {

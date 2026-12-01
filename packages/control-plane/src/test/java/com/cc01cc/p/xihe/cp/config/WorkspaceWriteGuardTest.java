@@ -25,6 +25,12 @@ class WorkspaceWriteGuardTest {
                 WorkspaceWriteGuard.requirement("POST", "/api/v1/workspaces/abc/checkpoints/revert"));
         assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
                 WorkspaceWriteGuard.requirement("POST", "/api/v1/rag/ingest"));
+        assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
+                WorkspaceWriteGuard.requirement("DELETE", "/api/v1/rag/documents/doc-1"));
+        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+                WorkspaceWriteGuard.requirement("POST", "/api/v1/rag/search"));
+        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+                WorkspaceWriteGuard.requirement("GET", "/api/v1/rag/stats"));
 
         assertFalse(WorkspaceWriteGuard.allows("VIEWER", WorkspaceWriteGuard.Requirement.WRITE));
         assertTrue(WorkspaceWriteGuard.allows("EDITOR", WorkspaceWriteGuard.Requirement.WRITE));
