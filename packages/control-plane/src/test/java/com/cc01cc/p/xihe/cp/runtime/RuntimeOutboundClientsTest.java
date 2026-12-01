@@ -79,6 +79,53 @@ class RuntimeOutboundClientsTest {
     }
 
     @Test
+    void importClientCancelsAndListsSourceDirectoryWithOriginalRoutes() {
+        TestRestClient rest = new TestRestClient();
+        RestClient.Builder builder = rest.restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(
+                        "http://runtime/internal/v1/runtime/workspaces/ws-1/imports/import-1/cancel"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(content().json("{}", true))
+                .andRespond(withSuccess("{\"state\":\"cancelled\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://runtime/internal/v1/runtime/source-directory"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(content().json("{\"path\":\"C:/source\"}", true))
+                .andRespond(withSuccess(
+                        "{\"entries\":[{\"name\":\"src\",\"isDirectory\":true}]}",
+                        MediaType.APPLICATION_JSON));
+
+        RuntimeWorkspaceImportClient client = new RuntimeWorkspaceImportClient(
+                builder.build(), new com.fasterxml.jackson.databind.ObjectMapper(),
+                "http://runtime", "service-secret");
+        assertEquals("cancelled", client.cancel("ws-1", "import-1").orElseThrow().get("state"));
+        assertEquals("src", ((java.util.List<?>) client.listSourceDirectory("C:/source")
+                .orElseThrow().get("entries")).getFirst() instanceof java.util.Map<?, ?> entry
+                ? entry.get("name") : null);
+        server.verify();
+    }
+
+    @Test
+    void deleteSandboxPreservesOriginalRouteAndBody() {
+        TestRestClient rest = new TestRestClient();
+        RestClient.Builder builder = rest.restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/delete"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("Content-Type", MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(content().json("{\"workspaceId\":\"ws-1\"}", true))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        RuntimeWorkspaceClient client = new RuntimeWorkspaceClient(
+                builder.build(), "http://runtime", "service-secret");
+        assertTrue(client.deleteSandbox("ws-1"));
+        server.verify();
+    }
+
+    @Test
     void releaseAndRegisterPreserveRuntimePayloadAndFailureSemantics() {
         TestRestClient rest = new TestRestClient();
         RestClient.Builder builder = rest.restClientBuilder();
