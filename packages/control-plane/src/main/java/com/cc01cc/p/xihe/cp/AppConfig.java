@@ -42,6 +42,7 @@ public class AppConfig {
      * short read budget used by status, file, context and materialize calls.
      */
     @Bean
+    @Primary
     public RestClient.Builder runtimeRestClientBuilder() {
         return restClientBuilder(10);
     }
