@@ -456,7 +456,7 @@ describe("Workspace Agent management API", () => {
         await api.getAgentTemplates("workspace", "workspace-1");
 
         expect(fetchSpy).toHaveBeenCalledWith(
-            "/api/v1/agent-config?layer=workspace&workspaceId=workspace-1",
+            "/api/v1/agent-templates?layer=workspace&workspaceId=workspace-1",
             expect.objectContaining({ headers: expect.any(Object) }),
         );
     });
