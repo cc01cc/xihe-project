@@ -1,6 +1,7 @@
-package com.cc01cc.p.xihe.cp.service;
+package com.cc01cc.p.xihe.cp.collab;
 
 import com.cc01cc.p.xihe.cp.entity.CollabDecision;
+import com.cc01cc.p.xihe.cp.service.DecisionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;

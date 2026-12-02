@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
-import com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry;
+import com.cc01cc.p.xihe.cp.mcp.TerminalWorkspaceProjection;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceLifecycleOperationRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
@@ -44,7 +44,7 @@ class WorkspaceRuntimeReleaseServiceTest {
     private JobStateService jobStateService;
     private RuntimeWorkspaceClient runtimeWorkspaceClient;
     private ApplicationContext applicationContext;
-    private TerminalSandboxRegistry terminalSandboxes;
+    private TerminalWorkspaceProjection terminalSandboxes;
     private WorkspaceRuntimeReleaseService service;
     private WorkspaceLifecycleOperation saved;
 
@@ -54,7 +54,7 @@ class WorkspaceRuntimeReleaseServiceTest {
         jobStateService = Mockito.mock(JobStateService.class);
         runtimeWorkspaceClient = Mockito.mock(RuntimeWorkspaceClient.class);
         applicationContext = Mockito.mock(ApplicationContext.class);
-        terminalSandboxes = Mockito.mock(TerminalSandboxRegistry.class);
+        terminalSandboxes = Mockito.mock(TerminalWorkspaceProjection.class);
         service = new WorkspaceRuntimeReleaseService(operations, jobStateService,
                 runtimeWorkspaceClient, applicationContext, terminalSandboxes);
         when(applicationContext.getBean(WorkspaceRuntimeReleaseService.class)).thenReturn(service);

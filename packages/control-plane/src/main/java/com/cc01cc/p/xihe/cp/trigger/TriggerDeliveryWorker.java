@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

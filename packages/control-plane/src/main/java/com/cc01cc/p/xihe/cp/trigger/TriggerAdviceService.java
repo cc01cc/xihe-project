@@ -1,9 +1,7 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
-import com.cc01cc.p.xihe.cp.chat.GuardAdviceService;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.policy.HookAdvisor;
-import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -15,7 +13,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +40,7 @@ public class TriggerAdviceService {
 
     private final JdbcTemplate jdbc;
     private final TriggerDeliveryStore deliveries;
-    private final GuardAdviceService advice;
-    private final HookAdvisorRegistry advisors;
+    private final TriggerAdvicePort advice;
     private final TransactionTemplate transaction;
     private final long timeoutMillis;
     private final int batchSize;
@@ -54,15 +50,13 @@ public class TriggerAdviceService {
     public TriggerAdviceService(
             JdbcTemplate jdbc,
             TriggerDeliveryStore deliveries,
-            GuardAdviceService advice,
-            HookAdvisorRegistry advisors,
+            TriggerAdvicePort advice,
             PlatformTransactionManager transactionManager,
             @Value("${cp.trigger.advice-timeout-ms:2000}") long timeoutMillis,
             @Value("${cp.trigger.advice-batch-size:20}") int batchSize) {
         this.jdbc = jdbc;
         this.deliveries = deliveries;
         this.advice = advice;
-        this.advisors = advisors;
         this.transaction = new TransactionTemplate(transactionManager);
         this.timeoutMillis = Math.max(1L, timeoutMillis);
         this.batchSize = Math.max(1, batchSize);
@@ -193,8 +187,7 @@ public class TriggerAdviceService {
                     "advice subscription has no advisorKind");
             return null;
         }
-        List<HookAdvisor> selected = advisors.byKind(advisorKind);
-        if (selected.isEmpty()) {
+        if (!advice.hasAdvisor(advisorKind)) {
             finishAsk(deliveryId, "advice:ask:advisor_unregistered",
                     "advisor kind is not registered");
             return null;
@@ -217,29 +210,30 @@ public class TriggerAdviceService {
                     "advice owner is not an active session participant");
             return null;
         }
-        Optional<ChatApproval> approval = approval(requestId);
+        Optional<TriggerAdvicePort.ApprovalView> approval = advice.findApproval(requestId);
         if (approval.isEmpty()) {
             finishAsk(deliveryId, "advice:ask:approval_missing",
                     "approval row no longer exists");
             return null;
         }
-        List<GuardAdviceService.Advice> verdicts;
+        TriggerAdvicePort.AdviceEvaluation evaluation;
         try {
-            verdicts = advice.advise(approval.get(), participantId.get(), workspaceId, selected);
+            evaluation = advice.evaluate(approval.get(), participantId.get(), workspaceId,
+                    advisorKind);
         } catch (RuntimeException failure) {
             finishAsk(deliveryId, "advice:ask:error",
                     "advice failed: " + failure.getClass().getSimpleName());
             return null;
         }
-        if (verdicts.stream().noneMatch(this::presented)) {
+        if (!evaluation.presented()) {
             finishAsk(deliveryId, "advice:ask:" + advisorKind, "advisor returned ask");
             return null;
         }
-        return applyAdvice(deliveryId, requestId, advisorKind, verdicts);
+        return applyAdvice(deliveryId, requestId, advisorKind, evaluation);
     }
 
     private String applyAdvice(UUID deliveryId, String requestId, String advisorKind,
-                               List<GuardAdviceService.Advice> verdicts) {
+                               TriggerAdvicePort.AdviceEvaluation evaluation) {
         String result = transaction.execute(status -> {
             if (!leaseStillOwned(deliveryId)) {
                 return null;
@@ -263,8 +257,8 @@ public class TriggerAdviceService {
                         "advice:ask:approval_not_pending", Instant.now());
                 return "advice:ask:approval_not_pending";
             }
-            String merged = advice.mergePolicySummary(
-                    approval.policySummary(), verdicts, Instant.now());
+            String merged = evaluation.mergePolicySummary(
+                    approval.policySummary(), Instant.now());
             boolean changed = merged != null && !merged.equals(approval.policySummary());
             if (changed) {
                 jdbc.update("""
@@ -326,39 +320,6 @@ public class TriggerAdviceService {
         }
     }
 
-    private Optional<ChatApproval> approval(String requestId) {
-        try {
-            return jdbc.query("""
-                            SELECT request_id, run_id, session_id, user_id, workspace_id, tool,
-                                   action, details, state, expires_at, policy_summary
-                            FROM approval_requests
-                            WHERE request_id = ?
-                            """, (rs, rowNum) -> {
-                        ChatApproval row = new ChatApproval(
-                                rs.getObject("request_id", UUID.class).toString(),
-                                rs.getString("run_id"),
-                                rs.getString("session_id"),
-                                rs.getString("user_id"),
-                                rs.getString("workspace_id"),
-                                rs.getString("tool"),
-                                rs.getString("action"),
-                                rs.getString("details"),
-                                rs.getString("state"),
-                                timestamp(rs.getTimestamp("expires_at")));
-                        row.setPolicySummary(rs.getString("policy_summary"));
-                        return row;
-                    }, UUID.fromString(requestId)).stream().findFirst();
-        } catch (IllegalArgumentException invalidRequest) {
-            return Optional.empty();
-        }
-    }
-
-    private boolean presented(GuardAdviceService.Advice value) {
-        return value != null && value.verdict() != null
-                && !com.cc01cc.p.xihe.cp.policy.HookVerdict.ASK
-                .equals(value.verdict().decision());
-    }
-
     private void finishAsk(UUID deliveryId, String resultRef, String detail) {
         jdbc.update("""
                 UPDATE trigger_deliveries
@@ -377,10 +338,6 @@ public class TriggerAdviceService {
 
     private void finishCancelled(UUID deliveryId, String reason) {
         deliveries.markCancelled(deliveryId, leaseOwner, reason, Instant.now());
-    }
-
-    private static Instant timestamp(Timestamp value) {
-        return value == null ? null : value.toInstant();
     }
 
     private static String truncate(String value) {

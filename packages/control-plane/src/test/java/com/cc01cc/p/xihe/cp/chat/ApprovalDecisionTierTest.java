@@ -65,7 +65,7 @@ class ApprovalDecisionTierTest {
             historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
             sessionApprovalMode, policyRevision, workspaceRepository,
             new AnswererChain(List.of(new UserAnswerer(), new AutoReviewAnswerer())),
-            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher.class),
+            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.event.TriggerEventPublisher.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class),
             dispatchQueue,
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class));

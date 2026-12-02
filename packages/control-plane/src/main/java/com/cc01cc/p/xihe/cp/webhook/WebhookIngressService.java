@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.webhook;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.trigger.TriggerEventPublisher;
-import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
-import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;

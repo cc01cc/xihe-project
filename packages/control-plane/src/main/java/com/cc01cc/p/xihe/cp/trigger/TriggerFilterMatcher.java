@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 

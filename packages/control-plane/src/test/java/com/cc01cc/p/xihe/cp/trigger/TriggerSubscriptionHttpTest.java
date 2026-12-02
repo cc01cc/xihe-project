@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;

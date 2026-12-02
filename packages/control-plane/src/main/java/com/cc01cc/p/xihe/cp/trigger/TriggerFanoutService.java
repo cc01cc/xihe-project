@@ -1,6 +1,9 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
-import com.cc01cc.p.xihe.cp.webhook.WebhookFanoutScope;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.TriggerWebhookScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +29,7 @@ public class TriggerFanoutService {
 
     private final TriggerEventStore events;
     private final TriggerDeliveryStore deliveries;
-    private final WebhookFanoutScope webhookScope;
+    private final TriggerWebhookScope webhookScope;
     private final TransactionTemplate transaction;
     private final int batchSize;
 
@@ -35,7 +38,7 @@ public class TriggerFanoutService {
                                 TriggerDeliveryStore deliveries,
                                 PlatformTransactionManager transactionManager,
                                 @Value("${cp.trigger.fanout-batch-size:100}") int batchSize,
-                                WebhookFanoutScope webhookScope) {
+                                TriggerWebhookScope webhookScope) {
         this.events = events;
         this.deliveries = deliveries;
         this.webhookScope = webhookScope;

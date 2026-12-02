@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;

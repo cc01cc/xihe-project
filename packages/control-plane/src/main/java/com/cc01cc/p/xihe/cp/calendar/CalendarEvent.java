@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.entity;
+package com.cc01cc.p.xihe.cp.calendar;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;

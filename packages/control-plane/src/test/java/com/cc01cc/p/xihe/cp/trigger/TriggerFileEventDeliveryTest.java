@@ -1,16 +1,23 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.chat.SessionWakeupService;
+import com.cc01cc.p.xihe.cp.chat.ChatTriggerActionAdapter;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.operation.WorkspaceJobStartService;
+import com.cc01cc.p.xihe.cp.operation.WorkspaceJobTriggerActionAdapter;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
-import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceEventIngressService;
 import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,7 +41,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -84,15 +90,34 @@ class TriggerFileEventDeliveryTest {
         deliveryStore = new TriggerDeliveryStore(jdbc);
         notificationStore = new HumanNotificationStore(jdbc);
         audit = mock(AuditLogger.class);
-        WorkspaceService workspaces = mock(WorkspaceService.class);
-        when(workspaces.requireAccessibleWorkspace(anyString(), anyString())).thenReturn(null);
-        RequesterAuthority authority = mock(RequesterAuthority.class);
-        when(authority.holdsActionAtom(any(), anyString(), any())).thenReturn(true);
-        subscriptions = new TriggerFileSubscriptionService(deliveryStore, eventStore, audit,
-                workspaces, authority, notificationStore, jdbc);
+        subscriptions = new TriggerFileSubscriptionService(
+                deliveryStore, eventStore, audit, authorityStub(), jdbc);
         fanout = new TriggerFanoutService(eventStore, deliveryStore, transactionManager, 100);
         ingress = new RuntimeWorkspaceEventIngressService(
                 new TriggerEventPublisher(eventStore));
+    }
+
+    private static TriggerSubscriptionAuthorityPort authorityStub() {
+        return new TriggerSubscriptionAuthorityPort() {
+            @Override
+            public void requireWorkspace(UUID workspaceId, UUID callerId) {
+            }
+
+            @Override
+            public boolean canSelfManage(UUID callerId, UUID workspaceId) {
+                return true;
+            }
+
+            @Override
+            public boolean canManage(UUID callerId, UUID workspaceId) {
+                return true;
+            }
+
+            @Override
+            public boolean activeAgent(UUID workspaceId, UUID ownerId) {
+                return true;
+            }
+        };
     }
 
     @BeforeEach
@@ -170,8 +195,10 @@ class TriggerFileEventDeliveryTest {
         when(recipients.ownerCanRead(any())).thenReturn(true);
         when(sessionReads.findById(SESSION)).thenReturn(Optional.of(session()));
         when(grants.allowsUserOnly(any())).thenReturn(false);
-        TriggerStartAgentRunAction action = new TriggerStartAgentRunAction(wakeup, sessionReads,
-                sessionAccess, grants, recipients, chatRuns);
+        ChatTriggerActionAdapter agentActions = new ChatTriggerActionAdapter(wakeup,
+                mock(WakeDispatchService.class), mock(SessionParticipantRepository.class),
+                sessionReads, sessionAccess, grants, chatRuns);
+        TriggerStartAgentRunAction action = new TriggerStartAgentRunAction(agentActions, recipients);
 
         TriggerActionExecutor.ActionOutcome outcome = action.execute(context(
                 TriggerTypes.ActionKind.START_AGENT_RUN,
@@ -193,8 +220,10 @@ class TriggerFileEventDeliveryTest {
         when(workspaces.requireAccessibleWorkspace(WORKSPACE.toString(), OWNER.toString()))
                 .thenReturn(new Workspace());
         when(grants.allowsUserOnly(any())).thenReturn(false);
-        TriggerStartWorkspaceJobAction action = new TriggerStartWorkspaceJobAction(jobs,
-                workspaces, backendPolicy, grants, recipients);
+        WorkspaceJobTriggerActionAdapter jobActions =
+                new WorkspaceJobTriggerActionAdapter(jobs, workspaces, backendPolicy, grants);
+        TriggerStartWorkspaceJobAction action =
+                new TriggerStartWorkspaceJobAction(jobActions, recipients);
 
         TriggerActionExecutor.ActionOutcome outcome = action.execute(context(
                 TriggerTypes.ActionKind.START_WORKSPACE_JOB,

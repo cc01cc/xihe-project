@@ -11,7 +11,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
 import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
+import com.cc01cc.p.xihe.cp.run.RunRootGrantsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -417,7 +417,8 @@ public class McpInvocationService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT,
                         "MCP_INVOCATION_NOT_FOUND",
                         "terminal_start requires a durable MCP invocation"));
-        registry.begin(invocation);
+        registry.begin(new TerminalSandboxRegistry.BeginContext(invocation.getId(), invocation.getRunId(),
+                invocation.getWorkspaceId(), invocation.getUserId(), invocation.getSessionId()));
     }
 
     public void activateTerminalSandbox(UUID invocationId, String responseBody) {

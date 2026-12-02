@@ -1,16 +1,14 @@
 package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventInput;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
-import com.cc01cc.p.xihe.cp.service.CalendarService;
+import com.cc01cc.p.xihe.cp.scheduled.TriggerScheduleOccurrenceRepository;
 import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryWorker;
 import com.cc01cc.p.xihe.cp.trigger.TriggerFanoutService;
-import com.cc01cc.p.xihe.cp.trigger.TriggerScheduleOccurrenceRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

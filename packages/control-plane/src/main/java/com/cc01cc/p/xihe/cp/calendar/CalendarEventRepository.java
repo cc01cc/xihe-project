@@ -1,6 +1,5 @@
-package com.cc01cc.p.xihe.cp.repository;
+package com.cc01cc.p.xihe.cp.calendar;
 
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;

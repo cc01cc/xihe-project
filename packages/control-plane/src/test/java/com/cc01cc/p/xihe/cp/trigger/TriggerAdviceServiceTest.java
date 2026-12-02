@@ -1,5 +1,10 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.chat.ChatTriggerAdviceAdapter;
 import com.cc01cc.p.xihe.cp.chat.GuardAdviceService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -260,7 +265,8 @@ class TriggerAdviceServiceTest {
                 new DriverManagerDataSource(database.jdbcUrl(), database.username(),
                         database.password()));
         return new TriggerAdviceService(jdbc, deliveries,
-                new GuardAdviceService(MAPPER), new HookAdvisorRegistry(advisors),
+                new ChatTriggerAdviceAdapter(jdbc, new GuardAdviceService(MAPPER),
+                        new HookAdvisorRegistry(advisors)),
                 manager, timeoutMillis, 20);
     }
 

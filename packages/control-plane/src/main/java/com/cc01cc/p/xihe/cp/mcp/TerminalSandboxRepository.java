@@ -1,6 +1,5 @@
-package com.cc01cc.p.xihe.cp.repository;
+package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.entity.TerminalSandbox;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

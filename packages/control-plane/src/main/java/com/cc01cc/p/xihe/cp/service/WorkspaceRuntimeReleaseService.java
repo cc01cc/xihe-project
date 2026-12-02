@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
-import com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry;
+import com.cc01cc.p.xihe.cp.mcp.TerminalWorkspaceProjection;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceLifecycleOperationRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
@@ -50,14 +50,14 @@ public class WorkspaceRuntimeReleaseService {
     private final JobStateService jobStateService;
     private final RuntimeWorkspaceClient runtimeWorkspaceClient;
     private final ApplicationContext applicationContext;
-    private final TerminalSandboxRegistry terminalSandboxes;
+    private final TerminalWorkspaceProjection terminalSandboxes;
 
     @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceRuntimeReleaseService(WorkspaceLifecycleOperationRepository operations,
                                           JobStateService jobStateService,
                                           RuntimeWorkspaceClient runtimeWorkspaceClient,
                                           ApplicationContext applicationContext,
-                                          TerminalSandboxRegistry terminalSandboxes) {
+                                          TerminalWorkspaceProjection terminalSandboxes) {
         this.operations = operations;
         this.jobStateService = jobStateService;
         this.runtimeWorkspaceClient = runtimeWorkspaceClient;
@@ -182,7 +182,7 @@ public class WorkspaceRuntimeReleaseService {
 
     private boolean markTerminalProjectionReleased(UUID workspaceId) {
         try {
-            TerminalSandboxRegistry registry = registryFromContext();
+            TerminalWorkspaceProjection registry = registryFromContext();
             if (registry == null) {
                 return true;
             }
@@ -199,7 +199,7 @@ public class WorkspaceRuntimeReleaseService {
 
     private void markTerminalProjectionUnknown(UUID workspaceId, String reason) {
         try {
-            TerminalSandboxRegistry registry = registryFromContext();
+            TerminalWorkspaceProjection registry = registryFromContext();
             if (registry != null) {
                 registry.unknownWorkspace(workspaceId, reason);
             }
@@ -210,12 +210,12 @@ public class WorkspaceRuntimeReleaseService {
         }
     }
 
-    private TerminalSandboxRegistry registryFromContext() {
+    private TerminalWorkspaceProjection registryFromContext() {
         if (terminalSandboxes != null) {
             return terminalSandboxes;
         }
-        org.springframework.beans.factory.ObjectProvider<TerminalSandboxRegistry> provider =
-                applicationContext.getBeanProvider(TerminalSandboxRegistry.class);
+        org.springframework.beans.factory.ObjectProvider<TerminalWorkspaceProjection> provider =
+                applicationContext.getBeanProvider(TerminalWorkspaceProjection.class);
         return provider == null ? null : provider.getIfAvailable();
     }
 

@@ -1,9 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.entity.TerminalSandbox;
-import com.cc01cc.p.xihe.cp.repository.TerminalSandboxRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -33,7 +30,7 @@ import java.util.regex.Pattern;
  * same row by invocation id.</p>
  */
 @Service
-public class TerminalSandboxRegistry {
+public class TerminalSandboxRegistry implements TerminalWorkspaceProjection {
 
     private static final Logger logger = LoggerFactory.getLogger(TerminalSandboxRegistry.class);
     private static final Pattern CLOSED_TERMINAL =
@@ -70,18 +67,21 @@ public class TerminalSandboxRegistry {
 
     public record Registration(UUID id, UUID invocationId, UUID runId) {}
 
+    public record BeginContext(UUID invocationId, String runId, String workspaceId,
+                               String userId, String sessionId) {}
+
     /**
      * Persists the one terminal row for this invocation before CP calls Runtime.
      * A second run or invocation is rejected while the first row exists, even
      * after release; this is the CP-side half of D-1985's one-run limit.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Registration begin(McpInvocation invocation) {
-        UUID invocationId = invocation == null ? null : invocation.getId();
-        UUID runId = invocation == null ? null : uuid(invocation.getRunId());
-        UUID workspaceId = invocation == null ? null : uuid(invocation.getWorkspaceId());
-        UUID userId = invocation == null ? null : uuid(invocation.getUserId());
-        UUID sessionId = invocation == null ? null : uuid(invocation.getSessionId());
+    public Registration begin(BeginContext context) {
+        UUID invocationId = context == null ? null : context.invocationId();
+        UUID runId = context == null ? null : uuid(context.runId());
+        UUID workspaceId = context == null ? null : uuid(context.workspaceId());
+        UUID userId = context == null ? null : uuid(context.userId());
+        UUID sessionId = context == null ? null : uuid(context.sessionId());
         if (invocationId == null || runId == null || workspaceId == null || userId == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "TERMINAL_CONTEXT_INCOMPLETE",
                     "terminal_start requires an MCP invocation with workspace and run context");

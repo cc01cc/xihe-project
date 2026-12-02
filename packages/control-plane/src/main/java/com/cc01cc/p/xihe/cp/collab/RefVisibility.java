@@ -1,14 +1,17 @@
-package com.cc01cc.p.xihe.cp.service;
+package com.cc01cc.p.xihe.cp.collab;
 
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceTask;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
+import com.cc01cc.p.xihe.cp.service.AnnouncementService;
+import com.cc01cc.p.xihe.cp.service.DecisionService;
+import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 

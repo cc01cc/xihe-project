@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

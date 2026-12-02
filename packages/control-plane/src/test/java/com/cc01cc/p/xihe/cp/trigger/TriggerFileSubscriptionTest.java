@@ -1,10 +1,12 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
-import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceEventIngressService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.flywaydb.core.Flyway;
@@ -22,10 +24,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * task-1714: explicit file subscriptions share the task-1708 table and delivery path, but accept
@@ -63,12 +62,8 @@ class TriggerFileSubscriptionTest {
         deliveryStore = new TriggerDeliveryStore(jdbc);
         notificationStore = new HumanNotificationStore(jdbc);
         AuditLogger audit = mock(AuditLogger.class);
-        WorkspaceService workspaces = mock(WorkspaceService.class);
-        when(workspaces.requireAccessibleWorkspace(anyString(), anyString())).thenReturn(null);
-        RequesterAuthority authority = mock(RequesterAuthority.class);
-        when(authority.holdsActionAtom(any(), anyString(), any())).thenReturn(true);
-        subscriptions = new TriggerFileSubscriptionService(deliveryStore, eventStore, audit,
-                workspaces, authority, notificationStore, jdbc);
+        subscriptions = new TriggerFileSubscriptionService(
+                deliveryStore, eventStore, audit, authorityStub(), jdbc);
         TriggerActionRegistry actions = new TriggerActionRegistry(
                 new TriggerNotifyHumanAction(notificationStore,
                         new TriggerRecipientResolver(notificationStore)));
@@ -80,6 +75,29 @@ class TriggerFileSubscriptionTest {
         fanout = new TriggerFanoutService(eventStore, deliveryStore, transactionManager, 100);
         ingress = new RuntimeWorkspaceEventIngressService(
                 new TriggerEventPublisher(eventStore));
+    }
+
+    private static TriggerSubscriptionAuthorityPort authorityStub() {
+        return new TriggerSubscriptionAuthorityPort() {
+            @Override
+            public void requireWorkspace(UUID workspaceId, UUID callerId) {
+            }
+
+            @Override
+            public boolean canSelfManage(UUID callerId, UUID workspaceId) {
+                return true;
+            }
+
+            @Override
+            public boolean canManage(UUID callerId, UUID workspaceId) {
+                return true;
+            }
+
+            @Override
+            public boolean activeAgent(UUID workspaceId, UUID ownerId) {
+                return true;
+            }
+        };
     }
 
     @BeforeEach

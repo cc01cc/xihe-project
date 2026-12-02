@@ -1,5 +1,8 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -11,6 +14,7 @@ import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.operation.WorkspaceJobStartService;
+import com.cc01cc.p.xihe.cp.operation.WorkspaceJobTriggerActionAdapter;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
@@ -131,7 +135,8 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
                 Map.of("jobId", spawnedJob.toString()), false));
 
         TriggerStartWorkspaceJobAction action = new TriggerStartWorkspaceJobAction(
-                jobs, workspaces, backendPolicy, grants, recipients);
+                new WorkspaceJobTriggerActionAdapter(
+                        jobs, workspaces, backendPolicy, grants), recipients);
         TriggerActionExecutor.ActionOutcome outcome = action.execute(
                 new TriggerRecords.DeliveryContext(
                         claim, event, claimedSubscription, Instant.now().plusSeconds(30)));

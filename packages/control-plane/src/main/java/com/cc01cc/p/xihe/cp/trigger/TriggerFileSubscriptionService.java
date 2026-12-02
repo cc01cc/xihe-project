@@ -1,9 +1,11 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerJson;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,11 +43,9 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
     public TriggerFileSubscriptionService(TriggerDeliveryStore deliveries,
                                           TriggerEventStore events,
                                           AuditLogger audit,
-                                          WorkspaceService workspaces,
-                                          RequesterAuthority requesterAuthority,
-                                          HumanNotificationStore notifications,
+                                          TriggerSubscriptionAuthorityPort authority,
                                           JdbcTemplate jdbc) {
-        super(deliveries, events, audit, workspaces, requesterAuthority, notifications, jdbc);
+        super(deliveries, events, audit, authority, jdbc);
         this.deliveries = deliveries;
     }
 

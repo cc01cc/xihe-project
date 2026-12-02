@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import java.util.List;
 
 /** Fixed action seam. Implementations may call domain commands, never write a second state table. */

@@ -1,7 +1,5 @@
-package com.cc01cc.p.xihe.cp.service;
+package com.cc01cc.p.xihe.cp.run;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -11,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * task-1723 / D-1982: the CP-frozen root set of one Run.
@@ -25,20 +22,17 @@ import java.util.UUID;
 @Service
 public class RunRootGrantsService {
 
-    private final ChatRunRepository runs;
+    private final RunPermissionSnapshotReader snapshots;
     private final ObjectMapper objectMapper;
 
-    public RunRootGrantsService(ChatRunRepository runs, ObjectMapper objectMapper) {
-        this.runs = runs;
+    public RunRootGrantsService(RunPermissionSnapshotReader snapshots,
+                                ObjectMapper objectMapper) {
+        this.snapshots = snapshots;
         this.objectMapper = objectMapper;
     }
 
     public Optional<List<Map<String, String>>> forRun(String runId) {
-        ChatRun run = findRun(runId);
-        if (run == null) {
-            return Optional.empty();
-        }
-        JsonNode snapshot = run.getPermissionSnapshot();
+        JsonNode snapshot = snapshots.snapshotForRun(runId).orElse(null);
         if (snapshot == null || !"scoped".equals(snapshot.path("isolation").asText(""))) {
             return Optional.empty();
         }
@@ -74,14 +68,4 @@ public class RunRootGrantsService {
         }
     }
 
-    private ChatRun findRun(String runId) {
-        if (runId == null || runId.isBlank()) {
-            return null;
-        }
-        try {
-            return runs.findById(UUID.fromString(runId)).orElse(null);
-        } catch (IllegalArgumentException malformed) {
-            return null;
-        }
-    }
 }

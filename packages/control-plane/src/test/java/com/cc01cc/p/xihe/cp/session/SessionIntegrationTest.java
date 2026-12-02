@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
+import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.repository.ContextProjectionRepository;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
@@ -94,6 +95,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private ConfigService configService;
 
     @Autowired
     private SessionService sessionService;
@@ -335,6 +339,69 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         // task-1373: no per-Session cap column any more; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
+    }
+
+    /**
+     * A stale default participant must be skipped without poisoning the surrounding session-create
+     * transaction. The admission probe is transactional and throws a domain exception; catching that
+     * exception in the roster seeder is allowed only when the inner read-only transaction did not
+     * mark the outer transaction rollback-only.
+     */
+    @Test
+    void createSessionSkipsAStaleDefaultAgentWithoutRollingBackTheSession() throws Exception {
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        principal.setName("Session API valid primary");
+        principal.setCreatedByUserId(userId);
+        var snapshot = objectMapper.createObjectNode();
+        snapshot.put("templateId", "template-session");
+        snapshot.set("permissions", objectMapper.createArrayNode());
+        principal.setTemplateSnapshot(snapshot);
+        principal = agentPrincipalRepository.saveAndFlush(principal);
+
+        AuthorizationGrant principalGrant = new AuthorizationGrant();
+        principalGrant.setGranterType("user");
+        principalGrant.setGranterId(UUID.fromString(userId));
+        principalGrant.setSubjectType("agent_principal");
+        principalGrant.setSubjectId(principal.getId());
+        principalGrant.setSource("template");
+        principalGrant.setReadState("read");
+        principalGrant.setPermissions(objectMapper.readTree(
+                "[{\"actionClass\":\"action:read\",\"resource\":\"*\"}]"));
+        authorizationGrantRepository.saveAndFlush(principalGrant);
+        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(), workspaceId,
+                objectMapper.readTree(
+                        "[{\"actionClass\":\"action:read\"},{\"actionClass\":\"action:write\"}]")));
+
+        String staleAgentId = UUID.randomUUID().toString();
+        configService.putLayer("user", "agent-config",
+                Map.of("defaultParticipants",
+                        "[{\"principalKind\":\"AGENT\",\"principalId\":\"" + staleAgentId + "\"}]"),
+                "test", UUID.fromString(userId), null);
+
+        var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
+                providerConnections, "USER", userId,
+                "ses-stale-roster-" + UUID.randomUUID().toString().substring(0, 8));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(authToken);
+        headers.set("X-Workspace-Id", workspaceId);
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        ResponseEntity<Map> created = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
+                new HttpEntity<>(Map.of(
+                        "title", "Stale default roster",
+                        "agentPrincipalId", principal.getId().toString(),
+                        "modelProvider", chatConnection.getProviderId(),
+                        "modelName", "gpt-test",
+                        "providerConnectionId", chatConnection.getId().toString()), headers),
+                Map.class);
+
+        assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
+        UUID sessionId = UUID.fromString((String) created.getBody().get("id"));
+        assertTrue(sessionRepository.findById(sessionId).isPresent(),
+                "the stale roster row must not roll back the Session insert");
+        assertFalse(sessionParticipantRepository
+                        .existsBySessionIdAndPrincipalKindAndPrincipalId(
+                                sessionId, "AGENT", UUID.fromString(staleAgentId)),
+                "an unadmitted default Agent must not become a participant");
     }
 
     /**

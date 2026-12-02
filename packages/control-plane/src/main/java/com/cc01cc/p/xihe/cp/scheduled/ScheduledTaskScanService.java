@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.calendar.CalendarReminderDueService;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
-import com.cc01cc.p.xihe.cp.trigger.TriggerScheduleOccurrenceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;

@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 

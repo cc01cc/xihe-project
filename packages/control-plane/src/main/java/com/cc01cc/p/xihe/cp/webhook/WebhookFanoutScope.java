@@ -1,7 +1,8 @@
 package com.cc01cc.p.xihe.cp.webhook;
 
-import com.cc01cc.p.xihe.cp.trigger.TriggerRecords;
-import com.cc01cc.p.xihe.cp.trigger.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.TriggerWebhookScope;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -14,7 +15,7 @@ import java.util.UUID;
  * untouched.</p>
  */
 @Component
-public class WebhookFanoutScope {
+public class WebhookFanoutScope implements TriggerWebhookScope {
 
     private final WebhookEndpointRepository endpoints;
 
@@ -22,6 +23,7 @@ public class WebhookFanoutScope {
         this.endpoints = endpoints;
     }
 
+    @Override
     public boolean matches(TriggerRecords.EventFact event, TriggerRecords.Subscription subscription) {
         if (event.type() != TriggerTypes.EventType.WEBHOOK_RECEIVED) {
             return true;

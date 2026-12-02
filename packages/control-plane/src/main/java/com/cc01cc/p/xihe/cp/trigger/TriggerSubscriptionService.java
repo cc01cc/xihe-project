@@ -1,10 +1,11 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
+import com.cc01cc.p.xihe.cp.event.TriggerJson;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
-import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -51,29 +52,25 @@ public class TriggerSubscriptionService {
     private final TriggerDeliveryStore deliveries;
     private final TriggerEventStore events;
     private final AuditLogger audit;
-    private final WorkspaceService workspaces;
-    private final RequesterAuthority requesterAuthority;
-    private final HumanNotificationStore notifications;
+    private final TriggerSubscriptionAuthorityPort authority;
     private final JdbcTemplate jdbc;
 
     @Autowired
     public TriggerSubscriptionService(TriggerDeliveryStore deliveries, TriggerEventStore events,
-                                      AuditLogger audit, WorkspaceService workspaces,
-                                      RequesterAuthority requesterAuthority,
-                                      HumanNotificationStore notifications, JdbcTemplate jdbc) {
+                                      AuditLogger audit,
+                                      TriggerSubscriptionAuthorityPort authority,
+                                      JdbcTemplate jdbc) {
         this.deliveries = deliveries;
         this.events = events;
         this.audit = audit;
-        this.workspaces = workspaces;
-        this.requesterAuthority = requesterAuthority;
-        this.notifications = notifications;
+        this.authority = authority;
         this.jdbc = jdbc;
     }
 
     /** Retained for the P0 notification-only fixture and service-level tests. */
     TriggerSubscriptionService(TriggerDeliveryStore deliveries, TriggerEventStore events,
                                AuditLogger audit) {
-        this(deliveries, events, audit, null, null, null, null);
+        this(deliveries, events, audit, null, null);
     }
 
     @Transactional
@@ -99,8 +96,8 @@ public class TriggerSubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionView> listForCaller(UUID workspaceId, UUID callerId) {
         requireWorkspace(workspaceId, callerId);
-        boolean manage = holds(callerId, ToolFaceRegistry.ACTION_AUTOMATION_MANAGE, workspaceId);
-        if (!manage && !holds(callerId, ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE, workspaceId)) {
+        boolean manage = authority != null && authority.canManage(callerId, workspaceId);
+        if (!manage && (authority == null || !authority.canSelfManage(callerId, workspaceId))) {
             throw forbidden("AUTOMATION_SELF_MANAGE or AUTOMATION_MANAGE is required");
         }
         if (jdbc == null) {
@@ -304,35 +301,32 @@ public class TriggerSubscriptionService {
                                        UUID ownerId) {
         requireWorkspace(workspaceId, callerId);
         boolean self = "user".equals(ownerKind) && callerId.equals(ownerId);
-        String atom = self
-                ? ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE
-                : ToolFaceRegistry.ACTION_AUTOMATION_MANAGE;
-        if (!holds(callerId, atom, workspaceId)) {
-            throw forbidden(atom + " is required");
+        boolean allowed = self
+                ? authority != null && authority.canSelfManage(callerId, workspaceId)
+                : authority != null && authority.canManage(callerId, workspaceId);
+        if (!allowed) {
+            throw forbidden(self
+                    ? "AUTOMATION_SELF_MANAGE is required"
+                    : "AUTOMATION_MANAGE is required");
         }
         if ("agent".equals(ownerKind)
-                && (notifications == null || !notifications.activeAgent(workspaceId, ownerId))) {
+                && (authority == null || !authority.activeAgent(workspaceId, ownerId))) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
                     "Agent principal is not active in this workspace");
         }
     }
 
     private void requireWorkspace(UUID workspaceId, UUID callerId) {
-        if (workspaces == null) {
+        if (authority == null) {
             return;
         }
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), callerId.toString());
+        authority.requireWorkspace(workspaceId, callerId);
     }
 
     private void requireManage(UUID workspaceId, UUID callerId) {
-        if (!holds(callerId, ToolFaceRegistry.ACTION_AUTOMATION_MANAGE, workspaceId)) {
+        if (authority == null || !authority.canManage(callerId, workspaceId)) {
             throw forbidden("AUTOMATION_MANAGE is required to change the owner");
         }
-    }
-
-    private boolean holds(UUID callerId, String atom, UUID workspaceId) {
-        return requesterAuthority != null
-                && requesterAuthority.holdsActionAtom(callerId, atom, workspaceId);
     }
 
     private static void requireAutomationAction(TriggerTypes.ActionKind actionKind) {

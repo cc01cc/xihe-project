@@ -1,22 +1,13 @@
-package com.cc01cc.p.xihe.cp.service;
+package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.calendar.CalendarReminderProjectionService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.BusyBlock;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.BusyView;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventInput;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventRef;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventView;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.ParticipantRef;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.CalendarEventRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.BusyBlock;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.BusyView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventRef;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -60,23 +51,21 @@ public class CalendarService {
     private static final Duration MAX_WINDOW = Duration.ofDays(366);
     private record Window(Instant from, Instant to) { }
     private final CalendarEventRepository events;
-    private final WorkspaceService workspaces;
-    private final ChatRunRepository runs;
-    private final AgentPrincipalRepository principals;
-    private final WorkspaceAgentRepository workspaceAgents;
+    private final CalendarWorkspaceAccess workspaceAccess;
+    private final CalendarRunLookup runs;
+    private final CalendarAgentLookup principals;
     private final ObjectMapper objectMapper;
     private final AuditLogger audit;
     private final CalendarReminderProjectionService reminders;
-    public CalendarService(CalendarEventRepository events, WorkspaceService workspaces,
-                           ChatRunRepository runs, AgentPrincipalRepository principals,
-                           WorkspaceAgentRepository workspaceAgents, ObjectMapper objectMapper,
-                           AuditLogger audit,
+    public CalendarService(CalendarEventRepository events,
+                           CalendarWorkspaceAccess workspaceAccess,
+                           CalendarRunLookup runs, CalendarAgentLookup principals,
+                           ObjectMapper objectMapper, AuditLogger audit,
                            CalendarReminderProjectionService reminders) {
         this.events = events;
-        this.workspaces = workspaces;
+        this.workspaceAccess = workspaceAccess;
         this.runs = runs;
         this.principals = principals;
-        this.workspaceAgents = workspaceAgents;
         this.objectMapper = objectMapper;
         this.audit = audit;
         this.reminders = reminders;
@@ -124,20 +113,17 @@ public class CalendarService {
             throw badRequest("CALENDAR_AGENT_WORKSPACE_REQUIRED",
                     "Agent proposals require workspaceId");
         }
-        AgentPrincipal principal = principals.findById(agentPrincipalId)
-                .filter(row -> row.getDisabledAt() == null)
+        CalendarAgentLookup.AgentRef principal = principals.find(agentPrincipalId)
+                .filter(row -> !row.disabled())
                 .orElseThrow(() -> forbidden("Agent principal is unavailable"));
-        UUID owner;
-        try {
-            owner = UUID.fromString(principal.getCreatedByUserId());
-        } catch (RuntimeException invalid) {
+        if (principal.ownerUserId() == null) {
             throw forbidden("Agent principal has no resolvable human owner");
         }
+        UUID owner = principal.ownerUserId();
         if (requestedOwnerUserId != null && !requestedOwnerUserId.equals(owner)) {
             throw forbidden("Agent may only propose for its owner");
         }
-        if (workspaceAgents.findById(new WorkspaceAgentId(agentPrincipalId, workspaceId))
-                .isEmpty()) {
+        if (!workspaceAccess.isAgentBound(workspaceId, agentPrincipalId)) {
             throw forbidden("Agent principal is not bound to this workspace");
         }
         requireWorkspace(owner, workspaceId);
@@ -305,13 +291,13 @@ public class CalendarService {
         if (linkedRunId == null) {
             return null;
         }
-        ChatRun run = runs.findById(linkedRunId)
+        CalendarRunLookup.RunRef run = runs.find(linkedRunId)
                 .orElseThrow(() -> badRequest("CALENDAR_RUN_NOT_FOUND",
                         "linkedRunId does not exist"));
-        if (!owner.toString().equals(run.getUserId())) {
+        if (!owner.equals(run.ownerUserId())) {
             throw forbidden("linkedRunId belongs to another user");
         }
-        if (workspaceId != null && !workspaceId.toString().equals(run.getWorkspaceId())) {
+        if (workspaceId != null && !workspaceId.equals(run.workspaceId())) {
             throw badRequest("CALENDAR_RUN_WORKSPACE_MISMATCH",
                     "linkedRunId belongs to another workspace");
         }
@@ -377,7 +363,7 @@ public class CalendarService {
                         "CALENDAR_EVENT_NOT_FOUND", "Calendar event not found"));
     }
     private void requireWorkspace(UUID userId, UUID workspaceId) {
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId.toString());
+        workspaceAccess.requireAccessible(workspaceId, userId);
     }
     private static UUID requireUser(String userId) {
         if (userId == null || userId.isBlank()) {

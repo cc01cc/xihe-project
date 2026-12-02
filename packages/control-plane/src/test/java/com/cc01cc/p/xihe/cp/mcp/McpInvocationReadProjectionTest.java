@@ -6,16 +6,45 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
 import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.run.RunRootGrantsService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class McpInvocationReadProjectionTest {
+
+    @Test
+    void terminalAndRootGrantsUseFrozenInvocationContext() {
+        UUID invocationId = UUID.randomUUID();
+        McpInvocation invocation = new McpInvocation();
+        invocation.setId(invocationId);
+        invocation.setRunId("run-id");
+        invocation.setWorkspaceId("workspace-id");
+        invocation.setUserId("user-id");
+        invocation.setSessionId("session-id");
+        McpInvocationRepository repository = mock(McpInvocationRepository.class);
+        TerminalSandboxRegistry registry = mock(TerminalSandboxRegistry.class);
+        RunRootGrantsService grants = mock(RunRootGrantsService.class);
+        when(repository.findById(invocationId)).thenReturn(Optional.of(invocation));
+        when(grants.headerForRun("run-id")).thenReturn(Optional.of("frozen-roots"));
+        McpInvocationService service = new McpInvocationService(repository, mock(McpAttemptRepository.class),
+                mock(McpDispatchHistoryRepository.class), mock(ChatRunRepository.class), mock(DbLockTimeout.class),
+                null, registry, grants, mock(org.springframework.transaction.PlatformTransactionManager.class));
+
+        service.beginTerminalSandbox(invocationId);
+
+        verify(registry).begin(new TerminalSandboxRegistry.BeginContext(invocationId, "run-id", "workspace-id",
+                "user-id", "session-id"));
+        assertEquals(Optional.of("frozen-roots"), service.rootGrantsHeaderForRun("run-id"));
+    }
 
     @Test
     void toolNamesByCallForRunReturnsFirstNameByCaseInsensitiveCallId() {

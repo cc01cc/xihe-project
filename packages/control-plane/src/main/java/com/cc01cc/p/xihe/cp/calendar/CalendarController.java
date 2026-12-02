@@ -1,14 +1,13 @@
-package com.cc01cc.p.xihe.cp.workspace;
+package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.BusyView;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventInput;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventRef;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.EventView;
-import com.cc01cc.p.xihe.cp.entity.CalendarEvent.ParticipantRef;
-import com.cc01cc.p.xihe.cp.service.CalendarService;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.BusyView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventRef;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

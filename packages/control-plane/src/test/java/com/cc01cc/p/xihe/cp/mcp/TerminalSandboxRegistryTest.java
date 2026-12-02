@@ -1,9 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.entity.TerminalSandbox;
-import com.cc01cc.p.xihe.cp.repository.TerminalSandboxRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -62,8 +59,7 @@ class TerminalSandboxRegistryTest {
 
     @Test
     void beginWithoutRunContextIsRefusedInsteadOfWritingARow() {
-        McpInvocation missingRun = invocation();
-        missingRun.setRunId(null);
+        TerminalSandboxRegistry.BeginContext missingRun = invocation(null);
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> registry.begin(missingRun));
@@ -74,8 +70,7 @@ class TerminalSandboxRegistryTest {
 
     @Test
     void beginWithMalformedRunContextIsRefusedInsteadOfWritingARow() {
-        McpInvocation malformedRun = invocation();
-        malformedRun.setRunId("not-a-uuid");
+        TerminalSandboxRegistry.BeginContext malformedRun = invocation("not-a-uuid");
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> registry.begin(malformedRun));
@@ -247,14 +242,13 @@ class TerminalSandboxRegistryTest {
                         new java.sql.SQLException("connection reset", "08006"))));
     }
 
-    private static McpInvocation invocation() {
-        McpInvocation invocation = new McpInvocation();
-        invocation.setId(invocationId());
-        invocation.setRunId(runId().toString());
-        invocation.setSessionId("00000000-0000-0000-0000-0000000000a2");
-        invocation.setWorkspaceId(workspaceId().toString());
-        invocation.setUserId("00000000-0000-0000-0000-0000000000a4");
-        return invocation;
+    private static TerminalSandboxRegistry.BeginContext invocation() {
+        return invocation(runId().toString());
+    }
+
+    private static TerminalSandboxRegistry.BeginContext invocation(String runId) {
+        return new TerminalSandboxRegistry.BeginContext(invocationId(), runId, workspaceId().toString(),
+                "00000000-0000-0000-0000-0000000000a4", "00000000-0000-0000-0000-0000000000a2");
     }
 
     private static TerminalSandbox terminal(String status) {

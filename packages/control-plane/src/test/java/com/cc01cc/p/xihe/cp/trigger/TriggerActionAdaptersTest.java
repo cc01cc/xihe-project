@@ -1,11 +1,15 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.chat.ChatTriggerActionAdapter;
 import com.cc01cc.p.xihe.cp.chat.SessionWakeupService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.operation.WorkspaceJobStartService;
+import com.cc01cc.p.xihe.cp.operation.WorkspaceJobTriggerActionAdapter;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
@@ -68,6 +72,8 @@ class TriggerActionAdaptersTest {
     private TriggerWakeAgentAction wakeAction;
     private TriggerStartAgentRunAction runAction;
     private TriggerStartWorkspaceJobAction jobAction;
+    private ChatTriggerActionAdapter agentActions;
+    private WorkspaceJobTriggerActionAdapter jobActions;
 
     @BeforeEach
     void setUp() {
@@ -83,12 +89,12 @@ class TriggerActionAdaptersTest {
         workspaces = mock(WorkspaceService.class);
         backendPolicy = mock(WorkspaceBackendPolicy.class);
 
-        wakeAction = new TriggerWakeAgentAction(wakeDispatch, participants, sessionReads,
-                sessionAccess, grants, recipients, chatRuns);
-        runAction = new TriggerStartAgentRunAction(sessionWakeup, sessionReads, sessionAccess,
-                grants, recipients, chatRuns);
-        jobAction = new TriggerStartWorkspaceJobAction(jobs, workspaces, backendPolicy, grants,
-                recipients);
+        agentActions = new ChatTriggerActionAdapter(sessionWakeup, wakeDispatch, participants,
+                sessionReads, sessionAccess, grants, chatRuns);
+        jobActions = new WorkspaceJobTriggerActionAdapter(jobs, workspaces, backendPolicy, grants);
+        wakeAction = new TriggerWakeAgentAction(agentActions, recipients);
+        runAction = new TriggerStartAgentRunAction(agentActions, recipients);
+        jobAction = new TriggerStartWorkspaceJobAction(jobActions, recipients);
 
         when(recipients.ownerCanRead(any())).thenReturn(true);
         when(chatRuns.findByUserIdAndSessionIdAndIdempotencyKey(anyString(), anyString(), anyString()))

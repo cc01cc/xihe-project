@@ -1,10 +1,8 @@
 package com.cc01cc.p.xihe.cp.importjob;
 
-import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceImportRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.WorkspaceImportAccess;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceImportClient;
 import org.springframework.http.HttpStatus;
@@ -19,26 +17,22 @@ import java.util.Optional;
 @Service
 public class WorkspaceImportService {
     private final WorkspaceImportRepository repository;
-    private final WorkspaceService workspaceService;
-    private final WorkspaceBackendPolicy backendPolicy;
+    private final WorkspaceImportAccess workspaceAccess;
     private final RuntimeWorkspaceImportClient runtimeClient;
 
-    public WorkspaceImportService(WorkspaceImportRepository repository, WorkspaceService workspaceService,
-                                  WorkspaceBackendPolicy backendPolicy,
+    public WorkspaceImportService(WorkspaceImportRepository repository, WorkspaceImportAccess workspaceAccess,
                                   RuntimeWorkspaceImportClient runtimeClient) {
         this.repository = repository;
-        this.workspaceService = workspaceService;
-        this.backendPolicy = backendPolicy;
+        this.workspaceAccess = workspaceAccess;
         this.runtimeClient = runtimeClient;
     }
 
     @Transactional
     public WorkspaceImport create(String workspaceId, String ownerId, String sourcePath,
                                   String excludeRules, String idempotencyKey) {
-        Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, ownerId);
+        workspaceAccess.requireWritable(workspaceId, ownerId);
         // PLAN-0612 M4: imports write into the workspace through the Runtime; docker
         // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
-        backendPolicy.requireOperationAllowed(workspace);
         if (sourcePath == null || sourcePath.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IMPORT_SOURCE_REQUIRED", "sourcePath is required");
         }
@@ -92,7 +86,7 @@ public class WorkspaceImportService {
 
     @Transactional(readOnly = true)
     public List<WorkspaceImport> list(String workspaceId, String ownerId) {
-        workspaceService.requireAccessibleWorkspace(workspaceId, ownerId);
+        workspaceAccess.requireReadable(workspaceId, ownerId);
         return repository.findByWorkspaceIdOrderByCreatedAtDesc(UUID.fromString(workspaceId));
     }
 

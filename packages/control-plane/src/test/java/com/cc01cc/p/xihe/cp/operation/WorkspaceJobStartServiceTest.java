@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
-import com.cc01cc.p.xihe.cp.service.RunRootGrantsService;
+import com.cc01cc.p.xihe.cp.run.RunRootGrantsService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

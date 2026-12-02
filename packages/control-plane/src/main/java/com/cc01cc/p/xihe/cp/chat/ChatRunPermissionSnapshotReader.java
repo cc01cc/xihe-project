@@ -1,0 +1,35 @@
+package com.cc01cc.p.xihe.cp.chat;
+
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.run.RunPermissionSnapshotReader;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/** Chat-owned adapter for the policy run-root read contract. */
+@Component
+public class ChatRunPermissionSnapshotReader implements RunPermissionSnapshotReader {
+
+    private final ChatRunRepository runs;
+
+    public ChatRunPermissionSnapshotReader(ChatRunRepository runs) {
+        this.runs = runs;
+    }
+
+    @Override
+    public Optional<JsonNode> snapshotForRun(String runId) {
+        if (runId == null || runId.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return runs.findById(UUID.fromString(runId))
+                    .map(ChatRun::getPermissionSnapshot)
+                    .map(JsonNode::deepCopy);
+        } catch (IllegalArgumentException malformed) {
+            return Optional.empty();
+        }
+    }
+}

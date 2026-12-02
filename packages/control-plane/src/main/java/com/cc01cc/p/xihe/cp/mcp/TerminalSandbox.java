@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.entity;
+package com.cc01cc.p.xihe.cp.mcp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
