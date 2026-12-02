@@ -33,6 +33,19 @@ class Task1747OwnershipContractTest {
                 .should().dependOnClassesThat()
                 .resideInAnyPackage(ROOT + ".event..", ROOT + ".trigger..", ROOT + ".scheduled..")
                 .check(production);
+        noClasses().that().resideInAPackage(ROOT + ".collab..")
+                .should().dependOnClassesThat().resideInAPackage(ROOT + ".calendar..")
+                .check(production);
+        noClasses().that().haveFullyQualifiedName(ROOT + ".collab.RefVisibility")
+                .should().dependOnClassesThat().haveFullyQualifiedName(
+                        ROOT + ".service.WorkspaceService")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(
+                        ROOT + ".repository.WorkspaceTaskRepository")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(
+                        ROOT + ".service.AnnouncementService")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(
+                        ROOT + ".service.DecisionService")
+                .check(production);
     }
 
     @Test

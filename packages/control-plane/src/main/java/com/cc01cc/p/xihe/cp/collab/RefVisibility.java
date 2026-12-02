@@ -1,17 +1,10 @@
 package com.cc01cc.p.xihe.cp.collab;
 
-import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
-import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceTask;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
-import com.cc01cc.p.xihe.cp.service.AnnouncementService;
-import com.cc01cc.p.xihe.cp.service.DecisionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -24,8 +17,8 @@ import java.util.UUID;
  * task-1653: target visibility for the unified collaboration refs surface.
  *
  * <p>This class is read-only. It checks every target through its owning read face and never
- * publishes an event or creates a second workflow path. Private decisions intentionally reuse
- * {@link DecisionService}; a missing and a visible-but-forbidden target therefore both become an
+ * publishes an event or creates a second workflow path. Private decisions reuse the owning read
+ * service; a missing and a visible-but-forbidden target therefore both become an
  * empty result, so refs cannot act as an existence oracle.</p>
  */
 @Service
@@ -38,26 +31,14 @@ public class RefVisibility {
             "announcement", Set.of("task", "decision", "calendar"),
             "decision", Set.of("task", "calendar", "announcement"));
 
-    private final WorkspaceService workspaces;
-    private final WorkspaceTaskRepository tasks;
-    private final CalendarEventRepository calendars;
-    private final AnnouncementService announcements;
-    private final DecisionService decisions;
+    private final CollabRefReadModel readModel;
     private final AgentPrincipalRepository agents;
     private final GrantPresetBindingRepository bindings;
 
-    public RefVisibility(WorkspaceService workspaces,
-                         WorkspaceTaskRepository tasks,
-                         CalendarEventRepository calendars,
-                         AnnouncementService announcements,
-                         DecisionService decisions,
+    public RefVisibility(CollabRefReadModel readModel,
                          AgentPrincipalRepository agents,
                          GrantPresetBindingRepository bindings) {
-        this.workspaces = workspaces;
-        this.tasks = tasks;
-        this.calendars = calendars;
-        this.announcements = announcements;
-        this.decisions = decisions;
+        this.readModel = readModel;
         this.agents = agents;
         this.bindings = bindings;
     }
@@ -81,7 +62,7 @@ public class RefVisibility {
     public Actor human(UUID userId, UUID workspaceId) {
         requireUuid(userId, "A caller is required");
         requireUuid(workspaceId, "A workspace is required");
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId.toString());
+        readModel.requireWorkspaceAccess(workspaceId, userId);
         return new Actor(userId, ActorKind.HUMAN, userId);
     }
 
@@ -110,7 +91,7 @@ public class RefVisibility {
             throw new CpApiException(HttpStatus.FORBIDDEN, "REF_ACTOR_UNBOUND",
                     "Ref actor is not bound to this workspace");
         }
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), ownerId.toString());
+        readModel.requireWorkspaceAccess(workspaceId, ownerId);
         return new Actor(principalId, ActorKind.AGENT, ownerId);
     }
 
@@ -144,72 +125,50 @@ public class RefVisibility {
     }
 
     private Optional<Target> task(UUID workspaceId, UUID taskId) {
-        Optional<WorkspaceTask> found = tasks.findByIdAndWorkspaceId(taskId, workspaceId);
+        Optional<CollabRefReadModel.Task> found = readModel.findTask(workspaceId, taskId);
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        WorkspaceTask row = found.get();
-        String title = "TASK-" + row.getTaskNo() + " " + row.getSubject();
-        String subtitle = row.getOwnerName() == null ? "" : row.getOwnerName();
-        return Optional.of(new Target("task", row.getId(), title, subtitle,
-                row.getStatus(), "workspace", false));
+        CollabRefReadModel.Task row = found.get();
+        String title = "TASK-" + row.number() + " " + row.subject();
+        String subtitle = row.ownerName() == null ? "" : row.ownerName();
+        return Optional.of(new Target("task", row.id(), title, subtitle,
+                row.status(), "workspace", false));
     }
 
     private Optional<Target> calendar(Actor actor, UUID workspaceId, UUID eventId) {
-        Optional<CalendarEvent> found = calendars.findById(eventId);
+        Optional<CollabRefReadModel.Calendar> found = readModel.findCalendar(eventId);
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        CalendarEvent row = found.get();
-        if (row.getWorkspaceId() != null && !workspaceId.equals(row.getWorkspaceId())) {
+        CollabRefReadModel.Calendar row = found.get();
+        if (row.workspaceId() != null && !workspaceId.equals(row.workspaceId())) {
             return Optional.empty();
         }
-        if (actor.workspaceUserId().equals(row.getOwnerUserId())) {
-            String subtitle = row.getStartsAt() + " - " + row.getEndsAt();
-            return Optional.of(new Target("calendar", row.getId(), row.getTitle(), subtitle,
-                    row.getViewKind() + ":" + row.getStatus(), row.getVisibility(), false));
+        if (actor.workspaceUserId().equals(row.ownerUserId())) {
+            String subtitle = row.startsAt() + " - " + row.endsAt();
+            return Optional.of(new Target("calendar", row.id(), row.title(), subtitle,
+                    row.viewKind() + ":" + row.status(), row.visibility(), false));
         }
-        boolean teamBusy = CalendarEvent.VISIBILITY_WORKSPACE.equals(row.getVisibility())
-                && CalendarEvent.VIEW_SCHEDULE.equals(row.getViewKind())
-                && CalendarEvent.STATUS_ACCEPTED.equals(row.getStatus())
-                && !CalendarEvent.AVAILABILITY_FREE.equals(row.getAvailability());
-        if (!teamBusy) {
+        if (!row.teamBusy()) {
             return Optional.empty();
         }
-        String subtitle = row.getStartsAt() + " - " + row.getEndsAt();
-        return Optional.of(new Target("calendar", row.getId(), "Busy", subtitle,
-                row.getStatus(), "workspace", true));
+        String subtitle = row.startsAt() + " - " + row.endsAt();
+        return Optional.of(new Target("calendar", row.id(), "Busy", subtitle,
+                row.status(), "workspace", true));
     }
 
     private Optional<Target> announcement(Actor actor, UUID workspaceId, UUID announcementId) {
-        try {
-            AnnouncementService.AnnouncementView row =
-                    announcements.get(actor.workspaceUserId(), announcementId);
-            if (row.workspaceId() != null && !workspaceId.equals(row.workspaceId())) {
-                return Optional.empty();
-            }
-            return Optional.of(new Target("announcement", row.id(), row.title(), row.channel(),
-                    row.channel(), row.visibility(), false));
-        } catch (CpApiException failure) {
-            if (failure.getStatus() == HttpStatus.NOT_FOUND) {
-                return Optional.empty();
-            }
-            throw failure;
-        }
+        return readModel.findAnnouncement(actor.workspaceUserId(), announcementId)
+                .filter(row -> row.workspaceId() == null || workspaceId.equals(row.workspaceId()))
+                .map(row -> new Target("announcement", row.id(), row.title(), row.channel(),
+                        row.channel(), row.visibility(), false));
     }
 
     private Optional<Target> decision(Actor actor, UUID workspaceId, UUID decisionId) {
-        try {
-            DecisionService.DecisionView row =
-                    decisions.get(actor.workspaceUserId(), workspaceId, decisionId);
-            return Optional.of(new Target("decision", row.id(), row.title(), row.summary(),
-                    row.status(), row.visibility(), false));
-        } catch (CpApiException failure) {
-            if (failure.getStatus() == HttpStatus.NOT_FOUND) {
-                return Optional.empty();
-            }
-            throw failure;
-        }
+        return readModel.findDecision(actor.workspaceUserId(), workspaceId, decisionId)
+                .map(row -> new Target("decision", row.id(), row.title(), row.summary(),
+                        row.status(), row.visibility(), false));
     }
 
     private static Optional<UUID> parseUuid(String raw) {

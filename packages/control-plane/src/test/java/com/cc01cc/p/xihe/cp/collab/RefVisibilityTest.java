@@ -1,23 +1,15 @@
 package com.cc01cc.p.xihe.cp.collab;
 
-import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
-import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.CollabDecision;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
-import com.cc01cc.p.xihe.cp.service.AnnouncementService;
-import com.cc01cc.p.xihe.cp.service.DecisionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,19 +36,14 @@ class RefVisibilityTest {
     private static final UUID PRINCIPAL =
             UUID.fromString("66666666-6666-6666-6666-666666666666");
 
-    private final WorkspaceService workspaces = Mockito.mock(WorkspaceService.class);
-    private final WorkspaceTaskRepository tasks = Mockito.mock(WorkspaceTaskRepository.class);
-    private final CalendarEventRepository calendars =
-            Mockito.mock(CalendarEventRepository.class);
-    private final AnnouncementService announcements = Mockito.mock(AnnouncementService.class);
-    private final DecisionService decisions = Mockito.mock(DecisionService.class);
+    private final CollabRefReadModel readModel = Mockito.mock(CollabRefReadModel.class);
     private final AgentPrincipalRepository agents =
             Mockito.mock(AgentPrincipalRepository.class);
     private final GrantPresetBindingRepository bindings =
             Mockito.mock(GrantPresetBindingRepository.class);
 
     private final RefVisibility visibility = new RefVisibility(
-            workspaces, tasks, calendars, announcements, decisions, agents, bindings);
+            readModel, agents, bindings);
 
     @Test
     void onlyTheFourCollaborationEdgesAreAllowed() {
@@ -69,10 +56,8 @@ class RefVisibilityTest {
 
     @Test
     void missingAndForbiddenPrivateDecisionsBothResolveToEmpty() {
-        CpApiException notFound = new CpApiException(HttpStatus.NOT_FOUND,
-                "DECISION_NOT_FOUND", "Decision not found");
-        when(decisions.get(ACTOR, WORKSPACE, DECISION)).thenThrow(notFound);
-        when(decisions.get(ACTOR, WORKSPACE, OTHER)).thenThrow(notFound);
+        when(readModel.findDecision(ACTOR, WORKSPACE, DECISION)).thenReturn(Optional.empty());
+        when(readModel.findDecision(ACTOR, WORKSPACE, OTHER)).thenReturn(Optional.empty());
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
 
@@ -87,9 +72,10 @@ class RefVisibilityTest {
 
     @Test
     void visibleDecisionReturnsOnlyTheServerProjection() {
-        when(decisions.get(ACTOR, WORKSPACE, DECISION))
-                .thenReturn(decision(CollabDecision.STATUS_EFFECTIVE,
-                        CollabDecision.VISIBILITY_WORKSPACE, "Ship the workspace task ledger"));
+        when(readModel.findDecision(ACTOR, WORKSPACE, DECISION))
+                .thenReturn(Optional.of(new CollabRefReadModel.Decision(DECISION,
+                        "Ship the workspace task ledger", "Decision summary",
+                        "effective", "workspace")));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
 
@@ -103,23 +89,21 @@ class RefVisibilityTest {
 
     @Test
     void anotherUsersPrivateCalendarIsHiddenButAcceptedTeamBusyIsMasked() {
-        CalendarEvent event = CalendarEvent.create();
-        event.setWorkspaceId(WORKSPACE);
-        event.setOwnerUserId(OTHER);
-        event.setViewKind(CalendarEvent.VIEW_SCHEDULE);
-        event.setStatus(CalendarEvent.STATUS_ACCEPTED);
-        event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
-        event.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
-        event.setTitle("Private customer escalation");
-        event.setStartsAt(Instant.parse("2026-12-01T09:00:00Z"));
-        event.setEndsAt(Instant.parse("2026-12-01T10:00:00Z"));
-        when(calendars.findById(EVENT)).thenReturn(Optional.of(event));
+        Instant start = Instant.parse("2026-12-01T09:00:00Z");
+        Instant end = Instant.parse("2026-12-01T10:00:00Z");
+        CollabRefReadModel.Calendar privateEvent = new CollabRefReadModel.Calendar(EVENT,
+                WORKSPACE, OTHER, "Private customer escalation", start, end,
+                "schedule", "accepted", "private", false);
+        CollabRefReadModel.Calendar teamEvent = new CollabRefReadModel.Calendar(EVENT,
+                WORKSPACE, OTHER, "Private customer escalation", start, end,
+                "schedule", "accepted", "workspace", true);
+        when(readModel.findCalendar(EVENT))
+                .thenReturn(Optional.of(privateEvent), Optional.of(teamEvent));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
 
         Optional<RefVisibility.Target> hidden = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("calendar", EVENT.toString()));
-        event.setVisibility(CalendarEvent.VISIBILITY_WORKSPACE);
         Optional<RefVisibility.Target> busy = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("calendar", EVENT.toString()));
 
@@ -144,16 +128,7 @@ class RefVisibilityTest {
 
         assertEquals(HttpStatus.FORBIDDEN, failure.getStatus());
         assertEquals("REF_ACTOR_UNBOUND", failure.getCode());
-        verify(workspaces, never()).requireAccessibleWorkspace(
-                WORKSPACE.toString(), ACTOR.toString());
+        verify(readModel, never()).requireWorkspaceAccess(WORKSPACE, ACTOR);
     }
 
-    private static DecisionService.DecisionView decision(String status, String view,
-                                                         String title) {
-        Instant now = Instant.parse("2026-12-01T00:00:00Z");
-        return new DecisionService.DecisionView(DECISION, WORKSPACE, "project-x", title,
-                "Decision summary", status, view, ACTOR, "human", now, List.of(), null,
-                null, List.of(), List.of(), List.of(), ACTOR, "human", now, now, null,
-                false, false);
-    }
 }

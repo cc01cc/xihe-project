@@ -1,0 +1,66 @@
+package com.cc01cc.p.xihe.cp.collab;
+
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
+import com.cc01cc.p.xihe.cp.collabaccess.CollabRefReadModelAdapter;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
+import com.cc01cc.p.xihe.cp.service.AnnouncementService;
+import com.cc01cc.p.xihe.cp.service.DecisionService;
+import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class CollabRefReadModelAdapterTest {
+    private final WorkspaceService workspaces = mock(WorkspaceService.class);
+    private final WorkspaceTaskRepository tasks = mock(WorkspaceTaskRepository.class);
+    private final CalendarEventRepository calendars = mock(CalendarEventRepository.class);
+    private final AnnouncementService announcements = mock(AnnouncementService.class);
+    private final DecisionService decisions = mock(DecisionService.class);
+    private final CollabRefReadModelAdapter adapter = new CollabRefReadModelAdapter(
+            workspaces, tasks, calendars, announcements, decisions);
+
+    @Test
+    void calendarBusyRequiresWorkspaceAcceptedScheduledNonFreeEvent() {
+        UUID id = UUID.randomUUID();
+        CalendarEvent event = CalendarEvent.create();
+        event.setVisibility(CalendarEvent.VISIBILITY_WORKSPACE);
+        event.setViewKind(CalendarEvent.VIEW_SCHEDULE);
+        event.setStatus(CalendarEvent.STATUS_ACCEPTED);
+        event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
+        when(calendars.findById(id)).thenReturn(Optional.of(event));
+
+        assertTrue(adapter.findCalendar(id).orElseThrow().teamBusy());
+        event.setAvailability(CalendarEvent.AVAILABILITY_FREE);
+        assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
+        event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
+        event.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
+        assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
+    }
+
+    @Test
+    void missingTargetsAreHiddenAndOtherFailuresPropagate() {
+        UUID user = UUID.randomUUID();
+        UUID workspace = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        CpApiException missing = new CpApiException(HttpStatus.NOT_FOUND, "MISSING", "missing");
+        CpApiException denied = new CpApiException(HttpStatus.FORBIDDEN, "DENIED", "denied");
+        when(decisions.get(user, workspace, id)).thenThrow(missing);
+        when(announcements.get(user, id)).thenThrow(missing).thenThrow(denied);
+
+        assertTrue(adapter.findDecision(user, workspace, id).isEmpty());
+        assertTrue(adapter.findAnnouncement(user, id).isEmpty());
+        assertEquals(denied, assertThrows(CpApiException.class,
+                () -> adapter.findAnnouncement(user, id)));
+    }
+}
