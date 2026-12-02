@@ -86,7 +86,6 @@ from xihe_agent.interfaces.tool import ToolSpec
 from xihe_agent.llm.api_request import ApiRequestError, render_request, uses_rag_context, validate_snapshot
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
-from xihe_agent.llm.models import fetch_model_catalog  # noqa: F401  (import parity with prior main)
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
 
 router = APIRouter()

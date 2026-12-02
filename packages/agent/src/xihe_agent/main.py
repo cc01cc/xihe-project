@@ -259,15 +259,11 @@ from xihe_agent.api.approval import router as approval_router  # noqa: E402
 from xihe_agent.api.chat import router as chat_router  # noqa: E402
 from xihe_agent.api.judge import router as judge_router  # noqa: E402
 from xihe_agent.api.misc import router as misc_router  # noqa: E402
-from xihe_agent.api.rag import router as rag_router  # noqa: E402
 from xihe_agent.api.template_probe import router as template_probe_router  # noqa: E402
 from xihe_agent.api.user_question import router as user_question_router  # noqa: E402
-from xihe_agent.llm.models import router as models_router  # noqa: E402
 
-app.include_router(models_router)
 app.include_router(chat_router)
 app.include_router(misc_router)
-app.include_router(rag_router)
 app.include_router(judge_router)
 app.include_router(approval_router)
 app.include_router(user_question_router)

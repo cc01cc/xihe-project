@@ -1,4 +1,4 @@
-"""Offline provider defaults, profile/modelParams parsing, fallback credentials.
+"""Offline provider model defaults and profile/modelParams parsing.
 
 Split out of `llm/base.py` (task-1268) so the `LLMConfig` model and the
 provider-defaults table no longer cohabit one module. Behavior moved verbatim;
@@ -92,46 +92,33 @@ def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, floa
     return overrides or None
 
 
-# PLAN-0531 decision #3: this table is the **single** product-default
-# definition. Two fields, two different lifecycles:
-#   - ``model`` is a product default and is consumed **exclusively** by
-#     :meth:`LLMConfig.from_env` (offline / dev path). :meth:`from_entries`
-#     must never read it — the runtime identity comes from the
-#     ``model-config.profile`` unit (PLAN-0504, decision #10).
-#   - ``api_base`` is an env-only fallback consumed by both paths.
-# Adding/renaming a provider default must not require editing any other file.
+# PLAN-0531 decision #3: this table is the **single** product-default model
+# definition. ``model`` is consumed **exclusively** by
+# :meth:`LLMConfig.from_env` (offline / dev path). :meth:`from_entries` must
+# never read it — the runtime identity comes from the ``model-config.profile``
+# unit (PLAN-0504, decision #10). Provider endpoints are not Agent configuration:
+# CP owns endpoint selection through the dispatch lease.
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
     "deepseek": {
-        "api_base": "https://api.deepseek.com/v1",
         "model": "deepseek-flash",
     },
     "openai": {
-        "api_base": "https://api.openai.com/v1",
         "model": "gpt-4o",
     },
     "anthropic": {
-        "api_base": "https://api.anthropic.com/v1",
         "model": "claude-sonnet-4-20250514",
     },
     "xiaomi": {
-        "api_base": "https://api.xiaomimimo.com/v1",
         "model": "mimo-v2.6-flash",
     },
     "dashscope": {
-        "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
         "model": "",
     },
     "ollama": {
-        "api_base": "http://localhost:11434/v1",
         "model": "llama3",
     },
     "mock": {},
 }
-
-
-def default_api_base(provider: str) -> str:
-    """Single source of truth for code-default provider endpoints."""
-    return str(PROVIDER_DEFAULTS.get(provider, {}).get("api_base", ""))
 
 
 def _provider_for_model(model_id: str) -> str:

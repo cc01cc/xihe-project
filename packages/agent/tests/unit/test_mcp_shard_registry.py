@@ -448,7 +448,10 @@ def test_health_startup_state_is_boolean_false(route_registry: ShardedMcpRegistr
     assert isinstance(body["mcpInitialized"], bool)
 
 
-def test_health_requires_token_for_non_loopback(route_registry: ShardedMcpRegistry) -> None:
+def test_health_requires_token_for_non_loopback(
+    route_registry: ShardedMcpRegistry, monkeypatch,
+) -> None:
+    monkeypatch.setenv("XIHE_ENV", "dev")
     remote = TestClient(app, client=("203.0.113.10", 50000))
 
     denied = remote.get("/internal/v1/agent/health")

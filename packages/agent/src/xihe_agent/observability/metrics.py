@@ -134,7 +134,7 @@ def _is_loopback(request: Request) -> bool:
 def metrics(request: Request) -> Response:
     """Prometheus scrape endpoint; intentionally not exposed off-loopback.
 
-    The Agent listener defaults to ``0.0.0.0`` for CP traffic, so relying on the
+    The Agent listener may be bound beyond loopback for CP traffic, so relying on the
     bind address alone would publish provider telemetry on every interface.
     """
     if not _is_loopback(request):

@@ -1,7 +1,7 @@
-"""Agent-side RAG surface is embed-only.
+"""RAG is CP-owned.
 
-CP owns chunking, storage, retrieval and audit. The only Agent module is
-``dashscope``, which renders a provider body and sends it to CP dispatch.
+The Agent no longer exposes embedding or data-plane routes. CP performs
+embedding dispatch and owns chunking, storage, retrieval and audit.
 """
 
 __all__: list[str] = []

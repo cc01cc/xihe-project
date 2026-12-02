@@ -31,7 +31,6 @@ class TestLLMConfig:
         cfg = LLMConfig()
         assert cfg.provider == "deepseek"
         assert cfg.model == ""
-        assert cfg.api_base == ""
         assert cfg.timeout == 60.0
         assert cfg.max_tokens == 4096
         assert cfg.temperature == 0.7
@@ -61,22 +60,6 @@ class TestLLMConfig:
         cfg = LLMConfig.from_env()
         assert cfg.provider == "mock"
 
-    def test_api_base_from_env(self, monkeypatch: pytest.MonkeyPatch):
-        """XIHE_API_BASE overrides provider default."""
-        monkeypatch.setenv("XIHE_LLM_PROVIDER", "openai")
-        monkeypatch.setenv("XIHE_API_BASE", "https://custom-proxy.example.com/v1")
-
-        cfg = LLMConfig.from_env()
-        assert cfg.api_base == "https://custom-proxy.example.com/v1"
-
-    def test_api_base_trailing_slash_stripped(self, monkeypatch: pytest.MonkeyPatch):
-        """Trailing slash on api_base is stripped."""
-        monkeypatch.setenv("XIHE_LLM_PROVIDER", "deepseek")
-        monkeypatch.setenv("XIHE_API_BASE", "https://api.deepseek.com/v1/")
-
-        cfg = LLMConfig.from_env()
-        assert cfg.api_base == "https://api.deepseek.com/v1"
-
     def test_numeric_env_vars(self, monkeypatch: pytest.MonkeyPatch):
         """Timeout, max_tokens, temperature parse from env."""
         monkeypatch.setenv("XIHE_LLM_TIMEOUT", "120")
@@ -94,23 +77,20 @@ class TestLLMConfig:
     ):
         """When provider is set but model is not, use the provider default model.
 
-        PLAN-0531 decision #8: derive model and base URL from PROVIDER_DEFAULTS
-        (the single product-default definition) instead of restating model ids
-        here. Adding a provider default must not require editing this test.
+        PLAN-0531 decision #8: derive the model from PROVIDER_DEFAULTS (the
+        single product-default definition) instead of restating model ids here.
+        Provider endpoints are CP-owned and deliberately absent.
         """
         monkeypatch.setenv("XIHE_LLM_PROVIDER", provider)
         monkeypatch.delenv("XIHE_MODEL", raising=False)
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
 
         cfg = LLMConfig.from_env()
 
         assert cfg.provider == provider
         assert cfg.model == PROVIDER_DEFAULTS[provider]["model"]
-        assert cfg.api_base == PROVIDER_DEFAULTS[provider]["api_base"]
 
     def test_from_config_client_reads_profile_unit(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504: the whole profile unit is the only identity source."""
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
@@ -118,7 +98,6 @@ class TestLLMConfig:
         cfg = LLMConfig.from_config_client(client)
 
         assert cfg.provider == "xiaomi"
-        assert cfg.api_base == "https://api.xiaomimimo.com/v1"
         assert cfg.model == "mimo-v2.5"
 
     def test_from_config_client_ignores_config_api_keys(self, monkeypatch: pytest.MonkeyPatch):
@@ -149,7 +128,6 @@ class TestLLMConfig:
 
         assert cfg.provider == ""
         assert cfg.model == ""
-        assert cfg.api_base == ""
 
     def test_from_config_client_without_profile_has_no_implicit_default(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504 decision #10: no profile → no implicit mock/provider default."""
@@ -211,7 +189,6 @@ class TestCreateLLM:
             create_llm(
                 LLMConfig(
                     provider="xiaomi",
-                    api_base="https://api.xiaomimimo.com/v1",
                     model="mimo-v2.5",
                 )
             )
@@ -241,30 +218,6 @@ class TestCreateLLM:
             create_llm(
                 LLMConfig(
                     provider="xiaomi",
-                    api_base="https://api.xiaomimimo.com/v1",
-                    model="mimo-v2.5",
-                )
-            )
-
-    def test_openai_wire_route_requires_explicit_base_url(self):
-        """PLAN-0364 M3: empty baseUrl must fail fast instead of using OpenAI defaults."""
-        with pytest.raises(LLMRouteConfigError):
-            create_llm(
-                LLMConfig(
-                    provider="custom-openai-compatible",
-                    route_provider="openai",
-                    api_base="",
-                    model="mimo-v2.5",
-                )
-            )
-
-    def test_openai_wire_route_rejects_blank_base_url(self):
-        with pytest.raises(LLMRouteConfigError):
-            create_llm(
-                LLMConfig(
-                    provider="custom-openai-compatible",
-                    route_provider="openai",
-                    api_base="   ",
                     model="mimo-v2.5",
                 )
             )

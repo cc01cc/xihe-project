@@ -1,132 +1,21 @@
-"""Tests for llm/models.py - routing + httpx logic."""
+"""Tests for the Agent's read-only model metadata helpers."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-PROVIDER_ENV_KEYS = (
-    "XIHE_DEEPSEEK_API_KEY",
-    "XIHE_OPENAI_API_KEY",
-    "XIHE_ANTHROPIC_API_KEY",
-    "XIHE_XIAOMI_API_KEY",
-    "XIHE_DASHSCOPE_API_KEY",
-)
-
-
-def _clear_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for env_name in PROVIDER_ENV_KEYS:
-        monkeypatch.delenv(env_name, raising=False)
-    # PLAN-0504 decision #9: the fallback registry endpoint is env-only.
-    monkeypatch.delenv("XIHE_API_BASE", raising=False)
-
-
-@pytest.fixture
-def patch_config_client():
-    """Mock the _models_router.config_client to return test providers.
-    get_domain() is sync, so use MagicMock (not AsyncMock)."""
-    with patch("xihe_agent.llm.models._models_router") as mock_router:
-        mock_router.config_client = MagicMock()
-        mock_router.config_client.get_domain.return_value = {}
-        yield mock_router
-
 
 @pytest.mark.asyncio
-async def test_list_models_no_config_returns_empty(patch_config_client):
-    from xihe_agent.llm.models import list_models
-
-    patch_config_client.config_client = None
-    result = await list_models()
-    assert result == {"models": {}, "providers": {}, "configRevision": ""}
-
-
-@pytest.mark.asyncio
-async def test_list_models_does_not_probe_provider_from_env_key(patch_config_client, monkeypatch):
+async def test_process_catalog_is_empty_and_has_no_provider_client():
     import xihe_agent.llm.models as models_module
-    from xihe_agent.llm.models import list_models
-
-    _clear_provider_env(monkeypatch)
-    monkeypatch.setenv("XIHE_OPENAI_API_KEY", "sk-test")
-    patch_config_client.config_client.config_revision = "rev-env"
-    result = await list_models()
-
-    assert not hasattr(models_module, "httpx")
-    assert result == {"models": {}, "providers": {}, "configRevision": "rev-env"}
-
-
-@pytest.mark.asyncio
-async def test_list_models_empty_providers(patch_config_client, monkeypatch):
-    from xihe_agent.llm.models import list_models
-
-    _clear_provider_env(monkeypatch)
-    patch_config_client.config_client.get_domain.return_value = {}
-    patch_config_client.config_client.config_revision = ""
-    result = await list_models()
-    assert result == {"models": {}, "providers": {}, "configRevision": ""}
-
-
-@pytest.mark.asyncio
-async def test_list_models_ignores_all_provider_env_keys(patch_config_client, monkeypatch):
-    import xihe_agent.llm.models as models_module
-    from xihe_agent.llm.models import list_models
-
-    _clear_provider_env(monkeypatch)
-    for env_name in PROVIDER_ENV_KEYS:
-        monkeypatch.setenv(env_name, "sk-test")
-    patch_config_client.config_client.config_revision = "rev-1"
-    result = await list_models()
-
-    assert not hasattr(models_module, "httpx")
-    assert result["providers"] == {}
-    assert result["models"] == {}
-
-
-@pytest.mark.asyncio
-async def test_scoped_catalog_is_cp_unmeasured_without_egress():
-    from xihe_agent.llm.models import fetch_connection_catalog
 
     config_client = MagicMock()
-    config_client.config_revision = "connection-rev"
-    config_client.redeem_provider_lease = AsyncMock()
+    config_client.config_revision = "rev-1"
+    result = await models_module.fetch_model_catalog(config_client)
 
-    result = await fetch_connection_catalog(
-        config_client,
-        [
-            {
-                "lease": "pl-test",
-                "runId": "catalog-run",
-                "connectionId": "conn-1",
-                "connectionKey": "default",
-                "providerId": "deepseek",
-                "apiTypeId": "openai-chat-completions",
-                "apiTypeVersion": 1,
-                "operation": "chat",
-                "scope": "USER",
-                "displayName": "DeepSeek",
-                "connectionRevision": 4,
-            },
-            {
-                "lease": "pl-2",
-                "runId": "catalog-run",
-                "connectionId": "conn-2",
-                "connectionKey": "secondary",
-                "providerId": "deepseek",
-                "apiTypeId": "openai-chat-completions",
-                "apiTypeVersion": 1,
-                "operation": "chat",
-                "scope": "WORKSPACE",
-                "displayName": "DeepSeek Secondary",
-                "connectionRevision": 9,
-            },
-        ],
-    )
-
-    config_client.redeem_provider_lease.assert_not_awaited()
-    assert result["models"] == {"conn-1": [], "conn-2": []}
-    assert result["providers"]["conn-1"]["status"] == "unavailable"
-    assert result["providers"]["conn-1"]["reasonCode"] == "LLM_MODEL_CATALOG_CP_OWNED"
-    assert result["providers"]["conn-1"]["connectionKey"] == "default"
-    assert result["providers"]["conn-2"]["connectionKey"] == "secondary"
-    assert result["providers"]["conn-2"]["scope"] == "WORKSPACE"
+    assert result == {"models": {}, "providers": {}, "configRevision": "rev-1"}
+    assert not hasattr(models_module, "httpx")
+    assert not hasattr(models_module, "router")
 
 
 @pytest.mark.parametrize(
@@ -172,14 +61,12 @@ def test_model_record_reads_context_window_from_context_policy(monkeypatch):
 def _patch_catalog_models(monkeypatch: pytest.MonkeyPatch, models: dict) -> None:
     """Point `model_info`'s only data source at a fixed CP `model-config.models` map."""
     import json
-    from unittest.mock import MagicMock, patch
 
     config_client = MagicMock()
     config_client.effective_entries.return_value = {
         "model-config": {"models": json.dumps(models)},
     }
     monkeypatch.setattr("xihe_agent.llm.models._models_router.config_client", config_client)
-    _ = patch  # keep import parity with the module under test
 
 
 def test_model_record_omits_metadata_for_unknown_model(monkeypatch):

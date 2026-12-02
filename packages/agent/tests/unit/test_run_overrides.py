@@ -117,7 +117,6 @@ class TestLLMConfigFromEntries:
     def test_profile_ignores_env_provider_key_and_legacy_keys(self, monkeypatch: pytest.MonkeyPatch):
         for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
-        monkeypatch.delenv("XIHE_API_BASE", raising=False)
         monkeypatch.setenv("XIHE_XIAOMI_API_KEY", "sk-mimo")
 
         cfg = LLMConfig.from_entries(
@@ -132,16 +131,6 @@ class TestLLMConfigFromEntries:
 
         assert cfg.provider == "xiaomi"
         assert cfg.model == "mimo-v2.5"
-        assert cfg.api_base == "https://api.xiaomimimo.com/v1"
-
-    def test_env_base_url_beats_provider_default(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setenv("XIHE_API_BASE", "https://proxy.example.test/v1")
-
-        cfg = LLMConfig.from_entries(
-            {"profile": '{"providerId":"deepseek","connectionKey":"default","model":"deepseek-chat"}'}
-        )
-
-        assert cfg.api_base == "https://proxy.example.test/v1"
 
     def test_no_profile_has_no_implicit_default(self, monkeypatch: pytest.MonkeyPatch):
         """PLAN-0504 decision #10: empty identity, readiness fails closed."""

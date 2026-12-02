@@ -2,19 +2,6 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from loguru import logger
-
-from xihe_agent.service_token import resolve_service_token
-
-router = APIRouter()
-
-
-def verify_service_token(request: Request) -> None:
-    expected = resolve_service_token()
-    if request.headers.get("Authorization") != f"Bearer {expected}":
-        raise HTTPException(status_code=401, detail="Authorization required")
-
 
 class _ModelsRouter:
     """Catalog router, lazily bound to the process config client."""
@@ -146,119 +133,10 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
 async def fetch_model_catalog(config_client: Any) -> dict[str, Any]:
     """Return the process-level catalog without any provider egress.
 
-    task-1736 P1-2: model discovery is CP-owned. The Agent endpoint now serves
-    the cached catalog; real discovery arrives through the scoped connection
-    lease path below.
+    task-1736 P1-2: model discovery is CP-owned. The Agent keeps only the
+    readiness-facing empty catalog; it has no model-directory endpoint and
+    never redeems a provider lease for discovery.
     """
     if config_client is None:
         return {"models": {}, "providers": {}, "configRevision": ""}
     return {"models": {}, "providers": {}, "configRevision": config_client.config_revision}
-
-
-async def fetch_connection_catalog(
-    config_client: Any,
-    connections: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Report connection catalog entries without provider egress.
-
-    task-1736 P1-2: provider model discovery is CP-owned. The Agent must not
-    redeem a provider credential or call a provider model-directory endpoint.
-    This retained legacy route returns an explicit owned-by-CP code instead of
-    silently opening the retired direct path.
-
-    The envelope shape stays ``{models, providers, configRevision}`` and maps
-    remain keyed by connectionId so two connections of the same provider stay
-    separate.
-    """
-    results: dict[str, list[str]] = {}
-    provider_catalog: dict[str, dict[str, Any]] = {}
-    revision = getattr(config_client, "config_revision", "")
-    for descriptor in connections:
-        if not isinstance(descriptor, dict):
-            continue
-        provider_id = str(descriptor.get("providerId", ""))
-        connection_id = str(descriptor.get("connectionId", ""))
-        if not provider_id or not connection_id or connection_id in provider_catalog:
-            continue
-        results[connection_id] = []
-        provider_catalog[connection_id] = {
-            "connectionId": connection_id,
-            "connectionKey": str(descriptor.get("connectionKey", "")),
-            "providerId": provider_id,
-            "apiTypeId": str(descriptor.get("apiTypeId", "")),
-            "apiTypeVersion": int(descriptor.get("apiTypeVersion", 0) or 0),
-            "operation": str(descriptor.get("operation", "")),
-            "scope": descriptor.get("scope", "USER"),
-            "displayName": descriptor.get("displayName", provider_id),
-            "status": "unavailable",
-            "reasonCode": "LLM_MODEL_CATALOG_CP_OWNED",
-            "models": [],
-            "verifiedAt": None,
-            "connectionRevision": descriptor.get("connectionRevision"),
-            "configRevision": revision,
-        }
-    return {
-        "models": results,
-        "providers": provider_catalog,
-        "configRevision": revision,
-    }
-
-
-@router.get("/internal/v1/agent/models")
-async def list_models(_token: None = Depends(verify_service_token)):
-    """Serve the process catalog without provider egress."""
-    cc = _models_router.config_client
-    return await fetch_model_catalog(cc)
-
-
-@router.post("/internal/v1/agent/models")
-async def list_scoped_models(request: Request, _token: None = Depends(verify_service_token)):
-    cc = _models_router.config_client
-    data = await request.json()
-    connections = data.get("connections", []) if isinstance(data, dict) else []
-    if not isinstance(connections, list):
-        raise HTTPException(status_code=400, detail="connections must be an array")
-    return await fetch_connection_catalog(cc, connections)
-
-
-@router.get("/internal/v1/agent/embedding-models")
-async def list_embedding_models(_token: None = Depends(verify_service_token)):
-    """List embedding models declared by the configured providers (task-1203).
-
-    The former source was a bundled SDK cost map's ``mode == embedding`` rows. That
-    table is gone and there is no CP-side replacement yet (the model-metadata card
-    covers it), so the list is now driven by what the operator configured —
-    ``embeddingModels`` on an ``model-config`` entry. Empty config means empty list:
-    we never invent provider/model rows, and callers treat empty as "not available".
-    """
-    cc = _models_router.config_client
-    if cc is None:
-        return {"models": []}
-    entries: list[dict[str, Any]] = []
-    try:
-        entries = list(cc.effective_entries().values())
-    except Exception:
-        entries = []
-    result: list[dict[str, Any]] = []
-    for entry in entries:
-        declared = entry.get("embeddingModels") if isinstance(entry, dict) else None
-        if not isinstance(declared, str) or not declared.strip():
-            continue
-        try:
-            parsed = json.loads(declared)
-        except ValueError:
-            logger.warning("embeddingModels is not valid JSON; skipping entry")
-            continue
-        if not isinstance(parsed, list):
-            continue
-        for item in parsed:
-            if not isinstance(item, dict) or not item.get("model"):
-                continue
-            result.append(
-                {
-                    "model": str(item["model"]),
-                    "provider": str(item.get("provider") or ""),
-                    "dimensions": item.get("dimensions"),
-                }
-            )
-    return {"models": result}

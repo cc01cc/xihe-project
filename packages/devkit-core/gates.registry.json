@@ -86,6 +86,25 @@
       ]
     },
     {
+      "id": "check:provider-egress",
+      "category": "security",
+      "since": "task-1736",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": "packages/agent",
+      "executor": {
+        "kind": "tool",
+        "file": "A03-xihe/packages/agent/pyproject.toml",
+        "args": [
+          "pytest",
+          "-q",
+          "tests/unit/test_provider_egress_boundary.py"
+        ]
+      },
+      "mode": "enforce",
+      "command": "uv run pytest -q tests/unit/test_provider_egress_boundary.py",
+      "aggregate": true
+    },
+    {
       "id": "lint:cp",
       "category": "language",
       "since": "task-583",

@@ -17,7 +17,6 @@ from xihe_agent.llm.provider_config import (
     PROVIDER_DEFAULTS,
     ProviderName,
     _provider_for_model,
-    default_api_base,
     parse_llm_profile,
     parse_model_params,
 )
@@ -30,14 +29,13 @@ __all__ = [
     "PROVIDER_DEFAULTS",
     "ProviderName",
     "create_llm",
-    "default_api_base",
     "parse_llm_profile",
     "parse_model_params",
 ]
 
 
 class LLMRouteConfigError(RuntimeError):
-    """Resolved route would silently fall back to a provider default endpoint (PLAN-0364 M3)."""
+    """A local provider transport was requested after CP-mediated egress became mandatory."""
 
 
 def _normalize_outbound_messages(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
@@ -132,7 +130,6 @@ def _strip_reasoning_content(messages: Sequence[BaseMessage]) -> list[BaseMessag
 class LLMConfig(BaseModel):
     provider: str = "deepseek"
     route_provider: str = ""
-    api_base: str = ""
     model: str = ""
     timeout: float = 60.0
     max_tokens: int = 4096
@@ -142,7 +139,6 @@ class LLMConfig(BaseModel):
         return LLMConfig(
             provider=self.provider,
             route_provider=self.route_provider,
-            api_base=self.api_base,
             model=model or self.model,
             timeout=self.timeout,
             max_tokens=self.max_tokens,
@@ -168,13 +164,11 @@ class LLMConfig(BaseModel):
         provider = provider_str or "mock"
 
         defaults = PROVIDER_DEFAULTS.get(provider, {})
-        api_base = os.getenv("XIHE_API_BASE", "") or defaults.get("api_base", "")
         if not model:
             model = os.getenv("XIHE_MODEL", "") or defaults.get("model", "")
 
         return cls(
             provider=provider,
-            api_base=api_base.rstrip("/"),
             model=model,
             timeout=float(os.getenv("XIHE_LLM_TIMEOUT", "60")),
             max_tokens=int(os.getenv("XIHE_MAX_TOKENS", "4096")),
@@ -204,18 +198,12 @@ class LLMConfig(BaseModel):
         provider = profile["providerId"] if profile else ""
         model = profile["model"] if profile else ""
 
-        # Config holds no credentials. The per-run provider connection lease is
-        # the only credential source; non-mock local transport is gone.
-        defaults = PROVIDER_DEFAULTS.get(provider, {})
-        api_base = os.getenv("XIHE_API_BASE", "") or defaults.get("api_base", "")
-
         # PLAN-0523 T3.6 (决策 #13): the layer-global sampling keys
         # (timeout/maxTokens/temperature) are retired with the CP schema keys
         # and the V69 cleanup migration — no compat reads. Sampling overrides
         # come only from the per-model `modelParams` map (parse_model_params).
         return cls(
             provider=provider,
-            api_base=api_base.rstrip("/"),
             model=model,
         )
 

@@ -37,7 +37,6 @@ def _report(status: str, source: str = "instance") -> dict:
 def test_derive_llm_ready_requires_verified_default_model():
     config = LLMConfig(
         provider="openai",
-        api_base="https://provider.test/v1",
         model="gpt-test",
     )
     catalog = {
@@ -109,7 +108,6 @@ def test_derive_llm_ready_treats_code_defaults_as_unconfigured(source):
     """
     config = LLMConfig(
         provider="openai",
-        api_base="https://provider.test/v1",
         model="gpt-test",
     )
     catalog = {
