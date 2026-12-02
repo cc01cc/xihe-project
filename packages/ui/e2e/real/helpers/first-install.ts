@@ -496,7 +496,7 @@ export async function createDefaultAgentSessionThroughUi(
     ledger: GoldPathLedger,
 ): Promise<string> {
     const selector = page.getByTestId("workspace-agent-principal-select");
-    const create = page.getByTestId("workspace-create-session");
+    const create = page.getByTestId("sessions-index-new");
     await expect(create).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
     await expect(
         selector,

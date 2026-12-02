@@ -1,5 +1,7 @@
 // timeout-exempt: empty-packaged-install -> administrator -> DeepSeek verify -> first Agent reply is a real-provider L2 path
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../timeouts";
 import {
     addressParticipant,
@@ -95,6 +97,20 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
         const trace = new FirstInstallTrace();
         trace.install(page);
         const ledger = new GoldPathLedger();
+        const consoleErrors: string[] = [];
+        const pageErrors: string[] = [];
+        const requestFailures: Array<{ url: string; method: string; failure: string }> = [];
+        page.on("console", (message) => {
+            if (message.type() === "error") consoleErrors.push(message.text());
+        });
+        page.on("pageerror", (error) => pageErrors.push(error.message));
+        page.on("requestfailed", (request) =>
+            requestFailures.push({
+                url: request.url(),
+                method: request.method(),
+                failure: request.failure()?.errorText ?? "unknown",
+            }),
+        );
         const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
         const deepseekKey = (
             process.env.XIHE_E2E_DEEPSEEK_KEY ??
@@ -290,6 +306,15 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                 trace.enter(12, "Playwright MCP tools/list and tools/call");
                 await exercisePlaywrightMcp(request, account, workspaceId);
             }
+            const browserErrorsPath = join(
+                process.env.XIHE_MOCK_OUTPUT_DIR ?? ".",
+                "browser-errors.json",
+            );
+            writeFileSync(
+                browserErrorsPath,
+                `${JSON.stringify({ consoleErrors, pageErrors, requestFailures }, null, 2)}\n`,
+                "utf8",
+            );
         } catch (cause) {
             const failure = trace.failure(cause);
             console.error(JSON.stringify(trace.snapshot()));
@@ -298,6 +323,9 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                     {
                         ...trace.snapshot(),
                         failure: failure.message,
+                        consoleErrors,
+                        pageErrors,
+                        requestFailures,
                     },
                     null,
                     2,
