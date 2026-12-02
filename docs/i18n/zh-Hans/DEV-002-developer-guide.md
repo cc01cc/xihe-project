@@ -345,6 +345,32 @@ mise run validate
 
 新增门时必须同时登记 owner、执行面和自测。只交付脚本而没有执行入口的，按真孤儿处理。
 
+### 5.4 CP 构建目录参数
+
+CP 的 `-Dxihe.target.dir` 必须用正斜杠。Git Bash 会把反斜杠路径转义成 `H:` 加控制或私用区字符，
+Maven 随后把它当成仓内相对目录，生成 `packages/control-plane/H…` 构建树。
+
+直接在 PowerShell 调用时，值必须整体引在一个参数里：
+
+```powershell
+cd packages/control-plane
+mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile
+```
+
+从 Git Bash 或其它 shell 调用时，先过 `scripts/cp-mvn.ps1`；它把目标目录作为 `-TargetDir` 显式参数，
+在启动 Maven 前拒绝反斜杠、控制字符、私用区字符、第二个冒号和多段相对路径：
+
+```powershell
+cd packages/control-plane
+& ../scripts/cp-mvn.ps1 -TargetDir C:/zeotmp/cp-build-a test-compile
+```
+
+回归只校验参数、不启动 Maven：
+
+```powershell
+node --test ../scripts/__tests__/cp-mvn.test.mjs
+```
+
 ## 6. Rust 构建缓存
 
 构建产物位置由 `XH_CARGO_TARGET_ROOT` 决定，本机值写 gitignored 的 `mise.local.toml`。布局是 `<root>/{main,stack-N,e2e}`；linked worktree 再加一层 worktree 名。

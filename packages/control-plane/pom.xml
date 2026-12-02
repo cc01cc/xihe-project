@@ -57,10 +57,20 @@
           task-8: absolute build-directory override, so two lanes can build the SAME checkout in
           parallel without sharing one `target/` (the race the D32-26 note above describes).
 
-          Usage: `mvn -o -q "-Dxihe.target.dir=<abs-path>" test-compile` (or `test`). The whole output
-          tree moves — `classes`, `test-classes`, `surefire-reports` — so the two runs cannot delete
-          each other's class files mid-test. Prefer a directory outside the checkout (and, on this
-          machine, outside `H:`): `H:\zeotmp\cp-build-a`, `C:/xihe-cp-build-b`.
+          Usage (PowerShell; the value must be a single quoted argument):
+          `mvn -o -q "-Dxihe.target.dir=<abs-path>" test-compile` (or `test`). The whole output tree
+          moves — `classes`, `test-classes`, `surefire-reports` — so the two runs cannot delete
+          each other's class files mid-test. Prefer a directory outside the checkout:
+          `C:/zeotmp/cp-build-a`.
+
+          Accepted values (checked by `scripts/cp-mvn.ps1` before Maven runs, task-1754):
+          - `C:/zeotmp/cp-build-a` — absolute with forward slashes
+          - `target-lane` — exactly one relative segment under this package
+
+          Rejected values, each failing before any output is created:
+          - any backslash; Git Bash turns `H:\zeotmp\x` into `H:` plus control/private-use chars
+          - a colon other than the single drive colon, or any control/private-use character
+          - `./x`, `../x` and `a/b` — more than one relative segment
 
           Default = `${project.basedir}/target${xihe.build.suffix}`, i.e. byte-for-byte the previous
           behaviour: plain `mvn` still uses `target/`, and `-Dxihe.build.suffix=-b` still produces
