@@ -261,7 +261,7 @@ final class CpArchitectureRules {
      */
     static final List<SliceCycleBaselineEntry> CP_SLICE_CYCLE_BASELINE = List.of(
             entry("agent", "config", "policy", "principal"),
-            entry("audit", "chat", "config", "mcp", "operation", "policy", "workspace"),
+            entry("audit", "config"),
             entry("auth", "audit", "config", "policy", "telemetry", "workspace"),
             entry("chat", "audit", "auth", "checkpoint", "config", "context", "event", "files", "mcp",
                     "operation", "plugin", "policy", "principal", "provider", "runtime", "scheduled", "skill",
@@ -285,7 +285,7 @@ final class CpArchitectureRules {
                     "workspace"),
             entry("provider", "auth", "chat", "config", "context", "credentials", "policy", "workspace"),
             entry("runtime", "config", "event", "importjob", "workspace"),
-            entry("scheduled", "audit", "auth", "chat", "config", "event", "operation", "policy", "principal",
+            entry("scheduled", "audit", "auth", "chat", "config", "event", "policy", "principal",
                     "workspace"),
             entry("skill", "auth", "chat", "config", "policy", "principal", "workspace"),
             entry("status", "files"),
@@ -310,7 +310,7 @@ final class CpArchitectureRules {
     }
 
     /** task-132: the whitelisted edge count, i.e. the ceiling the shrink-only test enforces. */
-    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 156;
+    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 150;
 
     /**
      * task-132: build the slice-cycle rule for an arbitrary assignment and baseline. Extracted as a factory so

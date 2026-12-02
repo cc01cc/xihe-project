@@ -85,10 +85,11 @@ final class CpModuleAssignment implements SliceAssignment {
             return "runtime";
         }
         if (name.startsWith("Terminal")) {
-            return "runtime";
+            return "mcp";
         }
-        if (name.equals("RunRootGrantsService")) {
-            return "chat";
+        if (name.equals("RunRootGrants") || name.equals("RunRootGrantsService")
+                || name.equals("RunWorkspaceRootsReader")) {
+            return "run";
         }
         if (name.startsWith("RunCheckpoint")) {
             return "checkpoint";
@@ -240,13 +241,13 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("TeamTask")) {
             return "chat";
         }
-        // task-1653: the collaboration-ref visibility seam reads the workspace task,
-        // calendar, announcement and decision faces. Those rows and services belong
-        // to the workspace collaboration surface, so keep the aggregator there rather
-        // than growing a one-type module or splitting its dependencies across slices.
+        // task-1653/task-1747: the ref visibility read model is a shared, read-only
+        // collaboration face; it must not inherit the workspace write service's slice.
         if (name.startsWith("RefVisibility") || name.startsWith("RefResolver")) {
-            return "workspace";
+            return "collab";
         }
+        // The decision write face remains in workspace until its WorkspaceService
+        // dependency is replaced by a client/port seam (task-1747).
         if (name.startsWith("Calendar") || name.startsWith("Announcement")
                 || name.startsWith("CollabDecision") || name.equals("DecisionService")) {
             return "workspace";
