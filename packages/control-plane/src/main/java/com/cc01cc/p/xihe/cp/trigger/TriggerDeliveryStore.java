@@ -85,6 +85,14 @@ public class TriggerDeliveryStore {
                 """, reason, subscriptionId);
     }
 
+    public int updateActionSpec(UUID subscriptionId, String actionSpecJson) {
+        return jdbc.update("""
+                UPDATE trigger_subscriptions
+                SET action_spec = ?::jsonb, updated_at = NOW()
+                WHERE id = ?
+                """, actionSpecJson, subscriptionId);
+    }
+
     public void insertDelivery(UUID eventId, TriggerRecords.Subscription subscription) {
         jdbc.update("""
                 INSERT INTO trigger_deliveries (

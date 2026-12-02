@@ -2,12 +2,10 @@ package com.cc01cc.p.xihe.cp.webhook;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.event.TriggerAutomationPort;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
-import com.cc01cc.p.xihe.cp.event.TriggerRecords;
-import com.cc01cc.p.xihe.cp.trigger.TriggerSubscriptionService;
-import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import org.springframework.http.HttpStatus;
@@ -26,21 +24,18 @@ import java.util.UUID;
 @Service
 public class WebhookEndpointService {
 
-    private final TriggerSubscriptionService subscriptions;
-    private final TriggerDeliveryStore deliveries;
+    private final TriggerAutomationPort automations;
     private final WebhookEndpointRepository endpoints;
     private final WebhookCrypto crypto;
     private final RequesterAuthority authority;
     private final AuditLogger audit;
 
-    public WebhookEndpointService(TriggerSubscriptionService subscriptions,
-                                  TriggerDeliveryStore deliveries,
+    public WebhookEndpointService(TriggerAutomationPort automations,
                                   WebhookEndpointRepository endpoints,
                                   WebhookCrypto crypto,
                                   RequesterAuthority authority,
                                   AuditLogger audit) {
-        this.subscriptions = subscriptions;
-        this.deliveries = deliveries;
+        this.automations = automations;
         this.endpoints = endpoints;
         this.crypto = crypto;
         this.authority = authority;
@@ -67,20 +62,20 @@ public class WebhookEndpointService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "webhook.received allows notify_human, start_agent_run and start_workspace_job");
         }
-        TriggerRecords.Subscription subscription = subscriptions.create(
+        UUID subscriptionId = automations.createSystemAutomation(
+                new TriggerAutomationPort.CreateRequest(
                 workspaceId, "user", callerId, TriggerTypes.EventType.WEBHOOK_RECEIVED,
                 (ObjectNode) JsonNodeFactory.instance.objectNode(),
-                TriggerTypes.HandlerKind.AUTOMATION, actionKind, actionSpec,
-                "user", callerId);
+                actionKind, actionSpec, "user", callerId));
         UUID endpointId = UUID.randomUUID();
         String secret = crypto.newSecret();
-        endpoints.insert(endpointId, subscription.id(),
+        endpoints.insert(endpointId, subscriptionId,
                 crypto.encrypt(endpointId.toString(), secret), crypto.keyVersion(), callerId);
         audit.recordDurableChange(callerId.toString(), workspaceId.toString(),
                 "webhook_endpoint_created", "webhook_endpoint", endpointId.toString(),
-                "subscriptionId=" + subscription.id());
+                "subscriptionId=" + subscriptionId);
         return new CreatedEndpointView(
-                new EndpointView(endpointId, subscription.id(), workspaceId, true), secret);
+                new EndpointView(endpointId, subscriptionId, workspaceId, true), secret);
     }
 
     @Transactional
@@ -94,7 +89,7 @@ public class WebhookEndpointService {
             throw new CpApiException(HttpStatus.NOT_FOUND, "WEBHOOK_ENDPOINT_NOT_FOUND",
                     "Webhook endpoint not found");
         }
-        deliveries.cancelPendingForSubscription(endpoint.subscriptionId(), "endpoint_disabled");
+        automations.cancelPending(endpoint.subscriptionId(), "endpoint_disabled");
         audit.recordDurableChange(callerId.toString(), workspaceId.toString(),
                 "webhook_endpoint_disabled", "webhook_endpoint", endpointId.toString(),
                 "subscriptionId=" + endpoint.subscriptionId());

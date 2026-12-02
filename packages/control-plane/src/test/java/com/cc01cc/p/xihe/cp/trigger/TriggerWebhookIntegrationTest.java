@@ -123,8 +123,9 @@ class TriggerWebhookIntegrationTest {
         crypto = new WebhookCrypto(new EnvelopeEncryptionService(java.util.Map.of("v1", KEY), "v1"));
         WebhookEndpointRepository endpointRows = new WebhookEndpointRepository(jdbc);
         WebhookReceiptRepository receiptRows = new WebhookReceiptRepository(jdbc);
-        endpoints = new WebhookEndpointService(subscriptions, deliveryStore, endpointRows, crypto,
-                authority, audit);
+        endpoints = new WebhookEndpointService(
+                new TriggerAutomationAdapter(subscriptions, deliveryStore),
+                endpointRows, crypto, authority, audit);
         TriggerEventPublisher publisher = new TriggerEventPublisher(eventStore);
         ingress = new WebhookIngressService(endpointRows, receiptRows, crypto,
                 new WebhookHmacVerifier(),

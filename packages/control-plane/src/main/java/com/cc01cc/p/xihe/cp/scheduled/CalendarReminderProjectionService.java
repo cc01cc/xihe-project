@@ -1,11 +1,8 @@
 package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
-import com.cc01cc.p.xihe.cp.event.TriggerRecords;
-import com.cc01cc.p.xihe.cp.trigger.TriggerSubscriptionService;
+import com.cc01cc.p.xihe.cp.event.TriggerAutomationPort;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -36,22 +33,19 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING);
 
     private final ScheduledTaskRepository scheduledTasks;
-    private final TriggerSubscriptionService subscriptions;
-    private final TriggerDeliveryStore deliveries;
+    private final TriggerAutomationPort automations;
     private final CalendarReminderRepository reminders;
     private final CalendarReminderOccurrenceLookup calendarOccurrences;
     private final ObjectMapper objectMapper;
 
     public CalendarReminderProjectionService(
             ScheduledTaskRepository scheduledTasks,
-            TriggerSubscriptionService subscriptions,
-            TriggerDeliveryStore deliveries,
+            TriggerAutomationPort automations,
             CalendarReminderRepository reminders,
             CalendarReminderOccurrenceLookup calendarOccurrences,
             ObjectMapper objectMapper) {
         this.scheduledTasks = scheduledTasks;
-        this.subscriptions = subscriptions;
-        this.deliveries = deliveries;
+        this.automations = automations;
         this.reminders = reminders;
         this.calendarOccurrences = calendarOccurrences;
         this.objectMapper = objectMapper;
@@ -130,7 +124,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         for (CalendarReminderRepository.ReminderConfig config : configs) {
             boolean alreadyPublished = reminders.hasPublishedOccurrence(config.scheduledTaskId());
             reminders.cancelOpenOccurrences(config.scheduledTaskId());
-            deliveries.cancelPendingForSubscription(config.subscriptionId(), "calendar_rescheduled");
+            automations.cancelPending(config.subscriptionId(), "calendar_rescheduled");
             ScheduledTask task = scheduledTasks.findById(config.scheduledTaskId()).orElse(null);
             if (task == null) {
                 continue;
@@ -200,7 +194,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
 
     private void cancelOne(CalendarReminderRepository.ReminderConfig config, String reason) {
         reminders.cancelOpenOccurrences(config.scheduledTaskId());
-        deliveries.cancelPendingForSubscription(config.subscriptionId(), reason);
+        automations.cancelPending(config.subscriptionId(), reason);
         scheduledTasks.findById(config.scheduledTaskId()).ifPresent(task -> {
             if (ACTIVE_SCHEDULE_STATUSES.contains(task.getStatus()) || task.isEnabled()) {
                 task.setStatus(ScheduledTask.STATUS_CANCELLED);
@@ -224,18 +218,17 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         ObjectNode filter = objectMapper.createObjectNode();
         filter.putArray("refs").add(CalendarReminderKeys.projectionRef(reminderId));
         ObjectNode action = notificationAction(occurrence);
-        TriggerRecords.Subscription subscription = subscriptions.create(
+        return automations.createSystemAutomation(new TriggerAutomationPort.CreateRequest(
                 occurrence.workspaceId(), "user", occurrence.ownerUserId(),
                 TriggerTypes.EventType.CALENDAR_STARTING_SOON, filter,
-                TriggerTypes.HandlerKind.AUTOMATION, TriggerTypes.ActionKind.NOTIFY_HUMAN,
-                action, "system", occurrence.ownerUserId());
-        return subscription.id();
+                TriggerTypes.ActionKind.NOTIFY_HUMAN, action, "system",
+                occurrence.ownerUserId()));
     }
 
     private void updateSubscriptionAction(CalendarReminderOccurrence occurrence,
                                           CalendarReminderRepository.ReminderConfig config) {
-        String action = writeJson(notificationAction(occurrence));
-        reminders.updateSubscriptionAction(config.subscriptionId(), action);
+        automations.replaceActionSpec(new TriggerAutomationPort.ActionSpecReplacement(
+                config.subscriptionId(), notificationAction(occurrence)));
     }
 
     private ObjectNode notificationAction(CalendarReminderOccurrence occurrence) {
@@ -258,15 +251,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         ArrayNode participantIds = payload.putArray("participantIds");
         occurrence.humanParticipantIds().forEach(participantIds::add);
         return payload;
-    }
-
-    private String writeJson(JsonNode node) {
-        try {
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception failure) {
-            throw new IllegalStateException("Calendar reminder action could not be serialized",
-                    failure);
-        }
     }
 
     private static boolean reminderEligible(CalendarReminderOccurrence occurrence) {

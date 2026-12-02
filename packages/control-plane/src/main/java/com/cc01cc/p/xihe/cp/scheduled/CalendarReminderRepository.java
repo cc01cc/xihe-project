@@ -82,14 +82,6 @@ public class CalendarReminderRepository {
         return count != null && count > 0;
     }
 
-    public int updateSubscriptionAction(UUID subscriptionId, String actionSpecJson) {
-        return jdbc.update("""
-                UPDATE trigger_subscriptions
-                SET action_spec = ?::jsonb, updated_at = NOW()
-                WHERE id = ?
-                """, actionSpecJson, subscriptionId);
-    }
-
     public record ReminderConfig(
             UUID id,
             UUID workspaceId,
