@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "deliveryId": "80000000-0000-4000-8000-000000000001",
+  "eventId": "20000000-0000-4000-8000-000000000001",
+  "subscriptionId": "70000000-0000-4000-8000-000000000011",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "channel": "automation",
+  "dedupeKey": "calendar.event.starting_soon:cal:ffffffff-ffff-4fff-8fff-ffffffffffff:2026-12-02T09:00:00Z:600",
+  "status": "pending",
+  "attempts": 0,
+  "nextAttemptAt": "2026-12-02T08:50:01Z",
+  "lastError": null,
+  "deadLetterAt": null,
+  "leaseOwner": null,
+  "leaseExpiresAt": null,
+  "resultRef": null
+}

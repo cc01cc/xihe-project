@@ -1,0 +1,371 @@
+{
+  "asyncapi": "3.0.0",
+  "id": "urn:xh:events:v1",
+  "info": {
+    "title": "XH Event Contract",
+    "version": "1.0.0",
+    "description": "Language-neutral XH Event -> Subscription -> Handler -> Action contract."
+  },
+  "defaultContentType": "application/json",
+  "servers": {
+    "controlPlane": {
+      "host": "control-plane",
+      "protocol": "xh-outbox",
+      "protocolVersion": "1"
+    }
+  },
+  "channels": {
+    "approvalRequested": {
+      "address": "xh.events.approval.requested",
+      "title": "approval.requested",
+      "messages": {
+        "approvalRequested": {
+          "$ref": "#/components/messages/approvalRequested"
+        }
+      },
+      "x-xh-event-type": "approval.requested",
+      "x-xh-origin": [
+        "control_plane"
+      ],
+      "x-xh-visibility": "session",
+      "x-xh-actions": [
+        "advise"
+      ],
+      "x-xh-delivery": "advice",
+      "x-xh-dedupe-template": "approval.requested:{requestId}",
+      "x-xh-status": "active",
+      "x-xh-advice-only": true
+    },
+    "chatRunTerminal": {
+      "address": "xh.events.chat.run.terminal",
+      "title": "chat.run.terminal",
+      "messages": {
+        "chatRunTerminal": {
+          "$ref": "#/components/messages/chatRunTerminal"
+        }
+      },
+      "x-xh-event-type": "chat.run.terminal",
+      "x-xh-origin": [
+        "control_plane"
+      ],
+      "x-xh-visibility": "session",
+      "x-xh-actions": [
+        "notify_human",
+        "wake_agent",
+        "start_agent_run"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "chat.run.terminal:{runId}",
+      "x-xh-status": "active"
+    },
+    "jobTerminal": {
+      "address": "xh.events.job.terminal",
+      "title": "job.terminal",
+      "messages": {
+        "jobTerminal": {
+          "$ref": "#/components/messages/jobTerminal"
+        }
+      },
+      "x-xh-event-type": "job.terminal",
+      "x-xh-origin": [
+        "control_plane"
+      ],
+      "x-xh-visibility": "workspace",
+      "x-xh-actions": [
+        "notify_human",
+        "start_agent_run",
+        "start_workspace_job"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "job.terminal:{jobId}",
+      "x-xh-status": "active"
+    },
+    "workspaceFileChanged": {
+      "address": "xh.events.workspace.file.changed",
+      "title": "workspace.file.changed",
+      "messages": {
+        "workspaceFileChanged": {
+          "$ref": "#/components/messages/workspaceFileChanged"
+        }
+      },
+      "x-xh-event-type": "workspace.file.changed",
+      "x-xh-origin": [
+        "runtime"
+      ],
+      "x-xh-visibility": "workspace",
+      "x-xh-actions": [
+        "notify_human",
+        "start_agent_run",
+        "start_workspace_job"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "workspace.file.changed:{sourceEventId}",
+      "x-xh-status": "active",
+      "x-xh-requires-source-event-id": true,
+      "x-xh-direct-object-creation": false
+    },
+    "scheduleDue": {
+      "address": "xh.events.schedule.due",
+      "title": "schedule.due",
+      "messages": {
+        "scheduleDue": {
+          "$ref": "#/components/messages/scheduleDue"
+        }
+      },
+      "x-xh-event-type": "schedule.due",
+      "x-xh-origin": [
+        "scheduler"
+      ],
+      "x-xh-visibility": "owner",
+      "x-xh-actions": [
+        "notify_human",
+        "wake_agent",
+        "start_agent_run",
+        "start_workspace_job"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "schedule.due:{scheduleId}:{occurrenceKey}",
+      "x-xh-status": "active",
+      "x-xh-requires-occurrence-key": true,
+      "x-xh-time-source-only": true
+    },
+    "calendarStartingSoon": {
+      "address": "xh.events.calendar.event.starting_soon",
+      "title": "calendar.event.starting_soon",
+      "messages": {
+        "calendarStartingSoon": {
+          "$ref": "#/components/messages/calendarStartingSoon"
+        }
+      },
+      "x-xh-event-type": "calendar.event.starting_soon",
+      "x-xh-origin": [
+        "calendar"
+      ],
+      "x-xh-visibility": "participants",
+      "x-xh-actions": [
+        "notify_human",
+        "wake_agent",
+        "start_agent_run"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "calendar.event.starting_soon:{occurrenceKey}:{offsetSec}",
+      "x-xh-status": "active",
+      "x-xh-requires-occurrence-key": true,
+      "x-xh-default-notify-only": true
+    },
+    "workspaceTaskCompleted": {
+      "address": "xh.events.workspace_task.completed",
+      "title": "workspace_task.completed",
+      "messages": {
+        "workspaceTaskCompleted": {
+          "$ref": "#/components/messages/workspaceTaskCompleted"
+        }
+      },
+      "x-xh-event-type": "workspace_task.completed",
+      "x-xh-origin": [
+        "control_plane"
+      ],
+      "x-xh-visibility": "workspace",
+      "x-xh-actions": [
+        "notify_human",
+        "wake_agent",
+        "start_agent_run",
+        "start_workspace_job"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "workspace_task.completed:{taskId}:{revision}",
+      "x-xh-status": "active",
+      "x-xh-cas-transition": "in_progress->done",
+      "x-xh-blocked-is-derived": true
+    },
+    "webhookReceived": {
+      "address": "xh.events.webhook.received",
+      "title": "webhook.received",
+      "messages": {
+        "webhookReceived": {
+          "$ref": "#/components/messages/webhookReceived"
+        }
+      },
+      "x-xh-event-type": "webhook.received",
+      "x-xh-origin": [
+        "webhook"
+      ],
+      "x-xh-visibility": "workspace",
+      "x-xh-actions": [
+        "notify_human",
+        "start_agent_run",
+        "start_workspace_job"
+      ],
+      "x-xh-delivery": "automation",
+      "x-xh-dedupe-template": "webhook.received:{externalEventId}",
+      "x-xh-status": "reserved",
+      "x-xh-body-max-bytes": 131072
+    }
+  },
+  "operations": {
+    "receiveApprovalRequested": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/approvalRequested"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/approvalRequested/messages/approvalRequested"
+        }
+      ],
+      "x-xh-handler": "advice"
+    },
+    "receiveChatRunTerminal": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/chatRunTerminal"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/chatRunTerminal/messages/chatRunTerminal"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveJobTerminal": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/jobTerminal"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/jobTerminal/messages/jobTerminal"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveWorkspaceFileChanged": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/workspaceFileChanged"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/workspaceFileChanged/messages/workspaceFileChanged"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveScheduleDue": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/scheduleDue"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/scheduleDue/messages/scheduleDue"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveCalendarStartingSoon": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/calendarStartingSoon"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/calendarStartingSoon/messages/calendarStartingSoon"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveWorkspaceTaskCompleted": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/workspaceTaskCompleted"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/workspaceTaskCompleted/messages/workspaceTaskCompleted"
+        }
+      ],
+      "x-xh-handler": "automation"
+    },
+    "receiveWebhookReceived": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/webhookReceived"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/webhookReceived/messages/webhookReceived"
+        }
+      ],
+      "x-xh-handler": "automation"
+    }
+  },
+  "components": {
+    "messages": {
+      "approvalRequested": {
+        "name": "approvalRequested",
+        "title": "approval.requested",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/approvalRequested"
+        }
+      },
+      "chatRunTerminal": {
+        "name": "chatRunTerminal",
+        "title": "chat.run.terminal",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/chatRunTerminal"
+        }
+      },
+      "jobTerminal": {
+        "name": "jobTerminal",
+        "title": "job.terminal",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/jobTerminal"
+        }
+      },
+      "workspaceFileChanged": {
+        "name": "workspaceFileChanged",
+        "title": "workspace.file.changed",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/workspaceFileChanged"
+        }
+      },
+      "scheduleDue": {
+        "name": "scheduleDue",
+        "title": "schedule.due",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/scheduleDue"
+        }
+      },
+      "calendarStartingSoon": {
+        "name": "calendarStartingSoon",
+        "title": "calendar.event.starting_soon",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/calendarStartingSoon"
+        }
+      },
+      "workspaceTaskCompleted": {
+        "name": "workspaceTaskCompleted",
+        "title": "workspace_task.completed",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/workspaceTaskCompleted"
+        }
+      },
+      "webhookReceived": {
+        "name": "webhookReceived",
+        "title": "webhook.received",
+        "contentType": "application/json",
+        "payload": {
+          "$ref": "./schemas/event.schema.json#/$defs/webhookReceived"
+        }
+      }
+    }
+  }
+}

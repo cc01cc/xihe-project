@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.local/spec/events/schemas/event-envelope.schema.json",
+  "title": "XH event envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "payloadVersion",
+    "occurredAt",
+    "workspaceId",
+    "origin",
+    "actor",
+    "subject",
+    "refs",
+    "revision",
+    "dedupeKey",
+    "visibility",
+    "automationDepth",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "approval.requested",
+        "chat.run.terminal",
+        "job.terminal",
+        "workspace.file.changed",
+        "schedule.due",
+        "calendar.event.starting_soon",
+        "workspace_task.completed",
+        "webhook.received"
+      ]
+    },
+    "payloadVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "origin": {
+      "$ref": "#/$defs/origin"
+    },
+    "actor": {
+      "$ref": "#/$defs/actor"
+    },
+    "subject": {
+      "$ref": "#/$defs/subject"
+    },
+    "refs": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/ref"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dedupeKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "occurrenceKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "session",
+        "workspace",
+        "owner",
+        "participants"
+      ]
+    },
+    "correlationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "causationEventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "rootEventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "automationDepth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "control_plane",
+            "runtime",
+            "agent",
+            "scheduler",
+            "calendar",
+            "webhook"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "user",
+            "agent",
+            "system"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "approval_request",
+            "chat_run",
+            "workspace_job",
+            "file",
+            "schedule",
+            "calendar_event",
+            "workspace_task",
+            "webhook_receipt"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "session",
+            "chat_run",
+            "workspace_job",
+            "approval",
+            "calendar",
+            "schedule",
+            "workspace_task",
+            "decision",
+            "announcement",
+            "file",
+            "webhook_endpoint"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "automationDepth": {
+            "minimum": 1
+          }
+        },
+        "required": [
+          "automationDepth"
+        ]
+      },
+      "then": {
+        "required": [
+          "rootEventId"
+        ]
+      }
+    }
+  ]
+}

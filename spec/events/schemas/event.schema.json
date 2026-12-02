@@ -1,0 +1,825 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.local/spec/events/schemas/event.schema.json",
+  "title": "XH event union v1",
+  "$defs": {
+    "approvalRequestedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "runId",
+        "sessionId",
+        "tool",
+        "actionClass",
+        "expiresAt"
+      ],
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "actionClass": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "chatRunTerminalPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "sessionId",
+        "status",
+        "terminalOutcome",
+        "terminalAt"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed",
+            "partial",
+            "ambiguous",
+            "cancelled"
+          ]
+        },
+        "terminalOutcome": {
+          "type": "string",
+          "enum": [
+            "success",
+            "error",
+            "partial",
+            "ambiguous",
+            "cancelled"
+          ]
+        },
+        "terminalAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "parentRunId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "jobTerminalPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId",
+        "status",
+        "scope",
+        "endedAt"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled",
+            "timeout",
+            "orphaned",
+            "interrupted"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "run",
+            "session",
+            "workspace"
+          ]
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "exitCode": {
+          "type": "integer"
+        },
+        "cancelReason": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "errorCode": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "fileChangedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceEventId",
+        "rootId",
+        "path",
+        "changeType"
+      ],
+      "properties": {
+        "sourceEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rootId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "changeType": {
+          "type": "string",
+          "enum": [
+            "created",
+            "modified",
+            "deleted"
+          ]
+        }
+      }
+    },
+    "scheduleDuePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheduleId",
+        "scheduledFor",
+        "ownerPrincipalId",
+        "triggerKind",
+        "targetKind"
+      ],
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduledFor": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ownerPrincipalId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "triggerKind": {
+          "type": "string",
+          "enum": [
+            "delay_once",
+            "cron",
+            "interval"
+          ]
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": [
+            "session_wakeup",
+            "job_dispatch"
+          ]
+        }
+      }
+    },
+    "calendarStartingSoonPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calendarEventId",
+        "reminderId",
+        "startsAt",
+        "offsetSec",
+        "preparationEnabled",
+        "participantIds"
+      ],
+      "properties": {
+        "calendarEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reminderId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "occurrenceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetSec": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800
+        },
+        "preparationEnabled": {
+          "type": "boolean"
+        },
+        "participantIds": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "workspaceTaskCompletedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taskId",
+        "completedAt",
+        "completedBy",
+        "ownerPrincipalId",
+        "leaderAssigned"
+      ],
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedBy": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ownerPrincipalId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "leaderAssigned": {
+          "type": "boolean"
+        },
+        "taskLeaderPrincipalId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "webhookReceivedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "externalEventId",
+        "receivedAt",
+        "contentType",
+        "bodySha256",
+        "body"
+      ],
+      "properties": {
+        "externalEventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contentType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "bodySha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 131072,
+          "x-xh-max-utf8-bytes": 131072
+        }
+      }
+    },
+    "approvalRequested": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "approval.requested"
+            },
+            "visibility": {
+              "const": "session"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "control_plane"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "approval_request"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/approvalRequestedPayload"
+            }
+          }
+        }
+      ]
+    },
+    "chatRunTerminal": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "chat.run.terminal"
+            },
+            "visibility": {
+              "const": "session"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "control_plane"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "chat_run"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/chatRunTerminalPayload"
+            }
+          }
+        }
+      ]
+    },
+    "jobTerminal": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "job.terminal"
+            },
+            "visibility": {
+              "const": "workspace"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "control_plane"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "workspace_job"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/jobTerminalPayload"
+            }
+          }
+        }
+      ]
+    },
+    "workspaceFileChanged": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "workspace.file.changed"
+            },
+            "visibility": {
+              "const": "workspace"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "runtime"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/fileChangedPayload"
+            }
+          }
+        }
+      ]
+    },
+    "scheduleDue": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "required": [
+            "occurrenceKey"
+          ],
+          "properties": {
+            "eventType": {
+              "const": "schedule.due"
+            },
+            "visibility": {
+              "const": "owner"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "scheduler"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "schedule"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/scheduleDuePayload"
+            }
+          }
+        }
+      ]
+    },
+    "calendarStartingSoon": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "required": [
+            "occurrenceKey"
+          ],
+          "properties": {
+            "eventType": {
+              "const": "calendar.event.starting_soon"
+            },
+            "visibility": {
+              "const": "participants"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "calendar"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "calendar_event"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/calendarStartingSoonPayload"
+            }
+          }
+        }
+      ]
+    },
+    "workspaceTaskCompleted": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "workspace_task.completed"
+            },
+            "visibility": {
+              "const": "workspace"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "control_plane"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "workspace_task"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/workspaceTaskCompletedPayload"
+            }
+          }
+        }
+      ]
+    },
+    "webhookReceived": {
+      "allOf": [
+        {
+          "$ref": "./event-envelope.schema.json"
+        },
+        {
+          "properties": {
+            "eventType": {
+              "const": "webhook.received"
+            },
+            "visibility": {
+              "const": "workspace"
+            },
+            "origin": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/origin"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "webhook"
+                    }
+                  }
+                }
+              ]
+            },
+            "actor": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/actor"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "system"
+                    }
+                  }
+                }
+              ]
+            },
+            "subject": {
+              "allOf": [
+                {
+                  "$ref": "./event-envelope.schema.json#/$defs/subject"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "webhook_receipt"
+                    }
+                  }
+                }
+              ]
+            },
+            "payload": {
+              "$ref": "#/$defs/webhookReceivedPayload"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

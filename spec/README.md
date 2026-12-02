@@ -34,6 +34,7 @@ spec/
 |-- security/            # 认证、授权、审批、能力策略、审计
 |-- workspace/           # 生命周期、Sandbox、Checkpoint、导入、事件
 |-- configuration/       # env/config 生效链和凭证
+|-- events/              # 语言无关事件 catalog、envelope、subscription、action 与 fixtures
 |-- fixtures/            # 跨语言契约样例（PLAN-0629 M1-4 起）：被两侧测试共读的 JSON 样例表；**改 fixture = 改契约**，必须同批更新两侧测试与契约文档（现有：`memory-token-estimate.json` 计费规则；`xh-variables.json` 请求模板槽位集合与替换语义，PLAN-0632 G-0；`auth-policy/` JWT、BCrypt 与 atom 决策，task-1756）
 |-- protocol/            # HTTP、事件流、MCP、内部消息
 |   `-- http/  # OpenAPI、Problem Details schema 与 HTTP 契约索引
@@ -71,6 +72,7 @@ spec/
 | workspace / task board（G6） | active | unimplemented | CP 任务板 owner（PLAN-0686） | CP 任务板 API/durable record、UI 任务板与 SSE 订阅方、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认集） | A03-xihe | PLAN-0686；`workspace/task-semantics.md`；契约随 M0 T0.3 冻结，实现与 V134 建表待落（需 PLAN-0689 V133 先行） |
 | configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
 | telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
+| event contract | active | partial | CP 事件契约 owner | CP、Runtime、Agent、UI、Go/MoonBit conformance lanes | A03-xihe | `events/README.md`；固定 catalog、两通道投递、AsyncAPI 与 JSON Schema |
 | protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
 | protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
 | protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、CP embedding dispatch、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729/1736；profile/lease 留在 CP，Chat 只向 Agent 传 `rag_context`；见 `embedding-provider-contract.md` |
@@ -95,6 +97,7 @@ PLAN-0385 已建立第一批架构/通信/事件/账本草案。它们仍为 `pr
 - [模块边界](architecture/module-boundaries.md)
 - [模块通信](architecture/communication.md)
 - [Runtime 运行拓扑](architecture/runtime-topology.md)
+- [事件契约](events/README.md)
 - [HTTP Contract](protocol/http/README.md)
 - [事件流](protocol/event-stream.md)
 - [MCP 通信边界](protocol/mcp.md)

@@ -1,0 +1,44 @@
+{
+  "eventId": "10000000-0000-4000-8000-000000000001",
+  "eventType": "approval.requested",
+  "payloadVersion": 1,
+  "occurredAt": "2026-12-02T08:00:00Z",
+  "recordedAt": "2026-12-02T08:00:00.050Z",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "origin": {
+    "kind": "control_plane",
+    "id": "cp-1"
+  },
+  "actor": {
+    "kind": "user",
+    "id": "11111111-1111-4111-8111-111111111111"
+  },
+  "subject": {
+    "type": "approval_request",
+    "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "revision": 0
+  },
+  "refs": [
+    {
+      "type": "chat_run",
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    },
+    {
+      "type": "session",
+      "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+    }
+  ],
+  "revision": 0,
+  "dedupeKey": "approval.requested:cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "visibility": "session",
+  "correlationId": "trace-approval-1",
+  "automationDepth": 0,
+  "payload": {
+    "requestId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "runId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "sessionId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    "tool": "spawn_agent",
+    "actionClass": "SPAWN_AGENT",
+    "expiresAt": "2026-12-02T08:10:00Z"
+  }
+}

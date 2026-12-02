@@ -1,0 +1,35 @@
+{
+  "eventId": "20000000-0000-4000-8000-000000000002",
+  "eventType": "calendar.event.starting_soon",
+  "payloadVersion": 1,
+  "occurredAt": "2026-12-02T08:50:00Z",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "origin": {
+    "kind": "calendar",
+    "id": "calendar-reminder-scanner"
+  },
+  "actor": {
+    "kind": "system",
+    "id": "calendar-reminder-scanner"
+  },
+  "subject": {
+    "type": "calendar_event",
+    "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+    "revision": 4
+  },
+  "refs": [],
+  "revision": 4,
+  "dedupeKey": "calendar.event.starting_soon:ffffffff-ffff-4fff-8fff-ffffffffffff:600",
+  "visibility": "participants",
+  "automationDepth": 0,
+  "payload": {
+    "calendarEventId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+    "reminderId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "startsAt": "2026-12-02T09:00:00Z",
+    "offsetSec": 600,
+    "preparationEnabled": false,
+    "participantIds": [
+      "11111111-1111-4111-8111-111111111111"
+    ]
+  }
+}

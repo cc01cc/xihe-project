@@ -89,7 +89,10 @@
 ## 5. Automation event stream
 
 > 实现状态：八事件与固定 Action 已落地；task-1721 收口前七事件，task-1715 收口第八事件。
-> 本节是自动化事件总线的唯一契约；HTTP 订阅面以 OpenAPI 为准。
+> 语言无关 canonical model、固定 catalog 与机器契约见 [`../events/README.md`](../events/README.md)。
+> 本节只保留当前 CP wire/实现映射；HTTP 订阅面以 OpenAPI 为准。
+> 当前 wire 的 `type`、`schemaVersion`、`eventKey` 对应 canonical
+> `eventType`、`payloadVersion`、`dedupeKey`；这是实现差集，不是第二套契约。
 
 ### 5.1 边界与不变量
 

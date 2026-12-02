@@ -1,0 +1,103 @@
+{
+  "contract": "event-catalog",
+  "version": 1,
+  "status": "frozen",
+  "schemas": {
+    "event": "../schemas/event.schema.json",
+    "subscription": "../schemas/subscription.schema.json",
+    "action": "../schemas/action.schema.json",
+    "delivery": "../schemas/automation-delivery.schema.json"
+  },
+  "valid": [
+    {
+      "file": "valid/approval-requested.json",
+      "schema": "event"
+    },
+    {
+      "file": "valid/calendar-starting-soon.json",
+      "schema": "event"
+    },
+    {
+      "file": "valid/workspace-task-completed.json",
+      "schema": "event"
+    },
+    {
+      "file": "valid/subscription-approval-advice.json",
+      "schema": "subscription"
+    },
+    {
+      "file": "valid/subscription-calendar-notify.json",
+      "schema": "subscription"
+    },
+    {
+      "file": "valid/automation-delivery-pending.json",
+      "schema": "delivery"
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/calendar-missing-occurrence-key.json",
+      "schema": "event",
+      "reason": "calendar events require occurrenceKey"
+    },
+    {
+      "file": "invalid/approval-with-secret.json",
+      "schema": "event",
+      "reason": "payload rejects unknown secret fields"
+    },
+    {
+      "file": "invalid/subscription-advice-in-automation.json",
+      "schema": "subscription",
+      "reason": "automation handler cannot subscribe to approval.requested"
+    },
+    {
+      "file": "invalid/workspace-task-revision-mismatch.json",
+      "schema": "event",
+      "reason": "subject revision and envelope revision must agree"
+    }
+  ],
+  "dedupeCases": [
+    {
+      "id": "same-subscription-same-dedupe-key",
+      "deliveries": [
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000001",
+          "dedupeKey": "workspace_task.completed:33333333-3333-4333-8333-333333333333:7"
+        },
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000001",
+          "dedupeKey": "workspace_task.completed:33333333-3333-4333-8333-333333333333:7"
+        }
+      ],
+      "expectedSideEffects": 1
+    },
+    {
+      "id": "different-subscription-same-dedupe-key",
+      "deliveries": [
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000001",
+          "dedupeKey": "workspace_task.completed:33333333-3333-4333-8333-333333333333:7"
+        },
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000002",
+          "dedupeKey": "workspace_task.completed:33333333-3333-4333-8333-333333333333:7"
+        }
+      ],
+      "expectedSideEffects": 2
+    },
+    {
+      "id": "different-calendar-offset",
+      "deliveries": [
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000003",
+          "dedupeKey": "calendar.event.starting_soon:cal:ffffffff-ffff-4fff-8fff-ffffffffffff:2026-12-02T09:00:00Z:600"
+        },
+        {
+          "subscriptionId": "70000000-0000-4000-8000-000000000003",
+          "dedupeKey": "calendar.event.starting_soon:cal:ffffffff-ffff-4fff-8fff-ffffffffffff:2026-12-02T09:00:00Z:300"
+        }
+      ],
+      "expectedSideEffects": 2
+    }
+  ]
+}

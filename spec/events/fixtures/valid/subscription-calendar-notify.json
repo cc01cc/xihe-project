@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "subscriptionId": "70000000-0000-4000-8000-000000000011",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "owner": {
+    "kind": "user",
+    "id": "11111111-1111-4111-8111-111111111111"
+  },
+  "eventTypes": [
+    "calendar.event.starting_soon"
+  ],
+  "filter": {
+    "actorKinds": [
+      "system"
+    ],
+    "origins": [
+      "calendar"
+    ],
+    "subjectTypes": [
+      "calendar_event"
+    ],
+    "refs": [
+      {
+        "type": "calendar",
+        "id": "ffffffff-ffff-4fff-8fff-ffffffffffff"
+      }
+    ],
+    "pathPrefixes": [],
+    "changeTypes": [],
+    "excludeActor": false
+  },
+  "handler": {
+    "kind": "automation",
+    "persistOutbox": true,
+    "delivery": "at_least_once"
+  },
+  "action": {
+    "kind": "notify_human",
+    "selector": "participants",
+    "title": "Meeting starts in 10 minutes",
+    "body": "Open the calendar event for details."
+  },
+  "enabled": true,
+  "revision": 3,
+  "enabledSince": "2026-12-02T08:00:00Z"
+}

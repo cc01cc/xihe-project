@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.local/spec/events/schemas/action.schema.json",
+  "title": "XH event action v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/advise"
+    },
+    {
+      "$ref": "#/$defs/notifyHuman"
+    },
+    {
+      "$ref": "#/$defs/wakeAgent"
+    },
+    {
+      "$ref": "#/$defs/startAgentRun"
+    },
+    {
+      "$ref": "#/$defs/startWorkspaceJob"
+    }
+  ],
+  "$defs": {
+    "advise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "advise"
+        },
+        "advisorKind": {
+          "type": "string",
+          "const": "guard"
+        }
+      }
+    },
+    "notifyHuman": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "selector",
+        "title"
+      ],
+      "properties": {
+        "kind": {
+          "const": "notify_human"
+        },
+        "selector": {
+          "type": "string",
+          "enum": [
+            "self",
+            "taskOwner",
+            "taskLeader",
+            "participants",
+            "completedBy"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "wakeAgent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "participantId"
+      ],
+      "properties": {
+        "kind": {
+          "const": "wake_agent"
+        },
+        "participantId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "startAgentRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "sessionId",
+        "prompt"
+      ],
+      "properties": {
+        "kind": {
+          "const": "start_agent_run"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        }
+      }
+    },
+    "startWorkspaceJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "command"
+      ],
+      "properties": {
+        "kind": {
+          "const": "start_workspace_job"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "cwd": {
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).*$"
+        },
+        "timeoutSecs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "run",
+            "session",
+            "workspace"
+          ]
+        }
+      }
+    }
+  }
+}

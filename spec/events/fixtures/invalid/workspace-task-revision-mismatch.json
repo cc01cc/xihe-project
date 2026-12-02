@@ -1,0 +1,38 @@
+{
+  "eventId": "30000000-0000-4000-8000-000000000002",
+  "eventType": "workspace_task.completed",
+  "payloadVersion": 1,
+  "occurredAt": "2026-12-02T10:15:00Z",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "origin": {
+    "kind": "control_plane",
+    "id": "cp-1"
+  },
+  "actor": {
+    "kind": "user",
+    "id": "44444444-4444-4444-8444-444444444444"
+  },
+  "subject": {
+    "type": "workspace_task",
+    "id": "33333333-3333-4333-8333-333333333333",
+    "revision": 6
+  },
+  "refs": [
+    {
+      "type": "workspace_task",
+      "id": "33333333-3333-4333-8333-333333333333"
+    }
+  ],
+  "revision": 7,
+  "dedupeKey": "workspace_task.completed:33333333-3333-4333-8333-333333333333:7",
+  "visibility": "workspace",
+  "automationDepth": 0,
+  "payload": {
+    "taskId": "33333333-3333-4333-8333-333333333333",
+    "completedAt": "2026-12-02T10:15:00Z",
+    "completedBy": "44444444-4444-4444-8444-444444444444",
+    "ownerPrincipalId": "55555555-5555-4555-8555-555555555555",
+    "leaderAssigned": true,
+    "taskLeaderPrincipalId": "55555555-5555-4555-8555-555555555555"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "subscriptionId": "70000000-0000-4000-8000-000000000010",
+  "workspaceId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "owner": {
+    "kind": "user",
+    "id": "11111111-1111-4111-8111-111111111111"
+  },
+  "eventTypes": [
+    "approval.requested"
+  ],
+  "filter": {
+    "actorKinds": [
+      "user",
+      "agent"
+    ],
+    "origins": [
+      "control_plane"
+    ],
+    "subjectTypes": [
+      "approval_request"
+    ],
+    "refs": [],
+    "pathPrefixes": [],
+    "changeTypes": [],
+    "excludeActor": false
+  },
+  "handler": {
+    "kind": "advice",
+    "timeoutMs": 2000,
+    "failureMode": "ask",
+    "persistOutbox": false
+  },
+  "action": {
+    "kind": "advise",
+    "advisorKind": "guard"
+  },
+  "enabled": true,
+  "revision": 1,
+  "enabledSince": "2026-12-02T08:00:00Z"
+}
