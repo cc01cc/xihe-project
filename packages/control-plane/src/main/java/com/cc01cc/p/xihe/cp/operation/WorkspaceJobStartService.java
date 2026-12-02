@@ -98,6 +98,14 @@ public class WorkspaceJobStartService {
         return applicationContext.getBean(WorkspaceJobStartService.class);
     }
 
+    private static com.fasterxml.jackson.databind.JsonNode jobCwdArguments(String cwd) {
+        var arguments = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        if (cwd != null && !cwd.isBlank()) {
+            arguments.put("cwd", cwd);
+        }
+        return arguments;
+    }
+
     public StartOutcome startForWorkspace(String workspaceId, String userId, StartRequest request,
                               String idempotencyKey, Workspace workspace) {
         return startForWorkspace(workspaceId, userId, request, idempotencyKey, workspace, null);
@@ -155,7 +163,7 @@ public class WorkspaceJobStartService {
 
         // 3) Runtime receives the same canonical domain jobId.
         var scopedRoots = runRootGrants == null ? java.util.Optional.<java.util.List<Map<String, String>>>empty()
-                : runRootGrants.forRun(runId);
+                : runRootGrants.forCall(runId, "execute_command", jobCwdArguments(request.cwd()));
         RuntimeJobClient.JobStartResult result = scopedRoots.isPresent()
                 ? runtimeJobClient.startJob(
                         workspaceId, jobId.toString(), request.command(), args,

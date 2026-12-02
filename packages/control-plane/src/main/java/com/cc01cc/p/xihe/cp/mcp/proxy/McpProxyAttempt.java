@@ -229,6 +229,33 @@ public class McpProxyAttempt {
                 .orElse(null);
     }
 
+    /** task-1745: CP narrows by this call's tool + target inside the frozen Run set. */
+    public String rootGrantsHeaderForCall(HttpHeaders headers, String body) {
+        if (headers == null) {
+            return null;
+        }
+        String runId = headers.getFirst("X-Chat-Run-Id");
+        if (runId == null || runId.isBlank()) {
+            return null;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode root = objectMapper.readTree(body);
+            String method = root.path("method").asText("");
+            if (!"tools/call".equals(method)) {
+                return rootGrantsHeader(headers);
+            }
+            String toolName = root.path("params").path("name").asText("");
+            com.fasterxml.jackson.databind.JsonNode arguments =
+                    root.path("params").path("arguments");
+            return mcpInvocationService
+                    .rootGrantsHeaderForCall(runId, toolName, arguments)
+                    .orElse(null);
+        } catch (Exception invalid) {
+            logger.debug("Per-call root grants skipped: MCP body is not valid JSON");
+            return rootGrantsHeader(headers);
+        }
+    }
+
     public void attachPolicySummary(McpDispatch dispatch, String policySummary) {
         if (policySummary == null || policySummary.isBlank()) {
             return;

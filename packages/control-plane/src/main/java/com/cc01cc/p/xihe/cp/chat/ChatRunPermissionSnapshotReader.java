@@ -32,4 +32,18 @@ public class ChatRunPermissionSnapshotReader implements RunPermissionSnapshotRea
             return Optional.empty();
         }
     }
+
+    @Override
+    public String workspaceIdForRun(String runId) {
+        if (runId == null || runId.isBlank()) {
+            return null;
+        }
+        try {
+            return runs.findById(UUID.fromString(runId))
+                    .map(ChatRun::getWorkspaceId)
+                    .orElse(null);
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
+    }
 }

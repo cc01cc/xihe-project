@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,6 +66,26 @@ class McpInvocationReadProjectionTest {
                 mock(org.springframework.transaction.PlatformTransactionManager.class));
 
         assertEquals(Map.of("call-a", "shell"), service.toolNamesByCallForRun(runId));
+    }
+
+    @Test
+    void perCallRootGrantsUseTheCallArguments() throws Exception {
+        RunRootGrantsService grants = mock(RunRootGrantsService.class);
+        when(grants.headerForCall(eq("run-id"), eq("write_file"), any()))
+                .thenReturn(Optional.of("[\"call-roots\"]"));
+        McpInvocationService service = new McpInvocationService(
+                mock(McpInvocationRepository.class),
+                mock(McpAttemptRepository.class),
+                mock(McpDispatchHistoryRepository.class),
+                mock(ChatRunRepository.class),
+                mock(DbLockTimeout.class),
+                null, null, grants,
+                mock(org.springframework.transaction.PlatformTransactionManager.class));
+
+        assertEquals(Optional.of("[\"call-roots\"]"), service.rootGrantsHeaderForCall(
+                "run-id", "write_file",
+                new com.fasterxml.jackson.databind.ObjectMapper()
+                        .readTree("{\"path\":\"C:/ws/a.ts\"}")));
     }
 
     private static McpInvocation invocation(String toolCallId, String toolName) {

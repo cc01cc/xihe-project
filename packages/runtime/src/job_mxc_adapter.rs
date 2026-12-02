@@ -25,9 +25,9 @@ pub struct MxcJobRequest {
     pub cwd: Option<String>,
     pub env: BTreeMap<String, String>,
     pub timeout_secs: u64,
-    /// task-1745: whether the caller supplied a concrete `cwd`/target. When
-    /// false the adapter uses the frozen Run set unchanged and records
-    /// `run-default`; it must not claim a minimal path.
+    /// task-1745: the verdict CP computed for this call. Runtime validates the
+    /// supplied `cwd` against the already-narrowed set but keeps that set
+    /// unchanged; without `cwd` it records `run-default`.
     pub narrowing: crate::call_scope::Narrowing,
 }
 
@@ -60,7 +60,12 @@ pub fn build_mxc_job_with_roots(
     roots: &ResolvedRoots,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
-    let narrowed = if let Some(cwd) = request
+    // task-1745: `request.narrowing` is the verdict CP computed for this
+    // call. Runtime only verifies that the supplied cwd lies within the
+    // already-narrowed roots; it must not re-derive a smaller set here, or a
+    // git mutation would lose the independent `.git` root CP deliberately
+    // included. No cwd keeps the CP/run set and records run-default.
+    let cwd_scope = if let Some(cwd) = request
         .cwd
         .as_deref()
         .filter(|value| !value.trim().is_empty())
@@ -71,12 +76,25 @@ pub fn build_mxc_job_with_roots(
     } else {
         crate::call_scope::run_default(roots)
     };
+    if request.narrowing == crate::call_scope::Narrowing::TargetPath
+        && cwd_scope.narrowing != crate::call_scope::Narrowing::TargetPath
+    {
+        return Err(JobEngineError::PolicyDenied(
+            "call scope target-path declared but no cwd was supplied".to_string(),
+        ));
+    }
     tracing::info!(
-        narrowing = narrowed.narrowing.as_str(),
-        roots = %crate::call_scope::audit_signature(&narrowed),
+        narrowing = cwd_scope.narrowing.as_str(),
+        roots = %crate::call_scope::audit_signature(
+            &crate::call_scope::CallScope {
+                narrowing: cwd_scope.narrowing,
+                roots: roots.clone(),
+                matched_path: cwd_scope.matched_path.clone(),
+            }
+        ),
         "task-1745: MXC job root scope"
     );
-    let roots = &narrowed.roots;
+    let roots = roots;
     let workspace = PathBuf::from(&request.workspace_path);
     let cwd = request
         .cwd

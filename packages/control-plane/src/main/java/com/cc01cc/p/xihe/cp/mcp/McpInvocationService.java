@@ -473,6 +473,15 @@ public class McpInvocationService {
         return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
 
+    /** task-1745: the per-call subset of the CP-frozen roots for this tool call. */
+    public Optional<String> rootGrantsHeaderForCall(String runId, String toolName,
+                                                    com.fasterxml.jackson.databind.JsonNode arguments) {
+        if (runRootGrants == null) {
+            return Optional.empty();
+        }
+        return runRootGrants.headerForCall(runId, toolName, arguments);
+    }
+
     /**
      * T1.2 relay settlement: the Agent-side tool result settles the
      * {@code agent_tool} attempt and the invocation while it is still active.

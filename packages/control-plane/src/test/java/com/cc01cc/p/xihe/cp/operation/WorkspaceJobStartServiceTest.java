@@ -158,7 +158,8 @@ class WorkspaceJobStartServiceTest {
         RunRootGrantsService runRootGrants = Mockito.mock(RunRootGrantsService.class);
         List<Map<String, String>> grants = List.of(
                 Map.of("rootId", WORKSPACE_ID, "access", "read"));
-        when(runRootGrants.forRun("run-1")).thenReturn(Optional.of(grants));
+        when(runRootGrants.forCall(eq("run-1"), eq("execute_command"), any()))
+                .thenReturn(Optional.of(grants));
         when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any(),
                 eq(grants)))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "scoped-job", null));

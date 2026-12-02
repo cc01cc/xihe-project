@@ -27,7 +27,37 @@
 
 use std::path::Path;
 
-use crate::hydrate::{DeclaredRoot, ResolvedRoots};
+use crate::hydrate::{DeclaredRoot, ResolvedRoots, RootAccess};
+
+/// Filesystem tools receive one root: the most specific root that contains the
+/// target. Paths outside the frozen set fail closed instead of falling back to
+/// the primary root.
+pub const FILE_TARGET_TOOLS: &[&str] = &[
+    "read_file",
+    "read_file_range",
+    "list_directory",
+    "glob",
+    "grep",
+    "get_file_info",
+    "watch_directory",
+    "extract_pdf_text",
+    "write_file",
+    "edit_file",
+    "apply_patch",
+    "delete_file",
+    "delete_directory",
+    "mkdir",
+    "move_file",
+    "copy_file",
+];
+
+/// Command faces: the command string is not a path, so only an explicit `cwd`
+/// can narrow the call. Absence of `cwd` stays `run-default`.
+pub const CWD_NARROWED_TOOLS: &[&str] = &[
+    "execute_command",
+    "start_background_process",
+    "terminal_start",
+];
 
 /// Which narrowing rule produced the subset, for audit and tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +99,7 @@ pub enum CallScopeError {
     GitMetadataRootRequired,
     TargetOutsideFrozenRoots,
     InvalidRootPath,
+    ReadOnlyRoot,
 }
 
 impl std::fmt::Display for CallScopeError {
@@ -82,6 +113,7 @@ impl std::fmt::Display for CallScopeError {
             Self::GitMetadataRootRequired => "CALL_SCOPE_GIT_METADATA_ROOT_REQUIRED",
             Self::TargetOutsideFrozenRoots => "CALL_SCOPE_TARGET_OUTSIDE_GRANTS",
             Self::InvalidRootPath => "CALL_SCOPE_INVALID_ROOT_PATH",
+            Self::ReadOnlyRoot => "CALL_SCOPE_READ_ONLY_ROOT",
         };
         f.write_str(code)
     }
@@ -287,6 +319,94 @@ pub fn run_default(roots: &ResolvedRoots) -> CallScope {
     }
 }
 
+/// Target paths supplied by one tool call, as `(access, path)` pairs.
+///
+/// The map is intentionally tool-specific: the same wire key (`path`) means a
+/// different thing per face, and a command string must never be treated as a
+/// permission target.
+fn target_paths_for<'a>(
+    tool: &str,
+    arguments: &'a serde_json::Map<String, serde_json::Value>,
+) -> Vec<(RootAccess, &'a str)> {
+    let mut out = Vec::new();
+    let mut push = |access: RootAccess, key: &str| {
+        if let Some(value) = arguments.get(key).and_then(serde_json::Value::as_str) {
+            if !value.trim().is_empty() {
+                out.push((access, value));
+            }
+        }
+    };
+    match tool {
+        "read_file" | "read_file_range" | "list_directory" | "glob" | "grep"
+        | "get_file_info" | "watch_directory" | "extract_pdf_text" => {
+            push(RootAccess::Read, "path");
+        }
+        "write_file" | "mkdir" => push(RootAccess::Write, "path"),
+        "edit_file" => push(RootAccess::Write, "file_path"),
+        "delete_file" | "delete_directory" => push(RootAccess::Write, "path"),
+        "move_file" | "copy_file" => {
+            push(RootAccess::Read, "from");
+            push(RootAccess::Write, "to");
+        }
+        "apply_patch" => {
+            if let Some(patches) = arguments.get("patches").and_then(|v| v.as_array()) {
+                for patch in patches {
+                    if let Some(path) = patch.get("path").and_then(|v| v.as_str()) {
+                        if !path.trim().is_empty() {
+                            out.push((RootAccess::Write, path));
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Narrow one file-tool call to the roots named by its own target paths.
+///
+/// All target paths must resolve into the frozen set; the result is the union
+/// of the selected roots (write access wins for a path present as both sides of
+/// a move/copy). A relative target is resolved against the Run's primary root
+/// only (`roots[0]`), never against an arbitrary declared root.
+pub fn narrow_target_paths(
+    roots: &ResolvedRoots,
+    tool: &str,
+    arguments: &serde_json::Map<String, serde_json::Value>,
+) -> Result<CallScope, CallScopeError> {
+    validate_frozen(roots)?;
+    let targets = target_paths_for(tool, arguments);
+    if targets.is_empty() {
+        return Ok(run_default(roots));
+    }
+    let base = roots.roots.first().map(|root| root.host_path.as_str());
+    let mut selected: Vec<DeclaredRoot> = Vec::new();
+    let mut matched_path: Option<String> = None;
+    for (access, target) in targets {
+        let scope = narrow_to_target(roots, target, base)?;
+        let root = scope.roots.roots[0].clone();
+        if access.is_write() && !root.access.is_write() {
+            return Err(CallScopeError::ReadOnlyRoot);
+        }
+        matched_path = Some(scope.matched_path.unwrap_or_else(|| target.to_string()));
+        if !selected.iter().any(|existing| {
+            existing.root_id == root.root_id && existing.access == root.access
+        }) {
+            selected.push(root);
+        }
+    }
+    Ok(CallScope {
+        narrowing: Narrowing::TargetPath,
+        roots: ResolvedRoots {
+            isolation: roots.isolation,
+            roots: selected,
+        },
+        matched_path,
+    })
+}
+
+
 /// A stable `(rootId, access)` projection for logs. Never includes a path
 /// outside the frozen set, and never includes a secret.
 pub fn audit_signature(scope: &CallScope) -> String {
@@ -306,7 +426,6 @@ pub fn audit_signature(scope: &CallScope) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hydrate::RootAccess;
 
     fn root(root_id: &str, host_path: &str, access: RootAccess) -> DeclaredRoot {
         DeclaredRoot {
@@ -354,6 +473,83 @@ mod tests {
             vec!["ws"]
         );
         assert_eq!(scope.matched_path.as_deref(), Some("C:/ws/src/a.ts"));
+    }
+
+    #[test]
+    fn file_tool_target_uses_own_path_not_whole_frozen_set() {
+        let scope = narrow_target_paths(
+            &roots(),
+            "write_file",
+            &serde_json::json!({"path": "C:/ws/src/a.ts", "content": "x"})
+                .as_object()
+                .unwrap()
+                .clone(),
+        )
+        .expect("write");
+        assert_eq!(scope.roots.roots.len(), 1);
+        assert_eq!(scope.roots.roots[0].root_id, "ws");
+    }
+
+    #[test]
+    fn read_only_root_rejects_a_write_target() {
+        let read_only = ResolvedRoots {
+            isolation: crate::hydrate::IsolationMode::Scoped,
+            roots: vec![root("ws", "C:/ws", RootAccess::Read)],
+        };
+        let arguments = serde_json::json!({"path": "C:/ws/src/a.ts"})
+            .as_object()
+            .unwrap()
+            .clone();
+        assert_eq!(
+            narrow_target_paths(&read_only, "write_file", &arguments).unwrap_err(),
+            CallScopeError::ReadOnlyRoot
+        );
+        assert!(narrow_target_paths(&read_only, "read_file", &arguments).is_ok());
+    }
+
+    #[test]
+    fn move_with_read_only_destination_fails_closed() {
+        let read_only = ResolvedRoots {
+            isolation: crate::hydrate::IsolationMode::Scoped,
+            roots: vec![root("ws", "C:/ws", RootAccess::Read)],
+        };
+        let arguments = serde_json::json!({"from": "C:/ws/a.ts", "to": "C:/ws/b.ts"})
+            .as_object()
+            .unwrap()
+            .clone();
+        assert_eq!(
+            narrow_target_paths(&read_only, "move_file", &arguments).unwrap_err(),
+            CallScopeError::ReadOnlyRoot
+        );
+    }
+
+    #[test]
+    fn patch_touching_two_roots_keeps_both_and_sibling_is_rejected() {
+        let patched = ResolvedRoots {
+            isolation: crate::hydrate::IsolationMode::Scoped,
+            roots: vec![
+                root("ws", "C:/ws", RootAccess::Write),
+                root("other", "C:/other", RootAccess::Write),
+            ],
+        };
+        let arguments = serde_json::json!({"patches": [
+            {"path": "C:/ws/a.ts"}, {"path": "C:/other/b.ts"}
+        ]})
+        .as_object()
+        .unwrap()
+        .clone();
+        let scope = narrow_target_paths(&patched, "apply_patch", &arguments).expect("both");
+        assert_eq!(scope.roots.roots.len(), 2);
+        let outside = serde_json::json!({"patches": [
+            {"path": "C:/ws/a.ts"}, {"path": "C:/third/b.ts"}
+        ]})
+        .as_object()
+        .unwrap()
+        .clone();
+        assert_eq!(
+            narrow_target_paths(&patched, "apply_patch", &outside).unwrap_err(),
+            CallScopeError::TargetOutsideFrozenRoots
+        );
     }
 
     #[test]

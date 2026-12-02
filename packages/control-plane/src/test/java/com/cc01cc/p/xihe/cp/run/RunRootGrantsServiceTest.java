@@ -80,4 +80,164 @@ class RunRootGrantsServiceTest {
     private static JsonNode run(String snapshot) throws Exception {
         return new ObjectMapper().readTree(snapshot);
     }
+
+    @Test
+    void perCallNarrowsToTheTargetRootAndKeepsOnlyItsAccess() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[
+                  {"rootId":"ws","access":"write"},
+                  {"rootId":"other","access":"read"}
+                ]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"),
+                Map.of("rootId", "other", "hostPath", "C:/other", "access", "read"));
+
+        var scope = service.forCall(runId.toString(), "write_file",
+                run("{\"path\":\"C:\\\\ws\\\\src\\\\a.ts\"}"), declared).orElseThrow();
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "write")), scope);
+    }
+
+    @Test
+    void siblingAndParentTraversalTargetsFailClosed() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[
+                  {"rootId":"ws","access":"write"},
+                  {"rootId":"other","access":"write"}
+                ]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"),
+                Map.of("rootId", "other", "hostPath", "C:/other", "access", "write"));
+
+        assertTrue(service.forCall(runId.toString(), "write_file",
+                run("{\"path\":\"C:\\\\other2\\\\a.ts\"}"), declared).orElseThrow().isEmpty());
+        assertTrue(service.forCall(runId.toString(), "write_file",
+                run("{\"path\":\"C:\\\\ws\\\\..\\\\other\\\\a.ts\"}"), declared)
+                .orElseThrow().isEmpty());
+    }
+
+    @Test
+    void readOnlyTargetRootRejectsWriteButAcceptsRead() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"read"}]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "read"));
+
+        assertTrue(service.forCall(runId.toString(), "write_file",
+                run("{\"path\":\"C:\\\\ws\\\\a.ts\"}"), declared).orElseThrow().isEmpty());
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "read")),
+                service.forCall(runId.toString(), "read_file",
+                        run("{\"path\":\"C:\\\\ws\\\\a.ts\"}"), declared).orElseThrow());
+    }
+
+    @Test
+    void gitCommitNeedsTheIndependentGitRoot() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"));
+
+        assertTrue(service.forCall(runId.toString(), "execute_command",
+                run("{\"cwd\":\"C:/ws\",\"command\":\"git\",\"args\":[\"commit\",\"-m\",\"x\"]}"),
+                declared).orElseThrow().isEmpty());
+    }
+
+    @Test
+    void gitCommitPassesWhenWorkTreeAndGitRootsAreBothGranted() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[
+                  {"rootId":"ws","access":"write"},
+                  {"rootId":"ws:git","access":"write"}
+                ]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"),
+                Map.of("rootId", "ws:git", "hostPath", "C:/ws/.git", "access", "write"));
+
+        var scope = service.forCall(runId.toString(), "execute_command",
+                run("{\"cwd\":\"C:/ws\",\"command\":\"git\",\"args\":[\"commit\",\"-m\",\"x\"]}"),
+                declared).orElseThrow();
+
+        assertEquals(List.of(
+                Map.of("rootId", "ws", "access", "write"),
+                Map.of("rootId", "ws:git", "access", "write")), scope);
+    }
+
+    @Test
+    void missingTargetFailsClosedForAFileTool() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"));
+
+        assertTrue(service.forCall(runId.toString(), "write_file", run("{}"), declared)
+                .orElseThrow().isEmpty());
+    }
+
+    @Test
+    void execWithoutCwdUsesTheRunDefaultSet() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"));
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "write")),
+                service.forCall(runId.toString(), "execute_command",
+                        run("{\"command\":\"curl\"}"), declared).orElseThrow());
+    }
+
+    @Test
+    void relativeTargetResolvesAgainstThePrimaryRootOnly() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+        List<Map<String, String>> declared = List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write"));
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "write")),
+                service.forCall(runId.toString(), "write_file",
+                        run("{\"path\":\"src/a.ts\"}"), declared).orElseThrow());
+    }
+
+    @Test
+    void unresolvedDeclarationFailsTheTargetCallClosed() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+
+        assertTrue(service.forCall(runId.toString(), "write_file",
+                run("{\"path\":\"C:/ws/a.ts\"}")).orElseThrow().isEmpty());
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "write")),
+                service.forCall(runId.toString(), "execute_command",
+                        run("{\"command\":\"echo\"}")).orElseThrow());
+    }
+
+    @Test
+    void missingDeclarationKeepsRunDefaultOnlyForNoTargetCalls() throws Exception {
+        UUID runId = UUID.randomUUID();
+        when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "write")),
+                service.forCall(runId.toString(), "execute_command",
+                        run("{\"command\":\"curl\"}")).orElseThrow());
+        assertTrue(service.forCall(runId.toString(), "execute_command",
+                        run("{\"cwd\":\"C:/ws\",\"command\":\"curl\"}")).orElseThrow().isEmpty());
+    }
 }

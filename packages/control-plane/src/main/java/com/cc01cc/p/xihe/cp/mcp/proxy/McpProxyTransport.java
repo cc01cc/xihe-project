@@ -160,7 +160,7 @@ public class McpProxyTransport {
                 .header("Authorization", "Bearer " + host.runtimeServiceToken());
 
             requestBuilder.header("X-Workspace-Id", wsId);
-            String rootGrants = attempt.rootGrantsHeader(headers);
+            String rootGrants = attempt.rootGrantsHeaderForCall(headers, outboundBody);
             if (rootGrants != null) {
                 requestBuilder.header("X-XH-Root-Grants", rootGrants);
             }
@@ -358,7 +358,7 @@ public class McpProxyTransport {
                     .header("Accept", "application/json")
                     .header("Authorization", "Bearer " + host.runtimeServiceToken())
                     .header("X-Workspace-Id", wsId);
-            String rootGrants = attempt.rootGrantsHeader(headers);
+            String rootGrants = attempt.rootGrantsHeaderForCall(headers, body);
             if (rootGrants != null) {
                 forwardBuilder.header("X-XH-Root-Grants", rootGrants);
             }

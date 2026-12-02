@@ -14,4 +14,17 @@ import java.util.Optional;
 public interface RunPermissionSnapshotReader {
 
     Optional<JsonNode> snapshotForRun(String runId);
+
+    /**
+     * Workspace that owns this Run, when the reader can resolve it. The frozen
+     * snapshot stores root ids, not host paths; the workspace declaration is the
+     * only source for the path that a per-call target must be matched against.
+     *
+     * <p>The default keeps read-only projections/tests that only exercise the
+     * snapshot contract source-compatible. A missing workspace means the caller
+     * cannot narrow by target and must stay on the frozen run set.</p>
+     */
+    default String workspaceIdForRun(String runId) {
+        return null;
+    }
 }
