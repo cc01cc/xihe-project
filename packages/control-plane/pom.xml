@@ -81,7 +81,6 @@
           `<directory>` to the user value and enables the guard before Checkstyle runs.
         -->
         <xihe.target.dir>${project.basedir}/target${xihe.build.suffix}</xihe.target.dir>
-        <xihe.target.dir.guard.skip>true</xihe.target.dir.guard.skip>
         <!--
           task-243: surefire fork count for `mvn test` (multi-core execution).
 
@@ -352,39 +351,6 @@
             </resource>
         </resources>
         <plugins>
-            <!-- task-1754: the only lifecycle guard for build-directory values.
-                 Why this position: it must be the first execution in `validate`, before
-                 Checkstyle (the next validate-phase execution) can resolve an invalid
-                 `<directory>` and create a repository-local path. A custom profile switch
-                 keeps default builds free of the Enforcer download and keeps the guard
-                 armed only when `-Dxihe.target.dir` is explicit. The regex is the
-                 single predicate mirrored by `scripts/cp-mvn.ps1`; do not add a second
-                 grammar. When the user asks for help or a refusal, the error text names
-                 the expected PowerShell form. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.7.0</version>
-                <executions>
-                    <execution>
-                        <id>guard-xihe-target-dir</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${xihe.target.dir.guard.skip}</skip>
-                            <rules>
-                                <requireProperty>
-                                    <property>xihe.target.dir</property>
-                                    <regex>^(?:(?:[A-Za-z]:/|/)(?:[^\\:/\p{C}]+(?:/|$))+?|(?![.])[^\\/:\p{C}]+)$</regex>
-                                    <message>非法 xihe.target.dir；只接受 / 分隔绝对路径或单段相对后缀。PowerShell 示例：mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile</message>
-                                </requireProperty>
-                            </rules>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -494,9 +460,11 @@
     </build>
     <profiles>
         <!-- task-1754: activate only when the user supplies the override explicitly.
-             Property activation is based on presence, so an explicit empty value also
-             enters this profile and is rejected by the guard. The default path
-             (`target` / `target-b`) never activates it. -->
+             Property activation is based on a non-empty value. An explicit empty value
+             is invalid too, but it cannot activate a profile; the wrapper rejects it
+             before Maven, and plain `mvn -Dxihe.target.dir= validate` keeps the default
+             target. The default path (`target` / `target-b`) never activates this
+             profile, so offline builds do not need the Enforcer plugin. -->
         <profile>
             <id>xihe-target-dir-explicit</id>
             <activation>
@@ -504,11 +472,62 @@
                     <name>xihe.target.dir</name>
                 </property>
             </activation>
-            <properties>
-                <xihe.target.dir.guard.skip>false</xihe.target.dir.guard.skip>
-            </properties>
             <build>
                 <directory>${xihe.target.dir}</directory>
+                <plugins>
+                    <!-- The only lifecycle guard for an explicit build-directory value.
+                         It runs in `validate`, before Checkstyle can resolve the overridden
+                         `<directory>` and create an invalid repository-local path. The regex
+                         is the same predicate read by `scripts/cp-mvn.ps1`; do not add a
+                         second grammar. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.7.0</version>
+                        <executions>
+                            <execution>
+                                <id>guard-xihe-target-dir</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireProperty>
+                                            <property>xihe.target.dir</property>
+                                            <regex>^(?:(?:[A-Za-z]:/|/)(?:[^\\:/\p{C}]+(?:/|$))+?|(?![.])[^\\/:\p{C}]+)$</regex>
+                                            <message>非法 xihe.target.dir；只接受 / 分隔绝对路径或单段相对后缀。PowerShell 示例：mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile</message>
+                                        </requireProperty>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- Same execution id as the base Checkstyle product gate, deliberately
+                         moved to `process-resources`: an explicit target directory activates
+                         the guard first; the unchanged default path keeps Checkstyle in
+                         `validate`, so ordinary builds are byte-for-byte unaffected. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <version>3.6.0</version>
+                        <executions>
+                            <execution>
+                                <id>checkstyle-check-early</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                                <configuration>
+                                    <configLocation>checkstyle.xml</configLocation>
+                                    <sourceDirectories>
+                                        <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
+                                    </sourceDirectories>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
             </build>
         </profile>
         <!-- PLAN-eff/task-13 M1：2-shard 切分（按 M0 实测的包级秒数装箱，两半各 ≈480 s）。
