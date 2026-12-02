@@ -132,7 +132,7 @@ export const shardMessages = {
         // 概览只做摘要与指针；名称/描述只读展示，编辑入口跳「设置」。
         overviewNoDescription: "这个工作区还没有描述。",
         overviewEditEntry: "编辑名称与描述",
-        overviewOpenWorkbench: "进入工作台",
+        overviewOpenWorkbench: "查看会话",
         overviewSeeDetail: "查看明细",
         overviewEnvironmentUnavailable: "读不到环境状态",
         overviewEnvironmentUnknownMode: "执行模式未知",
@@ -449,7 +449,7 @@ export const shardMessages = {
         mxcSourceNotConfigured: "This instance has no MXC download source configured",
         overviewNoDescription: "This workspace has no description yet.",
         overviewEditEntry: "Edit name and description",
-        overviewOpenWorkbench: "Open workbench",
+        overviewOpenWorkbench: "View sessions",
         overviewSeeDetail: "View details",
         overviewEnvironmentUnavailable: "Environment status unavailable",
         overviewEnvironmentUnknownMode: "Execution mode unknown",

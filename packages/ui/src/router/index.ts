@@ -25,7 +25,7 @@ import {
     writeTabWorkspaceId,
 } from "../lib/workspaceContext";
 import { isUuid } from "../lib/uuid";
-import { WORKSPACE_PICKER_PATH, workspaceMembersPath } from "../lib/routes";
+import { WORKSPACE_PICKER_PATH, workspaceMembersPath, workspaceOverviewPath } from "../lib/routes";
 import {
     forgetLastLocationForWorkspace,
     isColdEntryNavigation,
@@ -159,7 +159,9 @@ const router = createRouter({
                                     labelKey: "workspaceNav.workbench",
                                     order: 20,
                                     icon: LayoutGrid,
+                                    nav: false,
                                 },
+                                workspaceSecondaryNav: false,
                             },
                         },
                         {
@@ -814,7 +816,7 @@ router.beforeEach(async (to, from) => {
                     const restored = resolveLastLocationTarget(last);
                     if (restored) return { path: restored, query: to.query };
                 }
-                return { path: `/workbench/${tabWorkspaceId}`, query: to.query };
+                return { path: workspaceOverviewPath(tabWorkspaceId), query: to.query };
             }
             // task-145 ①（Lead 2026-11-17 裁定）：**站内到达 `workbench-home` 一律不恢复**。
             // 上一跳的用途只有「冷启回到停下的地方」；站内主动去 picker 的都是显式意图 —— 删工作区
@@ -866,8 +868,7 @@ router.beforeEach(async (to, from) => {
 router.afterEach((to, _from, failure) => {
     // 取消/重复（duplicated）的导航没有「到达」新位置，不写。
     if (failure) return;
-    const workspaceId =
-        typeof to.params.workspaceId === "string" ? to.params.workspaceId : null;
+    const workspaceId = typeof to.params.workspaceId === "string" ? to.params.workspaceId : null;
     writeActiveRouteWorkspaceId(workspaceId && isUuid(workspaceId) ? workspaceId : null);
     const entry = lastLocationForRoute(to);
     if (entry) writeLastLocation(entry);

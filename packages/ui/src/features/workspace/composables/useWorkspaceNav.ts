@@ -63,18 +63,36 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
             .sort((a, b) => a.page.order - b.page.order),
     );
 
-    const items = computed<WorkspaceNavItem[]>(() =>
+    const allItems = computed<WorkspaceNavItem[]>(() =>
         pages.value.map(({ record, page }) => ({
             id: page.id,
             labelKey: page.labelKey,
             name: String(record.name),
-            path: router.resolve({ name: record.name, params: { workspaceId: workspaceId.value } })
-                .href,
+            path: router.resolve({
+                name: record.name,
+                params: { workspaceId: workspaceId.value },
+            }).href,
             icon: page.icon,
         })),
     );
 
-    const active = computed(() => items.value.find((item) => item.name === route.name));
+    /** 页签只渲染工作区层级的内容页；会话索引 `nav:false` 但仍要参与面包屑。 */
+    const items = computed<WorkspaceNavItem[]>(() =>
+        pages.value
+            .filter(({ page }) => page.nav !== false)
+            .map(({ record, page }) => ({
+                id: page.id,
+                labelKey: page.labelKey,
+                name: String(record.name),
+                path: router.resolve({
+                    name: record.name,
+                    params: { workspaceId: workspaceId.value },
+                }).href,
+                icon: page.icon,
+            })),
+    );
+
+    const active = computed(() => allItems.value.find((item) => item.name === route.name));
 
     /**
      * 面包屑三段：`工作区`（根，可点）→ `<工作区名或 id>`（不可点，是当前容器）→ `<页>`（当前页）。

@@ -42,7 +42,7 @@ import WorkspaceSourceImportDialog from "../../features/workspace/components/Wor
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
-import { standaloneChatPath, workspacePath, workspaceSessionsPath } from "../../lib/routes";
+import { standaloneChatPath, workspaceOverviewPath, workspaceSessionsPath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
 
@@ -205,7 +205,7 @@ async function openImportSource() {
 /** 创建成功 → 直达新工作区（与 `WorkspaceView.handleWorkspaceCreated` 同形）。 */
 function onWorkspaceCreated(workspaceId: string) {
     workspaceCreateOpen.value = false;
-    void router.push(workspacePath(workspaceId));
+    void router.push(workspaceOverviewPath(workspaceId));
 }
 
 /**

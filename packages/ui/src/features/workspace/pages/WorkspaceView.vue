@@ -27,7 +27,7 @@ import MobileChangesSheet from "../components/MobileChangesSheet.vue";
 import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
-import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
+import { workspaceOverviewPath, workspaceSessionPath } from "../../../lib/routes";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
     Collapsible,
@@ -152,7 +152,7 @@ function handleToggleMembers() {
 }
 
 function handleWorkspaceCreated(id: string) {
-    router.push(workspacePath(id));
+    router.push(workspaceOverviewPath(id));
 }
 
 /**

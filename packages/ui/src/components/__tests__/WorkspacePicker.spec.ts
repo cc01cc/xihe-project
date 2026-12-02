@@ -31,29 +31,25 @@ const mocks = vi.hoisted(() => ({
     routeQuery: {} as Record<string, unknown>,
 }));
 
-vi.mock(
-    "vue-router",
-    () =>
-        ({
-            useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
-            // task-412：`44d2e7e14`（task-365 A/B/C-1）给选择面加了 `?create=1` 深链 ⇒
-            // 组件开始读 `useRoute()`，而本 mock 只给了 useRouter ⇒ 9 条用例在 setup 处就红
-            // （No "useRoute" export is defined on the "vue-router" mock）。本文件的用例都由
-            // **按钮**驱动创建对话框，不走 query 深链，所以空 query 是忠实的最小 stub。
-            useRoute: () => ({ query: mocks.routeQuery }),
-            // 选择面静态 import 了创建对话框 → 其依赖链会加载 `stores/auth` → `router/index.ts`，
-            // 那里在模块求值时调用 `createRouter`/`createWebHistory`，所以 mock 必须提供最小实现。
-            createRouter: () => ({
-                beforeEach: () => undefined,
-                // task-111：router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
-                afterEach: () => undefined,
-                push: async () => undefined,
-                replace: async () => undefined,
-                currentRoute: { value: {} },
-            }),
-            createWebHistory: () => ({}),
-        }),
-);
+vi.mock("vue-router", () => ({
+    useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
+    // task-412：`44d2e7e14`（task-365 A/B/C-1）给选择面加了 `?create=1` 深链 ⇒
+    // 组件开始读 `useRoute()`，而本 mock 只给了 useRouter ⇒ 9 条用例在 setup 处就红
+    // （No "useRoute" export is defined on the "vue-router" mock）。本文件的用例都由
+    // **按钮**驱动创建对话框，不走 query 深链，所以空 query 是忠实的最小 stub。
+    useRoute: () => ({ query: mocks.routeQuery }),
+    // 选择面静态 import 了创建对话框 → 其依赖链会加载 `stores/auth` → `router/index.ts`，
+    // 那里在模块求值时调用 `createRouter`/`createWebHistory`，所以 mock 必须提供最小实现。
+    createRouter: () => ({
+        beforeEach: () => undefined,
+        // task-111：router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
+        afterEach: () => undefined,
+        push: async () => undefined,
+        replace: async () => undefined,
+        currentRoute: { value: {} },
+    }),
+    createWebHistory: () => ({}),
+}));
 
 vi.mock("../../composables/api", async () => {
     const actual = await vi.importActual<typeof apiModule>("../../composables/api");
@@ -232,10 +228,8 @@ describe("WorkspacePicker", () => {
         expect(mocks.writeTabWorkspace).toHaveBeenCalledWith(
             expect.objectContaining({ id: NEW_ID, name: "My First Workspace" }),
         );
-        expect(mocks.push).toHaveBeenCalledWith({
-            name: "workbench-workspace",
-            params: { workspaceId: NEW_ID },
-        });
+        // task-1753：选中工作区先落到工作区页（概览），不再落到会话列表。
+        expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}/overview`);
     });
     // ── task-169 / F-02：列表页三件套（新建入口 / 搜索 / 空态出口）─────────────
     it("F-02: 有工作区时 header 也提供「新建工作区」入口；单工作区不显示搜索", async () => {

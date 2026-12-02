@@ -24,7 +24,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { api, ApiError, type ApiWorkspace, type SessionResponse } from "../composables/api";
-import { standaloneChatPath } from "../lib/routes";
+import { standaloneChatPath, workspaceOverviewPath } from "../lib/routes";
 import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
@@ -124,7 +124,7 @@ async function openWorkspace(workspace: ApiWorkspace): Promise<void> {
     selecting.value = workspace.id;
     try {
         writeTabWorkspace(workspace);
-        await router.push({ name: "workbench-workspace", params: { workspaceId: workspace.id } });
+        await router.push(workspaceOverviewPath(workspace.id));
     } catch (cause) {
         const message = cause instanceof Error ? cause.message : "Failed to open workspace";
         logger.error("Open workspace failed: " + message);

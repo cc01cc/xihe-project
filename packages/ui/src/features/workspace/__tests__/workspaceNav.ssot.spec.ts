@@ -6,7 +6,7 @@ import { workspacePageOfMeta } from "../../../lib/workspacePages";
  * PLAN-0773 `M4-4`（`task-190`）的**机器判据**：工作区二级导航项必须**由路由表派生**。
  *
  * <p>本文件不测组件外观（那是 e2e 的事），只钉住三条「手写清单会立刻破」的不变量：
- * ① 带 `meta.workspacePage` 的记录数 = 9（概览 / 工作台 / 任务 / 决策 / 成员 / 资源 / 自动化任务 / 环境 / 设置）；
+ * ① 带 `meta.workspacePage` 的记录数 = 9（会话索引 / 概览 / 任务 / 决策 / 成员 / 资源 / 自动化任务 / 环境 / 设置）；
  * ② 顺序由 `order` 决定而不是路由声明顺序；③ 地址由 `router.resolve` 生成（换段只改路由表）。</p>
  *
  * <p><b>为什么不直接断言组件渲染出的项数</b>：那样测的是组件，而缺陷形态是「有人在组件里
@@ -45,6 +45,12 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
         const chat = router.getRoutes().find((record) => record.name === "workbench-session");
         expect(chat).toBeDefined();
         expect(workspacePageOfMeta(chat?.meta)).toBeUndefined();
+    });
+
+    it("会话索引保留页 id 但不进工作区页签（工作台 > 工作区 > 会话）", () => {
+        const sessions = withPage.find((entry) => entry.page?.id === "workbench");
+        expect(sessions?.page?.nav).toBe(false);
+        expect(sessions?.record.name).toBe("workbench-workspace");
     });
 
     it("地址由路由解析生成（workspaceId 进段，不手拼）", () => {

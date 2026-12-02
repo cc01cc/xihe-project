@@ -43,6 +43,14 @@ export interface WorkspacePageMeta {
     order: number;
     /** 图标（`@lucide/vue` 组件）；缺省时导航用 `Circle` 兜底而不是留空。 */
     icon?: Component;
+    /**
+     * 是否作为工作区二级导航项显示。缺省 true。
+     *
+     * <p>`workbench`（工作区根地址）是**会话页**：它保留页 id 供面包屑与上一跳使用，
+     * 但不是工作区层级的内容面，因此 `nav: false`。这样工作区页签不会把会话列表
+     * 伪装成工作区的一页，层级固定为 工作台 > 工作区 > 会话。</p>
+     */
+    nav?: boolean;
 }
 
 export interface WorkspaceNavItem {
