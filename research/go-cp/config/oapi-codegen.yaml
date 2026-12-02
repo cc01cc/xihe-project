@@ -1,0 +1,7 @@
+package: openapi
+generate:
+  models: true
+  chi-server: true
+output-options:
+  overlay:
+    path: config/session-isolation.overlay.yaml

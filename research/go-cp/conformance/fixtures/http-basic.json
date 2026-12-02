@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "health is public",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "headerPresent": ["X-Request-ID"],
+        "jsonFields": {
+          "status": "ok",
+          "service": "xh-go-cp-research"
+        }
+      }
+    },
+    {
+      "name": "version rejects a missing token",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "headerPresent": ["X-Request-ID", "WWW-Authenticate"],
+        "jsonFields": {
+          "status": 401,
+          "code": "AUTHORIZATION_REQUIRED"
+        }
+      }
+    },
+    {
+      "name": "version exposes real build fields",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "headerPresent": ["X-Request-ID"],
+        "nonEmpty": ["modules.cp.version"],
+        "jsonFields": {
+          "stackId": "stack-1",
+          "releaseChannel": "dev"
+        }
+      }
+    },
+    {
+      "name": "status is explicitly research-only",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "jsonFields": {
+          "status": "degraded",
+          "research": true,
+          "services.0.key": "cp",
+          "services.1.status": "not_configured"
+        }
+      }
+    },
+    {
+      "name": "unimplemented system ingress is explicit",
+      "method": "POST",
+      "path": "/api/v1/logs",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "body": "{}",
+      "expect": {
+        "status": 501,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 501,
+          "code": "UNSUPPORTED"
+        }
+      }
+    },
+    {
+      "name": "unknown route uses the JSON error envelope",
+      "method": "GET",
+      "path": "/api/v1/not-generated",
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "name": "generated but unimplemented operation is explicit",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "expect": {
+        "status": 501,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 501,
+          "code": "UNSUPPORTED"
+        }
+      }
+    }
+  ]
+}
