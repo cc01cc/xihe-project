@@ -52,6 +52,12 @@ DEV-032 提出 `human/agent/service/system` 四类 principal，以及独立的 A
 - 非活跃账号的拒绝 **MUST** 复用既有 401 语义（access：`AUTHORIZATION_REQUIRED`；refresh/login：既有无效凭证形态），**MUST NOT** 产生 5xx，也 **MUST NOT** 通过错误码或 detail 泄露账号是否存在/被停用/被删除。
 - 注册策略：`XIHE_AUTH_REGISTRATION_POLICY ∈ {open(默认), closed}`，非法值 **MUST** 启动 fail-fast；`closed` 时公开注册 **MUST** 返回 403 `REGISTRATION_CLOSED`，判定 **MUST** 在登录/注册限流之后、任何用户行创建之前。
 
+## 7 跨语言样例
+
+- JWT 正例、拒绝与时钟边界见 `../fixtures/auth-policy/jwt-vectors.json`。
+- BCrypt 固定向量与 72 字节边界见 `../fixtures/auth-policy/bcrypt-vectors.json`。
+- 样例版本、读取约定与已知差集见 `../fixtures/auth-policy/manifest.json`；样例不改变本节契约状态。
+
 ## 决策
 
 ### local-mode-removed

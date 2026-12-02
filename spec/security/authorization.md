@@ -142,6 +142,12 @@
 - 认证过滤链与租户上下文拦截器 **MUST** 使用同一 epoch 判定；撤销后的 token 既不得建立 `Authentication`，也不得写入 `TenantContext`。
 - `InternalTokenFilter` 的 `cp.agent-api-token` 是共享密钥、不是用户 access token，**MUST NOT** 写用户租户上下文；`/internal/v1/**` 仅认 `ROLE_INTERNAL_SERVICE`，**MUST NOT** 进入 `/api/v1/**` 的用户面。
 
+## 7. 跨语言样例
+
+- action atom、capability atom 与 `member`/`workspace`/`session` 求交样例见 `../fixtures/auth-policy/atom-decisions.json`。
+- 样例版本、canonical JSON 规则与已知差集见 `../fixtures/auth-policy/manifest.json`。
+- fixture 只冻结果，不新增权限源；生产判定仍以本文件与 CP 实现为准。
+
 ## 决策
 
 ### preset-import-freezes-grants

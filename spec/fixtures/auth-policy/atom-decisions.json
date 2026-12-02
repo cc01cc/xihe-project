@@ -1,0 +1,561 @@
+{
+  "contract": "auth-policy/atom-decisions",
+  "version": 1,
+  "actionAtoms": [
+    "read",
+    "write",
+    "delete",
+    "exec",
+    "network",
+    "credential_use",
+    "credential_reveal",
+    "credential_manage",
+    "approve",
+    "MANAGE_ROLES"
+  ],
+  "capabilityAtoms": [
+    "instance:super",
+    "instance:admin",
+    "workspace:admin"
+  ],
+  "instanceOnlyActionAtoms": [
+    "MANAGE_ROLES"
+  ],
+  "levelNames": [
+    "member",
+    "workspace",
+    "session"
+  ],
+  "semantics": {
+    "decision": "Every requested (actionClass, resource) pair must be covered at every principal level. There is no effect field; not listed means deny.",
+    "levelRule": "Levels are intersected. The order is irrelevant to the verdict; member/workspace/session is the canonical display order.",
+    "unknownAction": "An actionClass outside the action vocabulary denies before any level is evaluated.",
+    "capabilityAtom": "Capability atoms answer administrator questions and are never action atoms in grants.",
+    "scopeClass": "instance-only atoms cannot be bound in workspace scope; the write face rejects them instead of silently dropping them.",
+    "resourceMatching": {
+      "wildcard": "* covers every non-mcp resource.",
+      "structured": "Structured resources are paths: * does not cross /, ** does.",
+      "interpreter": "Interpreter resources are free text: * matches anything, including /.",
+      "fs": "fs: declaration keys compare by resolved physical identity; fs:wsA/src covers fs:wsA/src/a.java but not fs:wsA/docs/x.md.",
+      "credential": "Credential atoms accept only credential:* or credential:<lowercase-uuid>."
+    },
+    "writeFace": "Unknown namespaces, phys:, workspace: and session: context keys are rejected at the grant write face with 400 INVALID_GRANT_RESOURCE. The evaluator must never be the only defence.",
+    "problemCodes": {
+      "unknownAction": "UNKNOWN_ACTION_CLASS",
+      "scopeMismatch": "ROLE_SCOPE_MISMATCH",
+      "invalidGrantResource": "INVALID_GRANT_RESOURCE"
+    }
+  },
+  "scopes": {
+    "wsA": {
+      "kind": "WORKSPACE",
+      "path": "H:/ws-a"
+    },
+    "instRoot": {
+      "kind": "INSTANCE",
+      "path": "H:/"
+    }
+  },
+  "cases": [
+    {
+      "id": "atom.allow.single-level-read",
+      "category": "allow",
+      "gate": "evaluate",
+      "expect": "allow",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.allow.default-resource",
+      "category": "allow",
+      "gate": "evaluate",
+      "expect": "allow",
+      "note": "A missing resource defaults to *, matching PermissionAtom's canonical form.",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.wrong-action",
+      "category": "deny",
+      "gate": "evaluate",
+      "expect": "deny",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "write",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.allow.member-workspace-session",
+      "category": "hierarchy.allow",
+      "gate": "evaluate",
+      "expect": "allow",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "src/**"
+            }
+          ]
+        },
+        {
+          "name": "session",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "src/a.java"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "src/a.java"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.workspace-level-missing",
+      "category": "hierarchy.missing",
+      "gate": "evaluate",
+      "expect": "deny",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "write",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "session",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.session-level-missing",
+      "category": "hierarchy.missing",
+      "gate": "evaluate",
+      "expect": "deny",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "session",
+          "atoms": [
+            {
+              "actionClass": "write",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.member-level-missing",
+      "category": "hierarchy.missing",
+      "gate": "evaluate",
+      "expect": "deny",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "write",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        },
+        {
+          "name": "session",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "notes/a.md"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.allow.fs-prefix",
+      "category": "fs.allow",
+      "gate": "evaluate",
+      "expect": "allow",
+      "levels": [
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "fs:wsA/src"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "fs:wsA/src/a.java"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.fs-prefix",
+      "category": "fs.deny",
+      "gate": "evaluate",
+      "expect": "deny",
+      "levels": [
+        {
+          "name": "workspace",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "fs:wsA/docs"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "read_file",
+        "actionClasses": [
+          "read"
+        ],
+        "resources": [
+          "fs:wsA/src/a.java"
+        ],
+        "shape": "STRUCTURED"
+      }
+    },
+    {
+      "id": "atom.deny.unknown-action",
+      "category": "unknown-action",
+      "gate": "evaluate",
+      "expect": "deny",
+      "diagnosticCode": "unknown-action-class",
+      "levels": [
+        {
+          "name": "member",
+          "atoms": [
+            {
+              "actionClass": "read",
+              "resource": "*"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "tool": "third_party_tool",
+        "actionClasses": [
+          "frobnicate"
+        ],
+        "resources": [
+          "*"
+        ],
+        "shape": "OPAQUE"
+      }
+    },
+    {
+      "id": "atom.allow.scope-read-in-workspace",
+      "category": "scope.allow",
+      "gate": "scope",
+      "expect": "allow",
+      "atom": "read",
+      "scopeType": "workspace"
+    },
+    {
+      "id": "atom.allow.capability-instance-scope",
+      "category": "scope.allow",
+      "gate": "scope",
+      "expect": "allow",
+      "atom": "cap:instance:admin",
+      "scopeType": "instance"
+    },
+    {
+      "id": "atom.deny.scope-instance-only-in-workspace",
+      "category": "scope.reject",
+      "gate": "scope",
+      "expect": "deny",
+      "atom": "MANAGE_ROLES",
+      "scopeType": "workspace",
+      "problemCode": "ROLE_SCOPE_MISMATCH"
+    },
+    {
+      "id": "atom.deny.scope-unknown-atom",
+      "category": "scope.reject",
+      "gate": "scope",
+      "expect": "deny",
+      "atom": "not_an_atom",
+      "scopeType": "workspace",
+      "problemCode": "UNKNOWN_ACTION_CLASS"
+    },
+    {
+      "id": "atom.deny.capability-as-action",
+      "category": "capability.reject",
+      "gate": "capability",
+      "expect": "deny",
+      "atom": "cap:instance:admin",
+      "resource": "*",
+      "diagnosticCode": "NON_ACTION_ATOM"
+    },
+    {
+      "id": "atom.allow.credential-use-wildcard",
+      "category": "parse.allow",
+      "gate": "parse",
+      "expect": "allow",
+      "atoms": [
+        {
+          "actionClass": "credential_use",
+          "resource": "credential:*"
+        }
+      ]
+    },
+    {
+      "id": "atom.deny.credential-use-bare-wildcard",
+      "category": "parse.reject",
+      "gate": "parse",
+      "expect": "deny",
+      "atoms": [
+        {
+          "actionClass": "credential_use",
+          "resource": "*"
+        }
+      ],
+      "diagnosticCode": "INVALID_CREDENTIAL_RESOURCE"
+    },
+    {
+      "id": "atom.allow.grant-write-fs",
+      "category": "grant-write.allow",
+      "gate": "grant-write",
+      "check": "grantability",
+      "resource": "fs:wsA/src",
+      "expect": "allow"
+    },
+    {
+      "id": "atom.deny.grant-write-phys",
+      "category": "grant-write.reject",
+      "gate": "grant-write",
+      "check": "grantability",
+      "resource": "phys:H:/ws-a/src",
+      "expect": "deny",
+      "problemCode": "INVALID_GRANT_RESOURCE"
+    },
+    {
+      "id": "atom.deny.grant-write-context",
+      "category": "grant-write.reject",
+      "gate": "grant-write",
+      "check": "grantability",
+      "resource": "workspace:wsA",
+      "expect": "deny",
+      "problemCode": "INVALID_GRANT_RESOURCE"
+    },
+    {
+      "id": "atom.deny.grant-write-unknown-namespace",
+      "category": "grant-write.reject",
+      "gate": "grant-write",
+      "check": "unknownNamespace",
+      "resource": "unknown:abc",
+      "expect": "deny",
+      "problemCode": "INVALID_GRANT_RESOURCE"
+    },
+    {
+      "id": "atom.canonical.stable",
+      "category": "canonical",
+      "gate": "canonical",
+      "expect": "match",
+      "input": {
+        "levels": [
+          {
+            "name": "session",
+            "atoms": [
+              {
+                "actionClass": "read",
+                "resource": "src/**"
+              },
+              {
+                "actionClass": "write"
+              }
+            ]
+          },
+          {
+            "name": "member",
+            "atoms": [
+              {
+                "actionClass": "write",
+                "resource": "*"
+              },
+              {
+                "actionClass": "action:read",
+                "resource": "src/**"
+              },
+              {
+                "actionClass": "read",
+                "resource": "src/**"
+              }
+            ]
+          }
+        ],
+        "request": {
+          "actionClasses": [
+            "write",
+            "read",
+            "read"
+          ],
+          "resources": [
+            "src/a.java",
+            "docs/x.md",
+            "src/a.java"
+          ],
+          "shape": "STRUCTURED"
+        }
+      },
+      "canonicalJson": "{\"levels\":[{\"atoms\":[{\"actionClass\":\"action:read\",\"resource\":\"src/**\"},{\"actionClass\":\"action:write\",\"resource\":\"*\"}],\"name\":\"member\"},{\"atoms\":[{\"actionClass\":\"action:read\",\"resource\":\"src/**\"},{\"actionClass\":\"action:write\",\"resource\":\"*\"}],\"name\":\"session\"}],\"request\":{\"actionClasses\":[\"action:read\",\"action:write\"],\"resources\":[\"docs/x.md\",\"src/a.java\"],\"shape\":\"STRUCTURED\"}}",
+      "sha256": "8b81dcd632d3f7e137d039662e4b5bfe092f7ec4f99029bbfb776f321a3b924e"
+    }
+  ]
+}

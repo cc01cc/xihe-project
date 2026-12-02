@@ -1,0 +1,137 @@
+{
+  "contract": "auth-policy/bcrypt",
+  "version": 1,
+  "algorithm": "bcrypt",
+  "implementation": "Spring Security BCryptPasswordEncoder 7.x",
+  "defaultStrength": 10,
+  "maxInputBytes": 72,
+  "notes": [
+    "Vectors use only synthetic test passwords. No real credential is stored here.",
+    "A bcrypt hash is salted; encode vectors assert shape (prefix, cost, length), not a fixed digest.",
+    "The known long-password asymmetry is recorded in manifest.json; this file freezes the encode boundary."
+  ],
+  "vectors": [
+    {
+      "id": "bcrypt.cost10.match",
+      "category": "match.cost10",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2a$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "match",
+      "upgradeEncoding": false,
+      "note": "The default strength is 10; a cost-10 hash is current."
+    },
+    {
+      "id": "bcrypt.cost10.wrong-password",
+      "category": "mismatch.password",
+      "operation": "matches",
+      "password": "wrong-password",
+      "hash": "$2a$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "mismatch",
+      "upgradeEncoding": false
+    },
+    {
+      "id": "bcrypt.cost4.match",
+      "category": "match.cost4",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2a$04$McFjH5HqBrF9D5BReqtdx.49jA0J9y3r9hJzSu47NYBfH3UC1ywmK",
+      "cost": 4,
+      "expect": "match",
+      "upgradeEncoding": true,
+      "note": "A lower-than-default cost still verifies, but the implementation must report that it should be upgraded."
+    },
+    {
+      "id": "bcrypt.cost4.upgrade-reported",
+      "category": "upgrade.cost4",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2a$04$McFjH5HqBrF9D5BReqtdx.49jA0J9y3r9hJzSu47NYBfH3UC1ywmK",
+      "cost": 4,
+      "expect": "match",
+      "upgradeEncoding": true
+    },
+    {
+      "id": "bcrypt.cost10.no-upgrade",
+      "category": "no-upgrade.cost10",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2a$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "match",
+      "upgradeEncoding": false
+    },
+    {
+      "id": "bcrypt.2b-prefix",
+      "category": "match.2b",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2b$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "match",
+      "upgradeEncoding": false,
+      "note": "The 2b prefix is accepted by the current encoder; the digest body is intentionally the same synthetic vector."
+    },
+    {
+      "id": "bcrypt.empty-password",
+      "category": "mismatch.empty",
+      "operation": "matches",
+      "password": "",
+      "hash": "$2a$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "mismatch",
+      "upgradeEncoding": false
+    },
+    {
+      "id": "bcrypt.null-password",
+      "category": "mismatch.null",
+      "operation": "matches",
+      "password": null,
+      "hash": "$2a$10$66aMLq/.Xp3TBijMXVCVy.mAmqW/lNIkkPicIq0ZgSuCpDxr6XxkW",
+      "cost": 10,
+      "expect": "mismatch",
+      "upgradeEncoding": false
+    },
+    {
+      "id": "bcrypt.malformed-hash",
+      "category": "mismatch.malformed",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "$2a$10$short",
+      "expect": "mismatch",
+      "diagnosticCode": "INVALID_BCRYPT_HASH",
+      "note": "A malformed hash must fail closed, never throw out of the authentication path."
+    },
+    {
+      "id": "bcrypt.empty-hash",
+      "category": "mismatch.empty-hash",
+      "operation": "matches",
+      "password": "fixture-password-42!",
+      "hash": "",
+      "expect": "mismatch",
+      "diagnosticCode": "INVALID_BCRYPT_HASH"
+    },
+    {
+      "id": "bcrypt.encode-72-bytes",
+      "category": "encode.max-bytes",
+      "operation": "encode",
+      "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "passwordBytes": 72,
+      "expect": "accept",
+      "encodedLength": 60,
+      "encodedPrefix": "$2a$10$"
+    },
+    {
+      "id": "bcrypt.encode-73-bytes",
+      "category": "encode.over-max-bytes",
+      "operation": "encode",
+      "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "passwordBytes": 73,
+      "expect": "error",
+      "exception": "IllegalArgumentException",
+      "diagnosticCode": "PASSWORD_TOO_LONG"
+    }
+  ]
+}

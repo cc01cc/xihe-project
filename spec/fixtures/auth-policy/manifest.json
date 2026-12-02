@@ -1,0 +1,126 @@
+{
+  "contract": "auth-policy",
+  "version": 1,
+  "status": "frozen",
+  "purpose": "Language-neutral auth/policy conformance vectors for Java, Go and MoonBit implementations. The vectors freeze inputs and observable verdicts, not implementation internals.",
+  "sourceOfTruth": {
+    "spec": [
+      "../security/authentication.md",
+      "../security/authorization.md",
+      "../../atom-contract.md"
+    ],
+    "implementation": [
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/JwtTokenProvider.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/AccessTokenAuthenticator.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/auth/AuthService.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantIntersectionEvaluator.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/PermissionAtomCatalog.java"
+    ]
+  },
+  "files": {
+    "jwt": "jwt-vectors.json",
+    "bcrypt": "bcrypt-vectors.json",
+    "atoms": "atom-decisions.json"
+  },
+  "readContract": {
+    "encoding": "UTF-8",
+    "json": "RFC 8259. Duplicate object keys are invalid; readers MUST reject them instead of keeping the last value.",
+    "unknownFields": "Reject unknown fields in a vector object. A silently ignored typo is a fixture change that did not reach either implementation.",
+    "ids": "Case ids are stable identifiers. They MUST NOT be reused for a different vector; add a new id instead.",
+    "versioning": "Any semantic change or new conformance case increments version. A new case is a contract change and MUST update both language tests in the same change.",
+    "reason": "A case's reason is a stable diagnostic label for tests and humans. It is not an HTTP problem code.",
+    "wireCodes": "Access-token rejection uses HTTP 401 problem code AUTHORIZATION_REQUIRED. Refresh rejection uses the existing 401 invalid-credentials shape. Atom write codes are declared per case.",
+    "clock": "Cases with timeMode=fixed evaluate exp/nbf at evaluationClock.epochSecond. Cases with timeMode=relative evaluate at the implementation's execution instant. Implementations MUST NOT add clock skew: the current XH parser uses zero skew.",
+    "canonicalJson": {
+      "objectKeys": "Lexicographic by Unicode code point at every object level.",
+      "whitespace": "No insignificant whitespace.",
+      "arrays": "For canonical hashing, sort levels by name and atoms by canonical actionClass then resource; canonicalize actionClass, default a blank resource to *, de-duplicate both; canonicalize request actionClasses, de-duplicate and sort; de-duplicate and sort resources.",
+      "numbers": "Integers only. Do not introduce floating-point values.",
+      "encoding": "UTF-8 bytes; SHA-256 is lowercase hex over those bytes."
+    }
+  },
+  "requiredCoverage": {
+    "jwt": [
+      "access.accept",
+      "access.role",
+      "access.gap.issuer-audience",
+      "access.gap.exp",
+      "access.reject.expired",
+      "access.reject.not-yet-valid",
+      "access.boundary.exp",
+      "access.boundary.nbf",
+      "access.reject.token-version-mismatch",
+      "access.reject.token-version-missing",
+      "access.reject.disabled",
+      "access.reject.deleted",
+      "access.reject.unknown-subject",
+      "access.reject.non-uuid-subject",
+      "access.reject.signature",
+      "access.reject.algorithm",
+      "access.reject.malformed",
+      "refresh.accept",
+      "refresh.reject.session-version-mismatch",
+      "refresh.reject.session-version-missing",
+      "refresh.reject.disabled",
+      "refresh.reject.expired",
+      "refresh.reject.wrong-key"
+    ],
+    "bcrypt": [
+      "match.cost10",
+      "mismatch.password",
+      "match.cost4",
+      "match.2b",
+      "mismatch.empty",
+      "mismatch.null",
+      "mismatch.malformed",
+      "mismatch.empty-hash",
+      "encode.max-bytes",
+      "encode.over-max-bytes",
+      "upgrade.cost4",
+      "no-upgrade.cost10"
+    ],
+    "atoms": [
+      "allow",
+      "deny",
+      "hierarchy.allow",
+      "hierarchy.missing",
+      "fs.allow",
+      "fs.deny",
+      "unknown-action",
+      "scope.allow",
+      "scope.reject",
+      "capability.reject",
+      "parse.allow",
+      "parse.reject",
+      "grant-write.allow",
+      "grant-write.reject",
+      "canonical"
+    ]
+  },
+  "knownGaps": [
+    {
+      "id": "jwt.issuer-audience-not-validated",
+      "status": "observed-gap",
+      "observed": "A correctly signed, otherwise valid access token with mismatched iss/aud is accepted.",
+      "why": "JwtTokenProvider.validateToken uses verifyWith(accessKey) without requireIssuer or requireAudience.",
+      "impact": "Do not treat iss/aud as an authorization input until this contract version changes.",
+      "followUp": "Security owner / CONTRACT-002 follow-up"
+    },
+    {
+      "id": "jwt.exp-claim-not-required",
+      "status": "observed-gap",
+      "observed": "A correctly signed token with no exp claim is accepted when the signature, subject, user row and tv checks pass.",
+      "why": "JJWT validates exp when present but does not require it; XH does not add a requireExpiry check.",
+      "impact": "Issuance always sets exp; a future contract version should make exp mandatory at the parser.",
+      "followUp": "Security owner / CONTRACT-002 follow-up"
+    },
+    {
+      "id": "bcrypt.long-password-asymmetry",
+      "status": "observed-gap",
+      "observed": "encode rejects passwords longer than 72 bytes; matches truncates at 72 bytes and can accept a 73-byte raw password against a 72-byte hash.",
+      "why": "Spring Security BCryptPasswordEncoder guards encode but bcrypt comparison keeps the historical truncation behaviour.",
+      "impact": "The fixture freezes the encode boundary. The match-side truncation is recorded, not endorsed; do not use it to loosen input validation.",
+      "followUp": "Security owner / CONTRACT-002 follow-up"
+    }
+  ]
+}

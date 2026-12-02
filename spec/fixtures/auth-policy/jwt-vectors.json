@@ -1,0 +1,653 @@
+{
+  "contract": "auth-policy/jwt",
+  "version": 1,
+  "evaluationClock": {
+    "epochSecond": 1796169600,
+    "iso": "2026-12-02T00:00:00Z",
+    "note": "Used only by cases with timeMode=fixed. Relative cases use the implementation's execution instant; the declared offsets keep the verdict independent of the wall clock."
+  },
+  "testKeys": {
+    "access_hmac_sha256": "0123456789abcdef0123456789abcdef",
+    "wrong_access_hmac_sha256": "fedcba9876543210fedcba9876543210",
+    "wrong_alg_hmac_sha512": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "refreshKeyRule": "refreshKey = UTF-8(access_hmac_sha256 + \"-refresh\"); the current 40-byte ASCII value selects HMAC-SHA256 in JJWT.",
+  "cases": [
+    {
+      "id": "jwt.access.valid",
+      "category": "access.accept",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "valid",
+      "note": "A valid access token carries sub/email/tv/iat/exp and no role claim.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.role-claim-ignored",
+      "category": "access.role",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "role-claim-ignored",
+      "note": "A signed role string is not an authorization source; the token still authenticates and capabilities come from bindings.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "role": "ADMIN",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.issuer-audience-observed",
+      "category": "access.gap.issuer-audience",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "issuer-audience-not-validated",
+      "gapId": "jwt.issuer-audience-not-validated",
+      "note": "Known gap: mismatched iss/aud are ignored because the parser does not require them.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "iss": "https://issuer.invalid/not-xihe",
+        "aud": "not-xihe",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.missing-exp-observed",
+      "category": "access.gap.exp",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "exp-claim-not-required",
+      "gapId": "jwt.exp-claim-not-required",
+      "note": "Known gap: JJWT accepts a token with no exp when no requireExpiry rule is installed.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.expired",
+      "category": "access.reject.expired",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "expired",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -7200,
+        "expOffsetSeconds": -3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.not-yet-valid",
+      "category": "access.reject.not-yet-valid",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "not-yet-valid",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "nbfOffsetSeconds": 3600,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 7200
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.exp-boundary-equal",
+      "category": "access.boundary.exp",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "exp-equals-now",
+      "note": "JJWT rejects only when now is strictly after exp, so exp == now is accepted.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 0
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "fixed"
+    },
+    {
+      "id": "jwt.access.exp-boundary-minus-one",
+      "category": "access.boundary.exp",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "expired",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "note": "One second before the fixed clock is expired; this pins the strict comparison direction.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": -1
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "fixed"
+    },
+    {
+      "id": "jwt.access.nbf-boundary-equal",
+      "category": "access.boundary.nbf",
+      "kind": "access",
+      "expect": "accept",
+      "reason": "nbf-equals-now",
+      "note": "JJWT rejects only when now is strictly before nbf, so nbf == now is accepted.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "nbfOffsetSeconds": 0,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "fixed"
+    },
+    {
+      "id": "jwt.access.nbf-boundary-plus-one",
+      "category": "access.boundary.nbf",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "not-yet-valid",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "note": "One second after the fixed clock is not yet valid.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "nbfOffsetSeconds": 1,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "fixed"
+    },
+    {
+      "id": "jwt.access.token-version-mismatch",
+      "category": "access.reject.token-version-mismatch",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "token-version-mismatch",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 4,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.token-version-missing",
+      "category": "access.reject.token-version-missing",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "token-version-missing",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.disabled-account",
+      "category": "access.reject.disabled",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "account-not-active",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "DISABLED",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.deleted-account",
+      "category": "access.reject.deleted",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "account-not-active",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "DISABLED",
+        "deleted": true,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.unknown-subject",
+      "category": "access.reject.unknown-subject",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "unknown-subject",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": false,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "22222222-2222-4222-8222-222222222222",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.non-uuid-subject",
+      "category": "access.reject.non-uuid-subject",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "non-uuid-subject",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": false,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "internal-service",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.invalid-signature",
+      "category": "access.reject.signature",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "invalid-signature",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "wrong_access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.wrong-algorithm",
+      "category": "access.reject.algorithm",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "algorithm-mismatch",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "email": "fixture@example.invalid",
+        "tv": 3,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "wrong_alg_hmac_sha512",
+      "algorithm": "HS512",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.alg-none",
+      "category": "access.reject.algorithm",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "algorithm-none",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "note": "A literal alg=none token must never authenticate.",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "tokenLiteral": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJ0diI6M30.",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.access.malformed",
+      "category": "access.reject.malformed",
+      "kind": "access",
+      "expect": "reject",
+      "reason": "malformed",
+      "problemCode": "AUTHORIZATION_REQUIRED",
+      "user": {
+        "exists": false,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "tokenLiteral": "not-a-jwt",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.valid",
+      "category": "refresh.accept",
+      "kind": "refresh",
+      "expect": "accept",
+      "reason": "valid",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "sv": 1,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "refresh_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.session-version-mismatch",
+      "category": "refresh.reject.session-version-mismatch",
+      "kind": "refresh",
+      "expect": "reject",
+      "reason": "session-version-mismatch",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 2
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "sv": 1,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "refresh_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.session-version-missing",
+      "category": "refresh.reject.session-version-missing",
+      "kind": "refresh",
+      "expect": "reject",
+      "reason": "session-version-missing",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "refresh_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.disabled-account",
+      "category": "refresh.reject.disabled",
+      "kind": "refresh",
+      "expect": "reject",
+      "reason": "account-not-active",
+      "user": {
+        "exists": true,
+        "status": "DISABLED",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "sv": 1,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "refresh_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.expired",
+      "category": "refresh.reject.expired",
+      "kind": "refresh",
+      "expect": "reject",
+      "reason": "expired",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "sv": 1,
+        "iatOffsetSeconds": -7200,
+        "expOffsetSeconds": -3600
+      },
+      "signingKey": "refresh_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    },
+    {
+      "id": "jwt.refresh.wrong-key",
+      "category": "refresh.reject.wrong-key",
+      "kind": "refresh",
+      "expect": "reject",
+      "reason": "invalid-refresh-signature",
+      "user": {
+        "exists": true,
+        "status": "ACTIVE",
+        "deleted": false,
+        "tokenVersion": 3,
+        "sessionVersion": 1
+      },
+      "claims": {
+        "sub": "11111111-1111-4111-8111-111111111111",
+        "type": "refresh",
+        "sv": 1,
+        "iatOffsetSeconds": -60,
+        "expOffsetSeconds": 3600
+      },
+      "signingKey": "access_hmac_sha256",
+      "algorithm": "HS256",
+      "timeMode": "relative"
+    }
+  ]
+}
