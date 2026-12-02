@@ -80,7 +80,7 @@ const FIRST_INSTALL_UI_ENABLED = process.env.XIHE_E2E_FIRST_INSTALL_UI === "1";
 const FIRST_INSTALL_MCP = (process.env.XIHE_E2E_FIRST_INSTALL_MCP ?? "skip").trim();
 const INSTALL_PLAYWRIGHT = FIRST_INSTALL_MCP === "playwright";
 
-test.describe("@first-install-ui task-1691 first install — blank stack to first Lead reply", () => {
+test.describe("@host @first-install-ui task-1691 first install — blank stack to first Lead reply", () => {
     test.skip(
         !FIRST_INSTALL_UI_ENABLED,
         "set XIHE_E2E_FIRST_INSTALL_UI=1 against an empty packaged stack with XIHE_E2E_DEEPSEEK_KEY",
