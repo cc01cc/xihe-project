@@ -4,8 +4,6 @@ import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.Constraint;
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.KeyDecl;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -75,11 +73,10 @@ public class SessionAllowedConfigService {
      *
      * @return the rows written, in key order
      */
-    public List<AllowedRow> freezeForChild(UUID childSessionId, Session parentSession,
-                                           ChatRun parentRun, JsonNode parentSnapshot) {
-        List<AllowedRow> parentRows = parentSession.getKind() != null
-                && Session.KIND_SPAWN.equals(parentSession.getKind())
-                ? rowsFor(parentSession.getId())
+    public List<AllowedRow> freezeForChild(UUID childSessionId, ParentSnapshot parent,
+                                           JsonNode parentSnapshot) {
+        List<AllowedRow> parentRows = "spawn".equals(parent.kind())
+                ? rowsFor(parent.sessionId())
                 : List.of();
         Map<String, AllowedRow> parentByKey = new java.util.LinkedHashMap<>();
         parentRows.forEach(row -> parentByKey.put(row.key(), row));
@@ -94,7 +91,7 @@ public class SessionAllowedConfigService {
                             "declared key vanished while computing the child boundary: " + key));
             AllowedRow parentRow = parentByKey.get(key);
             ObjectNode constraint = merge(declaration, parentRow);
-            applyRemainingBudget(constraint, key, parentSnapshot, parentRun);
+            applyRemainingBudget(constraint, key, parentSnapshot, parent.runBudgetConsumed());
             String sourceLayer = sourceLayer(declaration, parentRow, parentSnapshot);
             computed.add(new AllowedRow(key, constraint, sourceLayer));
         }
@@ -107,8 +104,12 @@ public class SessionAllowedConfigService {
                         childSessionId, row.key(), row.constraint().toString(),
                         row.sourceLayer(), java.sql.Timestamp.from(snapshotAt)}).toList());
         logger.info("[LIFECYCLE] service=cp event=session_allowed_config_frozen childSessionId={}"
-                + " parentSessionId={} keys={}", childSessionId, parentSession.getId(), computed.size());
+                + " parentSessionId={} keys={}", childSessionId, parent.sessionId(), computed.size());
         return computed;
+    }
+
+    /** The only parent facts this service may see; entities stay in the chat slice. */
+    public record ParentSnapshot(UUID sessionId, String kind, Integer runBudgetConsumed) {
     }
 
     /** Reads back one session's frozen boundary; empty for a root session (no narrowing applies). */
@@ -226,9 +227,8 @@ public class SessionAllowedConfigService {
     }
 
     private void applyRemainingBudget(ObjectNode constraint, String key, JsonNode parentSnapshot,
-                                      ChatRun parentRun) {
-        if (!BUDGET_KEY.equals(key) || parentSnapshot == null || parentRun == null
-                || parentRun.getBudgetConsumed() == null) {
+                                      Integer parentBudgetConsumed) {
+        if (!BUDGET_KEY.equals(key) || parentSnapshot == null || parentBudgetConsumed == null) {
             return;
         }
         String parentBudget = parentSnapshot.path("values").path(BUDGET_KEY).path("v").asText("");
@@ -238,7 +238,7 @@ public class SessionAllowedConfigService {
         BigDecimal remaining;
         try {
             remaining = new BigDecimal(parentBudget.trim())
-                    .subtract(BigDecimal.valueOf(parentRun.getBudgetConsumed()));
+                    .subtract(BigDecimal.valueOf(parentBudgetConsumed));
         } catch (NumberFormatException malformed) {
             return;
         }

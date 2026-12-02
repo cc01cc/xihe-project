@@ -189,7 +189,9 @@ public class DelegationSubmissionCoordinator {
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.saveAndFlush(childSession);
-        sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
+        sessionAllowedConfigService.freezeForChild(childSession.getId(),
+                new com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService.ParentSnapshot(
+                        parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
         sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);
 

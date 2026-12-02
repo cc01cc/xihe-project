@@ -324,7 +324,9 @@ public class SpawnSubmissionCoordinator {
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.saveAndFlush(childSession);
-        sessionAllowedConfigService.freezeForChild(childSession.getId(), parentSession, parentRun,
+        sessionAllowedConfigService.freezeForChild(childSession.getId(),
+                new com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService.ParentSnapshot(
+                        parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session (README frozen ruling
         // #1), so it must own exactly one PRIMARY — the same rule as create (SessionService.java:139)
