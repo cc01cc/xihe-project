@@ -70,6 +70,7 @@ export const KINDS = ["EXACT", "HAND_TO_GEN", "GEN_TO_HAND"];
  * 指向仓外文件（selftest / 反证夹具）时退回「直接按字节哈希」。
  */
 export const STAMP_PREFIX = "// api-type-drift-source-sha256:";
+export const GATE_PATHS_ENV = "ONEKIT_GATE_PATHS";
 
 function sha256(buf) {
   return createHash("sha256").update(buf).digest("hex");
@@ -120,6 +121,55 @@ export function sourceIdentity(abs) {
   } catch (e) {
     return { ok: false, why: "git 不可用: " + String((e && e.message) || e) };
   }
+}
+
+/** 解析 onekit 传入的候选路径：JSON 数组优先，也接受换行/逗号分隔。 */
+export function parseCandidatePaths(raw) {
+  const values = Array.isArray(raw) ? raw : [raw];
+  const paths = [];
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const text = value.trim();
+    if (!text) continue;
+    if (text.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === "string" && item.trim()) paths.push(item.trim());
+          }
+          continue;
+        }
+      } catch {
+        // 不是合法 JSON 时按普通路径列表继续解析。
+      }
+    }
+    for (const item of text.split(/\r?\n|,/u)) {
+      if (item.trim()) paths.push(item.trim());
+    }
+  }
+  return [...new Set(paths)];
+}
+
+function pathKey(abs) {
+  const value = resolve(abs).replace(/\\/gu, "/");
+  return process.platform === "win32" ? value.toLowerCase() : value;
+}
+
+/** 候选集合是否同时包含契约与生成物；两者同批时 provenance 用候选树。 */
+export function candidateTreeHas(candidatePaths, targets, workspaceRoot = WORKSPACE_ROOT) {
+  if (!Array.isArray(candidatePaths) || candidatePaths.length === 0) return false;
+  const selected = new Set(candidatePaths.map((path) => pathKey(resolve(workspaceRoot, path))));
+  return targets.every((target) => selected.has(pathKey(resolve(workspaceRoot, target))));
+}
+
+export function worktreeIdentity(abs, label) {
+  if (!existsSync(abs)) return { ok: false, why: "候选树契约源不存在: " + abs };
+  return {
+    ok: true,
+    sha: sha256(readFileSync(abs)),
+    how: `worktree:${label} (candidate tree)`,
+  };
 }
 
 /** 从产物里抽戳记；没有 ⇒ null（老产物 / 手改产物，判不了而不是绿）。 */
@@ -438,6 +488,7 @@ export function runMain(argv) {
     handwritten: DEFAULT_HANDWRITTEN, generated: DEFAULT_GENERATED, baseline: DEFAULT_BASELINE,
     uiTsconfig: DEFAULT_UI_TSCONFIG, tsc: DEFAULT_TSC, workdir: DEFAULT_WORKDIR,
     json: false, emitOnly: false, updateBaseline: false, allowWiden: null, tscStub: null, exclude: [], openapi: DEFAULT_OPENAPI, generate: false,
+    candidatePaths: parseCandidatePaths(process.env[GATE_PATHS_ENV]),
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -454,6 +505,8 @@ export function runMain(argv) {
     else if (a === "--update-baseline") opts.updateBaseline = true;
     else if (a === "--allow-widen") opts.allowWiden = val();
     else if (a === "--openapi") opts.openapi = val();
+    else if (a === "--candidate-paths") opts.candidatePaths = parseCandidatePaths(val());
+    else if (a === "--candidate-path") opts.candidatePaths.push(val());
     else if (a === "--generate") opts.generate = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--selftest") {
@@ -486,6 +539,7 @@ function helpText() {
     "  --allow-widen <理由>  仅配合 --update-baseline：显式放行**新增**基线条目（理由写进基线 widenReason）",
     "  --generate            生产者：openapi-typescript + lint 声明头 + oxfmt，产物带契约 sha256 戳记",
     "  --openapi <path>      契约源（默认 " + DEFAULT_OPENAPI + "；--generate 时工作树必须与 HEAD 一致）",
+    "  --candidate-paths <列表>  本次提交候选集合（JSON 数组或逗号分隔；默认读 " + GATE_PATHS_ENV + "）",
     "  --json                机器可读输出",
     "  --selftest            跑本门的正负例自测（= node --test check-api-types-drift.test.mjs）",
     "",
@@ -513,9 +567,14 @@ function run(opts) {
   // 只对已入库产物强制，是因为 selftest / 反证夹具（.tmp、zeotmp）是本地实验件，
   // 不代表仓库状态；对它们强制只会制造噪声。已入库产物说谎的代价是「门恒绿但契约早变了」。
   const generatedText = readFileSync(generatedAbs, "utf8");
-  if (trackedInHead(generatedAbs)) {
-    const openapiAbs = resolve(WORKSPACE_ROOT, opts.openapi);
-    const ident = sourceIdentity(openapiAbs);
+  const openapiAbs = resolve(WORKSPACE_ROOT, opts.openapi);
+  const candidateTree = candidateTreeHas(opts.candidatePaths, [openapiAbs, generatedAbs]);
+  let provenance = "not-required";
+  if (trackedInHead(generatedAbs) || candidateTree) {
+    provenance = candidateTree ? "candidate-tree" : "head";
+    const ident = candidateTree
+      ? worktreeIdentity(openapiAbs, opts.openapi)
+      : sourceIdentity(openapiAbs);
     if (!ident.ok) return bail("E_SOURCE_IDENTITY", ident.why);
     const stamp = readStamp(generatedText);
     if (!stamp) {
@@ -527,7 +586,7 @@ function run(opts) {
     if (stamp !== ident.sha) {
       return bail(
         "E_STALE_ARTIFACT",
-        `已入库产物落后于已提交契约: 产物戳 ${stamp.slice(0, 12)}… ≠ ${ident.how} ${ident.sha.slice(0, 12)}…（openapi.yaml 变了但没重生成；跑 \`mise run gen:ui-types\`，别手改产物）`,
+        `${candidateTree ? "候选批次产物与工作树契约不一致" : "已入库产物落后于已提交契约"}: 产物戳 ${stamp.slice(0, 12)}… ≠ ${ident.how} ${ident.sha.slice(0, 12)}…（openapi.yaml 变了但没重生成；跑 \`mise run gen:ui-types\`，别手改产物）`,
       );
     }
   }
@@ -670,7 +729,7 @@ function run(opts) {
   const { newRed, knownRed, staleBaseline } = classify(current, baseline);
   const byKind = Object.fromEntries(KINDS.map((k) => [k, current.filter((f) => f.kind === k).length]));
   const human = [
-    "[api-type-drift] " + (newRed.length === 0 && staleBaseline.length === 0 ? "绿" : "红") + "（生成物 " + opts.generated + "）" + (opts.tscStub ? "  WARN --tsc-stub 生效（仅 selftest）" : ""),
+    "[api-type-drift] " + (newRed.length === 0 && staleBaseline.length === 0 ? "绿" : "红") + "（生成物 " + opts.generated + "）· provenance " + provenance + (opts.tscStub ? "  WARN --tsc-stub 生效（仅 selftest）" : ""),
     "  同名对 " + stats.pairs + " / 断言 " + stats.assertions + "（手写 " + stats.handwrittenTypes + " 类型 · 生成 " + stats.generatedSchemas + " schema）",
     "  排除字面量联合 " + stats.excludedLiteralUnion + " 个（生成器把 enum 内联到宿主属性 => 假缺失，不算红）" + (excludedExplicit.length ? " · 显式排除 " + excludedExplicit.join(",") : ""),
     "  本轮红 " + current.length + "（EXACT " + byKind.EXACT + " / HAND_TO_GEN " + byKind.HAND_TO_GEN + " / GEN_TO_HAND " + byKind.GEN_TO_HAND + "）· 基线内 " + knownRed.length + " · 新红 " + newRed.length + " · 基线过期 " + staleBaseline.length,
@@ -738,7 +797,7 @@ function run(opts) {
 
   const red = newRed.length > 0 || staleBaseline.length > 0;
   emit({
-    ok: !red, state: red ? "drift" : "clean", tscStub: Boolean(opts.tscStub), stats, byKind,
+    ok: !red, state: red ? "drift" : "clean", tscStub: Boolean(opts.tscStub), provenance, stats, byKind,
     counts: { current: current.length, known: knownRed.length, newRed: newRed.length, staleBaseline: staleBaseline.length },
     newRed, staleBaseline, exitCode: red ? 1 : 0,
   }, human);

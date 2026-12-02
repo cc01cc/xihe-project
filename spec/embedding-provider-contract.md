@@ -2,7 +2,7 @@
 
 > Contract status: `proposed`; implementation status: `partial`; Profile: `protocol`.
 > Canonical owner: CP Provider owner; active writer: task-1728/1729; checked 2026-12-01.
-> Consumers: CP RAG data plane and embed-only client, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
+> Consumers: CP RAG data plane, CP embedding dispatch, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
 
 This file freezes embedding profile resolution and the CP-owned RAG data plane. Wire truth stays in
 `spec/protocol/http/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
@@ -18,7 +18,7 @@ This file freezes embedding profile resolution and the CP-owned RAG data plane. 
 - Layer value: the `embedding` config domain stores the whole-unit profile `{"profile":"<json {providerId, connectionKey, model}>"}`; fields never merge across layers and a partial profile is rejected (400). Absent or empty PUT clears the layer so resolution inherits.
 - Resolution order: `workspace` → `user` → `instance` (each whole-unit); the resolved connection must be READY, enabled and embedding-typed, visible to the caller.
 - `GET /api/v1/config/embedding/effective` is a read-only view: `{contract{modelId, dimension}, profile, profileScope, resolved, code?}`. A missing profile or a conflicting connection returns `resolved:null` with a stable `code` instead of failing. A client-supplied `workspaceId` must pass the caller's membership check.
-- `POST /api/v1/config/embedding/test` takes an empty body, resolves the authenticated caller's profile, issues a one-use lease and probes through the Agent; the response is sanitized (`status/model/dimension/requestId`; no credential or vector).
+- `POST /api/v1/config/embedding/test` takes an empty body, resolves the authenticated caller's profile, issues a CP-internal one-use lease and probes through `LlmDispatcher`; the response is sanitized (`status/model/dimension/requestId`; no credential or vector).
 
 ## Public RAG Routes (CP)
 
@@ -32,26 +32,22 @@ CP derives owner and profile from the authenticated context; clients never send 
 | `/api/v1/rag/documents/{docId}` | `DELETE` | none | Partition-scoped delete; an unknown or foreign docId returns `404 RAG_DOCUMENT_NOT_FOUND` |
 
 CP resolves the profile and owns every `document_chunks` operation. Missing/ambiguous profile returns
-`409 EMBEDDING_PROFILE_REQUIRED` (or the stable conflict code); Agent failures map to sanitized `502`
+`409 EMBEDDING_PROFILE_REQUIRED` (or the stable conflict code); embedding-provider failures map to sanitized `502`
 problems with the request id. A missing workspace context is `409 WORKSPACE_CONTEXT_REQUIRED`, and a
 foreign or unknown document delete is `404 RAG_DOCUMENT_NOT_FOUND`.
 
-## Internal Embed Route (Agent)
+## CP-owned Embedding Dispatch
 
-CP calls this with `Authorization: Bearer` service auth, the non-secret `embeddingProfile` and a
-one-use `embeddingCredentialLease` (same issue/redeem channel as chat credentials).
+CP resolves the profile, issues a CP-internal one-use lease, builds the pinned provider request and
+dispatches it through `LlmDispatcher`. The provider key and lease remain inside CP; the Agent is not
+called for embedding or model discovery.
 
-| Route | Method | Body |
-|---|---|---|
-| `/internal/v1/agent/rag/embed` | `POST` | `{embeddingProfile, embeddingCredentialLease, texts[1..64]}` |
-| `/internal/v1/agent/rag/embedding/test` | `POST` | `{embeddingProfile, embeddingCredentialLease, requestId?}` |
+The Agent exposes no embedding or model-discovery route. It does not receive `XIHE_PG_DSN`,
+does not connect to PostgreSQL, and does not create, read or query `document_chunks`.
 
-The embed response is `{status:"ok", model, dimension:768, vectors}`. Errors are sanitized RFC 9457
-problems with stable codes (`EMBEDDING_PROFILE_*`, `EMBEDDING_PROVIDER_*`); leases are single-use and
-already-redeemed grants are rejected.
-
-The Agent does not receive `XIHE_PG_DSN`, does not connect to PostgreSQL, and does not create or read
-`document_chunks`.
+For Chat, CP performs retrieval before dispatch and sends the already-rendered `rag_context`
+string in the Agent request. The Agent only consumes that value; it has no embedding profile,
+credential lease, vector query or provider call.
 
 ## Partitioning
 
@@ -63,5 +59,5 @@ The Agent does not receive `XIHE_PG_DSN`, does not connect to PostgreSQL, and do
 
 ## Credential Boundary
 
-- Leases carry hashed tokens plus the bound user/workspace/connection/provider/model/revision; redemption re-validates that binding and returns the decrypted credential to Agent request memory only.
+- Leases carry hashed tokens plus the bound user/workspace/connection/provider/model/revision; redemption re-validates that binding inside CP and returns the decrypted credential only to the CP dispatcher.
 - No credential, credential fragment, vector payload or provider payload appears in responses, logs or durable records.

@@ -5313,47 +5313,6 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
-  /internal/v1/agent/rag/embed:
-    post:
-      tags: [service-agent]
-      operationId: agentRagEmbed
-      summary: Retained Agent embed endpoint (not called by CP RAG after task-1736)
-      description: >-
-        Legacy internal route. CP's RAG data plane now builds the pinned
-        embedding request and dispatches it through CP; it no longer sends an
-        embedding profile or credential lease to this Agent endpoint.
-      security: [{ bearerAuth: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RagEmbedRequest' } } } }
-      responses:
-        '200': { description: Embedding vectors, content: { application/json: { schema: { $ref: '#/components/schemas/RagEmbedResponse' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
-        '401': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /internal/v1/agent/rag/embedding/test:
-    post:
-      tags: [service-agent]
-      operationId: agentRagEmbeddingTest
-      summary: Retained Agent embedding probe (CP settings test is CP-owned)
-      description: 'Legacy internal route. CP settings test now calls the provider through RagEmbeddingClient/LlmDispatcher; this endpoint is retained only for old clients and is not called by the CP UI path.'
-      security: [{ bearerAuth: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [embeddingProfile, embeddingCredentialLease], properties: { embeddingProfile: { type: string, description: 'JSON string of the non-secret profile (providerId/connectionKey/modelId/providerConnectionId/connectionRevision/dimension).' }, embeddingCredentialLease: { type: string, writeOnly: true }, requestId: { type: string } } } } } }
-      responses:
-        '200': { description: 'Sanitized probe result (status/model/dimension/requestId)', content: { application/json: { schema: { $ref: '#/components/schemas/EmbeddingTestResult' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
-  /internal/v1/agent/models:
-    get: { tags: [service-agent], operationId: agentModelsLegacy, security: [{ bearerAuth: [] }], responses: { '200': { description: Legacy global models } } }
-    post:
-      tags: [service-agent]
-      operationId: agentScopedModels
-      security: [{ bearerAuth: [] }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ScopedModelCatalogRequest' } } } }
-      responses: { '200': { description: Scoped models, content: { application/json: { schema: { $ref: '#/components/schemas/ProviderModelCatalog' } } } }, '400': { $ref: '#/components/responses/Problem' }, '401': { $ref: '#/components/responses/Problem' } }
-  /internal/v1/agent/embedding-models:
-    get: { tags: [service-agent], operationId: agentEmbeddingModels, security: [{ bearerAuth: [] }], responses: { '200': { description: Embedding models } } }
   /internal/v1/agent/health:
     get: { tags: [service-agent], operationId: agentHealth, security: [{ bearerAuth: [] }], responses: { '200': { description: Agent health, content: { application/json: { schema: { type: object, required: [status, configState], properties: { status: { type: string }, configState: { type: string, enum: [pending, loading, ready, failed], description: 'PLAN-0632 D32-27: process config readiness. Only `ready` means process config is usable; pending/loading/failed make chat fail closed with CONFIG_UNAVAILABLE. A probe never triggers a load.' }, mcpInitialized: { type: boolean }, toolsCount: { type: integer } }, additionalProperties: true } } } } } }
   /internal/v1/agent/tools:
@@ -11513,7 +11472,7 @@ components:
          models: { type: object, additionalProperties: { type: array, items: { type: string } } }
          configRevision: { type: string }
     ProviderModelProvider:
-       description: "One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId; the legacy shape remains documented for old producers but CP's /api/v1/models no longer forwards to the Agent. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase)."
+       description: "One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId; the legacy shape remains documented for old producers. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase)."
        oneOf:
          - $ref: '#/components/schemas/ScopedProviderModelProvider'
          - $ref: '#/components/schemas/LegacyProviderModelProvider'
@@ -11538,7 +11497,7 @@ components:
          connectionRevision: { type: [integer, 'null'] }
          configRevision: { type: string }
     LegacyProviderModelProvider:
-       description: 'Legacy instance-fallback catalog entry retained for old producers. CP no longer emits it from /api/v1/models; the current producer is ProviderModelDescriptorService.'
+       description: 'Legacy instance-fallback catalog entry retained for old producers. The current producer is ProviderModelDescriptorService.'
        type: object
        additionalProperties: false
        required: [status, reasonCode, models, verifiedAt, configRevision]
@@ -11739,26 +11698,6 @@ components:
        type: object
        properties:
          uncovered: { type: array, items: { type: string } }
-    ScopedModelCatalogRequest:
-       type: object
-       required: [connections]
-       properties:
-         connections: { type: array, items: { $ref: '#/components/schemas/ScopedModelConnection' } }
-    ScopedModelConnection:
-       type: object
-       required: [lease, runId, connectionId, providerId, connectionRevision]
-       properties:
-         lease: { type: string, writeOnly: true }
-         runId: { type: string }
-         connectionId: { type: string, format: uuid }
-         connectionKey: { type: string }
-         providerId: { type: string }
-         apiTypeId: { type: string }
-         apiTypeVersion: { type: integer, minimum: 1 }
-         operation: { type: string, enum: [chat, embedding] }
-         scope: { type: string, enum: [USER, WORKSPACE, INSTANCE, SYSTEM] }
-         displayName: { type: string }
-         connectionRevision: { type: integer, minimum: 1 }
     UserQuestionAnswerRequest:
       type: object
       required: [answer]
@@ -11826,14 +11765,9 @@ components:
                 description: 'CP cut the read at 64 KiB or the listing at its entry cap.'
         instructions: { type: string, minLength: 1, description: 'CP-authorized nonempty Agent baseline only. Missing/blank/non-string values fail before lease redemption or Chat provider dispatch with BASELINE_UNAUTHORIZED; no process-level fallback. AgentPrincipal IDs and permission snapshots are forbidden on this wire.' }
         contextTemplateSnapshot: { $ref: '#/components/schemas/ContextTemplateSnapshot' }
-        embeddingProfile:
-          type: object
-          description: 'PLAN-0416: CP-resolved non-secret 0485 profile. Present only when the original API-native template contains an unescaped xh.rag_context data slot. Includes authenticated workspace/owner, connection identity/revision, API Type/version, model and dimension; callers cannot select these authority fields.'
-          additionalProperties: true
-        embeddingCredentialLease:
+        rag_context:
           type: string
-          writeOnly: true
-          description: 'Separate one-use embedding lease bound to this runId; never reuse the Chat credentialLease. Unavailable profile/lease fails the Run before Chat provider dispatch; empty successful retrieval renders an empty data string.'
+          description: 'CP-retrieved, already-rendered RAG context for API-native templates using ${xh.rag_context}. The Agent never queries vectors, provider models, or an embedding credential; CP owns retrieval and provider dispatch.'
         componentSources:
           type: object
           additionalProperties: { $ref: '#/components/schemas/ContextComponentSource' }
@@ -11968,21 +11902,6 @@ components:
     OAuthBindingRequest: { type: object, required: [workspaceId, serverId], properties: { workspaceId: { type: string }, serverId: { type: string } } }
     OAuthTokenRequest: { type: object, required: [userId, workspaceId, serverId, scope], properties: { userId: { type: string }, workspaceId: { type: string }, serverId: { type: string }, scope: { type: string } } }
     StatusResponse: { type: object, required: [status], properties: { status: { type: string } }, additionalProperties: true }
-    RagEmbedRequest:
-      type: object
-      required: [embeddingProfile, embeddingCredentialLease, texts]
-      properties:
-        embeddingProfile: { type: object, additionalProperties: true, description: 'CP-resolved non-secret embedding profile; never owner secrets.' }
-        embeddingCredentialLease: { type: string, writeOnly: true }
-        texts: { type: array, minItems: 1, maxItems: 64, items: { type: string }, description: 'Bounded text batch; total UTF-16 length <= 60000.' }
-    RagEmbedResponse:
-      type: object
-      required: [status, model, dimension, vectors]
-      properties:
-        status: { type: string, enum: [ok] }
-        model: { type: string }
-        dimension: { type: integer, enum: [768] }
-        vectors: { type: array, items: { type: array, items: { type: number }, minItems: 768, maxItems: 768 } }
     EmbeddingEffectiveProfile:
       type: object
       required: [contract, profile, profileScope, resolved]

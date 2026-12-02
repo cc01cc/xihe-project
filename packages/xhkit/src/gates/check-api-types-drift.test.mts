@@ -16,11 +16,14 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import {
+  GATE_PATHS_ENV,
   WORKSPACE_ROOT,
+  candidateTreeHas,
   classify,
   extractGeneratedSchemaNames,
   extractHandwrittenTypes,
   isLiteralUnion,
+  parseCandidatePaths,
   parseTscOutput,
   runMain,
   sourceIdentity,
@@ -38,6 +41,8 @@ const HANDWRITTEN = [
   "",
 ].join("\n");
 
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
 const GENERATED = [
   "export interface components {",
   "  schemas: {",
@@ -48,6 +53,12 @@ const GENERATED = [
   "}",
   "",
 ].join("\n");
+
+const stamped = (sha) => `// api-type-drift-source-sha256: ${sha}\n${GENERATED}`;
+
+function git(dir, ...args) {
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+}
 
 function makeFixture(opts = {}) {
   seq += 1;
@@ -74,12 +85,65 @@ function makeFixture(opts = {}) {
   };
 }
 
-function runGate(args) {
+function makeTrackedFixture(t, opts = {}) {
+  seq += 1;
+  const dir = join(TMP, "tracked" + seq);
+  mkdirSync(join(dir, "handwritten"), { recursive: true });
+  mkdirSync(join(dir, "spec", "protocol", "http"), { recursive: true });
+  const openapiAbs = join(dir, "spec", "protocol", "http", "openapi.yaml");
+  const generatedAbs = join(dir, "openapi.d.ts");
+  const headContract = opts.headContract ?? "head-contract\n";
+  writeFileSync(openapiAbs, headContract, "utf8");
+  writeFileSync(generatedAbs, stamped(sha256(headContract)), "utf8");
+  writeFileSync(join(dir, "handwritten", "api.ts"), HANDWRITTEN, "utf8");
+  writeFileSync(join(dir, "tsconfig.ui.json"), JSON.stringify({ compilerOptions: { strict: true } }, null, 1), "utf8");
+  writeFileSync(join(dir, "stub-empty.txt"), "", "utf8");
+  git(dir, "init", "-q");
+  git(dir, "config", "user.email", "one@example.test");
+  git(dir, "config", "user.name", "onekit test");
+  git(dir, "add", "-A");
+  git(dir, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return {
+    dir,
+    openapiAbs,
+    generatedAbs,
+    args(extra = []) {
+      return [
+        "--handwritten", join(dir, "handwritten"),
+        "--generated", generatedAbs,
+        "--baseline", join(dir, "baseline.json"),
+        "--ui-tsconfig", join(dir, "tsconfig.ui.json"),
+        "--workdir", join(dir, "work"),
+        "--openapi", openapiAbs,
+        "--json",
+        ...extra,
+      ];
+    },
+  };
+}
+
+function runGate(args, env = {}) {
+  const saved = new Map();
+  saved.set(GATE_PATHS_ENV, process.env[GATE_PATHS_ENV]);
+  delete process.env[GATE_PATHS_ENV];
+  for (const [key, value] of Object.entries(env)) {
+    saved.set(key, process.env[key]);
+    process.env[key] = value;
+  }
   const chunks = [];
   const orig = process.stdout.write.bind(process.stdout);
   process.stdout.write = (c) => { chunks.push(String(c)); return true; };
   let code;
-  try { code = runMain(args); } finally { process.stdout.write = orig; }
+  try {
+    code = runMain(args);
+  } finally {
+    process.stdout.write = orig;
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
   const out = chunks.join("");
   let json = null;
   try { json = JSON.parse(out); } catch { /* 非 json 分支 */ }
@@ -131,7 +195,7 @@ test("classify: 新红 / 基线内 / 基线过期三分", () => {
   assert.deepEqual(r.staleBaseline, ["EXACT:C"]);
 });
 
-test("F13 迁移自举：HEAD 缺新契约时只回退到 legacy blob，提交新路径后失效", () => {
+test("D/F13 迁移自举：HEAD 缺新契约时只回退到 legacy blob，提交新路径后失效", () => {
   const dir = join(TMP, "migration-head");
   const legacyRel = "docs/api/openapi.yaml";
   const newRel = "spec/protocol/http/openapi.yaml";
@@ -161,6 +225,43 @@ test("F13 迁移自举：HEAD 缺新契约时只回退到 legacy blob，提交�
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("候选路径解析与同批判定", () => {
+  assert.deepEqual(parseCandidatePaths('["a","b"]'), ["a", "b"]);
+  assert.deepEqual(parseCandidatePaths("a,b\nc"), ["a", "b", "c"]);
+  assert.equal(candidateTreeHas(["a", "b"], ["a", "b"], "."), true);
+  assert.equal(candidateTreeHas(["a"], ["a", "b"], "."), false);
+});
+
+test("A 候选树：OpenAPI 与生成物同批时用工作树契约校验", (t) => {
+  const fx = makeTrackedFixture(t);
+  const next = "candidate-contract\n";
+  writeFileSync(fx.openapiAbs, next, "utf8");
+  writeFileSync(fx.generatedAbs, stamped(sha256(next)), "utf8");
+  const r = runGate(fx.args(["--tsc-stub", join(fx.dir, "stub-empty.txt")]), {
+    [GATE_PATHS_ENV]: JSON.stringify([fx.openapiAbs, fx.generatedAbs]),
+  });
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.json.provenance, "candidate-tree");
+});
+
+test("B 仅生成物变更且戳记与 HEAD 不一致 => E_STALE_ARTIFACT", (t) => {
+  const fx = makeTrackedFixture(t);
+  const next = "candidate-contract\n";
+  writeFileSync(fx.openapiAbs, next, "utf8");
+  writeFileSync(fx.generatedAbs, stamped(sha256(next)), "utf8");
+  const r = runGate(fx.args(["--tsc-stub", join(fx.dir, "stub-empty.txt")]));
+  assert.equal(r.code, 2);
+  assert.equal(r.json.reason, "E_STALE_ARTIFACT");
+});
+
+test("C 仅生成物变更但戳记匹配 HEAD => PASS", (t) => {
+  const fx = makeTrackedFixture(t);
+  writeFileSync(fx.generatedAbs, stamped(sha256("head-contract\n")) + "\n// touch worktree\n", "utf8");
+  const r = runGate(fx.args(["--tsc-stub", join(fx.dir, "stub-empty.txt")]));
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.json.provenance, "head");
 });
 
 test("F1 缺生成物 => exit 2（不是 0）", () => {

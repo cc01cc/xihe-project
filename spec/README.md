@@ -72,8 +72,8 @@ spec/
 | configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
 | telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
 | protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
-| protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、Agent catalog、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
-| protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、Agent embed-only、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729；profile/lease wire 与分区 tuple 冻结，见 `embedding-provider-contract.md` |
+| protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
+| protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、CP embedding dispatch、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729/1736；profile/lease 留在 CP，Chat 只向 Agent 传 `rag_context`；见 `embedding-provider-contract.md` |
 | Operation Ledger data model | superseded | retired | replaced by ChatRun/MCP/Workspace Job/Approval owners | historical consumers only | A03-xihe | PLAN-0467 / V56；参见 retired SPEC 与 migration/recovery evidence |
 
 ## 4. Agent 读取规则

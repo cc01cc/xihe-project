@@ -16,7 +16,7 @@
 | 职责 | 归属（目标） | 现状 → 目标 |
 |---|---|---|
 | App composition root | `src/xihe_agent/main.py` | 保留 lifespan/config refresh/CrashRecovery/Registry/watcher 编排与 app 装配；**收窄**：HTTP 路由、请求 schema、路由级错误映射移出 |
-| HTTP 路由 + 请求 schema + 路由级错误映射 | `src/xihe_agent/api/`（按域分组：`chat.py`、`rag.py`、`approval.py`、`registry.py`、`misc.py`（cancel/summarize/health/tools）等；实际分组以 T1.3 调用面扫描为准） | 现集中在 `main.py:872-1835`；`llm/models.py` router 维持现状（已有独立边界） |
+| HTTP 路由 + 请求 schema + 路由级错误映射 | `src/xihe_agent/api/`（按域分组：`chat.py`、`approval.py`、`judge.py`、`user_question.py`、`misc.py`、`template_probe.py`、`checkpoint_*_probe.py`） | 已按域拆出；`llm/models.py` 只保留进程内 catalog resolver，不注册 HTTP 路由 |
 | Application-facing 编排接口 | `src/xihe_agent/interfaces/agent_runner.py` | 保持不变；`stream()`/`create_agent()` 契约冻结（见 §5 观察项） |
 | LangGraph 执行编排（AgentRunner 实现） | `src/xihe_agent/agent_runner/langgraph_runner.py` | 保留 `stream()` 编排（事件写入顺序见 §4）；框架细节按 §3 拆出 |
 | LangChain 工具适配 | `src/xihe_agent/agent_runner/tool_adapter.py` | **迁入** `LCToolAdapter`（现 `langgraph_runner.py:555-766`）；消除 registry/supervisor 对 runner 私有符号的跨层引用 |

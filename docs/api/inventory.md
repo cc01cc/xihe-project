@@ -1171,8 +1171,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 | `/remote-mcp/{workspaceId}/{serverId}/call` | `/internal/v1/runtime/remote-mcp/{workspaceId}/{serverId}/call` | service Bearer | CP | — |
 | stdio MCP session call | `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}` | service Bearer | CP MCP 代理（PLAN-0347：exec attach 直连会话… | — |
 | stdio MCP session snapshots | `GET /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers` | service Bearer | 运维/测试与后续 CP/UI 状态面（PLAN-0347；spawn… | — |
-| `/chat`, `/rag/**`, `/approval/**`, `/mcp/reinit`, `/registry/**` | `/internal/v1/agent/...` | service Bearer | CP/admin service; approval response/status are… | — |
-| `/v1/models`, `/v1/embedding-models` | `/internal/v1/agent/models`, `/internal/v1/agent/embedding-models` | service Bearer | Retained Agent routes; `/api/v1/models` no longer calls them | — |
+| `/chat`, `/approval/**`, `/mcp/reinit`, `/registry/**` | `/internal/v1/agent/...` | service Bearer | CP/admin service; approval response/status are… | — |
 | `/internal/v1/agent/health`, `/internal/v1/agent/tools` | `/internal/v1/agent/...` | health public/tools service Bearer | probes/admin | — |
 | `/summarize` | `/internal/v1/agent/summarize` | service Bearer | CP `LlmSummaryProvider`（PLAN-0354）：CP 签发 2… | — |
 | —（**new**, PLAN-0660 T5.12） | `POST /internal/v1/agent/user-question/respond` | service Bearer（与其它… | CP `UserQuestionAgentClient`… | — |
@@ -1381,9 +1380,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
     per run without side effects); PLAN-0415 additively carries admission `contextTemplateSnapshot`, bounded path-only `componentSources`, and optional CP-selected instructions text; principal
     IDs/permission snapshots are forbidden. task-1736 moved RAG embedding dispatch into CP:
     CP builds the pinned request and calls the provider through its own `LlmDispatcher`;
-    the Agent no longer redeems a provider lease or receives an `embeddingCredentialLease`.
-    文档、向量与审计都由 CP 在 `app.workspace_id` + RLS 事务内读写；
-    the retained `/internal/v1/agent/rag/embed*` routes are not called by the CP RAG data plane.
+    Chat sends only the rendered `rag_context` string; the Agent consumes it and never queries vectors or the provider.
+    文档、向量与审计都由 CP 在 `app.workspace_id` + RLS 事务内读写。
     **PLAN-0635 M2（加法、可选、无破坏性）**：chat payload 可增带 `pathMentions:[{path,kind,content?,truncated?}]`——
     CP 解析消息里 `@文件/目录` 令牌（**参与者优先**：roster 已解析的令牌不当
     路径；路径规则复用 PLAN-0627 normalizer、读取复用 `read_file`/`list_directory` 策略，单文件 ≤64KiB 并回 `truncated`）；**token 计数与 run 级预算账本归 Agent**（`source="nested"` + 路径为 key，与
@@ -1760,6 +1758,6 @@ token. This vocabulary is chain-admission only. A second, upstream refusal sourc
 
 ## Judge decision (PLAN-0624 M1, internal route)
 
-- POST /internal/v1/agent/judge/decide（service Bearer，embedding-test 先例）：CP 装配 Q1 输入窗口 + 一次性 judgeCredentialLease；Agent 兑换租约（凭证不入请求体）后经共享 ApiSender 发 1 次
+- POST /internal/v1/agent/judge/decide（service Bearer，沿用现有一次性 lease 模式）：CP 装配 Q1 输入窗口 + 一次性 judgeCredentialLease；Agent 兑换租约（凭证不入请求体）后经共享 ApiSender 发 1 次
   completion（OpenAI 兼容形态，Q6 探测假设 H1；若证伪仅换本端点 adapter），返回 {verdictText, promptTokens, completionTokens, latencyMs}（provider 未报的计量为 null，不合成 0）；失败走 Problem
   Details，CP 侧 fail-closed 落 judge_decisions。CP→Agent 契约固定，模型线形态不泄漏到 CP 的 JudgeModelClient 接缝。路由契约行见 HTTP Routes 表 Agent 段（PLAN-0763 补齐）；实现与调用方见该行。

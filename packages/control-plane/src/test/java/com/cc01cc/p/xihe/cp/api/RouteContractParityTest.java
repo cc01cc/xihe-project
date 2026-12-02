@@ -162,13 +162,9 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/approval/respond", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/approval/{}", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/chat", AGENT_SERVICE);
-        EXEMPT_DOCUMENTED.put("/internal/v1/agent/embedding-models", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/health", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/judge/decide", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/mcp/reinit", AGENT_SERVICE);
-        EXEMPT_DOCUMENTED.put("/internal/v1/agent/models", AGENT_SERVICE);
-        EXEMPT_DOCUMENTED.put("/internal/v1/agent/rag/embedding/test", AGENT_SERVICE);
-        EXEMPT_DOCUMENTED.put("/internal/v1/agent/rag/embed", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/registry/workers", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/registry/workers/{}/disable", AGENT_SERVICE);
         EXEMPT_DOCUMENTED.put("/internal/v1/agent/registry/workers/{}/enable", AGENT_SERVICE);
