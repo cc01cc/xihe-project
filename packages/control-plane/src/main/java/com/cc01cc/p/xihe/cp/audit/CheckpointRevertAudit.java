@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.audit;
 
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>审计行可按可逆操作类型筛：{@link #ACTION}。</p>
  */
 @Component
-public class CheckpointRevertAudit {
+public class CheckpointRevertAudit implements AuditFailOpenMetricSource {
 
     public static final String ACTION = "run_checkpoint.reverted";
     public static final String RESOURCE_TYPE = "run_checkpoint";
@@ -92,6 +93,16 @@ public class CheckpointRevertAudit {
     /** 失败/跳过计数（非 0 说明有记录没落地，需要人看；日志事件名见上，可直接 grep）。 */
     public long failureCount() {
         return failures.get();
+    }
+
+    @Override
+    public String auditFailOpenComponent() {
+        return "checkpoint_revert";
+    }
+
+    @Override
+    public long auditFailOpenFailureCount() {
+        return failureCount();
     }
 
     /**

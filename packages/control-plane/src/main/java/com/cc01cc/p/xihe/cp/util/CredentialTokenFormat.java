@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.credentials;
+package com.cc01cc.p.xihe.cp.util;
 
 import java.security.SecureRandom;
 import java.util.HexFormat;

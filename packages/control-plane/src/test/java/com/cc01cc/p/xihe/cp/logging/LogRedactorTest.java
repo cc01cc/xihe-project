@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.logging;
 
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,8 +47,7 @@ class LogRedactorTest {
         String out = LogRedactor.redact("{\"content\":\"Bearer " + token + "\"}");
 
         assertFalse(out.contains(token));
-        assertTrue(out.contains(
-                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
+        assertTrue(out.contains(CredentialTokenFormat.REDACTED));
     }
 
     @Test

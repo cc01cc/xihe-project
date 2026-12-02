@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.entity.CredentialLease;
 import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

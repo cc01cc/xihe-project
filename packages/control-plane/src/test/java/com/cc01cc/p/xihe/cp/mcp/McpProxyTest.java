@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.chat.AgentSpawnExecutionService;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
@@ -102,8 +103,7 @@ class McpProxyTest {
         String tokenized = "{\"params\":{\"arguments\":{\"content\":\"" + token + "\"}}}";
         String redacted = ReflectionTestUtils.invokeMethod(controller, "safePreview", tokenized);
         assertFalse(redacted.contains(token));
-        assertTrue(redacted.contains(
-                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
+        assertTrue(redacted.contains(CredentialTokenFormat.REDACTED));
     }
 
     @Test

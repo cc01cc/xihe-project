@@ -1,9 +1,10 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
+import com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class CredentialTokenSubstitutionServiceTest {
 
     @Mock private CredentialLeaseService leases;
     @Mock private PolicyEngine policy;
-    @Mock private ChatRunStatusReadService runs;
+    @Mock private RunLeaseStatusPort runs;
     @Mock private AuditLogger audit;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -56,9 +57,10 @@ class CredentialTokenSubstitutionServiceTest {
         context = new CredentialTokenSubstitutionService.Context(
                 "user-1", runId.toString(), "principal-1",
                 "session-1", "workspace-1", "tool-call-1");
-        lenient().when(runs.findById(runId)).thenReturn(Optional.of(new ChatRunStatusReadService
-                .ChatRunStatusView(runId, "running", "session-1", "user-1",
+        lenient().when(runs.findRunStatus(runId)).thenReturn(Optional.of(new RunLeaseStatusPort
+                .RunLeaseStatus(runId, "running", "session-1", "user-1",
                         "workspace-1", Instant.now(), Instant.now())));
+        lenient().when(runs.isActiveStatus("running")).thenReturn(true);
         lenient().when(policy.loadContext("user-1", "workspace-1", "session-1"))
                 .thenReturn(PolicyContext.EMPTY);
     }
@@ -213,9 +215,10 @@ class CredentialTokenSubstitutionServiceTest {
 
     @Test
     void terminalRunDoesNotResolveOrReplace() {
-        when(runs.findById(runId)).thenReturn(Optional.of(new ChatRunStatusReadService
-                .ChatRunStatusView(runId, "succeeded", "session-1", "user-1",
+        when(runs.findRunStatus(runId)).thenReturn(Optional.of(new RunLeaseStatusPort
+                .RunLeaseStatus(runId, "succeeded", "session-1", "user-1",
                         "workspace-1", Instant.now(), Instant.now())));
+        when(runs.isActiveStatus("succeeded")).thenReturn(false);
         String body = body("write_file", """
                 {"path":"x.txt","content":"xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8"}
                 """);

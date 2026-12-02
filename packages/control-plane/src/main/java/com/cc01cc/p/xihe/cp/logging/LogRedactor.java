@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.logging;
 
 import java.util.List;
 import java.util.regex.Pattern;
-import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
 /**
  * Log redaction at the encoder serialization boundary (PLAN-196 M1).

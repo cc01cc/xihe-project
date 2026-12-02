@@ -1,10 +1,11 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
+import com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -38,13 +39,13 @@ public class CredentialTokenSubstitutionService {
 
     private final CredentialLeaseService leases;
     private final PolicyEngine policy;
-    private final ChatRunStatusReadService runs;
+    private final RunLeaseStatusPort runs;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
 
     public CredentialTokenSubstitutionService(CredentialLeaseService leases,
             PolicyEngine policy,
-            ChatRunStatusReadService runs,
+            RunLeaseStatusPort runs,
             AuditLogger audit,
             ObjectMapper objectMapper) {
         this.leases = leases;
@@ -258,10 +259,10 @@ public class CredentialTokenSubstitutionService {
             return true;
         }
         try {
-            ChatRunStatusReadService.ChatRunStatusView run =
-                    runs.findById(UUID.fromString(context.runId())).orElse(null);
+            RunLeaseStatusPort.RunLeaseStatus run =
+                    runs.findRunStatus(UUID.fromString(context.runId())).orElse(null);
             return run != null
-                    && ChatRunStatusReadService.isActiveLeaseStatus(run.status())
+                    && runs.isActiveStatus(run.status())
                     && equals(run.sessionId(), context.sessionId())
                     && equals(run.workspaceId(), context.workspaceId())
                     && equals(run.userId(), context.userId());

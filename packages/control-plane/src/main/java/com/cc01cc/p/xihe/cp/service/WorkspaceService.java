@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Optional;
 @Service
-public class WorkspaceService {
+public class WorkspaceService implements AuditFailOpenMetricSource {
     static final Logger logger = LoggerFactory.getLogger(WorkspaceService.class);
     /** Allowed sandbox security profiles for initial ExecutionSpec (PLAN-262 decision 10/13). */
     static final java.util.Set<String> ALLOWED_PROFILES =
@@ -87,7 +88,7 @@ public class WorkspaceService {
     com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient runtimeWorkspaceClient;
     /** task-1726: optional projection so delete does not claim a terminal was released. */
     @org.springframework.beans.factory.annotation.Autowired
-    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.mcp.TerminalSandboxRegistry>
+    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.mcp.TerminalWorkspaceProjection>
             terminalSandboxes;
     final WorkspaceAccessSupport access;
     final WorkspaceLifecycleSupport lifecycle;
@@ -431,6 +432,16 @@ public class WorkspaceService {
      */
     public int materializeDefaultAgents(UUID workspaceId, String ownerId) { return this.materialization.materializeDefaultAgents(workspaceId, ownerId); }
     public long createdAuditFailureCount() { return this.creation.createdAuditFailureCount(); }
+
+    @Override
+    public String auditFailOpenComponent() {
+        return "workspace_created";
+    }
+
+    @Override
+    public long auditFailOpenFailureCount() {
+        return createdAuditFailureCount();
+    }
     /**
      * PLAN-0639 M1: add a root to an existing workspace.  The root is available immediately;
      * the shadow repo is created lazily on first checkpoint capture.

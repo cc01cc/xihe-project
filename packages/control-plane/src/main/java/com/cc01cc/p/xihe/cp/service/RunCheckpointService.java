@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,7 +60,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>The {@code run_checkpoints} row owns checkpoint lifecycle and revert state.</p>
  */
 @Service
-public class RunCheckpointService {
+public class RunCheckpointService implements AuditFailOpenMetricSource {
 
     private static final Logger logger = LoggerFactory.getLogger(RunCheckpointService.class);
 
@@ -131,6 +132,16 @@ public class RunCheckpointService {
 
     public long revertAuditUnwiredCount() {
         return revertAuditUnwired.get();
+    }
+
+    @Override
+    public String auditFailOpenComponent() {
+        return "checkpoint_revert_unwired";
+    }
+
+    @Override
+    public long auditFailOpenFailureCount() {
+        return revertAuditUnwiredCount();
     }
 
     /**

@@ -8,7 +8,7 @@ import com.cc01cc.p.xihe.cp.chat.ApprovalDecision;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
-import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatApproval;

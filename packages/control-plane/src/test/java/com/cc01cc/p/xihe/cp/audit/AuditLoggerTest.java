@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -75,8 +76,7 @@ class AuditLoggerTest {
 
         String detail = logger.getRecentRecords().get("s1:write_file:request").detail();
         assertFalse(detail.contains(token));
-        assertTrue(detail.contains(
-                com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat.REDACTED));
+        assertTrue(detail.contains(CredentialTokenFormat.REDACTED));
     }
 
     @Test

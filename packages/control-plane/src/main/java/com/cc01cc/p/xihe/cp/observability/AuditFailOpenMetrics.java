@@ -1,16 +1,12 @@
 package com.cc01cc.p.xihe.cp.observability;
 
-import com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit;
-import com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit;
-import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongSupplier;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -47,11 +43,8 @@ public class AuditFailOpenMetrics {
 
     @Autowired
     public AuditFailOpenMetrics(MeterRegistry registry,
-            ObjectProvider<WorkspaceService> workspaces,
-            ObjectProvider<SessionSnapshotAudit> snapshots,
-            ObjectProvider<CheckpointRevertAudit> reverts,
-            ObjectProvider<RunCheckpointService> checkpoints) {
-        this(registry, collect(workspaces, snapshots, reverts, checkpoints));
+            List<AuditFailOpenMetricSource> sources) {
+        this(registry, collect(sources));
     }
 
     AuditFailOpenMetrics(MeterRegistry registry, Map<String, LongSupplier> suppliers) {
@@ -60,26 +53,19 @@ public class AuditFailOpenMetrics {
         register();
     }
 
-    private static Map<String, LongSupplier> collect(ObjectProvider<WorkspaceService> workspaces,
-            ObjectProvider<SessionSnapshotAudit> snapshots,
-            ObjectProvider<CheckpointRevertAudit> reverts,
-            ObjectProvider<RunCheckpointService> checkpoints) {
+    private static Map<String, LongSupplier> collect(List<AuditFailOpenMetricSource> sources) {
         Map<String, LongSupplier> wired = new LinkedHashMap<>();
-        WorkspaceService workspaceService = workspaces.getIfAvailable();
-        if (workspaceService != null) {
-            wired.put("workspace_created", workspaceService::createdAuditFailureCount);
+        if (sources == null) {
+            return wired;
         }
-        SessionSnapshotAudit snapshotAudit = snapshots.getIfAvailable();
-        if (snapshotAudit != null) {
-            wired.put("session_snapshot", snapshotAudit::failureCount);
-        }
-        CheckpointRevertAudit revertAudit = reverts.getIfAvailable();
-        if (revertAudit != null) {
-            wired.put("checkpoint_revert", revertAudit::failureCount);
-        }
-        RunCheckpointService checkpointService = checkpoints.getIfAvailable();
-        if (checkpointService != null) {
-            wired.put("checkpoint_revert_unwired", checkpointService::revertAuditUnwiredCount);
+        for (AuditFailOpenMetricSource source : sources) {
+            if (source == null) {
+                continue;
+            }
+            String component = source.auditFailOpenComponent();
+            if (component != null && COMPONENTS.contains(component)) {
+                wired.putIfAbsent(component, source::auditFailOpenFailureCount);
+            }
         }
         return wired;
     }

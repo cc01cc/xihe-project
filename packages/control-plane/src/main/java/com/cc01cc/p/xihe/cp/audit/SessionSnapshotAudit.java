@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * （有活跃事务时挂 afterCommit）、<b>失败不抛</b>、<b>WARN + 失败计数</b>留痕（否则就是静默丢记录）。</p>
  */
 @Component
-public class SessionSnapshotAudit {
+public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
 
     public static final String ACTION = "session.permissions_snapshot.frozen";
     public static final String ENFORCEMENT_NONE = "enforcement=none";
@@ -106,6 +107,16 @@ public class SessionSnapshotAudit {
     /** 失败计数（可观测面；非 0 说明审计在被吞掉，需要人看）。 */
     public long failureCount() {
         return failures.get();
+    }
+
+    @Override
+    public String auditFailOpenComponent() {
+        return "session_snapshot";
+    }
+
+    @Override
+    public long auditFailOpenFailureCount() {
+        return failureCount();
     }
 
     private void writeQuietly(Session session) {

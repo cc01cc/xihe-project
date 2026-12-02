@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.ForwardWait;
@@ -28,6 +27,7 @@ import com.cc01cc.p.xihe.cp.mcp.PreviewLimits;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.DependencyFailure;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.JobTimeoutConfig;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
 /**
  * task-1264（刀 3a）：Problem Details 响应、转发等待与 job 时限解析、调用 id 归一、

@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.credentials.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

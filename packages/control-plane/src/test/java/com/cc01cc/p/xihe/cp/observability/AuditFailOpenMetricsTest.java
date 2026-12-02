@@ -3,8 +3,10 @@ package com.cc01cc.p.xihe.cp.observability;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
@@ -63,6 +65,29 @@ class AuditFailOpenMetricsTest {
     void everyExpectedComponentHasANameToQuery() {
         assertEquals(4, AuditFailOpenMetrics.COMPONENTS.size());
         assertTrue(AuditFailOpenMetrics.METRIC_PREFIX.startsWith("xihe.audit.fail_open."));
+    }
+
+    @Test
+    void businessSourcesRegisterThroughTheFacilityPort() {
+        AtomicLong failures = new AtomicLong(3);
+        AuditFailOpenMetricSource source = new AuditFailOpenMetricSource() {
+            @Override
+            public String auditFailOpenComponent() {
+                return "session_snapshot";
+            }
+
+            @Override
+            public long auditFailOpenFailureCount() {
+                return failures.get();
+            }
+        };
+
+        AuditFailOpenMetrics metrics =
+                new AuditFailOpenMetrics(registry, List.of(source));
+
+        assertEquals(1, metrics.wiredComponents().size());
+        assertEquals(3.0, value(AuditFailOpenMetrics.METRIC_PREFIX + "failures",
+                "session_snapshot"));
     }
 
     private double simple(String name) {
