@@ -229,3 +229,84 @@ fn read_until_marker(terminal: &xihe_runtime::mxc_sdk::MxcTerminal, marker: &[u8
     }
     false
 }
+
+/// task-1746: real ProcessContainer path-axis probe, independent of
+/// `wxc-exec.exe`. A read-only parent plus a writable child must let the
+/// child write its own subtree and deny the parent write with `EPERM`.
+#[cfg(windows)]
+#[test]
+#[ignore = "requires host MXC ProcessContainer support"]
+fn process_container_parent_readonly_child_readwrite() {
+    let base = tempfile::tempdir().expect("priority probe tree");
+    let parent = base.path().join("parent");
+    let child = parent.join("child");
+    std::fs::create_dir_all(&child).expect("child directory");
+    let child_marker = child.join("child-write.txt");
+    let parent_marker = parent.join("parent-write.txt");
+    let node = std::process::Command::new("where")
+        .arg("node")
+        .output()
+        .ok()
+        .and_then(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .next()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_string)
+        })
+        .expect("node.exe on PATH");
+    let script = format!(
+        "const fs=require('fs');const r={{childWrite:false,parentWrite:false}};\
+         try{{fs.writeFileSync(String.raw`{}`,'child');r.childWrite=true}}\
+         catch(e){{r.childError=String(e)}};\
+         try{{fs.writeFileSync(String.raw`{}`,'parent');r.parentWrite=true}}\
+         catch(e){{r.parentError=String(e)}};\
+         console.log(JSON.stringify(r));",
+        child_marker.display(),
+        parent_marker.display()
+    );
+    let policy = xihe_runtime::process_guard::build_mxc_policy_checked(
+        &xihe_runtime::process_guard::MxcPolicyRequest {
+            program: node,
+            args: vec!["-e".to_string(), script],
+            cwd: child.clone(),
+            env: std::collections::BTreeMap::new(),
+            timeout_ms: 10_000,
+            read_only_roots: vec![parent.clone()],
+            read_write_roots: vec![child.clone()],
+        },
+    )
+    .expect("MXC policy");
+    let policy_json = serde_json::to_string(&policy).expect("policy json");
+    let policy_json = xihe_runtime::mxc_sdk::policy_for_sdk(&policy_json).expect("SDK policy");
+    let process = mxc_sdk::v1::dev::spawn_json(&policy_json, Default::default())
+        .expect("spawn process container");
+    let result = process.wait_with_output().expect("wait process container");
+    assert_eq!(
+        result.outcome,
+        mxc_sdk::v1::WaitResult::Exited(0),
+        "probe exit: {result:?}"
+    );
+    let json_line = String::from_utf8_lossy(&result.stdout)
+        .lines()
+        .rfind(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .expect("probe JSON line");
+    let value: serde_json::Value = serde_json::from_str(&json_line).expect("probe JSON");
+    assert_eq!(
+        value["childWrite"], true,
+        "child write must succeed: {value}"
+    );
+    assert_eq!(
+        value["parentWrite"], false,
+        "parent read-only must deny writes outside the child: {value}"
+    );
+    assert!(
+        value["parentError"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("EPERM"),
+        "parent denial must be an OS EPERM: {value}"
+    );
+}

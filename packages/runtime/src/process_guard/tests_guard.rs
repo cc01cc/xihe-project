@@ -331,8 +331,14 @@
     async fn mxc_timeout_terminates_the_wrapper_process_tree() {
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let marker = directory.path().join("delayed-marker.txt");
+        // task-1746: the previous `ping -n 6` probe was a false premise. Inside
+        // the MXC process container, ping cannot contact the IP driver and
+        // exits almost immediately; `& echo` then writes the marker at once.
+        // The SDK handle was correct, the "still running" inference was not.
+        // `Start-Sleep` is a real 3 s workload with no network dependency.
         let command = format!(
-            "ping -n 6 127.0.0.1 >NUL & echo delayed > {}",
+            "powershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Seconds 3 \
+             & echo delayed > {}",
             marker.display()
         );
         let started = std::time::Instant::now();
@@ -349,7 +355,7 @@
                 read_only_roots: Vec::new(),
                 read_write_roots: vec![directory.path().to_path_buf()],
             },
-            timeout_ms: 100,
+            timeout_ms: 500,
             shell: false,
             output_limit_bytes: None,
         })
@@ -360,7 +366,10 @@
             "elapsed={:?} error={error:?}",
             started.elapsed()
         );
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        // The child sleeps for 3 seconds. Waiting past that bound is what makes
+        // the missing marker evidence of a tree kill rather than evidence that
+        // the command had already finished.
+        std::thread::sleep(std::time::Duration::from_millis(3_500));
         assert!(
             !marker.exists(),
             "the delayed marker proves the tree was still alive after the timeout; \
