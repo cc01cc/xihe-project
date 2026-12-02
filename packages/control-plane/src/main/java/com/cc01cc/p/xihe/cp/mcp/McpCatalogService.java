@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +49,7 @@ public class McpCatalogService {
     private final AuditLogger audit;
     private final ObjectMapper json;
     private final NodeRuntimeManager runtimes;
+    private final McpCatalogStartupVerifier startupVerifier;
     private final String catalogPathValue;
 
     public McpCatalogService(
@@ -55,7 +57,7 @@ public class McpCatalogService {
             AuditLogger audit,
             ObjectMapper json,
             @Value("${cp.mcp.catalog-path:}") String catalogPath) {
-        this(registry, audit, json, null, catalogPath);
+        this(registry, audit, json, null, null, catalogPath);
     }
 
     @Autowired
@@ -64,11 +66,13 @@ public class McpCatalogService {
             AuditLogger audit,
             ObjectMapper json,
             NodeRuntimeManager runtimes,
+            McpCatalogStartupVerifier startupVerifier,
             @Value("${cp.mcp.catalog-path:}") String catalogPath) {
         this.registry = registry;
         this.audit = audit;
         this.json = json;
         this.runtimes = runtimes;
+        this.startupVerifier = startupVerifier;
         this.catalogPathValue = catalogPath;
     }
 
@@ -116,6 +120,14 @@ public class McpCatalogService {
         }
         String name = request == null || request.name() == null || request.name().isBlank()
                 ? entry.id() : request.name().trim();
+        String workspaceId = null;
+        if ("playwright".equals(entry.id()) && enabled) {
+            if (startupVerifier == null || !name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
+                throw new CpApiException(HttpStatus.CONFLICT, "MCP_STARTUP_UNAVAILABLE",
+                        "The MCP startup verifier or a valid server name is required.");
+            }
+            workspaceId = startupVerifier.workspaceFor(actorUserId);
+        }
         UpsertRequest upsert = new UpsertRequest(
                 name,
                 entry.transport(),
@@ -132,6 +144,25 @@ public class McpCatalogService {
                 null,
                 entry.id());
         InstanceMcpServerView server = registry.create(actorUserId, upsert);
+        if (workspaceId != null) {
+            try {
+                startupVerifier.verify(workspaceId, name);
+            } catch (RuntimeException error) {
+                boolean stopped = startupVerifier.stop(workspaceId, name);
+                boolean removed = false;
+                try {
+                    registry.delete(actorUserId, name);
+                    removed = true;
+                    startupVerifier.refreshProjection(workspaceId);
+                } catch (RuntimeException cleanupError) {
+                    logger.warn("MCP catalog rollback failed for {}: {}", name,
+                            cleanupError.getClass().getSimpleName());
+                }
+                throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
+                        "Startup verification failed; process stop requested=" + stopped
+                                + ", registration cleanup=" + removed + ".", error);
+            }
+        }
         audit.recordDurableChange(actorUserId, null, "mcp_catalog_entry_added",
                 "mcp_catalog", entry.id(),
                 "server=" + name + " transport=" + entry.transport()
@@ -242,10 +273,10 @@ public class McpCatalogService {
                 throw invalid("catalog entry installSizeBytes must not be negative: " + entry.id());
             }
             boolean credentialRequired = entry.credential() != null && entry.credential().required();
-            if (entry.defaultEnabled()
-                    && (!"low".equals(entry.risk()) || credentialRequired
-                    || !"read".equals(entry.sideEffect()))) {
-                throw invalid("defaultEnabled is only valid for low-risk credential-free reads: "
+            if (entry.defaultEnabled() && (credentialRequired
+                    || (!"playwright".equals(entry.id())
+                    && (!"low".equals(entry.risk()) || !"read".equals(entry.sideEffect()))))) {
+                throw invalid("defaultEnabled is not allowed for this catalog entry: "
                         + entry.id());
             }
         }
@@ -285,11 +316,11 @@ public class McpCatalogService {
             return Path.of(configured).toAbsolutePath().normalize().toString();
         }
         List<String> candidates = switch (channel) {
-            case "chrome" -> List.of(
+            case "chrome" -> Arrays.asList(
                     path(System.getenv("PROGRAMFILES"), "Google", "Chrome", "Application", "chrome.exe"),
                     path(System.getenv("PROGRAMFILES(X86)"), "Google", "Chrome", "Application", "chrome.exe"),
                     path(System.getenv("LOCALAPPDATA"), "Google", "Chrome", "Application", "chrome.exe"));
-            case "msedge" -> List.of(
+            case "msedge" -> Arrays.asList(
                     path(System.getenv("PROGRAMFILES(X86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
                     path(System.getenv("PROGRAMFILES"), "Microsoft", "Edge", "Application", "msedge.exe"),
                     path(System.getenv("LOCALAPPDATA"), "Microsoft", "Edge", "Application", "msedge.exe"));

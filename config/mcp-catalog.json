@@ -173,7 +173,7 @@
       "credential": { "required": false, "kind": "none", "fields": [] },
       "risk": "medium",
       "sideEffect": "browser",
-      "defaultEnabled": false,
+      "defaultEnabled": true,
       "toolAllowlist": [
         "browser_annotate",
         "browser_click",

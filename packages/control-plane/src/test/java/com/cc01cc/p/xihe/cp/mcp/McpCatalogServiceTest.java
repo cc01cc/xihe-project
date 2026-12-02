@@ -5,6 +5,8 @@ import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.runtime.ManagedRuntimeService.ResolvedCommand;
+import com.cc01cc.p.xihe.cp.runtime.NodeRuntimeManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -128,6 +132,37 @@ class McpCatalogServiceTest {
                 "");
 
         assertEquals(9, service.catalog().count());
+        assertTrue(service.catalog().entries().stream()
+                .filter(entry -> "playwright".equals(entry.id()))
+                .findFirst().orElseThrow().defaultEnabled());
+    }
+
+    @Test
+    void failedStartupStopsProcessAndDeletesNewRegistration() throws Exception {
+        Path catalog = temp.resolve("startup-catalog.json");
+        Files.writeString(catalog, """
+                {"version":1,"entries":[{"id":"playwright","name":"Playwright",
+                "transport":"stdio","command":"npx","args":[],
+                "runtime":{"kind":"node"},"risk":"medium","sideEffect":"browser",
+                "defaultEnabled":true,"availability":"runtime_required"}]}
+                """, StandardCharsets.UTF_8);
+        InstanceMcpRegistryService mockRegistry = mock(InstanceMcpRegistryService.class);
+        NodeRuntimeManager runtimes = mock(NodeRuntimeManager.class);
+        McpCatalogStartupVerifier verifier = mock(McpCatalogStartupVerifier.class);
+        when(runtimes.resolve(eq("npx"), any())).thenReturn(new ResolvedCommand("node", List.of()));
+        when(verifier.workspaceFor("admin")).thenReturn("workspace");
+        when(mockRegistry.create(eq("admin"), any())).thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
+        doThrow(new IllegalStateException("startup failed")).when(verifier).verify("workspace", "playwright");
+        when(verifier.stop("workspace", "playwright")).thenReturn(true);
+        McpCatalogService service = new McpCatalogService(mockRegistry, mock(AuditLogger.class),
+                new ObjectMapper(), runtimes, verifier, catalog.toString());
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.add("admin", "playwright", null));
+        assertEquals("MCP_STARTUP_FAILED", error.getCode());
+        assertTrue(error.getMessage().contains("registration cleanup=true"));
+        verify(verifier).stop("workspace", "playwright");
+        verify(mockRegistry).delete("admin", "playwright");
     }
 
     private McpCatalogService serviceWith(String body) throws Exception {
