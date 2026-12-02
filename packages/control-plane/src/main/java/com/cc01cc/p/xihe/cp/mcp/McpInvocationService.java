@@ -11,7 +11,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
 import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.run.RunRootGrantsService;
+import com.cc01cc.p.xihe.cp.run.RunRootGrants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -64,7 +64,7 @@ public class McpInvocationService {
     private final DbLockTimeout dbLockTimeout;
     private final McpBudgetChargeService budgetChargeService;
     private final TerminalSandboxRegistry terminalSandboxes;
-    private final RunRootGrantsService runRootGrants;
+    private final RunRootGrants runRootGrants;
     /**
      * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
      * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
@@ -91,7 +91,7 @@ public class McpInvocationService {
                                 DbLockTimeout dbLockTimeout,
                                 McpBudgetChargeService budgetChargeService,
                                 TerminalSandboxRegistry terminalSandboxes,
-                                RunRootGrantsService runRootGrants,
+                                RunRootGrants runRootGrants,
                                 PlatformTransactionManager transactionManager) {
         this.invocations = invocations;
         this.attempts = attempts;

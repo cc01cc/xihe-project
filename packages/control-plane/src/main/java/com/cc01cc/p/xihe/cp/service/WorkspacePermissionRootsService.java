@@ -14,6 +14,7 @@ import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.policy.ResourceIdentity;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.run.RunWorkspaceRootsReader;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
@@ -50,7 +51,7 @@ import java.util.UUID;
      * remains UNMEASURED.</p>
  */
 @Service
-public class WorkspacePermissionRootsService {
+public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader {
 
     public static final String ACCESS_READ = "read";
     public static final String ACCESS_WRITE = "write";
@@ -146,6 +147,12 @@ public class WorkspacePermissionRootsService {
             result.add(new Root(root.getId().toString(), resolved, accessOf(root.getAccess())));
         }
         return List.copyOf(result);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Map<String, String>> declaredRootsForRun(String workspaceId) {
+        return declaredRoots(workspaceId).stream().map(Root::asMap).toList();
     }
 
     /**

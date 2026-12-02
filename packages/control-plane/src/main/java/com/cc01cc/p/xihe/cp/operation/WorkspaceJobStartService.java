@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
-import com.cc01cc.p.xihe.cp.run.RunRootGrantsService;
+import com.cc01cc.p.xihe.cp.run.RunRootGrants;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
@@ -58,14 +58,14 @@ public class WorkspaceJobStartService {
     private final RuntimeJobClient runtimeJobClient;
     private final ApplicationContext applicationContext;
     private final WorkspaceEnvPolicy envPolicy;
-    private final RunRootGrantsService runRootGrants;
+    private final RunRootGrants runRootGrants;
 
     @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceJobStartService(JobStateService jobStateService,
                                     RuntimeJobClient runtimeJobClient,
                                     ApplicationContext applicationContext,
                                     WorkspaceEnvPolicy envPolicy,
-                                    RunRootGrantsService runRootGrants) {
+                                    RunRootGrants runRootGrants) {
         this.jobStateService = jobStateService;
         this.runtimeJobClient = runtimeJobClient;
         this.applicationContext = applicationContext;

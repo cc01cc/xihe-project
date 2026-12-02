@@ -42,6 +42,24 @@ class RunRootGrantsServiceTest {
     }
 
     @Test
+    void callScopeUsesWorkspaceRootContractWithoutWideningFrozenAccess() throws Exception {
+        String runId = UUID.randomUUID().toString();
+        RunWorkspaceRootsReader roots = mock(RunWorkspaceRootsReader.class);
+        RunRootGrants contract = new RunRootGrantsService(snapshots, roots, new ObjectMapper());
+        when(snapshots.workspaceIdForRun(runId)).thenReturn("workspace");
+        when(snapshots.snapshotForRun(runId)).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"read"}]}
+                """)));
+        when(roots.declaredRootsForRun("workspace")).thenReturn(List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "write")));
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "read")),
+                contract.forCall(runId, "read_file", run("{\"path\":\"C:/ws/a.txt\"}")).orElseThrow());
+        assertTrue(contract.forCall(runId, "write_file", run("{\"path\":\"C:/ws/a.txt\"}"))
+                .orElseThrow().isEmpty());
+    }
+
+    @Test
     void workspaceModeHasNoHeader() throws Exception {
         UUID runId = UUID.randomUUID();
         when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""

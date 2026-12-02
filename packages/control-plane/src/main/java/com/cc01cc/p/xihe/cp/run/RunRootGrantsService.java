@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.run;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -24,10 +23,10 @@ import java.util.Set;
  * caller can fail closed.</p>
  */
 @Service
-public class RunRootGrantsService {
+public class RunRootGrantsService implements RunRootGrants {
 
     private final RunPermissionSnapshotReader snapshots;
-    private final WorkspacePermissionRootsService roots;
+    private final RunWorkspaceRootsReader roots;
     private final ObjectMapper objectMapper;
 
     public RunRootGrantsService(RunPermissionSnapshotReader snapshots,
@@ -37,7 +36,7 @@ public class RunRootGrantsService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public RunRootGrantsService(RunPermissionSnapshotReader snapshots,
-                                WorkspacePermissionRootsService roots,
+                                RunWorkspaceRootsReader roots,
                                 ObjectMapper objectMapper) {
         this.snapshots = snapshots;
         this.roots = roots;
@@ -52,9 +51,7 @@ public class RunRootGrantsService {
         if (workspaceId == null || workspaceId.isBlank()) {
             return List.of();
         }
-        return roots.declaredRoots(workspaceId).stream()
-                .map(WorkspacePermissionRootsService.Root::asMap)
-                .toList();
+        return roots.declaredRootsForRun(workspaceId);
     }
 
     public Optional<List<Map<String, String>>> forRun(String runId) {
