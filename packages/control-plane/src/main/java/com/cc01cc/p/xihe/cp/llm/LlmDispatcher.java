@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.llm;
 
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor;
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResolver.AttemptContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.retry.Retry;
@@ -15,11 +17,10 @@ import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.UnknownHostException;
-import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
@@ -51,10 +52,7 @@ public class LlmDispatcher {
     private final ObjectMapper mapper;
     private final long timeoutSeconds;
     private final LlmRetrySettings retrySettings;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final OutboundHttpExecutor httpExecutor;
 
     @Autowired
     public LlmDispatcher(LlmDispatchResolver resolver,
@@ -65,10 +63,11 @@ public class LlmDispatcher {
                          @Value("${cp.llm.retry.budget-ms:20000}") long retryBudgetMs,
                          @Value("${cp.llm.retry.initial-backoff-ms:500}") long retryInitialBackoffMs,
                          @Value("${cp.llm.retry.max-backoff-ms:8000}") long retryMaxBackoffMs,
-                         @Value("${cp.llm.retry.multiplier:2.0}") double retryMultiplier) {
+                         @Value("${cp.llm.retry.multiplier:2.0}") double retryMultiplier,
+                         OutboundHttpExecutor httpExecutor) {
         this(resolver, recorder, mapper, timeoutSeconds,
                 new LlmRetrySettings(retryMaxAttempts, retryBudgetMs, retryInitialBackoffMs,
-                        retryMaxBackoffMs, retryMultiplier).normalized());
+                        retryMaxBackoffMs, retryMultiplier).normalized(), httpExecutor);
     }
 
     /** Test seam: the retry settings are passed in already normalized. */
@@ -76,12 +75,14 @@ public class LlmDispatcher {
                   LlmDispatchRecorder recorder,
                   ObjectMapper mapper,
                   long timeoutSeconds,
-                  LlmRetrySettings retrySettings) {
+                  LlmRetrySettings retrySettings,
+                  OutboundHttpExecutor httpExecutor) {
         this.resolver = resolver;
         this.recorder = recorder;
         this.mapper = mapper;
         this.timeoutSeconds = timeoutSeconds;
         this.retrySettings = retrySettings;
+        this.httpExecutor = httpExecutor;
     }
 
     /** Forward one dispatch, retrying only while the three-condition gate allows it. */
@@ -145,9 +146,14 @@ public class LlmDispatcher {
                                       AtomicLong retryAfter) throws IOException, InterruptedException {
         long start = System.nanoTime();
         byte[] payload = ctx.payload();
-        HttpResponse<InputStream> response;
+        OutboundHttpResponse response;
         try {
-            response = http.send(buildRequest(ctx, payload), HttpResponse.BodyHandlers.ofInputStream());
+            Map<String, String> headers = new LinkedHashMap<>();
+            headers.put("Content-Type", "application/json");
+            headers.put("Accept", ctx.stream() ? "text/event-stream" : "application/json");
+            headers.putAll(ctx.authHeaders());
+            response = httpExecutor.execute(ctx.target(), "POST", headers, payload,
+                    Duration.ofSeconds(10), Duration.ofSeconds(timeoutSeconds));
         } catch (IOException transportFailure) {
             long totalMs = elapsedMs(start);
             /*
@@ -194,13 +200,13 @@ public class LlmDispatcher {
 
     private LlmDispatchResult handleRetryableStatus(AttemptContext ctx, IntConsumer statusSink,
                                                     OutputStream out, int attemptNo,
-                                                    HttpResponse<InputStream> response, int status,
+                                                    OutboundHttpResponse response, int status,
                                                     long start, long deadlineNanos,
                                                     AtomicLong retryAfter) throws IOException {
         byte[] errorBody = readBounded(response.body());
         long totalMs = elapsedMs(start);
         record(ctx, attemptNo, status, false, 0, totalMs, LlmUsage.EMPTY, "http_" + status);
-        Long after = parseRetryAfter(response.headers().firstValue("Retry-After").orElse(null));
+        Long after = parseRetryAfter(response.firstHeader("Retry-After"));
         if (canRetry(attemptNo, deadlineNanos)) {
             if (after != null) {
                 retryAfter.set(after);
@@ -216,7 +222,7 @@ public class LlmDispatcher {
 
     /** Relay a started response byte-for-byte. A failure here is terminal (never retried). */
     private LlmDispatchResult relay(AttemptContext ctx, OutputStream out, int attemptNo,
-                                    HttpResponse<InputStream> response, int status, long start)
+                                    OutboundHttpResponse response, int status, long start)
             throws IOException {
         LlmUsageScanner.StreamScanner scanner =
                 new LlmUsageScanner.StreamScanner(ctx.shape(), mapper);
@@ -272,16 +278,6 @@ public class LlmDispatcher {
 
     private boolean canRetry(int attemptNo, long deadlineNanos) {
         return attemptNo < retrySettings.maxAttempts() && System.nanoTime() < deadlineNanos;
-    }
-
-    private HttpRequest buildRequest(AttemptContext ctx, byte[] payload) {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(ctx.uri())
-                .timeout(Duration.ofSeconds(timeoutSeconds))
-                .header("Content-Type", "application/json")
-                .header("Accept", ctx.stream() ? "text/event-stream" : "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(payload));
-        ctx.authHeaders().forEach(builder::header);
-        return builder.build();
     }
 
     private static byte[] readBounded(InputStream stream) throws IOException {

@@ -28,7 +28,14 @@ pub async fn web_fetch(
     format: Option<&str>,
     timeout: Option<u64>,
 ) -> Result<WebFetchResult, String> {
-    web_fetch_with_allowed_hosts(url, format, timeout, &[]).await
+    let allowed_hosts = std::env::var("XIHE_WEB_FETCH_ALLOWED_HOSTS")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|host| !host.is_empty())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    web_fetch_with_allowed_hosts(url, format, timeout, &allowed_hosts).await
 }
 
 async fn web_fetch_with_allowed_hosts(
@@ -67,8 +74,7 @@ fn validate_fetch_url(url: &str, allowed_hosts: &[String]) -> Result<Url, String
     if is_metadata_host(&normalized_host) || is_local_host(&normalized_host) {
         return Err(format!("Host {host} is not allowed"));
     }
-    if !allowed_hosts.is_empty()
-        && !allowed_hosts
+    if !allowed_hosts
             .iter()
             .any(|allowed| host_matches_allowlist(&normalized_host, allowed))
     {
@@ -239,7 +245,7 @@ mod tests {
                 "{url} should be rejected"
             );
         }
-        assert!(validate_fetch_url("https://example.com/", &[]).is_ok());
+        assert!(validate_fetch_url("https://example.com/", &[]).is_err());
     }
 
     #[test]

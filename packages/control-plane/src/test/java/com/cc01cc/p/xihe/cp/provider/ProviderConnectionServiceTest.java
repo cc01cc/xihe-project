@@ -74,7 +74,7 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         ProviderModelDescriptorService descriptorService = new ProviderModelDescriptorService(
                 visibleConnections, credentialAccess, providerCatalog, apiTypes,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true), configs,
-                new ObjectMapper());
+                new ObjectMapper(), httpExecutor);
         when(configs.effective(
                 com.cc01cc.p.xihe.cp.config.ConfigService.MODEL_CONFIG_DOMAIN, null, null))
                 .thenReturn(new com.cc01cc.p.xihe.cp.config.ConfigService.EffectiveConfig(
@@ -502,7 +502,7 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         ProviderConnectionService pairService = new ProviderConnectionService(
                 repository, auditRepository, leaseRepository, realCatalog, apiTypes, credentialService,
                 credentialAccess, mapper, requestTemplates, configService, modelLimitRepository,
-                requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy);
+                requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor);
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -650,12 +650,13 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
     void updateInstanceRowWithoutCapabilityReturns403() {
         TenantContext.setUserId("user-1");
         ProviderConnection instance = instanceConnection();
+        instance.setBaseUrl("https://api.deepseek.com/v1");
         when(repository.findById(instance.getId())).thenReturn(Optional.of(instance));
 
         CpApiException denied = assertThrows(CpApiException.class, () -> service.update(
                 instance.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
-                        null, null, null, null, "", null, null, null, null)));
+                        null, null, null, null, "https://api.openai.com/v1", null, null, null, null)));
         assertEquals(403, denied.getStatus().value());
         assertEquals("FORBIDDEN", denied.getCode());
     }

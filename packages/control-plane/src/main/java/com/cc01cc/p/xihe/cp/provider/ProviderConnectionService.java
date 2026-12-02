@@ -1,6 +1,9 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor;
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
+import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
@@ -23,10 +26,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -67,11 +69,11 @@ public class ProviderConnectionService {
     // resolution to first use (same pattern as ApiRequestTemplateService in
     // ConfigService).
     private final org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService;
-    private final HttpClient httpClient;
     private final com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository;
     private final RequesterAuthority requesterAuthority;
     private final InstanceIdentityService instanceIdentity;
     private final OutboundUrlPolicy outboundUrlPolicy;
+    private final OutboundHttpExecutor httpExecutor;
 
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
@@ -87,7 +89,8 @@ public class ProviderConnectionService {
             com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository,
             RequesterAuthority requesterAuthority,
             InstanceIdentityService instanceIdentity,
-            OutboundUrlPolicy outboundUrlPolicy) {
+            OutboundUrlPolicy outboundUrlPolicy,
+            OutboundHttpExecutor httpExecutor) {
         this.repository = repository;
         this.auditRepository = auditRepository;
         this.leaseRepository = leaseRepository;
@@ -102,10 +105,7 @@ public class ProviderConnectionService {
         this.requesterAuthority = requesterAuthority;
         this.instanceIdentity = instanceIdentity;
         this.outboundUrlPolicy = outboundUrlPolicy;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.httpExecutor = httpExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -411,9 +411,12 @@ public class ProviderConnectionService {
                 ? connection.getModelDiscoveryUrl()
                 : baseUrl.replaceAll("/$", "") + "/models";
         URI modelsUri;
+        OutboundTarget modelsTarget;
         try {
             outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
-            modelsUri = outboundUrlPolicy.requireSafe(modelsUrl, "modelDiscoveryUrl", false);
+            modelsTarget = outboundUrlPolicy.resolveForConnection(
+                    modelsUrl, "modelDiscoveryUrl");
+            modelsUri = modelsTarget.uri();
         } catch (IllegalArgumentException invalidUrl) {
             logger.warn("Provider verification URL rejected provider={} connectionId={} reason={}",
                     connection.getProviderId(), connection.getId(), invalidUrl.getMessage());
@@ -433,17 +436,19 @@ public class ProviderConnectionService {
                         : credentialAccess.decryptForUse(connection.getCredentialId(),
                                 requireUserId(), TenantContext.getWorkspaceId());
         try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(modelsUri)
-                    .timeout(VERIFY_TIMEOUT)
-                    .header("Accept", "application/json")
-                    .GET();
+            java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+            headers.put("Accept", "application/json");
             // A model-discovery URL may live on a different origin, but a
             // credential may only travel to the connection's own origin.
             if (apiKey != null && sameOrigin) {
-                builder.header("Authorization", "Bearer " + apiKey);
+                headers.put("Authorization", "Bearer " + apiKey);
             }
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            OutboundHttpResponse response = httpExecutor.execute(
+                    modelsTarget, "GET", headers, null, Duration.ofSeconds(5), VERIFY_TIMEOUT);
+            String responseBody;
+            try (InputStream body = response.body()) {
+                responseBody = new String(body.readAllBytes(), StandardCharsets.UTF_8);
+            }
             if (response.statusCode() == 401 || response.statusCode() == 403) {
                 return markVerificationFailure(connection,
                         apiKey == null ? "LLM_PROVIDER_UNREACHABLE" : "LLM_CREDENTIALS_INVALID",
@@ -452,7 +457,7 @@ public class ProviderConnectionService {
             if (response.statusCode() >= 400) {
                 return markVerificationFailure(connection, "LLM_PROVIDER_UNREACHABLE", previousStatus);
             }
-            JsonNode body = objectMapper.readTree(response.body());
+            JsonNode body = objectMapper.readTree(responseBody);
             if (body == null || !body.path("data").isArray()) {
                 return markVerificationFailure(connection, "LLM_MODEL_CATALOG_INVALID", previousStatus);
             }

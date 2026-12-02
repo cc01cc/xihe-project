@@ -145,7 +145,8 @@ class LlmEmbedDispatchTest {
                 null, null, apiTypes, MAPPER,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
-                LlmRetrySettings.disabled());
+                LlmRetrySettings.disabled(),
+                new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         byte[] payload = EMBED_BODY.getBytes(StandardCharsets.UTF_8);
         LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
                 requestApiTypeId, 1, CONNECTION_REVISION,

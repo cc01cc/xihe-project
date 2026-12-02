@@ -52,6 +52,20 @@ class OutboundUrlPolicyTest {
     }
 
     @Test
+    void emptyConfigurationAllowsCatalogHostsButRejectsUnknownHosts() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
+
+        assertEquals("api.deepseek.com",
+                policy.requireSafe("https://api.deepseek.com/v1", "Base URL", true).getHost());
+        assertEquals("dashscope.aliyuncs.com",
+                policy.requireSafe("https://dashscope.aliyuncs.com/api/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://unapproved.example/v1", "Base URL", true));
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://api.deepseek.com:8443/v1", "Base URL", true));
+    }
+
+    @Test
     void comparesOriginsWithDefaultPorts() {
         OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
 

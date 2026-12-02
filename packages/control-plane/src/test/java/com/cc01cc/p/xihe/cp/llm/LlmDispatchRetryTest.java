@@ -136,7 +136,8 @@ class LlmDispatchRetryTest {
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
                 null, null, apiTypes, MAPPER,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
-        LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings);
+        LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings,
+                new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         byte[] payload = payload();
         LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
                 "openai-chat-completions", 1, CONNECTION_REVISION,

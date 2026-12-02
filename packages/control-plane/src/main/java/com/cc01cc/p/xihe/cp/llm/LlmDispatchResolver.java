@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.net.URI;
@@ -65,7 +67,8 @@ public class LlmDispatchResolver {
     }
 
     /** Identity is exactly one of runId (chat) or lease (judge/probe); both or neither is a 400. */
-    AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
+    @Transactional
+    public AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
         boolean hasRun = request != null && !isBlank(request.runId());
         boolean hasLease = request != null && !isBlank(request.lease());
         if (hasRun == hasLease) {
@@ -210,10 +213,13 @@ public class LlmDispatchResolver {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
                     "provider base URL does not end with " + requiredSuffix);
         }
+        OutboundTarget target;
         try {
-            // This is an actual outbound request, not a save: a DNS failure or a
-            // private address must fail closed before any credential leaves CP.
-            outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
+            // Resolve the final endpoint once. The same address set is carried
+            // into every retry so the transport cannot be rebound by DNS.
+            URI endpoint = URI.create(
+                    baseUrl.stripTrailing() + endpointPath(path, requiredSuffix));
+            target = outboundUrlPolicy.resolveForConnection(endpoint.toString(), "Provider endpoint");
         } catch (IllegalArgumentException invalid) {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_BASE_URL_INVALID",
                     invalid.getMessage());
@@ -232,7 +238,7 @@ public class LlmDispatchResolver {
         return new AttemptContext(run, leaseIdentity, request.apiTypeId(),
                 request.apiTypeVersion(), shape, readString(payload, "model"),
                 readBoolean(payload, "stream"), payload,
-                URI.create(baseUrl.stripTrailing() + endpointPath(path, requiredSuffix)),
+                target,
                 scheme.headers(apiKey), scheme.token());
     }
 
@@ -299,7 +305,7 @@ public class LlmDispatchResolver {
             String model,
             boolean stream,
             byte[] payload,
-            URI uri,
+            OutboundTarget target,
             Map<String, String> authHeaders,
             String schemeToken) {}
 

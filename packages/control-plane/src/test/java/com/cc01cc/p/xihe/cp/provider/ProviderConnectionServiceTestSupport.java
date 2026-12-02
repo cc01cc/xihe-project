@@ -38,11 +38,13 @@ abstract class ProviderConnectionServiceTestSupport {
     final com.cc01cc.p.xihe.cp.policy.RequesterAuthority requesterAuthority =
             mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
     final com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy =
-            new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true);
+            new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("evil.example,pair.example", true);
+    final com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor httpExecutor =
+            new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor();
     final ProviderConnectionService service = new ProviderConnectionService(
             repository, auditRepository, leaseRepository, catalog, apiTypes, credentialService,
             credentialAccess, new ObjectMapper(), requestTemplates, configService, modelLimitRepository,
-            requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy);
+            requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor);
 
     @BeforeEach
     void wireLockedConnectionDelegation() {

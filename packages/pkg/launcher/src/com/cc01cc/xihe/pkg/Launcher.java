@@ -1479,6 +1479,9 @@ public final class Launcher {
             }
         }
         env.putAll(spec.env);
+        if ("agent".equals(spec.name) || "runtime".equals(spec.name)) {
+            env.keySet().removeIf(Launcher::isUntrustedChildSecret);
+        }
         // Fresh instance, fresh logs: the pg readiness gate greps this file, so an old
         // "ready to accept connections" line must not survive a restart.
         Path outLog = logsDir.resolve(spec.name + ".out.log");
@@ -1498,6 +1501,17 @@ public final class Launcher {
         // and we deliberately do not create one here.
         process.getOutputStream().close();
         return (int) pid;
+    }
+
+    private static boolean isUntrustedChildSecret(String key) {
+        String normalized = key.toUpperCase(java.util.Locale.ROOT);
+        return normalized.matches("(?:XIHE_)?(?:[A-Z0-9]+_)*API_KEY")
+                || normalized.matches("XIHE_E2E_REAL_[A-Z0-9_]*KEY")
+                || normalized.equals("XIHE_PG_DSN")
+                || normalized.equals("DATABASE_URL")
+                || normalized.startsWith("XIHE_CP_DATASOURCE_")
+                || normalized.startsWith("SPRING_DATASOURCE_")
+                || normalized.startsWith("SPRING_FLYWAY_");
     }
 
     static String scrubNoProxy(String value) {

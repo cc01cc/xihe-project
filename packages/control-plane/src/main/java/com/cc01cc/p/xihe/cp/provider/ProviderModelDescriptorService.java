@@ -1,6 +1,9 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor;
+import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
+import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -15,9 +18,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -67,7 +67,7 @@ public class ProviderModelDescriptorService {
     private final OutboundUrlPolicy outboundUrlPolicy;
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private final OutboundHttpExecutor httpExecutor;
 
     @Autowired
     public ProviderModelDescriptorService(
@@ -77,23 +77,8 @@ public class ProviderModelDescriptorService {
             ApiInputTypeService apiTypes,
             OutboundUrlPolicy outboundUrlPolicy,
             ConfigService configService,
-            ObjectMapper objectMapper) {
-        this(connectionService, credentialAccess, catalogService, apiTypes, outboundUrlPolicy,
-                configService, objectMapper, HttpClient.newBuilder()
-                        .connectTimeout(CONNECT_TIMEOUT)
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build());
-    }
-
-    ProviderModelDescriptorService(
-            ProviderConnectionService connectionService,
-            ProviderCredentialAccess credentialAccess,
-            ProviderCatalogService catalogService,
-            ApiInputTypeService apiTypes,
-            OutboundUrlPolicy outboundUrlPolicy,
-            ConfigService configService,
             ObjectMapper objectMapper,
-            HttpClient httpClient) {
+            OutboundHttpExecutor httpExecutor) {
         this.connectionService = connectionService;
         this.credentialAccess = credentialAccess;
         this.catalogService = catalogService;
@@ -101,7 +86,7 @@ public class ProviderModelDescriptorService {
         this.outboundUrlPolicy = outboundUrlPolicy;
         this.configService = configService;
         this.objectMapper = objectMapper;
-        this.httpClient = httpClient;
+        this.httpExecutor = httpExecutor;
     }
 
     public Map<String, Object> scopedModelCatalog(String userId, String workspaceId) {
@@ -239,8 +224,9 @@ public class ProviderModelDescriptorService {
                 ? connection.getModelDiscoveryUrl()
                 : baseUrl.replaceAll("/+$", "") + "/models";
         URI baseUri = outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
-        URI discoveryUri = outboundUrlPolicy.requireSafe(
-                discoveryUrl, "modelDiscoveryUrl", false);
+        OutboundTarget discoveryTarget = outboundUrlPolicy.resolveForConnection(
+                discoveryUrl, "modelDiscoveryUrl");
+        URI discoveryUri = discoveryTarget.uri();
 
         boolean sameOrigin = outboundUrlPolicy.isSameOrigin(baseUri, discoveryUri);
         String apiKey = null;
@@ -251,16 +237,14 @@ public class ProviderModelDescriptorService {
                 throw new CatalogRejected(REASON_CREDENTIALS);
             }
         }
-        HttpRequest.Builder request = HttpRequest.newBuilder(discoveryUri)
-                .timeout(REQUEST_TIMEOUT)
-                .header("Accept", "application/json")
-                .GET();
+        java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+        headers.put("Accept", "application/json");
         if (apiKey != null) {
-            request.header("Authorization", "Bearer " + apiKey);
+            headers.put("Authorization", "Bearer " + apiKey);
         }
         try {
-            HttpResponse<InputStream> response = httpClient.send(
-                    request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            OutboundHttpResponse response = httpExecutor.execute(
+                    discoveryTarget, "GET", headers, null, CONNECT_TIMEOUT, REQUEST_TIMEOUT);
             byte[] body = readBounded(response.body());
             if (response.statusCode() == 401 || response.statusCode() == 403) {
                 throw new CatalogRejected(apiKey == null ? REASON_UNREACHABLE : REASON_CREDENTIALS);

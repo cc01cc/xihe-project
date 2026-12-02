@@ -43,6 +43,22 @@ def _capture_loguru():
     return messages, handler_id
 
 
+def test_project_env_does_not_load_provider_or_database_secrets(tmp_project, monkeypatch):
+    for key in ("XIHE_DEEPSEEK_API_KEY", "XIHE_PG_DSN"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv("XIHE_LOAD_DOTENV", raising=False)
+    (tmp_project / ".env").write_text(
+        "XIHE_DEEPSEEK_API_KEY=example\nXIHE_PG_DSN=example\nXIHE_TEST_VALUE=allowed\n",
+        encoding="utf-8",
+    )
+
+    load_project_env({"XIHE_DEEPSEEK_API_KEY": "example"})
+
+    assert "XIHE_DEEPSEEK_API_KEY" not in os.environ
+    assert "XIHE_PG_DSN" not in os.environ
+    assert os.environ["XIHE_TEST_VALUE"] == "allowed"
+
+
 def test_find_project_root_found():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

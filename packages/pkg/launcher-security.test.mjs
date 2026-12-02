@@ -110,7 +110,10 @@ test('task-1730: database credentials and roles are separated, and Agent/Runtime
   for (const key of ['pg.bootstrap.password', 'pg.migrator.password', 'pg.cp.password']) {
     assert.ok(source.includes(`"${key}"`), `Launcher must generate and require ${key}`);
   }
-  assert.ok(!source.includes('XIHE_PG_DSN'), 'Agent/Runtime inherited a PostgreSQL DSN again');
+  assert.ok(source.includes('env.keySet().removeIf(Launcher::isUntrustedChildSecret)'),
+    'Agent/Runtime inherited secrets must be removed after explicit env is applied');
+  assert.ok(source.includes('normalized.equals("XIHE_PG_DSN")'));
+  assert.ok(source.includes('API_KEY")'));
   assert.ok(
     source.includes('cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe_cp_app")'),
     'the CP runtime datasource must use xihe_cp_app, not the bootstrap/migrator role',

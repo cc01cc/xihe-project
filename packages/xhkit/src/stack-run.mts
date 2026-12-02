@@ -18,6 +18,7 @@ import { fstatSync } from "node:fs";
 import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { resolveHostRoot } from "./host-root.mts";
+import { isRestrictedServiceEnvKey } from "./lib/service-env.mts";
 import {
   buildInfoPath,
   cpTargetDir,
@@ -548,6 +549,12 @@ if (setUrlSyncs.length > 0) {
 }
 for (const warning of setWarnings) {
   console.error(`[stack] WARNING: ${warning}`);
+}
+
+if (target === "agent" || target === "runtime") {
+  for (const key of Object.keys(env)) {
+    if (isRestrictedServiceEnvKey(key)) delete env[key];
+  }
 }
 
 // The agent's httpx builds URLPatterns from NO_PROXY; a bracketed IPv6 entry such

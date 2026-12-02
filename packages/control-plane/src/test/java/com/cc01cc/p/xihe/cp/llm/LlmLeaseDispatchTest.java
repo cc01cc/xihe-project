@@ -131,7 +131,8 @@ class LlmLeaseDispatchTest {
                 leases, leaseRepo, apiTypes, MAPPER,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
-                LlmRetrySettings.disabled());
+                LlmRetrySettings.disabled(),
+                new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         byte[] payload = CHAT_BODY.getBytes(StandardCharsets.UTF_8);
         LlmDispatchRequest request = new LlmDispatchRequest(null, requestApiTypeId, 1, null,
                 Base64.getEncoder().encodeToString(payload), leaseToken);

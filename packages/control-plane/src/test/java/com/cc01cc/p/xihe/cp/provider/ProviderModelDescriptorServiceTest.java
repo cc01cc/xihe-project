@@ -125,7 +125,8 @@ class ProviderModelDescriptorServiceTest {
                         "model-config", "rev-1736", "test", Map.of()));
         ProviderModelDescriptorService service = new ProviderModelDescriptorService(
                 connections, credentials, catalog, new ApiInputTypeService(mapper),
-                new OutboundUrlPolicy("", allowLoopback), configs, mapper);
+                new OutboundUrlPolicy("", allowLoopback), configs, mapper,
+                new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         return new Harness(service, credentials, catalog);
     }
 

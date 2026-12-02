@@ -1,8 +1,12 @@
 package com.cc01cc.p.xihe.cp.egress;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -24,12 +28,14 @@ public class OutboundUrlPolicy {
 
     private final List<String> allowedHosts;
     private final boolean allowLoopback;
+    private final List<String> catalogOrigins;
 
     public OutboundUrlPolicy(
             @Value("${cp.egress.allowed-hosts:}") String allowedHosts,
             @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback) {
         this.allowedHosts = parseHosts(allowedHosts);
         this.allowLoopback = allowLoopback;
+        this.catalogOrigins = loadCatalogOrigins();
     }
 
     /**
@@ -39,6 +45,25 @@ public class OutboundUrlPolicy {
      *                          be available in the editing environment
      */
     public URI requireSafe(String value, String field, boolean allowUnresolvable) {
+        return resolve(value, field, allowUnresolvable).uri();
+    }
+
+    /**
+     * Resolve a URL for an actual outbound connection and freeze every address
+     * the policy accepted. The transport must connect to one of these addresses
+     * without resolving the host again.
+     */
+    public OutboundTarget resolveForConnection(String value, String field) {
+        Resolved resolved = resolve(value, field, false);
+        if (resolved.addresses().isEmpty()) {
+            throw new IllegalArgumentException(field + " DNS lookup returned no addresses");
+        }
+        URI uri = resolved.uri();
+        return new OutboundTarget(uri, normalizeHost(uri.getHost()), effectivePort(uri),
+                resolved.addresses(), resolved.loopback());
+    }
+
+    private Resolved resolve(String value, String field, boolean allowUnresolvable) {
         URI uri;
         try {
             uri = URI.create(value == null ? "" : value.trim());
@@ -63,30 +88,42 @@ public class OutboundUrlPolicy {
             throw new IllegalArgumentException(
                     field + " must use HTTPS; HTTP is allowed only for explicit loopback development");
         }
-        if (!isHostAllowed(host)) {
-            throw new IllegalArgumentException(field + " host is not in the configured allowlist");
-        }
         if (loopback) {
             if (!allowLoopback) {
                 throw new IllegalArgumentException(field + " loopback targets are disabled");
             }
-            return uri;
-        }
-
-        try {
-            InetAddress[] addresses = InetAddress.getAllByName(host);
+            List<InetAddress> addresses = lookup(host, field, allowUnresolvable);
             for (InetAddress address : addresses) {
-                if (isBlockedAddress(address)) {
+                if (!address.isLoopbackAddress()) {
                     throw new IllegalArgumentException(
-                            field + " resolves to a private, loopback, link-local or metadata address");
+                            field + " loopback host resolves to a non-loopback address");
                 }
             }
+            return new Resolved(uri, addresses, true);
+        }
+
+        List<InetAddress> addresses = lookup(host, field, allowUnresolvable);
+        for (InetAddress address : addresses) {
+            if (isBlockedAddress(address)) {
+                throw new IllegalArgumentException(
+                        field + " resolves to a private, loopback, link-local or metadata address");
+            }
+        }
+        if (!isHostAllowed(host, uri)) {
+            throw new IllegalArgumentException(field + " host is not in the configured allowlist");
+        }
+        return new Resolved(uri, addresses, false);
+    }
+
+    private static List<InetAddress> lookup(String host, String field, boolean allowUnresolvable) {
+        try {
+            return List.of(InetAddress.getAllByName(host));
         } catch (UnknownHostException unresolvable) {
             if (!allowUnresolvable) {
                 throw new IllegalArgumentException(field + " DNS lookup failed", unresolvable);
             }
+            return List.of();
         }
-        return uri;
     }
 
     public boolean isSameOrigin(URI first, URI second) {
@@ -97,8 +134,8 @@ public class OutboundUrlPolicy {
         return !isSameOrigin(first, second);
     }
 
-    private boolean isHostAllowed(String host) {
-        if (allowedHosts.isEmpty()) {
+    private boolean isHostAllowed(String host, URI uri) {
+        if (catalogOrigins.contains(origin(uri))) {
             return true;
         }
         for (String allowed : allowedHosts) {
@@ -108,6 +145,35 @@ public class OutboundUrlPolicy {
             }
         }
         return false;
+    }
+
+    private static List<String> loadCatalogOrigins() {
+        try (InputStream input = OutboundUrlPolicy.class.getClassLoader()
+                .getResourceAsStream("provider-catalog/providers.json")) {
+            if (input == null) {
+                throw new IllegalStateException("Provider catalog is missing");
+            }
+            List<String> hosts = new ArrayList<>();
+            collectCatalogHosts(new ObjectMapper().readTree(input), hosts);
+            return List.copyOf(hosts);
+        } catch (IOException invalid) {
+            throw new IllegalStateException("Cannot load provider catalog", invalid);
+        }
+    }
+
+    private static void collectCatalogHosts(JsonNode node, List<String> hosts) {
+        if (node.isObject()) {
+            JsonNode base = node.get("defaultBaseUrl");
+            if (base != null && base.isTextual()) {
+                URI uri = URI.create(base.asText());
+                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null) {
+                    hosts.add(origin(uri));
+                }
+            }
+            node.elements().forEachRemaining(child -> collectCatalogHosts(child, hosts));
+        } else if (node.isArray()) {
+            node.elements().forEachRemaining(child -> collectCatalogHosts(child, hosts));
+        }
     }
 
     private static String origin(URI uri) {
@@ -121,6 +187,13 @@ public class OutboundUrlPolicy {
             port = "https".equals(scheme) ? 443 : 80;
         }
         return scheme + "://" + host + ":" + port;
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private static List<String> parseHosts(String raw) {
@@ -200,5 +273,8 @@ public class OutboundUrlPolicy {
                 || (first == 192 && second == 0)
                 || (first == 198 && (second == 18 || second == 19))
                 || first >= 224;
+    }
+
+    private record Resolved(URI uri, List<InetAddress> addresses, boolean loopback) {
     }
 }

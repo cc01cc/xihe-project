@@ -99,7 +99,17 @@ def _apply_cli_overrides(overrides: dict[str, str]) -> None:
     for key in overrides:
         logger.info("CLI override: {}=***", key)
     for key, value in overrides.items():
-        os.environ[key] = value
+        if not _restricted_env_key(key):
+            os.environ[key] = value
+
+
+def _restricted_env_key(key: str) -> bool:
+    name = key.upper()
+    return bool(re.fullmatch(r"(?:XIHE_)?(?:[A-Z0-9]+_)*API_KEY", name)) or bool(
+        re.fullmatch(r"XIHE_E2E_REAL_[A-Z0-9_]*KEY", name)
+    ) or name in {
+        "XIHE_PG_DSN", "DATABASE_URL"
+    } or name.startswith(("XIHE_CP_DATASOURCE_", "SPRING_DATASOURCE_", "SPRING_FLYWAY_"))
 
 
 def _resolve_env_file(root: Path, value: str) -> Path:
@@ -140,7 +150,7 @@ def load_project_env(cli_overrides: dict[str, str] | None = None) -> bool:
         loaded_any = True
         values = dotenv_values(path, interpolate=False, encoding="utf-8")
         for key, raw in values.items():
-            if raw is None:
+            if raw is None or _restricted_env_key(key):
                 continue
             merged[key] = interpolate(raw, lookup)
             lookup[key] = merged[key]
