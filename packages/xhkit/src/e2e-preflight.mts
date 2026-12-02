@@ -602,7 +602,7 @@ if (!cpJar) {
   } else {
     console.log(`  INFO  CP jar provenance: no build-info stamp in ${e2eCpTargetDir} — the artifact carries no input fingerprint`)
   }
-  const rebuildHint = `runner boots any existing jar without a freshness check; rebuild: cd packages/control-plane && mvn -q -DskipTests -Dxihe.target.dir=${e2eCpTargetDir} package`
+  const rebuildHint = `runner boots any existing jar without a freshness check; rebuild: cd packages/control-plane && mvn -q -DskipTests -Dxihe.target.dir=${e2eCpTargetDir.replaceAll('\\', '/')} package`
   if (truth.verdict === 'fresh') {
     // Identity proven: nothing else is consulted (no mtime trigger, no per-file scan).
     const data = sidecar.data

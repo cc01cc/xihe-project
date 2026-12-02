@@ -23,6 +23,7 @@ import {
   externalCpBuildCheck,
   formatBuildInfo,
   gitHead,
+  mavenTargetDirArg,
   parseBuildInfo,
   readBuildInfo,
   sameCommit,
@@ -81,6 +82,14 @@ test('cpTargetDir follows XIHE_CP_TARGET_DIR and falls back to the pom default',
     resolve(projectRoot, 'out/cp-target'),
   );
   assert.equal(cpTargetDir({ projectRoot, env: { XIHE_CP_TARGET_DIR: '   ' } }), join(projectRoot, 'packages', 'control-plane', 'target'));
+});
+
+test('mavenTargetDirArg normalizes Windows backslashes for the pom guard', () => {
+  assert.equal(mavenTargetDirArg('H:\\zeotmp\\stack-3\\d900d716e0ea'), 'H:/zeotmp/stack-3/d900d716e0ea');
+  assert.equal(mavenTargetDirArg('C:/xihe-build/cp/stack-3/d900d716e0ea'), 'C:/xihe-build/cp/stack-3/d900d716e0ea');
+  assert.equal(mavenTargetDirArg('  target-lane  '), 'target-lane');
+  assert.throws(() => mavenTargetDirArg(''), /cannot be empty/u);
+  assert.throws(() => mavenTargetDirArg('H:\uF03Azeotmp'), /control or private-use/u);
 });
 
 test('buildInfoPath pins the classes/META-INF location', () => {

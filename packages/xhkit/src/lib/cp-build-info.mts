@@ -35,6 +35,24 @@ export function cpTargetDir({ projectRoot, env = process.env }) {
   return raw ? resolve(projectRoot, raw) : join(projectRoot, 'packages', 'control-plane', 'target');
 }
 
+/**
+ * Maven sees `-Dxihe.target.dir` as a relative path when it contains a Windows backslash or a
+ * shell-escaped drive colon; the pom's validate guard then rejects it (task-1754), but stack
+ * launchers must hand Maven the one form it accepts. Keep this conversion at the argument
+ * boundary so every consumer cannot drift back to `path.join()` output.
+ *
+ * @param {string} value absolute or single-segment relative target directory
+ * @returns {string} forward-slash form accepted by the pom guard
+ */
+export function mavenTargetDirArg(value) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) throw new Error('xihe.target.dir cannot be empty');
+  if (/[\u0000-\u001f\u007f-\u009f\uf000-\uf8ff]/u.test(raw)) {
+    throw new Error(`xihe.target.dir contains a control or private-use character: ${JSON.stringify(raw)}`);
+  }
+  return raw.replaceAll('\\', '/');
+}
+
 /** @param {string} targetDir @returns {string} absolute path of the stamp file */
 export function buildInfoPath(targetDir) {
   return join(targetDir, BUILD_INFO_RELATIVE_PATH);

@@ -24,6 +24,7 @@ import {
   cpTargetDir,
   evaluateCpFreshness,
   gitHead,
+  mavenTargetDirArg,
   shortSha,
   writeBuildInfo,
 } from "./lib/cp-build-info.mts";
@@ -247,7 +248,7 @@ const targets = {
     args: [
       "spring-boot:run",
       ...(effectiveEnv.XIHE_CP_TARGET_DIR
-        ? ["-Dxihe.target.dir=" + effectiveEnv.XIHE_CP_TARGET_DIR]
+        ? ["-Dxihe.target.dir=" + mavenTargetDirArg(effectiveEnv.XIHE_CP_TARGET_DIR)]
         : []),
     ],
     cwd: join(projectRoot, "packages", "control-plane"),
@@ -799,7 +800,9 @@ if (target === "cp") {
           "-DskipTests",
           "clean",
           "compile",
-          ...(env.XIHE_CP_TARGET_DIR ? [`-Dxihe.target.dir=${env.XIHE_CP_TARGET_DIR}`] : []),
+          ...(env.XIHE_CP_TARGET_DIR
+            ? [`-Dxihe.target.dir=${mavenTargetDirArg(env.XIHE_CP_TARGET_DIR)}`]
+            : []),
         ],
         { cwd: cpDir, env, stdio: "inherit" },
       );

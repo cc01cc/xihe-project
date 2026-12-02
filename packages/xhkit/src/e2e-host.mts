@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { waitForAgentLlmReady } from './lib/agent-readiness.mts'
 import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
-import { cpTargetDir, externalCpBuildCheck, gitHead } from './lib/cp-build-info.mts'
+import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
@@ -115,7 +115,7 @@ const e2eCpTargetDir =
   typeof process.env.XIHE_CP_TARGET_DIR === 'string' && process.env.XIHE_CP_TARGET_DIR.trim() !== ''
     ? process.env.XIHE_CP_TARGET_DIR
     : 'C:/xihe-build/e2e'
-const e2eCpBuildArgs = ['-Dxihe.target.dir=' + e2eCpTargetDir]
+const e2eCpBuildArgs = ['-Dxihe.target.dir=' + mavenTargetDirArg(e2eCpTargetDir)]
 console.log(
   `[e2e-host] PLAN-0656 R2 build isolation: CARGO_TARGET_DIR=${process.env.CARGO_TARGET_DIR}` +
     ` XIHE_CP_TARGET_DIR=${e2eCpTargetDir} (dev stacks are NOT stopped for this run)`,
