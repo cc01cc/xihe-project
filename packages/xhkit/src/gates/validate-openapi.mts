@@ -1,4 +1,4 @@
-// BL-162: contract gate for docs/api/openapi.yaml.
+// BL-162: contract gate for spec/protocol/http/openapi.yaml.
 //
 // Wiring: `mise run check:openapi`; the same task is a dependency of `test:cp` and `validate`, so a
 // contract drift fails the CP test wave instead of relying on someone remembering to run this by hand
@@ -22,9 +22,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const CONTRACT = 'docs/api/openapi.yaml'
-const DEFAULT_CONTRACT_FILE = new URL('../../../../docs/api/openapi.yaml', import.meta.url)
-// Test seam: tests point at a temporary copy; production always uses docs/api/openapi.yaml.
+const CONTRACT = 'spec/protocol/http/openapi.yaml'
+const DEFAULT_CONTRACT_FILE = new URL('../../../../spec/protocol/http/openapi.yaml', import.meta.url)
+// Test seam: tests point at a temporary copy; production always uses spec/protocol/http/openapi.yaml.
 const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
   : DEFAULT_CONTRACT_FILE

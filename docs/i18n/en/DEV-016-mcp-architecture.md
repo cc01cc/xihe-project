@@ -202,7 +202,7 @@ user → UI workspace-level MCP editor → PUT /api/v1/workspaces/{wsId}/mcp-con
   → Runtime: reconcile sessions (spec changed/removed → stop; first invocation creates the session lazily)
 ```
 
-The public/internal contract for stdio config (`generation` optimistic lock + `hash`) is in `docs/api/openapi.yaml` and `docs/api/inventory.md`; remote servers use the `mcp_remote_servers` table (the class name `McpServer.java` stays, decision #38②): `workspaceId/name/endpoint/authConfig/enabled/authMode`, the CP routes by table lookups, and the Runtime fetches a short-lived token through the CP broker (no-auth skips it). The read side of the mixed entry returns non-sensitive fields only (remote returns just `url`/`type`; OAuth metadata is never returned).
+The public/internal contract for stdio config (`generation` optimistic lock + `hash`) is in `spec/protocol/http/openapi.yaml` and `docs/api/inventory.md`; remote servers use the `mcp_remote_servers` table (the class name `McpServer.java` stays, decision #38②): `workspaceId/name/endpoint/authConfig/enabled/authMode`, the CP routes by table lookups, and the Runtime fetches a short-lived token through the CP broker (no-auth skips it). The read side of the mixed entry returns non-sensitive fields only (remote returns just `url`/`type`; OAuth metadata is never returned).
 
 ### 6.1 OAuth token broker (PLAN-0349)
 

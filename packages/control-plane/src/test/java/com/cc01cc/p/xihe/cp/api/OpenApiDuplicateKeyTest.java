@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-246: {@code docs/api/openapi.yaml} must not contain duplicate mapping keys.
+ * task-246: {@code spec/protocol/http/openapi.yaml} must not contain duplicate mapping keys.
  *
  * <p>Why this exists: {@code mise run check:openapi} (BL-162) reuses <b>oxfmt</b> as its YAML
  * syntax parser (BL-451), and oxfmt accepts duplicate keys — so two duplicated keys lived in the
@@ -63,7 +63,7 @@ class OpenApiDuplicateKeyTest {
      */
     private static final List<String> KNOWN_DUPLICATES = List.of();
 
-    private static final Path CONTRACT = Path.of("..", "..", "docs", "api", "openapi.yaml");
+    private static final Path CONTRACT = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
 
     @Test
     void contractHasNoUnknownDuplicateKeys() throws IOException {
@@ -80,7 +80,7 @@ class OpenApiDuplicateKeyTest {
                 .filter(p -> !KNOWN_DUPLICATES.contains(p))
                 .toList();
         assertEquals(List.of(), unexpected,
-                () -> "docs/api/openapi.yaml has duplicate mapping keys (YAML keeps the LAST one, so the "
+                () -> "spec/protocol/http/openapi.yaml has duplicate mapping keys (YAML keeps the LAST one, so the "
                         + "earlier block is silently dropped). Fix the contract; do not grow the baseline:\n  "
                         + String.join("\n  ", unexpected));
 

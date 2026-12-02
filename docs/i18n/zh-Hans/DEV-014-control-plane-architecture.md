@@ -14,7 +14,7 @@ doc_type: architecture
 
 Control Plane（CP）是羲和的唯一入口和状态中心。它把 UI、Agent、Runtime 和外部 MCP 组织成一条可授权的请求链，同时保存会话、Run、审批与配置事实。CP 不做某个模块的专属业务逻辑；模块能力通过明确接口暴露，由 CP 负责路由、认证、转发和记账。
 
-读完本文应当能回答四个问题：请求从哪里进入、认哪个主体、哪一层决定放行、失败时状态落在哪里。端点字段以 `docs/api/openapi.yaml` 与 `docs/api/inventory.md` 为准，本文只保留跨层结论。
+读完本文应当能回答四个问题：请求从哪里进入、认哪个主体、哪一层决定放行、失败时状态落在哪里。端点字段以 `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 为准，本文只保留跨层结论。
 
 ```mermaid
 flowchart LR

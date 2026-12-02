@@ -100,7 +100,7 @@ class PolicyVocabularyCountProseTest {
     @Test
     @DisplayName("openapi role-catalog description states the computed totals")
     void openapiCatalogDescriptionMatchesComputedCount() throws IOException {
-        String yaml = read(Path.of("..", "..", "docs", "api", "openapi.yaml").toString());
+        String yaml = read(Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml").toString());
         Matcher m = OPENAPI.matcher(yaml);
         assertThat(m.find()).as("openapi must state 'N atoms = M action atoms + K capability atoms'").isTrue();
         assertThat(m.group(1))

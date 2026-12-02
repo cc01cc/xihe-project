@@ -9,6 +9,8 @@
  */
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -21,6 +23,7 @@ import {
   isLiteralUnion,
   parseTscOutput,
   runMain,
+  sourceIdentity,
   topLevelProps,
 } from "./check-api-types-drift.mts";
 
@@ -126,6 +129,38 @@ test("classify: 新红 / 基线内 / 基线过期三分", () => {
   assert.deepEqual(r.newRed.map((f) => f.id), ["EXACT:A"]);
   assert.deepEqual(r.knownRed.map((f) => f.id), ["EXACT:B"]);
   assert.deepEqual(r.staleBaseline, ["EXACT:C"]);
+});
+
+test("F13 迁移自举：HEAD 缺新契约时只回退到 legacy blob，提交新路径后失效", () => {
+  const dir = join(TMP, "migration-head");
+  const legacyRel = "docs/api/openapi.yaml";
+  const newRel = "spec/protocol/http/openapi.yaml";
+  const legacyAbs = join(dir, legacyRel);
+  const newAbs = join(dir, newRel);
+  mkdirSync(join(dir, "docs", "api"), { recursive: true });
+  mkdirSync(join(dir, "spec", "protocol", "http"), { recursive: true });
+  writeFileSync(legacyAbs, "legacy-contract\n", "utf8");
+  writeFileSync(newAbs, "worktree-contract-must-not-be-read\n", "utf8");
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const commit = (message) => git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", message);
+  try {
+    git("init", "-q");
+    git("add", legacyRel);
+    commit("legacy");
+    const before = sourceIdentity(newAbs);
+    assert.equal(before.ok, true);
+    assert.equal(before.sha, createHash("sha256").update("legacy-contract\n").digest("hex"));
+    assert.match(before.how, /legacy fallback/u);
+
+    git("add", newRel);
+    commit("move");
+    const after = sourceIdentity(newAbs);
+    assert.equal(after.ok, true);
+    assert.equal(after.sha, createHash("sha256").update("worktree-contract-must-not-be-read\n").digest("hex"));
+    assert.equal(after.how, `git HEAD:${newRel}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("F1 缺生成物 => exit 2（不是 0）", () => {

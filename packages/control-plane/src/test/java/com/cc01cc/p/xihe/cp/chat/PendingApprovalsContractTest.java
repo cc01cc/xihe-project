@@ -48,13 +48,13 @@ class PendingApprovalsContractTest {
         assertTrue(yaml.contains("AgentApprovalDecisionRequest"));
     }
 
-    /** Resolves docs/api/openapi.yaml from the module working directory (surefire = module basedir). */
+    /** Resolves spec/protocol/http/openapi.yaml from the module working directory (surefire = module basedir). */
     private static Path openApiPath() {
-        Path moduleRelative = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path moduleRelative = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         if (Files.exists(moduleRelative)) {
             return moduleRelative;
         }
-        Path repoRelative = Path.of("docs", "api", "openapi.yaml");
+        Path repoRelative = Path.of("spec", "protocol", "http", "openapi.yaml");
         if (Files.exists(repoRelative)) {
             return repoRelative;
         }

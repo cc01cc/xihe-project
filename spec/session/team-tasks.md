@@ -1,7 +1,7 @@
 # 共享任务板与 steer 通道（team-tasks / steers）
 
 两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
-本文件是这两张面的词汇与语义权威；`docs/api/openapi.yaml` 与 `docs/api/inventory.md` 同批登记，
+本文件是这两张面的词汇与语义权威；`spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 同批登记，
 路由的机器判据在 CP 侧（`RouteContractParityTest`）。
 
 ## 1 任务板读面（GET /api/v1/sessions/{sessionId}/team-tasks）

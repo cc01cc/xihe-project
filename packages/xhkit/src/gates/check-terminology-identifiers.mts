@@ -64,7 +64,7 @@ const CORPORA = [
     ["spec", "spec"],
 ];
 const SINGLE_FILES = [
-    ["openapi", "docs/api/openapi.yaml"],
+    ["openapi", "spec/protocol/http/openapi.yaml"],
     ["inventory", "docs/api/inventory.md"],
 ];
 /** 必须包含 .py（Agent）与 .sql（迁移）；漏掉这两个是最常见的假 0 来源。 */

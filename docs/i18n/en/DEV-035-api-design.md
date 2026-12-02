@@ -41,7 +41,7 @@ tags:
 
 ## 3. Error contract
 
-- **[Landed]** The only error format is RFC 9457 Problem Details (application/problem+json); the shape follows docs/api/problem-details.schema.json (C1/C2).
+- **[Landed]** The only error format is RFC 9457 Problem Details (application/problem+json); the shape follows spec/protocol/http/problem-details.schema.json (C1/C2).
 - **[Landed]** code pattern ^[A-Z][A-Z0-9_]+$, SNAKE_UPPER; requestId is required (C2).
 - **[Industry guidance]** The type member is **always "about:blank"**; all finer-grained semantics go through code; do not stand up a site problem-type URI registry (YAGNI — a single app has no multi-service shared-type need). **Closes gap G6**.
 - **[Industry guidance]** title uses the standard phrase for that status (RFC 9457 SHOULD); detail writes a human-readable fix hint; machine branching keys only on code + status. **Closes half of gap C5** (the instance member stays unused; the reason is stated explicitly in this document).

@@ -1,17 +1,17 @@
 # Xihe API inventory（生成版）
 
-> **生成文件，请勿手改。** 由 `packages/xhkit/src/gates/gen-api-docs.mts` 从 `docs/api/openapi.yaml` 生成。
+> **生成文件，请勿手改。** 由 `packages/xhkit/src/gates/gen-api-docs.mts` 从 `spec/protocol/http/openapi.yaml` 生成。
 > 重新生成：`mise run gen:api-docs` ｜ 校验是否落后：`mise run check:api-docs`（不一致 exit 1）。
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
-- 契约：`docs/api/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**453** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 350 · 服务间 103
+- 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
+- 规模：**454** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 351 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（449 / 453 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（450 / 454 个操作带 tag）。
 
-## public（344 operations · 公开 · 17 tags）
+## public（345 operations · 公开 · 17 tags）
 
-### auth（17）
+### auth（18）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -25,6 +25,7 @@
 | `POST /api/v1/bootstrap/first-run-account/acknowledge` | `acknowledgeFirstRunAccount` | `public` | End the first-run disclosure window without changing the credential | 公开 |
 | `POST /api/v1/bootstrap/first-run-account/rewrite` | `rewriteFirstRunAccount` | `public` | Rewrite the first-run administrator username and password in place | 公开 |
 | `GET /api/v1/bootstrap/first-run-account/status` | `firstRunAccountStatus` | `public` | Probe whether the first-run account is still pending acknowledgement | 公开 |
+| `POST /api/v1/bootstrap/first-run-provider/bind-agents` | `bindFirstRunProviderAgents` | `bearerAuth` | Bind seeded first-run Agent subjects to the verified provider | 公开 |
 | `GET /api/v1/instance/owner` | `getInstanceOwner` | `bearerAuth` | Read the instance owner pointer (PLAN-0580) | 公开 |
 | `PUT /api/v1/instance/owner` | `transferInstanceOwner` | `bearerAuth` | Transfer instance ownership (PLAN-0580) | 公开 |
 | `GET /api/v1/me/permissions` | `myPermissions` | `bearerAuth` | Effective capabilities of the caller (PLAN-0610 W3-2b) | 公开 |
@@ -463,8 +464,8 @@
 | `POST /internal/v1/agent/mcp/reinit` | `reinitializeAgentMcp` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/agent/models` | `agentModelsLegacy` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/models` | `agentScopedModels` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/agent/rag/embed` | `agentRagEmbed` | `bearerAuth` | Retained Agent embed endpoint; CP RAG no longer calls it | 服务间 |
-| `POST /internal/v1/agent/rag/embedding/test` | `agentRagEmbeddingTest` | `bearerAuth` | Retained Agent probe; CP settings test is CP-owned | 服务间 |
+| `POST /internal/v1/agent/rag/embed` | `agentRagEmbed` | `bearerAuth` | Retained Agent embed endpoint (not called by CP RAG after task-1736) | 服务间 |
+| `POST /internal/v1/agent/rag/embedding/test` | `agentRagEmbeddingTest` | `bearerAuth` | Retained Agent embedding probe (CP settings test is CP-owned) | 服务间 |
 | `GET /internal/v1/agent/registry/workers` | `listWorkers` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/disable` | `disableWorker` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/registry/workers/{workerId}/enable` | `enableWorker` | `bearerAuth` | — | 服务间 |

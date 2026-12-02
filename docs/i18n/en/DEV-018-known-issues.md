@@ -28,7 +28,7 @@ history, look up the PLAN number in `plans/archive/` or the internal evidence st
 
 ## 1. OpenAPI and MCP Entry 405 Drift
 
-`docs/api/openapi.yaml` declares that `mcpStream` (GET) and `mcpDisconnect` (DELETE)
+`spec/protocol/http/openapi.yaml` declares that `mcpStream` (GET) and `mcpDisconnect` (DELETE)
 return `200` or `204`, but the code always returns 405.
 
 Contract readers implementing from the YAML get the wrong expectation. Runtime behavior

@@ -3,7 +3,7 @@
 > 契约状态：`active`（由 PLAN-0651 冻结，2026-11-04）；实现状态：`partial`（P0 原子见 M1，P1 原子见 M2）；Profile：`security`；Owner：Security owner（CP `policy/`）；来源：PLAN-0651 决策 D51-25/D51-26/D51-27；更新：2026-11-04。
 > 消费者：CP `PermissionAtomCatalog` / `AuthzContext` / `RequesterAuthority` / `SystemAccessRoleCatalog`、Flyway 种子迁移、UI `/me/permissions` 消费方、后续权限面 PLAN。
 
-本契约只冻结「面 → action atom → 默认授予集」的目标态；实现事实仍是 `packages/control-plane/src/main/java/com/cc01xx/.../policy/*.java`，wire 事实是 `docs/api/openapi.yaml`。
+本契约只冻结「面 → action atom → 默认授予集」的目标态；实现事实仍是 `packages/control-plane/src/main/java/com/cc01xx/.../policy/*.java`，wire 事实是 `spec/protocol/http/openapi.yaml`。
 
 ## 1. 不变式（MUST）
 

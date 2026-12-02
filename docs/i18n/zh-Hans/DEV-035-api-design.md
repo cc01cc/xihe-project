@@ -45,7 +45,7 @@ tags:
 
 ## 3. 错误契约
 
-[已落地] 唯一错误格式是 RFC 9457 Problem Details，媒体类型为 `application/problem+json`，形状以 `docs/api/problem-details.schema.json` 为准。
+[已落地] 唯一错误格式是 RFC 9457 Problem Details，媒体类型为 `application/problem+json`，形状以 `spec/protocol/http/problem-details.schema.json` 为准。
 
 [已落地] `code` 模式是 `^[A-Z][A-Z0-9_]+$`，即 SNAKE_UPPER；`requestId` 必填。
 

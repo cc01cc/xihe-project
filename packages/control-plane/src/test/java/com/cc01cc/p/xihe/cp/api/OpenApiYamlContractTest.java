@@ -25,7 +25,7 @@ class OpenApiYamlContractTest {
 
     @Test
     void openApiParsesAndContainsFollowUpQueueRoutes() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Object parsed = new Yaml().load(input);
             assertInstanceOf(Map.class, parsed);
@@ -41,7 +41,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0489 T1.4：scheduled-tasks API 面与 workspace_jobs.source 枚举同批入契约。 */
     @Test
     void openApiContainsScheduledTaskRoutesAndSourceEnum() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -67,7 +67,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0507: Session monitor aggregate route and schema blocks are contracted. */
     @Test
     void openApiContainsSessionMonitorRouteAndSchemaBlocks() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -112,7 +112,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContractsTheRunReadFaceSkillsSnapshotReplay() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> schemas = (Map<?, ?>) ((Map<?, ?>) document.get("components")).get("schemas");
@@ -161,7 +161,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContractsTheRunReadFaceBudgetVisibility() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> schemas = (Map<?, ?>) ((Map<?, ?>) document.get("components")).get("schemas");
@@ -204,7 +204,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0489 T1.5：workspace SSE 流登记 scheduled_tasks_changed 粗粒度失效事件。 */
     @Test
     void openApiWorkspaceEventStreamDocumentsScheduledTasksChangedKind() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -226,7 +226,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0508: per-Run transport attempts route/schemas + session channel events. */
     @Test
     void openApiContainsTransportAttemptRouteSchemasAndSessionEvents() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -272,7 +272,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0497 T3.1/T3.2（wave review 补齐）：reveal 与 events 读面同批入契约。 */
     @Test
     void openApiContainsCredentialDeliveryRoutesAndSchemas() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -294,7 +294,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0505 T1.1：delete-impact 读面与 CONNECTION_IN_USE 409 契约入 OpenAPI。 */
     @Test
     void openApiContainsDeleteImpactRouteAndBlockedDeleteContract() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -326,7 +326,7 @@ class OpenApiYamlContractTest {
     /** PLAN-0565：members API 面与账号标识 schema 同批入契约（T1.1/T1.0）。 */
     @Test
     void openApiContainsMemberRoutesAndAccountIdentifierSchemas() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -373,7 +373,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContainsInstanceOwnershipRoutesAndRoleSchemas() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> parsed = new Yaml().load(input);
             assertInstanceOf(Map.class, parsed);
@@ -439,7 +439,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContainsInstanceIdentityRouteAndSpecShapedSchema() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -483,7 +483,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContainsUserManagementRoutesAndRegistrationPolicyCode() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -558,7 +558,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContainsWorkspaceAddressedSessionRouteAndContextErrorCodes() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         String raw = Files.readString(contract);
         try (InputStream input = Files.newInputStream(contract)) {
             Object parsed = new Yaml().load(input);
@@ -649,7 +649,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContractsTheDerivedRunToolSurfaceOnTheSubjectDocument() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> paths = (Map<?, ?>) document.get("paths");
@@ -699,7 +699,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiContainsAgentPrincipalScopeAndResourceGovernorContracts() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         String raw = Files.readString(contract);
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
@@ -863,7 +863,7 @@ class OpenApiYamlContractTest {
      */
     @Test
     void openApiCreateAgentPrincipalDeclaresTwoDoorSemanticsNotContextPrecondition() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         String raw = Files.readString(contract);
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
@@ -1172,7 +1172,7 @@ class OpenApiYamlContractTest {
     }
 
     private static Map<?, ?> parseContract() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = (Map<?, ?>) new Yaml().load(input);
             Map<?, ?> components = (Map<?, ?>) document.get("components");

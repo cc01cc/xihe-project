@@ -5,7 +5,7 @@
 > Consumers: CP RAG data plane and embed-only client, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
 
 This file freezes embedding profile resolution and the CP-owned RAG data plane. Wire truth stays in
-`docs/api/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
+`spec/protocol/http/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
 
 ## API Type and Connection
 

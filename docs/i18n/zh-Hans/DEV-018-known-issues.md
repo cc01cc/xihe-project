@@ -25,7 +25,7 @@ doc_type: reference
 
 ## 1. OpenAPI 与 MCP 入口 405 漂移
 
-`docs/api/openapi.yaml` 的 `mcpStream`（GET）与 `mcpDisconnect`（DELETE）声明返回 `200` 或 `204`，代码却固定返回 405。
+`spec/protocol/http/openapi.yaml` 的 `mcpStream`（GET）与 `mcpDisconnect`（DELETE）声明返回 `200` 或 `204`，代码却固定返回 405。
 
 影响是契约读者按 YAML 实现时会得到错误预期；运行时行为本身不受影响。收口方式是修订 OpenAPI，并同批跑 `check:openapi`，不改运行时。证据见 PLAN-0537。
 

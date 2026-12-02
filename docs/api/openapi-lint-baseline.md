@@ -1,7 +1,7 @@
 # check:openapi:lint 的 errors 基线与「只许减不许增」判据
 
 > 落点理由（task-56）：判据要能被下一个人复跑核对，就必须和契约文档放一起，而不是只活在 mise 注释里。
-> 检索过 \`docs/api/\`（inventory.md / inventory.generated.md / mcp-tools.md / mcp-protocol-matrix.md / problem-details.schema.json）与
+> 检索过 \`docs/api/\`（inventory.md / inventory.generated.md / mcp-tools.md / mcp-protocol-matrix.md）与 \`spec/protocol/http/\`（problem-details.schema.json）与
 > \`docs/i18n/**\`：没有任何地方记录 redocly 的计数基线，故新建本文件。
 
 ## 复跑命令
@@ -9,7 +9,7 @@
 ```
 cd A03-xihe && mise run check:openapi:lint
 # 等价直调（要更多问题时加 --max-problems）：
-cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../docs/api/openapi.yaml --max-problems 400
+cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../spec/protocol/http/openapi.yaml --max-problems 400
 ```
 
 ## 当前基线（2026-11-19 03:0x 实测，HEAD = task-60 改动）

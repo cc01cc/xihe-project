@@ -242,7 +242,7 @@ anchor 是**呈现层投影**，MUST 由既有读面合成；MUST NOT 新增 SSE
    隐藏它会让 UI 看不到真实排期）；跨 Workspace 的自动化列表 `GET /api/v1/scheduled-tasks` 则 MUST 只列
    调用者自己的 membership bindings（服务端求值，客户端不得传 scope，`instance:admin` 不例外）且只列
    `origin='user'` 行（V94 `scheduled_tasks.origin` 的既有语义）。字段与错误形状以
-   `docs/api/openapi.yaml` 与 `docs/api/inventory.md` 为准。
+   `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 为准。
 ## 承接与验证
 
 - Session 固定 Workspace 与跨 Session 延续：PLAN-0348。条款 1–2（固定绑定、不 rebind）已负向验证：CP 跨 Workspace 作用域拒绝（404）+ Agent 跨 workspace `fail-closed`；跨 Session 延续入口**未实施**（退 backlog）。证据见 PLAN-0348 `evidence/`。

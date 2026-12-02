@@ -278,7 +278,7 @@ verify 会创建 principal、session、chat run，并真实调用模型，因此
 
 ### 4.6 springdoc 调试面
 
-`docs/api/openapi.yaml` 是 wire 契约的唯一 SSOT；`/v3/api-docs` 与 Swagger UI 只是调试产物。出厂默认关闭：`XIHE_SPRINGDOC_ENABLED=false`。本地要打开时：
+`spec/protocol/http/openapi.yaml` 是 wire 契约的唯一 SSOT；`/v3/api-docs` 与 Swagger UI 只是调试产物。出厂默认关闭：`XIHE_SPRINGDOC_ENABLED=false`。本地要打开时：
 
 ```powershell
 $env:XIHE_SPRINGDOC_ENABLED = 'true'

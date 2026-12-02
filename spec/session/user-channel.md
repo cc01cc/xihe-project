@@ -96,7 +96,7 @@
 
 ## 6a 用户问答实现现状（PLAN-0660 M5-B；2026-11-06 同批对账）
 
-> §6 的列清单**一字不改**；本节只补已落地的语义、路由与错误码。wire 字段以 `docs/api/openapi.yaml` 为源，清单以 `docs/api/inventory.md` 为源。
+> §6 的列清单**一字不改**；本节只补已落地的语义、路由与错误码。wire 字段以 `spec/protocol/http/openapi.yaml` 为源，清单以 `docs/api/inventory.md` 为源。
 
 ### 6a.1 四态与迁移
 

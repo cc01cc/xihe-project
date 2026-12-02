@@ -33,7 +33,7 @@ XH 的跨 PLAN 稳定领域契约层 — 只写目标态，不写实现进度。
 ## 与其他层的关系
 
 - `docs/i18n/*/DEV-*`：架构解释、实现导航、命令与排错。可以指向本目录，**不得复制出第二份有冲突的正文**。
-- `docs/api/openapi.yaml`：HTTP route 与 schema 的唯一 SSOT，本目录不重述。
+- `spec/protocol/http/openapi.yaml`：HTTP route 与 schema 的唯一 SSOT；说明与生成物仍在 `docs/`。
 - 内部证据库与决策台账：实测事实与取舍理由，本目录不复制。
 
 ## Where to Look

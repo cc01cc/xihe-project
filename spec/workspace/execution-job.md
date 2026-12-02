@@ -58,4 +58,4 @@ running -> succeeded | cancelled | timeout | orphaned | interrupted
 - 引擎入口（internal，PLAN-0393）：`.../jobs/cleanup`（`CleanupResult`：outcome/reason/processes）与 `.../jobs/capabilities`（0390 形能力，含 `unavailableReason`）；进程 Job 的 handle 与有界输出**不跨 Runtime 重启**（重启后 404/`available=false`，不重放）。
 - 所有 public route 使用 `/api/v1`、Bearer、Workspace access check 和 RFC 9457 Problem Details。
 
-完整字段与 OpenAPI 以 [`docs/api/openapi.yaml`](../../docs/api/openapi.yaml) 与 [`docs/api/inventory.md`](../../docs/api/inventory.md) 为准；Flyway 与 adapter 细节由 PLAN-0390 与 PLAN-0392–0395 落地后同步。
+完整字段与 OpenAPI 以 [`spec/protocol/http/openapi.yaml`](../protocol/http/openapi.yaml) 与 [`docs/api/inventory.md`](../../docs/api/inventory.md) 为准；Flyway 与 adapter 细节由 PLAN-0390 与 PLAN-0392–0395 落地后同步。

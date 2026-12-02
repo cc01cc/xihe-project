@@ -232,6 +232,37 @@ paths:
         '403': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local gate failure, seed switched off, or the instance is no longer a single-account first run' }
         '405': { description: 'Only POST is served; GET and every other method are refused' }
         '409': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN, or USERNAME_TAKEN' }
+  /api/v1/bootstrap/first-run-provider/bind-agents:
+    post:
+      tags: [auth]
+      operationId: bindFirstRunProviderAgents
+      summary: Bind seeded first-run Agent subjects to the verified provider
+      description: |
+        Completes the first-run provider step after verification. The caller supplies only a
+        catalog provider id; no principal ids are accepted. CP resolves and updates only the
+        first-run seed Agent subjects created by the seed owner. A subject that already carries
+        both `defaultModelProvider` and `defaultModelName` is left unchanged. New bindings use the
+        provider catalog's default model. Repeating the call after every seed subject is bound
+        answers 200 with `updated: 0`.
+
+        Authorization is evaluated by CP, not by an admin role or capability atom: the current
+        instance-owner pointer is accepted, together with CP's earliest-created-account onboarding
+        fallback. Other authenticated callers answer 403 `NOT_INSTANCE_OWNER`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirstRunProviderBindingRequest' }
+      responses:
+        '200':
+          description: Binding result, including the number of seeded Agent subjects updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/FirstRunProviderBindingResponse' } } }
+        '400': { $ref: '#/components/responses/Problem', description: 'INVALID_REQUEST — the body must contain only providerId; an unsupported catalog provider is also refused here' }
+        '401': { $ref: '#/components/responses/Problem', description: 'AUTHORIZATION_REQUIRED — no authenticated caller' }
+        '403': { $ref: '#/components/responses/Problem', description: 'NOT_INSTANCE_OWNER — the caller is not the first-run instance owner' }
+        '405': { $ref: '#/components/responses/Problem', description: 'Only POST is served; every other method is refused' }
+        '409': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_AGENT_BINDING_FAILED — the seeded subjects do not have a resolvable model intent and are not all already bound' }
   /api/v1/workspaces/current:
     get: { tags: [workspace], operationId: getCurrentWorkspace, summary: Get the caller's current workspace, security: [{ bearerAuth: [] }], responses: { '200': { description: Current workspace, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces:
@@ -9678,6 +9709,8 @@ components:
     FirstRunAccountDisclosure: { type: object, additionalProperties: false, required: [state, account], properties: { state: { type: string, enum: [generated-secret, operator-provided], description: 'generated-secret = this boot minted the password and the body carries it once; operator-provided = the password came from deployment configuration and the body never carries it (D-1535 ②).' }, account: { type: object, additionalProperties: false, required: [email, username], properties: { email: { type: string, description: 'The seeded account email. A placeholder never becomes editable on the rewrite face (D-1535 ④).' }, username: { type: string, description: 'The seeded account handle; rewritable through POST /api/v1/bootstrap/first-run-account/rewrite.' } } }, secret: { type: [object, 'null'], additionalProperties: false, properties: { value: { type: string, description: 'The plaintext password. Present exactly once per boot and only for state=generated-secret; never logged.' }, issuedAt: { type: string, format: date-time, description: 'When this value was minted (process start).' } }, description: 'null for operator-provided: an operator secret is never echoed (D-1535 ②).' }, source: { type: [string, 'null'], enum: [env, null], description: 'Where an operator-provided password came from; null for generated-secret.' } } }
     FirstRunAccountRewriteRequest: { type: object, additionalProperties: false, required: [password], properties: { username: { type: string, minLength: 1, maxLength: 32, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Optional replacement handle; the shared v29 name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars). Invalid shape is 400 INVALID_NAME_FORMAT, taken is 409 USERNAME_TAKEN.' }, password: { type: string, minLength: 8, maxLength: 128, description: 'New password, stored as a hash only; both token epochs are bumped so the previous credential and its tokens stop working. email is deliberately absent (D-1535 ④) — sending it is 400 INVALID_REQUEST.' } } }
     FirstRunAccountRewriteResponse: { type: object, additionalProperties: false, required: [account, secretRevoked], properties: { account: { type: object, additionalProperties: false, required: [email, username], properties: { email: { type: string }, username: { type: string } } }, secretRevoked: { type: boolean, description: 'Always true: the one-time disclosure window is closed after a successful rewrite.' } } }
+    FirstRunProviderBindingRequest: { type: object, additionalProperties: false, required: [providerId], properties: { providerId: { type: string, minLength: 1, pattern: '\S', description: 'Catalog-declared provider id; CP trims surrounding whitespace before lookup. No principal ids or other fields are accepted.' } } }
+    FirstRunProviderBindingResponse: { type: object, additionalProperties: false, required: [updated, providerId], properties: { updated: { type: integer, minimum: 0, description: 'Number of seeded Agent subjects whose missing model intent was filled. Zero means every seed subject was already bound.' }, providerId: { type: string, description: 'Echo of the request providerId; CP uses its trimmed value for the catalog lookup.' } } }
     LoginRequest: { type: object, required: [identifier, password], properties: { identifier: { type: string, description: 'PLAN-0565 ruling #7: email (contains @) or username; renamed from the former email field.' }, password: { type: string } } }
     MemberView: { type: object, required: [userId, username, email, role, createdAt], properties: { userId: { type: string, format: uuid }, username: { type: string }, email: { type: [string, 'null'], description: 'Optional account email (task-1413); null for a member who registered without one. The field is always present, its value may be null.' }, name: { type: [string, 'null'] }, role: { type: string, enum: [OWNER, EDITOR, VIEWER], description: 'Canonical role; legacy ADMIN/MEMBER rows project as EDITOR (PLAN-0559).' }, createdAt: { type: string, format: date-time, description: 'Membership creation time (the joined-at value).' } } }
     MemberAddRequest: { type: object, required: [username, role], properties: { username: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).' }, role: { type: string, enum: [EDITOR, VIEWER] } } }

@@ -37,7 +37,7 @@ const LF = String.fromCharCode(10);
 const REPO = A03_ROOT;
 const CONTRACT = process.env.XH_OPENAPI_CONTRACT
     ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
-    : path.join(REPO, "docs", "api", "openapi.yaml");
+    : path.join(REPO, "spec", "protocol", "http", "openapi.yaml");
 const TS_ENTRY = path.join(
     REPO,
     "packages",

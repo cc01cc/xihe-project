@@ -9,13 +9,13 @@
 | 事实类型 | 权威位置 |
 | --- | --- |
 | 稳定领域契约 | `../spec/` |
-| HTTP route / schema | `api/openapi.yaml` |
+| HTTP route / schema | `../spec/protocol/http/openapi.yaml` |
 | 实测读数、原始日志、决策过程 | 内部证据库与决策台账（不随公开仓发布） |
 
 ## 目录结构
 
 ```text
-api/           # openapi.yaml 与 API 盘点说明
+api/           # API 盘点说明与生成物
 i18n/zh-Hans/  # 中文 DEV 文档（主写作语言）
 i18n/en/       # 英文镜像
 research/      # 选型调研与外部资料笔记

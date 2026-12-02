@@ -65,7 +65,7 @@ flowchart LR
 
 > 本节只定义"**谁来给 agent 主体绑定角色/技能**"的配置面；agent 的授权判定仍归
 > `spec/security/authorization.md`（角色 → grants → 原子），本节不新增权限模型。
-> 现行实现事实以 CP 代码 + `docs/api/openapi.yaml` 为准。
+> 现行实现事实以 CP 代码 + `spec/protocol/http/openapi.yaml` 为准。
 
 1. **端点归属**：绑定面挂在主体子资源下，与既有记忆面同一路径风格：
    `GET/POST /api/v1/agent-principals/{principalId}/presets`、`DELETE …/presets/{bindingId}`；

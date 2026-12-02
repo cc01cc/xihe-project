@@ -62,8 +62,8 @@ T3 只在需要验证真实容器或跨服务传输时使用。必须声明环�
 
 | 类别 | 契约源 |
 |---|---|
-| HTTP 公开面 | `docs/api/openapi.yaml` |
-| 服务间面 | `docs/api/openapi.yaml` 的 internal 段 |
+| HTTP 公开面 | `spec/protocol/http/openapi.yaml` |
+| 服务间面 | `spec/protocol/http/openapi.yaml` 的 internal 段 |
 | SSE 事件 | DEV-004 §6 与 `spec/protocol/event-stream.md` |
 | MCP | `spec/protocol/mcp.md` |
 | Session | `spec/session/` |

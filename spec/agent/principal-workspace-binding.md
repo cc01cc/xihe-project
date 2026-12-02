@@ -124,7 +124,7 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 ### Spec Impact
 
-- 承接 PLAN：PLAN-0680；同批同步 `docs/api/openapi.yaml` 的两条 agent-principal 技能绑定面与 `DEV-014` §14b/§14c。
+- 承接 PLAN：PLAN-0680；同批同步 `spec/protocol/http/openapi.yaml` 的两条 agent-principal 技能绑定面与 `DEV-014` §14b/§14c。
 - 不新增权限原子、不新增 Flyway 迁移；`spec/security/principal-workspace-scope.md` 只登记指针，principal/role/scope 授权正文仍归 Security。
 
 ## 规范条款与不变式
@@ -154,7 +154,7 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 ## 跨模块数据流
 
-UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}/agents`、`GET/PATCH /api/v1/principal-grants/{username}`（仅 ADMIN 的授权写面，PLAN-0585）；Agent → CP logical MCP tool `spawn_agent`（MCPProxy gate 后 CP 本地执行）；`POST /internal/v1/agents/spawn` 保留为 CP internal service surface，不是 Agent caller。wire 字段、错误码与 schema 以 `docs/api/openapi.yaml` 与 `docs/api/inventory.md` 为准；本文件不复制字段表。
+UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}/agents`、`GET/PATCH /api/v1/principal-grants/{username}`（仅 ADMIN 的授权写面，PLAN-0585）；Agent → CP logical MCP tool `spawn_agent`（MCPProxy gate 后 CP 本地执行）；`POST /internal/v1/agents/spawn` 保留为 CP internal service surface，不是 Agent caller。wire 字段、错误码与 schema 以 `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 为准；本文件不复制字段表。
 
 ## 兼容与迁移
 

@@ -24,7 +24,7 @@ tags:
 
 | # | Surface | Single authority | Derived / supporting | Status |
 |---|---|---|---|---|
-| ① | HTTP routes and request/response schemas | [`docs/api/openapi.yaml`](../../api/openapi.yaml) | [`docs/api/inventory.md`](../../api/inventory.md) (route inventory and semantic baseline) | **Complete** |
+| ① | HTTP routes and request/response schemas | [`spec/protocol/http/openapi.yaml`](../../../spec/protocol/http/openapi.yaml) | [`docs/api/inventory.md`](../../api/inventory.md) (route inventory and semantic baseline) | **Complete** |
 | ② | Event stream SSE / AgentEvent | **no single schema body** | [`spec/protocol/event-stream.md`](../../../spec/protocol/event-stream.md) (lifecycle and ownership, `proposed`·`partial`) + OpenAPI descriptions + code | **Gap**: see §3 |
 | ③ | MCP tool surface | `docs/api/mcp-tools.md` (**in progress**, research-2) | [DEV-016](DEV-016-mcp-architecture.md) | **In progress** |
 | ④ | Persistence (schema / migrations) | [`packages/control-plane/src/main/resources/db/migration/`](../../../packages/control-plane/src/main/resources/db/migration/) | [DEV-019 (zh)](../zh-Hans/DEV-019-database-schema.md) (schema quick reference) | **Complete** |
@@ -33,7 +33,7 @@ tags:
 
 ## 2. ① HTTP routes
 
-- **Body**: `docs/api/openapi.yaml` — routes, request bodies, response schemas, `ProblemDetails` errors, and auth declarations all live here. Drift is caught by `mise run check:openapi` (already a dependency of `test:cp` and `validate`).
+- **Body**: `spec/protocol/http/openapi.yaml` — routes, request bodies, response schemas, `ProblemDetails` errors, and auth declarations all live here. Drift is caught by `mise run check:openapi` (already a dependency of `test:cp` and `validate`).
 - **Supporting**: `docs/api/inventory.md` is the **implementation baseline** (PLAN-222/230): the normalised route inventory plus cross-surface semantics (the `X-Workspace-Id` gate, error codes, role projection). It is **not** the schema body — field-level judgement always goes back to OpenAPI.
 - **Common misuse**: treating inventory prose as the contract for field assertions. The fields are not there. Conversely, inventory's semantic paragraphs (e.g. which gate a missing header falls back to) are not fully in OpenAPI either — **they complement each other; neither substitutes for the other**.
 
@@ -103,7 +103,7 @@ A document that **freezes, field by field**, the six session events `token` / `t
 
 ## 8. `RouteContractParityTest` exemption rules (task-9; moved here from `AGENTS.md` on 2026-11-15)
 
-This guards the **contract ↔ code** axis: it diffs the live `RequestMappingHandlerMapping` against `docs/api/openapi.yaml` and reports five classes `implemented / documented / missing / extra / unexpected`. **`unexpected` must be 0 on both sides** — a new route without a contract entry is red, not a warning.
+This guards the **contract ↔ code** axis: it diffs the live `RequestMappingHandlerMapping` against `spec/protocol/http/openapi.yaml` and reports five classes `implemented / documented / missing / extra / unexpected`. **`unexpected` must be 0 on both sides** — a new route without a contract entry is red, not a warning.
 
 Exemptions are **literal entries only; regex scanning is forbidden** (regex would whitewash “no docs yet” in bulk):
 
@@ -122,7 +122,7 @@ Exemptions are **literal entries only; regex scanning is forbidden** (regex woul
 
 ## 9. The four contract gates and their governance (task-99; moved down from `AGENTS.md` on 2026-11-15)
 
-**The order for changing an API is fixed**: edit `docs/api/openapi.yaml` first (`requestBody`, error codes, examples) → then the code → then run the contract gates. **Reversing the order means boarding the train and buying the ticket later.**
+**The order for changing an API is fixed**: edit `spec/protocol/http/openapi.yaml` first (`requestBody`, error codes, examples) → then the code → then run the contract gates. **Reversing the order means boarding the train and buying the ticket later.**
 
 **Each of the four gates owns exactly one axis; mixing them is forbidden** (mixing yields the false conclusions "there is a gap" or "already covered"):
 
@@ -133,7 +133,7 @@ Exemptions are **literal entries only; regex scanning is forbidden** (regex woul
 | Spec-level self-consistency (`$ref` resolvable / `operationId` unique / no unused) | `check:openapi:lint` (redocly, dev-only) | **starts as report-only**: it always exits 0 by default and blocks only with an explicit `--enforce` |
 | doc ↔ contract | `check:api-docs` (generator `--check`) | PLAN-0763 M4; it only proves the generated artefact matches the contract, never that the semantics are right |
 
-**Every service-native document is demoted to a debugging/reconciliation artefact**: CP `/v3/api-docs` is off by default (only with `XIHE_SPRINGDOC_ENABLED=true` or under the dev/e2e/test profile, PLAN-0763 M6); **measured, it reports 15 fewer routes than live mapping and does not include `/internal/**` at all**; the Agent's HTTP surface SSOT is likewise `docs/api/openapi.yaml` (§1 ①②), and its `/openapi.json` exists only for drift reconciliation.
+**Every service-native document is demoted to a debugging/reconciliation artefact**: CP `/v3/api-docs` is off by default (only with `XIHE_SPRINGDOC_ENABLED=true` or under the dev/e2e/test profile, PLAN-0763 M6); **measured, it reports 15 fewer routes than live mapping and does not include `/internal/**` at all**; the Agent's HTTP surface SSOT is likewise `spec/protocol/http/openapi.yaml` (§1 ①②), and its `/openapi.json` exists only for drift reconciliation.
 
 **Grouping and snapshots**: `openapi.yaml` uses `tags` + `x-tagGroups` (public 17 / internal 3 — **a 2026-11-10 reading**; both numbers change as the contract surface grows, so count before citing); the MCP tool surface's authority is the `tools/list` handshake, and `docs/api/mcp-tools.md` is only a snapshot (§4, flip the status when the file lands).
 

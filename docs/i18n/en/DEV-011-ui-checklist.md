@@ -998,7 +998,7 @@ Both bit during the same night, with the same symptom: the instrument reports em
 | Trap | Measured symptom | Operable criterion |
 | --- | --- | --- |
 | Missing `x-workspace-id` header | The CP answers **404, never 403** — it reports neither "no permission" nor "missing header" | Any conclusion built on "could not fetch" must **first prove the request matches the page's real request, header-for-header and parameter-for-parameter**: capture the request the UI itself sends and replay it with the same headers and query. **Control group**: hit a resource known to exist with those same parameters; only when that hits is the addressing usable |
-| `branchId` is a required query parameter | Omitting it ⇒ **404** (not a full list) | Before writing a probe, check the operation's `required` in `docs/api/openapi.yaml` (here: `openapi.yaml:4109`). **The first candidate explanation for a 404 is "my addressing is incomplete", not "the resource does not exist"** |
+| `branchId` is a required query parameter | Omitting it ⇒ **404** (not a full list) | Before writing a probe, check the operation's `required` in `spec/protocol/http/openapi.yaml` (here: `openapi.yaml:4109`). **The first candidate explanation for a 404 is "my addressing is incomplete", not "the resource does not exist"** |
 
 **General shape**: a 404 or an empty result is **not** evidence that a product surface is missing. To write "there is none", you must show **complete addressing** — same headers and
     parameters, plus a known-existing control that hits.

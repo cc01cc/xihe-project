@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * reverse half of the rename: a positive assertion somewhere else cannot prove the old string
  * never lingers next to it, and a stale copy in a description is exactly what a client would read.
  *
- * <p>The scan is scoped to this module's sources plus {@code docs/api/openapi.yaml} — the card's
+ * <p>The scan is scoped to this module's sources plus {@code spec/protocol/http/openapi.yaml} — the card's
  * write surface. {@code packages/ui} and {@code docs/i18n} are owned by other lanes; their copies
  * are reported by task-838 rather than edited here.</p>
  */
@@ -39,7 +39,7 @@ class OrgUnitErrorCodeRenameScanTest {
         for (Path root : List.of(Path.of("src", "main", "java"), Path.of("src", "test", "java"))) {
             hits.addAll(scanTree(root));
         }
-        hits.addAll(scanFile(Path.of("..", "..", "docs", "api", "openapi.yaml")));
+        hits.addAll(scanFile(Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml")));
         assertTrue(hits.isEmpty(), () -> "retired code/response spelling still present: " + hits);
     }
 

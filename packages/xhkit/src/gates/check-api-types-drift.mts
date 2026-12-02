@@ -39,9 +39,15 @@ export const DEFAULT_UI_TSCONFIG = "A03-xihe/packages/ui/tsconfig.json";
 export const DEFAULT_TSC = "A03-xihe/packages/ui/node_modules/typescript/bin/tsc";
 export const DEFAULT_WORKDIR = ".tmp/xh/api-type-drift";
 // task-1276：生产者输入/工具。生成物由 `--generate` 产出（`mise run gen:ui-types`）。
-export const DEFAULT_OPENAPI = "A03-xihe/docs/api/openapi.yaml";
+export const DEFAULT_OPENAPI = "A03-xihe/spec/protocol/http/openapi.yaml";
 export const OPENAPI_TS_CLI = "A03-xihe/packages/ui/node_modules/openapi-typescript/bin/cli.js";
 export const OXFMT_BIN = "A03-xihe/packages/ui/node_modules/oxfmt/bin/oxfmt";
+/** One migration-window fallback for the commit that moves OpenAPI into spec/. */
+const MIGRATION_HEAD_OPENAPI = "spec/protocol/http/openapi.yaml";
+const LEGACY_HEAD_OPENAPI_PATHS = [
+  "docs/api/openapi.yaml", // A03-xihe repo root
+  "A03-xihe/docs/api/openapi.yaml", // one workspace repo root
+];
 /** 生成物必须带的 lint 声明头，见 --generate 的注释。 */
 export const OXLINT_DISABLE = "/* oxlint-disable typescript/consistent-indexed-object-style */";
 export const KINDS = ["EXACT", "HAND_TO_GEN", "GEN_TO_HAND"];
@@ -93,7 +99,21 @@ export function sourceIdentity(abs) {
   }
   try {
     const buf = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + loc.rel], { maxBuffer: 64 << 20 });
-    if (buf.error || buf.status !== 0) {
+    if (buf.error) {
+      return { ok: false, why: `git show HEAD:${loc.rel} 失败于 ${loc.repo}: ${String(buf.stderr ?? buf.error?.message ?? "").trim().slice(0, 160)}` };
+    }
+    if (buf.status !== 0 && loc.rel === MIGRATION_HEAD_OPENAPI) {
+      // Migration bootstrap: before the move commit, HEAD has only the old path. The worktree
+      // remains authoritative for --generate and must still be the new path; this reads only the
+      // already-committed legacy blob, so the fallback disappears as soon as HEAD has the new path.
+      for (const legacyRel of LEGACY_HEAD_OPENAPI_PATHS) {
+        const legacy = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + legacyRel], { maxBuffer: 64 << 20 });
+        if (!legacy.error && legacy.status === 0) {
+          return { ok: true, sha: sha256(legacy.stdout), how: `git HEAD:${legacyRel} (legacy fallback)` };
+        }
+      }
+    }
+    if (buf.status !== 0) {
       return { ok: false, why: `git show HEAD:${loc.rel} 失败于 ${loc.repo}: ${String(buf.stderr ?? buf.error?.message ?? "").trim().slice(0, 160)}` };
     }
     return { ok: true, sha: sha256(buf.stdout), how: `git HEAD:${loc.rel}` };
@@ -329,7 +349,7 @@ export function readGeneratorVersion() {
  * `--generate`：生产者本体（task-1276）。`mise run gen:ui-types` 调这里，产物入库。
  *
  * 三步缺一步都会让下游判据失真：
- *   1. `openapi-typescript` 从 `docs/api/openapi.yaml` 生成 `.d.ts`；
+ *   1. `openapi-typescript` 从 `spec/protocol/http/openapi.yaml` 生成 `.d.ts`；
  *   2. 顶部加 `oxlint-disable typescript/consistent-indexed-object-style`：生成物里大量
  *      `{ [k: string]: X }` 索引签名，该规则会出 769 条 warning，而 `check:lint-warnings --enforce`
  *      是按族棘轮（基线 0）⇒ 一提交就把 lint 带红。这是生成物的固有形状，写进文件声明而非改门；

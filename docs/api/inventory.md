@@ -35,6 +35,7 @@ one turn span several runs.
 | 自我能力摘要（**new**, PLAN-0610 W3-2b） | `GET /api/v1/me/permissions` | user Bearer | UI/CLI 自查 | — |
 | `GET /auth/bootstrap-status` | `GET /api/v1/auth/bootstrap-status` | public | UI (onboarding 判据) | — |
 | — | `POST /api/v1/bootstrap/first-run-account`, `POST /api/v1/bootstrap/first-run-account/rewrite` | public（**本地门禁**：TCP peer 回环… | UI 首启完成页（结构随… | 一次性载体… |
+| — | `POST /api/v1/bootstrap/first-run-provider/bind-agents` | user Bearer + 首装 owner | UI 首装 provider 向导 | 只收 `providerId` |
 | `POST /oauth/sessions` | `POST /api/v1/oauth/sessions` | user Bearer | UI | — |
 | `GET /oauth/callback` | `GET /api/v1/oauth/callback` | public | OAuth provider | — |
 | `POST /oauth/revoke` | `POST /api/v1/oauth/revoke` | user Bearer | UI | — |
@@ -56,6 +57,16 @@ one turn span several runs.
     **；路径 C（`XIHE_DEV_ADMIN_PASSWORD`）返回 `state=operator-provided` + `secret:null`，**不回显操作员 secret**，恢复/轮换走既有 `POST /api/v1/users/{userId}/password-reset`；生成值先与库中 hash 比
     对，重启后不回显不可用的旧值；改写只收 `username?`+`password`（**传 `email` ⇒ 400**），落 hash + 双 epoch bump（旧口令与旧 token 同时失效），二次改写 409 `FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN`；任
     何分支日志不含口令
+
+- `POST /api/v1/bootstrap/first-run-provider/bind-agents`
+  - 来源：首装 provider 验证后的 Agent 模型绑定（task-1727）
+  - 说明：请求体只收 `providerId`；只更新 seed owner 创建的首装 Agent 主体。
+    已有 `defaultModelProvider` + `defaultModelName` 的主体不覆盖；新绑定使用 provider catalog 默认模型。
+    全部已绑定时可重复调用并返回 `updated=0`。
+  - 权限：user Bearer + CP 首装 owner 判定（当前 instance owner pointer，或最早创建账号的 onboarding fallback）；
+    其他调用者 `403 NOT_INSTANCE_OWNER`，不使用 ADMIN/角色特判。
+  - 错误：非法 body 或未知 provider `400 INVALID_REQUEST`；seed 主体无法形成可解析模型意图
+    `409 FIRST_RUN_AGENT_BINDING_FAILED`。
 
 - `PATCH /api/v1/users/{userId}/role`
   - 来源：用户角色写面（**已退役**, PLAN-0610 W3-2b）
@@ -369,7 +380,7 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 说明：V88 收窄 `ck_grants_source` 为五值后，原 `source='direct'` 写面已无合法载体，服务层两个入口统一返回 `410 PRINCIPAL_GRANTS_RETIRED`（先于目标解析与校验，不写 grant/audit 行）。能力改由访问角
 色绑定授予（W3 API： ）；**controller 路由保留为 410 tombstone**（该缺陷第 2 批 / 2026-11-05：`PrincipalGrantAdminService` 两入口统一返回退役错误；删除会同时打破 4 个回归锁 —— <!-- BL-320 -->
     `PrincipalGrantAdminControllerContractTest`、`PrincipalGrantAuthorizationIntegrationTest`、`PrincipalGrantLockTimeoutContractTest` + real E2E `plan-0585-principal-grants.spec.ts`，故显式
-    `deprecated: true` 而非移除；契约条目见 `docs/api/openapi.yaml`），UI 页 在 W5 删除（过渡态已登记 evidence）
+    `deprecated: true` 而非移除；契约条目见 `spec/protocol/http/openapi.yaml`），UI 页 在 W5 删除（过渡态已登记 evidence）
   - 权限：user Bearer（仍由类级 ADMIN 守卫拦截非管理员 403）
   - 调用方：无（管理员授权面改走绑定 API）
 
@@ -1659,8 +1670,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   (no backfill). Spawn runs do NOT write this column — their parent edge is already `waiting_on_run_id`, and writing one fact into two columns would be a second source of truth. Walk semantics
   (PLAN-0630 M2/M3): chain depth is **never persisted** — each derivation walks the edge in place (≤ 10 hops, D30-03/D30-05); a missing ancestor row (session physically deleted) refuses the derivation
   fail-closed with `ancestor_missing` instead of treating the orphan as a new root (D30-08).
-- **Route surface**: no new HTTP route; the existing `POST /api/v1/chat` and session SSE carry the behavior. Error code enum in `docs/api/openapi.yaml` is not closed (free-form string), so no schema
-  change is required.
+- **Route surface**: no new HTTP route; the existing `POST /api/v1/chat` and session SSE carry the behavior.
+  Error code enum in `spec/protocol/http/openapi.yaml` is not closed (free-form string), so no schema change is required.
 
 ## Agent Run Loop Guard (PLAN-0493)
 

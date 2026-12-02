@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT = fileURLToPath(new URL('./gates/validate-openapi.mts', import.meta.url))
-const DOC = fileURLToPath(new URL('../../../docs/api/openapi.yaml', import.meta.url))
+const DOC = fileURLToPath(new URL('../../../spec/protocol/http/openapi.yaml', import.meta.url))
 
 function fixture(name, transform) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-openapi-'))

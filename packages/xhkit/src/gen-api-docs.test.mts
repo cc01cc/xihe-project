@@ -25,7 +25,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const SCRIPT = fileURLToPath(new URL('./gates/gen-api-docs.mts', import.meta.url))
-const REAL_CONTRACT = fileURLToPath(new URL('../../../docs/api/openapi.yaml', import.meta.url))
+const REAL_CONTRACT = fileURLToPath(new URL('../../../spec/protocol/http/openapi.yaml', import.meta.url))
 const REAL_OUTPUT = fileURLToPath(new URL('../../../docs/api/inventory.generated.md', import.meta.url))
 const LF = String.fromCharCode(10)
 

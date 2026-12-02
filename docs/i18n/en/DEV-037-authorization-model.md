@@ -497,4 +497,4 @@ Why change the kernel for this instead of recomputing in the controller: recompu
 | See the policy subsystem in the CP architecture | `A03-xihe/docs/i18n/zh-Hans/DEV-014-control-plane-architecture.md` §8e, §8e-2 | This document adds "why it is designed this way" |
 | Find which term to use | `A03-xihe/docs/i18n/zh-Hans/DEV-032-terminology.md` | This document is the basis for the term entry |
 | Review PEP coverage or migration | This document §5, §8, §9 | — |
-| Answer "why was this denied" | This document §10 and `explainAuthorization` in `A03-xihe/docs/api/openapi.yaml` | This document gives the rationale; the contract fields follow OpenAPI |
+| Answer "why was this denied" | This document §10 and `explainAuthorization` in `A03-xihe/spec/protocol/http/openapi.yaml` | This document gives the rationale; the contract fields follow OpenAPI |

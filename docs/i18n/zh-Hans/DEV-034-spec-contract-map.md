@@ -27,7 +27,7 @@ tags:
 
 | # | 契约类 | 单一权威 | 派生 / 辅助 | 状态 |
 |---|---|---|---|---|
-| ① | HTTP 路由与请求/响应 schema | [`docs/api/openapi.yaml`](../../api/openapi.yaml) | [`docs/api/inventory.md`](../../api/inventory.md)（路由清单与语义基线） | **齐备** |
+| ① | HTTP 路由与请求/响应 schema | [`spec/protocol/http/openapi.yaml`](../../../spec/protocol/http/openapi.yaml) | [`docs/api/inventory.md`](../../api/inventory.md)（路由清单与语义基线） | **齐备** |
 | ② | 事件流 SSE / AgentEvent | **无单一 schema 正文** | [`spec/protocol/event-stream.md`](../../../spec/protocol/event-stream.md)（生命周期与 ownership，`proposed`·`partial`）+ OpenAPI 描述 + 代码 | **缺口**：见 §3 |
 | ③ | MCP 工具面 | `docs/api/mcp-tools.md`（**在建**，research-2） | [DEV-016](DEV-016-mcp-architecture.md) | **在建** |
 | ④ | 持久化（表结构 / 迁移） | [`packages/control-plane/src/main/resources/db/migration/`](../../../packages/control-plane/src/main/resources/db/migration/) | [DEV-019](DEV-019-database-schema.md)（表结构速查） | **齐备** |
@@ -36,7 +36,7 @@ tags:
 
 ## 2. ① HTTP 路由
 
-- **正文**：`docs/api/openapi.yaml` —— 路由、请求体、响应 schema、错误 `ProblemDetails`、鉴权声明都在这里。契约漂移由 `mise run check:openapi` 拦（已是 `test:cp` 与 `validate` 的依赖）。
+- **正文**：`spec/protocol/http/openapi.yaml` —— 路由、请求体、响应 schema、错误 `ProblemDetails`、鉴权声明都在这里。契约漂移由 `mise run check:openapi` 拦（已是 `test:cp` 与 `validate` 的依赖）。
 - **辅助**：`docs/api/inventory.md` 是**实现基线**（PLAN-222/230），记录规范化后的路由清单与跨面语义（`X-Workspace-Id` 门、错误码、角色投影）。它**不是** schema 正文：字段级判定一律回 OpenAPI。
 - **常见误用**：拿 inventory 的行文当接口契约去断言字段 ⇒ 字段不在那儿；反过来说 inventory 的语义段（如「缺 header 落回哪个门」）在 OpenAPI 里也写不全，**两者互补，不互为替代**。
 
@@ -106,7 +106,7 @@ tags:
 
 ## 8. `RouteContractParityTest` 豁免规则（task-9；2026-11-15 从 `AGENTS.md` 下沉）
 
-守的是 **contract ↔ code** 这一轴：它用 live `RequestMappingHandlerMapping` 与 `docs/api/openapi.yaml` 对比，产出五类读数 `implemented / documented / missing / extra / unexpected`。**两侧 `unexpected` 必须为 0** —— 新增路由未登记契约即红，不是警告。
+守的是 **contract ↔ code** 这一轴：它用 live `RequestMappingHandlerMapping` 与 `spec/protocol/http/openapi.yaml` 对比，产出五类读数 `implemented / documented / missing / extra / unexpected`。**两侧 `unexpected` 必须为 0** —— 新增路由未登记契约即红，不是警告。
 
 四张豁免表（missing 侧两张、extra 侧两张）**只认字面量条目，禁止正则扫描**（正则会让「暂时没文档」被批量洗白）：
 
@@ -125,7 +125,7 @@ tags:
 
 ## 9. 四道契约门与治理口径（task-99；2026-11-15 从 `AGENTS.md` 下沉）
 
-**改接口的顺序固定**：先改 `docs/api/openapi.yaml`（`requestBody`、错误码、示例）→ 再改代码 → 最后跑契约门。**顺序反了等于先上车后补票。**
+**改接口的顺序固定**：先改 `spec/protocol/http/openapi.yaml`（`requestBody`、错误码、示例）→ 再改代码 → 最后跑契约门。**顺序反了等于先上车后补票。**
 
 **四道门各管一轴，禁止混用**（混用会得出「有缺口」或「已覆盖」的错误结论）：
 
@@ -136,7 +136,7 @@ tags:
 | 规范级自洽（`$ref` 可解析 / `operationId` 唯一 / 无 unused） | `check:openapi:lint`（redocly，dev-only） | **report-only 起步**：默认恒 exit 0，显式 `--enforce` 才阻断 |
 | doc ↔ contract | `check:api-docs`（生成器 `--check`） | PLAN-0763 M4；只证明生成物与契约一致，不证明语义正确 |
 
-**各服务原生文档一律降级为调试/对账产物**：CP `/v3/api-docs` 默认关闭（`XIHE_SPRINGDOC_ENABLED=true` 或 dev/e2e/test profile 才开，PLAN-0763 M6）；**实测比 live mapping 少报 15 条路由，且完全不收录 `/internal/**`**；Agent 的 HTTP 面 SSOT 同样是 `docs/api/openapi.yaml`（§1 ①②），其 `/openapi.json` 只用于漂移对账。
+**各服务原生文档一律降级为调试/对账产物**：CP `/v3/api-docs` 默认关闭（`XIHE_SPRINGDOC_ENABLED=true` 或 dev/e2e/test profile 才开，PLAN-0763 M6）；**实测比 live mapping 少报 15 条路由，且完全不收录 `/internal/**`**；Agent 的 HTTP 面 SSOT 同样是 `spec/protocol/http/openapi.yaml`（§1 ①②），其 `/openapi.json` 只用于漂移对账。
 
 **分组与快照**：`openapi.yaml` 用 `tags` + `x-tagGroups`（public 17 / internal 3，**2026-11-10 读数**；契约面增长后这两个数会变，引用前先数）；MCP tool 面的权威是 `tools/list` 握手，`docs/api/mcp-tools.md` 只是快照（§4，状态随文件落地翻转）。
 

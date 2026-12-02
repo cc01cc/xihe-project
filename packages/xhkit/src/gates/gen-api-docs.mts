@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-237: generate `docs/api/inventory.generated.md` from `docs/api/openapi.yaml`, and gate
+ * task-237: generate `docs/api/inventory.generated.md` from `spec/protocol/http/openapi.yaml`, and gate
  * 「inventory 不会静默落后于契约」 with `--check`.
  *
  * Why this exists (user question, 2026-11-10): 「openapi 应该有直接从它生成 md 的工具吧?」
@@ -35,10 +35,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '../../../..')
 
 // Test seams, same shape as validate-openapi.mjs#XH_OPENAPI_CONTRACT: tests point both paths at
-// throwaway fixtures; production always uses the two files under docs/api/.
+// throwaway fixtures; production reads the contract under spec/ and writes inventory under docs/api/.
 const CONTRACT = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
-  : path.join(REPO, 'docs', 'api', 'openapi.yaml')
+  : path.join(REPO, 'spec', 'protocol', 'http', 'openapi.yaml')
 const OUTPUT = process.env.XH_API_DOCS_OUT
   ? path.resolve(process.env.XH_API_DOCS_OUT)
   : path.join(REPO, 'docs', 'api', 'inventory.generated.md')
@@ -354,7 +354,7 @@ function render(model) {
     '> **生成文件，请勿手改。** 由 ' +
       codeCell('packages/xhkit/src/gates/gen-api-docs.mts') +
       ' 从 ' +
-      codeCell('docs/api/openapi.yaml') +
+      codeCell('spec/protocol/http/openapi.yaml') +
       ' 生成。',
   )
   lines.push(
@@ -370,7 +370,7 @@ function render(model) {
       ' [inventory.md](./inventory.md)，本文件**不替代**它。',
   )
   lines.push('')
-  lines.push('- 契约：' + codeCell('docs/api/openapi.yaml') + '（OpenAPI ' + model.openapi + '）')
+  lines.push('- 契约：' + codeCell('spec/protocol/http/openapi.yaml') + '（OpenAPI ' + model.openapi + '）')
   lines.push(
     '- 规模：**' +
       String(operations.length) +

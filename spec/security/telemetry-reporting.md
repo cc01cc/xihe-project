@@ -8,7 +8,7 @@
 - 数据面：UI 结构化诊断事件（closed enum）→ 本机 CP `/api/v1/telemetry/logs` → 本地 `telemetry.log` sink → （可选）实例显式开启的 server-to-server 中继 → A11/TLM `POST /api/v1/telemetry/events`。
 - 本地日志（Console/IndexedDB/CP 文件）仍是唯一本地权威；中央副本是 best-effort 旁路，不是业务或审计事实源。
 - 明确外送排除：Run Trace、Provider attempt 明细、Chat/Prompt/Response、tool payload、自由文本 message/stack、逐用户身份标识。
-- 本 SPEC 不复制 wire schema；TLM wire 以 A11 `docs/api/openapi.yaml` 与 PLAN-0521 契约为准，XH 侧 wire 以本仓库 `docs/api/openapi.yaml` / `inventory.md` 为准。
+- 本 SPEC 不复制 wire schema；TLM wire 以 A11 `docs/api/openapi.yaml` 与 PLAN-0521 契约为准，XH 侧 wire 以本仓库 `spec/protocol/http/openapi.yaml` / `inventory.md` 为准。
 
 ## 2. 启用与同意
 

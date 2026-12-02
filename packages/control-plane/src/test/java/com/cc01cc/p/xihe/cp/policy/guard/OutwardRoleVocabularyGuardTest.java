@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * {@code role-bindings -> preset-bindings}. This gate keeps that rename from regressing on the
  * <b>outward</b> faces:</p>
  * <ul>
- *   <li>{@code docs/api/openapi.yaml} and {@code docs/api/inventory*.md};</li>
+ *   <li>{@code spec/protocol/http/openapi.yaml} and {@code docs/api/inventory*.md};</li>
  *   <li>{@code docs/i18n/**} and {@code spec/**} route spellings;</li>
  *   <li>{@code packages/ui/src/**} and {@code packages/ui/e2e/**} URL text;</li>
  *   <li>{@code @*Mapping("...")} route arguments under CP {@code src/main/java}.</li>
@@ -153,7 +153,7 @@ class OutwardRoleVocabularyGuardTest {
     private static List<Hit> scanAllFaces() throws IOException {
         List<Hit> hits = new ArrayList<>();
 
-        Path openapi = REPO_ROOT.resolve("docs/api/openapi.yaml");
+        Path openapi = REPO_ROOT.resolve("spec/protocol/http/openapi.yaml");
         assertThat(Files.isRegularFile(openapi))
                 .as("outward face missing: %s", openapi)
                 .isTrue();

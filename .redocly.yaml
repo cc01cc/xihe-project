@@ -27,4 +27,4 @@ rules:
 
 apis:
   xihe@latest:
-    root: ./docs/api/openapi.yaml
+    root: ./spec/protocol/http/openapi.yaml

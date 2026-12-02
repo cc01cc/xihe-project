@@ -10,12 +10,13 @@
 ## 1. 目录角色
 
 `spec/` 保存 XH 跨 PLAN、可长期复用、可以逐项核对的目标态契约：状态、不变式、边界、失败/降级语义、跨模块通信和消费者映射。
+机器可读的 HTTP/事件/schema 契约也归本目录；`docs/` 只保留解释、教程、生成物和历史。
 
 本目录不是：
 
 - PLAN 任务状态、审查记录或原始 evidence；
 - 开发者教程和运行命令集合；
-- 完整 OpenAPI、Flyway/SQL schema 或测试正文；
+- Flyway/SQL schema 或测试正文（HTTP 契约见 `protocol/http/`，数据库契约见 `data/`）；
 - Roadmap 和未来方向清单。
 
 具体领域规范必须由独立子 PLAN 冻结后再晋升。当前根目录先登记领域和治理规则，不创建未冻结的空白 active 契约。
@@ -35,6 +36,7 @@ spec/
 |-- configuration/       # env/config 生效链和凭证
 |-- fixtures/            # 跨语言契约样例（PLAN-0629 M1-4 起）：被两侧测试共读的 JSON 样例表；**改 fixture = 改契约**，必须同批更新两侧测试与契约文档（现有：`memory-token-estimate.json` 计费规则；`xh-variables.json` 请求模板槽位集合与替换语义，PLAN-0632 G-0）
 |-- protocol/            # HTTP、事件流、MCP、内部消息
+|   `-- http/  # OpenAPI、Problem Details schema 与 HTTP 契约索引
 `-- data/                # 领域对象、事件、读模型、账本边界
 ```
 
@@ -69,7 +71,7 @@ spec/
 | workspace / task board（G6） | active | unimplemented | CP 任务板 owner（PLAN-0686） | CP 任务板 API/durable record、UI 任务板与 SSE 订阅方、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认集） | A03-xihe | PLAN-0686；`workspace/task-semantics.md`；契约随 M0 T0.3 冻结，实现与 V134 建表待落（需 PLAN-0689 V133 先行） |
 | configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
 | telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
-| protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；OpenAPI/inventory/schema 保持各自事实源 |
+| protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
 | protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、Agent catalog、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
 | protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、Agent embed-only、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729；profile/lease wire 与分区 tuple 冻结，见 `embedding-provider-contract.md` |
 | Operation Ledger data model | superseded | retired | replaced by ChatRun/MCP/Workspace Job/Approval owners | historical consumers only | A03-xihe | PLAN-0467 / V56；参见 retired SPEC 与 migration/recovery evidence |
@@ -93,6 +95,7 @@ PLAN-0385 已建立第一批架构/通信/事件/账本草案。它们仍为 `pr
 - [模块边界](architecture/module-boundaries.md)
 - [模块通信](architecture/communication.md)
 - [Runtime 运行拓扑](architecture/runtime-topology.md)
+- [HTTP Contract](protocol/http/README.md)
 - [事件流](protocol/event-stream.md)
 - [MCP 通信边界](protocol/mcp.md)
 - [Provider API Types / Connection identity](protocol/provider-api-types.md) (PLAN-0439 handoff from PLAN-0438; proposed/partial)
@@ -199,7 +202,7 @@ PLAN-0522 建立前端遥测上报与中央中继 proposed 草案（本地 sink 
 |---|---|
 | `spec/` | 跨 PLAN 的稳定领域契约 |
 | `docs/i18n/*/DEV-*` | 架构解释、实现导航、运行命令、排错和示例 |
-| `docs/api/openapi.yaml` | HTTP route、schema、错误响应 |
+| `spec/protocol/http/openapi.yaml` | HTTP route、schema、错误响应 |
 | SQL/Flyway/代码 | 各自的实现和持久化事实 |
 | PLAN `spec/` | 当前变更的目标态草案和验收细节 |
 | PLAN `evidence/` / `internal/` | 实测事实和历史资料 |
@@ -266,6 +269,6 @@ DEV 文档可以指向本目录，但不能复制另一份冲突的契约正文�
 - 决策小节不改变 §2 的双轴状态：契约状态与实现状态仍各自独立登记。
 - 公开面（`spec/`、`docs/`、`AGENTS.md`）正文不写 `D-` / `task-` / `BL-` 编号；
   台账编号与「文件#锚点」的对应只保留在 `internal/` 的 crosswalk。
-- `docs/api/openapi.yaml` 的 `description` 内仍有存量编号，其处置单独裁定，不在本规范范围内。
+- `spec/protocol/http/openapi.yaml` 的 `description` 内仍有存量编号，其处置单独裁定，不在本规范范围内。
 - 锚点可解析性由 `cd A03-xihe && mise run lint:links` 校验（已启用 `--resolve-anchors`）：
   锚点写错或改标题未改引用即红。

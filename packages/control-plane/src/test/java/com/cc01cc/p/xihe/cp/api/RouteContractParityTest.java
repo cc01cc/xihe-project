@@ -25,7 +25,7 @@ import java.util.TreeSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * BL-320: the <b>reverse</b> half of the OpenAPI gate — {@code docs/api/openapi.yaml} must describe
+ * BL-320: the <b>reverse</b> half of the OpenAPI gate — {@code spec/protocol/http/openapi.yaml} must describe
  * exactly the routes the Control Plane actually registers, and nothing else.
  *
  * <p>BL-162 wired {@code packages/xhkit/src/gates/validate-openapi.mts} into {@code test:cp}, but that gate is purely
@@ -248,10 +248,10 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         assertBucketsAccountForTotal("extra", extra.size(), extraBuckets, unexpectedExtra.size());
 
         assertEquals(List.of(), unexpectedMissing, () -> report(
-                "route(s) implemented but missing from docs/api/openapi.yaml", unexpectedMissing, missing,
+                "route(s) implemented but missing from spec/protocol/http/openapi.yaml", unexpectedMissing, missing,
                 implemented, EXEMPT_IMPLEMENTED, KNOWN_GAPS));
         assertEquals(List.of(), unexpectedExtra, () -> report(
-                "route(s) documented in docs/api/openapi.yaml but implemented by no CP controller",
+                "route(s) documented in spec/protocol/http/openapi.yaml but implemented by no CP controller",
                 unexpectedExtra, extra, documented, EXEMPT_DOCUMENTED, KNOWN_GAPS));
 
         // The frozen backlog must not drift: a fixed gap has to be deleted from KNOWN_GAPS (else the
@@ -344,7 +344,7 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
 
     /** Documented side: one {@code "METHOD /path"} entry per operation under {@code paths}. */
     private List<String> documentedRoutes() throws Exception {
-        Path contract = Path.of("..", "..", "docs", "api", "openapi.yaml");
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         List<String> routes = new ArrayList<>();
         try (InputStream input = Files.newInputStream(contract)) {
             Map<?, ?> document = new Yaml().load(input);

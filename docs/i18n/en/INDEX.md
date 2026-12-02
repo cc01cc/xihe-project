@@ -77,7 +77,7 @@ Repository READMEs are GitHub entry points, not documentation-site pages: the En
 
 ## Contract Entry (PLAN-0328)
 
-- [API OpenAPI](../../api/openapi.yaml) and [API inventory](../../api/inventory.md) are the canonical contract for current public/internal routes and JSON fields.
+- [API OpenAPI](../../../spec/protocol/http/openapi.yaml) and [API inventory](../../api/inventory.md) are the canonical contract for current public/internal routes and JSON fields.
 - Approval, checkpoint and revert evidence for PLAN-0328 lives in [M3 evidence](../../../../plans/archive/20260918/PLAN-0328-XH-change-safety-net/evidence/m3-revert-and-ui-2026-09-16.md); this index does not duplicate design details.
 - The sandbox backend contract (DEV-031) and terminology (DEV-032) are listed under "Standards"; PLAN narrative wording follows DEV-032.
 
