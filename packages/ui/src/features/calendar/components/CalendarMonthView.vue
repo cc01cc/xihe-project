@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { calendarMonthCells, buildCalendarDayLayouts, weekdayLabels } from "./calendarTime";
+import {
+    buildCalendarDayLayouts,
+    calendarMonthCells,
+    eventClockLabel,
+    weekdayLabels,
+} from "./calendarTime";
 import type { CalendarEventRow } from "./calendarTypes";
 
 const { t, locale } = useI18n();
@@ -9,6 +14,10 @@ const { t, locale } = useI18n();
 const props = defineProps<{
     events: CalendarEventRow[];
     anchor: Date;
+    selectedKey?: string;
+    showEventTime?: boolean;
+    emptyTitle?: string;
+    emptyBody?: string;
 }>();
 const emit = defineEmits<{
     select: [date: Date];
@@ -27,10 +36,18 @@ function segmentsFor(key: string) {
     return layouts.value.find((layout) => layout.key === key)?.segments ?? [];
 }
 
-function eventSummary(key: string): string[] {
-    return segmentsFor(key)
-        .map((segment) => segment.event.title)
-        .filter((title, index, titles) => titles.indexOf(title) === index);
+function eventSummary(key: string): Array<{ id: string; label: string }> {
+    const rows = new Map<string, { id: string; label: string }>();
+    for (const segment of segmentsFor(key)) {
+        if (rows.has(segment.event.id)) continue;
+        rows.set(segment.event.id, {
+            id: segment.event.id,
+            label: props.showEventTime
+                ? `${eventClockLabel(segment.event)} · ${segment.event.title}`
+                : segment.event.title,
+        });
+    }
+    return [...rows.values()];
 }
 </script>
 
@@ -41,9 +58,9 @@ function eventSummary(key: string): string[] {
             class="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
         >
             <span class="font-medium text-foreground">{{
-                t("workspaceNav.calendarPage.month.emptyTitle")
+                emptyTitle ?? t("workspaceNav.calendarPage.month.emptyTitle")
             }}</span>
-            · {{ t("workspaceNav.calendarPage.month.emptyBody") }}
+            · {{ emptyBody ?? t("workspaceNav.calendarPage.month.emptyBody") }}
         </p>
         <div
             class="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
@@ -67,15 +84,17 @@ function eventSummary(key: string): string[] {
                     :key="cell.key"
                     type="button"
                     class="flex min-h-24 min-w-0 flex-col gap-1 border-b border-r border-border p-1.5 text-left transition-colors last:border-r-0 hover:bg-muted/40 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
+                    :class="[
                         cell.inMonth
                             ? cell.isToday
                                 ? 'bg-primary/10'
                                 : 'bg-card'
-                            : 'bg-muted/20 text-muted-foreground'
-                    "
+                            : 'bg-muted/20 text-muted-foreground',
+                        selectedKey === cell.key ? 'ring-2 ring-selected-indicator ring-inset' : '',
+                    ]"
                     :data-testid="`calendar-month-day-${cell.key}`"
                     :data-in-month="cell.inMonth ? 'true' : 'false'"
+                    :aria-pressed="selectedKey === cell.key"
                     :aria-label="
                         cell.isToday
                             ? t('workspaceNav.calendarPage.month.todayDate', { date: cell.key })
@@ -90,12 +109,13 @@ function eventSummary(key: string): string[] {
                         {{ cell.date.getDate() }}
                     </span>
                     <span
-                        v-for="title in eventSummary(cell.key).slice(0, 2)"
-                        :key="title"
+                        v-for="row in eventSummary(cell.key).slice(0, 2)"
+                        :key="row.id"
                         class="block w-full truncate rounded bg-selected-bg px-1 py-0.5 text-[10px] text-selected-fg"
-                        :data-testid="`calendar-month-event-${cell.key}-${title}`"
+                        :data-testid="`calendar-month-event-${cell.key}-${row.id}`"
+                        :title="row.label"
                     >
-                        {{ title }}
+                        {{ row.label }}
                     </span>
                     <span
                         v-if="eventSummary(cell.key).length > 2"

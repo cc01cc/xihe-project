@@ -42,8 +42,15 @@ const canReschedule = computed(
         (props.event.status === "proposed" || props.event.status === "accepted"),
 );
 const actualSource = computed(() => {
-    if (props.event.actualSource === "human_confirmed")
+    if (props.event.actualSource === "human_confirmed") {
         return t("workspaceNav.calendarPage.event.actualConfirmed");
+    }
+    if (props.event.actualSource === "agent_reported") {
+        return t("workspaceNav.calendarPage.event.actualAgentReported");
+    }
+    if (props.event.actualSource === "linked_run") {
+        return t("workspaceNav.calendarPage.event.actualLinkedRun");
+    }
     return t("workspaceNav.calendarPage.event.actualNotHuman");
 });
 

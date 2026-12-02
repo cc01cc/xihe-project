@@ -251,6 +251,11 @@ describe("CalendarView", () => {
         expect(
             mockedRequest.mock.calls.some(([path]) => String(path).includes("view=actual")),
         ).toBe(true);
+        expect(
+            view.get('[data-testid="calendar-actual-layout-month"]').attributes("aria-pressed"),
+        ).toBe("true");
+        expect(view.find('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
+        expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain("实际活动");
         expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("本人确认");
         expect(view.get('[data-testid="calendar-event-actual-1"]').text()).toContain(
             "确认方案边界并留下跟进项",
@@ -260,7 +265,48 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
             "不会从会话、文件或接受状态自动推断",
         );
-        expect(view.get('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
+    });
+
+    it("labels Agent-reported and linked-run actual records distinctly", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) {
+                return {
+                    events: [
+                        event({
+                            id: "actual-agent",
+                            view: "actual",
+                            status: "confirmed",
+                            title: "Agent regression report",
+                            conclusion: "Agent ran the regression suite and reported the result.",
+                            actualSource: "agent_reported",
+                        }),
+                        event({
+                            id: "actual-run",
+                            view: "actual",
+                            status: "confirmed",
+                            title: "Linked run review",
+                            conclusion: "The linked run produced the reviewed change set.",
+                            linkedRunId: "run-2",
+                            actualSource: "linked_run",
+                        }),
+                    ],
+                };
+            }
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+
+        const agent = view.get('[data-testid="calendar-event-actual-agent"]');
+        const linkedRun = view.get('[data-testid="calendar-event-actual-run"]');
+        expect(agent.get('[data-testid="calendar-actual-source"]').text()).toBe("Agent 上报");
+        expect(linkedRun.get('[data-testid="calendar-actual-source"]').text()).toBe("关联会话记录");
     });
 
     it("selects a week-grid event and exposes its actions without leaving the grid", async () => {

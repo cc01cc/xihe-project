@@ -33,9 +33,12 @@ import {
 } from "../components/calendarTypes";
 import {
     addCalendarDays,
+    buildCalendarDayLayouts,
+    calendarDayKey,
     calendarRangeLabel,
     monthLoadWindow,
     monthLabel,
+    startOfLocalDay,
     startOfCalendarWeek,
     weekLoadWindow,
     type CalendarDateWindow,
@@ -47,7 +50,9 @@ const { t, locale } = useI18n();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
 const activeView = ref<CalendarViewKind>("schedule");
 const scheduleLayout = ref<CalendarScheduleLayout>("list");
+const actualLayout = ref<"list" | "month">("month");
 const anchorDate = ref(initialAnchorDate());
+const actualSelectedDate = ref(startOfLocalDay(new Date()));
 const events = ref<CalendarEventRow[]>([]);
 const loading = ref(false);
 const error = ref<ErrorPresentation | null>(null);
@@ -78,6 +83,7 @@ function initialAnchorDate(): Date {
 function windowFor(view: CalendarViewKind): CalendarDateWindow {
     const now = new Date();
     if (view === "actual") {
+        if (actualLayout.value === "month") return monthLoadWindow(anchorDate.value);
         return {
             from: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString(),
             to: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
@@ -97,7 +103,9 @@ function windowForBusy(): CalendarDateWindow {
 }
 
 const layoutLabel = computed(() => {
-    if (activeView.value === "actual") return "";
+    if (activeView.value === "actual") {
+        return actualLayout.value === "month" ? monthLabel(anchorDate.value, locale.value) : "";
+    }
     if (scheduleLayout.value === "week") {
         const start = startOfCalendarWeek(anchorDate.value);
         const end = addCalendarDays(start, 6);
@@ -114,7 +122,11 @@ const loadingLabel = computed(() => {
 });
 
 const busyWindowLabel = computed(() => {
-    if (activeView.value === "actual") return t("workspaceNav.calendarPage.busyPast30Days");
+    if (activeView.value === "actual") {
+        return actualLayout.value === "month"
+            ? t("workspaceNav.calendarPage.busyThisMonth")
+            : t("workspaceNav.calendarPage.busyPast30Days");
+    }
     if (scheduleLayout.value === "week") return t("workspaceNav.calendarPage.busyThisWeek");
     if (scheduleLayout.value === "month") return t("workspaceNav.calendarPage.busyThisMonth");
     return t("workspaceNav.calendarPage.busyNext30Days");
@@ -125,6 +137,22 @@ const layoutOptions = computed((): Array<{ key: CalendarScheduleLayout; label: s
     { key: "week", label: t("workspaceNav.calendarPage.layoutWeek") },
     { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
 ]);
+const actualLayoutOptions = computed((): Array<{ key: "list" | "month"; label: string }> => [
+    { key: "list", label: t("workspaceNav.calendarPage.layoutList") },
+    { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
+]);
+const actualSelectedKey = computed(() => calendarDayKey(actualSelectedDate.value));
+const actualDayEvents = computed(() => {
+    const layout = buildCalendarDayLayouts(visibleEvents.value, [actualSelectedDate.value])[0];
+    return layout?.segments.map((segment) => segment.event) ?? [];
+});
+const actualDayLabel = computed(() =>
+    new Intl.DateTimeFormat(locale.value.startsWith("zh") ? "zh-Hans" : "en", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+    }).format(actualSelectedDate.value),
+);
 
 const selectedGridEvent = computed(
     () => visibleEvents.value.find((event) => event.id === selectedGridEventId.value) ?? null,
@@ -133,6 +161,16 @@ const selectedGridEvent = computed(
 const scheduleLayoutOptions: CalendarScheduleLayout[] = ["list", "week", "month"];
 
 function shiftPeriod(amount: number): void {
+    if (activeView.value === "actual") {
+        if (actualLayout.value === "month") {
+            anchorDate.value = new Date(
+                anchorDate.value.getFullYear(),
+                anchorDate.value.getMonth() + amount,
+                1,
+            );
+        }
+        return;
+    }
     if (scheduleLayout.value === "week") {
         anchorDate.value = addCalendarDays(anchorDate.value, amount * 7);
         return;
@@ -159,6 +197,31 @@ function selectDate(date: Date): void {
 
 function selectLayout(layout: CalendarScheduleLayout): void {
     scheduleLayout.value = layout;
+}
+
+function selectActualLayout(layout: "list" | "month"): void {
+    actualLayout.value = layout;
+}
+
+function selectActualDate(date: Date): void {
+    actualSelectedDate.value = startOfLocalDay(date);
+}
+
+function syncActualSelection(): void {
+    if (activeView.value !== "actual" || actualLayout.value !== "month") return;
+    const anchorMonth = calendarDayKey(anchorDate.value).slice(0, 7);
+    const inMonth = events.value.filter(
+        (event) =>
+            event.view === "actual" &&
+            calendarDayKey(new Date(event.startsAt)).slice(0, 7) === anchorMonth,
+    );
+    const selectedMonth = calendarDayKey(actualSelectedDate.value).slice(0, 7);
+    if (selectedMonth !== anchorMonth || actualDayEvents.value.length === 0) {
+        const first = inMonth[0];
+        actualSelectedDate.value = first
+            ? startOfLocalDay(new Date(first.startsAt))
+            : new Date(anchorDate.value.getFullYear(), anchorDate.value.getMonth(), 1);
+    }
 }
 
 function handleLayoutKeydown(event: KeyboardEvent): void {
@@ -208,6 +271,7 @@ async function load(): Promise<void> {
         );
         if (sequence !== loadSequence) return;
         events.value = Array.isArray(response.events) ? response.events : [];
+        syncActualSelection();
         if (
             selectedGridEventId.value &&
             !events.value.some((event) => event.id === selectedGridEventId.value)
@@ -331,7 +395,7 @@ function selectGridEvent(eventId: string): void {
     selectedGridEventId.value = eventId;
 }
 
-watch([workspaceId, activeView, scheduleLayout, anchorDate], () => {
+watch([workspaceId, activeView, scheduleLayout, actualLayout, anchorDate], () => {
     void load();
     void loadBusy();
 });
@@ -622,8 +686,81 @@ onMounted(() => {
                         </div>
                     </TabsContent>
                     <TabsContent value="actual" class="mt-3">
+                        <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                            <div
+                                class="flex flex-wrap items-center gap-1"
+                                role="group"
+                                :aria-label="t('workspaceNav.calendarPage.actualLayoutLabel')"
+                                data-testid="calendar-actual-layout-switcher"
+                            >
+                                <button
+                                    v-for="option in actualLayoutOptions"
+                                    :key="option.key"
+                                    type="button"
+                                    class="rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :class="
+                                        actualLayout === option.key
+                                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                            : 'border-border text-muted-foreground hover:bg-muted'
+                                    "
+                                    :aria-pressed="actualLayout === option.key"
+                                    :data-testid="`calendar-actual-layout-${option.key}`"
+                                    @click="selectActualLayout(option.key)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
+                            <div
+                                v-if="actualLayout === 'month'"
+                                class="flex min-w-0 items-center gap-1"
+                            >
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    :aria-label="t('workspaceNav.calendarPage.previousPeriod')"
+                                    data-testid="calendar-actual-period-prev"
+                                    @click="shiftPeriod(-1)"
+                                >
+                                    <ChevronLeft aria-hidden="true" />
+                                </Button>
+                                <span
+                                    class="min-w-0 truncate text-xs text-muted-foreground"
+                                    data-testid="calendar-actual-period-label"
+                                >
+                                    {{ layoutLabel }}
+                                </span>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    :aria-label="t('workspaceNav.calendarPage.nextPeriod')"
+                                    data-testid="calendar-actual-period-next"
+                                    @click="shiftPeriod(1)"
+                                >
+                                    <ChevronRight aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    type="button"
+                                    data-testid="calendar-actual-period-today"
+                                    @click="jumpToToday"
+                                >
+                                    {{ t("workspaceNav.calendarPage.today") }}
+                                </Button>
+                            </div>
+                        </div>
+                        <div
+                            v-if="loading"
+                            class="flex items-center gap-2 text-sm text-muted-foreground"
+                            data-testid="calendar-actual-loading"
+                        >
+                            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                            {{ loadingLabel }}
+                        </div>
                         <Empty
-                            v-if="visibleEvents.length === 0"
+                            v-else-if="visibleEvents.length === 0"
                             data-testid="calendar-empty-actual"
                         >
                             <EmptyHeader>
@@ -635,6 +772,49 @@ onMounted(() => {
                                 }}</EmptyDescription>
                             </EmptyHeader>
                         </Empty>
+                        <div
+                            v-else-if="actualLayout === 'month'"
+                            class="flex min-w-0 flex-col gap-3"
+                            data-testid="calendar-actual-month-layout"
+                        >
+                            <CalendarMonthView
+                                :events="visibleEvents"
+                                :anchor="anchorDate"
+                                :selected-key="actualSelectedKey"
+                                :show-event-time="true"
+                                :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
+                                :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
+                                @select="selectActualDate"
+                            />
+                            <section
+                                v-if="actualDayEvents.length > 0"
+                                class="rounded-lg border border-border bg-muted/15 p-3"
+                                data-testid="calendar-actual-day-detail"
+                            >
+                                <div
+                                    class="mb-2 flex flex-wrap items-baseline justify-between gap-2"
+                                >
+                                    <h2 class="text-sm font-semibold">
+                                        {{
+                                            t("workspaceNav.calendarPage.actualDayTitle", {
+                                                date: actualDayLabel,
+                                            })
+                                        }}
+                                    </h2>
+                                    <span class="text-xs text-muted-foreground">
+                                        {{ actualDayEvents.length }}
+                                    </span>
+                                </div>
+                                <div class="grid gap-2 xl:grid-cols-2">
+                                    <CalendarEventCard
+                                        v-for="event in actualDayEvents"
+                                        :key="event.id"
+                                        :event="event"
+                                        :busy="eventBusy(event)"
+                                    />
+                                </div>
+                            </section>
+                        </div>
                         <div v-else class="flex flex-col gap-2">
                             <CalendarEventCard
                                 v-for="event in visibleEvents"
