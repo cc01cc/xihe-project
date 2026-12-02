@@ -99,12 +99,32 @@ public class McpProxyCatalogService {
                 .map(this::stdioView);
     }
 
+    /**
+     * Execution/dispatch callers must use the enabled view. The broader
+     * {@link #findStdioServer} remains for configuration readback and policy
+     * naming so a disabled row stays visible without becoming runnable.
+     */
+    public Optional<StdioServerView> findEnabledStdioServer(String workspaceId, String serverId) {
+        return findStdioServer(workspaceId, serverId).filter(StdioServerView::enabled);
+    }
+
     public List<StdioConfigView> listStdioConfigs(String workspaceId) {
         materialize(workspaceId);
         return stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId).stream()
-                .map(server -> new StdioConfigView(
-                        server.getName(), server.getConfig(), server.getUpdatedAt(),
-                        canonicalId(server.getName())))
+                .map(this::stdioConfigView)
+                .toList();
+    }
+
+    /**
+     * Runtime-facing view. Disabled rows stay visible through the workspace
+     * configuration readback above, but must never be projected as executable
+     * stdio registrations.
+     */
+    public List<StdioConfigView> listEnabledStdioConfigs(String workspaceId) {
+        materialize(workspaceId);
+        return stdioServers.findByWorkspaceIdOrderByNameAsc(workspaceId).stream()
+                .filter(McpStdioServer::isEnabled)
+                .map(this::stdioConfigView)
                 .toList();
     }
 
@@ -267,6 +287,12 @@ public class McpProxyCatalogService {
                 server.isEnabled(),
                 server.getName() + "__",
                 allowlist == null ? null : Arrays.asList(allowlist.clone()));
+    }
+
+    private StdioConfigView stdioConfigView(McpStdioServer server) {
+        return new StdioConfigView(
+                server.getName(), server.getConfig(), server.getUpdatedAt(),
+                canonicalId(server.getName()));
     }
 
     private void rejectInstanceManaged(String name) {

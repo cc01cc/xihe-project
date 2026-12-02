@@ -532,6 +532,7 @@ pub(crate) async fn stdio_spec_for(
 pub(crate) async fn mcp_stdio_handler(
     Path((ws_id, server_id)): Path<(String, String)>,
     State(app): State<Arc<AppState>>,
+    headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<AxumJson<serde_json::Value>, (StatusCode, AxumJson<serde_json::Value>)> {
     let instance = app
@@ -550,6 +551,13 @@ pub(crate) async fn mcp_stdio_handler(
     } else {
         body.to_vec()
     };
+    let timeout = headers
+        .get("X-Xihe-Tool-Timeout-S")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(Duration::from_secs)
+        .unwrap_or(mcp_session::DEFAULT_REQUEST_TIMEOUT)
+        .clamp(Duration::from_secs(1), mcp_session::DEFAULT_REQUEST_TIMEOUT);
     let response = app
         .mcp_sessions
         .request(
@@ -558,7 +566,7 @@ pub(crate) async fn mcp_stdio_handler(
             &instance.execution_mode,
             std::path::Path::new(&instance.workspace_path),
             frame,
-            mcp_session::DEFAULT_REQUEST_TIMEOUT,
+            timeout,
         )
         .await
         .map_err(runtime_problem)?;

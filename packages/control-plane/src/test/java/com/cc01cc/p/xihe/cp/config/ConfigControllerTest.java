@@ -9,9 +9,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
+import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,6 +39,9 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceService workspaceService;
+
+    @Autowired
+    private McpStdioServerRepository stdioServerRepository;
 
     private String workspaceIdFor(String token) {
         String userId = jwtTokenProvider.getUserIdFromToken(token);
@@ -379,7 +385,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void stdioServers_internalEndpointReturnsArray() {
+    void stdioServers_internalEndpointReturnsEnabledOnlyArray() {
         String token = userToken();
         String workspaceId = workspaceIdFor(token);
         HttpHeaders headers = authHeaders(token);
@@ -387,9 +393,24 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         Map<String, Object> putBody = Map.of(
             "generation", 0,
             "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-        restClient.exchange(
+        ResponseEntity<Map> put = restClient.exchange(
             url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
             new HttpEntity<>(putBody, headers), Map.class);
+        assertEquals(HttpStatus.OK, put.getStatusCode(), String.valueOf(put.getBody()));
+
+        McpStdioServer disabled = new McpStdioServer(workspaceId, "hidden",
+                JsonNodeFactory.instance.objectNode().put("command", "node"));
+        disabled.setEnabled(false);
+        stdioServerRepository.saveAndFlush(disabled);
+        assertEquals(2, stdioServerRepository.findByWorkspaceIdOrderByNameAsc(workspaceId).size(),
+                "fixture must persist both enabled and disabled rows");
+
+        ResponseEntity<Map> publicResp = restClient.exchange(
+            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
+            new HttpEntity<>(headers), Map.class);
+        assertEquals(HttpStatus.OK, publicResp.getStatusCode());
+        assertEquals(2, ((Map<?, ?>) publicResp.getBody().get("servers")).size(),
+                "workspace configuration readback must retain disabled rows");
 
         ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,

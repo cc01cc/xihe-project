@@ -1,30 +1,27 @@
-//! stdio MCP 会话承载：windows-host / windows-mxc 走宿主子进程；
-//! Docker `exec attach` lane 已 retired（D-1983），保留仅为显式拒绝。
+//! stdio MCP 会话承载：windows-host / windows-mxc 都走宿主长驻子进程。
+//! Docker MCP 冻结，不提供 host fallback，也不保留容器执行分支。
 //!
 //! 规范：`plans/PLAN-0347-XH-backend-seam-bridge/spec/session-lifecycle.md`。
 //! 要点：`(workspace, serverId)` 一条会话；非 TTY；换行分隔 JSON-RPC；v1 FIFO 单飞；
-//! 预算 3 次 + 退避 1/5/15s + 冷却 5 分钟（半开）；终止用容器内 `ps` 固定串匹配 + kill
-//! （`inspect_exec` 的 pid 属宿主命名空间，不可用；EOF 不保证退出，见决策 #18）。
+//! 预算 3 次 + 退避 1/5/15s + 冷却 5 分钟（半开）；终止先关 stdin，
+//! 超时后按宿主 PID 杀整棵进程树。
 
 use std::collections::{HashMap, VecDeque};
+use std::io::ErrorKind;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use bollard::Docker;
-use bollard::container::LogOutput;
-use bollard::errors::Error as BollardError;
-use bollard::exec::{CreateExecOptions, StartExecOptions, StartExecResults};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::sync::{RwLock, mpsc, oneshot};
-use tokio_stream::StreamExt;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{RwLock, mpsc, oneshot, watch};
+use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::backend::Capability;
 use crate::error::{Result, RuntimeError};
+use crate::plugin::spec::INHERITED_ENV_KEYS;
 
 /// 双向帧上限（spec §5）。
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
@@ -69,15 +66,14 @@ pub struct StdioServerSpec {
     pub spec_hash: String,
 }
 
-/// D-1983: where the stdio MCP server process runs. The CP execution mode
-/// (`windows-host` / `windows-mxc` / `docker`) picks the lane; Docker is frozen
-/// this round and fails closed instead of silently reusing the host.
+/// Where the stdio MCP server process runs. Both Windows execution modes use
+/// the same host-long-lived child; Docker is a terminal `UNSUPPORTED` state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum McpExecutionLane {
     Host,
     Mxc,
-    /// Docker lane: retired for MCP (D-1983). Never silently fall back to host.
-    DockerRetired,
+    DockerFrozen,
+    Unsupported,
 }
 
 impl McpExecutionLane {
@@ -85,7 +81,8 @@ impl McpExecutionLane {
         match mode {
             "windows-host" => Self::Host,
             "windows-mxc" => Self::Mxc,
-            _ => Self::DockerRetired,
+            "docker" => Self::DockerFrozen,
+            _ => Self::Unsupported,
         }
     }
 
@@ -97,7 +94,20 @@ impl McpExecutionLane {
         match self {
             Self::Host => "host",
             Self::Mxc => "mxc",
-            Self::DockerRetired => "docker-retired",
+            Self::DockerFrozen => "docker-frozen",
+            Self::Unsupported => "unsupported",
+        }
+    }
+
+    pub fn unsupported_reason(&self) -> Option<String> {
+        match self {
+            Self::Host | Self::Mxc => None,
+            Self::DockerFrozen => {
+                Some("UNSUPPORTED: Docker is frozen for stdio MCP; no host fallback".to_string())
+            }
+            Self::Unsupported => {
+                Some("UNSUPPORTED: stdio MCP requires windows-host or windows-mxc".to_string())
+            }
         }
     }
 }
@@ -226,54 +236,54 @@ pub fn split_complete_lines(buf: &mut Vec<u8>) -> Vec<Vec<u8>> {
     lines
 }
 
-/// 容器内终止命令（固定串匹配，marker 经位置参数传入，避免注入与正则误伤）。
-pub fn kill_command(marker: &str, force: bool) -> Vec<String> {
-    let signal = if force { "-9" } else { "" };
-    vec![
-        "sh".to_string(),
-        "-c".to_string(),
-        format!(
-            "ps -eo pid,args | grep -F -- \"$1\" | grep -v grep | awk '{{print $1}}' | xargs -r kill {signal}"
-        ),
-        "sh".to_string(),
-        marker.to_string(),
-    ]
-}
-
-pub fn process_marker(spec: &StdioServerSpec) -> String {
-    let mut marker = spec.command.clone();
-    for arg in &spec.args {
-        marker.push(' ');
-        marker.push_str(arg);
-    }
-    marker
-}
-
 enum Command {
     Request {
         frame: Vec<u8>,
         deadline: Instant,
         respond: oneshot::Sender<Result<Value>>,
     },
-    Shutdown {
-        respond: oneshot::Sender<()>,
-    },
+    Shutdown,
 }
 
 #[derive(Clone)]
 struct SessionHandle {
     tx: mpsc::UnboundedSender<Command>,
     snapshot: Arc<RwLock<SessionSnapshot>>,
+    cancel: CancellationToken,
+    done: watch::Receiver<bool>,
     spec_hash: String,
     /// A session is bound to one lane; switching lanes must rebuild, not reuse.
     lane: McpExecutionLane,
 }
 
+struct CancelOnDrop {
+    token: CancellationToken,
+    armed: bool,
+}
+
+impl CancelOnDrop {
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        if self.armed {
+            self.token.cancel();
+        }
+    }
+}
+
+async fn wait_done(handle: &SessionHandle) {
+    let mut done = handle.done.clone();
+    if !*done.borrow() {
+        let _ = done.wait_for(|finished| *finished).await;
+    }
+}
+
 /// 宿主侧会话管理器：`(workspace, serverId)` 一条会话，多调用者共享（决策 #20）。
 pub struct McpSessionManager {
-    /// `None` = no engine on this machine. Docker MCP is retired (D-1983), so an
-    /// absent engine is a valid host/MXC setup, not a startup failure.
-    docker: Option<Docker>,
     sessions: RwLock<HashMap<(String, String), SessionHandle>>,
     /// CP 期望配置（reconcile 写入；调用路径在缓存未命中时惰性补齐）。
     specs: RwLock<HashMap<(String, String), StdioServerSpec>>,
@@ -282,17 +292,7 @@ pub struct McpSessionManager {
 
 impl McpSessionManager {
     pub fn new() -> Result<Self> {
-        // D-1983: Host/MXC lanes do not need Docker. A machine without an engine
-        // must still be able to run host MCP.
-        let docker = match Docker::connect_with_local_defaults() {
-            Ok(docker) => Some(docker),
-            Err(error) => {
-                warn!(error = %error, "docker engine unavailable; MCP docker lane stays retired");
-                None
-            }
-        };
         Ok(Self {
-            docker,
             sessions: RwLock::new(HashMap::new()),
             specs: RwLock::new(HashMap::new()),
             capability: Arc::new(RwLock::new(Capability::declared())),
@@ -361,6 +361,13 @@ impl McpSessionManager {
                 detail: format!("request frame exceeds {MAX_FRAME_BYTES} bytes"),
             });
         }
+        let lane = McpExecutionLane::from_execution_mode(execution_mode);
+        if let Some(reason) = lane.unsupported_reason() {
+            return Err(RuntimeError::Unsupported {
+                capability: "mcp.stdio.lane".to_string(),
+                reason,
+            });
+        }
         let handle = self
             .ensure_session(workspace_id, spec, execution_mode, workspace_path)
             .await;
@@ -378,18 +385,33 @@ impl McpSessionManager {
                 server_id: spec.server_id.clone(),
                 detail: "session driver stopped".to_string(),
             })?;
+        let mut cancellation = CancelOnDrop {
+            token: handle.cancel.clone(),
+            armed: true,
+        };
         match tokio::time::timeout(timeout, wait).await {
-            Ok(Ok(result)) => result,
-            Ok(Err(_)) => Err(RuntimeError::McpSessionUnavailable {
-                workspace_id: workspace_id.to_string(),
-                server_id: spec.server_id.clone(),
-                detail: "session driver dropped request".to_string(),
-            }),
-            Err(_) => Err(RuntimeError::McpSessionBusy {
-                workspace_id: workspace_id.to_string(),
-                server_id: spec.server_id.clone(),
-                detail: "request timed out while queued/running".to_string(),
-            }),
+            Ok(Ok(result)) => {
+                cancellation.disarm();
+                result
+            }
+            Ok(Err(_)) => {
+                cancellation.disarm();
+                Err(RuntimeError::McpSessionUnavailable {
+                    workspace_id: workspace_id.to_string(),
+                    server_id: spec.server_id.clone(),
+                    detail: "session driver dropped request".to_string(),
+                })
+            }
+            Err(_) => {
+                cancellation.disarm();
+                self.retire_session((workspace_id.to_string(), spec.server_id.clone()), &handle)
+                    .await;
+                Err(RuntimeError::McpSessionBusy {
+                    workspace_id: workspace_id.to_string(),
+                    server_id: spec.server_id.clone(),
+                    detail: "request timed out while queued/running".to_string(),
+                })
+            }
         }
     }
 
@@ -414,10 +436,9 @@ impl McpSessionManager {
             .await
             .remove(&(workspace_id.to_string(), server_id.to_string()));
         if let Some(handle) = handle {
-            let (respond, wait) = oneshot::channel();
-            if handle.tx.send(Command::Shutdown { respond }).is_ok() {
-                let _ = tokio::time::timeout(Duration::from_secs(5), wait).await;
-            }
+            handle.cancel.cancel();
+            let _ = handle.tx.send(Command::Shutdown);
+            let _ = tokio::time::timeout(Duration::from_secs(5), wait_done(&handle)).await;
             info!(
                 workspace_id,
                 server_id, "mcp session stopped (config removed)"
@@ -439,10 +460,9 @@ impl McpSessionManager {
                 .collect()
         };
         for (server_id, handle) in handles {
-            let (respond, wait) = oneshot::channel();
-            if handle.tx.send(Command::Shutdown { respond }).is_ok() {
-                let _ = tokio::time::timeout(Duration::from_secs(5), wait).await;
-            }
+            handle.cancel.cancel();
+            let _ = handle.tx.send(Command::Shutdown);
+            let _ = tokio::time::timeout(Duration::from_secs(5), wait_done(&handle)).await;
             info!(
                 workspace_id,
                 server_id, "mcp session cleaned up with workspace"
@@ -457,10 +477,9 @@ impl McpSessionManager {
             sessions.drain().map(|(_, handle)| handle).collect()
         };
         for handle in handles {
-            let (respond, wait) = oneshot::channel();
-            if handle.tx.send(Command::Shutdown { respond }).is_ok() {
-                let _ = tokio::time::timeout(Duration::from_secs(5), wait).await;
-            }
+            handle.cancel.cancel();
+            let _ = handle.tx.send(Command::Shutdown);
+            let _ = tokio::time::timeout(Duration::from_secs(5), wait_done(&handle)).await;
         }
     }
 
@@ -478,27 +497,47 @@ impl McpSessionManager {
             spec.clone(),
         );
         let key = (workspace_id.to_string(), spec.server_id.clone());
+        let lane = McpExecutionLane::from_execution_mode(execution_mode);
         // 命中且 spec 未变 → 复用（hash 变化视为新周期，重建）。
         {
             let sessions = self.sessions.read().await;
             if let Some(handle) = sessions.get(&key)
                 && handle.spec_hash == spec.spec_hash
-                && handle.lane == McpExecutionLane::from_execution_mode(execution_mode)
+                && handle.lane == lane
+                && !handle.cancel.is_cancelled()
+                && !handle.tx.is_closed()
                 && handle.snapshot.read().await.state != SessionStateKind::Stopped
             {
                 return handle.clone();
             }
         }
+        let stale = {
+            let mut sessions = self.sessions.write().await;
+            if let Some(handle) = sessions.get(&key)
+                && handle.spec_hash == spec.spec_hash
+                && handle.lane == lane
+                && !handle.cancel.is_cancelled()
+                && !handle.tx.is_closed()
+                && handle.snapshot.read().await.state != SessionStateKind::Stopped
+            {
+                return handle.clone();
+            }
+            sessions.remove(&key)
+        };
+        if let Some(handle) = stale {
+            handle.cancel.cancel();
+            let _ = handle.tx.send(Command::Shutdown);
+            let _ = tokio::time::timeout(Duration::from_secs(5), wait_done(&handle)).await;
+        }
         let mut sessions = self.sessions.write().await;
         if let Some(handle) = sessions.get(&key)
             && handle.spec_hash == spec.spec_hash
-            && handle.lane == McpExecutionLane::from_execution_mode(execution_mode)
+            && handle.lane == lane
+            && !handle.cancel.is_cancelled()
+            && !handle.tx.is_closed()
+            && handle.snapshot.read().await.state != SessionStateKind::Stopped
         {
             return handle.clone();
-        }
-        if let Some(handle) = sessions.remove(&key) {
-            let (respond, _wait) = oneshot::channel();
-            let _ = handle.tx.send(Command::Shutdown { respond });
         }
         let epoch = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -513,26 +552,29 @@ impl McpSessionManager {
             epoch,
         }));
         let (tx, rx) = mpsc::unbounded_channel();
+        let cancel = CancellationToken::new();
+        let (done_tx, done_rx) = watch::channel(false);
         let driver = SessionDriver {
-            docker: self.docker.clone(),
-            lane: McpExecutionLane::from_execution_mode(execution_mode),
+            lane,
             workspace_path: workspace_path.to_path_buf(),
             workspace_id: workspace_id.to_string(),
             spec: spec.clone(),
             cmd_rx: rx,
             snapshot: snapshot.clone(),
             capability: self.capability.clone(),
-            epoch,
+            cancel: cancel.clone(),
+            done: done_tx,
             policy: RestartPolicy::new(),
             running: None,
-            cancelled: false,
         };
         tokio::spawn(driver.run());
         let handle = SessionHandle {
             tx,
             snapshot,
+            cancel,
+            done: done_rx,
             spec_hash: spec.spec_hash.clone(),
-            lane: McpExecutionLane::from_execution_mode(execution_mode),
+            lane,
         };
         sessions.insert(key, handle.clone());
         info!(
@@ -543,20 +585,31 @@ impl McpSessionManager {
         );
         handle
     }
+
+    async fn retire_session(&self, key: (String, String), handle: &SessionHandle) {
+        let removed = {
+            let mut sessions = self.sessions.write().await;
+            if sessions
+                .get(&key)
+                .is_some_and(|current| current.tx.same_channel(&handle.tx))
+            {
+                sessions.remove(&key)
+            } else {
+                None
+            }
+        };
+        if let Some(handle) = removed {
+            handle.cancel.cancel();
+            let _ = handle.tx.send(Command::Shutdown);
+            let _ = tokio::time::timeout(Duration::from_secs(5), wait_done(&handle)).await;
+        }
+    }
 }
 
 #[derive(Debug)]
 enum LineEvent {
     Line(Vec<u8>),
     Closed(Option<String>),
-}
-
-struct DockerRunning {
-    #[allow(dead_code)]
-    exec_id: String,
-    input: Pin<Box<dyn AsyncWrite + Send>>,
-    line_rx: mpsc::UnboundedReceiver<LineEvent>,
-    pending_lines: VecDeque<Vec<u8>>,
 }
 
 struct HostRunning {
@@ -566,85 +619,86 @@ struct HostRunning {
     pending_lines: VecDeque<Vec<u8>>,
 }
 
-enum Running {
-    /// D-1983: Docker MCP is frozen; kept only for the retired lane's kill path.
-    #[allow(dead_code)]
-    Docker(DockerRunning),
-    Host(HostRunning),
+enum StartProcessFailure {
+    ExecutableNotFound { command: String },
+    Other(String),
 }
 
 struct SessionDriver {
-    docker: Option<Docker>,
     lane: McpExecutionLane,
-    /// Host/MXC lane cwd: the materialized workspace root. Docker lane ignores it.
+    /// Host/MXC cwd: the materialized workspace root.
     workspace_path: PathBuf,
     workspace_id: String,
     spec: StdioServerSpec,
     cmd_rx: mpsc::UnboundedReceiver<Command>,
     snapshot: Arc<RwLock<SessionSnapshot>>,
     capability: Arc<RwLock<Capability>>,
-    /// Used by the retired Docker lane's marker; kept so the retirement point
-    /// stays legible and no host path depends on container naming.
-    #[allow(dead_code)]
-    epoch: u64,
+    cancel: CancellationToken,
+    done: watch::Sender<bool>,
     policy: RestartPolicy,
-    running: Option<Running>,
-    cancelled: bool,
+    running: Option<HostRunning>,
 }
 
 impl SessionDriver {
     async fn run(mut self) {
         loop {
-            if self.cancelled {
-                break;
-            }
-            match self.cmd_rx.recv().await {
-                None => break,
-                Some(Command::Shutdown { respond }) => {
+            tokio::select! {
+                _ = self.cancel.cancelled() => {
                     self.terminate().await;
                     self.set_state(SessionStateKind::Stopped, None).await;
-                    let _ = respond.send(());
                     break;
                 }
-                Some(Command::Request {
-                    frame,
-                    deadline,
-                    respond,
-                }) => {
-                    if Instant::now() >= deadline {
-                        let _ = respond.send(Err(RuntimeError::McpSessionBusy {
-                            workspace_id: self.workspace_id.clone(),
-                            server_id: self.spec.server_id.clone(),
-                            detail: "request expired while queued".to_string(),
-                        }));
-                        continue;
-                    }
-                    if let Err(error) = self.ensure_ready().await {
-                        let _ = respond.send(Err(error));
-                        continue;
-                    }
-                    let result = self.roundtrip(&frame, deadline).await;
-                    match result {
-                        Ok(value) => {
-                            self.policy.on_success();
-                            let _ = respond.send(Ok(value));
+                command = self.cmd_rx.recv() => {
+                    match command {
+                        None => break,
+                        Some(Command::Shutdown) => {
+                            self.terminate().await;
+                            self.set_state(SessionStateKind::Stopped, None).await;
+                            break;
                         }
-                        Err(error) => {
-                            self.record_failure(&error.to_string()).await;
-                            let _ = respond.send(Err(error));
+                        Some(Command::Request {
+                            frame,
+                            deadline,
+                            respond,
+                        }) => {
+                            if Instant::now() >= deadline {
+                                let _ = respond.send(Err(RuntimeError::McpSessionBusy {
+                                    workspace_id: self.workspace_id.clone(),
+                                    server_id: self.spec.server_id.clone(),
+                                    detail: "request expired while queued".to_string(),
+                                }));
+                                continue;
+                            }
+                            if let Err(error) = self.ensure_ready().await {
+                                let _ = respond.send(Err(error));
+                                continue;
+                            }
+                            let result = self.roundtrip(&frame, deadline).await;
+                            match result {
+                                Ok(value) => {
+                                    self.policy.on_success();
+                                    let _ = respond.send(Ok(value));
+                                }
+                                Err(error) => {
+                                    self.record_failure(&error.to_string()).await;
+                                    let _ = respond.send(Err(error));
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+        let _ = self.done.send(true);
     }
 
     /// 就绪保障：无进程则按预算重启；Failed 且冷却结束则半开重试一轮。
     async fn ensure_ready(&mut self) -> Result<()> {
-        if let Some((line_rx, pending_lines)) = self.running.as_mut().map(|running| match running {
-            Running::Docker(running) => (&mut running.line_rx, &mut running.pending_lines),
-            Running::Host(running) => (&mut running.line_rx, &mut running.pending_lines),
-        }) {
+        if let Some((line_rx, pending_lines)) = self
+            .running
+            .as_mut()
+            .map(|running| (&mut running.line_rx, &mut running.pending_lines))
+        {
             if !line_rx.is_closed() || !pending_lines.is_empty() {
                 return Ok(());
             }
@@ -664,34 +718,54 @@ impl SessionDriver {
         if self.policy.cooldown_elapsed() && self.policy.attempt() > RESTART_BUDGET {
             self.policy.reset_for_half_open();
         }
-        if !self.lane.is_host() {
-            // D-1983: a retired lane is a terminal refusal, not a transient
-            // failure. Never burn the restart budget or a 20s wait on it.
-            let reason = format!(
-                "MCP docker lane is retired (lane={}); use windows-host or windows-mxc",
-                self.lane.code()
-            );
+        if let Some(reason) = self.lane.unsupported_reason() {
             self.set_state(SessionStateKind::Failed, Some(reason.clone()))
                 .await;
-            return Err(RuntimeError::McpSessionFailed {
-                workspace_id: self.workspace_id.clone(),
-                server_id: self.spec.server_id.clone(),
+            return Err(RuntimeError::Unsupported {
+                capability: "mcp.stdio.lane".to_string(),
                 reason,
             });
         }
-        // 预算内立即重试（退避 1/5/15s）。
+        // 预算内立即重试（退避 1/5/15s）。spawn 成功不等于协议成功，
+        // 因此 budget 只在首个完整 round-trip 成功后清零。
         loop {
+            if self.cancel.is_cancelled() {
+                return Err(RuntimeError::McpSessionUnavailable {
+                    workspace_id: self.workspace_id.clone(),
+                    server_id: self.spec.server_id.clone(),
+                    detail: "session cancelled while starting".to_string(),
+                });
+            }
             match self.start_process().await {
                 Ok(()) => {
-                    self.policy.on_success();
                     self.set_state(SessionStateKind::Ready, None).await;
                     return Ok(());
                 }
-                Err(reason) => match self.policy.on_failure() {
+                Err(StartProcessFailure::ExecutableNotFound { command }) => {
+                    self.terminate().await;
+                    let error = RuntimeError::McpExecutableNotFound {
+                        workspace_id: self.workspace_id.clone(),
+                        server_id: self.spec.server_id.clone(),
+                        command,
+                    };
+                    self.set_state(SessionStateKind::Failed, Some(error.to_string()))
+                        .await;
+                    return Err(error);
+                }
+                Err(StartProcessFailure::Other(reason)) => match self.policy.on_failure() {
                     PolicyOutcome::RetryIn(delay) => {
                         self.set_state(SessionStateKind::Restarting, Some(reason.clone()))
                             .await;
-                        tokio::time::sleep(delay).await;
+                        tokio::select! {
+                            _ = self.cancel.cancelled() => {
+                                return Err(RuntimeError::McpSessionUnavailable {
+                                    workspace_id: self.workspace_id.clone(),
+                                    server_id: self.spec.server_id.clone(),
+                                    detail: "session cancelled during restart backoff".to_string(),
+                                });
+                            }
+                            _ = tokio::time::sleep(delay) => {}
+                        }
                     }
                     PolicyOutcome::Exhausted => {
                         self.terminate().await;
@@ -708,7 +782,7 @@ impl SessionDriver {
         }
     }
 
-    async fn last_error(&mut self) -> String {
+    async fn last_error(&self) -> String {
         self.snapshot
             .read()
             .await
@@ -731,26 +805,23 @@ impl SessionDriver {
         }
     }
 
-    async fn start_process(&mut self) -> std::result::Result<(), String> {
-        if !self.lane.is_host() {
-            // D-1983: Docker MCP is frozen. Fail closed; never silently run on host.
-            return Err(format!(
-                "MCP docker lane is retired (lane={}); use windows-host or windows-mxc",
-                self.lane.code()
-            ));
-        }
+    async fn start_process(&mut self) -> std::result::Result<(), StartProcessFailure> {
         self.start_host_process().await
     }
 
-    async fn start_host_process(&mut self) -> std::result::Result<(), String> {
+    async fn start_host_process(&mut self) -> std::result::Result<(), StartProcessFailure> {
         let mut command = tokio::process::Command::new(&self.spec.command);
         command
             .args(&self.spec.args)
             .current_dir(&self.workspace_path)
+            .env_clear()
+            .envs(mcp_host_env())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
+        #[cfg(unix)]
+        command.process_group(0);
         #[cfg(windows)]
         {
             // Same console-hiding rule as the process guard: a console child of a
@@ -760,103 +831,41 @@ impl SessionDriver {
         }
         let mut child = command.spawn().map_err(|error| {
             self.capability_failed(format!("host spawn failed: {error}"));
-            format!("host spawn failed: {error}")
+            if error.kind() == ErrorKind::NotFound {
+                StartProcessFailure::ExecutableNotFound {
+                    command: self.spec.command.clone(),
+                }
+            } else {
+                StartProcessFailure::Other(format!("host spawn failed: {error}"))
+            }
         })?;
         let stdout = child
             .stdout
             .take()
-            .ok_or_else(|| "host child has no stdout".to_string())?;
+            .ok_or_else(|| StartProcessFailure::Other("host child has no stdout".to_string()))?;
         let stderr = child
             .stderr
             .take()
-            .ok_or_else(|| "host child has no stderr".to_string())?;
+            .ok_or_else(|| StartProcessFailure::Other("host child has no stderr".to_string()))?;
         let stdin = child
             .stdin
             .take()
-            .ok_or_else(|| "host child has no stdin".to_string())?;
+            .ok_or_else(|| StartProcessFailure::Other("host child has no stdin".to_string()))?;
         self.capability_ok().await;
         let (line_tx, line_rx) = mpsc::unbounded_channel();
         tokio::spawn(host_reader_task(stdout, stderr, line_tx));
-        self.running = Some(Running::Host(HostRunning {
+        self.running = Some(HostRunning {
             child,
             input: stdin,
             line_rx,
             pending_lines: VecDeque::new(),
-        }));
+        });
         info!(
             workspace_id = %self.workspace_id,
             server_id = %self.spec.server_id,
             lane = self.lane.code(),
             command = %self.spec.command,
             "mcp session host process started"
-        );
-        Ok(())
-    }
-
-    /// D-1983: Docker MCP is frozen. This lane is kept only as the explicit
-    /// retirement point so no call site can silently run host MCP in its place.
-    #[allow(dead_code)]
-    async fn start_docker_process(&mut self) -> std::result::Result<(), String> {
-        let Some(docker) = self.docker.clone() else {
-            return Err("docker lane retired and no engine is connected".to_string());
-        };
-        let container = crate::workspace::container_name(&self.workspace_id);
-        let mut cmd = Vec::with_capacity(self.spec.args.len() + 1);
-        cmd.push(self.spec.command.clone());
-        cmd.extend(self.spec.args.iter().cloned());
-        let marker = format!(
-            "XIHE_MCP_SESSION={}:{}:{}",
-            self.workspace_id, self.spec.server_id, self.epoch
-        );
-        let exec = docker
-            .create_exec(
-                &container,
-                CreateExecOptions {
-                    attach_stdin: Some(true),
-                    attach_stdout: Some(true),
-                    attach_stderr: Some(true),
-                    tty: Some(false),
-                    cmd: Some(cmd),
-                    env: Some(vec![marker]),
-                    ..Default::default()
-                },
-            )
-            .await
-            .map_err(|error| {
-                self.capability_failed(format!("create_exec failed: {error}"));
-                format!("create_exec failed: {error}")
-            })?;
-        let started = docker
-            .start_exec(
-                &exec.id,
-                Some(StartExecOptions {
-                    detach: false,
-                    tty: false,
-                    output_capacity: Some(8 * 1024),
-                }),
-            )
-            .await
-            .map_err(|error| {
-                self.capability_failed(format!("start_exec failed: {error}"));
-                format!("start_exec failed: {error}")
-            })?;
-        let (output, input) = match started {
-            StartExecResults::Attached { output, input } => (output, input),
-            StartExecResults::Detached => return Err("exec unexpectedly detached".to_string()),
-        };
-        self.capability_ok().await;
-        let (line_tx, line_rx) = mpsc::unbounded_channel();
-        tokio::spawn(reader_task(output, line_tx));
-        self.running = Some(Running::Docker(DockerRunning {
-            exec_id: exec.id,
-            input,
-            line_rx,
-            pending_lines: VecDeque::new(),
-        }));
-        info!(
-            workspace_id = %self.workspace_id,
-            server_id = %self.spec.server_id,
-            "mcp session process started"
         );
         Ok(())
     }
@@ -876,48 +885,25 @@ impl SessionDriver {
         if bytes.last() != Some(&b'\n') {
             bytes.push(b'\n');
         }
-        match running {
-            Running::Docker(running) => {
-                running.input.write_all(&bytes).await.map_err(|error| {
-                    RuntimeError::McpSessionFailed {
-                        workspace_id: self.workspace_id.clone(),
-                        server_id: self.spec.server_id.clone(),
-                        reason: format!("write failed: {error}"),
-                    }
-                })?;
-                running
-                    .input
-                    .flush()
-                    .await
-                    .map_err(|error| RuntimeError::McpSessionFailed {
-                        workspace_id: self.workspace_id.clone(),
-                        server_id: self.spec.server_id.clone(),
-                        reason: format!("flush failed: {error}"),
-                    })?;
-            }
-            Running::Host(running) => {
-                running.input.write_all(&bytes).await.map_err(|error| {
-                    RuntimeError::McpSessionFailed {
-                        workspace_id: self.workspace_id.clone(),
-                        server_id: self.spec.server_id.clone(),
-                        reason: format!("write failed: {error}"),
-                    }
-                })?;
-                running
-                    .input
-                    .flush()
-                    .await
-                    .map_err(|error| RuntimeError::McpSessionFailed {
-                        workspace_id: self.workspace_id.clone(),
-                        server_id: self.spec.server_id.clone(),
-                        reason: format!("flush failed: {error}"),
-                    })?;
-            }
-        }
-        let (line_rx, pending_lines) = match running {
-            Running::Docker(running) => (&mut running.line_rx, &mut running.pending_lines),
-            Running::Host(running) => (&mut running.line_rx, &mut running.pending_lines),
-        };
+        running
+            .input
+            .write_all(&bytes)
+            .await
+            .map_err(|error| RuntimeError::McpSessionFailed {
+                workspace_id: self.workspace_id.clone(),
+                server_id: self.spec.server_id.clone(),
+                reason: format!("write failed: {error}"),
+            })?;
+        running
+            .input
+            .flush()
+            .await
+            .map_err(|error| RuntimeError::McpSessionFailed {
+                workspace_id: self.workspace_id.clone(),
+                server_id: self.spec.server_id.clone(),
+                reason: format!("flush failed: {error}"),
+            })?;
+        let cancel = self.cancel.clone();
 
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -928,12 +914,22 @@ impl SessionDriver {
                     detail: "response wait exceeded deadline".to_string(),
                 });
             }
-            while let Some(line) = pending_lines.pop_front() {
+            while let Some(line) = running.pending_lines.pop_front() {
                 if let Some(value) = match_response(&line, request_id.as_ref()) {
                     return Ok(value);
                 }
             }
-            match tokio::time::timeout(remaining, line_rx.recv()).await {
+            let event = tokio::select! {
+                _ = cancel.cancelled() => {
+                    return Err(RuntimeError::McpSessionFailed {
+                        workspace_id: self.workspace_id.clone(),
+                        server_id: self.spec.server_id.clone(),
+                        reason: "request cancelled".to_string(),
+                    });
+                }
+                result = tokio::time::timeout(remaining, running.line_rx.recv()) => result,
+            };
+            match event {
                 Err(_) => {
                     return Err(RuntimeError::McpSessionBusy {
                         workspace_id: self.workspace_id.clone(),
@@ -971,50 +967,31 @@ impl SessionDriver {
         }
     }
 
-    /// 终止进程：优先 EOF，随后容器内 ps 固定串 kill（决策 #18）。
+    /// 终止进程：先关 stdin 等待自然退出，超时后按宿主 PID 杀整棵进程树。
     async fn terminate(&mut self) {
-        let Some(running) = self.running.take() else {
+        let Some(mut running) = self.running.take() else {
             return;
-        };
-        let mut running = match running {
-            Running::Docker(running) => running,
-            Running::Host(mut running) => {
-                // Host lane: `kill_on_drop(true)` already owns the child; sending EOF
-                // first gives the server a chance to exit cleanly, then the drop kills
-                // any survivor.
-                let _ = running.input.shutdown().await;
-                let _ = running.child.start_kill();
-                let _ = tokio::time::timeout(Duration::from_secs(3), running.child.wait()).await;
-                return;
-            }
         };
         let _ = running.input.shutdown().await;
-        let marker = process_marker(&self.spec);
-        let container = crate::workspace::container_name(&self.workspace_id);
-        let Some(docker) = self.docker.clone() else {
+        if tokio::time::timeout(Duration::from_secs(3), running.child.wait())
+            .await
+            .is_ok()
+        {
             return;
-        };
-        for force in [false, true] {
-            if !exec_running(&docker, &running.exec_id).await {
-                break;
-            }
-            if let Err(error) = run_kill(&docker, &container, &marker, force).await {
-                warn!(
-                    workspace_id = %self.workspace_id,
-                    server_id = %self.spec.server_id,
-                    error = %error,
-                    "mcp session kill command failed"
-                );
-                break;
-            }
-            let deadline = Instant::now() + Duration::from_secs(3);
-            while Instant::now() < deadline {
-                if !exec_running(&docker, &running.exec_id).await {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_millis(200)).await;
-            }
         }
+        #[cfg(windows)]
+        if let Some(pid) = running.child.id()
+            && let Err(error) = crate::process_guard::terminate_process_tree(pid).await
+        {
+            warn!(
+                workspace_id = %self.workspace_id,
+                server_id = %self.spec.server_id,
+                error = %error,
+                "mcp session tree kill failed"
+            );
+        }
+        let _ = running.child.start_kill();
+        let _ = tokio::time::timeout(Duration::from_secs(3), running.child.wait()).await;
     }
 
     async fn capability_ok(&mut self) {
@@ -1057,79 +1034,8 @@ impl SessionDriver {
     }
 }
 
-async fn exec_running(docker: &Docker, exec_id: &str) -> bool {
-    docker
-        .inspect_exec(exec_id)
-        .await
-        .map(|info| info.running.unwrap_or(false))
-        .unwrap_or(false)
-}
-
-async fn run_kill(docker: &Docker, container: &str, marker: &str, force: bool) -> Result<()> {
-    let exec = docker
-        .create_exec(
-            container,
-            CreateExecOptions {
-                cmd: Some(kill_command(marker, force)),
-                ..Default::default()
-            },
-        )
-        .await
-        .map_err(|error| RuntimeError::Docker(format!("create kill exec: {error}")))?;
-    let _ = docker
-        .start_exec(
-            &exec.id,
-            Some(StartExecOptions {
-                detach: true,
-                ..Default::default()
-            }),
-        )
-        .await;
-    Ok(())
-}
-
-#[allow(dead_code)]
-async fn reader_task(
-    mut output: Pin<
-        Box<dyn tokio_stream::Stream<Item = std::result::Result<LogOutput, BollardError>> + Send>,
-    >,
-    tx: mpsc::UnboundedSender<LineEvent>,
-) {
-    let mut stdout_buf: Vec<u8> = Vec::new();
-    while let Some(item) = output.next().await {
-        match item {
-            Ok(LogOutput::StdOut { message }) | Ok(LogOutput::Console { message }) => {
-                stdout_buf.extend_from_slice(&message);
-                if stdout_buf.len() > MAX_FRAME_BYTES {
-                    let _ = tx.send(LineEvent::Closed(Some(format!(
-                        "frame exceeds {MAX_FRAME_BYTES} bytes"
-                    ))));
-                    return;
-                }
-                for line in split_complete_lines(&mut stdout_buf) {
-                    if tx.send(LineEvent::Line(line)).is_err() {
-                        return;
-                    }
-                }
-            }
-            Ok(LogOutput::StdErr { message }) => {
-                warn!(
-                    frame = %crate::log_redact::redact_text(&String::from_utf8_lossy(&message)),
-                    "mcp session stderr"
-                );
-            }
-            Ok(_) => {}
-            Err(error) => {
-                let _ = tx.send(LineEvent::Closed(Some(format!("stream error: {error}"))));
-                return;
-            }
-        }
-    }
-    let _ = tx.send(LineEvent::Closed(None));
-}
-
-/// Host/MXC lane reader: same framing rules as the Docker lane, but over the
-/// child's OS pipes. stderr is logged, never parsed as JSON-RPC (D-1983).
+/// Host/MXC lane reader: newline framing over the child's OS pipes. stderr is
+/// logged, never parsed as JSON-RPC.
 async fn host_reader_task(
     stdout: tokio::process::ChildStdout,
     stderr: tokio::process::ChildStderr,
@@ -1178,6 +1084,48 @@ pub fn match_response(line: &[u8], request_id: Option<&Value>) -> Option<Value> 
         return None;
     }
     Some(value)
+}
+
+/// Host MCP children get the OS discovery keys they need, never the Runtime's
+/// API tokens or provider credentials. CP-owned execution modes remain the
+/// authority for network/egress policy.
+fn mcp_host_env() -> HashMap<String, String> {
+    mcp_host_env_from(std::env::vars_os())
+}
+
+fn mcp_host_env_from<I>(vars: I) -> HashMap<String, String>
+where
+    I: IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+{
+    const MCP_EXTRA_KEYS: &[&str] = &[
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "PROGRAMW6432",
+        "NUMBER_OF_PROCESSORS",
+        "PROCESSOR_ARCHITECTURE",
+        "PROCESSOR_IDENTIFIER",
+    ];
+    let mut env = HashMap::new();
+    for (key, value) in vars {
+        let Some(name) = key.to_str() else {
+            continue;
+        };
+        let upper = name.to_ascii_uppercase();
+        if !INHERITED_ENV_KEYS.contains(&upper.as_str())
+            && !MCP_EXTRA_KEYS.contains(&upper.as_str())
+        {
+            continue;
+        }
+        let Some(text) = value.to_str() else {
+            continue;
+        };
+        env.insert(upper, text.to_string());
+    }
+    env
 }
 
 #[cfg(test)]
@@ -1237,103 +1185,41 @@ mod tests {
     }
 
     #[test]
-    fn lane_selector_docker_and_unknown_are_retired() {
-        for mode in ["docker", "", "windows-sandbox", "mxc"] {
+    fn host_mcp_env_keeps_os_keys_and_drops_runtime_secrets() {
+        let env = mcp_host_env_from([
+            ("Path".into(), "C:\\Windows\\System32".into()),
+            ("USERPROFILE".into(), "C:\\Users\\test".into()),
+            ("XIHE_CP_API_TOKEN".into(), "cp-secret".into()),
+            ("OPENAI_API_KEY".into(), "provider-secret".into()),
+        ]);
+        assert_eq!(
+            env.get("PATH").map(String::as_str),
+            Some("C:\\Windows\\System32")
+        );
+        assert_eq!(
+            env.get("USERPROFILE").map(String::as_str),
+            Some("C:\\Users\\test")
+        );
+        assert!(!env.keys().any(|key| key.contains("TOKEN")));
+        assert!(!env.keys().any(|key| key.contains("API_KEY")));
+    }
+
+    #[test]
+    fn lane_selector_docker_is_frozen_and_unknown_is_unsupported() {
+        assert_eq!(
+            McpExecutionLane::from_execution_mode("docker"),
+            McpExecutionLane::DockerFrozen
+        );
+        for mode in ["", "windows-sandbox", "mxc"] {
             let lane = McpExecutionLane::from_execution_mode(mode);
-            assert_eq!(lane, McpExecutionLane::DockerRetired, "mode={mode}");
+            assert_eq!(lane, McpExecutionLane::Unsupported, "mode={mode}");
             assert!(!lane.is_host(), "mode={mode} must not fall back to host");
-            assert_eq!(lane.code(), "docker-retired");
+            assert_eq!(lane.code(), "unsupported");
         }
-    }
-
-    #[test]
-    fn split_lines_test_body_unchanged() {
-        let mut buf = b"{\"id\":1}\n{\"id\":2}".to_vec();
-        let lines = split_complete_lines(&mut buf);
-        assert_eq!(lines, vec![b"{\"id\":1}".to_vec()]);
-        assert_eq!(buf, b"{\"id\":2}".to_vec());
-        buf.extend_from_slice(b"}\n");
-        let lines = split_complete_lines(&mut buf);
-        assert_eq!(lines, vec![b"{\"id\":2}}".to_vec()]);
-        assert!(buf.is_empty());
-    }
-
-    #[test]
-    fn kill_command_passes_marker_as_positional_argument() {
-        let command = kill_command("npx -y server", false);
-        assert_eq!(command[0], "sh");
-        assert_eq!(command[1], "-c");
-        assert!(command[2].contains("grep -F -- \"$1\""));
-        assert_eq!(command[3], "sh");
-        assert_eq!(command[4], "npx -y server");
-        let forced = kill_command("npx -y server", true);
-        assert!(forced[2].contains("kill -9"));
-    }
-
-    /// Real host-lane smoke: spawn a stdio JSON-RPC stub on Windows and
-    /// round-trip one `initialize` frame. Docker lane must refuse first.
-    #[tokio::test]
-    async fn host_lane_roundtrips_a_stdio_stub_and_docker_lane_refuses() {
-        let manager = McpSessionManager::new().expect("session manager");
-        let spec = StdioServerSpec {
-            server_id: "stub".to_string(),
-            command: "node".to_string(),
-            args: vec![
-                "-e".to_string(),
-                "process.stdin.setEncoding('utf8');let b='';process.stdin.on('data',d=>{b+=d;\
-                 for(;;){const i=b.indexOf('\\n');if(i<0)break;const l=b.slice(0,i);b=b.slice(i+1);\
-                 const r=JSON.parse(l);process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:r.id,result:{ok:true}})+'\\n');}});"
-                    .to_string(),
-            ],
-            spec_hash: "smoke".to_string(),
-        };
-        let dir = std::env::temp_dir();
-        let frame = br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#.to_vec();
-        let host = manager
-            .request(
-                "ws-smoke",
-                &spec,
-                "windows-host",
-                &dir,
-                frame.clone(),
-                Duration::from_secs(20),
-            )
-            .await
-            .expect("host lane must round-trip");
-        assert_eq!(host["id"], 1);
-        assert_eq!(host["result"]["ok"], true);
-
-        let retired = manager
-            .request(
-                "ws-smoke",
-                &spec,
-                "docker",
-                &dir,
-                frame,
-                Duration::from_secs(20),
-            )
-            .await;
-        match retired {
-            Err(RuntimeError::McpSessionFailed { reason, .. }) => {
-                assert!(
-                    reason.contains("docker lane is retired"),
-                    "unexpected reason: {reason}"
-                );
-            }
-            other => panic!("docker lane must fail closed, got {other:?}"),
-        }
-        manager.shutdown_all().await;
-    }
-
-    #[test]
-    fn process_marker_joins_command_and_args() {
-        let spec = StdioServerSpec {
-            server_id: "fs".to_string(),
-            command: "npx".to_string(),
-            args: vec!["-y".to_string(), "server-filesystem".to_string()],
-            spec_hash: "h".to_string(),
-        };
-        assert_eq!(process_marker(&spec), "npx -y server-filesystem");
+        assert_eq!(
+            McpExecutionLane::from_execution_mode("docker").unsupported_reason(),
+            Some("UNSUPPORTED: Docker is frozen for stdio MCP; no host fallback".to_string())
+        );
     }
 
     #[test]

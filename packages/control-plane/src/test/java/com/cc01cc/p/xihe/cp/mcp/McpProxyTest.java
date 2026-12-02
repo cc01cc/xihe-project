@@ -679,9 +679,9 @@ class McpProxyTest {
     // PLAN-0537: the logical MCP is stateless; CP no longer signs or verifies
     // session ids, so the former signSessionId/verifySessionId cases are gone.
 
-    // PLAN-242 M2: three-way split — table-backed serverIds take the remote
-    // path, unknown ids fall back to the stdio path. No live Runtime here, so
-    // both assert the deterministic unreachable-Runtime failure per branch.
+    // PLAN-242 M2: table-backed serverIds take the remote path. An id that is
+    // neither a remote row nor an enabled stdio row must fail before dispatch;
+    // a stale Runtime cache is not a registration authority.
     @Test
     @SuppressWarnings("unchecked")
     void forwardToRuntime_remoteServer_usesRemotePath() throws Exception {
@@ -704,8 +704,10 @@ class McpProxyTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void forwardToRuntime_unknownServer_fallsBackToStdioPath() throws Exception {
+    void forwardToRuntime_unknownServer_failsClosedBeforeDispatch() throws Exception {
         when(mcpServerRepository.findById(java.util.UUID.nameUUIDFromBytes("ghost".getBytes()))).thenReturn(java.util.Optional.empty());
+        when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "ghost"))
+                .thenReturn(java.util.Optional.empty());
 
         Object access = accessContext(TEST_WS_UUID, "u-1");
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1,\"params\":{}}";
@@ -714,8 +716,34 @@ class McpProxyTest {
                         controller, "forwardToRuntime", TEST_WS_UUID, "ghost", body,
                         new org.springframework.http.HttpHeaders(), "sess-1", access);
         assertNotNull(resp);
-        assertTrue(resp.getBody().contains("RUNTIME_UNAVAILABLE"),
-                "unknown serverId must fall back to the stdio branch, got: " + resp.getBody());
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, resp.getStatusCode());
+        assertEquals("MCP_SERVER_NOT_REGISTERED",
+                objectMapper.readTree(resp.getBody()).path("code").asText());
+        assertFalse(resp.getBody().contains("RUNTIME_UNAVAILABLE"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void forwardToRuntime_disabledStdioServerFailsClosedBeforeDispatch() throws Exception {
+        when(mcpServerRepository.findById(java.util.UUID.nameUUIDFromBytes("disabled".getBytes())))
+                .thenReturn(java.util.Optional.empty());
+        com.cc01cc.p.xihe.cp.entity.McpStdioServer disabled =
+                new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+                        TEST_WS_UUID, "disabled", objectMapper.createObjectNode());
+        disabled.setEnabled(false);
+        when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "disabled"))
+                .thenReturn(java.util.Optional.of(disabled));
+
+        Object access = accessContext(TEST_WS_UUID, "u-1");
+        String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1,\"params\":{}}";
+        org.springframework.http.ResponseEntity<String> resp =
+                (org.springframework.http.ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
+                        controller, "forwardToRuntime", TEST_WS_UUID, "disabled", body,
+                        new org.springframework.http.HttpHeaders(), "sess-1", access);
+        assertNotNull(resp);
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, resp.getStatusCode());
+        assertEquals("MCP_SERVER_NOT_REGISTERED",
+                objectMapper.readTree(resp.getBody()).path("code").asText());
     }
 
     // task-785: `initialize` no longer exists in the 2026-07-28 generation, so the body
@@ -2007,9 +2035,16 @@ class McpProxyTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void handleToolsCall_stdioPathCarriesBudgetHeader() throws Exception {        when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
+    void handleToolsCall_stdioPathCarriesBudgetHeader() throws Exception {
+        when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
         seedToolCache("stdio_tool", "some-stdio-server");
+        com.cc01cc.p.xihe.cp.entity.McpStdioServer stdio =
+                new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+                        TEST_WS_UUID, "some-stdio-server", objectMapper.createObjectNode());
+        stdio.setEnabled(true);
+        when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "some-stdio-server"))
+                .thenReturn(java.util.Optional.of(stdio));
 
         final String[] outboundTimeout = new String[1];
         final String[] outboundOrigin = new String[1];

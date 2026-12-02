@@ -909,7 +909,7 @@ public class ConfigController {
             @PathVariable("workspaceId") String wsId) {
         workspaceService.requireActiveWorkspace(wsId);
         try {
-            StdioSnapshot snapshot = stdioSnapshot(wsId);
+            StdioSnapshot snapshot = stdioSnapshot(wsId, true);
             List<Map<String, Object>> servers = new ArrayList<>();
             for (Map.Entry<String, JsonNode> entry : snapshot.servers().entrySet()) {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -932,10 +932,16 @@ public class ConfigController {
     private record StdioSnapshot(long generation, String hash, Map<String, JsonNode> servers) {}
 
     private StdioSnapshot stdioSnapshot(String wsId) throws Exception {
+        return stdioSnapshot(wsId, false);
+    }
+
+    private StdioSnapshot stdioSnapshot(String wsId, boolean enabledOnly) throws Exception {
         Map<String, JsonNode> servers = new LinkedHashMap<>();
         long generation = 0L;
-        for (McpProxyCatalogService.StdioConfigView row :
-                mcpProxyCatalogService.listStdioConfigs(wsId)) {
+        List<McpProxyCatalogService.StdioConfigView> rows = enabledOnly
+                ? mcpProxyCatalogService.listEnabledStdioConfigs(wsId)
+                : mcpProxyCatalogService.listStdioConfigs(wsId);
+        for (McpProxyCatalogService.StdioConfigView row : rows) {
             servers.put(row.name(), row.config());
             if (row.updatedAt() != null) {
                 generation = Math.max(generation, row.updatedAt().toEpochMilli());

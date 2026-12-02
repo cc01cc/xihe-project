@@ -137,6 +137,14 @@ pub enum RuntimeError {
         server_id: String,
         detail: String,
     },
+
+    /// Stdio MCP program is registered but cannot be found on PATH.
+    #[error("MCP executable not found for {workspace_id}/{server_id}: {command}")]
+    McpExecutableNotFound {
+        workspace_id: String,
+        server_id: String,
+        command: String,
+    },
 }
 
 impl RuntimeError {

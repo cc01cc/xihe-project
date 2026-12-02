@@ -20,6 +20,7 @@ pub(crate) fn runtime_error_status(error: &RuntimeError) -> StatusCode {
         RuntimeError::ExecutionSpecUnavailable { .. }
         | RuntimeError::WorkspaceMaterializationFailed { .. }
         | RuntimeError::McpSessionUnavailable { .. }
+        | RuntimeError::McpExecutableNotFound { .. }
         | RuntimeError::Unsupported { .. }
         | RuntimeError::Docker(_) => StatusCode::SERVICE_UNAVAILABLE,
         RuntimeError::McpSessionFailed { .. } => StatusCode::BAD_GATEWAY,
@@ -47,6 +48,7 @@ pub(crate) fn runtime_error_code(error: &RuntimeError) -> &'static str {
         | RuntimeError::SandboxNotFound(_) => "WORKSPACE_NOT_FOUND",
         RuntimeError::ExecutionSpecUnavailable { .. } => "EXECUTION_SPEC_UNAVAILABLE",
         RuntimeError::McpSessionUnavailable { .. } => "MCP_SESSION_UNAVAILABLE",
+        RuntimeError::McpExecutableNotFound { .. } => "MCP_EXECUTABLE_NOT_FOUND",
         RuntimeError::McpSessionFailed { .. } => "MCP_SESSION_FAILED",
         RuntimeError::McpSessionBusy { .. } => "MCP_SESSION_BUSY",
         RuntimeError::ProcessTimeout { .. } => "PROCESS_TIMEOUT",

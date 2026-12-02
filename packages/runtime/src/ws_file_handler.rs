@@ -1102,6 +1102,7 @@ pub(crate) fn map_error(e: RuntimeError) -> (StatusCode, Json<Value>) {
         RuntimeError::ExecutionSpecUnavailable { .. }
         | RuntimeError::WorkspaceMaterializationFailed { .. }
         | RuntimeError::McpSessionFailed { .. }
+        | RuntimeError::McpExecutableNotFound { .. }
         | RuntimeError::Docker(_) => StatusCode::SERVICE_UNAVAILABLE,
         RuntimeError::InvalidExecutionSpec { .. } => StatusCode::UNPROCESSABLE_ENTITY,
         RuntimeError::PayloadTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,

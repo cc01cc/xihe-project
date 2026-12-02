@@ -483,7 +483,7 @@ public class McpProxyCatalog {
         try {
             return catalogService.findEnabledRemoteServer(wsId, serverId);
         } catch (Exception e) {
-            logger.warn("Remote server lookup failed, falling back to stdio: {}", e.getMessage());
+            logger.warn("Remote server lookup failed; trying the stdio catalog: {}", e.getMessage());
             return Optional.empty();
         }
     }

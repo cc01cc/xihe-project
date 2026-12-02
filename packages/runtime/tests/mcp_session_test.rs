@@ -1,14 +1,19 @@
-//! D-1983 integration boundary: stdio MCP runs on the Windows host lane and
-//! the retired Docker lane fails closed without falling back to the host.
+//! Real host-lane lifecycle: host and windows-mxc share a long-lived child;
+//! Docker is an explicit UNSUPPORTED state; missing executables fail fast.
 
-use std::time::Duration;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{Value, json};
 use xihe_runtime::error::RuntimeError;
-use xihe_runtime::mcp_session::{McpSessionManager, StdioServerSpec};
+use xihe_runtime::mcp_session::{McpSessionManager, SessionStateKind, StdioServerSpec};
 
-const ECHO: &str = r#"process.stdin.setEncoding('utf8');
+const LIFECYCLE: &str = r#"const fs = require('fs');
+const hangMarker = process.argv.length > 1 ? process.argv[process.argv.length - 1] : '';
+process.stdin.setEncoding('utf8');
 let buffer = '';
+let seq = 0;
 process.stdin.on('data', (chunk) => {
   buffer += chunk;
   for (;;) {
@@ -19,67 +24,338 @@ process.stdin.on('data', (chunk) => {
     const request = JSON.parse(line);
     process.stdout.write(JSON.stringify({
       jsonrpc: '2.0',
+      method: 'notifications/progress',
+      params: {}
+    }) + '\n');
+    if (request.method === 'hang') {
+      if (hangMarker) fs.writeFileSync(hangMarker, '1');
+      continue;
+    }
+    if (request.method === 'slow') {
+      setTimeout(() => {
+        seq += 1;
+        process.stdout.write(JSON.stringify({
+          jsonrpc: '2.0',
+          id: request.id,
+          result: { pid: process.pid, seq, method: request.method }
+        }) + '\n');
+      }, 800);
+      continue;
+    }
+    seq += 1;
+    process.stdout.write(JSON.stringify({
+      jsonrpc: '2.0',
       id: request.id,
-      result: { ok: true, method: request.method }
+      result: { pid: process.pid, seq, method: request.method }
     }) + '\n');
   }
 });"#;
 
-fn node_echo_spec() -> StdioServerSpec {
+fn spec(server_id: &str) -> StdioServerSpec {
     StdioServerSpec {
-        server_id: "node-echo".to_string(),
+        server_id: server_id.to_string(),
         command: "node".to_string(),
-        args: vec!["-e".to_string(), ECHO.to_string()],
-        spec_hash: "integration".to_string(),
+        args: vec!["-e".to_string(), LIFECYCLE.to_string()],
+        spec_hash: format!("integration-{server_id}"),
     }
 }
 
-#[tokio::test]
-async fn host_lane_roundtrips_and_docker_lane_fails_closed() {
-    let manager = McpSessionManager::new().expect("session manager");
-    let spec = node_echo_spec();
-    let workspace = std::env::temp_dir();
-    let frame = serde_json::to_vec(&json!({
+fn spec_with_marker(server_id: &str, marker: &Path) -> StdioServerSpec {
+    let mut spec = spec(server_id);
+    spec.args.push(marker.to_string_lossy().to_string());
+    spec
+}
+
+fn frame(id: u64, method: &str) -> Vec<u8> {
+    serde_json::to_vec(&json!({
         "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
+        "id": id,
+        "method": method,
         "params": {}
     }))
-    .expect("request frame");
+    .expect("request frame")
+}
 
-    let response = manager
+async fn call(
+    manager: &McpSessionManager,
+    workspace: &str,
+    spec: &StdioServerSpec,
+    mode: &str,
+    id: u64,
+    method: &str,
+    timeout: Duration,
+) -> Result<Value, RuntimeError> {
+    manager
         .request(
-            "ws-mcp-host",
-            &spec,
-            "windows-host",
-            &workspace,
-            frame.clone(),
-            Duration::from_secs(20),
+            workspace,
+            spec,
+            mode,
+            &std::env::temp_dir(),
+            frame(id, method),
+            timeout,
         )
         .await
-        .expect("host lane must round-trip");
-    assert_eq!(response["id"], 1);
-    assert_eq!(response["result"]["ok"], true);
+}
 
-    let retired = manager
-        .request(
-            "ws-mcp-host",
+#[tokio::test]
+async fn host_and_mxc_keep_one_long_lived_stdio_child() {
+    let manager = McpSessionManager::new().expect("session manager");
+    for (mode, workspace) in [
+        ("windows-host", "ws-host-lifecycle"),
+        ("windows-mxc", "ws-mxc-lifecycle"),
+    ] {
+        let spec = spec("lifecycle");
+        let initialize = call(
+            &manager,
+            workspace,
             &spec,
-            "docker",
-            &workspace,
-            frame,
-            Duration::from_secs(20),
+            mode,
+            1,
+            "initialize",
+            Duration::from_secs(10),
         )
-        .await;
-    match retired {
-        Err(RuntimeError::McpSessionFailed { reason, .. }) => {
-            assert!(
-                reason.contains("docker lane is retired"),
-                "unexpected reason: {reason}"
-            );
-        }
-        other => panic!("docker lane must fail closed, got {other:?}"),
-    }
+        .await
+        .expect("initialize");
+        let list = call(
+            &manager,
+            workspace,
+            &spec,
+            mode,
+            2,
+            "tools/list",
+            Duration::from_secs(10),
+        )
+        .await
+        .expect("tools/list");
+        let invoke = call(
+            &manager,
+            workspace,
+            &spec,
+            mode,
+            3,
+            "tools/call",
+            Duration::from_secs(10),
+        )
+        .await
+        .expect("tools/call");
 
+        assert_eq!(initialize["result"]["seq"], 1, "mode={mode}");
+        assert_eq!(list["result"]["seq"], 2, "mode={mode}");
+        assert_eq!(invoke["result"]["seq"], 3, "mode={mode}");
+        assert_eq!(
+            initialize["result"]["pid"], list["result"]["pid"],
+            "mode={mode} must reuse the same host process"
+        );
+        assert_eq!(
+            list["result"]["pid"], invoke["result"]["pid"],
+            "mode={mode} must not spawn per request"
+        );
+    }
+    manager.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn distinct_sessions_run_concurrently() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let a = spec("slow-a");
+    let b = spec("slow-b");
+    let started = Instant::now();
+    let (left, right) = tokio::join!(
+        call(
+            &manager,
+            "ws-concurrent-a",
+            &a,
+            "windows-mxc",
+            1,
+            "slow",
+            Duration::from_secs(5),
+        ),
+        call(
+            &manager,
+            "ws-concurrent-b",
+            &b,
+            "windows-mxc",
+            1,
+            "slow",
+            Duration::from_secs(5),
+        )
+    );
+    let left = left.expect("left session");
+    let right = right.expect("right session");
+    assert_ne!(left["result"]["pid"], right["result"]["pid"]);
+    assert!(
+        started.elapsed() < Duration::from_millis(1400),
+        "two sessions must overlap, elapsed={:?}",
+        started.elapsed()
+    );
+    manager.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn timeout_retires_the_child_and_next_call_restarts() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let spec = spec("restart");
+    let first = call(
+        &manager,
+        "ws-restart",
+        &spec,
+        "windows-mxc",
+        1,
+        "initialize",
+        Duration::from_secs(10),
+    )
+    .await
+    .expect("first call");
+    let hung = call(
+        &manager,
+        "ws-restart",
+        &spec,
+        "windows-mxc",
+        2,
+        "hang",
+        Duration::from_millis(250),
+    )
+    .await;
+    assert!(
+        matches!(hung, Err(RuntimeError::McpSessionBusy { .. })),
+        "expected timeout, got {hung:?}"
+    );
+    let second = call(
+        &manager,
+        "ws-restart",
+        &spec,
+        "windows-mxc",
+        3,
+        "initialize",
+        Duration::from_secs(10),
+    )
+    .await
+    .expect("restarted call");
+    assert_ne!(first["result"]["pid"], second["result"]["pid"]);
+    assert_eq!(second["result"]["seq"], 1);
+    manager.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn stop_server_cancels_an_in_flight_call() {
+    let manager = Arc::new(McpSessionManager::new().expect("session manager"));
+    let marker_dir = tempfile::tempdir().expect("marker dir");
+    let marker = marker_dir.path().join("hang.marker");
+    let spec = spec_with_marker("cancel", &marker);
+    call(
+        &manager,
+        "ws-cancel",
+        &spec,
+        "windows-mxc",
+        1,
+        "initialize",
+        Duration::from_secs(10),
+    )
+    .await
+    .expect("warm session");
+    let hang_manager = Arc::clone(&manager);
+    let hang_spec = spec.clone();
+    let hang = tokio::spawn(async move {
+        call(
+            &hang_manager,
+            "ws-cancel",
+            &hang_spec,
+            "windows-mxc",
+            2,
+            "hang",
+            Duration::from_secs(10),
+        )
+        .await
+    });
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !marker.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "hung call never reached the server"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        manager.stop_server("ws-cancel", "cancel"),
+    )
+    .await
+    .expect("stop must interrupt the hung request");
+    let result = tokio::time::timeout(Duration::from_secs(5), hang)
+        .await
+        .expect("hung request must finish after stop")
+        .expect("join");
+    assert!(result.is_err(), "cancelled request must not succeed");
+    assert!(manager.servers("ws-cancel").await.is_empty());
+    manager.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn missing_executable_fails_fast_with_a_specific_code() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let missing = StdioServerSpec {
+        server_id: "missing".to_string(),
+        command: "xihe-mcp-executable-does-not-exist-1726".to_string(),
+        args: Vec::new(),
+        spec_hash: "missing".to_string(),
+    };
+    let started = Instant::now();
+    let result = tokio::time::timeout(
+        Duration::from_secs(2),
+        call(
+            &manager,
+            "ws-missing",
+            &missing,
+            "windows-host",
+            1,
+            "initialize",
+            Duration::from_secs(10),
+        ),
+    )
+    .await
+    .expect("missing executable must not sit in restart backoff");
+    match result {
+        Err(RuntimeError::McpExecutableNotFound { command, .. }) => {
+            assert_eq!(command, missing.command);
+        }
+        other => panic!("expected MCP_EXECUTABLE_NOT_FOUND, got {other:?}"),
+    }
+    assert!(started.elapsed() < Duration::from_secs(2));
+    let snapshots = manager.servers("ws-missing").await;
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].state, SessionStateKind::Failed);
+    assert!(
+        snapshots[0]
+            .last_error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("MCP executable not found")
+    );
+    manager.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn docker_is_unsupported_and_never_falls_back_to_host() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let spec = spec("docker");
+    let result = call(
+        &manager,
+        "ws-docker",
+        &spec,
+        "docker",
+        1,
+        "initialize",
+        Duration::from_secs(2),
+    )
+    .await;
+    match result {
+        Err(RuntimeError::Unsupported { capability, reason }) => {
+            assert_eq!(capability, "mcp.stdio.lane");
+            assert!(reason.contains("UNSUPPORTED"));
+            assert!(reason.contains("Docker"));
+        }
+        other => panic!("expected UNSUPPORTED docker lane, got {other:?}"),
+    }
+    assert!(manager.servers("ws-docker").await.is_empty());
     manager.shutdown_all().await;
 }

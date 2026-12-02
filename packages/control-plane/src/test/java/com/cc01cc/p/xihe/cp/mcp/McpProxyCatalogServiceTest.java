@@ -129,6 +129,25 @@ class McpProxyCatalogServiceTest {
     }
 
     @Test
+    void enabledStdioLookupExcludesDisabledRows() {
+        McpStdioServerRepository stdio = mock(McpStdioServerRepository.class);
+        McpServerRepository remote = mock(McpServerRepository.class);
+        McpToolAliasRepository aliases = mock(McpToolAliasRepository.class);
+        McpStdioServer row = new McpStdioServer(
+                "workspace-1", "local", new ObjectMapper().createObjectNode());
+        row.setEnabled(false);
+        when(stdio.findByWorkspaceIdAndName("workspace-1", "local"))
+                .thenReturn(Optional.of(row));
+        when(stdio.findByWorkspaceIdOrderByNameAsc("workspace-1"))
+                .thenReturn(List.of(row));
+        McpProxyCatalogService service = new McpProxyCatalogService(stdio, remote, aliases);
+
+        assertTrue(service.findStdioServer("workspace-1", "local").isPresent());
+        assertTrue(service.findEnabledStdioServer("workspace-1", "local").isEmpty());
+        assertTrue(service.listEnabledStdioConfigs("workspace-1").isEmpty());
+    }
+
+    @Test
     void replaceStdioConfigsKeepsInstanceManagedRowsOutOfTheWorkspaceList() throws Exception {
         McpStdioServerRepository stdio = mock(McpStdioServerRepository.class);
         McpServerRepository remote = mock(McpServerRepository.class);

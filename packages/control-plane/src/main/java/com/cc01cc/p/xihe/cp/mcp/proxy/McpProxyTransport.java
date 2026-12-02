@@ -135,6 +135,12 @@ public class McpProxyTransport {
                             wsId, remote.get(), body, headers, sessionId, access,
                             forwardWait, policySummary, lineageReservation);
                 }
+                if (catalogService.findEnabledStdioServer(wsId, serverId).isEmpty()) {
+                    audit.record(sessionId, auth.extractMethod(body), "server_not_registered",
+                            "stdio server is absent or disabled");
+                    return support.problem(HttpStatus.BAD_REQUEST, "MCP_SERVER_NOT_REGISTERED",
+                            "MCP server is not registered or enabled in this workspace");
+                }
             }
             dispatch = attempt.startMcpDispatch(
                     body, headers, sessionId, access, lineageReservation, serverId == null);
@@ -146,7 +152,7 @@ public class McpProxyTransport {
                 path = "/internal/v1/runtime/workspaces/" + wsId + "/mcp/stdio/" + serverId;
             }
             String outboundBody = McpProxyToolNames.rewriteStdioToolName(
-                    objectMapper, catalogService.findStdioServer(wsId, serverId).orElse(null), body);
+                    objectMapper, catalogService.findEnabledStdioServer(wsId, serverId).orElse(null), body);
 
             // PLAN-0308 M2（决策 #34）：上游按 MCP 规范**同时**声明两种 Accept
             // （rmcp 对只声明 application/json 的请求回 406 Not Acceptable），
