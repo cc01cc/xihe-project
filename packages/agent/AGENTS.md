@@ -1,6 +1,6 @@
 # Package: xihe-agent
 
-LLM 编排、工具调用、RAG — Python Agent 服务。基于 FastAPI + LangChain + LangGraph + litellm。
+LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于 FastAPI + LangChain + LangGraph。
 
 ## Tech Stack
 
@@ -8,7 +8,7 @@ LLM 编排、工具调用、RAG — Python Agent 服务。基于 FastAPI + LangC
 - **uv** — 包管理（非 pip / poetry）
 - **FastAPI** — HTTP 服务框架
 - **LangChain** / **LangGraph** — 编排框架
-- **litellm** — LLM 调用
+- **CP dispatch** — Provider 出网、凭证与模型目录由 CP 持有
 - **pytest** — 测试框架
 - **ruff + mypy** — lint 与类型检查
 
@@ -58,10 +58,10 @@ uv sync          # 安装依赖（见 pyproject.toml）
 - Agent 启动和周期 refresh 使用 atomic runtime snapshot；`llmReady` 必须独立于 HTTP liveness， 并按 `missing_credentials` / `invalid_credentials` / `unreachable` /
   `model_unavailable` / `ready` fail-closed。
 - `/internal/v1/agent/chat` 显式接收 `provider`、`model` 和 `toolMode`； `toolMode=none` 不初始化 MCP，`workspace` 模式必须绑定 workspace 且不得复用其他 workspace 的 MCP context。
-- type-specific sender：Chat 按连接 `apiTypeId/version` 直发 CP 快照的用户请求体（`${xh.*}` 单遍替换、`$${...}` 字面量、结构化历史 splice 仅在约定槽位）；
-  model / 凭据 / baseUrl 取租约 grant，非 chat 类型 dispatch 前 fail-closed。
-- RAG 请求级适配：`/internal/v1/agent/rag/*` 按请求携带非密 `embeddingProfile` + 一次性租约，逐请求换取 grant 构造 adapter，并按完整身份 tuple 分区（见 DEV-013 §3.7）。
-- Chat RAG：仅原 API-native 模板未转义 `xh.rag_context` 数据槽触发检索；独立 embedding lease 兑换携 Run `runId`，失败在 Chat dispatch 前拒绝；
+- type-specific sender：Chat 按连接 `apiTypeId/version` 渲染 CP 快照的用户请求体（`${xh.*}` 单遍替换、`$${...}` 字面量、结构化历史 splice 仅在约定槽位）；
+  渲染结果只经 CP `/internal/v1/llm/dispatch` 发送；Agent 不持有 provider key/baseUrl，不从本地环境读取 provider credential。
+- RAG ownership：CP 是 RAG 数据面唯一 owner，负责检索、embedding、存储与审计；Agent 不暴露 RAG、embedding 或 model-discovery 内部路由。
+- Chat RAG：CP 在 Run 启动前检索并冻结 `rag_context`；Agent 只在原 API-native 模板未转义 `xh.rag_context` 数据槽时消费该结果；
   RAG 不进入 instructions / ContextEpoch；检索日志不得记录原始异常 traceback。
 - 每个 catch 必须有日志 + stacktrace。
 - `interfaces/` 目录下禁止直接 import `langchain*`；LangChain 特定代码收敛到`agent_runner/langgraph_runner.py` 和 `adapters/`。
