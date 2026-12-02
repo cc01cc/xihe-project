@@ -121,7 +121,7 @@ public class McpCatalogService {
         String name = request == null || request.name() == null || request.name().isBlank()
                 ? entry.id() : request.name().trim();
         String workspaceId = null;
-        if ("playwright".equals(entry.id()) && enabled) {
+        if (requiresStartupProbe(entry) && enabled) {
             if (startupVerifier == null || !name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
                 throw new CpApiException(HttpStatus.CONFLICT, "MCP_STARTUP_UNAVAILABLE",
                         "The MCP startup verifier or a valid server name is required.");
@@ -146,7 +146,8 @@ public class McpCatalogService {
         InstanceMcpServerView server = registry.create(actorUserId, upsert);
         if (workspaceId != null) {
             try {
-                startupVerifier.verify(workspaceId, name);
+                startupVerifier.verify(workspaceId, name,
+                        requiresToolProbe(entry) ? entry.id() : null);
             } catch (RuntimeException error) {
                 boolean stopped = startupVerifier.stop(workspaceId, name);
                 boolean removed = false;
@@ -280,6 +281,14 @@ public class McpCatalogService {
                         + entry.id());
             }
         }
+    }
+
+    private static boolean requiresStartupProbe(CatalogEntry entry) {
+        return "playwright".equals(entry.id());
+    }
+
+    private static boolean requiresToolProbe(CatalogEntry entry) {
+        return "playwright".equals(entry.id());
     }
 
     private static CpApiException invalid(String detail) {

@@ -116,7 +116,8 @@ public class McpProxyController extends McpProxyControllerRules {
      */
     /** PLAN-0308（spec S2.2 规则 5 + 决策 #31）：只由 CP 写入的出站策略头。 */
     private static final List<String> OUTBOUND_POLICY_HEADERS = List.of(
-            "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit");
+            "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit",
+            "X-Xihe-Web-Fetch-Allowed-Hosts");
     /** PLAN-0344 T1.2：job 工具集（结果需同步到 job_state 档案）。 */
     /**
      * PLAN-0373 决策 #9（supersede #5「全 tools/call」字面）：job 时限注入面 =
@@ -179,6 +180,7 @@ public class McpProxyController extends McpProxyControllerRules {
 
     @Value("${cp.mcp.runtime-url:http://localhost:12633}")
     private String runtimeBaseUrl;
+    private com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy;
 
     @Value("${cp.agent-api-token:dev-token-not-secure}")
     private String runtimeServiceToken;
@@ -397,6 +399,17 @@ public class McpProxyController extends McpProxyControllerRules {
 
     public String runtimeServiceToken() {
         return runtimeServiceToken;
+    }
+
+    public java.util.List<String> webFetchAllowedHosts() {
+        return outboundUrlPolicy == null ? List.of() : outboundUrlPolicy.webFetchAllowedHosts();
+    }
+
+    /** task-1736: the single configured policy source; absent in hand-built fixtures = fail closed. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOutboundUrlPolicy(
+            com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy) {
+        this.outboundUrlPolicy = outboundUrlPolicy;
     }
 
     public Map<String, AtomicLong> toolGenerations() {

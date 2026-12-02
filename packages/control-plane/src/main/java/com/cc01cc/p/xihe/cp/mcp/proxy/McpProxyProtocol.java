@@ -91,6 +91,33 @@ public final class McpProxyProtocol {
         }
     }
 
+    /**
+     * task-1736: web_fetch targets are a CP-owned policy axis. The header is
+     * written only for that tool; every other tool gets no target list at all,
+     * so Runtime's environment fallback cannot make a non-web tool inherit it.
+     */
+    public static void applyWebFetchTargetPolicy(
+            HttpHeaders headers, String toolName, java.util.List<String> allowlist) {
+        if (!"web_fetch".equals(toolName)) {
+            return;
+        }
+        headers.set("X-Xihe-Web-Fetch-Allowed-Hosts", webFetchTargetHeader(allowlist == null
+                ? "" : String.join(",", allowlist)));
+    }
+
+    /** Empty instance configuration must be explicit on the wire, not an omitted header. */
+    public static String webFetchTargetHeader(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "none";
+        }
+        String normalized = String.join(",", java.util.Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .map(value -> value.toLowerCase(java.util.Locale.ROOT))
+                .toList());
+        return normalized.isEmpty() ? "none" : normalized;
+    }
+
     public void copyDomainCorrelationHeaders(HttpHeaders headers, HttpRequest.Builder builder) {
         for (String headerName : List.of(
                 "X-Tool-Call-Id", "X-Mcp-Invocation-Id", "X-Job-Id",

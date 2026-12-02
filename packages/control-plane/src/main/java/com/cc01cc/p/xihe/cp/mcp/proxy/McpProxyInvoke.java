@@ -432,6 +432,7 @@ public class McpProxyInvoke {
         mutable.remove("X-Xihe-Tool-Timeout-Per-Call");
         mutable.set("X-Xihe-Tool-Timeout-S", String.valueOf(waits.runtimeSeconds()));
         mutable.set("X-Xihe-Tool-Timeout-Origin", waits.origin());
+        McpProxyProtocol.applyWebFetchTargetPolicy(mutable, toolName, host.webFetchAllowedHosts());
         // T3.4②（决策 #31）：输出上限授权（调用方只可收窄）；未配置时不下发该头。
         Long outputLimit = support.resolveConfigOutputLimit(wsId, access.userId());
         if (outputLimit != null) {
@@ -474,7 +475,6 @@ public class McpProxyInvoke {
             body = support.writeJobTimeoutArgument(body, jobEffective);
             rewritten = support.writeJobTimeoutArgument(rewritten, jobEffective);
         }
-
         if ("__system__".equals(serverId)) {
             return transport.forwardToRuntime(wsId, null, body, headers, sessionId, access,
                     forwardWait, policySummary, lineageReservation);

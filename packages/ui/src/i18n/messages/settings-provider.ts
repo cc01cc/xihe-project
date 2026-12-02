@@ -42,7 +42,7 @@ export const shardMessages = {
             enableHint: "请确认是否在添加后启用；需要凭据的条目须先配置凭据。",
             startupRegistered: "注册：完成",
             startupRuntime: "运行时：就绪",
-            startupVerified: "包启动与 tools/list：通过（未执行 tools/call）",
+            startupVerified: "包启动与 tools/list：通过；Playwright 探测已执行 tools/call",
             startupEnabled: "启用：完成（工具调用仍受权限控制）",
             browserPrerequisite: "需要已安装的系统 Chrome；如未安装，请先安装 Chrome 后重试。",
             confirmAdd: "确认添加",
@@ -352,7 +352,8 @@ export const shardMessages = {
                 "Choose whether to enable the entry; configure any required credentials first.",
             startupRegistered: "Registration: complete",
             startupRuntime: "Runtime: ready",
-            startupVerified: "Package startup and tools/list: passed (tools/call not executed)",
+            startupVerified:
+                "Package startup and tools/list: passed; Playwright probe executed tools/call",
             startupEnabled: "Enabled: yes (tool calls remain subject to permissions)",
             browserPrerequisite: "System Chrome is required. Install Chrome and retry if missing.",
             confirmAdd: "Confirm",

@@ -76,4 +76,16 @@ class OutboundUrlPolicyTest {
                 URI.create("https://api.example.com/v1"),
                 URI.create("http://api.example.com/models")));
     }
+
+    @Test
+    void webFetchAllowlistIsSeparateFromProviderEgress() {
+        OutboundUrlPolicy policy =
+                new OutboundUrlPolicy("provider.example", false, "web.example");
+
+        assertEquals(java.util.List.of("web.example"), policy.webFetchAllowedHosts());
+        assertEquals("provider.example",
+                policy.requireSafe("https://provider.example/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://web.example/v1", "Base URL", true));
+    }
 }

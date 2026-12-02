@@ -141,6 +141,31 @@ class McpProxyWiringTest {
         }
     }
 
+    @Test
+    @DisplayName("task-1736：web_fetch 目标只从 OutboundUrlPolicy 读取；空配置显式发 none")
+    void webFetchTargetsComeOnlyFromOutboundPolicy() {
+        var policy = new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", false, "web.example");
+        controller.setOutboundUrlPolicy(policy);
+
+        HttpHeaders headers = new HttpHeaders();
+        com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyProtocol.applyWebFetchTargetPolicy(
+                headers, "web_fetch", controller.webFetchAllowedHosts());
+
+        assertTrue(controller.webFetchAllowedHosts().contains("web.example"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "web.example", headers.getFirst("X-Xihe-Web-Fetch-Allowed-Hosts"));
+
+        var empty = new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", false, "");
+        controller.setOutboundUrlPolicy(empty);
+        HttpHeaders emptyHeaders = new HttpHeaders();
+        com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyProtocol.applyWebFetchTargetPolicy(
+                emptyHeaders, "web_fetch", controller.webFetchAllowedHosts());
+
+        org.junit.jupiter.api.Assertions.assertTrue(controller.webFetchAllowedHosts().isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "none", emptyHeaders.getFirst("X-Xihe-Web-Fetch-Allowed-Hosts"));
+    }
+
     private static Object privateField(Object target, String name) throws Exception {
         Class<?> type = target.getClass();
         while (type != null) {

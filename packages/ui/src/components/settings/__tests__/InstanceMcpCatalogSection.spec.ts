@@ -225,6 +225,7 @@ describe("InstanceMcpCatalogSection", () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain("包启动与 tools/list：通过");
+        expect(wrapper.text()).toContain("Playwright 探测已执行 tools/call");
         expect(wrapper.text()).toContain("tools/list");
         expect(wrapper.text()).toContain("tools/call");
         wrapper.unmount();

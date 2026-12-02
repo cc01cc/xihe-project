@@ -53,7 +53,8 @@ public final class McpProxyConstants {
     public static final String REMOTE_SCOPE = "mcp:tools";
 
     public static final List<String> OUTBOUND_POLICY_HEADERS = List.of(
-            "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit");
+            "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit",
+            "X-Xihe-Web-Fetch-Allowed-Hosts");
 
     public static final Set<String> JOB_TOOLS = Set.of(
             "start_background_process", "get_background_process", "cancel_background_process");

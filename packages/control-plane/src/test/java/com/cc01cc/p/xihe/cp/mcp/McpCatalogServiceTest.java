@@ -152,7 +152,8 @@ class McpCatalogServiceTest {
         when(runtimes.resolve(eq("npx"), any())).thenReturn(new ResolvedCommand("node", List.of()));
         when(verifier.workspaceFor("admin")).thenReturn("workspace");
         when(mockRegistry.create(eq("admin"), any())).thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
-        doThrow(new IllegalStateException("startup failed")).when(verifier).verify("workspace", "playwright");
+        doThrow(new IllegalStateException("startup failed")).when(verifier)
+                .verify("workspace", "playwright", "playwright");
         when(verifier.stop("workspace", "playwright")).thenReturn(true);
         McpCatalogService service = new McpCatalogService(mockRegistry, mock(AuditLogger.class),
                 new ObjectMapper(), runtimes, verifier, catalog.toString());

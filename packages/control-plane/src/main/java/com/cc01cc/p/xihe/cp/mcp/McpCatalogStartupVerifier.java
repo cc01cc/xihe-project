@@ -16,6 +16,10 @@ import java.time.Duration;
 
 @Service
 public class McpCatalogStartupVerifier {
+    private static final String PLAYWRIGHT_NAVIGATE_PROBE =
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\","
+                    + "\"params\":{\"name\":\"browser_navigate\","
+                    + "\"arguments\":{\"url\":\"https://example.com/\"}}}";
     private final WorkspaceService workspaces;
     private final InstanceMcpMaterializationService materialization;
     private final ObjectMapper json;
@@ -42,24 +46,29 @@ public class McpCatalogStartupVerifier {
     }
 
     public void verify(String workspaceId, String serverName) {
+        verify(workspaceId, serverName, null);
+    }
+
+    /**
+     * @param probeTool catalog id whose safe probe action may run after tools/list; null
+     *                  keeps the verification read-only (tools/list only).
+     */
+    public void verify(String workspaceId, String serverName, String probeTool) {
         materialization.synchronize(workspaceId);
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
-                            + "/mcp/stdio/" + serverName))
-                    .header("Authorization", "Bearer " + token)
-                    .header("Content-Type", "application/json")
-                    .timeout(Duration.ofSeconds(90))
-                    .POST(HttpRequest.BodyPublishers.ofString(
-                            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}"))
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonNode body = json.readTree(response.body());
-            if (response.statusCode() / 100 != 2 || body == null || body.has("error")
-                    || !body.path("result").path("tools").isArray()
-                    || body.path("result").path("tools").isEmpty()) {
+            JsonNode list = post(workspaceId, serverName,
+                    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}");
+            if (!list.path("result").path("tools").isArray()
+                    || list.path("result").path("tools").isEmpty()) {
                 throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
-                        "MCP startup or tools/list failed (HTTP " + response.statusCode() + ").");
+                        "MCP startup or tools/list failed.");
+            }
+            if ("playwright".equals(probeTool) && hasTool(list, "browser_navigate")) {
+                JsonNode call = post(workspaceId, serverName, PLAYWRIGHT_NAVIGATE_PROBE);
+                if (call.has("error") || call.path("result").path("isError").asBoolean(false)) {
+                    throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
+                            "MCP startup probe tools/call failed.");
+                }
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -71,6 +80,33 @@ public class McpCatalogStartupVerifier {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
                     "MCP startup or tools/list failed: " + error.getClass().getSimpleName(), error);
         }
+    }
+
+    private JsonNode post(String workspaceId, String serverName, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
+                        + "/mcp/stdio/" + serverName))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(90))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        JsonNode parsed = json.readTree(response.body());
+        if (response.statusCode() / 100 != 2 || parsed == null || parsed.has("error")) {
+            throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
+                    "MCP startup request failed (HTTP " + response.statusCode() + ").");
+        }
+        return parsed;
+    }
+
+    private static boolean hasTool(JsonNode body, String name) {
+        for (JsonNode tool : body.path("result").path("tools")) {
+            if (name.equals(tool.path("name").asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean stop(String workspaceId, String serverName) {

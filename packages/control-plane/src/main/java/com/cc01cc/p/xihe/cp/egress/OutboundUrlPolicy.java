@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.egress;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -29,13 +30,21 @@ public class OutboundUrlPolicy {
     private final List<String> allowedHosts;
     private final boolean allowLoopback;
     private final List<String> catalogOrigins;
+    private final List<String> webFetchAllowedHosts;
 
+    @Autowired
     public OutboundUrlPolicy(
             @Value("${cp.egress.allowed-hosts:}") String allowedHosts,
-            @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback) {
+            @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback,
+            @Value("${cp.egress.web-fetch-allowed-hosts:}") String webFetchAllowedHosts) {
         this.allowedHosts = parseHosts(allowedHosts);
         this.allowLoopback = allowLoopback;
         this.catalogOrigins = loadCatalogOrigins();
+        this.webFetchAllowedHosts = parseHosts(webFetchAllowedHosts);
+    }
+
+    public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback) {
+        this(allowedHosts, allowLoopback, "");
     }
 
     /**
@@ -61,6 +70,19 @@ public class OutboundUrlPolicy {
         URI uri = resolved.uri();
         return new OutboundTarget(uri, normalizeHost(uri.getHost()), effectivePort(uri),
                 resolved.addresses(), resolved.loopback());
+    }
+
+    /**
+     * web_fetch target policy. This is deliberately separate from the provider
+     * egress allowlist: an operator approving an LLM inference origin must not
+     * implicitly approve arbitrary public content fetching, and vice versa.
+     *
+     * <p>Returned hosts are the normalized allowlist entries the Runtime should
+     * enforce. An empty list is a valid configuration state, but callers must
+     * fail closed instead of treating it as "allow all".</p>
+     */
+    public List<String> webFetchAllowedHosts() {
+        return webFetchAllowedHosts;
     }
 
     private Resolved resolve(String value, String field, boolean allowUnresolvable) {
