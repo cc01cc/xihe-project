@@ -77,29 +77,29 @@ export interface CalendarBusyBlock {
     masked: boolean;
 }
 
-export const AVAILABILITY_LABELS: Record<CalendarAvailability, string> = {
-    free: "空闲",
-    busy: "忙",
-    tentative: "暂定",
+export const AVAILABILITY_LABEL_KEYS: Record<CalendarAvailability, string> = {
+    free: "workspaceNav.calendarPage.availability.free",
+    busy: "workspaceNav.calendarPage.availability.busy",
+    tentative: "workspaceNav.calendarPage.availability.tentative",
 };
 
-export const DISTURBANCE_LABELS: Record<CalendarDisturbance, string> = {
-    silent: "静默",
-    async: "异步",
-    urgent: "紧急",
-    live: "实时",
+export const DISTURBANCE_LABEL_KEYS: Record<CalendarDisturbance, string> = {
+    silent: "workspaceNav.calendarPage.disturbance.silent",
+    async: "workspaceNav.calendarPage.disturbance.async",
+    urgent: "workspaceNav.calendarPage.disturbance.urgent",
+    live: "workspaceNav.calendarPage.disturbance.live",
 };
 
-export const QUESTION_POLICY_LABELS: Record<CalendarAgentQuestionPolicy, string> = {
-    allowed: "允许提问",
-    async_only: "仅异步提问",
-    blocked: "禁止提问",
+export const QUESTION_POLICY_LABEL_KEYS: Record<CalendarAgentQuestionPolicy, string> = {
+    allowed: "workspaceNav.calendarPage.questionPolicy.allowed",
+    async_only: "workspaceNav.calendarPage.questionPolicy.async_only",
+    blocked: "workspaceNav.calendarPage.questionPolicy.blocked",
 };
 
-export const STATUS_LABELS: Record<CalendarStatus, string> = {
-    proposed: "待接受",
-    accepted: "已接受",
-    declined: "已拒绝",
-    cancelled: "已取消",
-    confirmed: "已确认",
+export const STATUS_LABEL_KEYS: Record<CalendarStatus, string> = {
+    proposed: "workspaceNav.calendarPage.status.proposed",
+    accepted: "workspaceNav.calendarPage.status.accepted",
+    declined: "workspaceNav.calendarPage.status.declined",
+    cancelled: "workspaceNav.calendarPage.status.cancelled",
+    confirmed: "workspaceNav.calendarPage.status.confirmed",
 };

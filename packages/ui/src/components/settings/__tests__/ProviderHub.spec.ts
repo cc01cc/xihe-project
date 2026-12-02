@@ -1471,6 +1471,34 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
+    it("reloads the layer profile after verify and reports the auto default model", async () => {
+        const wrapper = await mountHub();
+        const store = useConfigStore();
+        const loadLayerDomains = vi
+            .spyOn(store, "loadLayerDomains")
+            .mockImplementation(async (layer) => {
+                store.layerConfig[layer] = {
+                    ...store.layerConfig[layer],
+                    "model-config": {
+                        profile: JSON.stringify({
+                            providerId: user.providerId,
+                            connectionKey: user.connectionKey,
+                            model: "wire-model",
+                        }),
+                    },
+                };
+            });
+        const modal = await openManage(wrapper);
+        await modal.get('[data-testid="provider-connection-detail-verify"]').trigger("click");
+        await flushPromises();
+
+        expect(loadLayerDomains).toHaveBeenCalledWith("user");
+        expect(toast.success).toHaveBeenCalledWith(
+            i18n.global.t("settings.providerHub.toastDefaultModelReady"),
+        );
+        wrapper.unmount();
+    });
+
     it("saves then auto-verifies the connection once (task-1404)", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);

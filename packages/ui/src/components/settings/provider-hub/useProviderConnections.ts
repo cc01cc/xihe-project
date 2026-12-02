@@ -377,6 +377,35 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
         }
     }
 
+    /**
+     * A verify may have let CP's finalizer write the layer's default profile. Re-read the layer
+     * before reporting success so the badge/ready state is the server's answer, not a local guess.
+     */
+    async function refreshDefaultsAfterVerify(connection: ProviderConnection): Promise<boolean> {
+        try {
+            await input.configStore.loadLayerDomains(input.currentLayer.value);
+            input.refreshProfileWarning();
+            const profile = input.storedProfile.value;
+            return !!profile
+                && profile.providerId === connection.providerId
+                && profile.connectionKey === connection.connectionKey;
+        } catch (cause) {
+            logger.warn("Provider defaults refresh after verify failed", cause);
+            return false;
+        }
+    }
+
+    async function reportVerifyReady(connection: ProviderConnection) {
+        const defaultReady = await refreshDefaultsAfterVerify(connection);
+        toast.success(
+            t(
+                defaultReady
+                    ? "settings.providerHub.toastDefaultModelReady"
+                    : "settings.providerHub.toastVerifyOk",
+            ),
+        );
+    }
+
     function validateForm(): boolean {
         const provider = input.selectedProvider.value;
         if (!provider) return false;
@@ -633,6 +662,8 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
                         status: input.statusLabel(result.connection.status),
                     }),
                 );
+            } else {
+                await reportVerifyReady(result.connection);
             }
         } catch (cause: unknown) {
             logger.warn("Provider Hub credential save failed", cause);
@@ -674,14 +705,15 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             input.configStore.invalidateProviderConnections();
             await load();
             watchVerifyTerminal(connection.id);
-            if (result.connection.status === "READY")
-                toast.success(t("settings.providerHub.toastVerifyOk"));
-            else
+            if (result.connection.status === "READY") {
+                await reportVerifyReady(result.connection);
+            } else {
                 toast.error(
                     t("settings.providerHub.toastStatus", {
                         status: input.statusLabel(result.connection.status),
                     }),
                 );
+            }
         } catch (cause: unknown) {
             logger.warn("Provider Hub form verification failed", cause);
             toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));
@@ -698,14 +730,15 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             input.configStore.invalidateProviderConnections();
             await load();
             watchVerifyTerminal(connection.id);
-            if (result.connection.status === "READY")
-                toast.success(t("settings.providerHub.toastVerifyOk"));
-            else
+            if (result.connection.status === "READY") {
+                await reportVerifyReady(result.connection);
+            } else {
                 toast.error(
                     t("settings.providerHub.toastStatus", {
                         status: input.statusLabel(result.connection.status),
                     }),
                 );
+            }
         } catch (cause: unknown) {
             logger.warn("Provider Hub verification failed", cause);
             toast.error(verifyFailureText(t, cause, t("settings.providerHub.toastVerifyFailed")));

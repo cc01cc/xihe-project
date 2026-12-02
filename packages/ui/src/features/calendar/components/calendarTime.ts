@@ -37,11 +37,14 @@ export interface CalendarBusySegment extends CalendarBusyBlock {
     endMinute: number;
 }
 
-export const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
-
 const MINUTE_MS = 60_000;
 const MONTH_CELL_COUNT = 42;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_START = new Date(2024, 0, 1);
+
+function intlLocale(locale: string): string {
+    return locale.startsWith("zh") ? "zh-Hans" : "en";
+}
 
 function pad(value: number): string {
     return String(value).padStart(2, "0");
@@ -110,12 +113,35 @@ export function monthLoadWindow(anchor: Date): CalendarDateWindow {
     };
 }
 
-export function monthLabel(date: Date): string {
-    return `${date.getFullYear()}年${date.getMonth() + 1}月`;
+export function monthLabel(date: Date, locale: string): string {
+    return new Intl.DateTimeFormat(intlLocale(locale), {
+        year: "numeric",
+        month: "long",
+    }).format(date);
 }
 
-export function weekdayLabel(date: Date): string {
-    return WEEKDAY_LABELS[(date.getDay() + 6) % 7] ?? "";
+export function weekdayLabels(locale: string, width: "short" | "narrow" = "short"): string[] {
+    const formatter = new Intl.DateTimeFormat(intlLocale(locale), { weekday: width });
+    return Array.from({ length: 7 }, (_, index) =>
+        formatter.format(addCalendarDays(WEEK_START, index)),
+    );
+}
+
+export function weekdayLabel(
+    date: Date,
+    locale: string,
+    width: "short" | "narrow" = "short",
+): string {
+    return new Intl.DateTimeFormat(intlLocale(locale), { weekday: width }).format(date);
+}
+
+export function calendarRangeLabel(start: Date, end: Date, locale: string): string {
+    const formatter = new Intl.DateTimeFormat(intlLocale(locale), {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+    return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 export function clockLabel(minuteOfDay: number): string {

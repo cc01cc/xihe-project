@@ -615,7 +615,7 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                 {
                     id: "browser-tools",
                     labelKey: "settings.ia.navBrowserTools",
-                    pageTitleKey: "settings.browserToolsTitle",
+                    pageTitleKey: "settings.ia.browserToolsTitle",
                     path: "/settings/browser-tools",
                 },
                 {

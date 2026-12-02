@@ -435,7 +435,9 @@ onMounted(() => {
 </script>
 
 <template>
-    <section
+    <main
+        id="main-content"
+        tabindex="-1"
         class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6"
         data-testid="notifications-page"
     >
@@ -864,5 +866,5 @@ onMounted(() => {
                 </div>
             </div>
         </div>
-    </section>
+    </main>
 </template>

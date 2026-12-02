@@ -33,6 +33,7 @@ import {
 } from "../components/calendarTypes";
 import {
     addCalendarDays,
+    calendarRangeLabel,
     monthLoadWindow,
     monthLabel,
     startOfCalendarWeek,
@@ -41,36 +42,8 @@ import {
     type CalendarScheduleLayout,
 } from "../components/calendarTime";
 
-const copy = {
-    title: "日历",
-    description: "安排回答“什么时候、谁在、能否打扰”；实际只记录本人确认的活动。",
-    schedule: "安排",
-    actual: "实际",
-    addSchedule: "新建日程",
-    addActual: "确认实际",
-    refresh: "刷新",
-    loading: "日历加载中…",
-    loadFailed: "日历加载失败",
-    createFailed: "创建日程失败",
-    actionFailed: "更新日程失败",
-    emptySchedule: "还没有安排",
-    emptyScheduleDesc: "新建议程，或接受 Agent/他人提出的时间安排。",
-    emptyActual: "还没有本人确认的实际活动",
-    emptyActualDesc: "实际视图不会从 run、任务或文件事件自动推断；请由本人明确确认。",
-    actualHint: "实际视图只显示本人确认的记录，并单独标注 Agent 上报。",
-    layoutList: "列表",
-    layoutWeek: "周",
-    layoutMonth: "月",
-    layoutLabel: "安排布局",
-    previousPeriod: "上一段",
-    nextPeriod: "下一段",
-    today: "今天",
-    loadingWeek: "周视图加载中…",
-    loadingMonth: "月视图加载中…",
-} as const;
-
 const route = useRoute();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
 const activeView = ref<CalendarViewKind>("schedule");
 const scheduleLayout = ref<CalendarScheduleLayout>("list");
@@ -128,24 +101,30 @@ const layoutLabel = computed(() => {
     if (scheduleLayout.value === "week") {
         const start = startOfCalendarWeek(anchorDate.value);
         const end = addCalendarDays(start, 6);
-        return `${monthLabel(start)} ${start.getDate()}日 – ${monthLabel(end)} ${end.getDate()}日`;
+        return calendarRangeLabel(start, end, locale.value);
     }
-    if (scheduleLayout.value === "month") return monthLabel(anchorDate.value);
+    if (scheduleLayout.value === "month") return monthLabel(anchorDate.value, locale.value);
     return "";
 });
 
 const loadingLabel = computed(() => {
-    if (scheduleLayout.value === "week") return copy.loadingWeek;
-    if (scheduleLayout.value === "month") return copy.loadingMonth;
-    return copy.loading;
+    if (scheduleLayout.value === "week") return t("workspaceNav.calendarPage.loadingWeek");
+    if (scheduleLayout.value === "month") return t("workspaceNav.calendarPage.loadingMonth");
+    return t("workspaceNav.calendarPage.loading");
 });
 
 const busyWindowLabel = computed(() => {
-    if (activeView.value === "actual") return "近 30 天";
-    if (scheduleLayout.value === "week") return "本周";
-    if (scheduleLayout.value === "month") return "本月";
-    return "未来 30 天";
+    if (activeView.value === "actual") return t("workspaceNav.calendarPage.busyPast30Days");
+    if (scheduleLayout.value === "week") return t("workspaceNav.calendarPage.busyThisWeek");
+    if (scheduleLayout.value === "month") return t("workspaceNav.calendarPage.busyThisMonth");
+    return t("workspaceNav.calendarPage.busyNext30Days");
 });
+
+const layoutOptions = computed((): Array<{ key: CalendarScheduleLayout; label: string }> => [
+    { key: "list", label: t("workspaceNav.calendarPage.layoutList") },
+    { key: "week", label: t("workspaceNav.calendarPage.layoutWeek") },
+    { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
+]);
 
 const selectedGridEvent = computed(
     () => visibleEvents.value.find((event) => event.id === selectedGridEventId.value) ?? null,
@@ -238,7 +217,7 @@ async function load(): Promise<void> {
     } catch (cause) {
         if (sequence !== loadSequence) return;
         events.value = [];
-        error.value = presentCauseError(t, cause, copy.loadFailed);
+        error.value = presentCauseError(t, cause, t("workspaceNav.calendarPage.loadFailed"));
     } finally {
         if (sequence === loadSequence) loading.value = false;
     }
@@ -267,7 +246,11 @@ async function loadBusy(): Promise<void> {
     } catch (cause) {
         if (sequence !== busySequence) return;
         busyBlocks.value = [];
-        busyError.value = presentCauseError(t, cause, "团队忙闲加载失败").copy;
+        busyError.value = presentCauseError(
+            t,
+            cause,
+            t("workspaceNav.calendarPage.busyLoadFailed"),
+        ).copy;
     } finally {
         if (sequence === busySequence) busyLoading.value = false;
     }
@@ -294,7 +277,11 @@ async function createEvent(input: CalendarEventInput): Promise<void> {
         formOpen.value = false;
         await Promise.all([load(), loadBusy()]);
     } catch (cause) {
-        formError.value = presentCauseError(t, cause, copy.createFailed).copy;
+        formError.value = presentCauseError(
+            t,
+            cause,
+            t("workspaceNav.calendarPage.createFailed"),
+        ).copy;
     } finally {
         formBusy.value = false;
     }
@@ -319,7 +306,11 @@ async function patchEvent(
         });
         await Promise.all([load(), loadBusy()]);
     } catch (cause) {
-        actionError.value = presentCauseError(t, cause, copy.actionFailed).copy;
+        actionError.value = presentCauseError(
+            t,
+            cause,
+            t("workspaceNav.calendarPage.actionFailed"),
+        ).copy;
     } finally {
         actionBusy.value = "";
     }
@@ -352,7 +343,9 @@ onMounted(() => {
 </script>
 
 <template>
-    <section
+    <main
+        id="main-content"
+        tabindex="-1"
         class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 sm:p-6"
         data-testid="calendar-page"
     >
@@ -360,9 +353,11 @@ onMounted(() => {
             <div class="min-w-0">
                 <h1 class="flex items-center gap-2 text-lg font-semibold">
                     <CalendarDays class="size-5 text-muted-foreground" aria-hidden="true" />
-                    {{ copy.title }}
+                    {{ t("workspaceNav.calendarPage.title") }}
                 </h1>
-                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">{{ copy.description }}</p>
+                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                    {{ t("workspaceNav.calendarPage.description") }}
+                </p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-1.5">
                 <Button
@@ -375,11 +370,15 @@ onMounted(() => {
                     "
                 >
                     <RefreshCw class="size-3.5" aria-hidden="true" />
-                    {{ copy.refresh }}
+                    {{ t("workspaceNav.calendarPage.refresh") }}
                 </Button>
                 <Button size="sm" data-testid="calendar-add" @click="openForm">
                     <Plus class="size-3.5" aria-hidden="true" />
-                    {{ activeView === "actual" ? copy.addActual : copy.addSchedule }}
+                    {{
+                        activeView === "actual"
+                            ? t("workspaceNav.calendarPage.addActual")
+                            : t("workspaceNav.calendarPage.addSchedule")
+                    }}
                 </Button>
             </div>
         </header>
@@ -421,8 +420,11 @@ onMounted(() => {
                     data-testid="calendar-error"
                 >
                     <div class="min-w-0">
-                        <p>{{ copy.loadFailed }}</p>
-                        <p v-if="error.copy !== copy.loadFailed" class="mt-0.5 text-xs">
+                        <p>{{ t("workspaceNav.calendarPage.loadFailed") }}</p>
+                        <p
+                            v-if="error.copy !== t('workspaceNav.calendarPage.loadFailed')"
+                            class="mt-0.5 text-xs"
+                        >
                             {{ error.copy }}
                         </p>
                         <Collapsible v-if="error.code || error.technicalDetail">
@@ -463,14 +465,14 @@ onMounted(() => {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <TabsList class="w-fit">
                             <TabsTrigger value="schedule" data-testid="calendar-tab-schedule">
-                                {{ copy.schedule }}
+                                {{ t("workspaceNav.calendarPage.scheduleTab") }}
                             </TabsTrigger>
                             <TabsTrigger value="actual" data-testid="calendar-tab-actual">
-                                {{ copy.actual }}
+                                {{ t("workspaceNav.calendarPage.actualTab") }}
                             </TabsTrigger>
                         </TabsList>
                         <p v-if="activeView === 'actual'" class="text-xs text-muted-foreground">
-                            {{ copy.actualHint }}
+                            {{ t("workspaceNav.calendarPage.actualHint") }}
                         </p>
                     </div>
                     <TabsContent value="schedule" class="mt-3">
@@ -478,16 +480,12 @@ onMounted(() => {
                             <div
                                 class="flex flex-wrap items-center gap-1"
                                 role="group"
-                                :aria-label="copy.layoutLabel"
+                                :aria-label="t('workspaceNav.calendarPage.layoutLabel')"
                                 data-testid="calendar-layout-switcher"
                                 @keydown="handleLayoutKeydown"
                             >
                                 <button
-                                    v-for="option in [
-                                        { key: 'list', label: copy.layoutList },
-                                        { key: 'week', label: copy.layoutWeek },
-                                        { key: 'month', label: copy.layoutMonth },
-                                    ] as Array<{ key: CalendarScheduleLayout; label: string }>"
+                                    v-for="option in layoutOptions"
                                     :key="option.key"
                                     type="button"
                                     class="rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -512,7 +510,7 @@ onMounted(() => {
                                     variant="ghost"
                                     size="icon-sm"
                                     type="button"
-                                    :aria-label="copy.previousPeriod"
+                                    :aria-label="t('workspaceNav.calendarPage.previousPeriod')"
                                     data-testid="calendar-period-prev"
                                     @click="shiftPeriod(-1)"
                                 >
@@ -528,7 +526,7 @@ onMounted(() => {
                                     variant="ghost"
                                     size="icon-sm"
                                     type="button"
-                                    :aria-label="copy.nextPeriod"
+                                    :aria-label="t('workspaceNav.calendarPage.nextPeriod')"
                                     data-testid="calendar-period-next"
                                     @click="shiftPeriod(1)"
                                 >
@@ -541,7 +539,7 @@ onMounted(() => {
                                     data-testid="calendar-period-today"
                                     @click="jumpToToday"
                                 >
-                                    {{ copy.today }}
+                                    {{ t("workspaceNav.calendarPage.today") }}
                                 </Button>
                             </div>
                         </div>
@@ -559,8 +557,12 @@ onMounted(() => {
                             data-testid="calendar-empty-schedule"
                         >
                             <EmptyHeader>
-                                <EmptyTitle>{{ copy.emptySchedule }}</EmptyTitle>
-                                <EmptyDescription>{{ copy.emptyScheduleDesc }}</EmptyDescription>
+                                <EmptyTitle>{{
+                                    t("workspaceNav.calendarPage.emptyScheduleTitle")
+                                }}</EmptyTitle>
+                                <EmptyDescription>{{
+                                    t("workspaceNav.calendarPage.emptyScheduleBody")
+                                }}</EmptyDescription>
                             </EmptyHeader>
                         </Empty>
                         <div
@@ -625,8 +627,12 @@ onMounted(() => {
                             data-testid="calendar-empty-actual"
                         >
                             <EmptyHeader>
-                                <EmptyTitle>{{ copy.emptyActual }}</EmptyTitle>
-                                <EmptyDescription>{{ copy.emptyActualDesc }}</EmptyDescription>
+                                <EmptyTitle>{{
+                                    t("workspaceNav.calendarPage.emptyActualTitle")
+                                }}</EmptyTitle>
+                                <EmptyDescription>{{
+                                    t("workspaceNav.calendarPage.emptyActualBody")
+                                }}</EmptyDescription>
                             </EmptyHeader>
                         </Empty>
                         <div v-else class="flex flex-col gap-2">
@@ -641,5 +647,5 @@ onMounted(() => {
                 </Tabs>
             </div>
         </div>
-    </section>
+    </main>
 </template>

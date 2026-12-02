@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { calendarMonthCells, buildCalendarDayLayouts } from "./calendarTime";
+import { useI18n } from "vue-i18n";
+import { calendarMonthCells, buildCalendarDayLayouts, weekdayLabels } from "./calendarTime";
 import type { CalendarEventRow } from "./calendarTypes";
+
+const { t, locale } = useI18n();
 
 const props = defineProps<{
     events: CalendarEventRow[];
@@ -18,14 +21,7 @@ const layouts = computed(() =>
         cells.value.map((cell) => cell.date),
     ),
 );
-const copy = {
-    emptyMonth: "这个月还没有安排",
-    emptyMonthHint: "切换周视图定位时段，或新建日程。",
-    monthGrid: "月日期格",
-    more: "更多",
-} as const;
-
-const weekdayShortLabels = ["一", "二", "三", "四", "五", "六", "日"] as const;
+const weekdayShortLabels = computed(() => weekdayLabels(locale.value, "narrow"));
 
 function segmentsFor(key: string) {
     return layouts.value.find((layout) => layout.key === key)?.segments ?? [];
@@ -44,20 +40,22 @@ function eventSummary(key: string): string[] {
             v-if="events.length === 0"
             class="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
         >
-            <span class="font-medium text-foreground">{{ copy.emptyMonth }}</span>
-            · {{ copy.emptyMonthHint }}
+            <span class="font-medium text-foreground">{{
+                t("workspaceNav.calendarPage.month.emptyTitle")
+            }}</span>
+            · {{ t("workspaceNav.calendarPage.month.emptyBody") }}
         </p>
         <div
             class="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
             data-testid="calendar-month-grid"
-            :aria-label="copy.monthGrid"
+            :aria-label="t('workspaceNav.calendarPage.month.grid')"
         >
             <div
                 class="grid grid-cols-7 border-b border-border bg-muted/20 text-center text-[11px] text-muted-foreground"
             >
                 <span
-                    v-for="label in weekdayShortLabels"
-                    :key="label"
+                    v-for="(label, index) in weekdayShortLabels"
+                    :key="`${label}-${index}`"
                     class="border-r border-border py-1.5 last:border-r-0"
                 >
                     {{ label }}
@@ -78,7 +76,11 @@ function eventSummary(key: string): string[] {
                     "
                     :data-testid="`calendar-month-day-${cell.key}`"
                     :data-in-month="cell.inMonth ? 'true' : 'false'"
-                    :aria-label="`${cell.key}${cell.isToday ? '，今天' : ''}`"
+                    :aria-label="
+                        cell.isToday
+                            ? t('workspaceNav.calendarPage.month.todayDate', { date: cell.key })
+                            : cell.key
+                    "
                     @click="emit('select', cell.date)"
                 >
                     <span
@@ -99,7 +101,8 @@ function eventSummary(key: string): string[] {
                         v-if="eventSummary(cell.key).length > 2"
                         class="text-[10px] text-muted-foreground"
                     >
-                        +{{ eventSummary(cell.key).length - 2 }} {{ copy.more }}
+                        +{{ eventSummary(cell.key).length - 2 }}
+                        {{ t("workspaceNav.calendarPage.month.more") }}
                     </span>
                 </button>
             </div>

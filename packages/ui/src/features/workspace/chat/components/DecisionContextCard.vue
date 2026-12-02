@@ -59,7 +59,11 @@ async function load(): Promise<void> {
         rows.value = (Array.isArray(next) ? next : []).filter((row) => row.status === "effective");
     } catch (cause) {
         rows.value = null;
-        error.value = presentCauseError(t, cause, "相关决策加载失败").copy;
+        error.value = presentCauseError(
+            t,
+            cause,
+            t("sessionSettings.relatedDecisionsLoadFailed"),
+        ).copy;
     } finally {
         loading.value = false;
     }
@@ -82,26 +86,32 @@ onMounted(() => void load());
         <header class="flex items-center gap-2">
             <BookOpenCheck class="size-4 text-muted-foreground" />
             <div>
-                <h2 class="text-sm font-semibold">相关生效决策</h2>
-                <p class="text-xs text-muted-foreground">只读；按工作区与项目线过滤。</p>
+                <h2 class="text-sm font-semibold">
+                    {{ t("sessionSettings.relatedDecisionsTitle") }}
+                </h2>
+                <p class="text-xs text-muted-foreground">
+                    {{ t("sessionSettings.relatedDecisionsDescription") }}
+                </p>
             </div>
         </header>
 
         <p v-if="loading" class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
             <LoaderCircle class="size-3.5 animate-spin" />
-            决策加载中…
+            {{ t("sessionSettings.relatedDecisionsLoading") }}
         </p>
         <div v-else-if="error" class="mt-3 flex items-center justify-between gap-3 text-xs">
             <span role="alert">{{ error }}</span>
             <Button variant="outline" size="sm" @click="load">
                 <RefreshCw class="mr-1 size-3.5" />
-                重试
+                {{ t("sessionSettings.relatedDecisionsRetry") }}
             </Button>
         </div>
         <Empty v-else-if="!rows?.length" class="py-4">
             <EmptyHeader>
-                <EmptyTitle>没有相关决策</EmptyTitle>
-                <EmptyDescription>当前工作区和项目线没有已生效决策。</EmptyDescription>
+                <EmptyTitle>{{ t("sessionSettings.relatedDecisionsEmptyTitle") }}</EmptyTitle>
+                <EmptyDescription>{{
+                    t("sessionSettings.relatedDecisionsEmptyDescription")
+                }}</EmptyDescription>
             </EmptyHeader>
         </Empty>
         <ul v-else class="mt-3 space-y-3">
@@ -122,7 +132,11 @@ onMounted(() => void load());
                     <span
                         class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px]"
                     >
-                        {{ row.visibility === "private" ? "私有" : "工作区" }}
+                        {{
+                            row.visibility === "private"
+                                ? t("sessionSettings.relatedDecisionsVisibilityPrivate")
+                                : t("sessionSettings.relatedDecisionsVisibilityWorkspace")
+                        }}
                     </span>
                 </div>
                 <p class="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
@@ -138,10 +152,18 @@ onMounted(() => void load());
                             :href="link.href"
                             class="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
                         >
-                            {{ link.masked ? "忙碌时段" : link.title }}
+                            {{
+                                link.masked
+                                    ? t("sessionSettings.relatedDecisionsMasked")
+                                    : link.title
+                            }}
                         </a>
                         <span v-else class="text-xs text-muted-foreground">
-                            {{ link.masked ? "忙碌时段" : link.title }}
+                            {{
+                                link.masked
+                                    ? t("sessionSettings.relatedDecisionsMasked")
+                                    : link.title
+                            }}
                         </span>
                     </li>
                 </ul>

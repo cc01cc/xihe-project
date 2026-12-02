@@ -47,6 +47,7 @@ vi.mock("vue-router", () => ({
                     : typeof target.path === "string"
                       ? target.path
                       : "";
+                if (path) routeState.path = path;
             const sessionMatch = /\/workbench\/([^/]+)\/session\/([^/?#]+)/.exec(path);
             if (sessionMatch) {
                 routeState.name = "workbench-session";
@@ -183,6 +184,7 @@ const i18n = createI18n({
                 openAgentManagement: "Open Agent management",
                 agentSessionMissingDefault: globalCopy("workspace.agentSessionMissingDefault"),
                 agentSessionChooseAction: globalCopy("workspace.agentSessionChooseAction"),
+                openProviderSettings: globalCopy("workspace.openProviderSettings"),
                 agentLoadFailed: "Failed to load Agents",
                 agentManagement: "Agent management",
                 activeAgent: "Active Agent",
@@ -1069,6 +1071,39 @@ it("offers recovery when the default agent is rejected, then creates after manua
     await wrapper.find('[data-testid="workspace-create-agent-session"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
+});
+
+it("P0-03：PROVIDER_REQUIRED 错误态提供可点击的默认模型设置入口", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError(
+            {
+                status: 400,
+                code: "PROVIDER_REQUIRED",
+                detail: "No provider binding: set an agent default model",
+                requestId: "req-provider-required",
+            },
+            undefined,
+        ),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const providerSettings = wrapper.get(
+        '[data-testid="workspace-agent-provider-settings"]',
+    );
+    expect(providerSettings.element.tagName).toBe("BUTTON");
+    expect(providerSettings.attributes("disabled")).toBeUndefined();
+    expect(providerSettings.text()).toBe(globalCopy("workspace.openProviderSettings"));
+
+    await providerSettings.trigger("click");
+    await flushPromises();
+    expect(routeState.path).toBe("/settings/user/model-config");
 });
 
 it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {

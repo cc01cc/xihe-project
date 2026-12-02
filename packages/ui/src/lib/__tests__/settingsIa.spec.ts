@@ -308,6 +308,40 @@ function tailRenderedFor(path: string): string {
 }
 
 describe("面包屑末段标题来源守卫（task-74）", () => {
+    it("every IA label and page title resolves in both locales without leaking a key", () => {
+        const keys = [
+            ...new Set(
+                REGISTERED_ENTRIES.flatMap((entry) => [
+                    entry.labelKey,
+                    settingsPageTitleKey(entry.path),
+                ]),
+            ),
+        ].filter((key): key is string => Boolean(key));
+
+        for (const locale of ["zh-Hans", "en"] as const) {
+            for (const key of keys) {
+                expect(i18n.global.te(key, locale), `${key} missing in ${locale}`).toBe(true);
+                const copy = i18n.global.t(key, {}, { locale });
+                expect(copy, `${key} rendered its own key in ${locale}`).not.toBe(key);
+                expect(copy.trim().length, `${key} is empty in ${locale}`).toBeGreaterThan(0);
+                if (locale === "en") {
+                    expect(copy, `${key} still contains Chinese in en`).not.toMatch(
+                        /\p{Script=Han}/u,
+                    );
+                }
+            }
+        }
+    });
+
+    it("renders the browser-tools breadcrumb title instead of its key in English", () => {
+        i18n.global.locale.value = "en";
+        try {
+            expect(tailRenderedFor("/settings/browser-tools")).toBe("Browser tool access policy");
+        } finally {
+            i18n.global.locale.value = "zh-Hans";
+        }
+    });
+
     it("全部已登记 path 的末段标题 = 页标题键，或该条目自己的 labelKey（没有第三条路）", () => {
         // task-73 盘点读数：23 条（instance 15 = 8 域/组 + 7 运维安全 / user 5 / workspace-default 3）
         // ⇒ 新增或删除条目时这条必须显式跟着改，不许改成「等于当前实际有什么」。

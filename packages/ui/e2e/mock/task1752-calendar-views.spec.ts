@@ -117,6 +117,7 @@ async function openCalendar(
     const suffix = query.size > 0 ? `?${query.toString()}` : "";
     await page.goto(`/calendar${suffix}`, { waitUntil: "load" });
     await expect(page.getByTestId("calendar-page")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await expect(page.getByTestId("calendar-layout-list")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
@@ -157,6 +158,41 @@ async function expectNoHorizontalOverflow(page: Page, selector: string): Promise
 
 test.describe("task-1752 calendar week/month read model", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("renders calendar chrome, status, and actions in English", async ({ page }) => {
+        await stubCalendar(
+            page,
+            [
+                {
+                    id: "evt-en",
+                    title: "Roadmap review",
+                    startsAt: "2026-12-02T01:00:00Z",
+                    endsAt: "2026-12-02T02:00:00Z",
+                },
+            ],
+            { withWorkspace: true },
+        );
+        await page.addInitScript(() => localStorage.setItem("xihe-language", "en"));
+        await openCalendar(page, { withWorkspace: true });
+
+        const calendar = page.getByTestId("calendar-page");
+        await expect(calendar.locator("h1")).toContainText("Calendar");
+        await expect(page.getByTestId("calendar-layout-list")).toHaveText("List");
+        await expect(page.getByTestId("calendar-layout-week")).toHaveText("Week");
+        await expect(page.getByTestId("calendar-layout-month")).toHaveText("Month");
+        await expect(page.getByTestId("calendar-mini-month")).toHaveAttribute(
+            "aria-label",
+            "Month calendar",
+        );
+        const card = page.getByTestId("calendar-event-evt-en");
+        await expect(card).toContainText("Accepted");
+        await expect(card).toContainText("Busy");
+        await expect(card).toContainText("Async");
+        await expect(card).toContainText("Questions allowed");
+        await expect(card).toContainText("Private");
+        await expect(calendar).not.toContainText("workspaceNav.calendarPage");
+        await expect(calendar).not.toContainText(/\p{Script=Han}/u);
+    });
 
     test("switches week/month with anchored single-day and cross-day events", async ({ page }) => {
         await stubCalendar(
@@ -201,8 +237,10 @@ test.describe("task-1752 calendar week/month read model", () => {
             "data-continues-after",
             "true",
         );
-        await expect(page.getByTestId("calendar-team-busy")).toContainText("user-2");
-        await expect(page.getByTestId("calendar-team-busy")).not.toContainText("单日评审");
+        await expect(page.getByTestId("calendar-week-busy-user-2-2026-12-02")).toBeVisible();
+        await expect(page.getByTestId("calendar-week-busy-user-2-2026-12-02")).not.toContainText(
+            "单日评审",
+        );
 
         await switchLayout(page, "month");
         await expect(page.getByTestId("calendar-month-day-2026-12-02")).toContainText("单日评审");
@@ -223,8 +261,8 @@ test.describe("task-1752 calendar week/month read model", () => {
 
         await switchLayout(page, "week");
         await expect(page.getByTestId("calendar-week-view")).toContainText("这一周还没有安排");
-        await expect(page.getByTestId("calendar-team-busy")).toContainText("才显示团队忙闲");
-        await expect(page.getByTestId("calendar-team-busy")).not.toContainText("user-2");
+        await expect(page.getByTestId("calendar-source-team")).toContainText("团队忙闲");
+        await expect(page.locator('[data-testid^="calendar-week-busy-"]')).toHaveCount(0);
         await expect(page.getByTestId("calendar-week-event-evt-single-2026-12-02")).toHaveCount(0);
 
         await switchLayout(page, "month");

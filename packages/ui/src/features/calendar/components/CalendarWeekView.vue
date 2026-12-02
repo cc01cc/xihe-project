@@ -14,7 +14,7 @@ import {
 } from "./calendarTime";
 import type { CalendarBusyBlock, CalendarEventRow } from "./calendarTypes";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const HOUR_HEIGHT_PX = 56;
 const DAY_MINUTES = 24 * 60;
@@ -36,14 +36,6 @@ const hourRows = Array.from({ length: 24 }, (_, hour) => ({
     label: clockLabel(hour * 60),
 }));
 const bodyHeight = `${HOUR_HEIGHT_PX * 24}px`;
-const copy = {
-    emptyWeek: "这一周还没有安排",
-    emptyWeekHint: "新建日程，或接受 Agent/他人提出的时间安排。",
-    weekGrid: "周时间网格",
-    continuesBefore: "从前一天延续",
-    continuesAfter: "延续到下一天",
-} as const;
-
 function segmentStyle(segment: CalendarWeekSegment): Record<string, string> {
     const top = (segment.startMinute / DAY_MINUTES) * 100;
     const height = ((segment.endMinute - segment.startMinute) / DAY_MINUTES) * 100;
@@ -75,13 +67,15 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
             v-if="events.length === 0"
             class="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
         >
-            <span class="font-medium text-foreground">{{ copy.emptyWeek }}</span>
-            · {{ copy.emptyWeekHint }}
+            <span class="font-medium text-foreground">{{
+                t("workspaceNav.calendarPage.week.emptyTitle")
+            }}</span>
+            · {{ t("workspaceNav.calendarPage.week.emptyBody") }}
         </p>
         <div
             class="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
             data-testid="calendar-week-grid"
-            :aria-label="copy.weekGrid"
+            :aria-label="t('workspaceNav.calendarPage.week.grid')"
         >
             <div
                 class="grid min-w-0 grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b border-border bg-muted/20"
@@ -100,7 +94,7 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                     "
                     :data-testid="`calendar-week-day-${calendarDayKey(day)}`"
                 >
-                    <p class="truncate text-[10px]">{{ weekdayLabel(day) }}</p>
+                    <p class="truncate text-[10px]">{{ weekdayLabel(day, locale) }}</p>
                     <p class="text-sm font-semibold leading-tight">{{ day.getDate() }}</p>
                 </div>
             </div>
@@ -143,7 +137,11 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                         :data-continues-before="segment.continuesBefore ? 'true' : 'false'"
                         :data-continues-after="segment.continuesAfter ? 'true' : 'false'"
                         :title="`${segment.event.title} ${segment.event.startsAt} – ${segment.event.endsAt}`"
-                        :aria-label="`查看日程 ${segment.event.title}`"
+                        :aria-label="
+                            t('workspaceNav.calendarPage.week.viewEvent', {
+                                title: segment.event.title,
+                            })
+                        "
                         @click="emit('select', segment.event.id)"
                     >
                         <span class="flex min-w-0 items-center gap-0.5">
@@ -174,7 +172,8 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
             </div>
         </div>
         <p class="text-[10px] text-muted-foreground">
-            ↞ {{ copy.continuesBefore }} · ↠ {{ copy.continuesAfter }}
+            ↞ {{ t("workspaceNav.calendarPage.week.continuesBefore") }} · ↠
+            {{ t("workspaceNav.calendarPage.week.continuesAfter") }}
         </p>
     </div>
 </template>

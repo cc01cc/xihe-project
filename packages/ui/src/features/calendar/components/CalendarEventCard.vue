@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { CalendarClock, Check, Clock3, Link2, X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { formatDateTime } from "../../../lib/dateFormat";
 import {
-    AVAILABILITY_LABELS,
-    DISTURBANCE_LABELS,
-    QUESTION_POLICY_LABELS,
-    STATUS_LABELS,
+    AVAILABILITY_LABEL_KEYS,
+    DISTURBANCE_LABEL_KEYS,
+    QUESTION_POLICY_LABEL_KEYS,
+    STATUS_LABEL_KEYS,
     type CalendarEventRow,
 } from "./calendarTypes";
+
+const { t } = useI18n();
 
 const props = defineProps<{
     event: CalendarEventRow;
@@ -21,30 +24,6 @@ const emit = defineEmits<{
     cancel: [];
     reschedule: [startsAt: string, endsAt: string, timezone: string];
 }>();
-
-const copy = {
-    accept: "接受",
-    decline: "拒绝",
-    reschedule: "改期",
-    cancel: "取消日程",
-    confirmCancel: "确认取消",
-    saveReschedule: "保存新时间",
-    rescheduleStart: "新开始",
-    rescheduleEnd: "新结束",
-    actualConfirmed: "本人确认",
-    actualNotHuman: "非人类确认",
-    private: "私有",
-    workspace: "工作区可见",
-    preparation: "会前准备已开启",
-    agentProposed: "Agent 提议",
-    linkedRun: "关联 run",
-    scheduledTask: "自动化任务",
-    conclusion: "实际结论",
-    participants: "参与者",
-    refs: "引用",
-    noParticipants: "未登记参与者",
-    timeOrder: "结束时间必须晚于开始时间",
-};
 
 const rescheduleOpen = ref(false);
 const confirmCancel = ref(false);
@@ -63,8 +42,9 @@ const canReschedule = computed(
         (props.event.status === "proposed" || props.event.status === "accepted"),
 );
 const actualSource = computed(() => {
-    if (props.event.actualSource === "human_confirmed") return copy.actualConfirmed;
-    return copy.actualNotHuman;
+    if (props.event.actualSource === "human_confirmed")
+        return t("workspaceNav.calendarPage.event.actualConfirmed");
+    return t("workspaceNav.calendarPage.event.actualNotHuman");
 });
 
 function toInputValue(date: Date): string {
@@ -82,7 +62,7 @@ function submitReschedule(): void {
     const startsAt = toIso(start.value);
     const endsAt = toIso(end.value);
     if (!startsAt || !endsAt || new Date(startsAt).getTime() >= new Date(endsAt).getTime()) {
-        rescheduleError.value = copy.timeOrder;
+        rescheduleError.value = t("workspaceNav.calendarPage.event.timeOrder");
         return;
     }
     emit("reschedule", startsAt, endsAt, timezone.value);
@@ -91,7 +71,9 @@ function submitReschedule(): void {
 
 function participantLabel(type: string, id: string, label: string | null): string {
     if (label && label !== "owner") return label;
-    return `${type === "agent" ? "Agent" : "成员"} ${id.slice(0, 8)}`;
+    const fallback =
+        type === "agent" ? "Agent" : t("workspaceNav.calendarPage.event.memberFallback");
+    return `${fallback} ${id.slice(0, 8)}`;
 }
 </script>
 
@@ -107,13 +89,13 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     <span
                         class="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                     >
-                        {{ STATUS_LABELS[event.status] }}
+                        {{ t(STATUS_LABEL_KEYS[event.status]) }}
                     </span>
                     <span
                         v-if="event.creatorType === 'agent'"
                         class="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"
                     >
-                        {{ copy.agentProposed }}
+                        {{ t("workspaceNav.calendarPage.event.agentProposed") }}
                     </span>
                     <span
                         v-if="event.view === 'actual'"
@@ -134,7 +116,7 @@ function participantLabel(type: string, id: string, label: string | null): strin
             <div v-if="canReschedule" class="flex shrink-0 flex-wrap gap-1.5">
                 <Button size="sm" variant="outline" @click="rescheduleOpen = !rescheduleOpen">
                     <Clock3 class="size-3.5" aria-hidden="true" />
-                    {{ copy.reschedule }}
+                    {{ t("workspaceNav.calendarPage.event.reschedule") }}
                 </Button>
                 <Button
                     v-if="!confirmCancel"
@@ -142,39 +124,45 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     variant="ghost"
                     @click="confirmCancel = true"
                 >
-                    {{ copy.cancel }}
+                    {{ t("workspaceNav.calendarPage.event.cancel") }}
                 </Button>
                 <Button v-else size="sm" variant="destructive" @click="emit('cancel')">
-                    {{ copy.confirmCancel }}
+                    {{ t("workspaceNav.calendarPage.event.confirmCancel") }}
                 </Button>
             </div>
         </div>
 
         <div class="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ AVAILABILITY_LABELS[event.availability] }}
+                {{ t(AVAILABILITY_LABEL_KEYS[event.availability]) }}
             </span>
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ DISTURBANCE_LABELS[event.disturbance] }}
+                {{ t(DISTURBANCE_LABEL_KEYS[event.disturbance]) }}
             </span>
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ QUESTION_POLICY_LABELS[event.agentQuestionPolicy] }}
+                {{ t(QUESTION_POLICY_LABEL_KEYS[event.agentQuestionPolicy]) }}
             </span>
             <span class="rounded border border-border px-1.5 py-0.5">
-                {{ event.visibility === "private" ? copy.private : copy.workspace }}
+                {{
+                    event.visibility === "private"
+                        ? t("workspaceNav.calendarPage.event.private")
+                        : t("workspaceNav.calendarPage.event.workspace")
+                }}
             </span>
             <span
                 v-if="event.preparationEnabled"
                 class="rounded border border-border px-1.5 py-0.5"
             >
-                {{ copy.preparation }}
+                {{ t("workspaceNav.calendarPage.event.preparation") }}
             </span>
             <span v-if="event.scheduledTaskId" class="rounded bg-muted px-1.5 py-0.5">
-                {{ copy.scheduledTask }} {{ event.scheduledTaskId.slice(0, 8) }}
+                {{ t("workspaceNav.calendarPage.event.scheduledTask") }}
+                {{ event.scheduledTaskId.slice(0, 8) }}
             </span>
             <span v-if="event.linkedRunId" class="rounded bg-muted px-1.5 py-0.5">
                 <Link2 class="mr-0.5 inline size-3" aria-hidden="true" />
-                {{ copy.linkedRun }} {{ event.linkedRunId.slice(0, 8) }}
+                {{ t("workspaceNav.calendarPage.event.linkedRun") }}
+                {{ event.linkedRunId.slice(0, 8) }}
             </span>
         </div>
 
@@ -182,14 +170,18 @@ function participantLabel(type: string, id: string, label: string | null): strin
             {{ event.description }}
         </p>
         <div v-if="event.view === 'actual'" class="rounded-md bg-muted/40 p-2">
-            <p class="text-[11px] font-medium text-muted-foreground">{{ copy.conclusion }}</p>
+            <p class="text-[11px] font-medium text-muted-foreground">
+                {{ t("workspaceNav.calendarPage.event.conclusion") }}
+            </p>
             <p class="mt-0.5 whitespace-pre-wrap text-sm">{{ event.conclusion }}</p>
         </div>
         <div class="grid gap-2 text-xs sm:grid-cols-2">
             <div>
-                <p class="text-[11px] text-muted-foreground">{{ copy.participants }}</p>
+                <p class="text-[11px] text-muted-foreground">
+                    {{ t("workspaceNav.calendarPage.event.participants") }}
+                </p>
                 <p v-if="event.participants.length === 0" class="mt-0.5">
-                    {{ copy.noParticipants }}
+                    {{ t("workspaceNav.calendarPage.event.noParticipants") }}
                 </p>
                 <p v-else class="mt-0.5 flex flex-wrap gap-1">
                     <span
@@ -202,7 +194,9 @@ function participantLabel(type: string, id: string, label: string | null): strin
                 </p>
             </div>
             <div v-if="event.refs.length > 0">
-                <p class="text-[11px] text-muted-foreground">{{ copy.refs }}</p>
+                <p class="text-[11px] text-muted-foreground">
+                    {{ t("workspaceNav.calendarPage.event.refs") }}
+                </p>
                 <p class="mt-0.5 flex flex-wrap gap-1">
                     <span
                         v-for="ref in event.refs"
@@ -218,11 +212,11 @@ function participantLabel(type: string, id: string, label: string | null): strin
         <div v-if="canRespond" class="flex flex-wrap gap-1.5">
             <Button size="sm" :disabled="busy" @click="emit('accept')">
                 <Check class="size-3.5" aria-hidden="true" />
-                {{ copy.accept }}
+                {{ t("workspaceNav.calendarPage.event.accept") }}
             </Button>
             <Button size="sm" variant="outline" :disabled="busy" @click="emit('decline')">
                 <X class="size-3.5" aria-hidden="true" />
-                {{ copy.decline }}
+                {{ t("workspaceNav.calendarPage.event.decline") }}
             </Button>
         </div>
 
@@ -231,7 +225,7 @@ function participantLabel(type: string, id: string, label: string | null): strin
             class="grid gap-2 rounded-md border border-border bg-muted/20 p-2 sm:grid-cols-2"
         >
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.rescheduleStart }}</span>
+                <span>{{ t("workspaceNav.calendarPage.event.rescheduleStart") }}</span>
                 <input
                     v-model="start"
                     type="datetime-local"
@@ -239,7 +233,7 @@ function participantLabel(type: string, id: string, label: string | null): strin
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.rescheduleEnd }}</span>
+                <span>{{ t("workspaceNav.calendarPage.event.rescheduleEnd") }}</span>
                 <input
                     v-model="end"
                     type="datetime-local"
@@ -251,10 +245,10 @@ function participantLabel(type: string, id: string, label: string | null): strin
             </p>
             <div class="flex justify-end gap-2 sm:col-span-2">
                 <Button size="sm" variant="ghost" @click="rescheduleOpen = false">
-                    {{ copy.cancel }}
+                    {{ t("workspaceNav.calendarPage.form.cancel") }}
                 </Button>
                 <Button size="sm" :disabled="busy" @click="submitReschedule">
-                    {{ copy.saveReschedule }}
+                    {{ t("workspaceNav.calendarPage.event.saveReschedule") }}
                 </Button>
             </div>
         </div>

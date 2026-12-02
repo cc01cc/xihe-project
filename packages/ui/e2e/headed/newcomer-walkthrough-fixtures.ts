@@ -430,6 +430,9 @@ export async function expectSurfaceContent(
     expect(text, `${name}: main-content must not show a fixture failure`).not.toContain(
         "请求失败，请稍后重试",
     );
+    expect(text, `${name}: raw i18n key leaked`).not.toMatch(
+        /(?:settings\.browserToolsTitle|workspaceNav\.calendarPage\.)/,
+    );
     for (const needle of expected) {
         expect(text, `${name}: expected content ${JSON.stringify(needle)}`).toContain(needle);
     }

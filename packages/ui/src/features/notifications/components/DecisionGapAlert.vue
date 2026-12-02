@@ -62,7 +62,7 @@ async function load(): Promise<void> {
     } catch (cause) {
         rows.value = [];
         hrefById.value = {};
-        error.value = presentCauseError(t, cause, "生效未落实决策加载失败").copy;
+        error.value = presentCauseError(t, cause, t("userQuestions.decisionGap.loadFailed")).copy;
     } finally {
         loading.value = false;
     }
@@ -106,7 +106,11 @@ watch(
         if (next) {
             applyRows(next);
             void resolveHrefs(props.workspaceId.trim()).catch((cause) => {
-                error.value = presentCauseError(t, cause, "互链解析失败").copy;
+                error.value = presentCauseError(
+                    t,
+                    cause,
+                    t("userQuestions.decisionGap.resolveFailed"),
+                ).copy;
             });
         }
     },
@@ -125,9 +129,11 @@ onMounted(() => void load());
             <div class="flex items-start gap-2">
                 <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
                 <div>
-                    <h2 class="text-sm font-semibold">生效未落实</h2>
+                    <h2 class="text-sm font-semibold">
+                        {{ t("userQuestions.decisionGap.title") }}
+                    </h2>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        已生效但没有挂 task 的决策需要落到执行物上。
+                        {{ t("userQuestions.decisionGap.description") }}
                     </p>
                 </div>
             </div>
@@ -141,19 +147,21 @@ onMounted(() => void load());
 
         <p v-if="loading" class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
             <LoaderCircle class="size-3.5 animate-spin" />
-            决策加载中…
+            {{ t("userQuestions.decisionGap.loading") }}
         </p>
         <div v-else-if="error" class="mt-3 flex items-center justify-between gap-3 text-xs">
             <span role="alert">{{ error }}</span>
             <Button variant="outline" size="sm" @click="load">
                 <RefreshCw class="mr-1 size-3.5" />
-                重试
+                {{ t("userQuestions.decisionGap.retry") }}
             </Button>
         </div>
         <Empty v-else-if="!hasRows" class="py-4">
             <EmptyHeader>
-                <EmptyTitle>没有落空决策</EmptyTitle>
-                <EmptyDescription>所有已生效决策都已有 task 引用。</EmptyDescription>
+                <EmptyTitle>{{ t("userQuestions.decisionGap.emptyTitle") }}</EmptyTitle>
+                <EmptyDescription>{{
+                    t("userQuestions.decisionGap.emptyDescription")
+                }}</EmptyDescription>
             </EmptyHeader>
         </Empty>
         <ul v-else class="mt-3 space-y-2">

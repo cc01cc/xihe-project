@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
-import type {
-    CalendarAgentQuestionPolicy,
-    CalendarAvailability,
-    CalendarDisturbance,
-    CalendarEventInput,
-    CalendarParticipant,
-    CalendarRef,
-    CalendarViewKind,
-    CalendarVisibility,
+import {
+    AVAILABILITY_LABEL_KEYS,
+    DISTURBANCE_LABEL_KEYS,
+    QUESTION_POLICY_LABEL_KEYS,
+    type CalendarAgentQuestionPolicy,
+    type CalendarAvailability,
+    type CalendarDisturbance,
+    type CalendarEventInput,
+    type CalendarParticipant,
+    type CalendarRef,
+    type CalendarViewKind,
+    type CalendarVisibility,
 } from "./calendarTypes";
+
+const { t } = useI18n();
 
 const props = defineProps<{
     view: CalendarViewKind;
@@ -24,59 +30,11 @@ const emit = defineEmits<{
     cancel: [];
 }>();
 
-const copy = {
-    scheduleTitle: "安排一次日程",
-    actualTitle: "确认实际活动",
-    actualHint: "实际视图只记录本人确认的活动；系统不会从 run、文件或接受状态自动推断。",
-    title: "标题",
-    description: "说明",
-    startsAt: "开始",
-    endsAt: "结束",
-    availability: "忙闲",
-    disturbance: "打扰策略",
-    agentQuestions: "Agent 提问",
-    visibility: "可见性",
-    private: "私有（团队只看忙闲）",
-    workspace: "工作区可见",
-    participants: "参与者（每行 human:<uuid> 或 agent:<uuid>）",
-    refs: "关联引用（每行 type:id）",
-    occurrenceKey: "occurrence key（可选，重复事件必填）",
-    scheduledTask: "关联自动化任务 id（可选）",
-    linkedRun: "关联 run id（可选）",
-    conclusion: "实际结论",
-    preparation: "开启会前准备（只登记偏好，不在此页创建触发器）",
-    saveSchedule: "创建日程",
-    saveActual: "确认实际活动",
-    saving: "保存中…",
-    cancel: "取消",
-    required: "标题与起止时间必填",
-    timeOrder: "结束时间必须晚于开始时间",
-    actualRequired: "实际活动必须填写结论",
-    invalidParticipants: "参与者格式应为 human:<uuid> 或 agent:<uuid>",
-    invalidRefs: "引用格式应为 type:id",
-    localTimezone: new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-};
+const localTimezone = new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 const AVAILABILITY_OPTIONS: CalendarAvailability[] = ["free", "busy", "tentative"];
 const DISTURBANCE_OPTIONS: CalendarDisturbance[] = ["silent", "async", "urgent", "live"];
 const QUESTION_OPTIONS: CalendarAgentQuestionPolicy[] = ["allowed", "async_only", "blocked"];
-const AVAILABILITY_COPY: Record<CalendarAvailability, string> = {
-    free: "空闲",
-    busy: "忙",
-    tentative: "暂定",
-};
-const DISTURBANCE_COPY: Record<CalendarDisturbance, string> = {
-    silent: "静默",
-    async: "异步",
-    urgent: "紧急",
-    live: "实时",
-};
-const QUESTION_COPY: Record<CalendarAgentQuestionPolicy, string> = {
-    allowed: "允许提问",
-    async_only: "仅异步提问",
-    blocked: "禁止提问",
-};
-
 function toInputValue(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -172,25 +130,25 @@ function submit(): void {
     const startsAt = toIso(form.value.startsAt);
     const endsAt = toIso(form.value.endsAt);
     if (!form.value.title.trim() || !startsAt || !endsAt) {
-        formError.value = copy.required;
+        formError.value = t("workspaceNav.calendarPage.form.required");
         return;
     }
     if (new Date(startsAt).getTime() >= new Date(endsAt).getTime()) {
-        formError.value = copy.timeOrder;
+        formError.value = t("workspaceNav.calendarPage.form.timeOrder");
         return;
     }
     if (isActual.value && !form.value.conclusion.trim()) {
-        formError.value = copy.actualRequired;
+        formError.value = t("workspaceNav.calendarPage.form.actualRequired");
         return;
     }
     const participants = parseParticipants(form.value.participants);
     if (!participants) {
-        formError.value = copy.invalidParticipants;
+        formError.value = t("workspaceNav.calendarPage.form.invalidParticipants");
         return;
     }
     const refs = parseRefs(form.value.refs);
     if (!refs) {
-        formError.value = copy.invalidRefs;
+        formError.value = t("workspaceNav.calendarPage.form.invalidRefs");
         return;
     }
     emit("submit", {
@@ -199,7 +157,7 @@ function submit(): void {
         description: form.value.description.trim() || null,
         startsAt,
         endsAt,
-        timezone: copy.localTimezone,
+        timezone: localTimezone,
         availability: form.value.availability,
         disturbance: form.value.disturbance,
         agentQuestionPolicy: form.value.agentQuestionPolicy,
@@ -224,21 +182,25 @@ function submit(): void {
         <div class="flex items-start justify-between gap-2">
             <div>
                 <h2 class="text-sm font-semibold">
-                    {{ isActual ? copy.actualTitle : copy.scheduleTitle }}
+                    {{
+                        isActual
+                            ? t("workspaceNav.calendarPage.form.actualTitle")
+                            : t("workspaceNav.calendarPage.form.scheduleTitle")
+                    }}
                 </h2>
                 <p v-if="isActual" class="mt-1 max-w-3xl text-xs text-muted-foreground">
-                    {{ copy.actualHint }}
+                    {{ t("workspaceNav.calendarPage.form.actualHint") }}
                 </p>
             </div>
             <Button type="button" variant="ghost" size="sm" @click="emit('cancel')">
                 <X class="size-3.5" aria-hidden="true" />
-                {{ copy.cancel }}
+                {{ t("workspaceNav.calendarPage.form.cancel") }}
             </Button>
         </div>
 
         <div class="grid gap-3 md:grid-cols-2">
             <label class="flex flex-col gap-1 text-xs md:col-span-2">
-                <span>{{ copy.title }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.title") }}</span>
                 <input
                     v-model="form.title"
                     maxlength="200"
@@ -247,7 +209,7 @@ function submit(): void {
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs md:col-span-2">
-                <span>{{ copy.description }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.description") }}</span>
                 <textarea
                     v-model="form.description"
                     maxlength="20000"
@@ -255,7 +217,7 @@ function submit(): void {
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.startsAt }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.startsAt") }}</span>
                 <input
                     v-model="form.startsAt"
                     type="datetime-local"
@@ -264,7 +226,7 @@ function submit(): void {
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.endsAt }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.endsAt") }}</span>
                 <input
                     v-model="form.endsAt"
                     type="datetime-local"
@@ -273,52 +235,54 @@ function submit(): void {
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.availability }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.availability") }}</span>
                 <select
                     v-model="form.availability"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in AVAILABILITY_OPTIONS" :key="value" :value="value">
-                        {{ AVAILABILITY_COPY[value] }}
+                        {{ t(AVAILABILITY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.disturbance }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.disturbance") }}</span>
                 <select
                     v-model="form.disturbance"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in DISTURBANCE_OPTIONS" :key="value" :value="value">
-                        {{ DISTURBANCE_COPY[value] }}
+                        {{ t(DISTURBANCE_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.agentQuestions }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.agentQuestions") }}</span>
                 <select
                     v-model="form.agentQuestionPolicy"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in QUESTION_OPTIONS" :key="value" :value="value">
-                        {{ QUESTION_COPY[value] }}
+                        {{ t(QUESTION_POLICY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.visibility }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.visibility") }}</span>
                 <select
                     v-model="form.visibility"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
-                    <option value="private">{{ copy.private }}</option>
+                    <option value="private">
+                        {{ t("workspaceNav.calendarPage.form.private") }}
+                    </option>
                     <option value="workspace" :disabled="!workspaceScoped">
-                        {{ copy.workspace }}
+                        {{ t("workspaceNav.calendarPage.form.workspace") }}
                     </option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.occurrenceKey }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.occurrence") }}</span>
                 <input
                     v-model="form.occurrenceKey"
                     maxlength="200"
@@ -326,35 +290,35 @@ function submit(): void {
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.scheduledTask }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.scheduledTask") }}</span>
                 <input
                     v-model="form.scheduledTaskId"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
                 />
             </label>
             <label v-if="isActual" class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.linkedRun }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.linkedRun") }}</span>
                 <input
                     v-model="form.linkedRunId"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.participants }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.participants") }}</span>
                 <textarea
                     v-model="form.participants"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                 />
             </label>
             <label class="flex flex-col gap-1 text-xs">
-                <span>{{ copy.refs }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.refs") }}</span>
                 <textarea
                     v-model="form.refs"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                 />
             </label>
             <label v-if="isActual" class="flex flex-col gap-1 text-xs md:col-span-2">
-                <span>{{ copy.conclusion }}</span>
+                <span>{{ t("workspaceNav.calendarPage.form.conclusion") }}</span>
                 <textarea
                     v-model="form.conclusion"
                     maxlength="20000"
@@ -366,17 +330,23 @@ function submit(): void {
 
         <label v-if="!isActual" class="flex items-center gap-2 text-xs">
             <input v-model="form.preparationEnabled" type="checkbox" />
-            <span>{{ copy.preparation }}</span>
+            <span>{{ t("workspaceNav.calendarPage.form.preparation") }}</span>
         </label>
         <p v-if="formError || errorText" class="text-xs text-destructive" role="alert">
             {{ formError || errorText }}
         </p>
         <div class="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" @click="emit('cancel')">
-                {{ copy.cancel }}
+                {{ t("workspaceNav.calendarPage.form.cancel") }}
             </Button>
             <Button type="submit" size="sm" :disabled="submitting">
-                {{ submitting ? copy.saving : isActual ? copy.saveActual : copy.saveSchedule }}
+                {{
+                    submitting
+                        ? t("workspaceNav.calendarPage.form.saving")
+                        : isActual
+                          ? t("workspaceNav.calendarPage.form.saveActual")
+                          : t("workspaceNav.calendarPage.form.saveSchedule")
+                }}
             </Button>
         </div>
     </form>

@@ -4,14 +4,14 @@ import { ChevronLeft, ChevronRight } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "../../../components/ui/button";
 import {
-    WEEKDAY_LABELS,
     buildCalendarBusySegments,
     calendarMonthCells,
     monthLabel,
+    weekdayLabels,
 } from "./calendarTime";
 import type { CalendarBusyBlock } from "./calendarTypes";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const props = defineProps<{
     anchor: Date;
@@ -29,11 +29,7 @@ const busySegments = computed(() =>
         cells.value.map((cell) => cell.date),
     ),
 );
-const copy = {
-    previousMonth: "上个月",
-    nextMonth: "下个月",
-    miniMonth: "月历",
-} as const;
+const weekdayShortLabels = computed(() => weekdayLabels(locale.value, "narrow"));
 
 watch(
     () => props.anchor,
@@ -56,16 +52,18 @@ function shiftMonth(amount: number): void {
     <aside
         class="min-w-0 rounded-lg border border-border bg-card p-2.5"
         data-testid="calendar-mini-month"
-        :aria-label="copy.miniMonth"
+        :aria-label="t('workspaceNav.calendarPage.miniMonth.label')"
     >
         <div class="flex items-center justify-between gap-1">
-            <h3 class="min-w-0 truncate text-sm font-medium">{{ monthLabel(viewMonth) }}</h3>
+            <h3 class="min-w-0 truncate text-sm font-medium">
+                {{ monthLabel(viewMonth, locale) }}
+            </h3>
             <div class="flex shrink-0 items-center">
                 <Button
                     variant="ghost"
                     size="icon-xs"
                     type="button"
-                    :aria-label="copy.previousMonth"
+                    :aria-label="t('workspaceNav.calendarPage.miniMonth.previous')"
                     data-testid="calendar-mini-prev"
                     @click="shiftMonth(-1)"
                 >
@@ -75,7 +73,7 @@ function shiftMonth(amount: number): void {
                     variant="ghost"
                     size="icon-xs"
                     type="button"
-                    :aria-label="copy.nextMonth"
+                    :aria-label="t('workspaceNav.calendarPage.miniMonth.next')"
                     data-testid="calendar-mini-next"
                     @click="shiftMonth(1)"
                 >
@@ -85,7 +83,9 @@ function shiftMonth(amount: number): void {
         </div>
 
         <div class="mt-2 grid grid-cols-7 gap-0.5 text-center text-[10px] text-muted-foreground">
-            <span v-for="label in WEEKDAY_LABELS" :key="label">{{ label.slice(1) }}</span>
+            <span v-for="(label, index) in weekdayShortLabels" :key="`${label}-${index}`">
+                {{ label }}
+            </span>
         </div>
         <div class="mt-1 grid grid-cols-7 gap-0.5">
             <button
@@ -122,7 +122,7 @@ function shiftMonth(amount: number): void {
             data-testid="calendar-mini-today"
             @click="emit('select', new Date())"
         >
-            {{ t("workspaceNav.calendarSidebar.today") }}
+            {{ t("workspaceNav.calendarPage.today") }}
         </button>
     </aside>
 </template>

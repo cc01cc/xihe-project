@@ -95,6 +95,7 @@ export const shardMessages = {
         agentSessionMissingDefault:
             "本工作区还没有可用的默认智能体。请选择一个智能体后重试，或到「智能体管理」完成绑定。",
         agentSessionChooseAction: "选择智能体",
+        openProviderSettings: "去设置默认模型",
         sourceReadFailed: "目录不可读取，请检查路径与权限后重试",
         runtimeUnavailable: "Runtime 暂不可达，请确认服务已启动后重试",
         preflightChecking: "正在读取 Runtime 后端能力…",
@@ -419,6 +420,7 @@ export const shardMessages = {
         agentSessionMissingDefault:
             "This workspace has no usable default agent. Choose an agent and retry, or bind one in Agent management.",
         agentSessionChooseAction: "Choose an agent",
+        openProviderSettings: "Set default model",
         sourceReadFailed: "The directory cannot be read; check the path and permissions",
         runtimeUnavailable:
             "Runtime is temporarily unavailable; confirm the service is running and retry",

@@ -41,6 +41,16 @@ export const messages = {
             loadingPage: "正在读取消息…",
             emptyTitle: "当前没有在等你处理的事",
             emptyDesc: "待答问题与待审批请求会在这里出现。",
+            decisionGap: {
+                title: "生效未落实",
+                description: "已生效但没有关联执行项的决策需要落到执行项上。",
+                loading: "决策加载中…",
+                retry: "重试",
+                loadFailed: "生效未落实决策加载失败",
+                resolveFailed: "关联链接解析失败",
+                emptyTitle: "没有落空决策",
+                emptyDescription: "所有已生效决策都已有执行项引用。",
+            },
         },
     },
     en: {
@@ -84,6 +94,16 @@ export const messages = {
             loadingPage: "Reading messages…",
             emptyTitle: "Nothing is waiting on you",
             emptyDesc: "Pending questions and approval requests will appear here.",
+            decisionGap: {
+                title: "Decisions without execution",
+                description: "Effective decisions without a linked execution item need one.",
+                loading: "Loading decisions…",
+                retry: "Retry",
+                loadFailed: "Could not load decisions without execution",
+                resolveFailed: "Could not resolve related links",
+                emptyTitle: "No decisions are missing execution",
+                emptyDescription: "Every effective decision already links to an execution item.",
+            },
         },
     },
 };

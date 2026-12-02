@@ -29,6 +29,7 @@ import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
 import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
+import { settingsDomainPath } from "../../../lib/settingsIa";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
     Collapsible,
@@ -174,6 +175,14 @@ const agentUnavailableCopy = computed(() => {
  * task-1126：首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
  */
 const agentSessionNotice = ref<ErrorPresentation | null>(null);
+const providerSetupRequired = computed(() => {
+    const code = agentSessionNotice.value?.code;
+    return (
+        code === "PROVIDER_REQUIRED" ||
+        code === "PROVIDER_CONNECTION_AMBIGUOUS" ||
+        code === "LLM_PROFILE_CONFLICT"
+    );
+});
 
 const boundWorkspaceAgents = computed(() =>
     workspaceAgents.value.filter((agent) => agent.bound === true && agent.disabled !== true),
@@ -241,6 +250,12 @@ function openAgentSessionRecovery(): void {
         return;
     }
     showAgentSelection.value = true;
+}
+
+function openProviderDefaultsSettings(): void {
+    void router.push(
+        settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"),
+    );
 }
 
 const sessionId = computed(() => {
@@ -674,6 +689,15 @@ watch(isMobileViewport, (mobile) => {
                                 @click="openAgentSessionRecovery"
                             >
                                 {{ agentSessionActionLabel }}
+                            </button>
+                            <button
+                                v-if="providerSetupRequired"
+                                type="button"
+                                class="mt-2 ml-2 rounded border border-amber-500/50 px-2 py-0.5"
+                                data-testid="workspace-agent-provider-settings"
+                                @click="openProviderDefaultsSettings"
+                            >
+                                {{ t("workspace.openProviderSettings") }}
                             </button>
                             <Collapsible
                                 v-if="agentSessionNotice.code || agentSessionNotice.technicalDetail"

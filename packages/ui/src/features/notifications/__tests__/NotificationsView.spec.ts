@@ -94,6 +94,14 @@ beforeEach(() => {
 });
 
 describe("NotificationsView", () => {
+    it("keeps a single focusable main landmark for the notifications page", async () => {
+        const { wrapper } = await mountPage();
+
+        expect(wrapper.findAll("#main-content")).toHaveLength(1);
+        expect(wrapper.get("#main-content").element.tagName).toBe("MAIN");
+        expect(wrapper.get("#main-content").attributes("tabindex")).toBe("-1");
+    });
+
     it("aggregates pending questions and pending approvals on the notification parent page", async () => {
         const questions = useUserQuestionsStore();
         questions.items = [question()];

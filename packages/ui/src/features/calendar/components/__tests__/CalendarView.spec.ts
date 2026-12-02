@@ -69,6 +69,7 @@ async function mountView(): Promise<VueWrapper> {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    i18n.global.locale.value = "zh-Hans";
     routeState.query = { workspaceId: "ws-1" };
     mockedRequest.mockImplementation((async (path: string) => {
         if (path.startsWith("/calendar/events?")) {
@@ -96,11 +97,68 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    i18n.global.locale.value = "zh-Hans";
     wrapper?.unmount();
     wrapper = null;
 });
 
 describe("CalendarView", () => {
+    it("keeps a single focusable main landmark for the calendar page", async () => {
+        const view = await mountView();
+
+        expect(view.findAll("#main-content")).toHaveLength(1);
+        expect(view.get("#main-content").element.tagName).toBe("MAIN");
+        expect(view.get("#main-content").attributes("tabindex")).toBe("-1");
+    });
+
+    it("renders calendar chrome, status, and actions in English", async () => {
+        i18n.global.locale.value = "en";
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return {
+                    events: [
+                        event({
+                            status: "proposed",
+                            title: "Roadmap review",
+                            availability: "busy",
+                            disturbance: "async",
+                            agentQuestionPolicy: "allowed",
+                            visibility: "private",
+                        }),
+                    ],
+                };
+            }
+            if (path.includes("/calendar/availability?")) {
+                return { blocks: [] };
+            }
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const page = view.get('[data-testid="calendar-page"]');
+        const card = view.get('[data-testid="calendar-event-evt-1"]');
+
+        expect(page.get("h1").text()).toContain("Calendar");
+        expect(view.get('[data-testid="calendar-layout-list"]').text()).toBe("List");
+        expect(view.get('[data-testid="calendar-layout-week"]').text()).toBe("Week");
+        expect(view.get('[data-testid="calendar-layout-month"]').text()).toBe("Month");
+        expect(card.text()).toContain("Proposed");
+        expect(card.text()).toContain("Busy");
+        expect(card.text()).toContain("Async");
+        expect(card.text()).toContain("Questions allowed");
+        expect(card.text()).toContain("Private");
+        expect(card.text()).toContain("Accept");
+        expect(view.get('[data-testid="calendar-mini-month"] h3').text()).toContain(
+            "December 2026",
+        );
+        await view.get('[data-testid="calendar-layout-month"]').trigger("click");
+        await flushPromises();
+        expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("December 2026");
+        expect(page.text()).not.toContain("workspaceNav.calendarPage");
+        expect(page.text()).not.toMatch(/\p{Script=Han}/u);
+    });
+
     it("accepts a proposed occurrence and keeps the team view detail-masked", async () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?")) {
@@ -200,7 +258,7 @@ describe("CalendarView", () => {
 
         await view.get('[data-testid="calendar-add"]').trigger("click");
         expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
-            "系统不会从 run、文件或接受状态自动推断",
+            "不会从会话、文件或接受状态自动推断",
         );
         expect(view.get('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
     });
