@@ -7,7 +7,8 @@
  * and re-running them from here would hide their failures behind a five-minute NSIS run. What it
  * does do is make the *packaging* step deterministic and self-checking:
  *
- *   1. render app/ports.json from scripts/lib/stack-ports.mjs (D32-11) and re-parse it;
+ *   1. render app/ports.json from scripts/lib/stack-ports.mjs (D32-11) and re-parse it,
+ *      unless --port-base or --ports-json supplies a packaged-install override;
  *   2. compile the Java launcher (scripts/pkg/launcher) with the JDK that built the package;
  *   3. assemble <stage>/app + <stage>/payload from the four service artifacts + PG payload
  *      (zonky server-only .txz, D32-15) + the pgvector ABI artifacts (D32-13/18) + a jlink JRE
@@ -28,6 +29,8 @@
  *     --runtime-exe <path>  use a specific runtime exe
  *     --ui-dist <path>      use a specific UI dist
  *     --pgvector <dir>      pgvector dist dir (vector.dll/vector.control/…)
+ *     --port-base <n>       write five consecutive ports starting at n (ui, cp, agent, runtime, postgres)
+ *     --ports-json <path>   use an existing ports.json document instead of rendering stack-1
  *     --makensis <path>     makensis.exe (default: PATH or C:\Program Files (x86)\NSIS)
  *     --skip-jre            reuse the cached jlink JRE even if the module list changed
  *     --jobs <n>            reserved (reserved for future parallel file staging)
@@ -38,7 +41,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSyn
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_STACK_ID } from '../../packages/xhkit/src/lib/stack-ports.mts';
-import { parsePortsJson, renderPortsJson } from './ports-json.mjs';
+import { PORTS_JSON_KEYS, parsePortsJson, renderPortsJson } from './ports-json.mjs';
 import { parse } from '../../packages/devkit-core/src/kernel/index.mts';
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)));
@@ -48,6 +51,7 @@ const STAGE = join(TMP, 'stage');
 const CACHE = join(TMP, 'cache');
 const DIST = join(TMP, 'dist');
 const WORK = join(TMP, 'work');
+const IS_MAIN = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 /**
  * Pinned inputs. Each one is a distribution artifact identifier, never a "latest": a build that
@@ -99,14 +103,26 @@ const JLINK_MODULES = [
   'jdk.charsets',
 ];
 
-const args = parseArgs(process.argv.slice(2));
+const args = IS_MAIN ? parseArgs(process.argv.slice(2)) : {};
 
 function parseArgs(argv) {
   const parsed = { stageOnly: false, skipJre: false, allowStaleCpJar: false, empiricalPgvector: null };
   let values;
   try {
     ({ values } = parse(argv, {
-      strings: ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis', 'jobs'],
+      strings: [
+        'version',
+        'cp-jar',
+        'agent-dir',
+        'runtime-exe',
+        'ui-dist',
+        'pgvector',
+        'empirical-pgvector',
+        'makensis',
+        'jobs',
+        'port-base',
+        'ports-json',
+      ],
       booleans: ['stage-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
       aliases: { h: 'help' },
     }));
@@ -117,10 +133,11 @@ function parseArgs(argv) {
   if (values['skip-jre'] === true) parsed.skipJre = true;
   if (values['allow-stale-cp-jar'] === true) parsed.allowStaleCpJar = true;
   if (values.help === true) parsed.help = true;
-  for (const key of ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis']) {
+  for (const key of ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis', 'ports-json']) {
     if (values[key] !== undefined) parsed[key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(values[key]);
   }
   if (values.jobs !== undefined) parsed.jobs = Number(values.jobs);
+  if (values['port-base'] !== undefined) parsed.portBase = Number(values['port-base']);
   return parsed;
 }
 
@@ -204,6 +221,70 @@ function newestSourceMtime(dir, extensions) {
 function copyTree(from, to) {
   mkdirSync(dirname(to), { recursive: true });
   cpSync(from, to, { recursive: true });
+}
+
+export const MCP_CATALOG_SOURCE = join(REPO, 'config', 'mcp-catalog.json');
+
+/**
+ * The packaged CP runs with payload/cp as cwd. McpCatalogService falls back to
+ * config/mcp-catalog.json relative to that cwd, so the curated catalog must be copied into the
+ * payload rather than left behind in the repository root.
+ */
+export function copyMcpCatalogToStage(stageRoot = STAGE) {
+  if (!existsSync(MCP_CATALOG_SOURCE)) {
+    throw new Error(`MCP catalog not found: ${MCP_CATALOG_SOURCE}`);
+  }
+  const destination = join(stageRoot, 'payload', 'cp', 'config', 'mcp-catalog.json');
+  mkdirSync(dirname(destination), { recursive: true });
+  copyTree(MCP_CATALOG_SOURCE, destination);
+  return destination;
+}
+
+/** Render the five packaged ports from an explicit base. */
+export function renderPortsJsonForBase(portBase) {
+  if (!Number.isInteger(portBase) || portBase < 1 || portBase + PORTS_JSON_KEYS.length - 1 > 65535) {
+    throw new Error(
+      `--port-base must be an integer such that ${PORTS_JSON_KEYS.length} consecutive ports stay in 1..65535, got ${JSON.stringify(portBase)}`,
+    );
+  }
+  const ports = Object.fromEntries(PORTS_JSON_KEYS.map((key, index) => [key, portBase + index]));
+  return (
+    JSON.stringify(
+      {
+        $comment:
+          'GENERATED by scripts/pkg/build-installer.mjs --port-base. Do not edit by hand.',
+        stackId: `port-base-${portBase}`,
+        ports,
+      },
+      null,
+      2,
+    ) + '\n'
+  );
+}
+
+/**
+ * Resolve the document written to app/ports.json. Default behavior is unchanged; explicit
+ * overrides are validated with the same parser the packaged launcher contract uses.
+ */
+export function resolvePortsDocument({ portBase, portsJson } = {}) {
+  if (portBase !== undefined && portsJson !== undefined) {
+    throw new Error('--port-base and --ports-json are mutually exclusive');
+  }
+
+  if (portBase !== undefined) {
+    const text = renderPortsJsonForBase(portBase);
+    return { ...parsePortsJson(text), text, source: `--port-base ${portBase}` };
+  }
+
+  if (portsJson !== undefined) {
+    const path = resolve(portsJson);
+    if (!existsSync(path)) throw new Error(`--ports-json file not found: ${path}`);
+    const text = readFileSync(path, 'utf8');
+    return { ...parsePortsJson(text), text, source: `--ports-json ${relative(REPO, path) || path}` };
+  }
+
+  const text = renderPortsJson(DEFAULT_STACK_ID);
+  return { ...parsePortsJson(text), text, source: `stack ${DEFAULT_STACK_ID}` };
 }
 
 async function download(url, destination, expectedSha256) {
@@ -552,10 +633,9 @@ function stage(inputs, capabilities) {
 
   // 1. ports.json from the single source of truth (D32-11), re-parsed immediately: a stage that
   //    cannot be parsed by the launcher's own contract must not reach makensis.
-  const portsText = renderPortsJson(DEFAULT_STACK_ID);
-  const ports = parsePortsJson(portsText);
-  writeFileSync(join(STAGE, 'app', 'ports.json'), portsText, 'utf8');
-  log(`app/ports.json: ${JSON.stringify(ports.ports)} (stack ${ports.stackId})`);
+  const portsDocument = resolvePortsDocument(args);
+  writeFileSync(join(STAGE, 'app', 'ports.json'), portsDocument.text, 'utf8');
+  log(`app/ports.json: ${JSON.stringify(portsDocument.ports)} (stack ${portsDocument.stackId}; ${portsDocument.source})`);
 
   // 2. launcher
   const launcherJar = compileLauncher();
@@ -574,6 +654,8 @@ function stage(inputs, capabilities) {
   mkdirSync(join(STAGE, 'payload', 'cp'), { recursive: true });
   copyTree(inputs.cpJar, join(STAGE, 'payload', 'cp', 'xihe-control-plane.jar'));
   log(`payload/cp/xihe-control-plane.jar: ${human(statSync(inputs.cpJar).size)}`);
+  const mcpCatalog = copyMcpCatalogToStage();
+  log(`payload/cp/config/mcp-catalog.json: ${human(statSync(mcpCatalog).size)}`);
   log(`payload/jre: ${human(dirStats(jre).bytes)} (${dirStats(jre).files} files)`);
   copyTree(jre, join(STAGE, 'payload', 'jre'));
 
@@ -880,7 +962,7 @@ let capabilities;
 
 async function main() {
   if (args.help) {
-    console.log('usage: node scripts/pkg/build-installer.mjs [--stage-only] [--version v] [--cp-jar p] [--agent-dir p] [--runtime-exe p] [--ui-dist p] [--pgvector d] [--empirical-pgvector d] [--makensis p] [--skip-jre] [--allow-stale-cp-jar]');
+    console.log('usage: node scripts/pkg/build-installer.mjs [--stage-only] [--version v] [--cp-jar p] [--agent-dir p] [--runtime-exe p] [--ui-dist p] [--pgvector d] [--empirical-pgvector d] [--port-base n | --ports-json p] [--makensis p] [--skip-jre] [--allow-stale-cp-jar]');
     console.log('  --empirical-pgvector <dir>  EMPIRICAL ONLY (default off): use a locally-built ABI-equivalent pgvector WITHOUT the ship sha-pin. NOT FOR SHIPPING. Ship sha gate unchanged when absent.');
     return;
   }
@@ -912,7 +994,9 @@ async function main() {
   log(`NOT-INCLUDED.txt: ${capabilities.items.length} capabilities listed (M2-4)`);
 }
 
-main().catch((error) => {
-  console.error(`[pkg] ERROR: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
-  process.exitCode = 2;
-});
+if (IS_MAIN) {
+  main().catch((error) => {
+    console.error(`[pkg] ERROR: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    process.exitCode = 2;
+  });
+}
