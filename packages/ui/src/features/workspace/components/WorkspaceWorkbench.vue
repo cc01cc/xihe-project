@@ -259,9 +259,23 @@ defineExpose({
             @toggle-delegation="toggleDockTab('delegation')"
         />
 
-        <!-- Mobile keeps the editor-first body with files/chat as sheets (ruling #9). -->
-        <div v-if="isMobile" class="flex min-h-0 min-w-0 flex-1 flex-col">
-            <FileEditor />
+        <!--
+            Mobile primary surface = the routed conversation. Files/editor stay a drill-down:
+            clearing the file/directory selection returns to the chat instead of a blank editor.
+        -->
+        <div
+            v-if="isMobile"
+            data-testid="workspace-workbench-mobile"
+            class="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
+            <div
+                v-if="ws.activeFilePath || ws.activeDirPath"
+                data-testid="workspace-file-editor-mobile"
+                class="flex min-h-0 min-w-0 flex-1 flex-col"
+            >
+                <FileEditor />
+            </div>
+            <slot v-else name="center" />
         </div>
 
         <!--

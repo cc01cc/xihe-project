@@ -44,10 +44,13 @@ const props = withDefaults(
         toolMode?: "none" | "workspace";
         /** PLAN-0626 M2: mobile keeps the in-place settings expansion (no dock there). */
         isMobile?: boolean;
+        /** Automatic members-panel focus is desktop-only; mobile keeps it as an explicit action. */
+        autoFocusMembers?: boolean;
     }>(),
     {
         toolMode: "none",
         isMobile: false,
+        autoFocusMembers: true,
     },
 );
 
@@ -85,13 +88,14 @@ const zeroAgentFocusHandled = new Set<string>();
 watch(
     [
         () => props.sessionId,
+        () => props.autoFocusMembers,
         () => participantsStore.sessionId,
         () => participantsStore.participants,
         hasDefaultToAgent,
     ],
-    ([sessionId, rosterSessionId, participants, hasDefault]) => {
+    ([sessionId, autoFocusMembers, rosterSessionId, participants, hasDefault]) => {
         if (!sessionId || rosterSessionId !== sessionId || participants === null) return;
-        if (hasDefault || zeroAgentFocusHandled.has(sessionId)) return;
+        if (hasDefault || !autoFocusMembers || zeroAgentFocusHandled.has(sessionId)) return;
         zeroAgentFocusHandled.add(sessionId);
         // The parent workbench ref is only populated after mount; defer the signal so
         // the first-frame path can actually focus `members` instead of dropping it.

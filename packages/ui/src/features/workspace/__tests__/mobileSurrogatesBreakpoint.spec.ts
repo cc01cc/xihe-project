@@ -45,8 +45,17 @@ vi.mock("vue-router", () => ({
     }),
     createWebHistory: () => ({}),
     useRoute: () => ({
-        params: { workspaceId: "workspace-1" },
-        path: "/workspace/workspace-1",
+        // 真实路由是 `/workbench/:workspaceId/session/:sessionId`。只给 workspaceId 时
+        // WorkspaceView 的 mounted 选择会把 currentSessionId 清空；没有会话，右栏会被
+        // 自动收起，本用例的 files 面板就永远挂不出来。
+        params: {
+            workspaceId: "workspace-1",
+            sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        },
+        // task-1751A：`onSessionRoute` 由路由名判定；桩不给 name 时工作台不挂载，
+        // 替身判据会落在空壳上。会话路由名与 router/index.ts 的 `workbench-session` 一致。
+        name: "workbench-session",
+        path: "/workbench/workspace-1/session/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         query: {},
     }),
     useRouter: () => ({
@@ -286,6 +295,24 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
                 dockCollapsed: false,
                 dockTabs: ["files", "monitor"],
                 activeDockTab: "files",
+                activeDockTabs: { main: null, right: "files" },
+                treeCollapsed: false,
+                treeWidth: 240,
+                dockWidth: 360,
+                dockMode: "pinned",
+                openTabs: [],
+            }),
+        );
+        // D-1978：右栏页签由 workspace + session 双键持久化，workspace 键只是几何与投影。
+        // 不 seed 会话键时跨断点后的桌面分支拿不到 files，树不会挂载。
+        localStorage.setItem(
+            "xihe-layout-session-right:workspace-1:" + encodeURIComponent(SESSION_A),
+            JSON.stringify({
+                tabs: [
+                    "session-right:" + encodeURIComponent(SESSION_A) + ":files",
+                    "session-right:" + encodeURIComponent(SESSION_A) + ":monitor",
+                ],
+                activeId: "session-right:" + encodeURIComponent(SESSION_A) + ":files",
             }),
         );
         useSessionStore().currentSessionId = SESSION_A;
@@ -293,7 +320,6 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
         await settle();
         wrapper.findComponent(WorkspaceWorkbench).vm.$emit("files");
         await settle();
-
         await resizeTo(false);
 
         expect(count("mobile-files-sheet")).toBe(0);

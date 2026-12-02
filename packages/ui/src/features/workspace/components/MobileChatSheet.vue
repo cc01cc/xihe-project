@@ -9,7 +9,7 @@ import SheetTitle from "../../../components/ui/sheet/SheetTitle.vue";
 import SheetDescription from "../../../components/ui/sheet/SheetDescription.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
 import MobileMembersSheet from "./MobileMembersSheet.vue";
-import { MessageCircle } from "@lucide/vue";
+import { MessageCircle, Users } from "@lucide/vue";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
@@ -38,15 +38,17 @@ const props = withDefaults(
          * 真栈浏览器里按真实视口判定，单测/jsdom 里退回 `true` 保持既有移动语义。
          */
         isMobile?: boolean;
+        /** The page already owns the single inline ChatPanel; the sheet must not mount a copy. */
+        hideChatPanel?: boolean;
     }>(),
-    { isMobile: undefined },
+    { isMobile: undefined, hideChatPanel: false },
 );
 
 const agentStore = useAgentStore(),
     sessionStore = useSessionStore(),
     membersStore = useSessionParticipantsStore();
 const { t } = useI18n();
-const open = ref(false);
+const open = defineModel<boolean>("open", { default: false });
 /** BL-317b：独立的成员 sheet 开关（关闭后焦点由 `MobileMembersSheet` 还给触发按钮）。 */
 const membersOpen = ref(false);
 const memberRows = computed(() => membersStore.participants ?? []);
@@ -164,6 +166,24 @@ const approvalPending = computed(() =>
 
 function toggle() {
     open.value = !open.value;
+    if (!open.value) membersOpen.value = false;
+}
+
+/**
+ * The page renders the inline ChatPanel whenever the conversation owns the mobile main view
+ * (`hideChatPanel = true`). The FAB is therefore only the way back from an editor drill-down,
+ * and it must never sit over the composer while the chat is already the primary surface.
+ */
+const showFab = computed(() => !open.value && !props.hideChatPanel);
+/** Members entry for the inline-chat surface; the sheet header keeps its own copy. */
+const showInlineMembersEntry = computed(() => !open.value && props.hideChatPanel);
+
+/**
+ * Explicit member-management entries (chat empty state / members header) must land on the
+ * member sheet, not a second automatic sheet. Inline mobile chat calls this through the page.
+ */
+function openMembers() {
+    membersOpen.value = true;
 }
 
 /**
@@ -177,13 +197,14 @@ function onPointerDownOutside(event: Event) {
     if (approvalPending.value) event.preventDefault();
 }
 
-defineExpose({ toggle });
+defineExpose({ toggle, openMembers });
 </script>
 
 <template>
     <div class="md:hidden">
         <button
-            class="fixed bottom-4 right-4 z-30 size-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center"
+            v-if="showFab"
+            class="fixed bottom-36 right-4 z-30 size-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center"
             :title="t('chat.titleChat')"
             :aria-label="t('common.openChat')"
             data-testid="mobile-chat-open"
@@ -191,6 +212,32 @@ defineExpose({ toggle });
         >
             <MessageCircle class="size-5" aria-hidden="true" />
         </button>
+        <!--
+            Inline-chat surface: the members entry lives next to the composer instead of inside
+            the (closed) chat sheet, so opening members never stacks a second chat modal.
+        -->
+        <button
+            v-if="showInlineMembersEntry"
+            type="button"
+            class="fixed bottom-4 left-4 z-30 flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border bg-card px-3 text-xs text-muted-foreground shadow-lg transition-colors hover:bg-accent"
+            data-testid="members-entry-mobile"
+            :aria-label="membersEntryLabel"
+            :title="membersEntryLabel"
+            aria-haspopup="dialog"
+            :aria-expanded="membersOpen"
+            @click="membersOpen = true"
+        >
+            <Users class="size-4" aria-hidden="true" />
+            <span v-if="memberCount > 0" class="tabular-nums" data-testid="members-entry-count">
+                {{ memberCount }}
+            </span>
+        </button>
+        <!-- BL-317b：成员 sheet 是顶层独立浮层，不嵌在聊天 sheet 内，避免二层遮罩叠加。 -->
+        <MobileMembersSheet
+            :open="membersOpen"
+            :session-id="sessionId"
+            @close="membersOpen = false"
+        />
         <Sheet :open="open" @update:open="(v) => (open = v)">
             <!--
             BL-405（W9 390px 走查）：`SheetContent` 基础串里有 `data-[side=bottom]:h-auto`，
@@ -269,20 +316,15 @@ defineExpose({ toggle });
                     </div>
                     <SheetDescription>{{ t("chat.mobileSheetDescription") }}</SheetDescription>
                 </SheetHeader>
-                <!-- BL-317b：独立成员 sheet（覆盖式），正文复用 SessionParticipantsPanel。 -->
-                <MobileMembersSheet
-                    :open="membersOpen"
-                    :session-id="sessionId"
-                    @close="membersOpen = false"
-                />
                 <div class="flex-1 min-h-0 flex flex-col">
                     <!-- PLAN-0626 M2: mobile has no dock, so the session settings keep
                          expanding in place inside this sheet. -->
                     <ChatPanel
-                        v-if="open"
+                        v-if="open && !props.hideChatPanel"
                         :session-id="sessionId"
                         tool-mode="workspace"
                         :is-mobile="true"
+                        :auto-focus-members="false"
                         @open-members-panel="membersOpen = true"
                     />
                 </div>

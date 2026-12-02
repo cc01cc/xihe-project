@@ -62,7 +62,7 @@ const auth = useAuthStore(),
     chatStore = useChatStore();
 const { t } = useI18n();
 const isMobileViewport = useMediaQuery("(max-width: 767px)");
-
+const mobileFileEditing = computed(() => !!(ws.activeFilePath || ws.activeDirPath));
 const routeWorkspaceId = computed(() => {
     const value = route.params.workspaceId as string | undefined;
     return value && value !== "new" ? value : "";
@@ -102,6 +102,7 @@ const showCreateDialog = ref(false);
 const showSourceImportDialog = ref(false),
     showMobileFiles = ref(false),
     showMobileChanges = ref(false),
+    mobileChatOpen = ref(false),
     mobileAuxTab = ref<"monitor" | "changes" | "members">("monitor");
 const showAgentSelection = ref(false),
     workspaceAgents = ref<WorkspaceAgentBinding[]>([]);
@@ -205,6 +206,7 @@ function handleParticipantMention(name: string): void {
  * （vitest 与真实 e2e 都按它钉），改名的收益只是好读，代价是一圈消费点漂移。</p>
  */
 const workbenchRef = ref<InstanceType<typeof WorkspaceWorkbench> | null>(null);
+const mobileChatSheetRef = ref<InstanceType<typeof MobileChatSheet> | null>(null);
 /**
  * task-1372：右栏开关的状态只有 `WorkspaceWorkbench#dockOpen` 一个来源（`layout.dockCollapsed`），
  * 这里经 `defineExpose` 读同一份；**不复制**第二个 ref，也不落第二把 localStorage 键。
@@ -222,6 +224,10 @@ function handleOpenContextPanel(): void {
  * （名册与添加入口都在那里）。`openDockTab` 已含「已开则聚焦 + 展开右栏」。
  */
 function handleOpenMembersPanel(): void {
+    if (isMobileViewport.value) {
+        mobileChatSheetRef.value?.openMembers();
+        return;
+    }
     workbenchRef.value?.openDockTab("members");
 }
 
@@ -533,6 +539,7 @@ watch(isMobileViewport, (mobile) => {
     if (mobile) return;
     showMobileFiles.value = false;
     showMobileChanges.value = false;
+    mobileChatOpen.value = false;
 });
 </script>
 
@@ -737,6 +744,8 @@ watch(isMobileViewport, (mobile) => {
                             ref="chatPanelRef"
                             :session-id="sessionId"
                             tool-mode="workspace"
+                            :is-mobile="isMobileViewport"
+                            :auto-focus-members="!isMobileViewport"
                             @open-context-panel="handleOpenContextPanel"
                             @open-members-panel="handleOpenMembersPanel"
                         />
@@ -811,7 +820,14 @@ watch(isMobileViewport, (mobile) => {
             @close="showMobileChanges = false"
         />
 
-        <MobileChatSheet v-if="sessionId" :session-id="sessionId" :is-mobile="isMobileViewport" />
+        <MobileChatSheet
+            v-if="sessionId"
+            ref="mobileChatSheetRef"
+            v-model:open="mobileChatOpen"
+            :session-id="sessionId"
+            :is-mobile="isMobileViewport"
+            :hide-chat-panel="!mobileFileEditing"
+        />
 
         <BaseModal
             width="form"

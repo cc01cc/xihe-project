@@ -465,6 +465,7 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="dock-tab-code"]').attributes("aria-selected")).toBe(
             "true",
         );
+        expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
 
         await openPanel(wrapper, "changes");
@@ -867,11 +868,13 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
     });
 
-    it("keeps the mobile body editor-first without rendering the tree or the dock", async () => {
+    it("keeps the mobile body chat-first without rendering the tree or the dock", async () => {
         const wrapper = mountWorkbench({ isMobile: true });
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-file-editor-mobile"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-file-tree"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-toolbar-files-mobile"]').exists()).toBe(true);
@@ -885,6 +888,23 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         await wrapper.get('[data-testid="workspace-toolbar-files-mobile"]').trigger("click");
 
         expect(localStorage.getItem("xihe-layout-ws:workspace-1")).toBeNull();
+    });
+
+    it("shows the editor only after an explicit file selection on mobile", async () => {
+        const wrapper = mountWorkbench({ isMobile: true });
+        await flushPromises();
+        const ws = useWorkspaceStore();
+
+        expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(true);
+        ws.openDirectory("src");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="workspace-file-editor-mobile"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
+
+        ws.activeDirPath = null;
+        await flushPromises();
+        expect(wrapper.find('[data-testid="workspace-file-editor-mobile"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(true);
     });
 });
 describe("WorkspaceWorkbench workspace switch (PLAN-0582 S3a audit P0)", () => {
@@ -1011,7 +1031,8 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
         const wrapper = mountWorkbench({ isMobile: true });
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
         expect(toastInfo).not.toHaveBeenCalled();
     });
