@@ -6,6 +6,7 @@ import { i18n } from "../../../../i18n";
 import { api } from "../../../../composables/api";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
+import { shortId } from "../../../../lib/shortId";
 import WorkspaceSessionGroups from "../components/WorkspaceSessionGroups.vue";
 
 /**
@@ -81,6 +82,17 @@ afterEach(() => {
 });
 
 describe("WorkspaceSessionGroups standalone group (task-373)", () => {
+    it("工作区缺名时分组头回退短 id（不是完整 UUID，也不印泛称 Workspace）", async () => {
+        vi.spyOn(api, "listWorkspaces").mockResolvedValue([workspaceRow(WS_ID, "")] as never);
+        const wrapper = await mountGroups();
+        const groupToggle = wrapper.get(`[data-testid="sidebar-workspace-group-toggle-${WS_ID}"]`);
+        const expected = shortId(WS_ID);
+        expect(groupToggle.text()).toContain(expected);
+        expect(groupToggle.text()).not.toContain(WS_ID);
+        expect(groupToggle.text()).not.toContain("Workspace");
+        wrapper.unmount();
+    });
+
     it("hides the group when there is no standalone session", async () => {
         vi.spyOn(api, "getWorkspacelessSessions").mockResolvedValue({
             sessions: [],

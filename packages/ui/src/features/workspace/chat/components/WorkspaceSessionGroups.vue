@@ -40,7 +40,7 @@ import {
     writeStandaloneSessionOrder,
 } from "../../../../composables/useWorkspaceLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
-import { shortId } from "../../../../lib/shortId";
+import { workspaceDisplayName } from "../../../../lib/workspaceName";
 import {
     workspaceSessionPath,
     workspacePath,
@@ -349,8 +349,9 @@ function openWorkspaceImport(workspace: ApiWorkspace): void {
     void router.push({ path: workspaceSessionsPath(workspace.id), query: { importSource: "1" } });
 }
 
+/** 缺名回退短 id（不印泛称 `Workspace`）：两个缺名工作区仍要能区分。 */
 const workspaceLabel = (workspace: ApiWorkspace): string =>
-    workspace.name || `Workspace ${shortId(workspace.id)}`;
+    workspaceDisplayName(workspace.id, workspace.name);
 
 /** 判据⑤：选中的会话所在分组必须展开。切工作区（或从别处跳进来）时补一次展开。 */
 watch(
