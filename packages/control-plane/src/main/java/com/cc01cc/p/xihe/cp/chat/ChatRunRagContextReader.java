@@ -22,7 +22,7 @@ final class ChatRunRagContextReader {
         if (frozen != null && frozen.isObject()) {
             return ChatRunRagContextService.RagContext.fromSnapshot(frozen, workspaceId);
         }
-        var retrieved = retrieve.retrieve(userId, workspaceId, query, templateSnapshot);
+        var retrieved = retrieve.retrieve(runId, userId, workspaceId, query, templateSnapshot);
         if (retrieved.isEmpty()) {
             return null;
         }

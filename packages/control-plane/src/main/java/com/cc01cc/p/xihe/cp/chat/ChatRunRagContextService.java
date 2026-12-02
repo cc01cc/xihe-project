@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.error.ProblemException;
-import com.cc01cc.p.xihe.cp.rag.RagDataService;
+import com.cc01cc.p.xihe.cp.rag.RagRunSearchPort;
 import com.cc01cc.p.xihe.cp.rag.RagRequestedContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -34,8 +34,8 @@ public class ChatRunRagContextService {
     static final int MAX_CHUNK_CHARS = 2_000;
     static final int MAX_CONTEXT_CHARS = 12_000;
 
-    private final RagDataService data;
-    public ChatRunRagContextService(RagDataService data) {
+    private final RagRunSearchPort data;
+    public ChatRunRagContextService(RagRunSearchPort data) {
         this.data = data;
     }
 
@@ -44,12 +44,16 @@ public class ChatRunRagContextService {
      * A requested slot always yields a context value, even when it is intentionally empty.
      */
     public Optional<RagContext> retrieve(
-            String userId, String workspaceId, String query, JsonNode contextTemplateSnapshot) {
+            String runId, String userId, String workspaceId, String query, JsonNode contextTemplateSnapshot) {
         if (!RagRequestedContext.requested(contextTemplateSnapshot)) {
             return Optional.empty();
         }
         UUID user = uuidOrNull(userId);
         UUID workspace = uuidOrNull(workspaceId);
+        UUID run = uuidOrNull(runId);
+        if (run == null) {
+            throw new CpApiException(HttpStatus.CONFLICT, "RAG_RUN_REQUIRED", "A valid Run is required");
+        }
         if (user == null || workspace == null || query == null || query.isBlank()) {
             return Optional.of(empty(workspaceId));
         }
@@ -58,8 +62,7 @@ public class ChatRunRagContextService {
             boundedQuery = boundedQuery.substring(0, MAX_QUERY_CHARS);
         }
         try {
-            Map<String, Object> response = data.search(
-                    user, workspace, new RagDataService.SearchRequest(boundedQuery, TOP_K, MIN_SCORE));
+            Map<String, Object> response = data.searchForRun(run, user, workspace, boundedQuery, TOP_K, MIN_SCORE);
             return Optional.of(render(workspaceId, response.get("results")));
         } catch (ProblemException error) {
             if (isProfileFailure(error)) {

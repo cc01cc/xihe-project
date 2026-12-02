@@ -159,6 +159,7 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         ProviderConnection saved = connections.saveAndFlush(connection);
 
         Session session = new Session(workspaceId, userId, "LlmDispatchSession");
+        session.setConfigSnapshot(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
         String sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));
         sessions.saveAndFlush(session);

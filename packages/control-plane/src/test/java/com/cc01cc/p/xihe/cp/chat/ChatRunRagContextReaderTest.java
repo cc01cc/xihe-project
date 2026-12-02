@@ -31,7 +31,8 @@ class ChatRunRagContextReaderTest {
         assertEquals("the first retrieval", context.text());
         verify(retrieve, never()).retrieve(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
         verify(runs, never()).freezeRagContext(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
@@ -42,7 +43,7 @@ class ChatRunRagContextReaderTest {
         ChatRunReadService runs = mock(ChatRunReadService.class);
         ChatRunRagContextService.RagContext context = new ChatRunRagContextService.RagContext(
                 "cp-rag-v1", workspace, "workspace:" + workspace, "ready", 1, "fresh retrieval");
-        when(retrieve.retrieve(user, workspace, "question", snapshot())).thenReturn(java.util.Optional.of(context));
+        when(retrieve.retrieve(runId, user, workspace, "question", snapshot())).thenReturn(java.util.Optional.of(context));
 
         ChatRunRagContextService.RagContext resolved = ChatRunRagContextReader.resolve(
                 retrieve, runs, null, runId, user, workspace, "question", snapshot());
@@ -55,7 +56,7 @@ class ChatRunRagContextReaderTest {
     void templateWithoutRagSlotReturnsNoContext() {
         ChatRunRagContextService retrieve = mock(ChatRunRagContextService.class);
         ChatRunReadService runs = mock(ChatRunReadService.class);
-        when(retrieve.retrieve(user, workspace, "question", snapshot())).thenReturn(java.util.Optional.empty());
+        when(retrieve.retrieve(runId, user, workspace, "question", snapshot())).thenReturn(java.util.Optional.empty());
 
         ChatRunRagContextService.RagContext resolved = ChatRunRagContextReader.resolve(
                 retrieve, runs, null, runId, user, workspace, "question", snapshot());

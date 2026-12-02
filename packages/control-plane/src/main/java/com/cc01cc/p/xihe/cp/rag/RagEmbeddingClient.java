@@ -44,6 +44,20 @@ public class RagEmbeddingClient implements RagEmbeddingPort {
     @Override
     public List<float[]> embed(RagEmbeddingProfile profile,
                                String credentialLease, List<String> texts) {
+        return dispatch(profile, credentialLease, texts, null);
+    }
+
+    @Override
+    public List<float[]> embedForRun(RagEmbeddingProfile profile, String credentialLease,
+                                     List<String> texts, String runId) {
+        if (runId == null || runId.isBlank()) {
+            throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
+        }
+        return dispatch(profile, credentialLease, texts, runId);
+    }
+
+    private List<float[]> dispatch(RagEmbeddingProfile profile,
+                                   String credentialLease, List<String> texts, String runId) {
         if (texts == null || texts.isEmpty() || texts.size() > MAX_BATCH_TEXTS) {
             throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Embedding batch must contain 1 to " + MAX_BATCH_TEXTS + " texts");
@@ -67,7 +81,7 @@ public class RagEmbeddingClient implements RagEmbeddingPort {
         try {
             byte[] payload = objectMapper.writeValueAsBytes(body);
             LlmDispatchRequest request = new LlmDispatchRequest(
-                    null,
+                    runId,
                     profile.apiTypeId(),
                     profile.apiTypeVersion(),
                     profile.connectionRevision(),

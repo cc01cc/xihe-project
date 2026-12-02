@@ -21,7 +21,7 @@ import java.util.UUID;
  * partition, vector and audit rows never leave CP's PostgreSQL transaction.</p>
  */
 @Service
-public class RagDataService {
+public class RagDataService implements RagRunSearchPort {
 
     private static final int MAX_FILE_BYTES = 16 * 1024 * 1024;
     private static final int MAX_CHUNK_SIZE = 8_000;
@@ -133,6 +133,19 @@ public class RagDataService {
     }
 
     public Map<String, Object> search(UUID userId, UUID workspaceId, SearchRequest request) {
+        return searchInternal(null, userId, workspaceId, request);
+    }
+
+    @Override
+    public Map<String, Object> searchForRun(UUID runId, UUID userId, UUID workspaceId,
+                                            String query, int topK, double minScore) {
+        if (runId == null) {
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "RAG_RUN_REQUIRED", "Run is required");
+        }
+        return searchInternal(runId, userId, workspaceId, new SearchRequest(query, topK, minScore));
+    }
+
+    private Map<String, Object> searchInternal(UUID runId, UUID userId, UUID workspaceId, SearchRequest request) {
         requireWorkspace(workspaceId);
         if (request == null || request.query() == null || request.query().isBlank()) {
             throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "query is required");
@@ -154,7 +167,7 @@ public class RagDataService {
                 throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "minScore must be between 0 and 1");
             }
-            List<float[]> vectors = embedAll(profile, userId, workspaceId, List.of(request.query()));
+            List<float[]> vectors = embedAll(profile, userId, workspaceId, List.of(request.query()), runId);
             String vector = vectorLiteral(vectors.get(0));
             List<Map<String, Object>> results = transactions.execute(workspaceId, jdbc -> {
                 List<Map<String, Object>> rows = searchRows(jdbc, profile, vector, topK, minScore);
@@ -236,6 +249,11 @@ public class RagDataService {
 
     private List<float[]> embedAll(RagEmbeddingProfile profile,
                                    UUID userId, UUID workspaceId, List<String> texts) {
+        return embedAll(profile, userId, workspaceId, texts, null);
+    }
+
+    private List<float[]> embedAll(RagEmbeddingProfile profile,
+                                   UUID userId, UUID workspaceId, List<String> texts, UUID runId) {
         List<float[]> vectors = new ArrayList<>(texts.size());
         int start = 0;
         while (start < texts.size()) {
@@ -258,8 +276,10 @@ public class RagDataService {
                     userId.toString(),
                     workspaceId.toString(),
                     null,
-                    null);
-            vectors.addAll(embeddings.embed(profile, lease, texts.subList(start, end)));
+                    runId == null ? null : runId.toString());
+            vectors.addAll(runId == null
+                    ? embeddings.embed(profile, lease, texts.subList(start, end))
+                    : embeddings.embedForRun(profile, lease, texts.subList(start, end), runId.toString()));
             start = end;
         }
         return List.copyOf(vectors);

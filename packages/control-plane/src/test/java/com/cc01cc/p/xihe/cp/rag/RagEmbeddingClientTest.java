@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
@@ -68,7 +67,7 @@ class RagEmbeddingClientTest {
             return new LlmDispatchResult(503, false, 0, 1, LlmUsage.EMPTY);
         });
 
-        CpApiException failure = assertThrows(CpApiException.class,
+        RagProblem failure = assertThrows(RagProblem.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
 
         assertEquals(502, failure.getStatus().value());
@@ -85,10 +84,25 @@ class RagEmbeddingClientTest {
             return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
         });
 
-        CpApiException failure = assertThrows(CpApiException.class,
+        RagProblem failure = assertThrows(RagProblem.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
 
         assertEquals("EMBEDDING_DIMENSION_MISMATCH", failure.getCode());
+    }
+
+    @Test
+    void runEmbeddingPassesRunIdentityWithLease() throws Exception {
+        when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
+            ((OutputStream) invocation.getArgument(2)).write(
+                    ("{\"output\":{\"embeddings\":[" + vectorJson() + "]}}").getBytes(StandardCharsets.UTF_8));
+            return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
+        });
+        String run = UUID.randomUUID().toString();
+        client.embedForRun(profile(), "lease-one", List.of("alpha"), run);
+        ArgumentCaptor<LlmDispatchRequest> request = ArgumentCaptor.forClass(LlmDispatchRequest.class);
+        verify(dispatcher).embed(request.capture(), any(), any());
+        assertEquals(run, request.getValue().runId());
+        assertEquals("lease-one", request.getValue().lease());
     }
 
     private static String vectorJson() {

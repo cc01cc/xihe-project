@@ -15,7 +15,7 @@ public interface LlmDispatchBindingPort {
     Binding resolveRun(LlmDispatchRequest request, LlmRunSnapshot run,
                        String expectedOperation);
 
-    LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation);
+    LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation, LlmRunSnapshot run);
 
     record Binding(
             String providerConnectionId,

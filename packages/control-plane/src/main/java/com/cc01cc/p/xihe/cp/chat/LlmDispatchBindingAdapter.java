@@ -88,13 +88,16 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
     }
 
     @Override
-    public LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation) {
+    public LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation, LlmRunSnapshot run) {
         ProviderCredentialLease lease = leaseRepository.findByLeaseHash(leaseHash(request.lease()))
                 .orElseThrow(() -> new LlmDispatchException(HttpStatus.CONFLICT,
                         "PROVIDER_CREDENTIAL_LEASE_INVALID", "credential lease not found"));
-        if (lease.getRunId() != null) {
+        if ((run == null && lease.getRunId() != null)
+                || (run != null && (!run.id().toString().equals(lease.getRunId())
+                || !java.util.Objects.equals(run.workspaceId(), lease.getWorkspaceId())
+                || !java.util.Objects.equals(run.userId(), lease.getUserId())))) {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "LEASE_IDENTITY_MISMATCH",
-                    "a run-scoped lease must use the runId identity path");
+                    "credential lease run identity mismatch");
         }
         ProviderConnection connection;
         try {
@@ -110,7 +113,7 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
         ProviderCredentialLeaseService.CredentialGrant grant;
         try {
             grant = leases.redeem(new ProviderCredentialLeaseService.RedeemRequest(
-                    request.lease(), null, lease.getProviderConnectionId(),
+                    request.lease(), run == null ? null : run.id().toString(), lease.getProviderConnectionId(),
                     lease.getProviderId(), lease.getModel(), revision));
         } catch (CpApiException conflict) {
             throw new LlmDispatchException(conflict.getStatus(), conflict.getCode(), conflict.getMessage());

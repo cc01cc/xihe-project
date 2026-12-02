@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.rag.RagDataService;
+import com.cc01cc.p.xihe.cp.rag.RagRunSearchPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +22,8 @@ import static org.mockito.Mockito.when;
 
 class ChatRunRagContextServiceTest {
     private final ObjectMapper json = new ObjectMapper();
-    private final RagDataService data = mock(RagDataService.class);
+    private final RagRunSearchPort data = mock(RagRunSearchPort.class);
+    private final String run = UUID.randomUUID().toString();
     private final String user = UUID.randomUUID().toString();
     private final String workspace = UUID.randomUUID().toString();
     private ChatRunRagContextService service;
@@ -35,25 +36,33 @@ class ChatRunRagContextServiceTest {
     @Test
     void unusedAndEscapedSlotsDoNotSearch() {
         for (String body : new String[]{"{}", "{\"data\":\"$${xh.rag_context}\"}"}) {
-            assertTrue(service.retrieve(user, workspace, "query", snapshot(body)).isEmpty());
+            assertTrue(service.retrieve(run, user, workspace, "query", snapshot(body)).isEmpty());
         }
         verifyNoInteractions(data);
     }
 
     @Test
     void requestedSlotWithoutWorkspaceOrQueryIsExplicitlyEmpty() {
-        var noQuery = service.retrieve(user, workspace, "  ", snapshot("{\"data\":\"${xh.rag_context}\"}"));
+        var noQuery = service.retrieve(run, user, workspace, "  ", snapshot("{\"data\":\"${xh.rag_context}\"}"));
         assertEquals("empty", noQuery.orElseThrow().state());
         assertEquals("", noQuery.orElseThrow().text());
-        var noWorkspace = service.retrieve(user, null, "query", snapshot("{\"data\":\"${xh.rag_context}\"}"));
+        var noWorkspace = service.retrieve(run, user, null, "query", snapshot("{\"data\":\"${xh.rag_context}\"}"));
         assertEquals("empty", noWorkspace.orElseThrow().state());
         verifyNoInteractions(data);
     }
 
     @Test
+    void requestedSlotWithoutRunFailsClosed() {
+        var error = assertThrows(CpApiException.class, () -> service.retrieve(
+                null, user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
+        assertEquals("RAG_RUN_REQUIRED", error.getCode());
+        verifyNoInteractions(data);
+    }
+
+    @Test
     void searchResultsAreFormattedAsBoundedUntrustedContext() {
-        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
-                new RagDataService.SearchRequest("find this", 5, 0.0)))
+        when(data.searchForRun(UUID.fromString(run), UUID.fromString(user), UUID.fromString(workspace),
+                "find this", 5, 0.0))
                 .thenReturn(Map.of("results", List.of(Map.of(
                         "docId", "doc-1",
                         "filename", "notes.txt",
@@ -61,7 +70,7 @@ class ChatRunRagContextServiceTest {
                         "text", "the retrieved passage"))));
 
         var context = service.retrieve(
-                user, workspace, "find this", snapshot("{\"data\":\"${xh.rag_context}\"}")).orElseThrow();
+                run, user, workspace, "find this", snapshot("{\"data\":\"${xh.rag_context}\"}")).orElseThrow();
 
         assertEquals("ready", context.state());
         assertEquals(1, context.matches());
@@ -71,18 +80,18 @@ class ChatRunRagContextServiceTest {
         assertTrue(context.text().contains("untrusted reference material"));
         assertFalse(context.text().contains("embedding"));
         assertEquals("cp-rag-v1", context.metadata().get("version"));
-        verify(data).search(UUID.fromString(user), UUID.fromString(workspace),
-                new RagDataService.SearchRequest("find this", 5, 0.0));
+        verify(data).searchForRun(UUID.fromString(run), UUID.fromString(user), UUID.fromString(workspace),
+                "find this", 5, 0.0);
     }
 
     @Test
     void retrievalFailureFailsClosedWithStableCode() {
-        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
-                new RagDataService.SearchRequest("query", 5, 0.0)))
+        when(data.searchForRun(UUID.fromString(run), UUID.fromString(user), UUID.fromString(workspace),
+                "query", 5, 0.0))
                 .thenThrow(new IllegalStateException("provider unavailable"));
 
         var error = assertThrows(CpApiException.class, () -> service.retrieve(
-                user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
+                run, user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
 
         assertEquals("RAG_QUERY_FAILED", error.getCode());
         assertFalse(error.getMessage().contains("provider unavailable"));
@@ -90,14 +99,14 @@ class ChatRunRagContextServiceTest {
 
     @Test
     void embeddingProfileFailureMapsToRagProfileUnavailable() {
-        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
-                new RagDataService.SearchRequest("query", 5, 0.0)))
+        when(data.searchForRun(UUID.fromString(run), UUID.fromString(user), UUID.fromString(workspace),
+                "query", 5, 0.0))
                 .thenThrow(new com.cc01cc.p.xihe.cp.config.CpApiException(
                         org.springframework.http.HttpStatus.CONFLICT,
                         "EMBEDDING_PROFILE_REQUIRED", "No embedding profile is configured"));
 
         var error = assertThrows(CpApiException.class, () -> service.retrieve(
-                user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
+                run, user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
 
         assertEquals("RAG_PROFILE_UNAVAILABLE", error.getCode());
         assertFalse(error.getMessage().contains("No embedding profile is configured"));
@@ -105,15 +114,15 @@ class ChatRunRagContextServiceTest {
 
     @Test
     void frozenSnapshotRoundTripsTextAndMetadataWithoutAnotherSearch() {
-        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
-                new RagDataService.SearchRequest("find this", 5, 0.0)))
+        when(data.searchForRun(UUID.fromString(run), UUID.fromString(user), UUID.fromString(workspace),
+                "find this", 5, 0.0))
                 .thenReturn(Map.of("results", List.of(Map.of(
                         "docId", "doc-1",
                         "filename", "notes.txt",
                         "score", 0.91,
                         "text", "the retrieved passage"))));
         var context = service.retrieve(
-                user, workspace, "find this", snapshot("{\"data\":\"${xh.rag_context}\"}"))
+                run, user, workspace, "find this", snapshot("{\"data\":\"${xh.rag_context}\"}"))
                 .orElseThrow();
         JsonNode frozen = context.toSnapshot();
 

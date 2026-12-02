@@ -40,12 +40,12 @@ public class LlmDispatchResolver {
         this.outboundUrlPolicy = outboundUrlPolicy;
     }
 
-    /** Identity is exactly one of runId (chat) or lease (judge/probe); both or neither is a 400. */
+    /** Embedding may carry both a run and its independently issued provider lease. */
     @Transactional
     public AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
         boolean hasRun = request != null && !isBlank(request.runId());
         boolean hasLease = request != null && !isBlank(request.lease());
-        if (hasRun == hasLease) {
+        if ((!hasRun && !hasLease) || (hasRun && hasLease && !OPERATION_EMBEDDING.equals(expectedOperation))) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST,
                     hasRun ? "LLM_DISPATCH_IDENTITY_AMBIGUOUS" : "LLM_DISPATCH_IDENTITY_REQUIRED",
                     hasRun ? "provide either runId or lease, not both" : "runId or lease is required");
@@ -55,7 +55,8 @@ public class LlmDispatchResolver {
                     "apiTypeId and apiTypeVersion are required");
         }
         if (hasLease) {
-            return resolveLease(request, expectedOperation);
+            LlmRunSnapshot run = hasRun ? findRun(request.runId()) : null;
+            return resolveLease(request, expectedOperation, run);
         }
         if (request.connectionRevision() == null) {
             throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_FIELDS_REQUIRED",
@@ -65,15 +66,7 @@ public class LlmDispatchResolver {
     }
 
     private AttemptContext resolveRun(LlmDispatchRequest request, String expectedOperation) {
-        LlmRunSnapshot run;
-        try {
-            run = runs.findById(UUID.fromString(request.runId()))
-                    .orElseThrow(() -> new LlmDispatchException(HttpStatus.NOT_FOUND,
-                            "LLM_DISPATCH_RUN_NOT_FOUND", "run not found"));
-        } catch (IllegalArgumentException badUuid) {
-            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_INVALID",
-                    "runId is not a UUID");
-        }
+        LlmRunSnapshot run = findRun(request.runId());
         if (isBlank(run.providerConnectionId())) {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_UNAVAILABLE",
                     "run has no bound provider connection");
@@ -83,8 +76,19 @@ public class LlmDispatchResolver {
         return buildContext(run, null, binding, request, expectedOperation);
     }
 
-    private AttemptContext resolveLease(LlmDispatchRequest request, String expectedOperation) {
-        LlmDispatchBindingPort.LeaseBinding lease = bindings.resolveLease(request, expectedOperation);
+    private LlmRunSnapshot findRun(String runId) {
+        try {
+            return runs.findById(UUID.fromString(runId))
+                    .orElseThrow(() -> new LlmDispatchException(HttpStatus.NOT_FOUND,
+                            "LLM_DISPATCH_RUN_NOT_FOUND", "run not found"));
+        } catch (IllegalArgumentException badUuid) {
+            throw new LlmDispatchException(HttpStatus.BAD_REQUEST, "LLM_DISPATCH_RUN_INVALID",
+                    "runId is not a UUID");
+        }
+    }
+
+    private AttemptContext resolveLease(LlmDispatchRequest request, String expectedOperation, LlmRunSnapshot run) {
+        LlmDispatchBindingPort.LeaseBinding lease = bindings.resolveLease(request, expectedOperation, run);
         if (!request.apiTypeId().equals(lease.apiTypeId())
                 || request.apiTypeVersion() != lease.apiTypeVersion()) {
             throw new LlmDispatchException(HttpStatus.CONFLICT, "API_TYPE_MISMATCH",
@@ -93,7 +97,7 @@ public class LlmDispatchResolver {
         LlmDispatchBindingPort.Binding binding = lease.binding();
         LeaseIdentity identity = new LeaseIdentity(
                 binding.userId(), binding.workspaceId(), binding.sessionId());
-        return buildContext(null, identity, binding, request, expectedOperation);
+        return buildContext(run, identity, binding, request, expectedOperation);
     }
 
     private AttemptContext buildContext(LlmRunSnapshot run,

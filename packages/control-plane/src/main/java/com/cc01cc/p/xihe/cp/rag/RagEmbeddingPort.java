@@ -10,4 +10,9 @@ public interface RagEmbeddingPort {
     int MAX_BATCH_CHARS = 60_000;
 
     List<float[]> embed(RagEmbeddingProfile profile, String credentialLease, List<String> texts);
+
+    default List<float[]> embedForRun(RagEmbeddingProfile profile, String credentialLease,
+                                      List<String> texts, String runId) {
+        throw new UnsupportedOperationException("Run-bound embedding is not supported");
+    }
 }

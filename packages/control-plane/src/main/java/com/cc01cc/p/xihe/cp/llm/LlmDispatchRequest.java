@@ -13,7 +13,7 @@ import java.util.Base64;
  *
  * <p><b>Identity is one of two carriers (task-1284):</b> a run ({@code runId}) for the chat path, or
  * a connection-scoped credential lease ({@code lease}) for callers that hold no chat run — the judge
- * and the template probe. Exactly one must be present; the lease path re-checks the lease through
+ * and the template probe. Run-bound embedding carries both; the lease path re-checks the lease through
  * {@code ProviderCredentialLeaseService.redeem} instead of a run lookup. {@code connectionRevision}
  * stays optional on the lease path because the lease itself already carries the connection binding.</p>
  */

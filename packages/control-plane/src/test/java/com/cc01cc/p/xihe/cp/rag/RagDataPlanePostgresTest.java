@@ -28,7 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -46,6 +49,8 @@ class RagDataPlanePostgresTest {
     private static JdbcTemplate adminJdbc;
     private static String appRole;
     private static String appPassword;
+    private static RagEmbeddingCredentialPort credentials;
+    private static RagEmbeddingPort embeddings;
 
     @BeforeAll
     static void migrateAndBuildService() throws SQLException {
@@ -80,15 +85,18 @@ class RagDataPlanePostgresTest {
         RagEmbeddingProfilePort profiles = mock(RagEmbeddingProfilePort.class);
         when(profiles.resolveForRag(any(), any())).thenAnswer(invocation ->
                 profile(invocation.getArgument(1)));
-        RagEmbeddingCredentialPort credentials = mock(RagEmbeddingCredentialPort.class);
+        credentials = mock(RagEmbeddingCredentialPort.class);
         when(credentials.issueRagLease(any(), any(), any(), any(), any()))
                 .thenReturn("lease-" + UUID.randomUUID());
 
-        RagEmbeddingPort embeddings = mock(RagEmbeddingPort.class);
+        when(credentials.issueRagLease(any(), any(), any(), isNull(), any()))
+                .thenReturn("run-lease");
+        embeddings = mock(RagEmbeddingPort.class);
         when(embeddings.embed(any(), any(), any())).thenAnswer(invocation -> {
             List<String> texts = invocation.getArgument(2);
             return texts.stream().map(text -> vector()).toList();
         });
+        when(embeddings.embedForRun(any(), any(), any(), any())).thenReturn(List.of(vector()));
         RagSettingsPort settings = mock(RagSettingsPort.class);
         AuditLogRepository auditRows = mock(AuditLogRepository.class);
         when(auditRows.save(any(AuditLog.class))).thenAnswer(invocation -> {
@@ -226,6 +234,17 @@ class RagDataPlanePostgresTest {
                 assertFalse(legacyRole.next());
             }
         }
+    }
+
+    @Test
+    void runSearchBindsLeaseToRunAndWorkspace() {
+        UUID workspace = UUID.randomUUID();
+        UUID run = UUID.randomUUID();
+        seedWorkspace(workspace);
+        service.searchForRun(run, USER, workspace, "search", 5, 0.0);
+        verify(credentials).issueRagLease(any(), eq(USER.toString()), eq(workspace.toString()),
+                isNull(), eq(run.toString()));
+        verify(embeddings).embedForRun(any(), eq("run-lease"), eq(List.of("search")), eq(run.toString()));
     }
 
     private static void seedWorkspace(UUID workspace) {
