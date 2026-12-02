@@ -563,6 +563,7 @@ onMounted(() => {
                                 @cancel="patchEvent(selectedGridEvent, 'cancel')"
                                 @reschedule="
                                     (startsAt, endsAt, timezone) =>
+                                        selectedGridEvent &&
                                         reschedule(selectedGridEvent, {
                                             startsAt,
                                             endsAt,
