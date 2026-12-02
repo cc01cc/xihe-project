@@ -1,0 +1,326 @@
+{
+  "contract": "rag-persistence",
+  "version": 1,
+  "status": "frozen",
+  "purpose": "Language-neutral RAG persistence vectors for Java, Go and MoonBit conformance runners. The vectors freeze canonical IDs, partition identity, RLS outcomes and vector-dimension rules; they do not copy production schema.",
+  "sourceOfTruth": {
+    "migration": "packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql",
+    "manifest": "spec/persistence/persistence-manifest.json",
+    "spec": [
+      "spec/embedding-provider-contract.md",
+      "spec/persistence/README.md"
+    ],
+    "implementation": [
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/rag/RagDataService.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/rag/RagWorkspaceTransaction.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/rag/RagAudit.java"
+    ]
+  },
+  "table": {
+    "name": "document_chunks",
+    "ownerRole": "xihe_migrator",
+    "runtimeRole": "xihe_cp_app",
+    "workspaceKey": "workspace_id",
+    "embeddingDimension": 768,
+    "distance": "cosine",
+    "hnswIndex": "document_chunks_embedding_hnsw_idx",
+    "rlsPolicy": "document_chunks_workspace_isolation"
+  },
+  "canonicalIds": {
+    "workspaces": {
+      "alpha": "11111111-1111-4111-8111-111111111111",
+      "beta": "22222222-2222-4222-8222-222222222222"
+    },
+    "users": {
+      "alice": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "bob": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    "providerConnections": {
+      "alphaEmbedding": "a1111111-1111-4111-8111-111111111111",
+      "betaEmbedding": "b2222222-2222-4222-8222-222222222222"
+    },
+    "profiles": {
+      "alphaEmbedding768": "profile-alpha-768",
+      "betaEmbedding768": "profile-beta-768"
+    },
+    "documents": {
+      "alphaLaunch": "d1111111-1111-4111-8111-111111111111",
+      "betaIncident": "d2222222-2222-4222-8222-222222222222"
+    },
+    "chunks": {
+      "alphaLaunch0": "c1111111-1111-4111-8111-111111111111",
+      "alphaLaunch1": "c1111111-1111-4111-8111-111111111112",
+      "betaIncident0": "c2222222-2222-4222-8222-222222222221",
+      "betaIncident1": "c2222222-2222-4222-8222-222222222222"
+    },
+    "configRows": {
+      "alphaEmbeddingProfile": "e1111111-1111-4111-8111-111111111111",
+      "betaEmbeddingProfile": "e2222222-2222-4222-8222-222222222222"
+    }
+  },
+  "profiles": [
+    {
+      "id": "profile-alpha-768",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "userId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "profileScope": "user",
+      "configRow": {
+        "id": "e1111111-1111-4111-8111-111111111111",
+        "layer": "user",
+        "domain": "embedding",
+        "configKey": "profile",
+        "profile": {
+          "providerId": "dashscope",
+          "connectionKey": "embedding-alpha",
+          "model": "tongyi-embedding-vision-flash-2026-03-06"
+        }
+      },
+      "connection": {
+        "providerConnectionId": "a1111111-1111-4111-8111-111111111111",
+        "connectionOwnerType": "WORKSPACE",
+        "connectionOwnerId": "11111111-1111-4111-8111-111111111111",
+        "providerId": "dashscope",
+        "connectionKey": "embedding-alpha",
+        "connectionRevision": 1,
+        "apiTypeId": "dashscope-multimodal-embedding",
+        "apiTypeVersion": 1,
+        "modelId": "tongyi-embedding-vision-flash-2026-03-06",
+        "dimension": 768
+      }
+    },
+    {
+      "id": "profile-beta-768",
+      "workspaceId": "22222222-2222-4222-8222-222222222222",
+      "userId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "profileScope": "user",
+      "configRow": {
+        "id": "e2222222-2222-4222-8222-222222222222",
+        "layer": "user",
+        "domain": "embedding",
+        "configKey": "profile",
+        "profile": {
+          "providerId": "dashscope",
+          "connectionKey": "embedding-beta",
+          "model": "tongyi-embedding-vision-flash-2026-03-06"
+        }
+      },
+      "connection": {
+        "providerConnectionId": "b2222222-2222-4222-8222-222222222222",
+        "connectionOwnerType": "WORKSPACE",
+        "connectionOwnerId": "22222222-2222-4222-8222-222222222222",
+        "providerId": "dashscope",
+        "connectionKey": "embedding-beta",
+        "connectionRevision": 1,
+        "apiTypeId": "dashscope-multimodal-embedding",
+        "apiTypeVersion": 1,
+        "modelId": "tongyi-embedding-vision-flash-2026-03-06",
+        "dimension": 768
+      }
+    }
+  ],
+  "chunks": [
+    {
+      "id": "c1111111-1111-4111-8111-111111111111",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "docId": "d1111111-1111-4111-8111-111111111111",
+      "filename": "alpha-launch.md",
+      "ordinal": 0,
+      "content": "Alpha launch checklist: verify the release gate and publish the notes.",
+      "embedding": {
+        "dimension": 768,
+        "recipe": {
+          "kind": "one-hot",
+          "index": 0,
+          "value": 1.0
+        }
+      }
+    },
+    {
+      "id": "c1111111-1111-4111-8111-111111111112",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "docId": "d1111111-1111-4111-8111-111111111111",
+      "filename": "alpha-launch.md",
+      "ordinal": 1,
+      "content": "Alpha launch owner: Alice. The rollout is approved for the next window.",
+      "embedding": {
+        "dimension": 768,
+        "recipe": {
+          "kind": "one-hot",
+          "index": 1,
+          "value": 1.0
+        }
+      }
+    },
+    {
+      "id": "c2222222-2222-4222-8222-222222222221",
+      "workspaceId": "22222222-2222-4222-8222-222222222222",
+      "profileId": "profile-beta-768",
+      "docId": "d2222222-2222-4222-8222-222222222222",
+      "filename": "beta-incident.md",
+      "ordinal": 0,
+      "content": "Beta incident notes: the rollback was completed by Bob.",
+      "embedding": {
+        "dimension": 768,
+        "recipe": {
+          "kind": "one-hot",
+          "index": 0,
+          "value": 1.0
+        }
+      }
+    },
+    {
+      "id": "c2222222-2222-4222-8222-222222222222",
+      "workspaceId": "22222222-2222-4222-8222-222222222222",
+      "profileId": "profile-beta-768",
+      "docId": "d2222222-2222-4222-8222-222222222222",
+      "filename": "beta-incident.md",
+      "ordinal": 1,
+      "content": "Beta incident follow-up: add the missing regression test.",
+      "embedding": {
+        "dimension": 768,
+        "recipe": {
+          "kind": "one-hot",
+          "index": 1,
+          "value": 1.0
+        }
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "rag.search.same-workspace.allow",
+      "operation": "search",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "query": "alpha launch checklist",
+      "expect": {
+        "result": "allow",
+        "visibleDocIds": [
+          "d1111111-1111-4111-8111-111111111111"
+        ]
+      }
+    },
+    {
+      "id": "rag.search.cross-workspace.deny",
+      "operation": "search",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "query": "beta incident notes",
+      "expect": {
+        "result": "allow",
+        "visibleDocIds": [],
+        "reason": "workspace partition and RLS remove beta rows"
+      }
+    },
+    {
+      "id": "rag.search.no-workspace-context.deny",
+      "operation": "search",
+      "workspaceId": null,
+      "profileId": null,
+      "query": "alpha launch checklist",
+      "expect": {
+        "result": "deny",
+        "code": "WORKSPACE_CONTEXT_REQUIRED"
+      }
+    },
+    {
+      "id": "rag.delete.same-workspace.allow",
+      "operation": "delete",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "docId": "d1111111-1111-4111-8111-111111111111",
+      "expect": {
+        "result": "allow",
+        "deletedRows": 2
+      }
+    },
+    {
+      "id": "rag.delete.foreign-doc.deny",
+      "operation": "delete",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "profileId": "profile-alpha-768",
+      "docId": "d2222222-2222-4222-8222-222222222222",
+      "expect": {
+        "result": "not_found",
+        "code": "RAG_DOCUMENT_NOT_FOUND",
+        "deletedRows": 0
+      }
+    },
+    {
+      "id": "rag.insert.foreign-workspace.deny",
+      "operation": "insert",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "row": {
+        "workspaceId": "22222222-2222-4222-8222-222222222222",
+        "profileId": "profile-beta-768",
+        "docId": "d2222222-2222-4222-8222-222222222222"
+      },
+      "expect": {
+        "result": "deny",
+        "sqlState": "42501"
+      }
+    },
+    {
+      "id": "rag.embedding.dimension.accept",
+      "operation": "validate-vector",
+      "dimension": 768,
+      "expect": {
+        "result": "accept"
+      }
+    },
+    {
+      "id": "rag.embedding.dimension.mismatch",
+      "operation": "validate-vector",
+      "dimension": 1536,
+      "expect": {
+        "result": "deny",
+        "code": "EMBEDDING_DIMENSION_MISMATCH"
+      }
+    },
+    {
+      "id": "rag.rls.force.required",
+      "operation": "rls-probe",
+      "table": "document_chunks",
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "expect": {
+        "result": "pass",
+        "enabled": true,
+        "forced": true,
+        "policy": "document_chunks_workspace_isolation",
+        "missingContextVisibleRows": 0
+      }
+    },
+    {
+      "id": "rag.role.no-bypass.required",
+      "operation": "role-probe",
+      "role": "xihe_cp_app",
+      "expect": {
+        "result": "pass",
+        "superuser": false,
+        "bypassRls": false,
+        "ownsDocumentChunks": false
+      }
+    },
+    {
+      "id": "rag.audit.redaction.required",
+      "operation": "audit-probe",
+      "expect": {
+        "result": "pass",
+        "actions": [
+          "rag.ingest",
+          "rag.search",
+          "rag.stats",
+          "rag.delete"
+        ],
+        "forbiddenFields": [
+          "content",
+          "embedding",
+          "credential",
+          "providerResponse"
+        ]
+      }
+    }
+  ]
+}

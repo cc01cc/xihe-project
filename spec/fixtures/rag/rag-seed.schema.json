@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.local/spec/fixtures/rag/rag-seed.schema.json",
+  "title": "XH RAG persistence fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "status",
+    "table",
+    "canonicalIds",
+    "profiles",
+    "chunks",
+    "cases"
+  ],
+  "properties": {
+    "contract": { "const": "rag-persistence" },
+    "version": { "type": "integer", "minimum": 1 },
+    "status": { "const": "frozen" },
+    "purpose": { "type": "string" },
+    "sourceOfTruth": { "type": "object" },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "ownerRole",
+        "runtimeRole",
+        "workspaceKey",
+        "embeddingDimension",
+        "distance",
+        "hnswIndex",
+        "rlsPolicy"
+      ],
+      "properties": {
+        "name": { "const": "document_chunks" },
+        "ownerRole": { "const": "xihe_migrator" },
+        "runtimeRole": { "const": "xihe_cp_app" },
+        "workspaceKey": { "const": "workspace_id" },
+        "embeddingDimension": { "const": 768 },
+        "distance": { "const": "cosine" },
+        "hnswIndex": { "type": "string" },
+        "rlsPolicy": { "type": "string" }
+      }
+    },
+    "canonicalIds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaces",
+        "users",
+        "providerConnections",
+        "profiles",
+        "documents",
+        "chunks",
+        "configRows"
+      ],
+      "properties": {
+        "workspaces": { "$ref": "#/$defs/idMap" },
+        "users": { "$ref": "#/$defs/idMap" },
+        "providerConnections": { "$ref": "#/$defs/idMap" },
+        "profiles": { "$ref": "#/$defs/idMap" },
+        "documents": { "$ref": "#/$defs/idMap" },
+        "chunks": { "$ref": "#/$defs/idMap" },
+        "configRows": { "$ref": "#/$defs/idMap" }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/profile" }
+    },
+    "chunks": {
+      "type": "array",
+      "minItems": 4,
+      "items": { "$ref": "#/$defs/chunk" }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 8,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "idMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workspaceId", "userId", "profileScope", "configRow", "connection"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "workspaceId": { "$ref": "#/$defs/uuid" },
+        "userId": { "$ref": "#/$defs/uuid" },
+        "profileScope": { "const": "user" },
+        "configRow": { "type": "object" },
+        "connection": {
+          "type": "object",
+          "required": [
+            "providerConnectionId",
+            "connectionOwnerType",
+            "connectionOwnerId",
+            "providerId",
+            "connectionKey",
+            "connectionRevision",
+            "apiTypeId",
+            "apiTypeVersion",
+            "modelId",
+            "dimension"
+          ],
+          "properties": {
+            "providerConnectionId": { "$ref": "#/$defs/uuid" },
+            "connectionOwnerType": { "enum": ["WORKSPACE", "USER", "INSTANCE"] },
+            "connectionOwnerId": { "type": "string", "minLength": 1 },
+            "providerId": { "type": "string", "minLength": 1 },
+            "connectionKey": { "type": "string", "minLength": 1 },
+            "connectionRevision": { "type": "integer", "minimum": 1 },
+            "apiTypeId": { "type": "string", "minLength": 1 },
+            "apiTypeVersion": { "type": "integer", "minimum": 1 },
+            "modelId": { "type": "string", "minLength": 1 },
+            "dimension": { "const": 768 }
+          }
+        }
+      }
+    },
+    "chunk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "workspaceId",
+        "profileId",
+        "docId",
+        "filename",
+        "ordinal",
+        "content",
+        "embedding"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "workspaceId": { "$ref": "#/$defs/uuid" },
+        "profileId": { "type": "string", "minLength": 1 },
+        "docId": { "$ref": "#/$defs/uuid" },
+        "filename": { "type": "string", "minLength": 1 },
+        "ordinal": { "type": "integer", "minimum": 0 },
+        "content": { "type": "string", "minLength": 1 },
+        "embedding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dimension", "recipe"],
+          "properties": {
+            "dimension": { "const": 768 },
+            "recipe": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "index", "value"],
+              "properties": {
+                "kind": { "const": "one-hot" },
+                "index": { "type": "integer", "minimum": 0, "maximum": 767 },
+                "value": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["id", "operation", "expect"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "operation": {
+          "enum": [
+            "search",
+            "delete",
+            "insert",
+            "validate-vector",
+            "rls-probe",
+            "role-probe",
+            "audit-probe"
+          ]
+        },
+        "workspaceId": { "type": ["string", "null"] },
+        "profileId": { "type": ["string", "null"] },
+        "query": { "type": "string" },
+        "docId": { "type": "string" },
+        "row": { "type": "object" },
+        "dimension": { "type": "integer" },
+        "table": { "type": "string" },
+        "role": { "type": "string" },
+        "expect": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

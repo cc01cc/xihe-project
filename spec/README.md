@@ -16,7 +16,7 @@
 
 - PLAN 任务状态、审查记录或原始 evidence；
 - 开发者教程和运行命令集合；
-- Flyway/SQL schema 或测试正文（HTTP 契约见 `protocol/http/`，数据库契约见 `data/`）；
+- Flyway/SQL schema 或测试正文（HTTP 契约见 `protocol/http/`，持久化契约见 `persistence/`）；
 - Roadmap 和未来方向清单。
 
 具体领域规范必须由独立子 PLAN 冻结后再晋升。当前根目录先登记领域和治理规则，不创建未冻结的空白 active 契约。
@@ -35,7 +35,8 @@ spec/
 |-- workspace/           # 生命周期、Sandbox、Checkpoint、导入、事件
 |-- configuration/       # env/config 生效链和凭证
 |-- events/              # 语言无关事件 catalog、envelope、subscription、action 与 fixtures
-|-- fixtures/            # 跨语言契约样例（PLAN-0629 M1-4 起）：被两侧测试共读的 JSON 样例表；**改 fixture = 改契约**，必须同批更新两侧测试与契约文档（现有：`memory-token-estimate.json` 计费规则；`xh-variables.json` 请求模板槽位集合与替换语义，PLAN-0632 G-0；`auth-policy/` JWT、BCrypt 与 atom 决策，task-1756）
+|-- fixtures/            # 跨语言契约样例：被两侧测试共读的 JSON 样例表；**改 fixture = 改契约**（现有：`memory-token-estimate.json`；`xh-variables.json`；`auth-policy/`；`rag/`）
+|-- persistence/         # 表所有权、迁移哈希、workspace scope、RLS 目标态与事务边界
 |-- protocol/            # HTTP、事件流、MCP、内部消息
 |   `-- http/  # OpenAPI、Problem Details schema 与 HTTP 契约索引
 `-- data/                # 领域对象、事件、读模型、账本边界
@@ -73,6 +74,7 @@ spec/
 | configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
 | telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
 | event contract | active | partial | CP 事件契约 owner | CP、Runtime、Agent、UI、Go/MoonBit conformance lanes | A03-xihe | `events/README.md`；固定 catalog、两通道投递、AsyncAPI 与 JSON Schema |
+| persistence contract | active | partial | CP persistence owner | CP、Java/Go/MoonBit runners | A03-xihe | task-1758；manifest、112 表、221 迁移哈希、RLS 与 RAG fixtures |
 | protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
 | protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
 | protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、CP embedding dispatch、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729/1736；profile/lease 留在 CP，Chat 只向 Agent 传 `rag_context`；见 `embedding-provider-contract.md` |
@@ -98,6 +100,7 @@ PLAN-0385 已建立第一批架构/通信/事件/账本草案。它们仍为 `pr
 - [模块通信](architecture/communication.md)
 - [Runtime 运行拓扑](architecture/runtime-topology.md)
 - [事件契约](events/README.md)
+- [持久化契约](persistence/README.md)
 - [HTTP Contract](protocol/http/README.md)
 - [事件流](protocol/event-stream.md)
 - [MCP 通信边界](protocol/mcp.md)

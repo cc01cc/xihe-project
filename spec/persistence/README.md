@@ -1,0 +1,132 @@
+# XH Persistence Contract
+
+> Contract status: `active`; implementation status: `partial`.
+> Canonical owner: CP persistence owner.
+> Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
+> Source: task-1758; frozen against A03 `d0f36af9d`.
+
+本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界、
+RLS 目标态、事务边界和 RAG seed 样例。
+它不复制生产 schema，也不替代 Flyway。
+
+## 1. 文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `persistence-manifest.json` | 112 张契约表、221 个迁移哈希、角色、索引、唯一约束、RLS 与事务边界 |
+| `persistence-manifest.schema.json` | manifest 的 JSON Schema |
+| `generate-manifest.mjs` | 从 `V*.sql` 静态派生 manifest；不连接数据库 |
+| `verify.mjs` | 无第三方依赖的 freshness、引用、枚举、哈希与 fixture 自检 |
+| `../fixtures/rag/` | RAG canonical IDs、seed SQL、正反例与 fixture schema |
+
+`liveTableCount=112` 是 `V*.sql` 中最终存活的业务表数。
+`flyway_schema_history` 由 Flyway 自建，不计入该数；因此隔离库总表数通常是 113。
+
+## 2. 读取约定
+
+- manifest 是当前事实与目标态的组合；`rls.current` 是迁移事实，`rls.target` 是契约目标。
+- `createdIn` 是首次创建该表的迁移；后续列、索引和约束的迁移记在各自条目。
+- `renamedFrom`/`renamedIn` 保留改名链；旧表名不得作为新的查询入口。
+- `ownerRole=xihe_migrator` 是全部契约表的 owner；`runtimeRole=xihe_cp_app` 只有 DML。
+- `dataPlane=cp` 表示 CP 是唯一数据面；Agent/Runtime 不持有 PostgreSQL 角色或 DSN。
+- `workspaceScope.kind=direct` 表示表上有直接 workspace key。
+- `workspaceScope.kind=derived` 表示必须经 `via` 指定的父路径取得 workspace。
+- `workspaceScope.kind=owner` 表示按 owner tuple 授权，不得由调用方补一个 workspace 放大。
+- `workspaceScope.kind=mixed` 表示同一表内存在多层行，必须按 `keys` 的层字段分支求值。
+- `workspaceScope.kind=instance` 表示实例级数据，不是租户私有数据。
+- `rls.target=force` 表示目标态必须拥有 `ENABLE`、`FORCE` 与 workspace policy。
+- `rls.target=parent` 表示隔离由父表执行；子表不能单独作为跨 workspace 查询入口。
+- `rls.target=not-applicable` 不豁免 CP atom 授权、审批和审计。
+- `transactionBoundaries` 只引用 `invariants.transactionBoundaries` 中已登记的边界。
+
+任何字段或枚举的语义变化都必须提升 `version`，并同批更新 schema、verify 与下游 runner。
+新增表、索引、唯一约束或迁移时，必须重新生成 manifest，不能手写一份派生清单。
+
+## 3. 角色边界
+
+| 角色 | 用途 | 禁止 |
+| --- | --- | --- |
+| `xihe_bootstrap` | 首次创建数据库、角色与扩展 | 运行期 DML、DDL、superuser |
+| `xihe_migrator` | Flyway、schema 与表 owner | 作为 CP 运行期账号 |
+| `xihe_cp_app` | CP 运行期 SELECT/INSERT/UPDATE/DELETE | DDL、superuser、BYPASSRLS、表 owner |
+| Agent | 无 PostgreSQL 角色 | 接收 DSN、连接 PostgreSQL、读写 `document_chunks` |
+| Runtime | 无 PostgreSQL 角色 | 参与 RAG、持有数据库凭据 |
+
+`xihe_migrator` 与 `xihe_cp_app` 都是 `NOSUPERUSER NOBYPASSRLS`。
+迁移 owner 与运行账号分离，CP 不靠 owner 身份绕过 RLS。
+
+## 4. RLS 目标态
+
+当前迁移只对 `document_chunks` 同时执行 `ENABLE ROW LEVEL SECURITY` 与
+`FORCE ROW LEVEL SECURITY`，并创建 `document_chunks_workspace_isolation` policy。
+其他 workspace 表目前主要依赖 CP 应用层过滤；`rls.target=force` 是目标，不是已落地声明。
+
+RLS 不变式：
+
+1. 每次 RAG 事务先执行 `set_config('app.workspace_id', <uuid>, true)`。
+2. 缺失或空 workspace 设置时，policy 必须 fail closed：可见 0 行、写入拒绝。
+3. `document_chunks` 的 policy 必须同时覆盖 `USING` 与 `WITH CHECK`。
+4. 跨 workspace 查询返回空集合；跨 workspace 删除返回 `RAG_DOCUMENT_NOT_FOUND`。
+5. 表 owner 是 `xihe_migrator`；`FORCE RLS` 不能靠 owner 豁免。
+6. CP 运行账号必须是 `xihe_cp_app`，不能是 superuser 或 `BYPASSRLS`。
+
+不要用 `scheduled_tasks`、`calendar_events` 或任何业务表充当通用事件总线。
+`trigger_events` 是事件 outbox；`trigger_deliveries` 是投递账本；业务状态仍留在各自权威表。
+
+## 5. 事务边界
+
+| id | 原子边界 |
+| --- | --- |
+| `rag-workspace-write` | `document_chunks` 写入与成功 audit 行同事务；失败 audit 用 `REQUIRES_NEW` |
+| `trigger-event-fanout` | 事件 fact、订阅快照、delivery 与 `fanout_at` 同事务 |
+| `trigger-delivery-action` | delivery lease CAS 与动作落库；`delivery_id` 是下游幂等键 |
+| `schedule-occurrence` | 认领 `scheduled_tasks`、写 occurrence、发布 `schedule.due`、推进 `next_fire_at` |
+| `workspace-task-completion` | CAS `in_progress -> completed`、audit、route 投影与事件 fact 同事务 |
+| `calendar-reminder-projection` | 日历权威行、提醒投影、时间源与订阅；改期/取消必须收口旧投影 |
+
+`workspace_task.completed` 的 `event_key` 必须包含 task id 与 CAS 后 revision。
+`calendar.event.starting_soon` 的 `occurrence_key` 必须包含日历 occurrence 与 offset。
+不要用 event id 或日历业务 id 单独做重复日历事件的去重键。
+
+## 6. RAG fixtures
+
+`spec/fixtures/rag/rag-seed.json` 提供：
+
+- 两个 workspace、两个 user、两个 embedding profile 的 canonical IDs；
+- 两个 provider connection 与两条 partition tuple；
+- 两个 document、四个 chunk 与 one-hot 768 维 recipe；
+- 同 workspace 搜索、跨 workspace 搜索、跨 workspace 删除、RLS、维度与 audit 正反例。
+
+`spec/fixtures/rag/seed.sql` 只插入 `document_chunks`，不建表、不建角色、不写真实凭据。
+它必须在隔离 PostgreSQL 17 + pgvector 中、V235 之后重放；不得对开发库或安装器库执行。
+
+## 7. 自检
+
+只读自检：
+
+```powershell
+node spec/persistence/verify.mjs
+```
+
+重新生成 manifest：
+
+```powershell
+node spec/persistence/generate-manifest.mjs
+node spec/persistence/verify.mjs
+```
+
+生成器只读 `V*.sql` 与 fixture 文件，不连接 PostgreSQL，不执行迁移。
+`verify.mjs` 会重算迁移哈希、fixture 哈希、表集合、索引、RLS 与枚举。
+
+## 8. 已知差集
+
+`persistence-manifest.json#knownGaps` 是机器可读的差集清单。
+
+- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实是 112 张契约表、
+  CP 建表与 768 维。
+- `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
+  但本轮 fixture 固定使用 user 层，不把未落地层写成事实。
+- 除 `document_chunks` 外，workspace 表的 `FORCE RLS` 仍是目标态；在后续迁移与双 workspace
+  探针落地前，不得宣称表级 RLS 已全覆盖。
+
+这些差集不阻塞 manifest/fixture 作为跨语言基线，但改变任一条都属于契约变更。
