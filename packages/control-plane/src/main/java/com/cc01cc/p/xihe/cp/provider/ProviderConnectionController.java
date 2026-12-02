@@ -29,11 +29,15 @@ public class ProviderConnectionController {
 
     private final ProviderConnectionService connections;
     private final ProviderCatalogService catalog;
+    private final ProviderVerificationFinalizer verificationFinalizer;
 
     public ProviderConnectionController(
-            ProviderConnectionService connections, ProviderCatalogService catalog) {
+            ProviderConnectionService connections,
+            ProviderCatalogService catalog,
+            ProviderVerificationFinalizer verificationFinalizer) {
         this.connections = connections;
         this.catalog = catalog;
+        this.verificationFinalizer = verificationFinalizer;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -145,6 +149,17 @@ public class ProviderConnectionController {
     public ResponseEntity<?> verify(@PathVariable String connectionId) {
         try {
             var verified = connections.verify(connectionId);
+            if ("READY".equals(verified.getStatus())) {
+                try {
+                    verificationFinalizer.finalizeAfterVerify(verified);
+                } catch (RuntimeException finalizationFailure) {
+                    // Verification already committed READY. A defaults write is a best-effort
+                    // follow-up and must not turn a successful provider probe into an error.
+                    logger.warn("Provider verify defaults finalization failed connectionId={} "
+                                    + "errorType={}", connectionId,
+                            finalizationFailure.getClass().getSimpleName());
+                }
+            }
             return ResponseEntity.ok(Map.of(
                     "connection", connections.view(verified),
                     "models", List.of()));

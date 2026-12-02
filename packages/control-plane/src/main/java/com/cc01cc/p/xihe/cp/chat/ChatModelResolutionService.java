@@ -56,10 +56,32 @@ public class ChatModelResolutionService {
     /**
      * Resolve the model identity for one Run.
      *
+     * <p>This is the single effective chain shared by Session creation, Chat readiness and the
+     * durable Run admission: Session binding → PRIMARY Agent intent → workspace/user/instance
+     * {@code model-config.profile}. It intentionally does not consult the Agent's instance-only
+     * health cache.</p>
+     *
      * @param session                 the locked Session row
      * @param primaryAgentPrincipalId the PRIMARY participant's agent principal (may be null)
      */
     public Resolution resolve(Session session, String primaryAgentPrincipalId) {
+        Resolution resolved = resolveOrNull(session, primaryAgentPrincipalId);
+        if (resolved != null) {
+            return resolved;
+        }
+        // Nothing resolvable — the reused code (B-2), no new error code.
+        throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
+                "No model resolved: set a PRIMARY agent default model or an effective model-config profile");
+    }
+
+    /**
+     * Same chain as {@link #resolve(Session, String)}, but "no model configured anywhere" is
+     * returned as {@code null} so the pre-submit readiness gate can answer 503 (the established
+     * readiness contract) instead of flattening it into the admission-time 409. A malformed or
+     * unusable configuration still throws its existing {@link CpApiException}; absence and bad
+     * configuration are deliberately not conflated.
+     */
+    public Resolution resolveOrNull(Session session, String primaryAgentPrincipalId) {
         // Step 2: the Session's explicit override wins when complete (admission validated it).
         if (ApiRequestTemplateService.isModelBindingComplete(session)) {
             return new Resolution(session.getModelProvider(), session.getModelName(),
@@ -97,9 +119,7 @@ public class ChatModelResolutionService {
                     profile.connectionRevision(), "llm-profile");
         }
 
-        // Step 6: nothing resolvable — the reused code (B-2), no new error code.
-        throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
-                "No model resolved: set a PRIMARY agent default model or an effective model-config profile");
+        return null;
     }
 
     /**

@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
@@ -145,6 +146,16 @@ public class ChatSubmissionService {
         return create(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                 requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
                 leaseOwner, requestId, content, attachmentsJson, attachmentIds, asParticipantId, null);
+    }
+
+    /**
+     * Pre-submit readiness uses the same effective resolution chain as durable admission.
+     * {@code null} means no Session binding, no PRIMARY Agent intent and no workspace/user/instance
+     * profile exists; malformed or ambiguous configuration still throws its existing problem.
+     */
+    public ChatModelResolutionService.Resolution resolveEffectiveModelOrNull(
+            Session session, String primaryAgentPrincipalId) {
+        return modelResolution.resolveOrNull(session, primaryAgentPrincipalId);
     }
 
     /**

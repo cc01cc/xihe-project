@@ -18,7 +18,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -156,6 +155,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository configJpaRepository;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.ConfigService configService;
 
     @Autowired
     private McpInvocationRepository mcpInvocationRepository;
@@ -298,6 +300,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, "Chat Test");
         session.setId(UUID.fromString(sessionId));
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         ChatBindingTestSupport.bind(session, chatConnection(), apiRequestTemplates);
         sessionRepository.save(session);
         bindPrimaryParticipant(sessionId, sessionPrincipal.getId().toString());
@@ -1062,37 +1065,42 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_whenLlmIsNotReady_returns503BeforePersisting() {
+    void chat_whenNoEffectiveModelExists_returns503BeforePersisting() throws Exception {
+        Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
+        session.setModelProvider(null);
+        session.setModelName(null);
+        session.setProviderConnectionId(null);
+        session.setConnectionRevision(null);
+        sessionRepository.saveAndFlush(session);
         AGENT_HEALTH.set("{\"status\":\"degraded\",\"liveness\":\"up\",\"llmReady\":\"missing_credentials\",\"configRevision\":\"test-revision\"}");
         try {
             healthMonitor.pollHealth();
             long before = messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size();
+            String primaryParticipantId = sessionParticipantService
+                    .responderFor(UUID.fromString(sessionId), null).participantId().toString();
 
             Map<String, Object> request = Map.of(
                     "sessionId", sessionId,
                     "content", "This must not be persisted",
+                    "toParticipantIds", List.of(primaryParticipantId),
                     "workspaceId", workspaceId,
                     "userId", userId
             );
             HttpHeaders headers = new HttpHeaders();
             headers.setBearerAuth(authToken);
             headers.setContentType(MediaType.APPLICATION_JSON);
-            TestRestClient noErrorClient = new TestRestClient();
-            noErrorClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
-                @Override
-                public boolean hasError(HttpStatusCode statusCode) {
-                    return false;
-                }
-            });
-            ResponseEntity<Map> response = noErrorClient.exchange(
-                    baseUrl + "/api/v1/chat", HttpMethod.POST,
-                    chatEntity(request, headers), Map.class);
+            var failure = org.junit.jupiter.api.Assertions.assertThrows(
+                    org.springframework.web.client.HttpServerErrorException.ServiceUnavailable.class,
+                    () -> restClient.exchange(
+                            baseUrl + "/api/v1/chat", HttpMethod.POST,
+                            chatEntity(request, headers), Map.class));
+            Map body = objectMapper.readValue(failure.getResponseBodyAsString(), Map.class);
 
-            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-            assertEquals("LLM_NOT_CONFIGURED", response.getBody().get("code"));
-            // BL-350: the body now names the missing layer (reason) without changing the code.
-            assertTrue(response.getBody().get("reason") != null,
-                    "LLM_NOT_CONFIGURED must carry a reason: " + response.getBody());
+            assertEquals(503, failure.getStatusCode().value());
+            assertEquals("LLM_NOT_CONFIGURED", body.get("code"));
+            assertEquals("effective_model_missing", body.get("reason"));
+            assertTrue(String.valueOf(body.get("detail")).contains("workspace/user/instance"),
+                    "the diagnosis names the effective chain: " + body);
             assertEquals(before, messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size());
         } finally {
             AGENT_HEALTH.set("{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"test-revision\"}");
@@ -1102,17 +1110,21 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_whenAgentIsDownAndLastReadinessWasNotReady_doesNotQueue() {
+    void chat_whenAgentIsDownButAnEffectiveModelExists_queuesForTransportRecovery() {
+        requestQueue.clear();
         AGENT_HEALTH.set("{\"status\":\"degraded\",\"liveness\":\"up\",\"llmReady\":\"missing_credentials\",\"configRevision\":\"test-revision\"}");
         try {
             healthMonitor.pollHealth();
             AGENT_AVAILABLE.set(false);
             healthMonitor.pollHealth();
             long before = messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size();
+            String primaryParticipantId = sessionParticipantService
+                    .responderFor(UUID.fromString(sessionId), null).participantId().toString();
 
             Map<String, Object> request = Map.of(
                     "sessionId", sessionId,
-                    "content", "This must not be queued",
+                    "content", "Queue once the transport returns",
+                    "toParticipantIds", List.of(primaryParticipantId),
                     "workspaceId", workspaceId,
                     "userId", userId
             );
@@ -1120,9 +1132,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
             headers.setBearerAuth(authToken);
             headers.setContentType(MediaType.APPLICATION_JSON);
             TestRestClient noErrorClient = new TestRestClient();
-            noErrorClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
+            noErrorClient.setErrorHandler(new org.springframework.web.client.ResponseErrorHandler() {
                 @Override
-                public boolean hasError(HttpStatusCode statusCode) {
+                public boolean hasError(org.springframework.http.client.ClientHttpResponse response) {
                     return false;
                 }
             });
@@ -1131,9 +1143,64 @@ class ChatControllerTest extends AbstractIntegrationTest {
                     baseUrl + "/api/v1/chat", HttpMethod.POST,
                     chatEntity(request, headers), Map.class);
 
-            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
-            assertEquals("LLM_NOT_CONFIGURED", response.getBody().get("code"));
-            assertEquals(before, messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size());
+            assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+            assertEquals("queued", response.getBody().get("status"));
+            assertEquals("agent_down", response.getBody().get("reason"));
+            ChatRun run = chatRunRepository.findById(UUID.fromString(String.valueOf(response.getBody().get("runId"))))
+                    .orElseThrow();
+            assertEquals("queued", run.getStatus());
+            assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size() > before);
+        } finally {
+            AGENT_HEALTH.set("{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"test-revision\"}");
+            AGENT_AVAILABLE.set(true);
+            healthMonitor.pollHealth();
+        }
+    }
+
+    @Test
+    void chat_usesAUserLayerProfileWhenAgentHealthOnlyReportsTheInstanceLayerMissing() {
+        Session unbound = new Session(workspaceId, userId, "Personal default");
+        unbound.setId(UUID.randomUUID());
+        unbound.setConfigSnapshot(objectMapper.createObjectNode());
+        var connection = chatConnection();
+        var templateRef = apiRequestTemplates.builtinRef(
+                connection.getApiTypeId(), connection.getApiTypeVersion());
+        unbound.setContextTemplateLayer(templateRef.path("layer").asText());
+        unbound.setContextTemplateId(UUID.fromString(templateRef.path("templateId").asText()));
+        unbound.setContextTemplateVersion(templateRef.path("version").asInt());
+        sessionRepository.saveAndFlush(unbound);
+        bindPrimaryParticipant(unbound.getId().toString(), sessionPrincipal.getId().toString());
+        String unboundBranchId = branchPathService.ensureRootBranchId(unbound.getId().toString());
+        configService.putLayer("user", "model-config",
+                Map.of("profile", "{\"providerId\":\"" + connection.getProviderId()
+                        + "\",\"connectionKey\":\"" + connection.getConnectionKey()
+                        + "\",\"model\":\"wire-model\"}"),
+                "test", UUID.fromString(userId), null);
+
+        AGENT_HEALTH.set("{\"status\":\"degraded\",\"liveness\":\"up\",\"llmReady\":\"missing_credentials\",\"configRevision\":\"test-revision\"}");
+        try {
+            healthMonitor.pollHealth();
+            String primaryParticipantId = sessionParticipantService
+                    .responderFor(unbound.getId(), null).participantId().toString();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(authToken);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            ResponseEntity<Map> response = restClient.exchange(
+                    baseUrl + "/api/v1/chat", HttpMethod.POST,
+                    chatEntity(Map.of(
+                            "sessionId", unbound.getId().toString(),
+                            "branchId", unboundBranchId,
+                            "content", "Use my personal provider",
+                            "toParticipantIds", List.of(primaryParticipantId),
+                            "workspaceId", workspaceId,
+                            "userId", userId), headers), Map.class);
+
+            assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(), String.valueOf(response.getBody()));
+            ChatRun run = chatRunRepository.findById(UUID.fromString(String.valueOf(response.getBody().get("runId"))))
+                    .orElseThrow();
+            assertEquals(connection.getProviderId(), run.getProvider());
+            assertEquals("wire-model", run.getModel());
+            assertEquals(connection.getId().toString(), run.getProviderConnectionId());
         } finally {
             AGENT_HEALTH.set("{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"test-revision\"}");
             AGENT_AVAILABLE.set(true);
@@ -3516,11 +3583,37 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void chat_messageOnlyDoesNotConsultLlmReadiness() {
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
+                SessionParticipant.RESPOND_ALWAYS, 0);
+        Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
+        session.setModelProvider(null);
+        session.setModelName(null);
+        session.setProviderConnectionId(null);
+        session.setConnectionRevision(null);
+        sessionRepository.saveAndFlush(session);
+        AGENT_HEALTH.set("{\"status\":\"degraded\",\"liveness\":\"up\",\"llmReady\":\"missing_credentials\",\"configRevision\":\"test-revision\"}");
+        try {
+            healthMonitor.pollHealth();
+            ResponseEntity<Map> response = postChatWithTo("no model needed for message-only", null);
+
+            assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(), String.valueOf(response.getBody()));
+            assertEquals("message_only", response.getBody().get("status"));
+            assertNull(response.getBody().get("runId"));
+        } finally {
+            AGENT_HEALTH.set("{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"test-revision\"}");
+            AGENT_AVAILABLE.set(true);
+            healthMonitor.pollHealth();
+        }
+    }
+
+    @Test
     void chat_pureChatWithoutTo_persistsMessageOnly() {
         // task-1673 also applies to a workspace-less Session: no TO/CC means no Run.
         String pureSessionId = UUID.randomUUID().toString();
         Session pure = new Session(null, userId, "Pure Chat");
         pure.setId(UUID.fromString(pureSessionId));
+        pure.setConfigSnapshot(objectMapper.createObjectNode());
         ChatBindingTestSupport.bind(pure, chatConnection(), apiRequestTemplates);
         sessionRepository.save(pure);
         bindPrimaryParticipant(pureSessionId, sessionPrincipal.getId().toString());

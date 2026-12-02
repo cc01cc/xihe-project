@@ -18,7 +18,8 @@ class ProviderConnectionModelDiscoveryUrlControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ProviderConnectionService service = mock(ProviderConnectionService.class);
     private final ProviderConnectionController controller =
-            new ProviderConnectionController(service, mock(ProviderCatalogService.class));
+            new ProviderConnectionController(service, mock(ProviderCatalogService.class),
+                    mock(ProviderVerificationFinalizer.class));
 
     @Test
     void createMapsInvalidModelDiscoveryUrlTo400WithField() throws Exception {

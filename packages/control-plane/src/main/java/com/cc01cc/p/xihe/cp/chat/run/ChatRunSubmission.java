@@ -348,20 +348,6 @@ final class ChatRunSubmission {
                 ));
         }
 
-        // LLM readiness is separate from HTTP liveness. Do not let an
-        // unknown/non-ready Agent enter the async or transport queue path.
-        // 只落消息的发送不触发任何 Agent 调用，健康/就绪检查对它没有意义。
-        if (!messageOnly) {
-            HealthMonitor.ServiceHealth agentHealth = c.healthMonitor.getAgentHealth();
-            transportOnlyFailure = "down".equals(agentHealth.status())
-                    && "ready".equals(agentHealth.llmReady());
-            if (!transportOnlyFailure && !c.healthMonitor.isAgentLlmReady()) {
-                return c.diagnostics.llmNotReadyResponse(requestId, runId, c.healthMonitor.getAgentLlmReady(),
-                        userId, workspaceId);
-            }
-        }
-
-
         try {
             // D-47-05: the ROW decides. A workspace-less Session uses the row probe (the request may
             // still carry a token/header workspace claim — it must not be adopted); a workspace
@@ -379,6 +365,39 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "SESSION_DELETING", "Session deletion is in progress");
         }
+
+        // LLM readiness is separate from HTTP liveness and must use CP's effective chain, not the
+        // Agent process's instance-only health cache. Message-only sends never call an Agent, so
+        // they remain exempt. `resolveOrNull` is the same resolver durable Run admission uses.
+        if (!messageOnly) {
+            SessionParticipantService.Responder primary = c.sessionParticipantService.responderFor(
+                    UUID.fromString(sessionId), null);
+            String primaryAgentPrincipalId = primary != null
+                    && SessionParticipant.KIND_AGENT.equals(primary.principalKind())
+                    && primary.principalId() != null
+                    ? primary.principalId().toString() : null;
+            try {
+                if (c.chatSubmissionService.resolveEffectiveModelOrNull(
+                        session, primaryAgentPrincipalId) == null) {
+                    return c.diagnostics.llmNotConfiguredResponse(requestId, runId);
+                }
+            } catch (CpApiException configurationFailure) {
+                return ProblemDetailsHandler.problemResponse(
+                        configurationFailure.getStatus(), configurationFailure.getCode(),
+                        configurationFailure.getMessage());
+            }
+
+            HealthMonitor.ServiceHealth agentHealth = c.healthMonitor.getAgentHealth();
+            if ("down".equals(agentHealth.status())) {
+                // The model is resolvable from CP; only transport is down, so park it for the
+                // established recovery drain instead of failing the readiness gate.
+                transportOnlyFailure = true;
+            } else if (!"up".equals(agentHealth.status())) {
+                return c.diagnostics.llmNotReadyResponse(
+                        requestId, runId, agentHealth.llmReady());
+            }
+        }
+
         // DEV-017 §4 (task-1521 requirement 4): the freeze is the authority, not the live Session.
         // A Session that was bound when this submission started keeps that binding for this Run even
         // if the Session row is re-pointed a moment later; the browser's display hints never win.

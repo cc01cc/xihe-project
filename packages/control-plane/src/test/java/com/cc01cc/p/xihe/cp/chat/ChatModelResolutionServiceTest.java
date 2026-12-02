@@ -135,6 +135,17 @@ class ChatModelResolutionServiceTest {
     }
 
     @Test
+    void readinessDistinguishesNoConfigurationFromMalformedConfiguration() {
+        Session session = session();
+        when(agentPrincipals.defaultModel(any(), any()))
+                .thenReturn(new AgentPrincipalService.DefaultModel(null, null));
+        when(configService.resolveLlmProfile(any(), any())).thenReturn(null);
+
+        assertEquals(null, service.resolveOrNull(session, PRINCIPAL),
+                "no effective model is the 503 readiness case, not an exception");
+    }
+
+    @Test
     void theSameInputResolvesIdenticallyEveryTime() {
         Session session = session();
         when(agentPrincipals.defaultModel(any(), any()))

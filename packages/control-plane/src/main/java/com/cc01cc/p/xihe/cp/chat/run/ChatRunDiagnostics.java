@@ -63,7 +63,7 @@ class ChatRunDiagnostics {
     }
 
     ResponseEntity<Map<String, Object>> llmNotReadyResponse(
-            String requestId, String runId, String readiness, String userId, String workspaceId) {
+            String requestId, String runId, String readiness) {
         String code = switch (readiness) {
             case "missing_credentials" -> "LLM_NOT_CONFIGURED";
             case "invalid_credentials" -> "LLM_CREDENTIALS_INVALID";
@@ -80,9 +80,7 @@ class ChatRunDiagnostics {
         body.put("status", 503);
         body.put("code", code);
         if ("LLM_NOT_CONFIGURED".equals(code)) {
-            // BL-350 (B): say WHICH layer is missing. The Agent gate is instance-layer-only, so this
-            // classification needs CP's view of both layers; the wire code stays LLM_NOT_CONFIGURED.
-            LlmReadinessReason.Diagnosis diagnosis = llmConfigurationDiagnosis(userId, workspaceId);
+            LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.effectiveModelMissing();
             body.put("detail", diagnosis.detail());
             body.put("reason", diagnosis.reason());
         } else {
@@ -98,38 +96,24 @@ class ChatRunDiagnostics {
                 .body(body);
     }
 
-    LlmReadinessReason.Diagnosis llmConfigurationDiagnosis(String userId, String workspaceId) {
-        boolean instanceProfiled = false;
-        boolean userProfiled = false;
-        try {
-            Map<String, String> instanceEntries = c.configService
-                    .effective("model-config", null, null).entries();
-            instanceProfiled = instanceEntries != null
-                    && !instanceEntries.getOrDefault("provider", "").isBlank();
-            UUID actor = parseUuidOrNull(userId);
-            UUID workspace = parseUuidOrNull(workspaceId);
-            if (actor != null) {
-                Map<String, String> userEntries = c.configService
-                        .effective("model-config", actor, workspace).entries();
-                userProfiled = userEntries != null
-                        && !userEntries.getOrDefault("provider", "").isBlank();
-            }
-        } catch (RuntimeException e) {
-            ChatController.logger.warn("[LIFECYCLE] service=cp event=run_llm_diagnosis_unavailable failureType={}",
-                    e.getClass().getSimpleName());
-        }
-        return LlmReadinessReason.diagnose(instanceProfiled, userProfiled);
-    }
-
-    static UUID parseUuidOrNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    /** The shared effective-model chain found no Session binding, Agent intent or profile. */
+    ResponseEntity<Map<String, Object>> llmNotConfiguredResponse(String requestId, String runId) {
+        LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.effectiveModelMissing();
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", "https://xihe.dev/problems/llm-not-ready");
+        body.put("title", "LLM is not ready");
+        body.put("status", 503);
+        body.put("code", "LLM_NOT_CONFIGURED");
+        body.put("detail", diagnosis.detail());
+        body.put("reason", diagnosis.reason());
+        body.put("retryable", true);
+        body.put("requestId", requestId);
+        body.put("runId", runId);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "5")
+                .contentType(MediaType.parseMediaType("application/problem+json"))
+                .header("X-Request-Id", requestId)
+                .body(body);
     }
 
     static UUID uuidOrNull(String value) {
