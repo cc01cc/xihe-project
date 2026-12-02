@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/buildinfo"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/buildinfo"
 )
 
 var stackIDPattern = regexp.MustCompile(`^stack-[1-8]$`)

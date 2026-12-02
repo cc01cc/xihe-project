@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/buildinfo"
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/conformance"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/buildinfo"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/conformance"
 )
 
 const fixtureToken = "fixture-token-1760"

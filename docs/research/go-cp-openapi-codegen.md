@@ -2,14 +2,15 @@
 
 > 结论先行：OpenAPI 3.1 全量生成 Go 类型与 chi server 可行；研究切片只实现 system 面，
 > 其余 operation 保持 501。该目录不进入生产构建，也不改变 Java CP 契约语义。
+> 代码位置：`A03-xihe/packages/control-plane-go/`；不再使用顶层 `research/` 目录。
 
 ## 生成边界
 
 - 输入：`spec/protocol/http/openapi.yaml`。
 - 工具：`oapi-codegen` v2.9.0，Go module tool 依赖固定版本。
-- 输出：`research/go-cp/internal/openapi/api.gen.go`，包含全量模型与 chi 路由。
-- 生成配置：`research/go-cp/config/oapi-codegen.yaml`。
-- 可复现检查：`research/go-cp/scripts/generate.ps1 -Check`。
+- 输出：`packages/control-plane-go/internal/openapi/api.gen.go`，包含全量模型与 chi 路由。
+- 生成配置：`packages/control-plane-go/config/oapi-codegen.yaml`。
+- 可复现检查：`packages/control-plane-go/scripts/generate.ps1 -Check`。
 
 ## 命名冲突
 

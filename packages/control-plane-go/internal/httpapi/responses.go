@@ -3,7 +3,7 @@ package httpapi
 import (
 	"time"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/openapi"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/openapi"
 )
 
 type healthResponse struct {

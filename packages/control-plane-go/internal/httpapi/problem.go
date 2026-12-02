@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/openapi"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/openapi"
 )
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

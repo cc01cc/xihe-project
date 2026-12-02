@@ -1,8 +1,9 @@
-# Go CP contract research slice
+# control-plane-go contract research slice
 
-This directory is the task-1760 research lane for validating the OpenAPI 3.1 to Go
-server path. It is not a second CP, does not connect to PostgreSQL, and is not
-wired into the Java, Agent, Runtime, UI, installer, or workspace gates.
+This package (`A03-xihe/packages/control-plane-go`) is the task-1760 Go CP
+research lane for validating the OpenAPI 3.1 to Go server path. It is not a
+second CP, does not connect to PostgreSQL, and is not wired into the Java, Agent,
+Runtime, UI, installer, or workspace gates.
 
 ## What is real
 
@@ -55,3 +56,31 @@ go vet ./...
 
 The conformance skeleton reads `conformance/fixtures/http-basic.json` and runs the
 same HTTP/auth cases through `httptest` and the real generated router.
+
+## Auth policy conformance
+
+`internal/authconformance` consumes the shared, frozen
+`spec/fixtures/auth-policy/` contract. It does not copy Java test constants and
+does not connect to PostgreSQL.
+
+```powershell
+go test ./internal/authconformance
+go run ./cmd/xh-go-cp-auth-conformance -out conformance/results/auth-policy.json
+```
+
+The runner:
+
+- rejects duplicate JSON keys, unknown vector fields, duplicate case ids and
+  version drift before evaluating anything;
+- verifies the raw SHA-256 of every fixture file and the canonical atom SHA-256;
+- evaluates all JWT, BCrypt and atom cases with the pinned
+  `github.com/golang-jwt/jwt/v5` and `golang.org/x/crypto/bcrypt` modules;
+- reports `PASS`, `KNOWN_GAP` or `FAIL` per case and never treats a known gap as
+  a pass;
+- writes a deterministic result JSON with no token, password, hash or key
+  material.
+
+Current result: 60 fixture cases (26 JWT, 12 BCrypt, 22 atom decisions) plus one
+BCrypt long-password probe. The two JWT known gaps (`iss`/`aud` not validated and
+missing `exp` accepted) are recorded as `KNOWN_GAP`; the BCrypt 73-byte match
+probe reproduces the manifest's truncation asymmetry.

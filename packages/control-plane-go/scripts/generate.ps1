@@ -69,7 +69,7 @@ if ($Check) {
         $env:XH_GO_CP_TMP
     }
     else {
-        Join-Path ([System.IO.Path]::GetTempPath()) "xh-go-cp-codegen-check"
+        Join-Path ([System.IO.Path]::GetTempPath()) "xh-control-plane-go-codegen-check"
     }
     New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
     $tempGenerated = Join-Path $tempRoot "api.gen.go"

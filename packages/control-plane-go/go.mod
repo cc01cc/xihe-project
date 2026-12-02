@@ -1,10 +1,12 @@
-module github.com/cc01cc/xihe-agent-private/research/go-cp
+module github.com/cc01cc/xihe-agent-private/packages/control-plane-go
 
 go 1.27.3
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/oapi-codegen/runtime v1.9.1
+	golang.org/x/crypto v0.59.0
 )
 
 require (

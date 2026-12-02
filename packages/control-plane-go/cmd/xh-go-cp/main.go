@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/buildinfo"
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/httpapi"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/buildinfo"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/httpapi"
 )
 
 const defaultAddress = "127.0.0.1:18080"

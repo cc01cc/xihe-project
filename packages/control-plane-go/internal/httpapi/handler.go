@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/cc01cc/xihe-agent-private/research/go-cp/internal/openapi"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/openapi"
 	"github.com/go-chi/chi/v5"
 )
 
