@@ -55,8 +55,8 @@ test("task-537 非 UUID 工作区路径：回列表页 + 明确错误态 + 不�
 
     const sent = await stubWorkspaceApis(page);
 
-    // 旧深链形态本身是被测对象：`/workspace/<非 UUID>` 必须被守卫弹回列表页。
-    await page.goto(`/workspace/${INVALID_WORKSPACE_ID}`);
+    // 当前工作区容器深链：`/workbench/<非 UUID>` 必须被守卫弹回列表页。
+    await page.goto(`/workbench/${INVALID_WORKSPACE_ID}`);
 
     // ① 落地在工作区列表页（可行动作就在眼前），不是停在一个空壳工作区里
     await expect(page.getByTestId("workspace-picker")).toBeVisible();
@@ -77,7 +77,7 @@ test("task-537 非 UUID 工作区路径：回列表页 + 明确错误态 + 不�
 test("task-537 负向对照：合法 UUID 不被守卫误伤（保持在工作区路由上）", async ({ page }) => {
     await stubWorkspaceApis(page);
 
-    await page.goto(`/workspace/${VALID_WORKSPACE_ID}`);
+    await page.goto(`/workbench/${VALID_WORKSPACE_ID}`);
 
     // 守卫只拦「形状不对」，合法 UUID 仍应留在工作区路由（是否 403/404 由 CP 决定，本 spec 不管）
     await expect(page).toHaveURL(new RegExp(`/workbench/${VALID_WORKSPACE_ID}`));

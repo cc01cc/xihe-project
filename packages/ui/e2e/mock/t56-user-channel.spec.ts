@@ -164,6 +164,22 @@ async function setupT56Lane(page: Page): Promise<T56LaneState> {
 
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "T5.6 user channel" }] });
+    // Logout lands on an entry route, whose guard re-reads bootstrap status. Without this
+    // deterministic answer the shared 404 fixture turns a successful SPA logout into a red gate.
+    await page.route("**/api/v1/auth/bootstrap-status", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ initialized: true }),
+        });
+    });
+    await page.route("**/api/v1/bootstrap/first-run-account/status", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ pending: false }),
+        });
+    });
     // 聊天列挂载后会拉这三个侧投影；不桩就是真 404 + console error（夹具缺口，不是产品缺陷）。
     await stubSessionProjections(page, SESSION_ID);
 
@@ -485,6 +501,7 @@ test.describe("PLAN-0660 T5.6 — user-channel 与已读游标的产品 UI 路�
         // 所以这里取全局条那条，而不是指望面板是展开的。
         // 两条入口共用同一个 `auth.logout()` → 同一个 SPA 跳转 → 同一个壳卸载路径。
         await page.getByTestId("global-rail-logout").click();
+        await page.getByTestId("global-rail-logout-confirm-action").click();
 
         // 登出后的落点由路由守卫决定：mock 车道里是 `/onboarding?redirect=…`（不是 `/login`），
         // 关键是**离开了登录后的壳**（AppLayout 卸载）——所以断言"壳里的元素消失"而不是某个具体 URL。

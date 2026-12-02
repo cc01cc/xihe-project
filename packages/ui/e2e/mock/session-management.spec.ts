@@ -230,16 +230,22 @@ test.describe("Session Management", () => {
         // 行选中态在外层 [data-testid=session-item]（SessionItem.vue:96）；delegation badge
         // 引入后 text 的父节点是内层 flex 行，旧的 xpath=.. 已漂移。
         const betaRow = page.locator('[data-testid="session-item"]').filter({ hasText: "Beta" });
-        await expect(betaRow).toHaveClass(/bg-accent/);
+        await expect(betaRow).toHaveClass(/bg-selected-bg/);
         await expect(betaRow).toHaveAttribute("aria-current", "page");
     });
 
-    test("sidebar time group headers are visible", async ({ page }) => {
+    test("sidebar renders a flat session list without retired time buckets", async ({ page }) => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/sid-1");
 
-        await expect(page.locator("aside >> text=今天").first()).toBeVisible({
+        await expect(page.locator('[data-testid="session-item"]')).toHaveCount(3, {
             timeout: EXPECT_TIMEOUT_MS,
         });
+        // task-1432 B：工作区分组内按最近更新排序，旧「今天/昨天/更早」时间桶已取消。
+        for (const retired of ["今天", "昨天", "更早"]) {
+            await expect(
+                page.getByTestId("sidebar-panel").getByText(retired, { exact: true }),
+            ).toHaveCount(0);
+        }
         await expectPlatformScreenshot(page, "session-time-groups.png");
     });
 

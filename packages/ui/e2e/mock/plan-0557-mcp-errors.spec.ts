@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { openDockPanel } from "../helpers/dock";
 
 // BL-318：本文件验的就是 MCP 侧错误码（503 运行时不可用 / 400 未知工具），逐条放行 `/api/v1/mcp`。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/api/v1/mcp`] });
@@ -132,7 +133,8 @@ function watchPageErrors(page: Page): string[] {
 test("runtime unavailable shows runtime copy, not unknown-tool copy", async ({ page }) => {
     const pageErrors = watchPageErrors(page);
     await setupPage(page, RUNTIME_UNAVAILABLE);
-    await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+    await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+    await openDockPanel(page, "files");
 
     await expect(page.getByText(/工作区运行时未就绪/)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(page.getByText(/工具不存在或未启用/)).toHaveCount(0);
@@ -144,7 +146,8 @@ test("runtime unavailable shows runtime copy, not unknown-tool copy", async ({ p
 test("unknown tool shows the missing-tool copy", async ({ page }) => {
     const pageErrors = watchPageErrors(page);
     await setupPage(page, UNKNOWN_TOOL);
-    await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+    await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
+    await openDockPanel(page, "files");
 
     await expect(page.getByText(/工具不存在或未启用/)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(page.getByText(/工作区运行时未就绪/)).toHaveCount(0);

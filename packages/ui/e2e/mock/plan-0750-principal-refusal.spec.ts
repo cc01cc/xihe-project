@@ -129,9 +129,9 @@ test.describe("PLAN-0750 V10 — 提交期 principal 拒绝的 toast 通道", ()
             // 403 响应本身（failedResponses 通道）。
             String.raw`/api/v1/chat`,
             // 应用自己把这次拒绝记进 console（`useSSE.ts` 的 `logger.error`
-            // 「Failed to send message via SSE: <CODE>」）—— 本 spec 验的就是这条路径，
+            // 「Failed to send message via SSE {code: <CODE>}」）—— 本 spec 验的就是这条路径，
             // 它的 `@ location.url` 指向 logger.ts 而不是 /api/v1/chat，故需单独放行。
-            String.raw`Failed to send message via SSE:`,
+            String.raw`Failed to send message via SSE \{code: (AGENT_PRINCIPAL_(MISSING|DISABLED)|PROVIDER_REQUIRED)`,
         ],
     });
 

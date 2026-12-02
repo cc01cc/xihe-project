@@ -45,6 +45,7 @@ const BUDGET = {
 
 interface Metrics {
     renderedRows: number;
+    renderedMessageIds: string[];
     domNodes: number;
     heapMb: number | null;
     scrollHeight: number;
@@ -77,13 +78,43 @@ async function measure(page: Page): Promise<Metrics> {
         const scroller =
             document.querySelector('[data-testid="message-scroller-viewport"]') ??
             document.querySelector('[data-testid="message-list"]');
+        const rows = Array.from(document.querySelectorAll('[data-testid="message-item"]'));
         return {
-            renderedRows: document.querySelectorAll('[data-testid="message-item"]').length,
+            renderedRows: rows.length,
+            renderedMessageIds: rows
+                .map((row) => row.closest("[data-message-id]")?.getAttribute("data-message-id"))
+                .filter((id): id is string => Boolean(id)),
             domNodes: document.querySelectorAll("*").length,
             heapMb: heap ? Math.round((heap.usedJSHeapSize / 1024 / 1024) * 10) / 10 : null,
             scrollHeight: scroller?.scrollHeight ?? 0,
             scrollTop: scroller?.scrollTop ?? 0,
         };
+    });
+}
+
+/**
+ * 虚拟窗口会在 roll-to-end 后继续扩高并重测行高。
+ * 单次写 scrollTop 只能碰到当时的底部，后续扩高会把视口重新推离底部。
+ * 因此要求在连续两帧都满足“距底部 ≤1px”后才返回。
+ */
+async function settleAtEnd(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+        const scroller =
+            document.querySelector('[data-testid="message-scroller-viewport"]') ??
+            document.querySelector('[data-testid="message-list"]');
+        if (!scroller) throw new Error("message scroller not found");
+
+        let stableFrames = 0;
+        const deadline = performance.now() + 10_000;
+        while (performance.now() < deadline) {
+            scroller.scrollTop = scroller.scrollHeight;
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            const distanceToEnd =
+                scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+            stableFrames = distanceToEnd <= 1 ? stableFrames + 1 : 0;
+            if (stableFrames >= 2) return;
+        }
+        throw new Error("message scroller did not settle at end within 10s");
     });
 }
 
@@ -182,54 +213,50 @@ test.describe("BL-329 长会话窗口化预算", () => {
             if (scroller) scroller.scrollTop = 0;
         });
         await page.waitForTimeout(500);
+        // 首屏使用 last-anchor，冷测量窗口只有 7 行；滚到中部完成行高热测量后才稳定为
+        // 12 行左右。拿冷窗口和热窗口比会制造假回归，所以先完成一次热到底取样。
+        await settleAtEnd(page);
+        const warmEnd = await measure(page);
+        expectWithinBudget("渲染行数（热窗口到底）", warmEnd.renderedRows, BUDGET.renderedRows);
+        expectWithinBudget("DOM 节点数（热窗口到底）", warmEnd.domNodes, BUDGET.domNodes);
+
+        // 再跑一次真实的顶部 → 底部往返，比较两个热窗口，而不是冷/热混比。
         await page.evaluate(() => {
             const scroller =
                 document.querySelector('[data-testid="message-scroller-viewport"]') ??
                 document.querySelector('[data-testid="message-list"]');
-            if (scroller) scroller.scrollTop = scroller.scrollHeight;
+            if (scroller) scroller.scrollTop = 0;
         });
-        // 虚拟窗口在回到底部后要重排一两帧；固定 800ms 在并发下会采到中间态
-        // （W-20 实测 7→13 行、delta 6），因此先轮询到接近首轮再取样，阈值仍保留 ±10%。
-        const rowTolerance = Math.ceil(atBottom.renderedRows * 0.1) + 2;
-        // 只等"某一帧接近"不够：虚拟窗口可能先回到 7 行、下一帧又扩到 13 行。
-        // 这里要求**连续两次采样**都接近首轮（间隔 300ms）才取样，消除单帧中间态。
-        let afterRoundTrip = await measure(page);
-        const settleDeadline = Date.now() + 8_000;
-        while (Date.now() < settleDeadline) {
-            const near =
-                Math.abs(afterRoundTrip.renderedRows - atBottom.renderedRows) <= rowTolerance;
-            if (near) {
-                await page.waitForTimeout(300);
-                const confirm = await measure(page);
-                if (
-                    confirm.renderedRows === afterRoundTrip.renderedRows &&
-                    Math.abs(confirm.renderedRows - atBottom.renderedRows) <= rowTolerance
-                ) {
-                    afterRoundTrip = confirm;
-                    break;
-                }
-                afterRoundTrip = confirm;
-                continue;
-            }
-            await page.waitForTimeout(150);
-            afterRoundTrip = await measure(page);
-        }
+        await page.waitForTimeout(500);
+        await settleAtEnd(page);
+        const secondEnd = await measure(page);
 
-        const rowDelta = Math.abs(afterRoundTrip.renderedRows - atBottom.renderedRows);
+        const rowTolerance = 2;
+        const rowDelta = Math.abs(secondEnd.renderedRows - warmEnd.renderedRows);
         expect(
             rowDelta,
-            `往返后渲染行数回收：首轮 ${atBottom.renderedRows} → 往返后 ${afterRoundTrip.renderedRows}（允许 ±10%）`,
+            `往返后渲染行数回收：热窗口 ${warmEnd.renderedRows} → 往返后 ${secondEnd.renderedRows}（允许 ±${rowTolerance}）`,
         ).toBeLessThanOrEqual(rowTolerance);
-        const domGrowth = afterRoundTrip.domNodes - atBottom.domNodes;
+        const domGrowth = secondEnd.domNodes - warmEnd.domNodes;
         expect(
             domGrowth,
-            `往返后 DOM 增长：首轮 ${atBottom.domNodes} → 往返后 ${afterRoundTrip.domNodes}（允许 +10%）`,
-        ).toBeLessThanOrEqual(Math.ceil(atBottom.domNodes * 0.1));
+            `往返后 DOM 增长：热窗口 ${warmEnd.domNodes} → 往返后 ${secondEnd.domNodes}（允许 +10%）`,
+        ).toBeLessThanOrEqual(Math.ceil(warmEnd.domNodes * 0.1));
+
+        const warmIds = new Set(warmEnd.renderedMessageIds);
+        const secondIds = new Set(secondEnd.renderedMessageIds);
+        const sharedIds = [...warmIds].filter((id) => secondIds.has(id)).length;
+        const idCoverage = sharedIds / Math.max(warmIds.size, secondIds.size, 1);
+        expect(
+            idCoverage,
+            `往返后可见消息集回收：热窗口 ${warmIds.size} 条 / 往返后 ${secondIds.size} 条 / 重合 ${sharedIds} 条`,
+        ).toBeGreaterThanOrEqual(0.8);
 
         // 报告用：把实测数字打出来（不含断言，便于粘进证据）。
         console.log(
             `[BL-329] messages=${MESSAGE_COUNT} bottom(rows=${atBottom.renderedRows}, dom=${atBottom.domNodes}, heap=${atBottom.heapMb ?? "n/a"}MB) ` +
-                `middle(rows=${atMiddle.renderedRows}) roundTrip(rows=${afterRoundTrip.renderedRows}, dom=${afterRoundTrip.domNodes}, heap=${afterRoundTrip.heapMb ?? "n/a"}MB) ` +
+                `middle(rows=${atMiddle.renderedRows}) warmEnd(rows=${warmEnd.renderedRows}, dom=${warmEnd.domNodes}) ` +
+                `secondEnd(rows=${secondEnd.renderedRows}, dom=${secondEnd.domNodes}, heap=${secondEnd.heapMb ?? "n/a"}MB, idCoverage=${idCoverage.toFixed(2)}) ` +
                 `longTasks=${longTasks < 0 ? "n/a" : longTasks}/4s`,
         );
     });

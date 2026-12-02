@@ -19,7 +19,10 @@ test.use({
     mockAllow: [
         ...DEFAULT_MOCK_ALLOW,
         String.raw`/auth/login`,
-        String.raw`Login failed: Invalid credentials`,
+        // 当前 logger 形态：[time] [ERROR] Login failed [INVALID_CREDENTIALS] Invalid credentials undefined {}
+        String.raw`Login failed \[INVALID_CREDENTIALS\] Invalid credentials`,
+        // MCP 回滚用例故意让 PUT /mcp-settings 失败，只放行这条改面。
+        String.raw`/workspaces/[^/]+/mcp-settings$`,
     ],
 });
 
@@ -177,9 +180,9 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111",
-                // C3 (task-217): page tabs retired from the tab bar; the workspace
-                // page identity marker is the secondary-nav "会话" entry.
-                marker: page.getByTestId("workspace-nav-sessions"),
+                // The workspace page identity marker is the secondary-nav
+                // "工作台" tab (current page nav, not the retired session tab).
+                marker: page.getByTestId("workspace-nav-workbench"),
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111/environment",
@@ -205,14 +208,16 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // D-1229：栏头不再是工作区名按钮 ⇒ 导航走 rail 的「工作台」模块（激活态也钉在它上面）。
         await page.getByTestId("global-rail-module-workbench").click();
-        await expect(page).toHaveURL(/\/workspace\/11111111-1111-4111-8111-111111111111$/);
+        await expect(page).toHaveURL(/\/workbench\/11111111-1111-4111-8111-111111111111$/);
         await expect(page.getByTestId("global-rail-module-workbench")).toHaveAttribute(
             "aria-current",
             "page",
         );
-        // C3: the secondary nav is the surviving page-nav surface (tab bar is
-        // session-only now); "会话" is the identity marker of the workspace page.
-        await expect(page.getByTestId("workspace-nav-sessions")).toBeVisible();
+        // The secondary nav is the surviving page-nav surface; "工作台" is the
+        // identity marker (and selected state) of the workspace page.
+        const workbenchNav = page.getByTestId("workspace-nav-workbench");
+        await expect(workbenchNav).toBeVisible();
+        await expect(workbenchNav).toHaveAttribute("aria-selected", "true");
 
         // 选择器用 testid 而不是 `getByRole(name)`。
         // **这段注释在 task-30 后已过期并改写**（改前：折叠态下模块标签的 `<span>` 被
@@ -334,8 +339,15 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 connection = {
                     id: "connection-1",
                     providerId: body.providerId,
+                    connectionKey: "default",
+                    apiTypeId: "openai-chat-completions",
+                    apiTypeVersion: 1,
+                    operation: "chat",
                     label: body.label,
                     scope: body.scope,
+                    baseUrl: null,
+                    modelDiscovery: "remote-models",
+                    manualModels: [],
                     hasKey: true,
                     maskedKey: "sk-••••",
                     enabled: true,
@@ -436,18 +448,22 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
     }
 
     test("ProviderHub creates, verifies, manages and deletes a connection", async ({ page }) => {
-        const { hub, connectionCard } = await setupProviderHubWithConnection(page);
+        const { hub } = await setupProviderHubWithConnection(page);
+        const detail = page.getByTestId("provider-connection-detail");
 
-        await connectionCard.getByRole("button", { name: "验证", exact: true }).click();
+        // task-1404 后「验证 / 管理」收进连接详情面板；卡片只负责选中连接。
+        await detail.getByTestId("provider-connection-detail-verify").click();
         await expect(hub.getByText("刚刚验证")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         // PLAN-0505: the delete button opens the impact confirm dialog instead
         // of the old window.confirm; cancel first (zero mutations), then confirm.
-        await hub.getByRole("button", { name: "删除" }).click();
+        await page.getByTestId("provider-connection-detail-actions").click();
+        await page.getByTestId("provider-connection-detail-delete").click();
         const confirmModal = page.getByTestId("provider-delete-confirm-modal");
         await expect(confirmModal).toBeVisible();
         await page.getByTestId("provider-delete-cancel").click();
         await expect(confirmModal).not.toBeVisible();
-        await hub.getByRole("button", { name: "删除" }).click();
+        await page.getByTestId("provider-connection-detail-actions").click();
+        await page.getByTestId("provider-connection-detail-delete").click();
         await expect(confirmModal).toBeVisible();
         await page.getByTestId("provider-delete-confirm").click();
         await expect(hub.getByText("尚未新建连接")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
@@ -458,7 +474,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         const { connectionCard } = await setupProviderHubWithConnection(page);
         // task-1404 的保存后自动验证在 mock 夹具里不保证已完成（state 仍 UNVERIFIED）⇒
         // 本用例的目标是「已连接卡片」的视觉基线，显式点一次验证把状态推到 READY。
-        await connectionCard.getByRole("button", { name: "验证", exact: true }).click();
+        await page.getByTestId("provider-connection-detail-verify").click();
         await expect(connectionCard.getByText("已连接")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -472,7 +488,9 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         // task-223（2026-11-15）：工作区写原子已并进夹具原子词表 ⇒ 本用例回到
         // **单一词表**，不再局部补 `permissionAtoms`（task-141 时期的那段局部补丁已删）。
         // 判据：删掉局部补丁后本用例仍绿 = 夹具确实在给这条原子（可红构造见卡面判据 4）。
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
+        // instanceAdmin 预设经夹具展开后会同时带 workspaceAdminOf（MCP 写面要它），
+        // 且只授实例管理员需要的三件套，避免手写半套 capabilities 造成投影缺口。
+        await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
         await mockSettingsApis(page);
 
@@ -496,18 +514,61 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 body: JSON.stringify({ servers: [], count: 0 }),
             }),
         );
+        // task-1505：工作区 MCP 面板已改为「实例注册表开关清单」，挂载即读
+        // mcp-effective（成员可见列表）与 mcp-settings（关闭清单）。
+        await page.route("**/api/v1/workspaces/*/mcp-effective", (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    servers: [
+                        { name: "mock-mcp", transport: "stdio", label: "mock-mcp", enabled: true },
+                    ],
+                    count: 1,
+                }),
+            }),
+        );
+        let failMcpWrite = true;
+        await page.route("**/api/v1/workspaces/*/mcp-settings", async (route) => {
+            if (route.request().method() === "GET") {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ disabled: [], count: 0 }),
+                });
+                return;
+            }
+            if (failMcpWrite) {
+                await route.fulfill({
+                    status: 500,
+                    contentType: "application/problem+json",
+                    body: JSON.stringify({ code: "MOCK_MCP_WRITE_FAILED", detail: "mock failure" }),
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ disabled: ["mock-mcp"], count: 1 }),
+            });
+        });
 
-        // PLAN-0560 → task-209 → **D-1432 / task-41**：MCP 的工作区层又搬回工作区设置页的 `mcp` tab
-        // （`WorkspaceSettingsView.vue:434` 的 `ws-settings-mcp` 承载 `WorkspaceMcpPanel`）；资源区
-        // `/resources/mcp?layer=WORKSPACE` 自 D-1432 起只渲染**指路卡**（`WorkspaceLayerMovedNotice`）——
-        // 旧路径上没有 `mcp-config-textarea`，`fill` 会一直等不到元素（task-141 修前那 30 s 超时即此）。
-        // 断言意图不变：非法 JSON ⇒ 就地报「JSON 格式无效」、不提交。
+        // PLAN-0560 → task-209 → D-1432 / task-41：MCP 工作区层回到设置页 `mcp` tab。
+        // task-1505 起面板不再编辑 JSON，而是维护实例注册表的关闭清单；可恢复性判据随之
+        // 迁移为「写失败只回滚当前行并给行内提示，用户可在同一位置重试成功」。
+        // 断言意图不变：非法/失败的配置写入必须就地报错且不污染已保存状态。
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=mcp");
         const mcpPanel = page.getByTestId("ws-settings-mcp");
         await expect(mcpPanel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await mcpPanel.getByTestId("mcp-config-textarea").fill("{invalid");
-        await mcpPanel.getByTestId("mcp-config-save").click();
-        await expect(mcpPanel.getByText("JSON 格式无效")).toBeVisible();
+        const mcpRow = mcpPanel.getByTestId("workspace-mcp-row").filter({ hasText: "mock-mcp" });
+        const mcpSwitch = mcpRow.getByRole("switch");
+        await expect(mcpSwitch).toHaveAttribute("aria-checked", "true");
+        await mcpSwitch.click();
+        await expect(mcpRow.getByText("保存失败，已回滚")).toBeVisible();
+        await expect(mcpSwitch).toHaveAttribute("aria-checked", "true");
+        failMcpWrite = false;
+        await mcpSwitch.click();
+        await expect(mcpSwitch).toHaveAttribute("aria-checked", "false");
 
         await page.goto("/settings/data");
         const input = page.locator('input[type="file"]');
@@ -592,7 +653,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // W4 (PLAN-0328 T3.7) chat-first layout: the file tree stays expanded, but the
         // editor now lives in the right dock's code panel; task-137 后入口 = 行尾开合图标 →
         // 右栏「+」→ 选「代码」（旧工具栏六图标已下线）。
@@ -651,7 +712,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             }),
         );
 
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         await page.reload();
         await page.getByTestId("workspace-toolbar-files-mobile").click();
         await expect(page.getByTestId("mobile-files-sheet")).toBeVisible();
@@ -734,7 +795,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // W4 (PLAN-0328 T3.7): the PDF preview renders inside the code panel.
         // 树在 `files` 页签里；先选它再点文件，点完 workbench 自动激活 `code` 页签。
         await openDockPanel(page, "files");
@@ -804,7 +865,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             });
         });
 
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // W4 (PLAN-0328 T3.7): every FileEditor branch renders inside the code panel.
         // 每切一个文件都要先回到 `files` 页签：`code` 激活时树面板体是卸载的（非 sticky）。
         await openDockPanel(page, "files");

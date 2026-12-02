@@ -17,6 +17,13 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
  */
 test.describe("PLAN-0773 M0-4 reka-ui tree virtualization", () => {
     test("虚拟化生效：可见行数显著少于 1000，对照组全挂", async ({ page }) => {
+        await page.route("**/api/v1/provider-connections**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ connections: [] }),
+            });
+        });
         await page.goto("/preview.html#tree-capabilities");
 
         const readings = page.getByTestId("m0-4-readings");

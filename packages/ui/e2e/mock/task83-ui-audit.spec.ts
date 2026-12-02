@@ -36,14 +36,34 @@ const THEME_KEY = "xihe-theme";
 
 /** 批次 01 拍过的那批页面（同组 URL，便于逐张对照）。 */
 const PAGES = [
-    { name: "workbench", path: "/workspace/" + WS + "/workbench" },
-    { name: "environment", path: "/workspace/" + WS + "/environment" },
-    { name: "resources", path: "/workspace/" + WS + "/resources" },
-    { name: "members", path: "/workspace/" + WS + "/members" },
-    { name: "settings", path: "/workspace/" + WS + "/settings" },
-    { name: "user-settings", path: "/settings/user" },
-    { name: "instance-settings", path: "/settings/instance" },
-    { name: "knowledge", path: "/workspace/" + WS + "/resources/knowledge" },
+    { name: "workbench", path: "/workbench/" + WS, ready: "workspace-nav-workbench" },
+    {
+        name: "environment",
+        path: "/workbench/" + WS + "/environment",
+        ready: "workspace-environment-heading",
+    },
+    {
+        name: "resources",
+        path: "/workbench/" + WS + "/resources",
+        ready: "workspace-resources-view",
+    },
+    {
+        name: "members",
+        path: "/workbench/" + WS + "/members",
+        ready: "workspace-members-page",
+    },
+    {
+        name: "settings",
+        path: "/workbench/" + WS + "/settings",
+        ready: "workspace-settings-page",
+    },
+    { name: "user-settings", path: "/settings/user/model-config", ready: "settings-domain-view" },
+    {
+        name: "instance-settings",
+        path: "/settings/instance/model-config",
+        ready: "settings-domain-view",
+    },
+    { name: "knowledge", path: "/resources/knowledge", ready: "resources-knowledge-gap" },
 ];
 
 /** WCAG 2.2 AA（type-scale-and-contrast.md §1.2）。 */
@@ -252,11 +272,16 @@ async function settle(page: Page): Promise<void> {
 }
 
 /** 普通导航。 */
-async function gotoPage(page: Page, path: string): Promise<void> {
+async function gotoPage(page: Page, path: string, ready?: string): Promise<void> {
     await stubWorkspace(page);
     await page.goto(path);
     await page.waitForLoadState("domcontentloaded");
     await settle(page);
+    if (ready) {
+        await page
+            .locator(`[data-testid="${ready}"]`)
+            .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
+    }
 }
 
 /**
@@ -265,7 +290,7 @@ async function gotoPage(page: Page, path: string): Promise<void> {
  * 实测（本卡）：goto → reload 会打断已渲染的 SPA，状态栏不再出现（no visible element），
  * 且 reload 期间产生 console-error / ≥400 被 mock 门禁抓到 —— 那是探针姿势错，不是产品缺陷。
  */
-async function gotoDark(page: Page, path: string): Promise<void> {
+async function gotoDark(page: Page, path: string, ready?: string): Promise<void> {
     await stubWorkspace(page);
     await page.addInitScript(
         ([key]) => {
@@ -281,6 +306,11 @@ async function gotoDark(page: Page, path: string): Promise<void> {
         undefined,
         { timeout: 10000 },
     );
+    if (ready) {
+        await page
+            .locator(`[data-testid="${ready}"]`)
+            .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
+    }
 }
 
 /**
@@ -302,7 +332,7 @@ async function stubWorkspace(page: Page): Promise<void> {
         await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ members: [] }),
+            body: JSON.stringify([]),
         });
     });
     // 工作区事件流（SSE）：本 spec 只需要它别 404（静态呈现审计不验事件语义）。
@@ -320,6 +350,21 @@ async function stubWorkspace(page: Page): Promise<void> {
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({ nestedRepos: [], nested_repos: [] }),
+        });
+    });
+    // 工作区 MCP 工具读面：设置页挂载即读；空清单是合法读面，不代表未接线。
+    await page.route(`**/api/v1/workspaces/${WS}/mcp-effective`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ servers: [], count: 0 }),
+        });
+    });
+    await page.route(`**/api/v1/workspaces/${WS}/mcp-settings`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ disabled: [], count: 0 }),
         });
     });
     // 环境投影：mock 车道 auth.ts:1437 已有默认桩，形状来自 `mockWorkspaceEnvironment()`，
@@ -420,8 +465,19 @@ test.describe("task-83 ① 深色模式", () => {
         // 判定：(a) 按状态线索判 3:1，无豁免 —— 点带 aria-hidden ⇒ 对读屏隐形
         // ⇒ 恰恰是视觉用户的线索，不能当装饰豁免。
         for (const scheme of ["light", "dark"] as const) {
-            if (scheme === "dark") await gotoDark(page, "/workspace/" + WS + "/environment");
-            else await gotoPage(page, "/workspace/" + WS + "/environment");
+            if (scheme === "dark") {
+                await gotoDark(
+                    page,
+                    "/workbench/" + WS + "/environment",
+                    "workspace-environment-heading",
+                );
+            } else {
+                await gotoPage(
+                    page,
+                    "/workbench/" + WS + "/environment",
+                    "workspace-environment-heading",
+                );
+            }
 
             const stack = await bgStack(page, DOT_SEL);
             const ratio = contrastRatio(stack[0], stack.slice(1));
@@ -438,7 +494,7 @@ test.describe("task-83 ① 深色模式", () => {
     });
 
     test("dark 下不得出现纯黑背景（避免极端对比眩光）", async ({ page }) => {
-        await gotoDark(page, "/workspace/" + WS + "/workbench");
+        await gotoDark(page, "/workbench/" + WS, "workspace-workbench");
         // 不用 probe() 读 body：其可见性判据是 offsetParent !== null，而 body 恒为 null
         // ⇒ probe 对 body 一律抛 no visible element。这是探针限制，不是页面缺陷。
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -462,8 +518,8 @@ test.describe("task-83 ② 移动端 390×844", () => {
 
     test("全页无横向溢出（可编程测，不看图）", async ({ page }) => {
         const offenders: string[] = [];
-        for (const { name, path } of PAGES) {
-            await gotoPage(page, path);
+        for (const { name, path, ready } of PAGES) {
+            await gotoPage(page, path, ready);
             const m = await page.evaluate(() => ({
                 scrollW: document.documentElement.scrollWidth,
                 innerW: window.innerWidth,
@@ -497,7 +553,10 @@ test.describe("task-83 ② 移动端 390×844", () => {
         // 不与**任何其它目标的矩形**相交，且不与**另一个 undersized 目标的圆**相交。
         // ⇒ 必须实测圆心到邻居矩形的最近距离（>=12 才不相交）与圆心距（>=24 才不交叠），
         //   而不是拿「两框轴向间隙」当判据（那是另一个量，会误判）。
-        await gotoPage(page, "/workspace/" + WS + "/settings");
+        await gotoPage(page, "/workbench/" + WS + "/settings", "workspace-settings-page");
+        await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         const data = await measureTargets(page, TOUCH_MIN);
 
         const exempt = data.rows.filter((r) => r.exempt);
@@ -580,7 +639,7 @@ test.describe("task-83 ② 移动端 390×844", () => {
         // 判据原文：「折起时的文字必须完全移除，文字残留 = 溢出裁切的根源」。
         // 实测姿势：窄视口（390）下导航/侧栏通常已折叠；找出**被隐藏**但仍有文本的元素，
         // 若其文本仍占布局或被读出，即残留。
-        await gotoPage(page, "/workspace/" + WS + "/workbench");
+        await gotoPage(page, "/workbench/" + WS, "workspace-nav-workbench");
         const residual = await page.evaluate(() => {
             const out: string[] = [];
             const root =
@@ -616,8 +675,8 @@ test.describe("task-83 ③ 对比度扫描", () => {
         let totalPairs = 0;
         const violations: string[] = [];
 
-        for (const { name, path } of PAGES) {
-            await gotoPage(page, path);
+        for (const { name, path, ready } of PAGES) {
+            await gotoPage(page, path, ready);
             const rows = await page.evaluate(() => {
                 const out: {
                     text: string;
@@ -700,7 +759,10 @@ test.describe("task-83 ③ 对比度扫描", () => {
 
 test.describe("task-83 ④ 键盘可达", () => {
     test("Tab 焦点序列：顺序一致 / 不落 body / 无陷阱", async ({ page }) => {
-        await gotoPage(page, "/workspace/" + WS + "/settings");
+        await gotoPage(page, "/workbench/" + WS + "/settings", "workspace-settings-page");
+        await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         const stops: string[] = [];
         for (let i = 0; i < 30; i += 1) {
             await page.keyboard.press("Tab");
@@ -741,7 +803,10 @@ test.describe("task-83 ④ 键盘可达", () => {
     test("vendor Tabs：方向键切换 + aria-controls 真关联（task-81 P1-2 的收益必须验）", async ({
         page,
     }) => {
-        await gotoPage(page, "/workspace/" + WS + "/settings");
+        await gotoPage(page, "/workbench/" + WS + "/settings", "workspace-settings-page");
+        await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         // **必须限定到设置页那个 tablist**：实测本页有 **2 个 tablist** ——
         //   tablist[0] aria-label=null      tabs=6  ← 工作区导航（workspace-nav-*）
         //   tablist[1] aria-label=工作区设置页签 tabs=4  ← vendor Tabs（task-81 P1-2）
@@ -811,7 +876,7 @@ test.describe("task-83 ④ 键盘可达", () => {
 test.describe("task-83 ⑤ 点击验证", () => {
     test("环境页「复制」按钮真把值写进剪贴板", async ({ page, context }) => {
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-        await gotoPage(page, "/workspace/" + WS + "/environment");
+        await gotoPage(page, "/workbench/" + WS + "/environment", "workspace-environment-heading");
 
         // 精确 testid（源码 WorkspaceEnvironmentView.vue:1042 workspace-spec-digest-copy）；
         // 摘要区要等投影返回才渲染，所以先等它出现而不是直接 count()。
@@ -893,7 +958,10 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
     test("侧栏 4 个目标两条量都过（间距到位，不靠加大尺寸）", async ({ page }) => {
-        await gotoPage(page, "/workspace/" + WS + "/settings");
+        await gotoPage(page, "/workbench/" + WS + "/settings", "workspace-settings-page");
+        await expect(page.getByTestId("sidebar-panel")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         await fingerprint(page, "桌面展开态");
         const data = await measureTargets(page, TOUCH_MIN);
         const violate = data.rows.filter((r) => !r.exempt);
@@ -948,7 +1016,12 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
         // （WorkspaceSessionGroups.vue:517 aria-label，常驻）。
         // 不改成「打开下拉再量」：那会把 portal 层菜单项混进同一套 spacing 判决，
         // 改变本用例的测量域（spacing 判决只对 undersized 目标生效，区头三个动作都是 32×32）。
-        for (const want of ["添加 Workspace", "搜索会话", "收起导航面板", "在此工作区新建会话"]) {
+        for (const want of [
+            "新建工作区",
+            "搜索会话",
+            "收起导航面板",
+            "在工作区「Mock Workspace」新建会话",
+        ]) {
             expect(data.labels, "目标「" + want + "」必须可感知且被测量").toContain(want);
         }
     });

@@ -27,7 +27,7 @@ const allRoutes: Route[] = [
         requiresAuth: true,
     },
     {
-        path: "/settings/config",
+        path: "/settings/instance/model-config",
         name: "settings-config",
         requiresAuth: true,
         needsInstanceAdmin: true,
@@ -40,7 +40,11 @@ const allRoutes: Route[] = [
         needsInstanceAdmin: true,
     },
     { path: "/settings/monitoring", name: "settings-monitoring", requiresAuth: true },
-    { path: "/workbench/11111111-1111-4111-8111-111111111111", name: "workspace", requiresAuth: true },
+    {
+        path: "/workbench/11111111-1111-4111-8111-111111111111",
+        name: "workspace",
+        requiresAuth: true,
+    },
 ];
 
 /**
@@ -66,7 +70,7 @@ const readinessLandmarks: Record<string, { testId: string } | { selector: string
     // 聊天面：composer 只在会话投影落地后挂载。
     "workspace-session": { testId: "chat-input" },
     // 实例层域页：层与域都解析完才出现标题。
-    "settings-config": { testId: "settings-domain-title" },
+    "settings-config": { testId: "settings-domain-panels" },
     // 知识库缺口页（G3：无实体/无列表/无详情，只解释缺口并给出口）。
     "resources-knowledge": { testId: "resources-knowledge-gap" },
     // /settings/data 不是配置域页（router/index.ts:159-164 → DataControlsView，实例运维面）：
@@ -258,6 +262,19 @@ for (const route of allRoutes) {
                 });
                 return;
             }
+            if (requestUrl.pathname.endsWith("/chat/sessions/test-session/runs")) {
+                await route2.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        sessionId: "test-session",
+                        page: 0,
+                        size: 100,
+                        runs: [],
+                    }),
+                });
+                return;
+            }
             if (sessionPath("derived-state")) {
                 await route2.fulfill({
                     status: 200,
@@ -373,6 +390,23 @@ for (const route of allRoutes) {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({}),
+            });
+        });
+
+        // The generic `{}` catch-all above would make the router treat the instance as
+        // uninitialized and redirect `/login` to `/onboarding`, which is a different page.
+        await page.route("**/api/v1/auth/bootstrap-status", async (route2) => {
+            await route2.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ initialized: true }),
+            });
+        });
+        await page.route("**/api/v1/bootstrap/first-run-account/status", async (route2) => {
+            await route2.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ pending: false }),
             });
         });
 

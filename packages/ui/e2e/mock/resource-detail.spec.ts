@@ -77,9 +77,13 @@ function json(body: unknown) {
 
 /** credentials 的三条读面（列表 / 引用 / 审计）。 */
 async function stubCredentials(page: Page, rows: unknown[]): Promise<void> {
-    await page.route(/\/api\/v1\/credentials(\?.*)?$/, (route) =>
-        route.fulfill(json({ credentials: rows, count: rows.length })),
-    );
+    await page.route(/\/api\/v1\/credentials(\?.*)?$/, (route) => {
+        // 资源页按「归属」列合并 USER / WORKSPACE / INSTANCE。同一条路径会带不同
+        // ownerType 查询发两次；若都回同一行，DOM 会出现两个相同 pk 的行。
+        const ownerType = new URL(route.request().url()).searchParams.get("ownerType");
+        const visibleRows = ownerType === null || ownerType === "USER" ? rows : [];
+        return route.fulfill(json({ credentials: visibleRows, count: visibleRows.length }));
+    });
     await page.route(/\/api\/v1\/credentials\/[^/]+\/references$/, (route) =>
         route.fulfill(
             json({

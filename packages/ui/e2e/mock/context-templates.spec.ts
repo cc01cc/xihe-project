@@ -159,17 +159,11 @@ test.describe("Context templates (PLAN-0414)", () => {
             await page.getByTestId("mobile-chat-open").click();
         }
 
-        // PLAN-0582 S4 / PLAN-0626 M2: collapsed by default. The unbound state is a
-        // risk badge in the summary row; the selector itself now lives in the dock
-        // `context` tab, which the summary row opens (desktop entry, not an accordion).
-        // The badge is the *resolved* state of the summary-only resolver (Session + template
-        // catalog + provider connections), so wait for that state with an explicit budget instead
-        // of the 5 s default — under a loaded lane the three loads outlived the default.
+        // PLAN-0582 S4 / PLAN-0626 M2: collapsed by default. task-1438 removed the
+        // always-on template risk badge from the summary row; the resolved state now
+        // belongs to the selector in the dock's session-config tab.
         const settingsSummary = page.getByTestId("session-settings-summary");
-        await expect(settingsSummary.getByTestId("session-settings-risk-template")).toContainText(
-            "模板未绑定",
-            { timeout: LONG_TIMEOUT_MS },
-        );
+        await expect(settingsSummary).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(page.getByTestId("session-settings-expanded")).toBeHidden();
         await shoot(page, "04-chat-binding-default.png");
 
@@ -179,6 +173,10 @@ test.describe("Context templates (PLAN-0414)", () => {
         await openContextPanel(page);
         const select = page.getByTestId("session-context-template-select");
         await expect(select).toBeVisible();
+        await expect(page.getByTestId("session-context-template-current-label")).toContainText(
+            "模板：跟随连接默认",
+            { timeout: LONG_TIMEOUT_MS },
+        );
 
         await selectByLocator(select, "User Bound Template v1");
 

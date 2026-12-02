@@ -157,6 +157,13 @@ for (const size of WIDTHS) {
 
             // 成员面板：桌面由 dock 的 members 页签承担（打开 → 断言 → 关闭）。
             // task-137：入口 = 行尾开合图标 → 右栏「+」→ 选类型；关闭 = 该页签自己的关闭按钮。
+            // 1080 下默认 files/monitor 两份页签会占满可见行，members 会进入「更多面板」；
+            // 先关默认页签腾出槽位，让本用例继续验证 members 页签本身的可见性。
+            for (const id of ["monitor", "files"] as const) {
+                if ((await page.getByTestId(`dock-tab-${id}`).count()) > 0) {
+                    await closeDockPanel(page, id);
+                }
+            }
             await openDockPanel(page, "members");
             const panel = page.locator('[data-testid="session-participants-panel"]');
             await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });

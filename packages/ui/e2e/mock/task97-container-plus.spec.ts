@@ -170,6 +170,30 @@ async function openDockPanels(page: Page, ids: readonly DockPanelId[]): Promise<
     });
 }
 
+async function openMainPanel(page: Page, id: DockPanelId): Promise<void> {
+    await plus(page, "main").click({ timeout: ACTION_TIMEOUT_MS });
+    const picker = page.getByTestId("dock-panel-picker");
+    await expect(picker, "主栏「+」应打开空白页签的面板选择器").toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    const tile = page.getByTestId(`dock-panel-picker-tile-${id}`);
+    if ((await tile.count()) > 0) {
+        await tile.click({ timeout: ACTION_TIMEOUT_MS });
+    } else {
+        await page.getByTestId("dock-panel-picker-search").fill(id, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        const option = page.getByTestId(`dock-panel-picker-option-${id}`);
+        await expect(option, `主栏选择器里应能搜索到 ${id} 面板`).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await option.click({ timeout: ACTION_TIMEOUT_MS });
+    }
+    await expect(page.getByTestId(`workspace-container-tab-main-pane:main:${id}`)).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+}
+
 interface PlusGeometry {
     plusX: number;
     plusRight: number;
@@ -384,14 +408,9 @@ test.describe("task-97 容器页签行「+」（D-1754 ②）", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // 再进两个会话 ⇒ openTabs 累积成多页签（同一个 workspace 键）。
-        for (const id of SESSIONS.slice(1, 3)) {
-            await page.goto(`/workbench/${WORKSPACE_ID}/session/${id}`);
-            await page.locator('[data-testid="workspace-main"]').waitFor({
-                state: "visible",
-                timeout: EXPECT_TIMEOUT_MS,
-            });
-        }
+        // task-1738：主栏页签属于当前会话；多页签必须在本会话内用面板构造。
+        await openMainPanel(page, "code");
+        await openMainPanel(page, "changes");
         await expect
             .poll(async () => mainRow.locator('[role="tab"]').count(), {
                 timeout: EXPECT_TIMEOUT_MS,

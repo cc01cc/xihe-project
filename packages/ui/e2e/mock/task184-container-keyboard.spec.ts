@@ -73,7 +73,9 @@ test.describe("task-184 容器页签行键盘契约（BL-561 扩展）", () => {
         await page.keyboard.press("Shift+F6");
         const afterBackward = await focusOf();
         expect(afterBackward.container, "Shift+F6 应回到中栏行").toBe("main");
-        expect(afterBackward.testid).toBe("workspace-container-tab-main-session:" + SESSION_ID);
+        expect(afterBackward.testid).toBe(
+            "workspace-container-tab-main-session:" + SESSION_ID + ":chat",
+        );
 
         const keys = (await page.evaluate(() => Reflect.get(window, "__keys"))) as KeyRecord[];
         const f6 = keys.filter((item) => item.combo === "F6" || item.combo === "Shift+F6");

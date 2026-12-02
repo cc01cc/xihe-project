@@ -152,12 +152,13 @@ test.describe("task-187 探针（只读分诊）", () => {
                 }),
             }),
         );
-        await page.goto("/workspace/" + WORKSPACE_ID + "/members");
-        await page.locator('[data-testid="workspace-members-page"]').waitFor({
-            state: "visible",
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        await page.waitForTimeout(300);
+        await page.goto("/workbench/" + WORKSPACE_ID + "/members");
+        await page
+            .locator('[data-testid="workspace-members-page"]')
+            .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
+        await page
+            .locator('[data-testid="workspace-members-list"]')
+            .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
         const auth = await readAuth(page, permissionsUrls.length);
         const dom = await page.evaluate(() => {
             const panel = document.querySelector('[data-testid="ws-members-panel"]');
@@ -230,7 +231,20 @@ test.describe("task-187 探针（只读分诊）", () => {
 
     test("探针 3：resources-ia:160 —— active 反推 + 每层禁用态", async ({ page }) => {
         await setupMockAuth(page, { capabilitiesPreset: "owner" });
-        await page.goto("/resources/credentials");
+        await page.route(
+            (url) =>
+                url.pathname === "/api/v1/skills" &&
+                url.searchParams.get("definitionScope") === "user",
+            async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: "[]",
+                });
+            },
+        );
+        // credentials 已按「归属」列合并三层，不再渲染层页签；技能仍保留 USER/WORKSPACE/INSTANCE 三层。
+        await page.goto("/resources/skills");
         await page.locator('[data-testid="resource-layer-tabs"]').waitFor({
             state: "visible",
             timeout: EXPECT_TIMEOUT_MS,

@@ -21,9 +21,7 @@ const SESSIONS = ["d1907-a", "d1907-b"] as const;
 const ALLOWED_PICKER_VIEWS = [...DOCK_TAB_IDS, "session-config"].sort();
 
 function row(page: Page, container: "main" | "right") {
-    return page.locator(
-        `[data-testid="workspace-container-tabs"][data-container="${container}"]`,
-    );
+    return page.locator(`[data-testid="workspace-container-tabs"][data-container="${container}"]`);
 }
 
 async function openSession(page: Page, sessionId: string): Promise<void> {
@@ -259,53 +257,38 @@ test.describe("task-125：D-1907 红线（现行 workbench 双容器）", () => 
         await expect(tabA).toHaveCount(0);
     });
 
-    test("G-11b：主栏会话页签按会话 pin，切换不串台，关闭后真 reload 不复活", async ({
-        page,
-    }) => {
+    test("G-11b：主栏会话页签按会话 pin，切换不串台，关闭后真 reload 不复活", async ({ page }) => {
         await boot(page);
         await openSession(page, SESSIONS[0]);
-        const tabOf = (sid: string) => "session:" + sid;
+        const tabOf = (sid: string) => "session:" + sid + ":chat";
         expect(await mainRowIds(page)).toContain(tabOf(SESSIONS[0]));
 
         await openSession(page, SESSIONS[1]);
-        expect(await mainRowIds(page)).toEqual([
-            tabOf(SESSIONS[0]),
-            tabOf(SESSIONS[1]),
-        ]);
+        expect(await mainRowIds(page)).toEqual([tabOf(SESSIONS[1])]);
         expect(await activeMainIds(page)).toEqual([tabOf(SESSIONS[1])]);
 
-        await page.getByTestId("workspace-container-tab-main-" + tabOf(SESSIONS[0])).click({
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await page.waitForURL(new RegExp(`/session/${SESSIONS[0]}$`), {
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        await page.getByTestId("workspace-container-tab-main-" + tabOf(SESSIONS[1])).click({
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await page.waitForURL(new RegExp(`/session/${SESSIONS[1]}$`), {
-            timeout: EXPECT_TIMEOUT_MS,
-        });
+        await openSession(page, SESSIONS[0]);
+        expect(await mainRowIds(page)).toEqual([tabOf(SESSIONS[0])]);
+        expect(await activeMainIds(page)).toEqual([tabOf(SESSIONS[0])]);
 
         await page.getByTestId("workspace-container-tab-close-main-" + tabOf(SESSIONS[0])).click({
             timeout: ACTION_TIMEOUT_MS,
         });
+        await page.waitForURL(new RegExp(`/workbench/${WORKSPACE_ID}$`), {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+
         await expect
             .poll(storedOpenTabs.bind(null, page), { timeout: EXPECT_TIMEOUT_MS })
             .not.toContain(tabOf(SESSIONS[0]));
-        await expect
-            .poll(() => mainRowIds(page), { timeout: EXPECT_TIMEOUT_MS })
-            .toEqual([tabOf(SESSIONS[1])]);
+        expect(await mainRowIds(page)).toEqual([]);
 
         await page.reload();
         await page.locator('[data-testid="workspace-main"]').waitFor({
             state: "visible",
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await expect
-            .poll(() => mainRowIds(page), { timeout: EXPECT_TIMEOUT_MS })
-            .toEqual([tabOf(SESSIONS[1])]);
-        expect(await activeMainIds(page)).toEqual([tabOf(SESSIONS[1])]);
+        expect(await mainRowIds(page)).toEqual([]);
     });
 
     test("红线 4：工作区设置/成员页可达，页内没有会话右容器", async ({ page }) => {

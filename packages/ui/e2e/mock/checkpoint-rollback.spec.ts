@@ -265,7 +265,7 @@ test.describe("PLAN-0339 workspace slices", () => {
     });
 
     test("timeline and pending status remain separate views", async ({ page }) => {
-        await page.goto(`/workbench/${WORKSPACE_ID}`);
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
         await expect(page.getByTestId("workspace-conversation")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

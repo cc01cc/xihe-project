@@ -50,11 +50,13 @@ function readyDeepseekConnection() {
 }
 
 async function selectAgentTo(page: Parameters<typeof setupMockAuth>[0]) {
-    const field = page.getByTestId("to-targets").locator("input");
+    const field = page.getByTestId("to-targets-input");
     await expect(field).toBeVisible();
     await field.fill("Agent Alpha");
     await field.press("Enter");
-    await expect(page.getByTestId("to-targets")).toContainText("Agent Alpha");
+    await expect(
+        page.getByTestId("to-targets-chip").filter({ hasText: "Agent Alpha" }),
+    ).toBeVisible();
 }
 
 test.describe("task-1741: Agent model configuration guard", () => {
@@ -192,6 +194,20 @@ test.describe("task-1741: Agent model configuration guard", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({ connections: [readyDeepseekConnection()] }),
+            });
+        });
+        await page.route("**/api/v1/config/model-config**", async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    profile: JSON.stringify({
+                        providerId: "deepseek",
+                        connectionKey: "default",
+                        model: "deepseek-flash",
+                    }),
+                }),
             });
         });
 

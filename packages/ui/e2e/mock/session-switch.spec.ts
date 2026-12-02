@@ -64,9 +64,10 @@ test.describe("Session switch between chat and workspace", () => {
         // 「回到工作区页」的入口是全局 rail 的「工作台」模块。
         await page.getByTestId("global-rail-module-workbench").click();
         await page.waitForURL(`**/workbench/${workspaceId}`);
-        await expect(page.locator(`text=${userMessage}`)).toBeVisible({
+        await expect(page.getByTestId("workspace-workbench")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
+        await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);
         // task-365 D：固定「会话」页签删除（D-1220 ①）—— 行1 只显示钉住的会话页签。
         // 「回到这个会话」的入口 = 左栏该工作区分组里的会话行。
         await page
@@ -185,7 +186,22 @@ test.describe("Session switch between chat and workspace", () => {
         await page.goto(`/workbench/${firstWorkspace}/session/${firstSession}`);
         await firstHistory;
         await expect(page.getByText(firstMessage)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await page.goto(`/workbench/${secondWorkspace}/session/${secondSession}`);
+        const secondGroup = page.getByTestId(`sidebar-workspace-group-${secondWorkspace}`);
+        await secondGroup.getByTestId(`sidebar-workspace-group-toggle-${secondWorkspace}`).click();
+        const secondHistory = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === `/api/v1/sessions/${secondSession}/messages` &&
+                response.status() === 200,
+            { timeout: EXPECT_TIMEOUT_MS },
+        );
+        await secondGroup.getByTestId("session-item").filter({ hasText: "Workspace Two" }).click();
+        await expect(page).toHaveURL(`/workbench/${secondWorkspace}/session/${secondSession}`, {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("workspace-session-title")).toHaveText("Workspace Two", {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await secondHistory;
         await expect(page.getByText(secondMessage)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(page.getByText(firstMessage)).toHaveCount(0);
         expect(

@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { type Page } from "@playwright/test";
+import { type Frame, type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { isLeakRow } from "./helpers/headerAuditVerdict";
@@ -92,7 +92,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
 
     // task-222：预热在本 spec 的落点页上做（要预热的正是它接下来要加载的模块图）；
     // 必须在 `page.on("request")` 之前，否则预热那次导航会被审计记录污染 boundary。
-    await warmUpDepsOrFail(page, "/workspace/" + WS_ID + "/session/" + WS_SESSION);
+    await warmUpDepsOrFail(page, "/workbench/" + WS_ID + "/session/" + WS_SESSION);
 
     const rows: Row[] = [];
     page.on("request", (request) => {
@@ -108,7 +108,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
     });
 
     // 从工作区会话页进入（上下文里有工作区），再点开独立会话 —— 与 task-585 的真实路径一致。
-    await page.goto("/workspace/" + WS_ID + "/session/" + WS_SESSION);
+    await page.goto("/workbench/" + WS_ID + "/session/" + WS_SESSION);
     await expect(
         page.getByTestId("sidebar-standalone-group"),
         "standalone group visible",
@@ -192,7 +192,7 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
         // task-192 ②：会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
         // Playwright 后注册优先，先注册会被列表桩的宽匹配吃掉 ⇒ 详情 404 重复出现。
         await stubSessionDetail(page, { id: SESSION_B, workspaceId: WS_B, title: "B 会话" });
-        await page.goto("/workspace/" + WS_ID + "/session/" + WS_SESSION);
+        await page.goto("/workbench/" + WS_ID + "/session/" + WS_SESSION);
         await expect(page.getByTestId("chat-input"), "composer mounts").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -221,7 +221,7 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
             sessions: [{ id: WS_SESSION, title: "工作区会话", workspaceId: WS_ID }],
             workspacelessSessions: [{ id: STANDALONE, title: "独立会话甲" }],
         });
-        await page.goto("/workspace/" + WS_ID + "/session/" + WS_SESSION);
+        await page.goto("/workbench/" + WS_ID + "/session/" + WS_SESSION);
         await expect(page.getByTestId("sidebar-standalone-group")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -553,13 +553,13 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
-        await page.goto("/workspace/" + WS_A + "/session/" + WS_SESSION);
+        await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
         await expect(page.getByTestId("chat-input"), "A 的 composer 挂载").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
         const boundary = rows.length;
         // 真栈窗口下这里换成产品路径（点进 B）；mock 里没有该控件，故本态保持 skip。
-        await page.goto("/workspace/" + WS_B + "/session/" + SESSION_B);
+        await page.goto("/workbench/" + WS_B + "/session/" + SESSION_B);
         await expect.poll(() => page.url(), { timeout: LONG_TIMEOUT_MS }).toContain(WS_B);
         const product = rows.slice(boundary);
         expect(
@@ -612,16 +612,23 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
-        await page.goto("/workspace/" + WS_A + "/session/" + WS_SESSION);
+        await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
         await expect(page.getByTestId("chat-input"), "A 的 composer 挂载").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        const boundary = rows.length;
+        const preNavigationBoundary = rows.length;
         const boundaryAt = Date.now();
+        let navigationBoundary: number | null = null;
+        const markNavigationCommit = (frame: Frame) => {
+            if (frame === page.mainFrame()) navigationBoundary = rows.length;
+        };
+        page.on("framenavigated", markNavigationCommit);
 
         // 深链边界：同一 tab 切到 B（守卫先写 tab 上下文 = B，再挂视图）。
-        await page.goto("/workspace/" + WS_B + "/session/" + SESSION_B);
+        await page.goto("/workbench/" + WS_B + "/session/" + SESSION_B);
         await expect.poll(() => page.url(), { timeout: LONG_TIMEOUT_MS }).toContain(WS_B);
+        page.off("framenavigated", markNavigationCommit);
+        const boundary = navigationBoundary ?? preNavigationBoundary;
 
         // 等满一个轮询周期（有界等待，不是固定 sleep）：审批轮询一跳 10 s，覆盖到才能说「这一屏没有」。
         await expect
@@ -658,11 +665,13 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         const headBParamA = product.filter(
             (row) => row.workspaceHeader === WS_B && row.workspaceParam === WS_A,
         );
+        const withBHead = product.filter((row) => row.workspaceHeader === WS_B);
 
         const out = {
             card: "task-621 / task-3",
             case: "deep-link",
             boundaryIndex: boundary,
+            preNavigationBoundary,
             boundaryTotalRows: rows.length,
             delayMs: AB_DELAY_MS,
             selfProof: annotateBoundary(selfProof, boundaryAt),
@@ -676,6 +685,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         writeJson(AB_OUT, out);
 
         expect(withAHead, "边界后带 A 头的请求（源 B/源 C 泄漏）").toEqual([]);
+        expect(withBHead.length, "边界后必须有带 B 头的请求（否则 0 条是假绿）").toBeGreaterThan(0);
         expect(paramBHeadA, "参数=B ∧ 头=A（头源与参数源错配）").toEqual([]);
         expect(headBParamA, "头=B ∧ 参数=A（反向错配）").toEqual([]);
         console.log(
@@ -733,7 +743,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
          * 那一行 `msSinceCtxWrite` 恒为 null / `ctxPhase="unknown"`。unknown 是**测量缺口**，
          * 不是「时间轴证明它合法」，所以先把探针装上，让 `D-1567` 的不等式可判。 */
         await installCtxWriteProbe(page);
-        await page.goto("/workspace");
+        await page.goto("/workbench");
         await expect(
             page.getByTestId("workspace-picker"),
             "picker 渲染（新 tab 无 tab 上下文）",
@@ -885,7 +895,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
-        await page.goto("/workspace/" + WS_A + "/session/" + WS_SESSION);
+        await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
         await expect(page.getByTestId("chat-input"), "A 的 composer 挂载").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

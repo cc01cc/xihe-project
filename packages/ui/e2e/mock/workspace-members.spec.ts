@@ -10,6 +10,7 @@ test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/workspaces/[^/]+/membe
 
 // PLAN-0565：工作区设置页「成员」tab（裁定 #2/#3/#6/#7 的 UI 侧验收）。
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
+const AGENT_ID = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 
 interface MockMember {
     userId: string;
@@ -132,7 +133,21 @@ function makeMember(username: string, role: string, userId: string): MockMember 
     };
 }
 
-test.describe("PLAN-0565 workspace members tab", () => {
+function workspaceAgent() {
+    return {
+        principalId: AGENT_ID,
+        name: "Ops Agent",
+        origin: "USER",
+        templateId: null,
+        templateName: "Ops",
+        createdAt: "2026-10-28T00:00:00Z",
+        permissionsSnapshot: [],
+        bound: true,
+        disabled: false,
+    };
+}
+
+test.describe("PLAN-0565 workspace members page", () => {
     test.beforeEach(async ({ page }) => {
         seq = 0;
         members = [
@@ -142,6 +157,38 @@ test.describe("PLAN-0565 workspace members tab", () => {
         await setupMockAuth(page);
         // task-470：默认投影 = OWNER + workspaceAdmin:true（后注册的路由优先，个别用例可再覆盖）。
         await serveProjection(page, { role: "OWNER", workspaceAdmin: true });
+        await page.route(
+            new RegExp(`/api/v1/workspaces/${WORKSPACE_ID}/agents(?:\\?.*)?$`),
+            async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ agents: [workspaceAgent()] }),
+                });
+            },
+        );
+        await page.route(
+            new RegExp(`/api/v1/workspaces/${WORKSPACE_ID}/member-candidates(?:\\?.*)?$`),
+            async (route) => {
+                const query = new URL(route.request().url()).searchParams.get("q") ?? "";
+                const candidates =
+                    query === "newmember"
+                        ? [
+                              {
+                                  userId: "u-newmember",
+                                  username: "newmember",
+                                  email: "newmember@test.com",
+                                  name: null,
+                              },
+                          ]
+                        : [];
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify(candidates),
+                });
+            },
+        );
         await page.route(
             "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/members**",
             async (route) => {
@@ -273,26 +320,28 @@ test.describe("PLAN-0565 workspace members tab", () => {
         await warmUpDepsOrFail(page, `/workbench/${WORKSPACE_ID}/members`);
     });
 
-    test("OWNER sees the tab, adds a member by username and removes one via confirm", async ({
+    test("OWNER sees the page, adds a member by username and removes one via confirm", async ({
         page,
     }) => {
         // task-236（M4-3）：成员提升为一级页 —— 直达 /members，不再经设置页 tab。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
-        await expect(page.getByTestId("ws-members-list")).toBeVisible();
+        await expect(page.getByTestId("workspace-members-list")).toBeVisible();
+        await expect(page.getByTestId("workspace-members-table")).toBeVisible();
         await expect(page.getByTestId("ws-members-row")).toHaveCount(2);
+        await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
 
         // Add by username (ruling #7) — the list reloads with the new row.
         await page.getByTestId("ws-members-add-input").fill("newmember");
         await selectByTestId(page, "ws-members-add-role", "VIEWER");
         await page.getByTestId("ws-members-add-btn").click();
         await expect(page.getByTestId("ws-members-row")).toHaveCount(3);
-        await expect(page.getByTestId("ws-members-panel")).toContainText("newmember");
+        await expect(page.getByTestId("workspace-members-list")).toContainText("newmember");
 
         // Duplicate add surfaces the localized conflict copy (insert-only API).
         await page.getByTestId("ws-members-add-input").fill("editor");
         await page.getByTestId("ws-members-add-btn").click();
-        await expect(page.getByTestId("ws-members-panel")).toContainText("该用户已是工作区成员");
+        await expect(page.getByTestId("ws-members-add")).toContainText("该用户已是工作区成员");
 
         // Remove the editor through the confirm dialog.
         await page.getByTestId("ws-members-remove-u-editor").click();
@@ -304,11 +353,11 @@ test.describe("PLAN-0565 workspace members tab", () => {
     test("unknown username surfaces the ruling-6 copy without adding a row", async ({ page }) => {
         // task-236（M4-3）：直达一级成员页。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
-        await expect(page.getByTestId("ws-members-list")).toBeVisible();
+        await expect(page.getByTestId("workspace-members-list")).toBeVisible();
 
         await page.getByTestId("ws-members-add-input").fill("ghost");
         await page.getByTestId("ws-members-add-btn").click();
-        await expect(page.getByTestId("ws-members-panel")).toContainText(
+        await expect(page.getByTestId("ws-members-add")).toContainText(
             "该用户不存在，请对方先注册",
         );
         await expect(page.getByTestId("ws-members-row")).toHaveCount(2);
@@ -338,9 +387,8 @@ test.describe("PLAN-0565 workspace members tab", () => {
         // task-236（M4-3）：EDITOR 直达一级成员页（旧 ?tab=members 会重定向到这里）。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
-        await expect(page.getByTestId("ws-members-panel")).toContainText(
-            "仅工作区所有者可以管理成员。",
-        );
+        await expect(page.getByTestId("workspace-members-table")).toBeVisible();
+        await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
         // BL-344：加人表单**常驻挂载**（无 v-if），只读时用 hidden 类隐藏；断言可见性而非
         // DOM 数量（节点存在是设计，不是回归）。
         await expect(page.getByTestId("ws-members-add")).toBeHidden();
@@ -373,7 +421,8 @@ test.describe("PLAN-0565 workspace members tab", () => {
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=members`, { waitUntil: "load" });
         await expect(page).toHaveURL(`/workbench/${WORKSPACE_ID}/members`);
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
-        await expect(page.getByTestId("ws-members-panel")).toHaveCount(0);
+        await expect(page.getByTestId("workspace-members-list")).toHaveCount(0);
+        await expect(page.getByTestId("workspace-members-table")).toHaveCount(0);
         await expect(page.getByTestId("ws-members-row")).toHaveCount(0);
     });
 

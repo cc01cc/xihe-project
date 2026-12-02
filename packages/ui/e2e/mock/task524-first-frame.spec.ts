@@ -2,8 +2,11 @@
  * task-524：workbench **首帧闪窄** —— 错误布局可见时长判据（mock lane，L0 单 spec）。
  *
  * 现象（task-497 复采时发现）：刷新后有一段窗口里树宽停在最小宽 200，随后跳到持久值。
- * 根因方向：dockview 的布局模型在首帧还没追上真实宿主宽度（宿主有 `transition-[flex-grow]
+ * 根因方向：布局模型在首帧还没追上真实宿主宽度（宿主有 `transition-[flex-grow]
  * duration-300`，实测宿主从 6px 长到 1436px）⇒ 应用侧 setSize 是在**错的总宽**上分配余量。
+ *
+ * task-1645 / D-1978 后 dockview 实验路径已冻结；本回归迁移到默认手写 dock：
+ * 断言右栏首帧直接使用持久化的 `dockWidth`，不再读取已下线的 `.dv-groupview`。
  *
  * 判据（Lead 2026-11-14 裁定，**不许用「等一会儿再截屏」造假绿**）：
  *   · 修前红：错误布局可见时长 ≥ 300ms（三条采样序列）
@@ -17,9 +20,11 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { WORKSPACE_LAYOUT_STORAGE_PREFIX } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
+// 右栏页签按会话作用域持久化；工作台首页（无 session）会主动收空右栏，
+// 因此首帧尺寸判据必须落在会话路由上，否则测到的是「无会话空壳」而不是右栏布局。
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 const LAYOUT_KEY = `${WORKSPACE_LAYOUT_STORAGE_PREFIX}11111111-1111-4111-8111-111111111111`;
-const TARGET_TREE_WIDTH = 288;
+const TARGET_DOCK_WIDTH = 420;
 /** 判据阈值（Lead 裁定）：修后错误布局可见 < 150ms。 */
 const MAX_WRONG_MS = 150;
 
@@ -29,7 +34,7 @@ interface Reading {
     wrongFrames: number;
     tripleWrongMs: number;
     series: string[];
-    final: { tree: number; main: number; dock: number; host: number };
+    final: { right: number; main: number; center: number; host: number };
 }
 
 async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
@@ -38,17 +43,11 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
             const el = document.querySelector(sel);
             return el ? Math.round(el.getBoundingClientRect().width) : -1;
         };
-        const groupWidth = (panel: string): number => {
-            const el = document
-                .querySelector(`[data-dockview-panel="${panel}"]`)
-                ?.closest(".dv-groupview");
-            return el ? Math.round(el.getBoundingClientRect().width) : -1;
-        };
         const sample = () => ({
-            tree: groupWidth("tree"),
-            main: groupWidth("main"),
-            dock: groupWidth("monitor"),
-            host: rect(".dockview-host"),
+            right: rect('[data-testid="workspace-aux-panel"]'),
+            main: rect('[data-testid="workspace-main"]'),
+            center: rect('[data-testid="workspace-center"]'),
+            host: rect('[data-testid="workspace-workbench"]'),
         });
 
         const started = performance.now();
@@ -65,10 +64,10 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
             const s = sample();
             const now = performance.now();
             snaps.push({ at: now, s });
-            series.push(`${Math.round(now - started)}:${s.tree}:${s.main}:${s.dock}:${s.host}`);
-            if (s.tree > 0 && firstSeenAt === null) firstSeenAt = now;
+            series.push(`${Math.round(now - started)}:${s.right}:${s.main}:${s.center}:${s.host}`);
+            if (s.right > 0 && firstSeenAt === null) firstSeenAt = now;
             if (firstSeenAt !== null) {
-                const wrong = Math.abs(s.tree - targetWidth) > 2;
+                const wrong = Math.abs(s.right - targetWidth) > 2;
                 if (wrong) {
                     wrongFrames += 1;
                     wrongMs += now - Math.max(lastAt, firstSeenAt);
@@ -89,9 +88,9 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
         for (const snap of snaps) {
             if (snap.at < (firstSeenAt ?? started)) continue;
             const same =
-                Math.abs(snap.s.tree - final.tree) <= 2 &&
+                Math.abs(snap.s.right - final.right) <= 2 &&
                 Math.abs(snap.s.main - final.main) <= 2 &&
-                Math.abs(snap.s.dock - final.dock) <= 2;
+                Math.abs(snap.s.center - final.center) <= 2;
             if (!same) tripleWrongMs += 16;
         }
 
@@ -107,36 +106,39 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-        (globalThis as { __xhUseDockview?: boolean }).__xhUseDockview = true;
-    });
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
     await page.setViewportSize({ width: 1920, height: 1080 });
-    // 种一个非默认树宽：默认 240 与首帧 200 只差 40px，量不出「闪窄」的完整形态。
+    // 种一个非默认右栏宽：默认值只差几十像素，量不出「闪窄」的完整形态。
     await page.addInitScript(
         ([key, width]) => {
-            localStorage.setItem(key, JSON.stringify({ treeCollapsed: false, treeWidth: width }));
+            localStorage.setItem(
+                key,
+                JSON.stringify({
+                    dockCollapsed: false,
+                    dockWidth: width,
+                    dockTabs: ["files", "monitor"],
+                    activeDockTab: "files",
+                }),
+            );
         },
-        [LAYOUT_KEY, TARGET_TREE_WIDTH] as const,
+        [LAYOUT_KEY, TARGET_DOCK_WIDTH] as const,
     );
 });
 
-test("首帧闪窄：错误布局可见时长 < 150ms（修前 ≥ 300ms 为红）", async ({ page }) => {
+test("首帧闪窄：右栏错误宽度可见时长 < 150ms（修前 ≥ 300ms 为红）", async ({ page }) => {
     const readings: Reading[] = [];
     for (let round = 0; round < 3; round += 1) {
         if (round === 0) await page.goto(WORKSPACE_PATH);
         else await page.reload();
-        await page.waitForSelector('[data-dockview-panel="tree"]', {
+        await page.waitForSelector('[data-testid="workspace-aux-panel"]', {
             state: "attached",
             timeout: EXPECT_TIMEOUT_MS,
         });
         // 等这一轮彻底稳态，避免把上一轮的动画余波算进下一轮。
         await page.waitForFunction(
             (targetWidth) => {
-                const el = document
-                    .querySelector('[data-dockview-panel="tree"]')
-                    ?.closest(".dv-groupview");
+                const el = document.querySelector('[data-testid="workspace-aux-panel"]');
                 const w = el ? Math.round(el.getBoundingClientRect().width) : -1;
                 const box = globalThis as { __xh524Stable?: { at: number; w: number } };
                 const now = performance.now();
@@ -146,11 +148,11 @@ test("首帧闪窄：错误布局可见时长 < 150ms（修前 ≥ 300ms 为红�
                 }
                 return w === targetWidth && now - box.__xh524Stable.at >= 300;
             },
-            TARGET_TREE_WIDTH,
+            TARGET_DOCK_WIDTH,
             { timeout: EXPECT_TIMEOUT_MS, polling: 50 },
         );
         await page.reload();
-        readings.push(await measureFirstFrame(page, TARGET_TREE_WIDTH));
+        readings.push(await measureFirstFrame(page, TARGET_DOCK_WIDTH));
     }
     console.log(
         "PROBE524 " +
@@ -164,10 +166,14 @@ test("首帧闪窄：错误布局可见时长 < 150ms（修前 ≥ 300ms 为红�
     );
 
     const wrongFrames = readings.map((r) => r.wrongFrames);
+    // task-1645 后产品默认走手写 dock：右栏首帧直接使用持久化宽度，
+    // 不再存在旧 dockview 的「先分到最小宽再纠正」窗口。错误布局帧数为 0
+    // 是修复后的目标态；仍用 final width + <150ms 阈值保证扫描没有空转。
     expect(
-        Math.min(...wrongFrames),
-        "三轮都应观测到错误布局（否则判据没有被测对象）",
-    ).toBeGreaterThan(0);
+        readings.every((reading) => reading.final.right === TARGET_DOCK_WIDTH),
+        "三轮最终右栏宽度都必须等于持久化值",
+    ).toBe(true);
+    expect(wrongFrames, "默认 dock 不应出现旧 dockview 的闪窄帧").toEqual([0, 0, 0]);
     const reported = readings.map((r) => r.wrongMs);
     console.log("PROBE524MS " + JSON.stringify(reported));
     expect(
