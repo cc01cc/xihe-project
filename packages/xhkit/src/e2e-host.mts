@@ -8,6 +8,7 @@ import { connect as connectTcp } from 'node:net'
 import { createServer as createHttpServer, request as httpRequest } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { waitForAgentLlmReady } from './lib/agent-readiness.mts'
+import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
@@ -1371,6 +1372,11 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
     no_proxy: nativeNoProxy,
     ...extraEnv,
   }
+  if (name === 'agent' || name === 'runtime') {
+    for (const key of Object.keys(serviceEnv)) {
+      if (isRestrictedServiceEnvKey(key)) delete serviceEnv[key]
+    }
+  }
   if (name === 'agent') {
     // Only the exact T0.5 spec receives the dedicated router flag. The same
     // pair is carried separately in agentRestartEnv for workspace rebinds.
@@ -2250,7 +2256,7 @@ async function configureFakeLlm() {
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ 'llm-provider': llmProvider }),
+      body: JSON.stringify({ 'model-config': llmProvider }),
     })
     if (!imported.ok) {
       const problem = await imported.text()
@@ -2284,17 +2290,17 @@ async function configureFakeLlm() {
     ? {}
     : llmMode === 'mock'
       ? {
-          'llm-provider': {
+          'model-config': {
             profile: { providerId: 'openai', connectionKey: 'default', model: 'mock' },
           },
         }
       : {
-          'llm-provider': {
+          'model-config': {
             profile: { providerId: 'openai', connectionKey: 'default', model: 'fake-openai' },
           },
         }
   if (Object.keys(config).length === 0) {
-    console.log(`[e2e-host] llm-provider config skipped mode=${llmMode} (no profile; readiness stays not-ready)`)
+    console.log(`[e2e-host] model-config config skipped mode=${llmMode} (no profile; readiness stays not-ready)`)
     return
   }
   const imported = await fetch(`${cpBaseUrl}/api/v1/config/import`, {

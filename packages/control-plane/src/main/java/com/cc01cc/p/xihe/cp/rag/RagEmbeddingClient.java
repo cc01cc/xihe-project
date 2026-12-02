@@ -8,6 +8,8 @@ import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -30,6 +32,7 @@ import java.util.regex.Pattern;
 @Component
 public class RagEmbeddingClient {
 
+    private static final Logger logger = LoggerFactory.getLogger(RagEmbeddingClient.class);
     static final int MAX_BATCH_TEXTS = 64;
     static final int MAX_BATCH_CHARS = 60_000;
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Z0-9_.-]{1,80}");
@@ -76,9 +79,13 @@ public class RagEmbeddingClient {
             ByteArrayOutputStream response = new ByteArrayOutputStream();
             LlmDispatchResult result = dispatcher.embed(request, status -> { }, response);
             if (result.httpStatus() == 401 || result.httpStatus() == 403) {
+                logger.warn("embedding dispatch rejected status={} apiType={}",
+                        result.httpStatus(), profile.apiTypeId());
                 throw unavailable("EMBEDDING_PROVIDER_AUTH_FAILED");
             }
             if (result.httpStatus() < 200 || result.httpStatus() >= 300) {
+                logger.warn("embedding dispatch failed status={} apiType={}",
+                        result.httpStatus(), profile.apiTypeId());
                 throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
             }
             JsonNode payloadNode = objectMapper.readTree(response.toByteArray());
@@ -89,11 +96,16 @@ public class RagEmbeddingClient {
         } catch (LlmDispatchException rejected) {
             // Dispatch rejection text can carry provider/contract details; expose
             // only the stable embedding category, never the underlying detail.
+            logger.warn("embedding dispatch contract rejected code={} apiType={}",
+                    rejected.code(), profile.apiTypeId());
             throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            logger.warn("embedding dispatch interrupted apiType={}", profile.apiTypeId());
             throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
         } catch (Exception failure) {
+            logger.warn("embedding dispatch failed apiType={} exception={}",
+                    profile.apiTypeId(), failure.getClass().getSimpleName());
             throw unavailable("EMBEDDING_PROVIDER_UNREACHABLE");
         }
     }

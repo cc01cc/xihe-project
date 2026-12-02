@@ -90,6 +90,20 @@ class ChatRunRagContextServiceTest {
         assertFalse(error.getMessage().contains("provider unavailable"));
     }
 
+    @Test
+    void embeddingProfileFailureMapsToRagProfileUnavailable() {
+        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
+                new RagDataService.SearchRequest("query", 5, 0.0)))
+                .thenThrow(new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
+                        "EMBEDDING_PROFILE_REQUIRED", "No embedding profile is configured"));
+
+        var error = assertThrows(CpApiException.class, () -> service.retrieve(
+                user, workspace, "query", snapshot("{\"data\":\"${xh.rag_context}\"}")));
+
+        assertEquals("RAG_PROFILE_UNAVAILABLE", error.getCode());
+        assertFalse(error.getMessage().contains("No embedding profile is configured"));
+    }
+
     private com.fasterxml.jackson.databind.JsonNode snapshot(String body) {
         return json.createObjectNode().set("template", json.createObjectNode().put("bodySource", body));
     }

@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const projectRoot = process.cwd();
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const uiRoot = path.join(projectRoot, "packages", "ui");
 // PLAN-0533: log dir and port come from the derived stack env; defaults keep stack-1 unchanged.
 const logsDir = path.resolve(projectRoot, process.env.XIHE_LOG_DIR || "logs");

@@ -170,7 +170,7 @@ async function main() {
     process.exitCode = 70;
     return;
   }
-  const llm = body["llm-provider"] ?? {};
+  const llm = body["model-config"] ?? {};
   const profile = llm.profile;
   console.log("[dev-host:import-config] 导入成功：");
   console.log(`  imported         : ${(result.imported ?? []).length}`);

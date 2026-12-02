@@ -61,10 +61,26 @@ public class ChatRunRagContextService {
             Map<String, Object> response = data.search(
                     user, workspace, new RagDataService.SearchRequest(boundedQuery, TOP_K, MIN_SCORE));
             return Optional.of(render(workspaceId, response.get("results")));
+        } catch (CpApiException error) {
+            if (isProfileFailure(error)) {
+                throw new CpApiException(HttpStatus.CONFLICT, "RAG_PROFILE_UNAVAILABLE",
+                        "The Run knowledge-base embedding profile is unavailable", error);
+            }
+            throw new CpApiException(HttpStatus.BAD_GATEWAY, "RAG_QUERY_FAILED",
+                    "The Run knowledge-base retrieval failed", error);
         } catch (RuntimeException error) {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "RAG_QUERY_FAILED",
                     "The Run knowledge-base retrieval failed", error);
         }
+    }
+
+    private static boolean isProfileFailure(CpApiException error) {
+        return switch (error.getCode()) {
+            case "EMBEDDING_PROFILE_REQUIRED",
+                 "EMBEDDING_PROFILE_CONFLICT",
+                 "EMBEDDING_MODEL_UNSUPPORTED" -> true;
+            default -> false;
+        };
     }
 
     private RagContext render(String workspaceId, Object rowsValue) {

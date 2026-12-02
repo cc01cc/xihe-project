@@ -325,6 +325,65 @@ describe("useAuthStore", () => {
         expect(JSON.parse(sessionStorage.getItem("xihe-workspace") ?? "{}").id).toBe(wsB.id);
     });
 
+    it("clears the previous workspace before a switch, preserving a target branch loaded in flight", async () => {
+        const { api } = await import("../../composables/api");
+        const wsA = { id: WORKSPACE_ID, name: "A" },
+            wsB = { id: "55555555-5555-4555-8555-555555555555", name: "B" },
+            oldSession = "old-workspace-session",
+            targetSession = "target-workspace-session",
+            oldBranchId = "old-branch",
+            targetBranchId = "target-branch";
+        const store = useAuthStore(),
+            chatStore = useChatStore();
+        store.$patch({ token: "token", user: mockUser, workspace: wsA });
+        chatStore.setSessionBranches(oldSession, [
+            {
+                branchId: oldBranchId,
+                parentBranchId: null,
+                forkPointMessageId: null,
+                forkPointRunId: null,
+                createdAt: new Date().toISOString(),
+            },
+        ]);
+        chatStore.setSessionBranches(targetSession, [
+            {
+                branchId: targetBranchId,
+                parentBranchId: null,
+                forkPointMessageId: null,
+                forkPointRunId: null,
+                createdAt: new Date().toISOString(),
+            },
+        ]);
+
+        let resolveWorkspace!: (workspace: typeof wsB) => void;
+        vi.mocked(api.getWorkspace).mockReturnValue(
+            new Promise((resolve) => {
+                resolveWorkspace = resolve;
+            }),
+        );
+        const switching = store.selectWorkspace(wsB.id);
+
+        // The workspace request is still in flight; the previous workspace is already isolated.
+        expect(chatStore.getSelectedBranchId(oldSession)).toBeUndefined();
+        // Simulate the route-driven ChatPanel loading the target session during that request.
+        chatStore.setSessionBranches(targetSession, [
+            {
+                branchId: targetBranchId,
+                parentBranchId: null,
+                forkPointMessageId: null,
+                forkPointRunId: null,
+                createdAt: new Date().toISOString(),
+            },
+        ]);
+
+        resolveWorkspace(wsB);
+        await switching;
+
+        expect(store.workspace?.id).toBe(wsB.id);
+        expect(chatStore.getSelectedBranchId(oldSession)).toBeUndefined();
+        expect(chatStore.getSelectedBranchId(targetSession)).toBe(targetBranchId);
+    });
+
     /**
      * task-414（RBAC P0-2）：本用例原来断言「角色名 OWNER ⇒ canManageWorkspace」，那正是硬规则禁止的
      * 角色名特判。改为**能力位驱动**并补一条负例（角色名 OWNER 但无 admin 能力 ⇒ 不可管理）——

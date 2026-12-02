@@ -832,6 +832,18 @@ describe("refreshRunRecovery tri-state (PLAN-292 M3 C2/C3)", () => {
         expect(store.runRecovery[SESSION_ID]?.message).toContain("累计预算上限");
     });
 
+    it("materializes a terminal error bubble for a failed run that never opened SSE", async () => {
+        await mockStatus("failed", { errorCode: "RAG_PROFILE_UNAVAILABLE" });
+        const store = useChatStore();
+        await store.refreshRunRecovery(SESSION_ID, RUN_ID);
+        const errorMessage = store
+            .getMessages(SESSION_ID)
+            .find((message) => message.runId === RUN_ID && message.errorCode);
+        expect(errorMessage?.errorCode).toBe("RAG_PROFILE_UNAVAILABLE");
+        expect(errorMessage?.runStatus).toBe("failed");
+        expect(errorMessage?.terminalOutcome).toBe("error");
+    });
+
     it("expires the local approval when a ChatRun is cancelled", async () => {
         const { useAgentStore } = await import("../../../../stores/agent"),
             agent = useAgentStore(),

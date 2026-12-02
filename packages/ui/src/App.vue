@@ -46,12 +46,13 @@ const railVisible = computed(
 );
 
 onMounted(async () => {
-    // task-1516：CP 可达性是全局只读探针，不依赖登录态也不阻断任何导航。
-    cpConnection.start();
     // PLAN-0611: the initial navigation may still be resolving here. Reading `isAuthenticated`
     // before it settles sees the store's pre-navigation state and skips every post-login load
     // (config domains, sessions).
     await router.isReady();
+    // task-1516：CP 可达性探针不得早于初次导航。否则深链切到另一工作区时，
+    // health 会从 sessionStorage 带上旧工作区的 X-Workspace-Id。
+    cpConnection.start();
     if (!authStore.isAuthenticated) return;
     // PLAN-0610 W5a: the cached user may predate the capability projection (no `capabilities`
     // field) or its capabilities may have been changed by another administrator. Refresh once

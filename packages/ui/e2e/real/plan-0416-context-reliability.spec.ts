@@ -11,14 +11,15 @@ import {
     type Page,
 } from "@playwright/test";
 import { provisionWorkspaceAgentPrincipal } from "./helpers/agent-principal";
+import { addressParticipant } from "./helpers/first-install";
 import { generateE2EPassword } from "./helpers/password";
 import {
     ensureAgentWorkspaceBinding,
     getRootBranchId,
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
-import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
-import { chooseRekaOption } from "./helpers/reka-select";
+import { ensureWorkspace } from "./helpers/workspace";
+import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 // Chat is an explicitly deterministic wire fixture; embedding uses the actual
 // DashScope service and PostgreSQL. Neither is advertised as a real chat model.
@@ -47,6 +48,7 @@ async function setup(request: APIRequestContext): Promise<Fixture> {
     });
     expect(registered.status()).toBe(201);
     const auth: Auth = await registered.json();
+    auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
     const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
         name: "ContextReliability",
     });
@@ -94,6 +96,17 @@ async function setup(request: APIRequestContext): Promise<Fixture> {
         });
         expect(connection.status()).toBe(201);
         const { id: connectionId } = await connection.json();
+        const defaultModel = await request.patch(
+            `${CP_URL}/api/v1/agent-principals/${principalId}`,
+            {
+                headers,
+                data: {
+                    defaultModelProvider: "custom-openai-compatible",
+                    defaultModelName: "context-wire-model",
+                },
+            },
+        );
+        expect(defaultModel.ok(), await defaultModel.text()).toBe(true);
         const verified = await request.post(
             `${CP_URL}/api/v1/provider-connections/${connectionId}/verify`,
             { headers },
@@ -137,17 +150,7 @@ async function publishAndOpen(
             JSON.stringify({ id: workspaceId, name: "ContextReliability" }),
         );
     }, fixture.auth);
-    await page.goto("/settings/user/model-config");
-    const panel = page.getByTestId("model-config-panel");
-    // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button），选项文本 = typeKey。
-    await chooseRekaOption(
-        page,
-        panel.getByTestId("api-request-type"),
-        "openai-chat-completions@1",
-    );
-    await panel.getByTestId("api-request-new").click();
     const name = `Context ${randomUUID()}`;
-    await panel.getByTestId("api-request-name").fill(name);
     const bodySource = JSON.stringify({
         model: "${xh.model}",
         messages: [
@@ -157,22 +160,29 @@ async function publishAndOpen(
         ],
         stream: true,
     });
-    await panel.getByTestId("api-request-body-source").fill(bodySource);
-    const saved = page.waitForResponse(
-        (response) =>
-            response.url().includes("/config/user/model-config") &&
-            response.request().method() === "PUT",
-    );
-    await panel.getByTestId("api-request-publish").click();
-    expect((await saved).status()).toBe(200);
     const config = await request.get(`${CP_URL}/api/v1/config/model-config?layer=user`, {
         headers: fixture.headers,
     });
     expect(config.status()).toBe(200);
-    const template = JSON.parse((await config.json()).templates).find(
-        (item: { name: string }) => item.name === name,
-    );
-    expect(template.bodySource).toBe(bodySource);
+    const templates = JSON.parse((await config.json()).templates || "[]") as Record<
+        string,
+        unknown
+    >[];
+    const template = {
+        id: randomUUID(),
+        version: 1,
+        name,
+        description: "",
+        apiTypeId: "openai-chat-completions",
+        apiTypeVersion: 1,
+        bodySource,
+        status: "published",
+    };
+    const saved = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
+        headers: fixture.headers,
+        data: { templates: JSON.stringify([...templates, template]) },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
     const session = await request.post(`${CP_URL}/api/v1/sessions`, {
         headers: fixture.headers,
         data: {
@@ -188,8 +198,28 @@ async function publishAndOpen(
     });
     expect(session.status()).toBe(201);
     const { id } = await session.json();
-    await page.goto(`/workspace/${fixture.auth.workspaceId}/session/${id}`);
+    await page.goto(`/workbench/${fixture.auth.workspaceId}/session/${id}`);
     await expect(page.getByTestId("chat-input")).toBeVisible();
+    const roster = await request.get(
+        `${CP_URL}/api/v1/sessions/${encodeURIComponent(id)}/participants`,
+        { headers: fixture.headers },
+    );
+    expect(roster.ok(), await roster.text()).toBe(true);
+    const participants = (
+        (await roster.json()) as {
+            participants?: Array<{
+                participantId: string;
+                principalId?: string;
+                displayName?: string | null;
+            }>;
+        }
+    ).participants ?? [];
+    const target = participants.find(
+        (participant) =>
+            participant.principalId === principalId && Boolean(participant.displayName),
+    );
+    expect(target, `session ${id} must include addressed principal ${principalId}`).toBeTruthy();
+    await addressParticipant(page, target!.participantId, target!.displayName!);
     return id;
 }
 
@@ -228,7 +258,7 @@ async function configureRealEmbedding(
     request: APIRequestContext,
     fixture: Fixture,
     apiKey = process.env.XIHE_E2E_REAL_DASHSCOPE_KEY,
-): Promise<void> {
+): Promise<string> {
     const connectionKey = `embedding-${randomUUID()}`;
     const created = await request.post(`${CP_URL}/api/v1/provider-connections`, {
         headers: fixture.headers,
@@ -251,6 +281,15 @@ async function configureRealEmbedding(
         headers: fixture.headers,
     });
     expect(verified.status()).toBe(200);
+    await saveRealEmbeddingProfile(request, fixture, connectionKey);
+    return connectionKey;
+}
+
+async function saveRealEmbeddingProfile(
+    request: APIRequestContext,
+    fixture: Fixture,
+    connectionKey: string,
+): Promise<void> {
     const saved = await request.put(`${CP_URL}/api/v1/config/user/embedding`, {
         headers: fixture.headers,
         data: {
@@ -641,7 +680,13 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
             expect(cpLog).toContain(`sessionId=${firstSession}`);
             const scanner = execFileSync(
                 process.execPath,
-                [path.resolve(process.cwd(), "../../packages/xhkit/src/gates/scan-log-secrets.mts"), runLogsDir()],
+                [
+                    path.resolve(
+                        process.cwd(),
+                        "../../packages/xhkit/src/gates/scan-log-secrets.mts",
+                    ),
+                    runLogsDir(),
+                ],
                 { encoding: "utf8", timeout: LONG_TIMEOUT_MS, windowsHide: true },
             );
             expect(scanner).toContain("clean");
@@ -654,13 +699,14 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
         page,
         request,
     }) => {
+        test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * 2);
         test.skip(
             !process.env.XIHE_E2E_REAL_DASHSCOPE_KEY,
             "requires an operator-provided real DashScope key",
         );
         const fixture = await setup(request);
         try {
-            await configureRealEmbedding(request, fixture);
+            const firstEmbeddingConnection = await configureRealEmbedding(request, fixture);
             const emptySession = await publishAndOpen(
                 page,
                 request,
@@ -687,7 +733,8 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
                 },
             });
             expect(ingest.status()).toBe(200);
-            expect((await ingest.json()).chunks).toBeGreaterThan(0);
+            const ingestBody = (await ingest.json()) as { chunks: number; docId: string };
+            expect(ingestBody.chunks).toBeGreaterThan(0);
             const stats = await request.get(`${CP_URL}/api/v1/rag/stats`, {
                 headers: fixture.headers,
             });
@@ -743,6 +790,51 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
             await page.screenshot({
                 scale: "css",
                 path: test.info().outputPath("rag-isolated-connection.png"),
+            });
+
+            // Delete through the original connection's partition and prove the
+            // next chat sees no stale RAG context.
+            await saveRealEmbeddingProfile(request, fixture, firstEmbeddingConnection);
+            const restoredStats = await request.get(`${CP_URL}/api/v1/rag/stats`, {
+                headers: fixture.headers,
+            });
+            expect(restoredStats.status()).toBe(200);
+            expect((await restoredStats.json()).totalDocuments).toBe(1);
+            const deleted = await request.delete(
+                `${CP_URL}/api/v1/rag/documents/${ingestBody.docId}`,
+                { headers: fixture.headers },
+            );
+            expect(deleted.status()).toBe(200);
+            expect(await deleted.json()).toEqual({ deleted: true });
+            const afterDeleteStats = await request.get(`${CP_URL}/api/v1/rag/stats`, {
+                headers: fixture.headers,
+            });
+            expect(afterDeleteStats.status()).toBe(200);
+            expect((await afterDeleteStats.json()).totalDocuments).toBe(0);
+            const afterDeleteSearch = await request.post(`${CP_URL}/api/v1/rag/search`, {
+                headers: fixture.headers,
+                data: { query: marker, topK: 3, minScore: 0.0 },
+            });
+            expect(afterDeleteSearch.status()).toBe(200);
+            expect((await afterDeleteSearch.json()).results).toEqual([]);
+            fixture.observed.length = 0;
+            const deletedSession = await publishAndOpen(
+                page,
+                request,
+                fixture,
+                "rag:${xh.rag_context}",
+            );
+            await send(page, marker);
+            await expect(page.getByText("context-wire-confirmed", { exact: true })).toBeVisible();
+            const afterDeleteMessages = fixture.observed[0].messages as {
+                role: string;
+                content: string;
+            }[];
+            expect(afterDeleteMessages[1]).toEqual({ role: "user", content: "rag:" });
+            await expectPersistedRun(request, fixture, deletedSession, "succeeded");
+            await page.screenshot({
+                scale: "css",
+                path: test.info().outputPath("rag-deleted.png"),
             });
         } finally {
             await closeProvider(fixture.provider);

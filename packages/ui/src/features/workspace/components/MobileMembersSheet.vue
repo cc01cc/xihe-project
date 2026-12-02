@@ -87,6 +87,7 @@ function handleOpenChange(open: boolean) {
         <SheetContent
             side="right"
             width="confirm"
+            :show-close-button="false"
             :class="cn('flex w-[88vw] flex-col gap-0 p-0 md:hidden')"
             data-testid="mobile-members-sheet"
             role="dialog"

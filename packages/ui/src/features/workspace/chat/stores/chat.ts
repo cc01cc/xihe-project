@@ -881,9 +881,19 @@ export const useChatStore = defineStore("chat", () => {
         recoveryRunIds = new Map<string, string>();
     let recoveryGeneration = 0;
 
+    function hasTerminalErrorForRun(sessionId: string, runId: string): boolean {
+        return (messages.value[sessionId] ?? []).some(
+            (message) => message.runId === runId && Boolean(message.errorCode),
+        );
+    }
+
     // PLAN-292 M3 (C2): ask the CP what actually happened to the run behind a
     // dead SSE stream. Server truth decides the banner; never fabricate a state.
-    async function refreshRunRecovery(sessionId: string, runId: string): Promise<void> {
+    async function refreshRunRecovery(
+        sessionId: string,
+        runId: string,
+        options: { terminalOnly?: boolean } = {},
+    ): Promise<void> {
         const requestGeneration = ++recoveryGeneration;
         recoveryGenerations.set(sessionId, requestGeneration);
         recoveryRunIds.set(sessionId, runId);
@@ -891,6 +901,32 @@ export const useChatStore = defineStore("chat", () => {
         try {
             const res = await api.getChatRunStatus(runId);
             if (!isCurrent() || res.sessionId !== sessionId || res.runId !== runId) return;
+            // A run can fail before SSE creates its assistant bubble (for example the
+            // CP RAG pre-dispatch check). The status response is then the only place
+            // that knows the business error code, so materialize the same terminal
+            // error bubble here instead of leaving the user with only a generic banner.
+            if (
+                options.terminalOnly &&
+                res.status !== "failed" &&
+                res.status !== "ambiguous" &&
+                res.status !== "cancelled" &&
+                res.status !== "succeeded" &&
+                res.status !== "partial"
+            ) {
+                return;
+            }
+            if (
+                res.status === "failed" &&
+                res.errorCode &&
+                !hasTerminalErrorForRun(sessionId, runId)
+            ) {
+                markStreamingError(sessionId, {
+                    code: res.errorCode,
+                    detail: "",
+                    runId,
+                    retryable: false,
+                });
+            }
             // PLAN-0631 D31-04: CP status is authoritative. The local parked view
             // only survives while CP still says `queued`; any other reading clears it.
             if (res.status !== "queued") clearRunQueued(sessionId);
@@ -1015,6 +1051,10 @@ export const useChatStore = defineStore("chat", () => {
             runs = (await api.listSessionRuns(sessionId, { page: 0, size: 50 })).runs;
         } catch (cause) {
             logger.warn("failed to list session runs for approval recovery", cause);
+            return;
+        }
+        if (!Array.isArray(runs)) {
+            logger.warn("session run recovery returned no run list");
             return;
         }
         for (const run of runs) {

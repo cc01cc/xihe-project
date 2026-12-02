@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -49,7 +50,7 @@ public class ParticipantCapabilityService {
      *     principal-null placeholder session) — callers then keep the legacy Session snapshot, so a
      *     placeholder never turns into a 500 (same behaviour as before this change).
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public JsonNode resolveParticipantCap(SessionParticipantService.Responder responder,
                                           UUID workspaceId) {
         if (responder == null || workspaceId == null) {

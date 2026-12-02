@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useSSE, type SSEErrorPayload } from "../composables/useSSE.ts";
 import { useStreamParser } from "../composables/useStreamParser.ts";
@@ -41,6 +41,27 @@ const { isConnected, isStreaming, connect, sendMessage, disconnect } = useSSE(
     computed(() => props.sessionId),
 );
 let activeRunId: string | undefined, activeBranchId: string | undefined;
+const terminalReconcileTimers: ReturnType<typeof setTimeout>[] = [];
+
+function scheduleTerminalReconcile(sessionId: string, runId: string): void {
+    // The POST can return before the chat SSE connection is attached. A pre-dispatch
+    // failure then emits its terminal event into that gap and the client would sit in
+    // "thinking" forever. Ask the authoritative status endpoint twice; the first pass
+    // covers an immediate failure, the second covers a started run that dies quickly.
+    for (const delay of [750, 3000]) {
+        terminalReconcileTimers.push(
+            setTimeout(() => {
+                if (activeRunId !== runId) return;
+                void chatStore.refreshRunRecovery(sessionId, runId, { terminalOnly: true });
+            }, delay),
+        );
+    }
+}
+
+onUnmounted(() => {
+    for (const timer of terminalReconcileTimers) clearTimeout(timer);
+    terminalReconcileTimers.length = 0;
+});
 /**
  * PLAN-0645 M2: per-run live view state. Up to `maxConcurrentRunsPerSession` runs stream on one
  * session connection at a time, so the stream parser and the run's surfaced terminal error are
@@ -404,6 +425,7 @@ async function handleSend(
         // The run exists and keeps the composer in stop/queue mode — that part is true.
         chatStore.setSessionRunState(sessionId, "thinking", result.runId);
         agentStore.setStatus("thinking");
+        scheduleTerminalReconcile(sessionId, result.runId);
         // PLAN-0631 D31-04 (P0): CP parks the Run instead of dispatching it when the
         // Agent is down but the LLM is ready — `202 {status:"queued", reason:"agent_down"}`
         // (ChatController persistRunStatus("queued")). Nothing executes and no SSE will

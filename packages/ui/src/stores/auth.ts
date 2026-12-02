@@ -762,6 +762,14 @@ export const useAuthStore = defineStore("auth", () => {
             return cached;
         }
         const previousId = workspace.value?.id;
+        // Clear the previous workspace's caches before the workspace fetch starts.
+        // Route-driven ChatPanel loads can run while this request is in flight; clearing
+        // after it settles would discard the target session's freshly loaded branch and
+        // strand useChatMessages without a branchId. The target-session load stays scoped
+        // to this new workspace, while the previous workspace's cache is still dropped.
+        if (previousId !== workspaceId) {
+            clearSessionCaches();
+        }
         try {
             const selected = await loadWorkspaceOnce(workspaceId);
             if (sequence !== selectSequence) {
@@ -770,9 +778,6 @@ export const useAuthStore = defineStore("auth", () => {
             }
             workspace.value = selected;
             writeTabWorkspace(selected);
-            if (previousId !== selected.id) {
-                clearSessionCaches();
-            }
             // PLAN-0555 R8: the connection list is workspace-scoped; without this
             // the composer keeps showing the previous workspace's connections.
             useConfigStore().invalidateProviderConnections();

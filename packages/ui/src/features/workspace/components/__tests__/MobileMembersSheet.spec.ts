@@ -72,4 +72,13 @@ describe("MobileMembersSheet width tier (task-170 R5)", () => {
         expect(classes).not.toContain("max-w-sm");
         wrapper.unmount();
     });
+
+    it("keeps exactly one visible close control", () => {
+        const wrapper = mountSheet();
+
+        expect(document.querySelector('[data-testid="mobile-members-sheet-close"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="sheet-close"]')).toBeNull();
+
+        wrapper.unmount();
+    });
 });

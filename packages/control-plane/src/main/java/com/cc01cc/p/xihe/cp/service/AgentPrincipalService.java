@@ -173,9 +173,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     }
     @Transactional(readOnly = true)
     public String resolveSystemInstructionsForRun(String principalId) { return this.creation.resolveSystemInstructionsForRun(principalId); }
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) { return this.cap.resolveCapFor(principalId, workspaceId); }
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public JsonNode resolveCapFor(String principalIdValue, String workspaceIdValue) { return this.cap.resolveCapFor(principalIdValue, workspaceIdValue); }
     @Transactional(readOnly = true)
     public DefaultModel defaultModel(UUID principalId, UUID workspaceId) { return this.cap.defaultModel(principalId, workspaceId); }
@@ -210,7 +210,7 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     // trio has no repository method and no product face left to delegate to.
     @Transactional(readOnly = true)
     public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) { return this.binding.isSessionAgentUsable(workspaceId, principalId); }
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public void requireActiveWorkspaceBinding(String principalIdValue, String workspaceIdValue) {
         this.binding.requireActiveWorkspaceBinding(principalIdValue, workspaceIdValue);
     }
