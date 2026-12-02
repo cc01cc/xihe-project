@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.calendar;
+package com.cc01cc.p.xihe.cp.scheduled;
 
 import java.time.Instant;
 import java.util.UUID;

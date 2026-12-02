@@ -33,18 +33,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
 
     boolean existsByOwnerUserIdAndOccurrenceKey(UUID ownerUserId, String occurrenceKey);
 
-    @Query(value = """
-            SELECT EXISTS (
-                SELECT 1 FROM scheduled_tasks s
-                WHERE s.id = :scheduledTaskId
-                  AND s.user_id = :ownerUserId
-                  AND (CAST(:workspaceId AS uuid) IS NULL OR s.workspace_id = :workspaceId)
-            )
-            """, nativeQuery = true)
-    boolean existsScheduledTaskOwnedBy(@Param("scheduledTaskId") UUID scheduledTaskId,
-                                       @Param("ownerUserId") UUID ownerUserId,
-                                       @Param("workspaceId") UUID workspaceId);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CalendarEvent e SET "
             + "e.status = :toStatus, "

@@ -8,6 +8,9 @@ import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventRef;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderCommands;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskReferenceLookup;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,12 +59,14 @@ public class CalendarService {
     private final CalendarAgentLookup principals;
     private final ObjectMapper objectMapper;
     private final AuditLogger audit;
-    private final CalendarReminderProjectionService reminders;
+    private final CalendarReminderCommands reminders;
+    private final ScheduledTaskReferenceLookup scheduledTaskReferences;
     public CalendarService(CalendarEventRepository events,
                            CalendarWorkspaceAccess workspaceAccess,
                            CalendarRunLookup runs, CalendarAgentLookup principals,
                            ObjectMapper objectMapper, AuditLogger audit,
-                           CalendarReminderProjectionService reminders) {
+                           CalendarReminderCommands reminders,
+                           ScheduledTaskReferenceLookup scheduledTaskReferences) {
         this.events = events;
         this.workspaceAccess = workspaceAccess;
         this.runs = runs;
@@ -69,6 +74,7 @@ public class CalendarService {
         this.objectMapper = objectMapper;
         this.audit = audit;
         this.reminders = reminders;
+        this.scheduledTaskReferences = scheduledTaskReferences;
     }
     @Transactional(readOnly = true)
     public List<EventView> listMine(String userId, UUID workspaceId, String view,
@@ -102,7 +108,7 @@ public class CalendarService {
             row.setStatus(CalendarEvent.STATUS_ACCEPTED);
         }
         saveNew(row);
-        reminders.arm(row);
+        reminders.arm(reminderOccurrence(row));
         recordAudit(owner, row, "calendar_event_create");
         return view(row);
     }
@@ -170,7 +176,7 @@ public class CalendarService {
             throw conflict("Calendar occurrence changed concurrently; re-read and retry");
         }
         CalendarEvent fresh = loadOwned(owner, eventId);
-        reminders.reschedule(fresh);
+        reminders.reschedule(reminderOccurrence(fresh));
         recordAudit(owner, fresh, "calendar_event_reschedule");
         return view(fresh);
     }
@@ -204,7 +210,7 @@ public class CalendarService {
                 toStatus, "calendar_event_" + toStatus);
         CalendarEvent fresh = loadOwned(owner, eventId);
         if (CalendarEvent.STATUS_ACCEPTED.equals(toStatus)) {
-            reminders.arm(fresh);
+            reminders.arm(reminderOccurrence(fresh));
         } else {
             reminders.cancel(eventId, "calendar_event_" + toStatus);
         }
@@ -241,7 +247,7 @@ public class CalendarService {
         String conclusion = optionalText(input.conclusion(), 20_000, "conclusion");
         UUID linkedRunId = validateLinkedRun(owner, workspaceId, input.linkedRunId());
         UUID scheduledTaskId = input.scheduledTaskId();
-        if (scheduledTaskId != null && !events.existsScheduledTaskOwnedBy(
+        if (scheduledTaskId != null && !scheduledTaskReferences.existsOwnedBy(
                 scheduledTaskId, owner, workspaceId)) {
             throw badRequest("CALENDAR_SCHEDULED_TASK_NOT_FOUND", "scheduledTaskId is not owned");
         }
@@ -356,6 +362,9 @@ public class CalendarService {
         return row.toView(
                 readList(row.getParticipants(), new TypeReference<List<ParticipantRef>>() { }),
                 readList(row.getRefs(), new TypeReference<List<EventRef>>() { }));
+    }
+    private static CalendarReminderOccurrence reminderOccurrence(CalendarEvent row) {
+        return CalendarReminderOccurrenceFactory.from(row);
     }
     private CalendarEvent loadOwned(UUID owner, UUID eventId) {
         return events.findByIdAndOwnerUserId(eventId, owner)

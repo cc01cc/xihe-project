@@ -1,10 +1,7 @@
-package com.cc01cc.p.xihe.cp.calendar;
+package com.cc01cc.p.xihe.cp.scheduled;
 
-import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
-import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
-import com.cc01cc.p.xihe.cp.scheduled.TriggerScheduleOccurrenceRepository;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,9 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -36,7 +31,7 @@ public class CalendarReminderDueService {
 
     private final ScheduledTaskRepository scheduledTasks;
     private final CalendarReminderRepository reminders;
-    private final CalendarEventRepository calendarEvents;
+    private final CalendarReminderOccurrenceLookup calendarOccurrences;
     private final TriggerScheduleOccurrenceRepository occurrences;
     private final TriggerEventPublisher events;
     private final ObjectMapper objectMapper;
@@ -44,13 +39,13 @@ public class CalendarReminderDueService {
     public CalendarReminderDueService(
             ScheduledTaskRepository scheduledTasks,
             CalendarReminderRepository reminders,
-            CalendarEventRepository calendarEvents,
+            CalendarReminderOccurrenceLookup calendarOccurrences,
             TriggerScheduleOccurrenceRepository occurrences,
             TriggerEventPublisher events,
             ObjectMapper objectMapper) {
         this.scheduledTasks = scheduledTasks;
         this.reminders = reminders;
-        this.calendarEvents = calendarEvents;
+        this.calendarOccurrences = calendarOccurrences;
         this.occurrences = occurrences;
         this.events = events;
         this.objectMapper = objectMapper;
@@ -64,9 +59,9 @@ public class CalendarReminderDueService {
         }
         CalendarReminderRepository.ReminderConfig config =
                 reminders.findByScheduledTaskId(task.getId()).orElse(null);
-        CalendarEvent event = config == null ? null
-                : calendarEvents.findById(config.calendarEventId()).orElse(null);
-        if (config == null || event == null || !stillCurrent(event, config, task)) {
+        CalendarReminderOccurrence occurrence = config == null ? null
+                : calendarOccurrences.find(config.calendarEventId()).orElse(null);
+        if (config == null || occurrence == null || !stillCurrent(occurrence, config, task)) {
             scheduledTasks.cancelDue(task.getId(), CLAIMED_STATUSES, expectedNextFire,
                     "calendar_reminder_stale");
             return FireOutcome.skipped();
@@ -77,7 +72,7 @@ public class CalendarReminderDueService {
                 CalendarReminderKeys.projectionOccurrenceKey(config.id(), scheduledFor);
         UUID occurrenceId = occurrences.insertClaimed(task.getId(), projectionKey, scheduledFor,
                 now);
-        UUID eventId = events.publish(startingSoon(event, config, now));
+        UUID eventId = events.publish(startingSoon(occurrence, config, now));
         if (occurrences.markPublished(occurrenceId, eventId) != 1) {
             throw new IllegalStateException(
                     "calendar reminder occurrence could not be published: " + occurrenceId);
@@ -89,12 +84,12 @@ public class CalendarReminderDueService {
                     "calendar reminder time source CAS lost: " + task.getId());
         }
         logger.info("[CALENDAR] starting_soon published eventId={} occurrenceId={} "
-                        + "occurrenceKey={} offsetSec={}", event.getId(), eventId,
-                event.getOccurrenceKey(), config.offsetSec());
+                        + "occurrenceKey={} offsetSec={}", occurrence.id(), eventId,
+                occurrence.occurrenceKey(), config.offsetSec());
         return FireOutcome.fired(eventId, occurrenceId, projectionKey);
     }
 
-    private boolean stillCurrent(CalendarEvent event,
+    private boolean stillCurrent(CalendarReminderOccurrence occurrence,
                                  CalendarReminderRepository.ReminderConfig config,
                                  ScheduledTask task) {
         JsonNode payload = task.getPayload();
@@ -102,46 +97,47 @@ public class CalendarReminderDueService {
             return false;
         }
         String payloadStartsAt = payload.path("startsAt").asText("");
-        Instant startsAt = event.getStartsAt().truncatedTo(ChronoUnit.MICROS);
-        return event.getWorkspaceId() != null
-                && CalendarEvent.VIEW_SCHEDULE.equals(event.getViewKind())
-                && CalendarEvent.STATUS_ACCEPTED.equals(event.getStatus())
-                && event.getStartsAt().isAfter(Instant.now())
+        Instant startsAt = occurrence.startsAt().truncatedTo(ChronoUnit.MICROS);
+        return occurrence.workspaceId() != null
+                && CalendarReminderOccurrence.VIEW_SCHEDULE.equals(occurrence.viewKind())
+                && CalendarReminderOccurrence.STATUS_ACCEPTED.equals(occurrence.status())
+                && occurrence.startsAt().isAfter(Instant.now())
                 && startsAt.toString().equals(payloadStartsAt)
-                && event.getOccurrenceKey().equals(config.occurrenceKey());
+                && occurrence.occurrenceKey().equals(config.occurrenceKey());
     }
 
     private TriggerRecords.EventDraft startingSoon(
-            CalendarEvent event,
+            CalendarReminderOccurrence occurrence,
             CalendarReminderRepository.ReminderConfig config,
             Instant now) {
         ObjectNode payload = objectMapper.createObjectNode();
-        payload.put("occurrenceId", event.getId().toString());
-        payload.put("occurrenceKey", event.getOccurrenceKey());
-        payload.put("startsAt", event.getStartsAt().toString());
+        payload.put("occurrenceId", occurrence.id().toString());
+        payload.put("occurrenceKey", occurrence.occurrenceKey());
+        payload.put("startsAt", occurrence.startsAt().toString());
         payload.put("offsetSec", config.offsetSec());
-        payload.put("calendarEventId", event.getId().toString());
+        payload.put("calendarEventId", occurrence.id().toString());
         payload.put("reminderId", config.id().toString());
-        payload.put("preparationEnabled", event.isPreparationEnabled());
-        payload.set("participantIds", humanParticipantIds(event));
+        payload.put("preparationEnabled", occurrence.preparationEnabled());
+        ArrayNode participantIds = payload.putArray("participantIds");
+        occurrence.humanParticipantIds().forEach(participantIds::add);
         ArrayNode refs = payload.putArray("refs");
-        refs.add(CalendarReminderKeys.calendarRef(event.getId()));
+        refs.add(CalendarReminderKeys.calendarRef(occurrence.id()));
         refs.add(CalendarReminderKeys.projectionRef(config.id()));
-        refs.add("calendar-occurrence:" + event.getOccurrenceKey());
+        refs.add("calendar-occurrence:" + occurrence.occurrenceKey());
 
         String eventKey = CalendarReminderKeys.eventKey(
-                event.getOccurrenceKey(), config.offsetSec());
+                occurrence.occurrenceKey(), config.offsetSec());
         return new TriggerRecords.EventDraft(
                 eventKey,
                 TriggerTypes.EventType.CALENDAR_STARTING_SOON,
-                event.getWorkspaceId(),
+                occurrence.workspaceId(),
                 TriggerTypes.SourceKind.CALENDAR,
-                event.getId().toString(),
+                occurrence.id().toString(),
                 TriggerTypes.ActorKind.SYSTEM,
                 "calendar-reminder-scanner",
                 "calendar_event",
-                event.getId().toString(),
-                event.getRevision(),
+                occurrence.id().toString(),
+                null,
                 TriggerTypes.Visibility.PARTICIPANTS,
                 now,
                 payload,
@@ -149,25 +145,6 @@ public class CalendarReminderDueService {
                 null,
                 null,
                 0);
-    }
-
-    private ArrayNode humanParticipantIds(CalendarEvent event) {
-        Set<String> ids = new LinkedHashSet<>();
-        ids.add(event.getOwnerUserId().toString());
-        JsonNode participants = event.getParticipants();
-        if (participants != null && participants.isArray()) {
-            for (JsonNode participant : participants) {
-                if ("human".equals(participant.path("type").asText())) {
-                    String id = participant.path("id").asText("");
-                    if (!id.isBlank()) {
-                        ids.add(id);
-                    }
-                }
-            }
-        }
-        ArrayNode result = objectMapper.createArrayNode();
-        ids.forEach(result::add);
-        return result;
     }
 
     public record FireOutcome(Status status, UUID eventId, UUID occurrenceId,

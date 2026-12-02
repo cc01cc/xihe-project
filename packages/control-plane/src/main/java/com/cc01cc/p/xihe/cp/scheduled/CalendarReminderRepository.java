@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.calendar;
+package com.cc01cc.p.xihe.cp.scheduled;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;

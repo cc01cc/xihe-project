@@ -1,12 +1,11 @@
-package com.cc01cc.p.xihe.cp.calendar;
+package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
+import com.cc01cc.p.xihe.cp.calendar.CalendarService;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
-import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
-import com.cc01cc.p.xihe.cp.scheduled.TriggerScheduleOccurrenceRepository;
 import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryWorker;
 import com.cc01cc.p.xihe.cp.trigger.TriggerFanoutService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -114,7 +113,7 @@ class CalendarReminderIntegrationTest extends AbstractIntegrationTest {
     void sameCalendarOccurrenceWithTwoOffsetsHasDistinctEventKeys() {
         Fixture fixture = fixture();
         EventView event = createEvent(fixture, Instant.now().plusSeconds(3600), false);
-        reminders.arm(calendarEvents.findById(event.id()).orElseThrow(), 300);
+        reminders.arm(event.id(), 300);
         List<CalendarReminderRepository.ReminderConfig> rows =
                 configs.findByCalendarEventId(event.id());
         assertEquals(2, rows.size());

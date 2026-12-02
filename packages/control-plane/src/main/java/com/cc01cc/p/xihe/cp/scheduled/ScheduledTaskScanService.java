@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.scheduled;
 
-import com.cc01cc.p.xihe.cp.calendar.CalendarReminderDueService;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
