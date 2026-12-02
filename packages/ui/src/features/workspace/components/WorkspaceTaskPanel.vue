@@ -66,10 +66,14 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const auth = useAuthStore();
 const K = "workspaceTask.";
-const rows = ref<WorkspaceTaskView[]>([]);
 const detail = ref<WorkspaceTaskView | null>(null);
-const loading = ref(false);
-const loadError = ref<ErrorPresentation | null>(null);
+type TaskListSnapshot =
+    | { phase: "idle"; rows: WorkspaceTaskView[]; error: null }
+    | { phase: "loading"; rows: WorkspaceTaskView[]; error: null }
+    | { phase: "ready"; rows: WorkspaceTaskView[]; error: null }
+    | { phase: "error"; rows: WorkspaceTaskView[]; error: ErrorPresentation };
+const taskList = ref<TaskListSnapshot>({ phase: "idle", rows: [], error: null });
+const loadError = computed(() => taskList.value.error);
 const actionError = ref<ErrorPresentation | null>(null);
 const saving = ref(false);
 const selectedId = ref<string | null>(props.taskId);
@@ -88,9 +92,10 @@ const teamError = ref<string | null>(null);
 const isSession = computed(() => props.mode === "session");
 const isWorkspace = computed(() => props.mode === "workspace");
 const canWrite = computed(() => auth.canWriteWorkspace);
-const counts = computed(() => countWorkspaceTasks(rows.value));
+const counts = computed(() => countWorkspaceTasks(taskList.value.rows));
 const selected = computed(
-    () => detail.value ?? rows.value.find((row) => row.taskId === selectedId.value) ?? null,
+    () =>
+        detail.value ?? taskList.value.rows.find((row) => row.taskId === selectedId.value) ?? null,
 );
 
 function presentError(cause: unknown): ErrorPresentation {
@@ -133,7 +138,7 @@ function selectTask(task: WorkspaceTaskView) {
 }
 
 function dependencyLabel(taskId: string): string {
-    const task = rows.value.find((row) => row.taskId === taskId);
+    const task = taskList.value.rows.find((row) => row.taskId === taskId);
     return task === undefined ? shortId(taskId) : task.label;
 }
 
@@ -154,35 +159,33 @@ function applyRows(raw: unknown[]): WorkspaceTaskView[] {
 }
 
 async function reload() {
-    loading.value = true;
-    loadError.value = null;
+    taskList.value = { phase: "loading", rows: [], error: null };
     actionError.value = null;
     try {
+        let nextRows: WorkspaceTaskView[];
         if (props.mode === "detail" && props.taskId !== null) {
             const task = await workspaceTasksApi.get(props.workspaceId, props.taskId);
-            rows.value = applyRows([task]);
-            detail.value = rows.value[0] ?? null;
+            nextRows = applyRows([task]);
+            detail.value = nextRows[0] ?? null;
         } else if (props.mode === "session") {
             if (props.sessionId === null) {
-                rows.value = [];
+                nextRows = [];
                 detail.value = null;
             } else {
                 const raw = await workspaceTasksApi.listSession(props.sessionId);
-                rows.value = applyRows(raw);
-                detail.value = rows.value.find((row) => row.taskId === selectedId.value) ?? null;
+                nextRows = applyRows(raw);
+                detail.value = nextRows.find((row) => row.taskId === selectedId.value) ?? null;
             }
         } else {
             const raw = await workspaceTasksApi.listWorkspace(props.workspaceId);
-            rows.value = applyRows(raw);
-            detail.value = rows.value.find((row) => row.taskId === selectedId.value) ?? null;
+            nextRows = applyRows(raw);
+            detail.value = nextRows.find((row) => row.taskId === selectedId.value) ?? null;
         }
+        taskList.value = { phase: "ready", rows: nextRows, error: null };
     } catch (cause) {
-        loadError.value = presentError(cause);
-        rows.value = [];
+        taskList.value = { phase: "error", rows: [], error: presentError(cause) };
         detail.value = null;
         logger.warn("workspace_tasks_load_failed", cause);
-    } finally {
-        loading.value = false;
     }
     if (isSession.value && props.sessionId !== null) {
         await loadTeamBoard();
@@ -332,18 +335,26 @@ watch(
             </template>
 
             <div
-                v-if="!loading && loadError === null"
+                v-if="taskList.phase === 'ready'"
                 class="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
                 data-testid="workspace-task-counts"
             >
                 <span>{{ t(K + "counts", counts) }}</span>
                 <span class="inline-flex items-center gap-1">
                     <span class="size-1.5 rounded-full bg-amber-500" />
-                    {{ t(K + "blockedCount", { count: rows.filter((row) => row.blocked).length }) }}
+                    {{
+                        t(K + "blockedCount", {
+                            count: taskList.rows.filter((row) => row.blocked).length,
+                        })
+                    }}
                 </span>
             </div>
 
-            <div v-if="loading" class="space-y-2" data-testid="workspace-task-loading">
+            <div
+                v-if="taskList.phase === 'loading'"
+                class="space-y-2"
+                data-testid="workspace-task-loading"
+            >
                 <Skeleton class="h-8 w-full" />
                 <Skeleton class="h-8 w-5/6" />
             </div>
@@ -387,7 +398,7 @@ watch(
                 </AlertDescription>
             </Alert>
 
-            <Empty v-else-if="rows.length === 0" data-testid="workspace-task-empty">
+            <Empty v-else-if="taskList.rows.length === 0" data-testid="workspace-task-empty">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">
                         <ClipboardList class="size-4" aria-hidden="true" />
@@ -399,7 +410,7 @@ watch(
 
             <ScrollArea v-else class="max-h-96" data-testid="workspace-task-data">
                 <ul class="divide-y divide-border rounded-md border">
-                    <li v-for="task in rows" :key="task.taskId">
+                    <li v-for="task in taskList.rows" :key="task.taskId">
                         <div
                             class="flex items-center gap-2 px-3 py-2"
                             :class="task.taskId === selectedId ? 'bg-muted/50' : ''"

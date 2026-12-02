@@ -47,7 +47,7 @@ vi.mock("vue-router", () => ({
                     : typeof target.path === "string"
                       ? target.path
                       : "";
-                if (path) routeState.path = path;
+            if (path) routeState.path = path;
             const sessionMatch = /\/workbench\/([^/]+)\/session\/([^/?#]+)/.exec(path);
             if (sessionMatch) {
                 routeState.name = "workbench-session";
@@ -237,6 +237,10 @@ const i18n = createI18n({
                 toggleCode: "Toggle the code panel",
                 toggleDiff: "Toggle the changes panel",
                 toggleMonitor: "Toggle the monitor panel",
+                membersEntryLabel: globalCopy("workspace.membersEntryLabel"),
+                membersEntryLabelWithMentions: globalCopy(
+                    "workspace.membersEntryLabelWithMentions",
+                ),
                 toolbarMore: globalCopy("workspace.toolbarMore"),
                 sseReconnectingTitle: globalCopy("workspace.sseReconnectingTitle"),
                 sseReconnectingHint: globalCopy("workspace.sseReconnectingHint"),
@@ -1094,9 +1098,7 @@ it("P0-03：PROVIDER_REQUIRED 错误态提供可点击的默认模型设置入�
     await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
     await flushPromises();
 
-    const providerSettings = wrapper.get(
-        '[data-testid="workspace-agent-provider-settings"]',
-    );
+    const providerSettings = wrapper.get('[data-testid="workspace-agent-provider-settings"]');
     expect(providerSettings.element.tagName).toBe("BUTTON");
     expect(providerSettings.attributes("disabled")).toBeUndefined();
     expect(providerSettings.text()).toBe(globalCopy("workspace.openProviderSettings"));
