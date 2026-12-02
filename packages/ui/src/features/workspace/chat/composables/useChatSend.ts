@@ -278,7 +278,7 @@ export function useChatSend(opts: {
             }
         }
         if (!userMessage) return;
-        await handleSend(userMessage.content, userMessage.attachments, userMessage.branchId);
+        await retryOriginalMessage(userMessage);
     }
 
     /**
@@ -288,7 +288,23 @@ export function useChatSend(opts: {
     async function retryFailedSend(messageId: string) {
         const userMessage = opts.messages.value.find((message) => message.id === messageId);
         if (!userMessage) return;
-        await handleSend(userMessage.content, userMessage.attachments, userMessage.branchId);
+        await retryOriginalMessage(userMessage);
+    }
+
+    /**
+     * task-1741: retry is the same delivery, not a fresh plain message. Losing TO/CC here would
+     * silently downgrade an Agent run into message-only and skip the addressed-Agent model guard.
+     */
+    async function retryOriginalMessage(userMessage: Message) {
+        const delivery = userMessage.delivery;
+        await handleSend(
+            userMessage.content,
+            userMessage.attachments,
+            userMessage.branchId,
+            userMessage.participantId ?? undefined,
+            delivery?.cc ?? delivery?.ccParticipantIds,
+            delivery?.to ?? (delivery?.toParticipantId ? [delivery.toParticipantId] : undefined),
+        );
     }
 
     async function handleCreateBranch(anchorMessageId: string) {

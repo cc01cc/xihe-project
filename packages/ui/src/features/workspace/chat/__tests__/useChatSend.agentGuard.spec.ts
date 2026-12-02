@@ -40,7 +40,18 @@ function participant(
     };
 }
 
-function mountHarness(guardProviderBinding: GuardProviderBinding) {
+function mountHarness(
+    guardProviderBinding: GuardProviderBinding,
+    messages: Ref<Message[]> = ref([
+        {
+            id: "earlier",
+            sessionId: SESSION_ID,
+            role: "user",
+            content: "earlier",
+            timestamp: "2026-12-02T00:00:00Z",
+        } as Message,
+    ]),
+) {
     const sendMessage = vi.fn<SendMessage>(async () => ({
         runId: "run-1",
         messageId: "message-1",
@@ -55,15 +66,7 @@ function mountHarness(guardProviderBinding: GuardProviderBinding) {
                 toolMode: () => "none",
                 isStreaming: () => false,
                 selectedBranchId: ref(BRANCH_ID),
-                messages: ref([
-                    {
-                        id: "earlier",
-                        sessionId: SESSION_ID,
-                        role: "user",
-                        content: "earlier",
-                        timestamp: "2026-12-02T00:00:00Z",
-                    } as Message,
-                ]),
+                messages,
                 route: { params: {}, path: "/workspace/ws/session/s" },
                 inputComponent: ref({ clearDraft: () => undefined }),
                 streamComponent: ref({ sendMessage }),
@@ -133,6 +136,29 @@ describe("useChatSend · task-1741 Agent-Run guard", () => {
         expect(guard).toHaveBeenCalledWith(SESSION_ID, ["agent-1"], undefined);
         expect(sendMessage).toHaveBeenCalledWith(
             "run agent",
+            expect.objectContaining({ toParticipantIds: ["agent-1"], cc: ["cc-1"] }),
+        );
+        wrapper.unmount();
+    });
+
+    it("retries with the original TO/CC instead of downgrading to a plain message", async () => {
+        const guard = vi.fn<GuardProviderBinding>(async () => true);
+        const failed: Message = {
+            id: "failed-message",
+            sessionId: SESSION_ID,
+            role: "user",
+            content: "run agent again",
+            timestamp: "2026-12-02T00:00:00Z",
+            branchId: BRANCH_ID,
+            delivery: { to: ["agent-1"], cc: ["cc-1"] },
+        };
+        const { wrapper, api, sendMessage } = mountHarness(guard, ref([failed]));
+
+        await api.retryFailedSend("failed-message");
+
+        expect(guard).toHaveBeenCalledWith(SESSION_ID, ["agent-1"], undefined);
+        expect(sendMessage).toHaveBeenCalledWith(
+            "run agent again",
             expect.objectContaining({ toParticipantIds: ["agent-1"], cc: ["cc-1"] }),
         );
         wrapper.unmount();
