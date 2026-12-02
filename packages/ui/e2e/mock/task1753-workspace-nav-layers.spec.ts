@@ -181,6 +181,35 @@ test("task-1753：缺少工作区名称时区头与面包屑均显示短标识",
     await expect(page.getByTestId("workspace-overview-title")).toHaveText(shortId(WS_A));
 });
 
+test("task-1786：工作区根页只显示会话索引，点击条目才进入会话正文", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await bootstrap(
+        page,
+        [
+            { id: WS_A, name: WS_A_NAME },
+            { id: WS_B, name: WS_B_NAME },
+        ],
+        [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    );
+
+    await page.goto(`/workbench/${WS_A}`);
+    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);
+
+    const sessionItem = page.getByTestId("sessions-index-item-s-a1");
+    await expect(sessionItem).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await sessionItem.click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/session/s-a1(?:[/?]|$)`), {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-sessions-index")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-conversation")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+});
+
 test("task-1753：会话页保留工作区名面包屑，但不挂工作区二级导航带", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await bootstrap(
