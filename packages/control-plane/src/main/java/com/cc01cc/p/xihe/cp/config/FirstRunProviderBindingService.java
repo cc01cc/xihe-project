@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.provider.ProviderCatalogService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import org.slf4j.Logger;
@@ -25,13 +26,16 @@ public class FirstRunProviderBindingService {
 
     private final InstanceOwnershipService ownership;
     private final UserRepository users;
+    private final ProviderCatalogService providerCatalog;
     private final FirstRunContentSeeder seeder;
 
     public FirstRunProviderBindingService(InstanceOwnershipService ownership,
                                           UserRepository users,
+                                          ProviderCatalogService providerCatalog,
                                           FirstRunContentSeeder seeder) {
         this.ownership = ownership;
         this.users = users;
+        this.providerCatalog = providerCatalog;
         this.seeder = seeder;
     }
 
@@ -46,9 +50,14 @@ public class FirstRunProviderBindingService {
             throw new CpApiException(HttpStatus.FORBIDDEN, "NOT_INSTANCE_OWNER",
                     "Only the instance owner can complete the first-run Agent binding");
         }
-        int updated = seeder.bindSeededAgentsToProvider(owner, providerId);
+        String normalizedProviderId = providerId.trim();
+        if (!providerCatalog.providerIds().contains(normalizedProviderId)) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "Unsupported provider: " + normalizedProviderId);
+        }
+        int updated = seeder.bindSeededAgentsToProvider(owner, normalizedProviderId);
         logger.info("first-run: seeded agents bound to provider={} by={} updated={}",
-                providerId, actorUserId, updated);
+                normalizedProviderId, actorUserId, updated);
         return updated;
     }
 
@@ -58,9 +67,12 @@ public class FirstRunProviderBindingService {
      * content trigger used; requiring both would leave the normal two-step install deadlocked.
      */
     private User firstRunOwner(String actorUserId) {
-        var owner = ownership.current().ownerUserId();
-        if (owner != null && actorUserId.equals(owner.toString())) {
-            return users.findById(owner).orElse(null);
+        var ownerId = ownership.current().ownerUserId();
+        if (ownerId != null) {
+            if (!actorUserId.equals(ownerId.toString())) {
+                return null;
+            }
+            return users.findById(ownerId).orElse(null);
         }
         return users.findAll(PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, "createdAt")
                         .and(Sort.by("id"))))
