@@ -147,6 +147,8 @@ const selectedGridEvent = computed(
     () => events.value.find((event) => event.id === selectedGridEventId.value) ?? null,
 );
 
+const scheduleLayoutOptions: CalendarScheduleLayout[] = ["list", "week", "month"];
+
 function shiftPeriod(amount: number): void {
     if (scheduleLayout.value === "week") {
         anchorDate.value = addCalendarDays(anchorDate.value, amount * 7);
@@ -174,6 +176,29 @@ function selectDate(date: Date): void {
 
 function selectLayout(layout: CalendarScheduleLayout): void {
     scheduleLayout.value = layout;
+}
+
+function handleLayoutKeydown(event: KeyboardEvent): void {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+        return;
+    }
+    const current = scheduleLayoutOptions.indexOf(scheduleLayout.value);
+    let next = current;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = scheduleLayoutOptions.length - 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        next = (current - 1 + scheduleLayoutOptions.length) % scheduleLayoutOptions.length;
+    } else {
+        next = (current + 1) % scheduleLayoutOptions.length;
+    }
+    const layout = scheduleLayoutOptions[next];
+    if (!layout) return;
+    event.preventDefault();
+    selectLayout(layout);
+    const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[data-testid^="calendar-layout-"]',
+    );
+    buttons[next]?.focus();
 }
 
 function headers(): Record<string, string> | undefined {
@@ -371,15 +396,7 @@ onMounted(() => {
         <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
             <div class="min-w-0">
                 <div
-                    v-if="loading"
-                    class="flex items-center gap-2 text-sm text-muted-foreground"
-                    data-testid="calendar-loading"
-                >
-                    <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-                    {{ loadingLabel }}
-                </div>
-                <div
-                    v-else-if="error"
+                    v-if="error"
                     class="flex items-center gap-2 text-sm text-destructive"
                     role="alert"
                     data-testid="calendar-error"
@@ -439,6 +456,7 @@ onMounted(() => {
                                 role="group"
                                 :aria-label="copy.layoutLabel"
                                 data-testid="calendar-layout-switcher"
+                                @keydown="handleLayoutKeydown"
                             >
                                 <button
                                     v-for="option in [
@@ -455,6 +473,7 @@ onMounted(() => {
                                             : 'border-border text-muted-foreground hover:bg-muted'
                                     "
                                     :aria-pressed="scheduleLayout === option.key"
+                                    :tabindex="scheduleLayout === option.key ? 0 : -1"
                                     :data-testid="`calendar-layout-${option.key}`"
                                     @click="selectLayout(option.key)"
                                 >
@@ -503,8 +522,16 @@ onMounted(() => {
                             </div>
                         </div>
 
+                        <div
+                            v-if="loading"
+                            class="flex items-center gap-2 text-sm text-muted-foreground"
+                            data-testid="calendar-loading"
+                        >
+                            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                            {{ loadingLabel }}
+                        </div>
                         <Empty
-                            v-if="events.length === 0 && scheduleLayout === 'list'"
+                            v-else-if="events.length === 0 && scheduleLayout === 'list'"
                             data-testid="calendar-empty-schedule"
                         >
                             <EmptyHeader>

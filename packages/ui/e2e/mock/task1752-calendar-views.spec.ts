@@ -231,6 +231,30 @@ test.describe("task-1752 calendar week/month read model", () => {
         await expect(page.getByTestId("calendar-month-view")).toContainText("这个月还没有安排");
     });
 
+    test("switches schedule layouts from the keyboard", async ({ page }) => {
+        await stubCalendar(page, [], { withWorkspace: false });
+        await openCalendar(page, { withWorkspace: false, anchor: null });
+
+        const list = page.getByTestId("calendar-layout-list");
+        await list.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByTestId("calendar-week-view")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-layout-week")).toBeFocused();
+
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByTestId("calendar-month-view")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-layout-month")).toBeFocused();
+
+        await page.keyboard.press("ArrowLeft");
+        await expect(page.getByTestId("calendar-week-view")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+    });
+
     test.describe("calendar error path", () => {
         // This case deliberately stubs a calendar 500; the shared page-failure gate must still
         // reject every unrelated failure. Allow only the endpoint the test itself breaks.
