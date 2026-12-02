@@ -38,7 +38,8 @@ abstract class ProviderConnectionServiceTestSupport {
     final com.cc01cc.p.xihe.cp.policy.RequesterAuthority requesterAuthority =
             mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
     final com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy =
-            new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("evil.example,pair.example", true);
+            new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy(
+                    "evil.example,pair.example,models.example.com", true);
     final com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor httpExecutor =
             new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor();
     final ProviderConnectionService service = new ProviderConnectionService(

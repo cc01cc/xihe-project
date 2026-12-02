@@ -83,6 +83,21 @@ class ProviderConnectionServiceModelDiscoveryTest extends ProviderConnectionServ
     }
 
     @Test
+    void createRejectsUnapprovedModelDiscoveryHost() {
+        TenantContext.setUserId("user-1");
+        stubCatalogForCreate();
+        when(repository.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
+                "USER", "user-1", "deepseek", "model-url")).thenReturn(Optional.empty());
+
+        ProviderConnectionService.ModelDiscoveryUrlInvalidException error = assertThrows(
+                ProviderConnectionService.ModelDiscoveryUrlInvalidException.class,
+                () -> service.create(
+                        modelUrlInput("remote-models", "https://not-approved.example/list")));
+
+        assertTrue(error.getMessage().contains("allowlist"));
+    }
+
+    @Test
     void createIgnoresModelDiscoveryUrlOutsideRemoteModeAndEchoesReason() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
