@@ -72,9 +72,9 @@ describe("实例层 DTO 的 states（值是默认值，三态另存）", () => {
         expect(credentials[1].states.revision).toBe("empty");
     });
 
-    it("智能体：disabled 缺席 ⇒ absent（面板仍按 false 渲染「否」）", async () => {
+    it("智能体：disabledAt 缺席 ⇒ absent（面板仍按 false 渲染「否」）", async () => {
         api.request.mockResolvedValue({
-            agents: [{ id: "p1", name: "审计员" }],
+            principals: [{ principalId: "p1", name: "审计员" }],
         });
         const { agents } = await listInstanceAgents();
         expect(agents[0].disabled).toBe(false);

@@ -5,14 +5,14 @@ import { wireStateOf, type FieldStates } from "./fieldState";
 /**
  * task-165 · 实例层资源 API client（D-1008 案 B：实例作用域 = **新前缀** `/api/v1/instance/<资源>`）。
  *
- * <p><b>为什么单独一个模块</b>：`composables/api.ts` 的 `api` 对象承载的是「用户/工作区作用域」端点
- * （`/credentials`、`/agent-principals`、`/workspaces/{id}/…`）。实例作用域是**端点级**语义
- * （D-1008 A 被否决的理由：把层变成请求字段 ⇒ 误传即跨层写），所以路径前缀不同、鉴权挂法不同，
- * 混进 `api` 只会让人以为「传个参数就能切层」。这里只放实例作用域，命名也用 `…Instance…`。</p>
+ * <p><b>为什么单独一个模块</b>：实例作用域是**端点级**语义（D-1008 A 被否决的理由：把层变成
+ * 请求字段 ⇒ 误传即跨层写），所以凭据与 MCP 使用不同的路径前缀与鉴权挂法。Agent principal
+ * 已于组织成员迁移中收口为单一 `/agent-principals` 面（没有 USER/INSTANCE ownership 轴，
+ * 也没有第二套列表面）；本模块仍按实例资源页的消费面聚合它，但不另造 `/instance/...` 路由。</p>
  *
- * <p><b>字段口径（诚实标注，task-42 复核）</b>：契约**已落地** —— `docs/api/openapi.yaml` 的
- * `/api/v1/instance/**` 共 9 条 path（`:4905-5175`，任务卡当时的「yaml 里还没有这三组 path 的 schema」
- * 已过期）。但本文件的 DTO **仍是过渡形状**：归一化函数把已知的几种字段别名收口
+ * <p><b>字段口径（诚实标注，task-42 复核）</b>：契约**已落地** ——
+ * `spec/protocol/http/openapi.yaml` 的 `/api/v1/instance/**` 已包含凭据与 MCP 资源面。
+ * 但本文件的 DTO **仍是过渡形状**：归一化函数把已知的几种字段别名收口
  * （`principalId`/`agentId` → `id`、`label`/`name` → 显示名），所以 DTO 的键与契约字段名不是一一对应。</p>
  *
  * <p><b>归一化的代价（task-42）</b>：`nullableStr` / `num` / `str` 会把「键缺席」「键在但值为空」
@@ -33,10 +33,10 @@ import { wireStateOf, type FieldStates } from "./fieldState";
  */
 export const BASE = {
     credentials: "/instance/credentials",
-    // task-38（R1，P0 真栈 404）：契约与 CP 都是 `/api/v1/instance/agent-principals`
-    // （openapi.yaml:4876、InstanceAgentPrincipalController.java:52）。原先写 `/instance/agents`
-    // ⇒ 真栈 404；mock 夹具当时也有同名路径 ⇒ mock 绿、真栈红。改这里必须同批改夹具。
-    agents: "/instance/agent-principals",
+    // 组织成员迁移（task-1450 / task-1471）后，Agent principal 只有
+    // `/api/v1/agent-principals` 这一个读写面；旧的 `/instance/agent-principals` family 已退役且
+    // 没有 controller。列表可带 workspaceId，但实例资源页本身不带工作区上下文。
+    agents: "/agent-principals",
     // task-1493 起 CP 已实现（InstanceMcpController）：GET/POST 集合 + PATCH/DELETE `{name}`
     // + POST `{name}/probe`，五个操作统一 `cap:instance:admin`。GET 也要管理员能力
     // （注册表带出口地址与凭据引用）⇒ 非管理员必须由调用方先判能力位，不能靠 403 兜底。
@@ -326,11 +326,9 @@ export interface InstanceAgentListResponse {
 
 export interface InstanceAgentCreateRequest {
     name: string;
-    // task-430：**没有 description** —— 契约 `AgentPrincipalCreateRequest` 是
-    // `additionalProperties: false` 且白名单只有 name/templateId/roleIds/defaultModel*/allowedModels/hooks。
-    // 真 HTTP 实测（stack-1，2026-11-14 02:35）发 description ⇒ 400 INVALID_REQUEST，
-    // detail 原文「Body must contain name plus optional templateId, defaultModelProvider,
-    // defaultModelName, allowedModels, hooks and roleIds only」。UI 曾比契约宽 ⇒ 填说明必 400。
+    // task-430：**没有 description** —— `AgentPrincipalCreateRequest` 是
+    // `additionalProperties: false`，白名单只有 name/templateId/defaultModel*/allowedModels/hooks/presetIds。
+    // 发 description ⇒ 400 INVALID_REQUEST。
     templateId?: string;
     /**
      * task-401 / `D-1248`：契约 `AgentPrincipalCreateRequest`（openapi.yaml:6950）**已收**这三个，
@@ -340,54 +338,91 @@ export interface InstanceAgentCreateRequest {
      */
     defaultModelProvider?: string;
     defaultModelName?: string;
-    allowedModels?: Array<{ provider: string; model: string }>;
+    allowedModels?: Array<{ provider: string; model: string }> | null;
+    hooks?: Record<string, unknown> | null;
+    presetIds?: string[];
+}
+
+/**
+ * `POST /agent-principals` 回的是 `AgentPrincipalCreateView`，不是列表行：
+ * 它没有 `name`，但带 `origin`、持久化文档与实际写入的 `presetIds`。
+ */
+export interface InstanceAgentCreateView {
+    principalId: string;
+    templateId: string | null;
+    templateName: string | null;
+    createdAt: string | null;
+    origin: "USER" | "SYSTEM_PRESET" | null;
+    defaultModelProvider: string | null;
+    defaultModelName: string | null;
+    allowedModels: ModelWhitelist;
+    hooks: Record<string, unknown> | null;
+    contextPolicy: Record<string, unknown> | null;
+    systemPrompt: string | null;
+    presetIds: string[];
 }
 
 function normalizeAgent(value: unknown): InstanceAgent {
     const raw = asRecord(value);
     return {
-        id: str(raw.id) || str(raw.principalId) || str(raw.agentId),
-        name: str(raw.name) || str(raw.displayName),
+        id: str(raw.principalId),
+        name: str(raw.name),
         templateName: nullableStr(raw.templateName),
-        modelProvider: nullableStr(raw.defaultModelProvider) ?? nullableStr(raw.modelProvider),
-        modelName: nullableStr(raw.defaultModelName) ?? nullableStr(raw.modelName),
+        modelProvider: nullableStr(raw.defaultModelProvider),
+        modelName: nullableStr(raw.defaultModelName),
         allowedModels: normalizeModelWhitelist(raw.allowedModels),
         createdAt: nullableStr(raw.createdAt),
-        disabled: raw.disabled === true,
+        disabled: nullableStr(raw.disabledAt) !== null,
         hooks: asJsonRecord(raw.hooks),
         contextPolicy: asJsonRecord(raw.contextPolicy),
         delegationPolicy: asJsonRecord(raw.delegationPolicy),
         systemPrompt: nullableStr(raw.systemPrompt),
         states: {
-            name: wireStateOf(raw, ["name", "displayName"]),
+            name: wireStateOf(raw, ["name"]),
             template: wireStateOf(raw, ["templateName"]),
-            modelProvider: wireStateOf(raw, ["defaultModelProvider", "modelProvider"]),
-            modelName: wireStateOf(raw, ["defaultModelName", "modelName"]),
+            modelProvider: wireStateOf(raw, ["defaultModelProvider"]),
+            modelName: wireStateOf(raw, ["defaultModelName"]),
             createdAt: wireStateOf(raw, ["createdAt"]),
-            disabled: wireStateOf(raw, ["disabled"]),
+            disabled: wireStateOf(raw, ["disabledAt"]),
         },
+    };
+}
+
+function normalizeAgentCreateView(value: unknown): InstanceAgentCreateView {
+    const raw = asRecord(value);
+    return {
+        principalId: str(raw.principalId),
+        templateId: nullableStr(raw.templateId),
+        templateName: nullableStr(raw.templateName),
+        createdAt: nullableStr(raw.createdAt),
+        origin: raw.origin === "USER" || raw.origin === "SYSTEM_PRESET" ? raw.origin : null,
+        defaultModelProvider: nullableStr(raw.defaultModelProvider),
+        defaultModelName: nullableStr(raw.defaultModelName),
+        allowedModels: normalizeModelWhitelist(raw.allowedModels),
+        hooks: asJsonRecord(raw.hooks),
+        contextPolicy: asJsonRecord(raw.contextPolicy),
+        systemPrompt: nullableStr(raw.systemPrompt),
+        presetIds: Array.isArray(raw.presetIds)
+            ? raw.presetIds.filter((entry): entry is string => typeof entry === "string")
+            : [],
     };
 }
 
 export function listInstanceAgents(): Promise<InstanceAgentListResponse> {
     return request<unknown>(BASE.agents).then((payload) => {
         const raw = asRecord(payload);
-        const rows = Array.isArray(raw.agents)
-            ? raw.agents
-            : Array.isArray(raw.principals)
-              ? raw.principals
-              : Array.isArray(payload)
-                ? payload
-                : [];
-        return { agents: rows.map(normalizeAgent), count: num(raw.count, rows.length) };
+        const rows = Array.isArray(raw.principals) ? raw.principals : [];
+        return { agents: rows.map(normalizeAgent), count: rows.length };
     });
 }
 
-export function createInstanceAgent(input: InstanceAgentCreateRequest): Promise<InstanceAgent> {
+export function createInstanceAgent(
+    input: InstanceAgentCreateRequest,
+): Promise<InstanceAgentCreateView> {
     return request<unknown>(BASE.agents, {
         method: "POST",
         body: JSON.stringify(input),
-    }).then(normalizeAgent);
+    }).then(normalizeAgentCreateView);
 }
 
 /**
@@ -401,6 +436,9 @@ export interface InstanceAgentUpdateRequest {
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     allowedModels?: Array<{ provider: string; model: string }> | null;
+    hooks?: Record<string, unknown> | null;
+    contextPolicy?: Record<string, unknown> | null;
+    delegationPolicy?: Record<string, unknown> | null;
     /** task-974 / R35: absent keeps the persona, null clears it. */
     systemPrompt?: string | null;
 }
@@ -411,17 +449,23 @@ export interface InstanceAgentUpdateView {
     defaultModelProvider: string | null;
     defaultModelName: string | null;
     allowedModels: Array<{ provider: string; model: string }> | null;
+    hooks?: Record<string, unknown> | null;
+    contextPolicy?: Record<string, unknown> | null;
+    delegationPolicy?: Record<string, unknown> | null;
     systemPrompt: string | null;
 }
 
 function normalizeUpdateView(value: unknown): InstanceAgentUpdateView {
     const raw = asRecord(value);
     return {
-        principalId: str(raw.principalId) || str(raw.id),
+        principalId: str(raw.principalId),
         defaultModelProvider: nullableStr(raw.defaultModelProvider),
         defaultModelName: nullableStr(raw.defaultModelName),
         // 与列表行同一套归一（task-431）：两个面读同一投影，规范化不许有第二份。
         allowedModels: normalizeModelWhitelist(raw.allowedModels),
+        hooks: asJsonRecord(raw.hooks),
+        contextPolicy: asJsonRecord(raw.contextPolicy),
+        delegationPolicy: asJsonRecord(raw.delegationPolicy),
         systemPrompt: nullableStr(raw.systemPrompt),
     };
 }
@@ -438,15 +482,19 @@ export function updateInstanceAgent(
 
 /**
  * 历史留痕：这里原先有一个 `updateInstanceAgent(id, {name, description, disabled})`。
- * 它与契约不符且**无任何消费方**：`PATCH /instance/agent-principals/{id}` 的 body 是
- * `AgentPrincipalUpdateRequest`（只有 hooks / contextPolicy / delegationPolicy，
- * `additionalProperties: false`；控制器走 `parseDocuments`）⇒ 发 name/description 会 400。
+ * 它与契约不符且**无任何消费方**：`PATCH /agent-principals/{id}` 的 body 是
+ * `AgentPrincipalUpdateRequest`（`additionalProperties: false`；控制器走 `parseDocuments`）
+ * ⇒ 发 name/description/disabled 会 400。
  * 留着一个「看起来能改名字/模型」的函数就是给后人埋假入口（`D-1136`），故移除。
- * 实例层的改名/改模型写面是 CP 缺口，承接卡 task-413；落地后再按真契约加回来。
+ * 改名仍不在写面上；模型意图与 systemPrompt 已按真契约保留在 `updateInstanceAgent`。
  */
 
+/**
+ * CP 对 Agent principal 不提供硬删除：`DELETE /agent-principals/{id}` 不在契约里。
+ * 用户侧的“删除”语义是幂等停用，走 `POST /agent-principals/{id}/disable`。
+ */
 export function deleteInstanceAgent(id: string): Promise<void> {
-    return request<void>(withId(BASE.agents, id), { method: "DELETE" });
+    return request<void>(`${withId(BASE.agents, id)}/disable`, { method: "POST" });
 }
 
 /* ------------------------------------------------------------------ */

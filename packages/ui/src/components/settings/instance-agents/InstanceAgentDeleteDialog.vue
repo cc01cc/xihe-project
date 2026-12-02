@@ -16,7 +16,11 @@ import {
 } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 
-/** 删除平台智能体的确认弹窗（task-1123：从 `InstanceAgentsPanel.vue` 切出）。 */
+/**
+ * 停用平台智能体的确认弹窗（task-1123：从 `InstanceAgentsPanel.vue` 切出）。
+ *
+ * CP 不提供主体硬删除，用户侧的“删除”是幂等停用。
+ */
 const props = defineProps<{ target: InstanceAgent | null }>();
 
 const emit = defineEmits<{
