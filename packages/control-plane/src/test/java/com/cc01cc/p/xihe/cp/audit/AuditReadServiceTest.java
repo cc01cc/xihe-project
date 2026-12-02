@@ -83,8 +83,7 @@ class AuditReadServiceTest {
 
     @Test
     void invertedWindowIsRejectedBeforeAnyQueryRuns() {
-        AuditReadService service = new AuditReadService(null, null, null, null, null, null, null,
-                null, null);
+        AuditReadService service = new AuditReadService(null, null);
 
         CpApiException error = assertThrows(CpApiException.class, () -> service.principalSummary(
                 USER, null, Instant.parse("2026-11-27T02:00:00Z"),

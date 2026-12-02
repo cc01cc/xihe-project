@@ -1,13 +1,11 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -26,10 +24,11 @@ import static org.mockito.Mockito.verify;
 /** task-542：冻结那一刻恰好一条、纯记录、独立事务、失败不阻断会话。 */
 class SessionSnapshotAuditTest {
 
-    private static Session session() {
-        Session session = new Session("ws-1", "user-1", "t");
-        session.setId(UUID.randomUUID());
-        return session;
+    private static final String WORKSPACE = "ws-1";
+    private static final String USER = "user-1";
+
+    private static UUID sessionId() {
+        return UUID.randomUUID();
     }
 
     /** 直通模板：把回调当场执行（真实模板在独立事务里执行同一回调）。 */
@@ -45,18 +44,19 @@ class SessionSnapshotAuditTest {
     }
 
     private static SessionSnapshotAudit subject(AuditLogger audit, TransactionTemplate template) {
-        return new SessionSnapshotAudit(audit, mock(WorkspaceRepository.class),
-                mock(WorkspaceRootRepository.class), template);
+        AuditSessionFacts facts = mock(AuditSessionFacts.class);
+        org.mockito.Mockito.lenient().when(facts.load(any())).thenReturn(Optional.empty());
+        return new SessionSnapshotAudit(audit, facts, template);
     }
 
     @Test
     void writesExactlyOneMetadataOnlyRecordPerFreeze() {
         AuditLogger audit = mock(AuditLogger.class);
-        Session session = session();
-        subject(audit, passThrough()).frozen(session);
+        UUID session = sessionId();
+        subject(audit, passThrough()).frozen(session, WORKSPACE, USER);
 
-        verify(audit, times(1)).recordDurableChange(eq("user-1"), eq("ws-1"),
-                eq(SessionSnapshotAudit.ACTION), eq("session"), eq(session.getId().toString()),
+        verify(audit, times(1)).recordDurableChange(eq(USER), eq(WORKSPACE),
+                eq(SessionSnapshotAudit.ACTION), eq("session"), eq(session.toString()),
                 argThat(detail -> detail.contains("enforcement=none") && detail.contains("roots=")
                         && detail.contains(SessionSnapshotAudit.SCOPE_GAP_NOTE)));
     }
@@ -66,7 +66,7 @@ class SessionSnapshotAuditTest {
     void auditWriteAlwaysRunsInItsOwnTransaction() {
         TransactionTemplate template = passThrough();
         AuditLogger audit = mock(AuditLogger.class);
-        subject(audit, template).frozen(session());
+        subject(audit, template).frozen(sessionId(), WORKSPACE, USER);
 
         verify(template, times(1)).executeWithoutResult(any());
         assertEquals(TransactionDefinition.PROPAGATION_REQUIRES_NEW,
@@ -81,7 +81,8 @@ class SessionSnapshotAuditTest {
                 .recordDurableChange(any(), any(), any(), any(), any(), any());
         SessionSnapshotAudit subject = subject(audit, passThrough());
 
-        assertDoesNotThrow(() -> subject.frozen(session()), "审计写失败不得阻断会话启动");
+        assertDoesNotThrow(() -> subject.frozen(sessionId(), WORKSPACE, USER),
+                "审计写失败不得阻断会话启动");
         assertEquals(1, subject.failureCount(), "失败必须计数，否则就是静默丢记录");
     }
 
@@ -99,7 +100,7 @@ class SessionSnapshotAuditTest {
     void nullSessionIsIgnored() {
         AuditLogger audit = mock(AuditLogger.class);
         TransactionTemplate template = passThrough();
-        subject(audit, template).frozen(null);
+        subject(audit, template).frozen(null, null, null);
         verify(audit, times(0)).recordDurableChange(any(), any(), any(), any(), any(), any());
         verify(template, times(0)).executeWithoutResult(any());
     }

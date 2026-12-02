@@ -26,6 +26,7 @@ import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,6 +99,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired private McpAttemptRepository mcpAttemptRepository;
     @Autowired private McpInvocationService mcpInvocationService;
     @Autowired private JobStateService jobStateService;
+    @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private String userId;
@@ -133,6 +135,8 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
 
         Session session = new Session(workspaceId, userId, "Audit read session");
         session.setId(UUID.randomUUID());
+        // V208 requires a frozen config document; this fixture only exercises the audit read face.
+        session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionId = sessionRepository.save(session).getId().toString();
 
         // chat_run with a terminal history row

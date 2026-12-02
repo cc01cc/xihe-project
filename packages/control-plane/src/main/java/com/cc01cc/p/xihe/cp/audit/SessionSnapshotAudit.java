@@ -1,9 +1,5 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +8,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -42,22 +37,20 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
     private static final Logger logger = LoggerFactory.getLogger(SessionSnapshotAudit.class);
 
     private final AuditLogger audit;
-    private final WorkspaceRepository workspaces;
-    private final WorkspaceRootRepository roots;
+    private final AuditSessionFacts sessionFacts;
     private final TransactionTemplate auditTransaction;
     private final AtomicLong failures = new AtomicLong();
 
     @org.springframework.beans.factory.annotation.Autowired
-    public SessionSnapshotAudit(AuditLogger audit, WorkspaceRepository workspaces,
-            WorkspaceRootRepository roots, PlatformTransactionManager transactions) {
-        this(audit, workspaces, roots, independentTransaction(transactions));
+    public SessionSnapshotAudit(AuditLogger audit, AuditSessionFacts sessionFacts,
+            PlatformTransactionManager transactions) {
+        this(audit, sessionFacts, independentTransaction(transactions));
     }
 
-    SessionSnapshotAudit(AuditLogger audit, WorkspaceRepository workspaces,
-            WorkspaceRootRepository roots, TransactionTemplate auditTransaction) {
+    SessionSnapshotAudit(AuditLogger audit, AuditSessionFacts sessionFacts,
+            TransactionTemplate auditTransaction) {
         this.audit = audit;
-        this.workspaces = workspaces;
-        this.roots = roots;
+        this.sessionFacts = sessionFacts;
         this.auditTransaction = auditTransaction;
     }
 
@@ -81,11 +74,11 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
     }
 
     /** 冻结完成后调用；有活跃事务时挂到 afterCommit，绝不在业务事务内写。 */
-    public void frozen(Session session) {
-        if (session == null || session.getId() == null) {
+    public void frozen(UUID sessionId, String workspaceId, String userId) {
+        if (sessionId == null) {
             return;
         }
-        writeQuietly(session);
+        writeQuietly(sessionId, workspaceId, userId);
     }
 
     /**
@@ -119,41 +112,42 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
         return failureCount();
     }
 
-    private void writeQuietly(Session session) {
+    private void writeQuietly(UUID sessionId, String workspaceId, String userId) {
         try {
             String executionMode = "unknown";
             int rootCount = 0;
-            String workspaceId = session.getWorkspaceId();
             if (workspaceId != null && !workspaceId.isBlank()) {
-                Optional<Workspace> workspace = findWorkspace(workspaceId);
-                if (workspace.isPresent()) {
-                    executionMode = workspace.get().getExecutionMode();
-                    rootCount = roots.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(
-                            workspace.get().getId()).size();
+                UUID workspaceUuid = workspaceUuid(workspaceId);
+                if (workspaceUuid != null) {
+                    AuditSessionFacts.Facts facts = sessionFacts.load(workspaceUuid).orElse(null);
+                    if (facts != null) {
+                        executionMode = facts.executionMode();
+                        rootCount = facts.rootCount();
+                    }
                 }
             }
-            String detail = summary(executionMode, rootCount, session.getUserId());
-            String actor = session.getUserId();
-            String sid = session.getId().toString();
+            String detail = summary(executionMode, rootCount, userId);
+            String actor = userId;
+            String sid = sessionId.toString();
             String wsId = workspaceId;
             auditTransaction.executeWithoutResult(status ->
                     audit.recordDurableChange(actor, wsId, ACTION, "session", sid, detail));
         } catch (RuntimeException failure) {
-            recordFailure(failure, session);
+            recordFailure(failure, sessionId);
         }
     }
 
-    private Optional<Workspace> findWorkspace(String workspaceId) {
+    private static UUID workspaceUuid(String workspaceId) {
         try {
-            return workspaces.findById(UUID.fromString(workspaceId));
+            return UUID.fromString(workspaceId);
         } catch (IllegalArgumentException notAUuid) {
-            return Optional.empty();
+            return null;
         }
     }
 
-    private void recordFailure(RuntimeException failure, Session session) {
+    private void recordFailure(RuntimeException failure, UUID sessionId) {
         long count = failures.incrementAndGet();
         logger.warn("[AUDIT] snapshot audit failed (fail-open, session continues) session={} "
-                + "action={} failures={} cause={}", session.getId(), ACTION, count, failure.toString());
+                + "action={} failures={} cause={}", sessionId, ACTION, count, failure.toString());
     }
 }

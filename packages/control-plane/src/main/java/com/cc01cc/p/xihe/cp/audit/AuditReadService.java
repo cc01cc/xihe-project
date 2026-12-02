@@ -1,17 +1,6 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.chat.ApprovalPolicySummary;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.policy.SafePolicySummary;
-import com.cc01cc.p.xihe.cp.repository.ApprovalHistoryRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunHistoryRepository;
-import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
-import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
-import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceJobHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -65,33 +54,11 @@ public class AuditReadService {
             + "idempotency_key, request_id, runtime_job_id";
 
     private final JdbcTemplate jdbcTemplate;
-    private final ChatRunHistoryRepository chatRunHistoryRepository;
-    private final WorkspaceJobHistoryRepository workspaceJobHistoryRepository;
-    private final McpDispatchHistoryRepository mcpDispatchHistoryRepository;
-    private final ApprovalHistoryRepository approvalHistoryRepository;
-    private final McpInvocationRepository mcpInvocationRepository;
-    private final ChatApprovalRepository chatApprovalRepository;
-    private final McpAttemptRepository mcpAttemptRepository;
-    private final ApprovalPolicySummary approvalPolicySummary;
+    private final AuditHistoryReader history;
 
-    public AuditReadService(JdbcTemplate jdbcTemplate,
-                            ChatRunHistoryRepository chatRunHistoryRepository,
-                            WorkspaceJobHistoryRepository workspaceJobHistoryRepository,
-                            McpDispatchHistoryRepository mcpDispatchHistoryRepository,
-                            ApprovalHistoryRepository approvalHistoryRepository,
-                            McpInvocationRepository mcpInvocationRepository,
-                            ChatApprovalRepository chatApprovalRepository,
-                            McpAttemptRepository mcpAttemptRepository,
-                            ApprovalPolicySummary approvalPolicySummary) {
+    public AuditReadService(JdbcTemplate jdbcTemplate, AuditHistoryReader history) {
         this.jdbcTemplate = jdbcTemplate;
-        this.chatRunHistoryRepository = chatRunHistoryRepository;
-        this.workspaceJobHistoryRepository = workspaceJobHistoryRepository;
-        this.mcpDispatchHistoryRepository = mcpDispatchHistoryRepository;
-        this.approvalHistoryRepository = approvalHistoryRepository;
-        this.mcpInvocationRepository = mcpInvocationRepository;
-        this.chatApprovalRepository = chatApprovalRepository;
-        this.mcpAttemptRepository = mcpAttemptRepository;
-        this.approvalPolicySummary = approvalPolicySummary;
+        this.history = history;
     }
 
     /** One paged result of the VIEW; {@code totalPages} is 0 for an empty set. */
@@ -390,29 +357,16 @@ public class AuditReadService {
         List<Map<String, Object>> timeline = new ArrayList<>();
         List<Map<String, Object>> attempts = new ArrayList<>();
         switch (type) {
-            case "chat_run" -> chatRunHistoryRepository.findByRunIdOrderBySequenceAsc(id)
-                    .forEach(history -> timeline.add(AuditViews.toTimeline(history)));
-            case "workspace_job" -> workspaceJobHistoryRepository
-                    .findByJobIdOrderBySequenceAsc(id)
-                    .forEach(history -> timeline.add(AuditViews.toTimeline(history)));
+            case "chat_run" -> timeline.addAll(history.chatRunTimeline(id));
+            case "workspace_job" -> timeline.addAll(history.workspaceJobTimeline(id));
             case "mcp_invocation" -> {
-                mcpDispatchHistoryRepository.findByInvocationIdOrderBySequenceAsc(id)
-                        .forEach(history -> timeline.add(AuditViews.toTimeline(history)));
-                mcpInvocationRepository.findById(id).ifPresent(invocation ->
-                        attachMcpPolicy(entry, invocation));
-                mcpAttemptRepository.findByInvocationIdOrderByStartedAtAsc(id)
-                        .forEach(attempt -> attempts.add(internal
-                                ? AuditViews.toInternalAttempt(attempt)
-                                : AuditViews.toUserAttempt(attempt)));
+                timeline.addAll(history.mcpDispatchTimeline(id));
+                history.attachMcpPolicy(entry, id);
+                attempts.addAll(history.mcpAttempts(id, internal));
             }
             case "approval" -> {
-                approvalHistoryRepository.findByRequestIdOrderBySequenceAsc(id)
-                        .forEach(history -> timeline.add(AuditViews.toTimeline(history)));
-                chatApprovalRepository.findById(id).ifPresent(approval -> {
-                    attachApprovalPolicy(entry, approval);
-                    entry.put("approved", approval.getApproved());
-                    entry.put("decisionKind", approval.getDecisionKind());
-                });
+                timeline.addAll(history.approvalTimeline(id));
+                history.attachApproval(entry, id);
             }
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "type must be one of " + TYPE_HINT);
@@ -434,25 +388,6 @@ public class AuditReadService {
         // must not confirm existence (PLAN-0466 T1.2 / spec/security/audit.md §2).
         return new CpApiException(HttpStatus.NOT_FOUND, "AUDIT_ENTRY_NOT_FOUND",
                 "Audit entry not found");
-    }
-
-    private void attachMcpPolicy(Map<String, Object> entry, McpInvocation invocation) {
-        // Only the parsed safe snapshot is projected; the raw policy_summary TEXT and
-        // arguments_preview columns never leave this process (T2.2).
-        SafePolicySummary.parse(invocation.getPolicySummary())
-                .ifPresent(policy -> entry.put("policy", policy));
-    }
-
-    private void attachApprovalPolicy(Map<String, Object> entry, ChatApproval approval) {
-        approvalPolicySummary.parse(approval.getPolicySummary()).ifPresent(policy -> {
-            // Approval snapshots are taken at creation (effect=ask) and carry neither an
-            // automatic-allow marker nor the reuse annotation: both keys project as
-            // null — "not applicable", exactly what the safe policy summary schema
-            // documents for legacy-shaped snapshots. Never a guessed value.
-            policy.putIfAbsent("allowedBy", null);
-            policy.putIfAbsent("reused", null);
-            entry.put("policy", policy);
-        });
     }
 
     private static AuditEntryRow mapRow(ResultSet rs, int rowNum) throws SQLException {

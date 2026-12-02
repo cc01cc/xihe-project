@@ -1,6 +1,5 @@
-package com.cc01cc.p.xihe.cp.observability;
+package com.cc01cc.p.xihe.cp.status;
 
-import com.cc01cc.p.xihe.cp.status.RequestQueue;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,11 +12,16 @@ import org.springframework.stereotype.Component;
  * <p>Reading it does not change behaviour; it only makes "something is sitting in the queue" a
  * number instead of a guess. The field keeps a strong reference so the gauge cannot be collected
  * away by Micrometer's weak-reference registry.</p>
+ *
+ * <p>task-1744 (D-1997 §6): this class moved from {@code cp.observability} to the queue's own
+ * package. The old placement made observability depend on the business {@code status} slice;
+ * the metric owner is the object that knows the number, the same pattern as
+ * {@code SseEmitterManager}'s SSE gauge in chat. The meter name and semantics are unchanged.</p>
  */
 @Component
 public class ChatQueueDepthMetrics {
 
-    static final String GAUGE = "xihe.chat.queue.depth";
+    public static final String GAUGE = "xihe.chat.queue.depth";
 
     private final Gauge depth;
 

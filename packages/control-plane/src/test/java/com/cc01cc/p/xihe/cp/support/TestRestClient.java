@@ -31,6 +31,7 @@ public final class TestRestClient implements RestClient {
     private final List<ClientHttpRequestInterceptor> interceptors = new ArrayList<>();
     private ClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     private ResponseErrorHandler errorHandler;
+    private boolean lenientStatusHandling;
 
     public TestRestClient() {
     }
@@ -49,6 +50,12 @@ public final class TestRestClient implements RestClient {
 
     public void setErrorHandler(ResponseErrorHandler errorHandler) {
         this.errorHandler = errorHandler;
+        this.lenientStatusHandling = false;
+    }
+
+    public void setLenientStatusHandling(boolean lenientStatusHandling) {
+        this.lenientStatusHandling = lenientStatusHandling;
+        this.errorHandler = null;
     }
 
     public void setRequestFactory(ClientHttpRequestFactory requestFactory) {
@@ -64,7 +71,10 @@ public final class TestRestClient implements RestClient {
         for (ClientHttpRequestInterceptor interceptor : interceptors) {
             builder.requestInterceptor(interceptor);
         }
-        if (errorHandler != null) {
+        if (lenientStatusHandling) {
+            builder.defaultStatusHandler(status -> status.is4xxClientError(), (request, response) -> {
+            });
+        } else if (errorHandler != null) {
             builder.defaultStatusHandler(errorHandler);
         } else {
             builder.defaultStatusHandler(new DefaultResponseErrorHandler());

@@ -47,7 +47,7 @@ class SessionSnapshotAuditIntegrationTest extends AbstractIntegrationTest {
         Session session = new Session(null, userId.toString(), "t");
         session.setId(UUID.randomUUID());
 
-        audit.frozen(session);
+        audit.frozen(session.getId(), session.getWorkspaceId(), session.getUserId());
 
         assertEquals(0, audit.failureCount(), "fail-open 吞掉的写失败必须在这里露出来（计数=0 才说明真写成功）");
         assertEquals(before + 1, rows(), "一次冻结只增 1 行（不是 0 行、也不是每次访问一行）");

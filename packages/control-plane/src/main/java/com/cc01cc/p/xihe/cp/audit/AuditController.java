@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -54,13 +53,13 @@ public class AuditController {
     private static final Logger logger = LoggerFactory.getLogger(AuditController.class);
 
     private final AuditReadService auditReadService;
-    private final WorkspaceService workspaceService;
+    private final AuditWorkspaceAccess workspaceAccess;
     private final AuditLogger auditLogger;
 
-    public AuditController(AuditReadService auditReadService, WorkspaceService workspaceService,
+    public AuditController(AuditReadService auditReadService, AuditWorkspaceAccess workspaceAccess,
                            AuditLogger auditLogger) {
         this.auditReadService = auditReadService;
-        this.workspaceService = workspaceService;
+        this.workspaceAccess = workspaceAccess;
         this.auditLogger = auditLogger;
     }
 
@@ -82,7 +81,7 @@ public class AuditController {
             if (workspace != null) {
                 // Cross-workspace negative: a workspace the caller cannot access is
                 // answered like any other missing resource, not filtered away.
-                workspaceService.requireAccessibleWorkspace(workspace.toString(), userId);
+                workspaceAccess.requireAccessibleWorkspace(workspace.toString(), userId);
             }
             int safePage = Math.max(0, page);
             int safeSize = Math.max(1, Math.min(100, size));

@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics;
-import com.cc01cc.p.xihe.cp.status.BuildVersion;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
@@ -81,7 +80,7 @@ class ChatControllerMetricsAdapterTest {
         // The public injection constructor: this test only cares about the adapter, and the build
         // commit tag is whatever the classpath stamp says (asserted elsewhere).
         controller.setBusinessMetrics(new CpBusinessMetrics(
-                registry, new MockEnvironment(), new BuildVersion()));
+                registry, new MockEnvironment()));
         controller.countRunStarted("run-1");
         controller.countRunRejected("run-1", "CHAT_IN_PROGRESS");
 

@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.observability;
 
-import com.cc01cc.p.xihe.cp.status.BuildVersion;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -37,8 +36,12 @@ import java.util.regex.Pattern;
  * the same facts one-for-one ({@code chat_run_finished} / {@code chat_run_failed} /
  * {@code chat_sse_rejected}), not a second glossary.</p>
  *
- * <p>Fields keep strong references to the meters (same reason as {@link ChatQueueDepthMetrics}):
- * a meter nobody holds must not become unreadable.</p>
+ * <p>Fields keep strong references to the meters (same reason as the queue-depth gauge now
+ * owned by {@code status.RequestQueue}): a meter nobody holds must not become unreadable.</p>
+ *
+ * <p>task-1744 (D-1997 §6): the {@code build_info} version tag no longer reads through the
+ * {@code status} application slice. This facility reads the two classpath stamps itself, so
+ * observability registers business readings without importing a business service.</p>
  */
 @Component
 public class CpBusinessMetrics {
@@ -62,6 +65,9 @@ public class CpBusinessMetrics {
 
     /** The launcher's stamp — the same file {@code scripts/lib/cp-build-info.mjs} (cpBuild) reads. */
     static final String BUILD_INFO_RESOURCE = "/META-INF/build-info.properties";
+    /** The Maven-filtered module stamp; {@code status.BuildVersion} reads the same file. */
+    static final String POM_PROPERTIES_RESOURCE =
+            "/META-INF/maven/com.cc01cc.p.xihe/control-plane/pom.properties";
     /** Same acceptance as the three module readers (7–40 hex): shape check, never a derived sha. */
     private static final Pattern COMMIT = Pattern.compile("^[0-9a-fA-F]{7,40}$");
     static final String UNKNOWN = "unknown";
@@ -70,7 +76,7 @@ public class CpBusinessMetrics {
     /**
      * Strong reference to the {@code build_info} subject. Micrometer keeps a gauge's subject through
      * a {@code WeakReference}: an inline {@code new AtomicLong(1)} would be collected at the next GC
-     * and the series would read {@code NaN} — the silent-zero shape {@link ChatQueueDepthMetrics}
+     * and the series would read {@code NaN} — the silent-zero shape {@code status.ChatQueueDepthMetrics}
      * documents. (The SSE gauge lives in {@code SseEmitterManager} for slice reasons; it holds its
      * own subject the same way.)
      */
@@ -83,12 +89,12 @@ public class CpBusinessMetrics {
     private final String buildInfoCommit;
 
     @Autowired
-    public CpBusinessMetrics(MeterRegistry registry, Environment environment, BuildVersion buildVersion) {
-        this(registry, environment, buildVersion, CpBusinessMetrics::stampCommit);
+    public CpBusinessMetrics(MeterRegistry registry, Environment environment) {
+        this(registry, environment, CpBusinessMetrics::stampCommit, CpBusinessMetrics::stampVersion);
     }
 
     CpBusinessMetrics(MeterRegistry registry, Environment environment,
-            BuildVersion buildVersion, Supplier<String> stamp) {
+            Supplier<String> stamp, Supplier<String> versionStamp) {
         this.registry = registry;
         this.runDuration = Timer.builder(RUN_DURATION)
                 .description("Wall clock of one CP chat run, worker start to terminal")
@@ -97,7 +103,7 @@ public class CpBusinessMetrics {
         Gauge.builder(BUILD_INFO, buildInfoGauge, AtomicLong::doubleValue)
                 .description("Always 1; the commit/version labels are the payload")
                 .tag("commit", buildInfoCommit)
-                .tag("version", buildVersion.versionOrUnknown())
+                .tag("version", normalizeVersion(versionStamp == null ? null : versionStamp.get()))
                 .register(registry);
     }
 
@@ -205,16 +211,33 @@ public class CpBusinessMetrics {
     }
 
     static String stampCommit() {
-        try (InputStream input = CpBusinessMetrics.class.getResourceAsStream(BUILD_INFO_RESOURCE)) {
+        return readProperty(BUILD_INFO_RESOURCE, "commit");
+    }
+
+    /** The Maven-filtered version; a missing or unfiltered placeholder is honestly {@code unknown}. */
+    static String stampVersion() {
+        return readProperty(POM_PROPERTIES_RESOURCE, "version");
+    }
+
+    private static String readProperty(String resource, String key) {
+        try (InputStream input = CpBusinessMetrics.class.getResourceAsStream(resource)) {
             if (input == null) {
                 return null;
             }
             Properties properties = new Properties();
             properties.load(input);
-            return properties.getProperty("commit");
+            return properties.getProperty(key);
         } catch (IOException e) {
             return null;
         }
+    }
+
+    private static String normalizeVersion(String raw) {
+        if (raw == null) {
+            return UNKNOWN;
+        }
+        String value = raw.trim();
+        return value.isEmpty() || value.startsWith("$") ? UNKNOWN : value;
     }
 
     private static String normalize(String raw) {

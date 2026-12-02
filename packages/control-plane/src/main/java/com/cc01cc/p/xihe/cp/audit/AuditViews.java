@@ -1,11 +1,5 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.entity.ApprovalHistory;
-import com.cc01cc.p.xihe.cp.entity.ChatRunHistory;
-import com.cc01cc.p.xihe.cp.entity.McpAttempt;
-import com.cc01cc.p.xihe.cp.entity.McpDispatchHistory;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -105,92 +99,6 @@ public final class AuditViews {
         body.put("principals", summary.principals().stream()
                 .map(AuditViews::toPrincipalSummary).toList());
         return body;
-    }
-
-    // ---------------------------------------------------------------------
-    // Timeline projections (one per history table; payload TEXT is never projected)
-    // ---------------------------------------------------------------------
-
-    /** chat_run_history → uniform timeline event. */
-    public static Map<String, Object> toTimeline(ChatRunHistory history) {
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("sequence", history.getSequence());
-        event.put("eventType", history.getEventType());
-        event.put("fromStatus", history.getFromStatus());
-        event.put("toStatus", history.getToStatus());
-        event.put("actorType", history.getActorType());
-        event.put("terminalOutcome", history.getTerminalOutcome());
-        event.put("errorCode", history.getErrorCode());
-        event.put("createdAt", instant(history.getCreatedAt()));
-        return event;
-    }
-
-    /** workspace_job_history → uniform timeline event. */
-    public static Map<String, Object> toTimeline(WorkspaceJobHistory history) {
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("sequence", history.getSequence());
-        event.put("eventType", history.getEventType());
-        event.put("fromStatus", history.getFromStatus());
-        event.put("toStatus", history.getToStatus());
-        event.put("cancelReason", history.getCancelReason());
-        event.put("errorCode", history.getErrorCode());
-        event.put("createdAt", instant(history.getCreatedAt()));
-        return event;
-    }
-
-    /** mcp_dispatch_history → uniform timeline event. */
-    public static Map<String, Object> toTimeline(McpDispatchHistory history) {
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("sequence", history.getSequence());
-        event.put("eventType", history.getEventType());
-        event.put("fromStatus", history.getFromStatus());
-        event.put("toStatus", history.getToStatus());
-        event.put("actorType", history.getActorType());
-        event.put("attemptId", uuid(history.getAttemptId()));
-        event.put("createdAt", instant(history.getCreatedAt()));
-        return event;
-    }
-
-    /** approval_history (from_state/to_state → fromStatus/toStatus) → uniform event. */
-    public static Map<String, Object> toTimeline(ApprovalHistory history) {
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("sequence", history.getSequence());
-        event.put("eventType", history.getEventType());
-        event.put("fromStatus", history.getFromState());
-        event.put("toStatus", history.getToState());
-        event.put("actorType", history.getActorType());
-        event.put("approved", history.getApproved());
-        event.put("decisionKind", history.getDecisionKind());
-        event.put("createdAt", instant(history.getCreatedAt()));
-        return event;
-    }
-
-    // ---------------------------------------------------------------------
-    // Attempt projections (mcp_invocations detail only)
-    // ---------------------------------------------------------------------
-
-    /** User tier attempt: no httpStatus and no resultRef. */
-    public static Map<String, Object> toUserAttempt(McpAttempt attempt) {
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("id", attempt.getId() == null ? null : attempt.getId().toString());
-        view.put("invocationId", uuid(attempt.getInvocationId()));
-        view.put("stage", attempt.getStage());
-        view.put("retryNo", attempt.getRetryNo());
-        view.put("module", attempt.getModule());
-        view.put("status", attempt.getStatus());
-        view.put("errorCode", attempt.getErrorCode());
-        view.put("durationMs", attempt.getDurationMs());
-        view.put("startedAt", instant(attempt.getStartedAt()));
-        view.put("finishedAt", instant(attempt.getFinishedAt()));
-        return view;
-    }
-
-    /** Internal tier attempt: user tier + httpStatus + resultRef reference. */
-    public static Map<String, Object> toInternalAttempt(McpAttempt attempt) {
-        Map<String, Object> view = toUserAttempt(attempt);
-        view.put("httpStatus", attempt.getHttpStatus());
-        view.put("resultRef", attempt.getResultRef());
-        return view;
     }
 
     private static String uuid(UUID value) {

@@ -12,14 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.web.client.DefaultResponseErrorHandler;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
-import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -113,13 +109,7 @@ public abstract class AbstractReusableIntegrationTest {
         baseUrl = "http://localhost:" + port;
         restClient = new TestRestClient();
         restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
-        restClient.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
-                return status != null && status.is5xxServerError();
-            }
-        });
+        restClient.setLenientStatusHandling(true);
     }
 
     protected String url(String path) {

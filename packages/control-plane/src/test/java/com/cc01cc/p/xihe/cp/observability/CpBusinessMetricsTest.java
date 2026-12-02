@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.observability;
 
-import com.cc01cc.p.xihe.cp.status.BuildVersion;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -29,7 +28,7 @@ class CpBusinessMetricsTest {
     }
 
     private CpBusinessMetrics metrics(String stamp) {
-        return new CpBusinessMetrics(registry, new MockEnvironment(), new BuildVersion(), () -> stamp);
+        return new CpBusinessMetrics(registry, new MockEnvironment(), () -> stamp, () -> "0.1.0");
     }
 
     @Test
