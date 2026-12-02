@@ -19,7 +19,9 @@ import { api, request } from "../composables/api";
 import {
     clearTabWorkspace,
     migrateLegacyWorkspace,
+    readActiveWorkspaceId,
     readTabWorkspaceId,
+    writeActiveRouteWorkspaceId,
     writeTabWorkspaceId,
 } from "../lib/workspaceContext";
 import { isUuid } from "../lib/uuid";
@@ -92,7 +94,7 @@ function agentResourceLocation(to: { query: Record<string, unknown> }): RouteLoc
     if (raw === "INSTANCE") return { name: "org-members", query: {} };
     if (raw === "WORKSPACE") {
         const fromQuery = typeof to.query.workspaceId === "string" ? to.query.workspaceId : null;
-        const workspaceId = fromQuery ?? readTabWorkspaceId();
+        const workspaceId = fromQuery ?? readActiveWorkspaceId();
         return workspaceId
             ? { path: workspaceMembersPath(workspaceId), query: {} }
             : { name: "org-members", query: {} };
@@ -864,6 +866,9 @@ router.beforeEach(async (to, from) => {
 router.afterEach((to, _from, failure) => {
     // 取消/重复（duplicated）的导航没有「到达」新位置，不写。
     if (failure) return;
+    const workspaceId =
+        typeof to.params.workspaceId === "string" ? to.params.workspaceId : null;
+    writeActiveRouteWorkspaceId(workspaceId && isUuid(workspaceId) ? workspaceId : null);
     const entry = lastLocationForRoute(to);
     if (entry) writeLastLocation(entry);
 });

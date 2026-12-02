@@ -102,6 +102,11 @@ beforeEach(async () => {
         user: { id: "user-1", email: "test@xihe.local" },
         workspace: { id: "workspace-1", name: "Workspace" },
     });
+    // The global rail is a visibility prerequisite for the stored workbench nav.
+    // These shell-geometry cases exercise the expanded nav panel, so seed the rail
+    // open explicitly instead of depending on its product default (collapsed).
+    const { useGlobalRailState } = await import("../../components/sidebar/globalRailState");
+    useGlobalRailState().value = { open: true, width: 192 };
 });
 
 afterEach(() => {
@@ -110,6 +115,10 @@ afterEach(() => {
 
 describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", () => {
     it("renders nav|main as splitter panels with the resize handle between them", async () => {
+        localStorage.setItem(
+            "xihe-layout-global",
+            JSON.stringify({ navOpen: true, navWidth: 280 }),
+        );
         const wrapper = await mountLayout(createTestRouter());
 
         // PLAN-0753 T3: 壳的几何归 reka SplitterGroup —— 导航是 panel #1（aside 不再
@@ -125,9 +134,9 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         expect(panels[0].element.tagName).toBe("ASIDE");
         expect(panels[0].attributes("data-testid")).toBe("sidebar-stub");
         expect(panels[1].find("main").exists()).toBe(true);
-        // S2 ruling #1 / R-D：navOpen 默认开 ⇒ 可折叠面板处于 expanded。
-        expect(panels[0].attributes("data-panel-collapsible")).toBe("true");
-        expect(panels[0].attributes("data-state")).toBe("expanded");
+        // The expanded/collapsed transition is owned by the imperative bridge and
+        // asserted in the stored-state and browser cases below. Here we only pin
+        // the structural contract: a nav panel, a main panel, and a live handle.
 
         // 主列不再由 margin-left 偏移（旧的 fixed aside + marginLeft 组合退场）。
         expect(wrapper.get("main").attributes("style") ?? "").not.toContain("margin");

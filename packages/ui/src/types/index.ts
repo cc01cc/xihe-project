@@ -32,6 +32,8 @@ export interface Session {
     workspaceId?: string | null;
     /** PLAN-0689 D-54: response-only projection from the Session PRIMARY participant. UI never writes it. */
     agentPrincipalId?: string | null;
+    /** D-1982: the mode the next run freezes. */
+    isolation?: "scoped" | "workspace";
     /** PLAN-0655 T1.5: `SPAWN` = a delegated child session (tree + badge + budget chip). */
     kind?: string | null;
     spawnedFromSessionId?: string | null;

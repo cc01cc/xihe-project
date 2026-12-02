@@ -1,5 +1,5 @@
 /* task-1032：自 composables/api.ts 拆出的 sessionMessage 段（逐字节搬运）。 */
-import { readTabWorkspaceId } from "../../lib/workspaceContext";
+import { readActiveWorkspaceId } from "../../lib/workspaceContext";
 import { request, apiRaw, apiDelete } from "./_core";
 import { asRecord, normalizeSession } from "./_normalize";
 import type { SessionResponse, ApiFollowUpQueueSnapshot } from "./_types";
@@ -167,7 +167,7 @@ export const sessionMessageApi = {
         // silently created sessions in the wrong tenant (review P0-1). With no
         // selection yet, keep the legacy route so CP answers WORKSPACE_CONTEXT_REQUIRED
         // and the UI can offer the picker.
-        const workspaceId = readTabWorkspaceId();
+        const workspaceId = readActiveWorkspaceId();
         const path = workspaceId
             ? `/workspaces/${encodeURIComponent(workspaceId)}/sessions`
             : "/sessions";

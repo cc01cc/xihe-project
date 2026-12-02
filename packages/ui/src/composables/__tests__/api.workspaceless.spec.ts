@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { writeTabWorkspace } from "../../lib/workspaceContext";
+import {
+    resetActiveRouteWorkspaceId,
+    writeActiveRouteWorkspaceId,
+    writeTabWorkspace,
+} from "../../lib/workspaceContext";
 import { logger } from "../../lib/logger";
 
 /**
@@ -33,6 +37,7 @@ function okJson(body: unknown) {
 beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    resetActiveRouteWorkspaceId();
     localStorage.setItem("xihe-token", "test-token");
     fetchSpy = vi.spyOn(globalThis, "fetch");
 });
@@ -103,5 +108,20 @@ describe("api.createStandaloneSession (task-373)", () => {
             agentPrincipalId: "principal-1",
         });
         expect(created.workspaceId).toBeNull();
+    });
+
+    it("does not carry the committed route context on standalone session creation", async () => {
+        writeTabWorkspace({ id: WORKSPACE_ID });
+        writeActiveRouteWorkspaceId(WORKSPACE_ID);
+        fetchSpy.mockResolvedValueOnce({
+            ok: true,
+            status: 201,
+            json: () => Promise.resolve(sessionRow(SESSION_ID, null)),
+        } as Response);
+
+        await api.createStandaloneSession("principal-1", "Plan");
+
+        const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        expect((init.headers as Record<string, string>)["X-Workspace-Id"]).toBe("");
     });
 });

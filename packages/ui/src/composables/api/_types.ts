@@ -79,6 +79,8 @@ export interface ApiSession {
     workspaceId?: string | null;
     /** PLAN-0689 D-54: response-only projection from the Session PRIMARY participant. UI never writes it. */
     agentPrincipalId?: string | null;
+    /** D-1982: the mode the next run freezes. */
+    isolation?: "scoped" | "workspace";
     createdAt?: string;
     updatedAt?: string;
     /** OpenAPI `Session.required`: archived is contract-required (PLAN-0668 M2). */

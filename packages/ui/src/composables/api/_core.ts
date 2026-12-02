@@ -1,5 +1,5 @@
 /* task-1032：自 composables/api.ts 拆出的 _core 段（逐字节搬运）。 */
-import { clearTabWorkspace, readTabWorkspaceId } from "../../lib/workspaceContext";
+import { clearTabWorkspace, readActiveWorkspaceId } from "../../lib/workspaceContext";
 import type { ProblemDetails } from "./_types";
 
 export const API_BASE = "/api/v1";
@@ -41,7 +41,7 @@ export function apiAuthHeaders(
         (key) => key.toLowerCase() === "x-workspace-id",
     );
     if (!hasWorkspaceHeader) {
-        const workspaceId = readTabWorkspaceId();
+        const workspaceId = readActiveWorkspaceId();
         if (workspaceId) result["X-Workspace-Id"] = workspaceId;
     }
     if (includeContentType && !result["Content-Type"]) result["Content-Type"] = "application/json";
@@ -90,7 +90,7 @@ export function ensureRefreshed(): Promise<boolean> {
         try {
             const rt = localStorage.getItem("xihe-refresh-token");
             if (!rt) return false;
-            const workspaceId = readTabWorkspaceId();
+            const workspaceId = readActiveWorkspaceId();
             const res = await fetch(endpoint("/auth/refresh"), {
                 method: "POST",
                 headers: {

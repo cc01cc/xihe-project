@@ -13,6 +13,10 @@ import {
 } from "../api";
 import { handleUnauthorized } from "../../services/chatTransport";
 import { logger } from "../../lib/logger";
+import {
+    resetActiveRouteWorkspaceId,
+    writeActiveRouteWorkspaceId,
+} from "../../lib/workspaceContext";
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 const TEST_PASSWORD = `ui-test-${globalThis.crypto.randomUUID()}`,
@@ -27,6 +31,7 @@ const TEST_PASSWORD = `ui-test-${globalThis.crypto.randomUUID()}`,
 beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    resetActiveRouteWorkspaceId();
     fetchSpy = vi.spyOn(globalThis, "fetch");
 });
 
@@ -451,7 +456,7 @@ describe("Workspace Agent management API", () => {
         await api.getAgentTemplates("workspace", "workspace-1");
 
         expect(fetchSpy).toHaveBeenCalledWith(
-            "/api/v1/agent-templates?layer=workspace&workspaceId=workspace-1",
+            "/api/v1/agent-config?layer=workspace&workspaceId=workspace-1",
             expect.objectContaining({ headers: expect.any(Object) }),
         );
     });
@@ -2172,6 +2177,13 @@ describe("workspace header (PLAN-0559)", () => {
         );
     });
 
+    it("does not send the target workspace during a pending route transition", () => {
+        // 当前已提交路由是 A；导航目标先把 tab 写成 B。
+        writeActiveRouteWorkspaceId("ws-a");
+        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-b" }));
+        expect(apiAuthHeaders()["X-Workspace-Id"]).toBe("ws-a");
+    });
+
     it("sends the tab workspace on refresh and keeps the tab key", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
         localStorage.setItem("xihe-token", "stale-token");
@@ -2932,6 +2944,7 @@ describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
                             workspaceId: WORKSPACE_ID,
                             archived: false,
                             agentPrincipalId: null,
+                            isolation: "workspace",
                             kind: null,
                             spawnedFromSessionId: null,
                             spawnedAt: null,

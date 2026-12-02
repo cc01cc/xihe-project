@@ -112,19 +112,18 @@ describe("Sidebar 工作台展开与全局 rail 解耦（task-1681）", () => {
         expect(wrapper.emitted("expand")).toHaveLength(1);
     });
 
-    it("全局 rail 折叠时，折叠条按钮禁用并点名全局导航，不打开任何一栏", async () => {
+    it("全局 rail 折叠时，折叠条展开同时打开全局 rail与工作台面板", async () => {
         const wrapper = await mountCollapsedSidebar();
         const button = wrapper.get('[data-testid="sidebar-expand"]');
 
         expect(button.attributes("data-global-rail-collapsed")).toBe("true");
-        expect(button.attributes("aria-disabled")).toBe("true");
         expect(button.attributes("aria-label")).toContain(appI18n.global.t("common.globalNav"));
 
         await button.trigger("click");
 
-        expect(useGlobalRailState().value.open).toBe(false);
-        expect(wrapper.emitted("update:open")).toBeUndefined();
-        expect(wrapper.emitted("expand")).toBeUndefined();
+        expect(useGlobalRailState().value.open).toBe(true);
+        expect(wrapper.emitted("update:open")?.at(-1)).toEqual([true]);
+        expect(wrapper.emitted("expand")).toHaveLength(1);
     });
 
     it("全局 rail 开合只改变有效可见性，不重写工作台存储态（半塌陷可恢复）", () => {

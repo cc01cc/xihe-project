@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
     clearTabWorkspace,
     migrateLegacyWorkspace,
+    readActiveRouteWorkspaceId,
+    readActiveWorkspaceId,
     readTabWorkspace,
     readTabWorkspaceId,
+    resetActiveRouteWorkspaceId,
+    writeActiveRouteWorkspaceId,
     writeTabWorkspace,
     writeTabWorkspaceId,
 } from "../workspaceContext";
@@ -11,6 +15,7 @@ import {
 beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    resetActiveRouteWorkspaceId();
 });
 
 describe("workspaceContext", () => {
@@ -46,5 +51,24 @@ describe("workspaceContext", () => {
         writeTabWorkspace({ id: "ws-1" });
         clearTabWorkspace();
         expect(readTabWorkspaceId()).toBeNull();
+    });
+
+    it("uses the committed route id instead of an early-written tab id", () => {
+        writeTabWorkspace({ id: "ws-a" });
+        writeActiveRouteWorkspaceId("ws-a");
+        // 导航目标先写 B：过渡期旧 A 页面仍必须用已提交的 A。
+        writeTabWorkspace({ id: "ws-b" });
+        expect(readActiveRouteWorkspaceId()).toBe("ws-a");
+        expect(readActiveWorkspaceId()).toBe("ws-a");
+        expect(readTabWorkspaceId()).toBe("ws-b");
+    });
+
+    it("falls back to the tab id only before a route is committed", () => {
+        resetActiveRouteWorkspaceId();
+        writeTabWorkspace({ id: "ws-b" });
+        expect(readActiveWorkspaceId()).toBe("ws-b");
+        // 已确认是非工作区路由后，tab id 仍是全局资源的上下文来源。
+        writeActiveRouteWorkspaceId(null);
+        expect(readActiveWorkspaceId()).toBe("ws-b");
     });
 });

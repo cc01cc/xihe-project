@@ -22,9 +22,9 @@ const railSearchTriggerRef = ref<HTMLButtonElement | null>(null);
 const railSearchInputRef = ref<HTMLInputElement | null>(null);
 
 /**
- * task-1681：全局 rail 折叠时，工作台面板不可能单独展开（有效展开态 = 存储偏好 ∧
- * 全局 rail 展开）。此时按钮**禁用**并明确点名「全局导航」这个前置条件，而不是
- * 代用户打开全局 rail（那会把两个折叠状态重新绑在同一击里）。
+ * 全局 rail 是工作台面板的可见性前提（有效展开态 = 存储偏好 ∧ 全局 rail 展开）。
+ * 折叠条上的「展开导航面板」代表用户想恢复整套导航，因此它必须同时展开全局 rail；
+ * 反过来，只展开全局 rail不会自动打开工作台面板，两个存储态仍各自独立。
  *
  * <p>`te` 守卫只为局部测试夹具：产品 locale 一定有 `common.globalNav`；没有该分支
  * 的夹具退回工作台展开文案，避免渲染裸键。产品文案形如「展开导航面板 · 全局导航」。</p>
@@ -32,11 +32,10 @@ const railSearchInputRef = ref<HTMLInputElement | null>(null);
 const expandLabel = computed(() => {
     if (!props.globalRailCollapsed) return t("sidebar.expand");
     if (!te("common.globalNav")) return t("sidebar.expand");
-    return `${t("common.globalNav")} · ${t("sidebar.expand")}`;
+    return `${t("sidebar.expand")} · ${t("common.globalNav")}`;
 });
 
 function onExpandClick() {
-    if (props.globalRailCollapsed) return;
     emit("expand");
 }
 
@@ -100,9 +99,8 @@ function closeRailSearch() {
                 :aria-label="expandLabel"
                 :title="expandLabel"
                 :aria-expanded="false"
-                :aria-disabled="globalRailCollapsed ? 'true' : undefined"
                 :data-global-rail-collapsed="globalRailCollapsed ? 'true' : 'false'"
-                class="flex h-9 w-9 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex h-9 w-9 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 @click="onExpandClick"
             >
                 <PanelLeftOpen class="size-4" aria-hidden="true" />

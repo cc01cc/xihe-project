@@ -109,8 +109,11 @@ const showCollapsedStrip = computed(
 );
 
 function expandSidebar() {
-    // task-1681：工作台展开只改工作台自己的存储态。全局 rail 是否展开由它自己的
-    // 控件决定；把两者绑在同一击里会让「展开工作台」隐式打开全局 rail。
+    // 折叠条的「展开导航面板」恢复整套导航：先打开全局 rail，再打开工作台面板。
+    // 全局 rail 上自己的控件仍可独立收起，不会反向改变工作台存储态。
+    if (railCollapsed.value) {
+        globalRail.value = { ...globalRail.value, open: true };
+    }
     beginExpand();
     emit("update:open", true);
     emit("expand");

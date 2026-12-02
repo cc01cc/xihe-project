@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../../../stores/auth";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import {
     workspacePageOfMeta,
     type WorkspaceNavItem,
@@ -33,21 +34,21 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     );
 
     /**
-     * 当前工作区的**人读名**（task-297）：面包屑中间段要用它，不能让用户看 UUID。
-     *
-     * <p>来源优先级与 `FileTreePanel.vue:53` 一致（`auth.workspace?.name` 优先），
-     * 区别只在回退：面板标题回退成常量「工作区」，而面包屑的中间段**本来就紧跟在常量
-     * 「工作区」后面**，回退成同一个词会读成「工作区 › 工作区」，所以这里回退成 id
-     * （id 不好看但**有信息量**，能区分两个工作区）。</p>
+     * 当前工作区的**人读名**（task-297，task-1753 收口到短 id 回退）。
      *
      * <p>判据：`auth.workspace` 是**当前 tab 选中**的工作区，与路由参数可能短暂不一致
      * （切换工作区的那一帧）。因此只有在 id 对得上时才采用它的 name，否则一律用路由参数
      * ——否则会出现「地址栏是 A、面包屑写 B」的错误读数。</p>
+     *
+     * <p>缺名时回退 `shortId` 而不是完整 UUID：完整 UUID 在面包屑中会被截断，用户仍无法
+     * 从可见段区分两个工作区。短 id 是仓内唯一的对外截断口径。</p>
      */
     const workspaceName = computed(() => {
         const current = auth.workspace;
-        if (current && current.id === workspaceId.value) return current.name || current.id;
-        return workspaceId.value;
+        if (current && current.id === workspaceId.value) {
+            return workspaceDisplayName(current.id, current.name);
+        }
+        return workspaceDisplayName(workspaceId.value, undefined);
     });
 
     /** 路由表里所有工作区二级页，按 `meta.workspacePage.order` 排序。 */

@@ -44,6 +44,7 @@ function toSession(record: ApiSession): Session {
         workspaceId: record.workspaceId,
         // PLAN-0689 D-54: read-only projection of the Session PRIMARY participant; never written back.
         agentPrincipalId: record.agentPrincipalId ?? null,
+        isolation: record.isolation,
         kind: record.kind ?? null,
         spawnedFromSessionId: record.spawnedFromSessionId ?? null,
         spawnedAt: record.spawnedAt ?? null,

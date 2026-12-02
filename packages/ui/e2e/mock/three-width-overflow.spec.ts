@@ -16,7 +16,6 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubSessionProjections } from "./helpers/session-projections";
 import type { Page } from "@playwright/test";
 import { LONG_TIMEOUT_MS } from "../timeouts";
-import { closeDockPanel, openDockPanel } from "../helpers/dock";
 
 const SESSION_ID = "bl341-session";
 const WIDTHS = [
@@ -155,29 +154,24 @@ for (const size of WIDTHS) {
                 .not.toBeNull();
             await expectNoHorizontalOverflow(page, messageArea, "消息区容器");
 
-            // 成员面板：桌面由 dock 的 members 页签承担（打开 → 断言 → 关闭）。
-            // task-137：入口 = 行尾开合图标 → 右栏「+」→ 选类型；关闭 = 该页签自己的关闭按钮。
-            // 1080 下默认 files/monitor 两份页签会占满可见行，members 会进入「更多面板」；
-            // 先关默认页签腾出槽位，让本用例继续验证 members 页签本身的可见性。
-            for (const id of ["monitor", "files"] as const) {
-                if ((await page.getByTestId(`dock-tab-${id}`).count()) > 0) {
-                    await closeDockPanel(page, id);
-                }
-            }
-            await openDockPanel(page, "members");
-            const panel = page.locator('[data-testid="session-participants-panel"]');
+            // 成员面板：成员已随 task-236 提升为工作区一级页；右栏 dock 不再提供
+            // `members` 页签（单测明确断言其不存在）。本用例仍验证同一块
+            // `SessionParticipantsPanel`，但走它现在的宿主：成员页。
+            await page.goto(
+                "/workbench/11111111-1111-4111-8111-111111111111/members",
+            );
+            const panel = page.locator('[data-testid="workspace-members-page"]');
             await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
             await expectNoHorizontalOverflow(
                 page,
-                '[data-testid="session-participants-panel"]',
-                "成员面板",
+                '[data-testid="workspace-members-page"]',
+                "成员页",
             );
             await expectNoHorizontalOverflow(
                 page,
-                '[data-testid="participants-list"]',
-                "成员名单列表",
+                '[data-testid="workspace-members-list"]',
+                "成员列表",
             );
-            await closeDockPanel(page, "members");
 
             await page.screenshot({
                 path: `H:/zeotmp/t56-bl318/bl341-${size.width}.png`,

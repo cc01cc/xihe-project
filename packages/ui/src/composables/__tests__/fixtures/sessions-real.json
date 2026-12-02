@@ -2,6 +2,7 @@
     "id": "50871f07-78ef-477f-9e12-2e23791160a3",
     "workspaceId": "1a91c0d5-dcf3-458d-80b5-dcd9980f28aa",
     "agentPrincipalId": "02f443a3-cde8-4297-9c73-707350e9ab95",
+    "isolation": "workspace",
     "title": "m3-read-face-mw2hkzf6",
     "modelProvider": "custom-openai-compatible",
     "modelName": "m3-model",

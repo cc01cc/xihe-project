@@ -372,6 +372,10 @@ export function normalizeSession(
         workspaceId: workspaceId ?? null,
         agentPrincipalId:
             typeof record.agentPrincipalId === "string" ? record.agentPrincipalId : null,
+        isolation:
+            record.isolation === "scoped" || record.isolation === "workspace"
+                ? record.isolation
+                : undefined,
         // PLAN-0655 T1.5 / PLAN-0659 T1.4：委派 lineage 必须在 list 投影里透传。
         // OpenAPI 的 Session 契约（`required: [kind, spawnedFromSessionId, spawnedFromRunId,
         // spawnedAt]`）与 `stores/session.ts#toSession` 都消费这三个字段；此前 normalize 把
