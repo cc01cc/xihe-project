@@ -86,9 +86,9 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
     /** PLAN-0641 T7.5 (BL-260): CP→Runtime direct_attach 注册推送。 */
     @org.springframework.beans.factory.annotation.Autowired
     com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient runtimeWorkspaceClient;
-    /** task-1726: optional projection so delete does not claim a terminal was released. */
+    /** task-1726: optional lifecycle port so delete does not claim a terminal was released. */
     @org.springframework.beans.factory.annotation.Autowired
-    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.mcp.TerminalWorkspaceProjection>
+    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.workspace.WorkspaceTerminalLifecyclePort>
             terminalSandboxes;
     final WorkspaceAccessSupport access;
     final WorkspaceLifecycleSupport lifecycle;

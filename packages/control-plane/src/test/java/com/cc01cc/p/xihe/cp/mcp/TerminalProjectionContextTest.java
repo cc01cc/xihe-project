@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import com.cc01cc.p.xihe.cp.workspace.WorkspaceTerminalLifecyclePort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class TerminalProjectionContextTest {
     @Autowired
     private TerminalSandboxRegistry registry;
     @Autowired
-    private TerminalWorkspaceProjection projection;
+    private WorkspaceTerminalLifecyclePort projection;
     @Autowired
     private TerminalSandboxRepository repository;
     @Autowired

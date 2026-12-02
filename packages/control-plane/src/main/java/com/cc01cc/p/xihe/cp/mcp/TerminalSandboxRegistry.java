@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.workspace.WorkspaceTerminalLifecyclePort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -30,7 +31,7 @@ import java.util.regex.Pattern;
  * same row by invocation id.</p>
  */
 @Service
-public class TerminalSandboxRegistry implements TerminalWorkspaceProjection {
+public class TerminalSandboxRegistry implements WorkspaceTerminalLifecyclePort {
 
     private static final Logger logger = LoggerFactory.getLogger(TerminalSandboxRegistry.class);
     private static final Pattern CLOSED_TERMINAL =

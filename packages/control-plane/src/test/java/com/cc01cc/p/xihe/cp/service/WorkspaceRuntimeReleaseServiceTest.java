@@ -2,10 +2,10 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceLifecycleOperation;
-import com.cc01cc.p.xihe.cp.mcp.TerminalWorkspaceProjection;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceLifecycleOperationRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceClient;
+import com.cc01cc.p.xihe.cp.workspace.WorkspaceTerminalLifecyclePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -44,7 +44,7 @@ class WorkspaceRuntimeReleaseServiceTest {
     private JobStateService jobStateService;
     private RuntimeWorkspaceClient runtimeWorkspaceClient;
     private ApplicationContext applicationContext;
-    private TerminalWorkspaceProjection terminalSandboxes;
+    private WorkspaceTerminalLifecyclePort terminalSandboxes;
     private WorkspaceRuntimeReleaseService service;
     private WorkspaceLifecycleOperation saved;
 
@@ -54,7 +54,7 @@ class WorkspaceRuntimeReleaseServiceTest {
         jobStateService = Mockito.mock(JobStateService.class);
         runtimeWorkspaceClient = Mockito.mock(RuntimeWorkspaceClient.class);
         applicationContext = Mockito.mock(ApplicationContext.class);
-        terminalSandboxes = Mockito.mock(TerminalWorkspaceProjection.class);
+        terminalSandboxes = Mockito.mock(WorkspaceTerminalLifecyclePort.class);
         service = new WorkspaceRuntimeReleaseService(operations, jobStateService,
                 runtimeWorkspaceClient, applicationContext, terminalSandboxes);
         when(applicationContext.getBean(WorkspaceRuntimeReleaseService.class)).thenReturn(service);
