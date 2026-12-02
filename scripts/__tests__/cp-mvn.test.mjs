@@ -13,6 +13,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,7 +36,7 @@ function check(value) {
 }
 
 test('cp-mvn: 合法值与非法值的前置校验（Windows）', { skip: !win }, () => {
-    const legal = ['C:/zeotmp/cp-build-a', 'target-lane', '/tmp/cp-build']
+    const legal = ['C:/zeotmp/cp-build-a', 'target-lane', '/tmp/cp-build', 'target-with.dots']
     for (const value of legal) {
         const result = check(value)
         assert.equal(result.status, 0, `${value}: ${result.stderr}`)
@@ -56,4 +57,29 @@ test('cp-mvn: 合法值与非法值的前置校验（Windows）', { skip: !win }
         assert.match(result.stderr, reason)
         assert.match(result.stderr, /正确写法示例/u)
     }
+
+    const empty = check('')
+    assert.equal(empty.status, 1, 'empty: expected exit 1')
+    assert.match(empty.stderr, /缺少 -TargetDir|值为空/u)
+})
+
+test('cp-mvn: 裸 mvn validate 对非法值先失败且不建仓库目录', { skip: !win }, () => {
+    const repo = join(here, '..', '..', 'packages', 'control-plane')
+    const targetName = `task-1754-${String(Math.random()).slice(2, 10)}`
+    const illegal = `H:\\zeotmp\\${targetName}`
+    const result = spawnSync(
+        'cmd.exe',
+        ['/d', '/s', '/c', 'mvn', '-o', '-q', `-Dxihe.target.dir=${illegal}`, 'validate'],
+        { cwd: repo, encoding: 'utf8', windowsVerbatimArguments: true },
+    )
+    const repositoryDirectory = join(
+        repo,
+        'packages',
+        'control-plane',
+        `H${String.fromCodePoint(0xf03a)}`,
+    )
+    assert.equal(result.status, 1, `expected mvn validate to fail: ${result.stderr}`)
+    assert.match(result.stderr || result.stdout, /xihe\.target\.dir|enforcer/i)
+    assert.equal(existsSync(repositoryDirectory), false)
+    assert.equal(existsSync(join(repo, 'packages', 'control-plane', targetName)), false)
 })

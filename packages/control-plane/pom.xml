@@ -63,7 +63,8 @@
           each other's class files mid-test. Prefer a directory outside the checkout:
           `C:/zeotmp/cp-build-a`.
 
-          Accepted values (checked by `scripts/cp-mvn.ps1` before Maven runs, task-1754):
+          Accepted values (the same predicate is enforced by `scripts/cp-mvn.ps1` and by the
+          `validate`-phase Enforcer guard, task-1754):
           - `C:/zeotmp/cp-build-a` — absolute with forward slashes
           - `target-lane` — exactly one relative segment under this package
 
@@ -75,8 +76,12 @@
           Default = `${project.basedir}/target${xihe.build.suffix}`, i.e. byte-for-byte the previous
           behaviour: plain `mvn` still uses `target/`, and `-Dxihe.build.suffix=-b` still produces
           `target-b/`. An explicit `-Dxihe.target.dir` wins over the suffix (it is the absolute form).
+          The guard is deliberately scoped to the explicit property: when it is absent, the
+          default keeps working untouched; when it is present, the profile below switches
+          `<directory>` to the user value and enables the guard before Checkstyle runs.
         -->
         <xihe.target.dir>${project.basedir}/target${xihe.build.suffix}</xihe.target.dir>
+        <xihe.target.dir.guard.skip>true</xihe.target.dir.guard.skip>
         <!--
           task-243: surefire fork count for `mvn test` (multi-core execution).
 
@@ -347,6 +352,39 @@
             </resource>
         </resources>
         <plugins>
+            <!-- task-1754: the only lifecycle guard for build-directory values.
+                 Why this position: it must be the first execution in `validate`, before
+                 Checkstyle (the next validate-phase execution) can resolve an invalid
+                 `<directory>` and create a repository-local path. A custom profile switch
+                 keeps default builds free of the Enforcer download and keeps the guard
+                 armed only when `-Dxihe.target.dir` is explicit. The regex is the
+                 single predicate mirrored by `scripts/cp-mvn.ps1`; do not add a second
+                 grammar. When the user asks for help or a refusal, the error text names
+                 the expected PowerShell form. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>guard-xihe-target-dir</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${xihe.target.dir.guard.skip}</skip>
+                            <rules>
+                                <requireProperty>
+                                    <property>xihe.target.dir</property>
+                                    <regex>^(?:(?:[A-Za-z]:/|/)(?:[^\\:/\p{C}]+(?:/|$))+?|(?![.])[^\\/:\p{C}]+)$</regex>
+                                    <message>非法 xihe.target.dir；只接受 / 分隔绝对路径或单段相对后缀。PowerShell 示例：mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile</message>
+                                </requireProperty>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -455,6 +493,24 @@
         </plugins>
     </build>
     <profiles>
+        <!-- task-1754: activate only when the user supplies the override explicitly.
+             Property activation is based on presence, so an explicit empty value also
+             enters this profile and is rejected by the guard. The default path
+             (`target` / `target-b`) never activates it. -->
+        <profile>
+            <id>xihe-target-dir-explicit</id>
+            <activation>
+                <property>
+                    <name>xihe.target.dir</name>
+                </property>
+            </activation>
+            <properties>
+                <xihe.target.dir.guard.skip>false</xihe.target.dir.guard.skip>
+            </properties>
+            <build>
+                <directory>${xihe.target.dir}</directory>
+            </build>
+        </profile>
         <!-- PLAN-eff/task-13 M1：2-shard 切分（按 M0 实测的包级秒数装箱，两半各 ≈480 s）。
              用法：两个进程并行，各自一个 JVM / 一个单例容器：
                  mvn -o test -Pl2-shard-a
