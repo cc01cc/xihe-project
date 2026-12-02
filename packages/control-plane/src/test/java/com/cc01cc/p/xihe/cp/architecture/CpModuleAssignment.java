@@ -84,6 +84,12 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("Runtime")) {
             return "runtime";
         }
+        if (name.startsWith("Terminal")) {
+            return "runtime";
+        }
+        if (name.equals("RunRootGrantsService")) {
+            return "chat";
+        }
         if (name.startsWith("RunCheckpoint")) {
             return "checkpoint";
         }
@@ -233,6 +239,17 @@ final class CpModuleAssignment implements SliceAssignment {
         // unassigned-type error.
         if (name.startsWith("TeamTask")) {
             return "chat";
+        }
+        // task-1653: the collaboration-ref visibility seam reads the workspace task,
+        // calendar, announcement and decision faces. Those rows and services belong
+        // to the workspace collaboration surface, so keep the aggregator there rather
+        // than growing a one-type module or splitting its dependencies across slices.
+        if (name.startsWith("RefVisibility") || name.startsWith("RefResolver")) {
+            return "workspace";
+        }
+        if (name.startsWith("Calendar") || name.startsWith("Announcement")
+                || name.startsWith("CollabDecision") || name.equals("DecisionService")) {
+            return "workspace";
         }
         // PLAN-0646 MVP: the conversation-thread seam (entity/repository/service live in the mixed
         // packages) belongs to the chat/session pipeline; its nested AttachResult is covered because

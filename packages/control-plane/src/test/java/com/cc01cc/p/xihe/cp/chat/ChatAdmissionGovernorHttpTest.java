@@ -19,7 +19,6 @@ import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.policy.ResourceGovernor;
 import com.cc01cc.p.xihe.cp.policy.ResourceKey;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -151,7 +150,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
     @Autowired private SessionRepository sessionRepository;
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private ProviderConnectionRepository connectionRepository;
-    @Autowired private ProviderCredentialLeaseService credentialLeases;
+    @Autowired private ChatProviderLeasePort credentialLeases;
     @Autowired private ChatRunRecoveryService chatRunRecoveryService;
     @Autowired private ResourceGovernor governor;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -175,6 +174,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
     private ProviderConnection connection;
     private String firstSessionId;
     private String secondSessionId;
+    private String primaryParticipantId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -201,6 +201,8 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
         connection = createConnection("admission-" + UUID.randomUUID(), 1);
         firstSessionId = createBoundSession("First", connection);
         secondSessionId = createBoundSession("Second", connection);
+        primaryParticipantId = sessionParticipantService
+                .responderFor(UUID.fromString(firstSessionId), null).participantId().toString();
         openSse(firstSessionId);
         openSse(secondSessionId);
     }
@@ -234,7 +236,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.ACCEPTED.value(), first.getStatusCode().value(), body(first));
         String heldRunId = String.valueOf(first.getBody().get("runId"));
 
-        ResponseEntity<Map> refused = postChat(secondSessionId, "must be refused at admission");
+        ResponseEntity<Map> refused = postChatAcceptingError(secondSessionId, "must be refused at admission");
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), refused.getStatusCode().value(),
                 "D28: the refusal must be the HTTP answer, not an asynchronous run failure: " + body(refused));
@@ -275,7 +277,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
                 "idem-" + UUID.randomUUID(), "hash", "custom-openai-compatible", "wire-model", "none", "running");
         chatRunRepository.saveAndFlush(abandoned);
 
-        ProviderCredentialLeaseService.Admission admission = credentialLeases.admit(
+        ChatProviderLeasePort.Admission admission = credentialLeases.admit(
                 recoveredConnection.getId().toString(), "custom-openai-compatible", "wire-model", null);
         assertFalse(admission.isEmpty(), "the fixture connection is admit-able");
         governor.bindToRun(runId, admission.leases());
@@ -301,6 +303,8 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
         String sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.fromString(sessionId));
+        session.setConfigSnapshot(
+                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
         ChatBindingTestSupport.bind(session, boundConnection, requestTemplates);
         sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(sessionId, principalId);
@@ -321,15 +325,36 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> postChat(String sessionId, String content) {
-        Map<String, Object> request = Map.of(
-                "sessionId", sessionId,
-                "branchId", branchPathService.ensureRootBranchId(sessionId),
-                "content", content);
+        Map<String, Object> request = new java.util.LinkedHashMap<>();
+        request.put("sessionId", sessionId);
+        request.put("branchId", branchPathService.ensureRootBranchId(sessionId));
+        request.put("content", content);
+        request.put("toParticipantIds", List.of(sessionParticipantService
+                .responderFor(UUID.fromString(sessionId), null).participantId().toString()));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
+    }
+
+    private ResponseEntity<Map> postChatAcceptingError(String sessionId, String content) {
+        Map<String, Object> request = new java.util.LinkedHashMap<>();
+        request.put("sessionId", sessionId);
+        request.put("branchId", branchPathService.ensureRootBranchId(sessionId));
+        request.put("content", content);
+        request.put("toParticipantIds", List.of(sessionParticipantService
+                .responderFor(UUID.fromString(sessionId), null).participantId().toString()));
+        return restClient.restClientBuilder()
+                .build()
+                .method(HttpMethod.POST)
+                .uri(baseUrl + "/api/v1/chat")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .exchange((req, res) -> ResponseEntity.status(res.getStatusCode())
+                        .headers(res.getHeaders())
+                        .body(res.bodyTo(Map.class)));
     }
 
     private void awaitTerminal(String runId) throws InterruptedException {
