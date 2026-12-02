@@ -5,6 +5,7 @@ import {
     updateProviderConnection,
     verifyProviderConnection,
 } from "../../../services/providerConnectionService";
+import { request } from "../../../composables/api";
 import type { ProviderCatalog } from "../../../types/provider";
 import type {
     ProviderConnection,
@@ -151,5 +152,21 @@ export async function completeFirstRunProviderSetup(
             model,
         }),
     });
+    // task-1727: the effective profile is not enough for a new Session. The seeded Agent's own
+    // model intent is resolved first, so leave the same catalog-declared model on those subjects.
+    // The server owns the owner check and the seeded-subject filter; the browser sends no ids.
+    try {
+        await request("/bootstrap/first-run-provider/bind-agents", {
+            method: "POST",
+            body: JSON.stringify({ providerId: current.providerId }),
+        });
+    } catch {
+        return {
+            connection: current,
+            model,
+            models,
+            errorCode: "FIRST_RUN_AGENT_BINDING_FAILED",
+        };
+    }
     return { connection: current, model, models, errorCode: null };
 }

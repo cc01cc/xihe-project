@@ -285,6 +285,25 @@ describe("OnboardingView validation (BL-151)", () => {
 });
 
 describe("OnboardingView managed MCP runtime", () => {
+    it("surfaces an Agent-binding failure as its own 智能体配置存在问题 copy", async () => {
+        routeMock.query = { providerSetup: "1" };
+        setupProviderMock.mockResolvedValue({
+            connection: { providerId: "deepseek" },
+            model: "deepseek-flash",
+            models: ["deepseek-flash"],
+            errorCode: "FIRST_RUN_AGENT_BINDING_FAILED",
+        });
+        const wrapper = mountView();
+        await settle();
+        await wrapper.find("#first-run-provider-key").setValue("sk-test");
+        await wrapper.find("form").trigger("submit");
+        await settle();
+
+        expect(wrapper.text()).toContain("onboarding.providerWizardAgentBindingFailed");
+        expect(wrapper.find("#first-run-provider-key").exists()).toBe(true);
+        wrapper.unmount();
+    });
+
     it("安装期间显示服务端下载进度，并在完成后停止轮询", async () => {
         let finishInstall: (value: typeof installedRuntime) => void = () => {};
         const installResult = new Promise<typeof installedRuntime>((resolve) => {

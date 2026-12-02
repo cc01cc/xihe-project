@@ -35,6 +35,8 @@ export const messages = {
             providerWizardSubmit: "校验并完成配置",
             providerWizardBusy: "正在校验并写入默认模型…",
             providerWizardFailed: "凭据配置未完成，请检查密钥与网络后重试",
+            providerWizardAgentBindingFailed:
+                "智能体配置存在问题：默认智能体未能绑定 DeepSeek 模型，请检查智能体配置后重试。",
             providerWizardReady: "配置完成，默认模型为 {model}。",
             providerWizardFinish: "进入工作区",
             providerWizardGoSettings: "改为前往设置",
@@ -114,6 +116,8 @@ export const messages = {
             providerWizardBusy: "Verifying and writing the default model…",
             providerWizardFailed:
                 "The credential setup did not finish. Check the key and network, then retry",
+            providerWizardAgentBindingFailed:
+                "Agent configuration is incomplete: the default Agent could not be bound to the DeepSeek model. Check the Agent configuration and retry.",
             providerWizardReady: "Setup complete. The default model is {model}.",
             providerWizardFinish: "Enter the workspace",
             providerWizardGoSettings: "Go to settings instead",

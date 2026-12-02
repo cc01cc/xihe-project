@@ -186,6 +186,10 @@ async function saveProviderKey() {
             instanceAdmin: auth.isAdmin,
             configStore: useConfigStore(),
         });
+        if (result.errorCode === "FIRST_RUN_AGENT_BINDING_FAILED") {
+            providerError.value = t("onboarding.providerWizardAgentBindingFailed");
+            return;
+        }
         if (result.errorCode) {
             providerError.value = `${t("onboarding.providerWizardFailed")} (${result.errorCode})`;
             return;

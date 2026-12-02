@@ -106,6 +106,8 @@ import java.util.UUID;
 public class FirstRunContentSeeder {
 
     private static final Logger logger = LoggerFactory.getLogger(FirstRunContentSeeder.class);
+    /** task-1727: first-run Agent binding is incomplete, not a provider failure. */
+    public static final String FIRST_RUN_AGENT_BINDING_FAILED_CODE = "FIRST_RUN_AGENT_BINDING_FAILED";
 
     /** Independently retryable first-run units. Order is the dependency order. */
     static final String GROUP_CONNECTIONS = "connections";
@@ -974,6 +976,74 @@ public class FirstRunContentSeeder {
                     providerId);
             return FirstRunSeedModelIntent.Intent.pending();
         }
+    }
+
+    /**
+     * task-1727: the first-run credential step must leave the seeded subjects with a resolvable model
+     * intent, not only an effective {@code model-config.profile}. A Session resolves its Agent default
+     * before its profile, so a subject whose intent is still pending reports "no provider binding" even
+     * though the user just verified DeepSeek.
+     *
+     * <p>This reuses the same catalog reader the seed used at creation time and the same principal
+     * settings write face. It runs only for the subjects created by this seed owner; a subject that
+     * already has an intent is left untouched, so a later operator edit is not overwritten.</p>
+     */
+    public int applyModelIntentToSeededSubjects(User owner, String providerId) {
+        FirstRunSeedModelIntent.Intent intent = FirstRunSeedModelIntent.fromCatalog(
+                providerCatalog, providerId);
+        if (intent.pendingBinding()) {
+            return 0;
+        }
+        int updated = 0;
+        for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(owner.getId().toString())) {
+            if (!seedSubjectNames().contains(subject.getName())) {
+                continue;
+            }
+            if (subject.getDefaultModelProvider() != null && !subject.getDefaultModelProvider().isBlank()
+                    && subject.getDefaultModelName() != null && !subject.getDefaultModelName().isBlank()) {
+                continue;
+            }
+            agentPrincipalService.applyPrincipalSettings(owner.getId().toString(), subject.getId(),
+                    new AgentPrincipalService.PrincipalSettingsPatch(
+                            null, false, null, false, null, false,
+                            intent.provider(), true, intent.model(), true, null, false, null, false));
+            updated++;
+        }
+        if (updated > 0) {
+            logger.info("seed-content: applied model intent to seeded subjects provider={} model={} updated={}",
+                    intent.provider(), intent.model(), updated);
+        }
+        return updated;
+    }
+
+    /**
+     * task-1727: the onboarding credential step calls this after the provider profile is written with
+     * the first-run owner resolved by the caller. It never trusts a caller-supplied principal list and
+     * binds only the seed's own subject names. A missing/incomplete seed is a named
+     * {@code FIRST_RUN_AGENT_BINDING_FAILED}, not a silent success.
+     */
+    public int bindSeededAgentsToProvider(User owner, String providerId) {
+        int updated = applyModelIntentToSeededSubjects(owner, providerId);
+        if (updated == 0) {
+            List<AgentPrincipal> found = agentPrincipals.findByCreatedByUserId(owner.getId().toString())
+                    .stream()
+                    .filter(subject -> seedSubjectNames().contains(subject.getName()))
+                    .toList();
+            boolean alreadyBound = found.size() == seedSubjectNames().size()
+                    && found.stream().allMatch(subject ->
+                            subject.getDefaultModelProvider() != null
+                                    && !subject.getDefaultModelProvider().isBlank()
+                                    && subject.getDefaultModelName() != null
+                                    && !subject.getDefaultModelName().isBlank());
+            if (!alreadyBound) {
+                logger.warn("seed-content: first-run model bind skipped provider={} owner={}",
+                        providerId, owner.getId());
+                throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
+                        FIRST_RUN_AGENT_BINDING_FAILED_CODE,
+                        "The seeded agent subjects do not have a resolvable model intent");
+            }
+        }
+        return updated;
     }
 
     private void loadStatus() {
