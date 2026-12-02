@@ -74,6 +74,7 @@ import {
     mockScheduledTaskListPage,
     mockWorkspaceGitStatus,
 } from "./data/scheduledTasks";
+import { handleWorkspaceTaskResource } from "./data/workspaceTasks";
 
 /**
  * task-137 rev2（Lead 2026-11-11 拍板）：**真实 UI + mock 数据** —— 数据在**网络层** mock。
@@ -993,6 +994,57 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 const jobsMatch = path.match(/^\/workspaces\/([^/]+)\/jobs$/);
                 if (jobsMatch && (req.method ?? "GET") === "GET") {
                     return respond(200, mockWorkspaceJobs(jobsMatch[1]));
+                }
+                /**
+                 * task-1649：工作区任务面。此前预览车道没有 `/workspaces/{id}/tasks`，
+                 * 任务页一进来就是 404 `MOCK_ENDPOINT_MISSING`，错误 Alert 与空态还会同时出现。
+                 * 这里把读面与写面都交给 `data/workspaceTasks.ts`：GET 回 `{tasks}`，
+                 * POST/PATCH/DELETE 回裸 TaskView，形状与 CP `WorkspaceTaskController` 一致。
+                 */
+                if (/^\/workspaces\/[^/]+\/tasks(?:\/|$)/.test(path)) {
+                    const taskMethod = req.method ?? "GET";
+                    const readTaskBody = (): Promise<Record<string, unknown>> =>
+                        new Promise((resolveBody) => {
+                            let raw = "";
+                            req.on("data", (chunk: unknown) => {
+                                raw += String(chunk);
+                            });
+                            req.on("end", () => {
+                                try {
+                                    resolveBody(
+                                        raw ? (JSON.parse(raw) as Record<string, unknown>) : {},
+                                    );
+                                } catch {
+                                    resolveBody({});
+                                }
+                            });
+                        });
+                    void handleWorkspaceTaskResource({
+                        method: taskMethod,
+                        path,
+                        url,
+                        readJsonBody: readTaskBody,
+                    })
+                        .then((result) => {
+                            if (!result) {
+                                return respond(404, {
+                                    code: "MOCK_ENDPOINT_MISSING",
+                                    detail: path,
+                                });
+                            }
+                            options.log?.(`[mock-api] ${taskMethod} ${path} → ${result.status}`);
+                            return respond(result.status, result.body);
+                        })
+                        .catch((cause: unknown) => {
+                            options.log?.(
+                                `[mock-api] ${taskMethod} ${path} 处理失败：${String(cause)}`,
+                            );
+                            respond(500, {
+                                code: "MOCK_HANDLER_FAILED",
+                                requestId: "mock-request",
+                            });
+                        });
+                    return;
                 }
                 /**
                  * task-72：工作区**自动化任务**页的列表读面（Lead 实拍整页红条的唯一失败项

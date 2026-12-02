@@ -3,9 +3,10 @@ import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
 import { logger } from "../../../lib/logger";
-import { presentCauseError } from "../../../lib/errorMessages";
+import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { formatDate } from "../../../lib/dateFormat";
 import { shortId } from "../../../lib/shortId";
+import { useAuthStore } from "../../../stores/auth";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -63,11 +64,13 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const auth = useAuthStore();
 const K = "workspaceTask.";
 const rows = ref<WorkspaceTaskView[]>([]);
 const detail = ref<WorkspaceTaskView | null>(null);
 const loading = ref(false);
-const error = ref<string | null>(null);
+const loadError = ref<ErrorPresentation | null>(null);
+const actionError = ref<ErrorPresentation | null>(null);
 const saving = ref(false);
 const selectedId = ref<string | null>(props.taskId);
 const composerOpen = ref(false);
@@ -84,13 +87,14 @@ const teamError = ref<string | null>(null);
 
 const isSession = computed(() => props.mode === "session");
 const isWorkspace = computed(() => props.mode === "workspace");
+const canWrite = computed(() => auth.canWriteWorkspace);
 const counts = computed(() => countWorkspaceTasks(rows.value));
 const selected = computed(
     () => detail.value ?? rows.value.find((row) => row.taskId === selectedId.value) ?? null,
 );
 
-function copyError(cause: unknown): string {
-    return presentCauseError(t, cause, t("common.error")).copy;
+function presentError(cause: unknown): ErrorPresentation {
+    return presentCauseError(t, cause, t("common.error"));
 }
 
 function resetForm() {
@@ -102,11 +106,13 @@ function resetForm() {
 }
 
 function openCreate() {
+    if (!canWrite.value) return;
     resetForm();
     composerOpen.value = true;
 }
 
 function openEdit(task: WorkspaceTaskView) {
+    if (!canWrite.value) return;
     form.subject = task.subject;
     form.description = task.description ?? "";
     form.acceptanceCriteria = task.acceptanceCriteria ?? "";
@@ -149,7 +155,8 @@ function applyRows(raw: unknown[]): WorkspaceTaskView[] {
 
 async function reload() {
     loading.value = true;
-    error.value = null;
+    loadError.value = null;
+    actionError.value = null;
     try {
         if (props.mode === "detail" && props.taskId !== null) {
             const task = await workspaceTasksApi.get(props.workspaceId, props.taskId);
@@ -170,7 +177,9 @@ async function reload() {
             detail.value = rows.value.find((row) => row.taskId === selectedId.value) ?? null;
         }
     } catch (cause) {
-        error.value = copyError(cause);
+        loadError.value = presentError(cause);
+        rows.value = [];
+        detail.value = null;
         logger.warn("workspace_tasks_load_failed", cause);
     } finally {
         loading.value = false;
@@ -187,7 +196,7 @@ async function loadTeamBoard() {
         const board = await workspaceTasksApi.getSessionTeamBoard(props.sessionId as string);
         teamRows.value = normalizeTeamTaskProjection(board.tasks, board.teamRootSessionId);
     } catch (cause) {
-        teamError.value = copyError(cause);
+        teamError.value = presentError(cause).copy;
         logger.warn("workspace_task_team_board_load_failed", cause);
     } finally {
         teamLoading.value = false;
@@ -195,13 +204,14 @@ async function loadTeamBoard() {
 }
 
 async function mutate(action: () => Promise<unknown>) {
+    if (!canWrite.value) return;
     saving.value = true;
-    error.value = null;
+    actionError.value = null;
     try {
         await action();
         await reload();
     } catch (cause) {
-        error.value = copyError(cause);
+        actionError.value = presentError(cause);
         logger.warn("workspace_task_mutation_failed", cause);
     } finally {
         saving.value = false;
@@ -274,9 +284,32 @@ watch(
 
 <template>
     <div class="space-y-3" data-testid="workspace-task-panel">
-        <Alert v-if="error" variant="destructive" data-testid="workspace-task-error">
-            <AlertTitle>{{ t("teamBoard.errorTitle") }}</AlertTitle>
-            <AlertDescription>{{ error }}</AlertDescription>
+        <Alert v-if="actionError" variant="destructive" data-testid="workspace-task-action-error">
+            <AlertTitle>{{ t("common.error") }}</AlertTitle>
+            <AlertDescription>
+                <p>{{ actionError.copy }}</p>
+                <details
+                    v-if="actionError.code || actionError.technicalDetail"
+                    class="mt-2 text-xs"
+                >
+                    <summary class="cursor-pointer text-muted-foreground">
+                        {{ t("errors.technicalDetail") }}
+                    </summary>
+                    <p v-if="actionError.code" class="mt-1 text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            data-testid="workspace-task-action-error-code"
+                            >{{ actionError.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="actionError.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        data-testid="workspace-task-action-error-detail"
+                        >{{ actionError.technicalDetail }}</pre>
+                </details>
+            </AlertDescription>
         </Alert>
 
         <SettingsSectionCard
@@ -287,6 +320,7 @@ watch(
         >
             <template v-if="isWorkspace" #actions>
                 <Button
+                    v-if="canWrite"
                     size="sm"
                     type="button"
                     data-testid="workspace-task-create"
@@ -298,7 +332,7 @@ watch(
             </template>
 
             <div
-                v-if="!loading"
+                v-if="!loading && loadError === null"
                 class="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
                 data-testid="workspace-task-counts"
             >
@@ -314,6 +348,45 @@ watch(
                 <Skeleton class="h-8 w-5/6" />
             </div>
 
+            <Alert v-else-if="loadError" variant="destructive" data-testid="workspace-task-error">
+                <AlertTitle>{{ t("teamBoard.errorTitle") }}</AlertTitle>
+                <AlertDescription>
+                    <p data-testid="workspace-task-error-copy" role="alert">
+                        {{ loadError.copy }}
+                    </p>
+                    <details
+                        v-if="loadError.code || loadError.technicalDetail"
+                        class="mt-2 text-xs"
+                    >
+                        <summary class="cursor-pointer text-muted-foreground">
+                            {{ t("errors.technicalDetail") }}
+                        </summary>
+                        <p v-if="loadError.code" class="mt-1 text-muted-foreground">
+                            {{ t("errors.errorCodeLabel") }}
+                            <code
+                                class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                                data-testid="workspace-task-error-code"
+                                >{{ loadError.code }}</code
+                            >
+                        </p>
+                        <pre
+                            v-if="loadError.technicalDetail"
+                            class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                            data-testid="workspace-task-error-detail"
+                            >{{ loadError.technicalDetail }}</pre>
+                    </details>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="mt-3"
+                        data-testid="workspace-task-retry"
+                        @click="reload"
+                    >
+                        {{ t("common.retry") }}
+                    </Button>
+                </AlertDescription>
+            </Alert>
+
             <Empty v-else-if="rows.length === 0" data-testid="workspace-task-empty">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -324,7 +397,7 @@ watch(
                 </EmptyHeader>
             </Empty>
 
-            <ScrollArea v-else class="max-h-96">
+            <ScrollArea v-else class="max-h-96" data-testid="workspace-task-data">
                 <ul class="divide-y divide-border rounded-md border">
                     <li v-for="task in rows" :key="task.taskId">
                         <div
@@ -431,7 +504,7 @@ watch(
             <template #actions>
                 <div class="flex flex-wrap gap-1.5">
                     <Button
-                        v-if="selected.status === 'pending' && !selected.blocked"
+                        v-if="canWrite && selected.status === 'pending' && !selected.blocked"
                         size="sm"
                         :disabled="saving"
                         data-testid="workspace-task-start"
@@ -441,7 +514,7 @@ watch(
                         {{ t(K + "start") }}
                     </Button>
                     <Button
-                        v-if="selected.status === 'in_progress'"
+                        v-if="canWrite && selected.status === 'in_progress'"
                         size="sm"
                         :disabled="saving"
                         data-testid="workspace-task-complete"
@@ -451,7 +524,10 @@ watch(
                         {{ t(K + "complete") }}
                     </Button>
                     <Button
-                        v-if="selected.status === 'pending' || selected.status === 'in_progress'"
+                        v-if="
+                            canWrite &&
+                            (selected.status === 'pending' || selected.status === 'in_progress')
+                        "
                         size="sm"
                         variant="outline"
                         :disabled="saving"
@@ -462,7 +538,7 @@ watch(
                         {{ t(K + "edit") }}
                     </Button>
                     <Button
-                        v-if="isSession && !sessionLinked(selected)"
+                        v-if="canWrite && isSession && !sessionLinked(selected)"
                         size="sm"
                         variant="outline"
                         :disabled="saving"
@@ -472,7 +548,7 @@ watch(
                         <Link2 class="size-4" aria-hidden="true" />
                         {{ t(K + "linkSession") }}
                     </Button>
-                    <AlertDialog v-if="selected.status !== 'deleted'">
+                    <AlertDialog v-if="canWrite && selected.status !== 'deleted'">
                         <AlertDialogTrigger as-child>
                             <Button
                                 size="sm"
@@ -579,7 +655,7 @@ watch(
                                 {{ t(K + "retired") }}
                             </Badge>
                             <Button
-                                v-else
+                                v-else-if="canWrite"
                                 size="sm"
                                 variant="ghost"
                                 :disabled="saving"
