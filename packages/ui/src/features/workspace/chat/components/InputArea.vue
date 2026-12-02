@@ -135,10 +135,10 @@ const attachmentLocked = computed(() => workspaceLess.value);
  *   真人收到的就是「重要通知」本身、不会作答 ⇒ 结果落 202 的 `notifiedTargets[]`，
  *   run 归属仍是请求序里第一个能作答的智能体（task-87）；
  * - 选中 1..N 个 ⇒ 随消息以 `toParticipantIds` 发出；
- * - 默认不选（空集 = 旧单响应者路径），不写回 Session 绑定、不落 localStorage。
+ * - 默认不选 ⇒ 消息只保存到会话、不启动 Agent 回复；不写回 Session 绑定、不落 localStorage。
  * 纯真人会话里这一栏也必须出现（task-88 判据 1）——「只能发给智能体」是旧口径，已废弃。
  */
-// task-1584：TO/CC 候选、三态载荷与一次性提示搬到 `input-area/useRecipientTargets.ts`。
+// task-1584：TO/CC 候选、三态载荷与普通消息提示搬到 `input-area/useRecipientTargets.ts`。
 const currentUserId = computed(() => authStore.user?.id ?? "");
 const {
     toTargetIds,
@@ -147,10 +147,9 @@ const {
     activeToTargetIds,
     activeToTargetNames,
     unsatRecipients,
-    showToEmptyHint,
     toTargetsPayload,
     onToTargetsFieldChange,
-    markEmptyToHint,
+    hasMentionRecipient,
     ccIds,
     ccCandidates,
     showCcSection,
@@ -201,6 +200,20 @@ watch(
 
 const input = ref(""),
     isComposing = ref(false);
+
+/**
+ * A message with no TO/CC/mention is a valid plain conversation message. Explain the
+ * consequence before sending instead of turning the absence of a recipient into an error.
+ */
+const showNoRecipientHint = computed(
+    () =>
+        participantsStore.sessionId === props.sessionId &&
+        participantsStore.participants !== null &&
+        !noAgentRecipient.value &&
+        activeToTargetIds.value.length === 0 &&
+        ccIds.value.length === 0 &&
+        !hasMentionRecipient(input.value),
+);
 
 // task-1584：附件草稿状态与 preview URL 生命周期搬到 input-area/useComposerAttachments.ts。
 const {
@@ -376,8 +389,6 @@ async function handleSend() {
 
     if (props.queueMode && uploadFailed) return;
     if (attachments.value.length > 0 && uploadedForSubmit.length === 0) return;
-    // task-17：本条真的要被发出去了 —— 此刻才判「显式空 TO」，提前判会把因校验失败而没发出去的那次也算上。
-    markEmptyToHint();
     if (props.queueMode)
         emit(
             "queue",
@@ -687,11 +698,10 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                 tooltip。task-50 的判据不变 —— 说明必须**贴着各自的栏**（tooltip 锚在栏标签上，
                 比原来另起一行更贴），文案仍是同一个 i18n 键（toHint），不硬编码、不自造浮层。
             -->
-            <!-- task-1584：两条一次性提示搬到 input-area/RecipientHints.vue。 -->
+            <!-- task-1584：接收人提示搬到 input-area/RecipientHints.vue。 -->
             <RecipientHints
-                :show-to-empty-hint="showToEmptyHint"
+                :show-no-recipient-hint="showNoRecipientHint"
                 :unsat-recipients="unsatRecipients"
-                @dismiss-to-empty="showToEmptyHint = false"
                 @dismiss-unsat="unsatRecipients = []"
             />
             <!-- task-38 C2（DEV-011 §13.4）：抄送说明同样收进 cc 栏标签后的 tooltip。 -->

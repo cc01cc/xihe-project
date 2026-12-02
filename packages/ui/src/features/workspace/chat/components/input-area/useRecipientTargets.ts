@@ -1,6 +1,6 @@
 /**
- * composer 的收件人状态：TO 多选、CC 旁听、`@` 自动入抄送、显式空 TO 的一次性提示。
- * 来源：InputArea.vue（task-1584 结构拆分，三态 wire 契约与解析规则原样搬迁，无行为变更）。
+ * composer 的收件人状态：TO 多选、CC 旁听、`@` 自动入抄送与普通消息提示。
+ * 来源：InputArea.vue（task-1584 结构拆分，三态 wire 契约与解析规则原样搬迁）。
  */
 import { computed, ref, watch, type ComputedRef } from "vue";
 import type { SessionParticipantView } from "../../../../../types/participant";
@@ -51,10 +51,6 @@ export function useRecipientTargets(deps: {
     /** 深链「不可满足」的用户可见面（`blocked_unsat` 的落点）。 */
     const unsatRecipients = ref<string[]>([]);
 
-    const showToEmptyHint = ref(false);
-    /** 一次性：整个组件生命周期只提示一次（跨会话也不重复打扰；换会话只清可见性，不复位它）。 */
-    const toEmptyHintUsed = ref(false);
-
     /** 发送用的 TO 载荷：非空 ⇒ 数组；空但动过 ⇒ **显式 []**；从未动过 ⇒ undefined（省略）。 */
     const toTargetsPayload = computed(() => {
         if (activeToTargetIds.value.length > 0) return [...activeToTargetIds.value];
@@ -64,20 +60,6 @@ export function useRecipientTargets(deps: {
     function onToTargetsFieldChange(ids: string[]): void {
         toTargetIds.value = [...ids];
         toTargetsTouched.value = true;
-        // task-17：一旦重新选了收件人，上一条留下的「谁都不通知」提示就不再成立，必须立刻消失。
-        if (ids.length > 0) showToEmptyHint.value = false;
-    }
-
-    /**
-     * 发送时判一次「显式空 TO」。判据故意与 `toTargetsPayload` 同源（`[]` 才提示），
-     * 而不是另算一遍 `touched && empty` —— 两种算法迟早会漂。
-     */
-    function markEmptyToHint(): void {
-        if (toEmptyHintUsed.value) return;
-        const payload = toTargetsPayload.value;
-        if (!Array.isArray(payload) || payload.length > 0) return;
-        toEmptyHintUsed.value = true;
-        showToEmptyHint.value = true;
     }
 
     const ccIds = ref<string[]>([]);
@@ -111,8 +93,6 @@ export function useRecipientTargets(deps: {
         () => deps.sessionId(),
         (sessionId) => {
             ccExpanded.value = sessionId ? composerPreferences.isCcExpanded(sessionId) : false;
-            // task-17：换了会话就不该继续看到上一条的提示；一次性额度不复位。
-            showToEmptyHint.value = false;
         },
         { immediate: true },
     );
@@ -205,6 +185,16 @@ export function useRecipientTargets(deps: {
         return ids;
     }
 
+    /** `@all` is a real fan-out target even though it never lands in the CC chip list. */
+    function hasAllMention(text: string): boolean {
+        return /(?:^|\s)@all(?=\s|$)/i.test(text);
+    }
+
+    /** Whether the draft mentions a roster participant (or @all) that can receive this message. */
+    function hasMentionRecipient(text: string): boolean {
+        return hasAllMention(text) || mentionedParticipantIds(text).length > 0;
+    }
+
     // 草稿变化时把 @命中 的参与者放进抄送 chips；文本不再含某个 @ 时解除它的手动移除压制。
     function syncMentionsToCc(text: string): void {
         const mentioned = mentionedParticipantIds(text);
@@ -229,10 +219,9 @@ export function useRecipientTargets(deps: {
         activeToTargetIds,
         activeToTargetNames,
         unsatRecipients,
-        showToEmptyHint,
         toTargetsPayload,
         onToTargetsFieldChange,
-        markEmptyToHint,
+        hasMentionRecipient,
         ccIds,
         ccCandidates,
         showCcSection,

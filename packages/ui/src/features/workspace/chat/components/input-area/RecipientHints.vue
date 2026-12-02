@@ -3,16 +3,15 @@ import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
 
 /**
- * composer 收件人栏的两条一次性提示（显式空 TO / 深链不可满足）。
- * 来源：InputArea.vue（task-1584 结构拆分，模板与 testid 原样搬迁，无行为变更）。
+ * composer 收件人栏的非阻塞提示（没有接收人的普通消息 / 深链不可满足）。
+ * 来源：InputArea.vue（task-1584 结构拆分）。
  */
 defineProps<{
-    showToEmptyHint: boolean;
+    showNoRecipientHint: boolean;
     unsatRecipients: string[];
 }>();
 
 const emit = defineEmits<{
-    "dismiss-to-empty": [];
     "dismiss-unsat": [];
 }>();
 
@@ -21,21 +20,13 @@ const { t } = useI18n();
 
 <template>
     <div
-        v-if="showToEmptyHint"
-        data-testid="chat-to-empty-hint"
+        v-if="showNoRecipientHint"
+        data-testid="composer-no-recipient-hint"
         role="status"
         class="flex items-start gap-2 px-2 text-xs text-muted-foreground"
     >
         <Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span class="min-w-0 flex-1 leading-relaxed">{{ t("chat.input.toEmptyHint") }}</span>
-        <button
-            type="button"
-            data-testid="chat-to-empty-hint-dismiss"
-            class="shrink-0 rounded-sm px-1 transition-colors hover:text-foreground"
-            @click="emit('dismiss-to-empty')"
-        >
-            {{ t("chat.input.toEmptyHintDismiss") }}
-        </button>
     </div>
     <div
         v-if="unsatRecipients.length > 0"

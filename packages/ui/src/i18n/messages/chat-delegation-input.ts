@@ -64,7 +64,7 @@ export const shardMessages = {
             // task-102：**两条都要回答「会不会被免打扰屏蔽」**——只让 ccHint 说，读者会以为只有抄送免打扰。
             // 事实两侧都不吃 muted：HUMAN TO 在 `WakeDispatchService:181-185` 直接 return notify，
             // **早于** `:205` 的 `RESPOND_MUTED` 闸；CC 走 `WakeFanOutService:485 notifyObserver`（该文件 MUTED 零命中）。
-            toHint: "不选由默认 TO 作答；选了相当于 {'@'}（重要通知，不受免打扰影响，可多选）",
+            toHint: "仅通知所选参与者（相当于 {'@'}，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
             // 用户裁定 P-6 原话：抄送就是普通抄送通知，**不会被免打扰屏蔽**（task-65 起代码已实现）。
             ccHint: "普通抄送通知（不受免打扰影响）",
             // task-38 C3（DEV-011 §13.4）：候选为空时入口**不许静默消失** —— 禁用态入口 + 这一句说明。
@@ -72,10 +72,9 @@ export const shardMessages = {
             ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
             noAgentRecipient: "本会话还没有智能体，无法发送",
             noAgentSendHint: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
-            // task-17（源 = task-6 候选 C-1）：**显式空 TO 的语义可见性**。清空定向栏后发送，
-            // wire 上是显式 []（CP 抑制通知）⇒ 消息照常记录、但谁都不通知；界面必须说出来一次。
-            // 两条文案刻意分开：提示语义（本条不通知）≠ 失败语义（发送失败），不得共用错误通道。
-            toEmptyHint: "本条不会通知任何参与者（消息仍会记录在当前会话）",
+            // P0-02：没有 TO/CC/mention 的普通消息仍会落库，只是不会启动 Agent 回复。
+            // 提示必须常驻在当前接收人状态上，不阻断发送，也不伪装成发送失败。
+            toEmptyHint: "未选择接收人：消息会保存到会话，暂不会有智能体回复",
             toEmptyHintDismiss: "知道了",
             // task-126 F3：深链「不可满足」提示。只点名 id（名册里查不到这些人 ⇒ 没有名字可取），
             // 第二句必须说清「为什么是 id」+「用户该做什么」，否则等于没说。
@@ -183,7 +182,7 @@ export const shardMessages = {
             toTargetsLabel: "Send",
             // task-102: BOTH hints answer the same question (do-not-disturb). Only ccHint used to,
             // which read as "only CC bypasses DND" — both bypass it (see zh block for CP line refs).
-            toHint: "Leave empty and the default TO answers; selecting is equivalent to {'@'} (important notification, not muted by do-not-disturb, multi-select)",
+            toHint: "Notifies the selected participants only (like {'@'}, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
             ccHint: "Ordinary CC notification (not muted by do-not-disturb)",
             // task-38 C3: when there is nobody to cc the entry must NOT vanish silently.
             ccEmptyHint:
@@ -191,9 +190,9 @@ export const shardMessages = {
             noAgentRecipient: "This session has no agent yet; sending is disabled",
             noAgentSendHint:
                 "This session has no agent yet: add an agent in the participants panel before sending",
-            // task-17 (source: task-6 candidate C-1): make an explicit empty TO visible.
+            // P0-02: a plain message without TO/CC/mention is still persisted and readable.
             toEmptyHint:
-                "This message notifies no participant (it is still recorded in this session)",
+                "No recipients selected: the message will be saved to the conversation, but no agent will reply yet",
             toEmptyHintDismiss: "Got it",
             // task-126 F3: deep-link "unsatisfiable" hint. Ids only — these people are not in the
             // session roster, so there is no display name to show; the second line says why and what

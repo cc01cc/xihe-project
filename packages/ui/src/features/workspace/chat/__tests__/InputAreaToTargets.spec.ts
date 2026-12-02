@@ -6,6 +6,7 @@ import InputArea from "../components/InputArea.vue";
 import RecipientField from "../components/RecipientField.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { useAuthStore } from "../../../../stores/auth";
+import { messages as productMessages } from "../../../../i18n";
 
 /**
  * PLAN-0665 M2 T2.1 + task-88：composer「发送」多选 chips（1..N 个参与者，真人也算）。
@@ -21,9 +22,12 @@ import { useAuthStore } from "../../../../stores/auth";
  * 该栏的 label 现在就是「发送」，代发身份栏改叫「代发身份」（判据：全仓 grep 旧词命中 0）。
  */
 const storeState = vi.hoisted(() => ({
+    sessionId: "session-1" as string | null,
     canSpeakAs: false,
     speakAsCandidates: [] as SessionParticipantView[],
     participants: [] as SessionParticipantView[],
+    /** This suite targets TO/CC composition, not the separate no-agent session state. */
+    hasAgentRecipient: true,
     ensureLoaded: vi.fn<(id: string | null) => Promise<void>>(),
 }));
 
@@ -53,8 +57,8 @@ const messages = {
                 // task-114：夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送",
-                toHint: "不选即由默认 TO 作答；选了就相当于 {'@'}，作为重要通知送达，不会被免打扰屏蔽（可多选）",
-                toEmptyHint: "本条不会通知任何参与者（消息仍会记录在当前会话）",
+                toHint: "仅通知所选参与者；不选则消息只保存到会话，不触发智能体回复",
+                toEmptyHint: "未选择接收人：消息会保存到会话，暂不会有智能体回复",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
@@ -155,6 +159,7 @@ beforeEach(() => {
     // task-102：把「当前登录用户」显式钉成 SELF_USER_ID（真 store，不 mock）——
     // 否则 currentUserId 恒空、剔除逻辑永远不触发，新用例就等于没测。
     useAuthStore().user = { id: SELF_USER_ID, email: "me@example.com" };
+    storeState.sessionId = "session-1";
     storeState.canSpeakAs = false;
     storeState.speakAsCandidates = [];
     storeState.participants = [];
@@ -413,80 +418,131 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
 });
 
 /**
- * task-17（源 = task-6 候选 C-1）：**显式空 TO 的语义可见性**。
- *
- * <p>背景（task-450 真栈取证）：清空定向栏后发送，wire 上是显式 `[]`、CP 抑制通知
- * ⇒ 消息真的发出去了、真的一个人都没通知，而界面与正常发送一模一样。
- * 这里钉的是**界面说了一句**，且必须是**一次性**的：`chat-to-empty-hint`。</p>
- *
- * <p>三条判据的顺序 = 卡面顺序；反例与正例必须同时存在（只有正例时，"逢发必提示" 也会全绿）。</p>
+ * P0-02：会话里没有 TO/CC/mention 时，消息仍是合法的普通消息；发送前要说明
+ * “只落库、暂不启动 Agent 回复”，且提示必须跟随接收人状态实时出现/消失。
  */
-describe("InputArea · task-17 显式空 TO 的一次性提示", () => {
-    const HINT = '[data-testid="chat-to-empty-hint"]';
+describe("InputArea · P0-02 无接收人普通消息提示", () => {
+    const HINT = '[data-testid="composer-no-recipient-hint"]';
 
-    async function pickThenClear(wrapper: ReturnType<typeof mountInputArea>, name: string) {
+    async function pickTo(wrapper: ReturnType<typeof mountInputArea>, name: string) {
         await wrapper.get('[data-testid="to-targets-input"]').setValue(name);
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
         await flushPromises();
-        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
-        await flushPromises();
     }
 
-    async function sendText(wrapper: ReturnType<typeof mountInputArea>, text: string) {
-        await wrapper.get('[data-testid="chat-input"]').setValue(text);
+    it("keeps sending available and marks the message-only consequence", async () => {
+        storeState.participants = roster();
+        const wrapper = mountInputArea();
+        await flushPromises();
+
+        expect(wrapper.get(HINT).text()).toBe("未选择接收人：消息会保存到会话，暂不会有智能体回复");
+
+        await wrapper.get('[data-testid="chat-input"]').setValue("plain message");
         await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
         await flushPromises();
-    }
 
-    it("① 动过定向栏且最终为空 ⇒ 发送后提示恰好 1 次，且 wire 仍是显式空数组", async () => {
-        storeState.participants = roster();
-        const wrapper = mountInputArea();
-        await flushPromises();
-        // 基线：发送前没有提示（这句话只在"真的发出去之后"才有意义，不能提前劝退）。
-        expect(wrapper.findAll(HINT)).toHaveLength(0);
-
-        await pickThenClear(wrapper, "Helper");
-        await sendText(wrapper, "hello");
-
-        expect(wrapper.findAll(HINT)).toHaveLength(1);
-        expect(wrapper.get(HINT).text()).toContain("本条不会通知任何参与者");
-        // 提示不得改 wire：显式空集仍是显式空集（CP 只认它来抑制通知）。
-        expect(wrapper.emitted("send")![0][4]).toEqual([]);
+        const emitted = wrapper.emitted("send")![0]!;
+        expect(emitted[0]).toBe("plain message");
+        expect(emitted[3], "UI must not invent a CC recipient").toBeUndefined();
+        expect(emitted[4], "UI must keep omitted TO as undefined").toBeUndefined();
+        expect(wrapper.find(HINT).exists()).toBe(true);
     });
 
-    it("② 从未动过定向栏 ⇒ 发送后 0 次提示（防「逢发必提示」）", async () => {
+    it("keeps the Enter send path equivalent to the button", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
 
-        await sendText(wrapper, "no recipients touched");
+        await wrapper.get('[data-testid="chat-input"]').setValue("keyboard message");
+        await wrapper
+            .get('[data-testid="chat-input"]')
+            .trigger("keydown", { key: "Enter", shiftKey: false, isComposing: false });
+        await flushPromises();
 
-        expect(wrapper.findAll(HINT)).toHaveLength(0);
-        // 与 task-450 同一条不变式：未触碰仍是 undefined（旧单响应者路径）。
-        expect(wrapper.emitted("send")![0][4]).toBeUndefined();
+        const emitted = wrapper.emitted("send")![0]!;
+        expect(emitted[0]).toBe("keyboard message");
+        expect(emitted[3]).toBeUndefined();
+        expect(emitted[4]).toBeUndefined();
     });
 
-    it("③ 一次性：连发 2 次只出现 1 次；关掉后再清空重发也不再出现", async () => {
+    it("disappears when TO is selected and returns when it is cleared", async () => {
+        storeState.participants = roster();
+        const wrapper = mountInputArea();
+        await flushPromises();
+        expect(wrapper.find(HINT).exists()).toBe(true);
+
+        await pickTo(wrapper, "Helper");
+        expect(wrapper.find(HINT).exists()).toBe(false);
+
+        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.find(HINT).exists()).toBe(true);
+    });
+
+    it("disappears when CC is selected", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
 
-        await pickThenClear(wrapper, "Helper");
-        await sendText(wrapper, "first");
-        expect(wrapper.findAll(HINT)).toHaveLength(1);
+        await wrapper.get('[data-testid="cc-expand"]').trigger("click");
+        await flushPromises();
+        await wrapper.get('[data-testid="cc-input"]').setValue("Alpha");
+        await wrapper.get('[data-testid="cc-input"]').trigger("keydown", { key: " " });
+        await flushPromises();
 
-        // 连发第 2 次：提示不重复出现（同一个节点，不是两条）。
-        await sendText(wrapper, "second");
-        expect(wrapper.findAll(HINT)).toHaveLength(1);
-        expect(wrapper.emitted("send")).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(1);
+        expect(wrapper.find(HINT).exists()).toBe(false);
+    });
 
-        // 用户关掉它之后，即使再次清空 TO 发送，也不再打扰（语义已教过一次）。
-        await wrapper.get('[data-testid="chat-to-empty-hint-dismiss"]').trigger("click");
-        expect(wrapper.findAll(HINT)).toHaveLength(0);
-        await pickThenClear(wrapper, "Alpha");
-        await sendText(wrapper, "third");
-        expect(wrapper.findAll(HINT)).toHaveLength(0);
-        expect(wrapper.emitted("send")![2][4]).toEqual([]);
+    it("disappears when the draft mentions a participant", async () => {
+        storeState.participants = roster();
+        const wrapper = mountInputArea();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="chat-input"]').setValue("@Alpha ");
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(1);
+        expect(wrapper.find(HINT).exists()).toBe(false);
+    });
+
+    it("uses the exact zh-Hans and en copy", async () => {
+        storeState.participants = roster();
+        const zh = mount(InputArea, {
+            props: { sessionId: "session-1" },
+            global: {
+                plugins: [
+                    createI18n({
+                        legacy: false,
+                        locale: "zh-Hans",
+                        fallbackLocale: "en",
+                        messages: productMessages,
+                    }),
+                ],
+                stubs,
+            },
+        });
+        await flushPromises();
+        expect(zh.get(HINT).text()).toBe("未选择接收人：消息会保存到会话，暂不会有智能体回复");
+
+        const en = mount(InputArea, {
+            props: { sessionId: "session-1" },
+            global: {
+                plugins: [
+                    createI18n({
+                        legacy: false,
+                        locale: "en",
+                        fallbackLocale: "zh-Hans",
+                        messages: productMessages,
+                    }),
+                ],
+                stubs,
+            },
+        });
+        await flushPromises();
+        expect(en.get(HINT).text()).toBe(
+            "No recipients selected: the message will be saved to the conversation, but no agent will reply yet",
+        );
     });
 });
 
@@ -534,10 +590,10 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
 
     /**
      * task-1410 N5（用户 2026-11-28 裁）：TO 无候选时**不能整条静默消失**。
-     * 会话只有创建者一人 ⇒ 「发送」栏仍可见，禁用态 + 说明「不选即由默认 TO 作答」，
+     * 会话只有创建者一人 ⇒ 「发送」栏仍可见，禁用态 + 说明普通消息语义，
      * 与抄送栏的空态同形（`cc-expand-empty`）。
      */
-    it("TO 无候选：仍渲染禁用态入口并说明「不选即由默认 TO 作答」", async () => {
+    it("TO 无候选：仍渲染禁用态入口并说明不选只保存到会话", async () => {
         storeState.participants = [selfHumanRow()];
         const wrapper = mountInputArea();
         await flushPromises();
@@ -546,7 +602,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         const entry = wrapper.find('[data-testid="to-expand-empty"]');
         expect(entry.exists(), "空候选不许把「发送」整条抹掉").toBe(true);
         expect(entry.attributes("aria-disabled")).toBe("true");
-        expect(wrapper.get('[data-testid="to-empty-hint"]').text()).toContain("默认 TO");
+        expect(wrapper.get('[data-testid="to-empty-hint"]').text()).toContain("保存到会话");
         // 反证两侧同形：抄送空态也仍在。
         expect(wrapper.find('[data-testid="cc-expand-empty"]').exists()).toBe(true);
         wrapper.unmount();
