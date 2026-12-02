@@ -107,8 +107,12 @@
         "name": "Mock Workspace"
       },
       {
+        "role": "combobox",
+        "name": "执行模式"
+      },
+      {
         "role": "link",
-        "name": "工作区"
+        "name": "工作台"
       },
       {
         "role": "link",
@@ -121,10 +125,6 @@
       {
         "role": "tab",
         "name": "概览"
-      },
-      {
-        "role": "tab",
-        "name": "工作台"
       },
       {
         "role": "tab",
@@ -257,12 +257,16 @@
         "name": "Workbench"
       },
       {
+        "role": "combobox",
+        "name": "Execution mode"
+      },
+      {
         "role": "link",
         "name": "Skip to main content"
       },
       {
         "role": "link",
-        "name": "Workspace"
+        "name": "Workbench"
       },
       {
         "role": "tab",
@@ -295,10 +299,6 @@
       {
         "role": "tab",
         "name": "Tasks"
-      },
-      {
-        "role": "tab",
-        "name": "Workbench"
       },
       {
         "role": "textbox",

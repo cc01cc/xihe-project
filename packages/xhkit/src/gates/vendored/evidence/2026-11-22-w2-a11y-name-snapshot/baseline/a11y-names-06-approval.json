@@ -204,7 +204,7 @@
       },
       {
         "role": "link",
-        "name": "工作区"
+        "name": "工作台"
       },
       {
         "role": "link",
@@ -434,7 +434,7 @@
       },
       {
         "role": "link",
-        "name": "Workspace"
+        "name": "Workbench"
       },
       {
         "role": "tab",

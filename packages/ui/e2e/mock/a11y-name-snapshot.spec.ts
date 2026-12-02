@@ -12,7 +12,7 @@
  *   ⑤ 设置（Provider/模型） ⑥ 审批浮层 ⑦ 运行状态/错误态 ⑧ 首装/登录
  *
  * 快照落点（均在 task-762 写域内）：
- *   baseline: internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline/
+ *   baseline: packages/xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline/
  *   current : A03-xihe/packages/ui/test-results/a11y-name-snapshot/（运行产物，不入库）
  *
  * 首轮基线：`XIHE_A11Y_SNAPSHOT_UPDATE=1` 跑本 spec。
@@ -27,6 +27,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { setupMockParticipants } from "./helpers/session-matrix";
 import { installApprovalSSE } from "./helpers/approval-sse";
 import { pushMockApproval } from "./helpers/approval-registry";
+import { mockWorkspaceEnvironment } from "../../src/preview/mock/data/workspaceEnvironment";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -48,7 +49,10 @@ const MOCK_DIR = import.meta.dirname;
  */
 const BASELINE_DIR =
     process.env.XIHE_A11Y_SNAPSHOT_BASELINE ??
-    path.resolve(MOCK_DIR, "../../../xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline");
+    path.resolve(
+        MOCK_DIR,
+        "../../../xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline",
+    );
 const CURRENT_DIR =
     process.env.XIHE_A11Y_SNAPSHOT_CURRENT ??
     path.resolve(MOCK_DIR, "../../test-results/a11y-name-snapshot");
@@ -142,17 +146,20 @@ async function serveMembersProjection(page: Page): Promise<void> {
 }
 
 async function serveWorkspaceEnvironment(page: Page): Promise<void> {
+    const environment = mockWorkspaceEnvironment(WORKSPACE_ID);
     await page.route("**/api/v1/workspaces/*/environment", (route) =>
         route.fulfill({
             status: 200,
             contentType: "application/json",
             body: JSON.stringify({
-                workspaceId: WORKSPACE_ID,
-                status: "ready",
-                storageBackend: "host_directory",
-                storageRef: WORKSPACE_ID,
+                ...environment,
                 executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "task762" },
-                runtime: { status: "ready", deviceId: "task762-device", lastHeartbeatAt: "now" },
+                runtime: {
+                    ...environment.runtime,
+                    status: "ready",
+                    deviceId: "task762-device",
+                    lastHeartbeatAt: "now",
+                },
             }),
         }),
     );

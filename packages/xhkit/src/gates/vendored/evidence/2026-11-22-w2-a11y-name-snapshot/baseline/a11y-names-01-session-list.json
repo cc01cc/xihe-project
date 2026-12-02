@@ -92,47 +92,11 @@
       },
       {
         "role": "link",
-        "name": "工作区"
+        "name": "工作台"
       },
       {
         "role": "link",
         "name": "跳到主内容"
-      },
-      {
-        "role": "tab",
-        "name": "成员"
-      },
-      {
-        "role": "tab",
-        "name": "概览"
-      },
-      {
-        "role": "tab",
-        "name": "工作台"
-      },
-      {
-        "role": "tab",
-        "name": "环境"
-      },
-      {
-        "role": "tab",
-        "name": "决策"
-      },
-      {
-        "role": "tab",
-        "name": "任务"
-      },
-      {
-        "role": "tab",
-        "name": "设置"
-      },
-      {
-        "role": "tab",
-        "name": "资源"
-      },
-      {
-        "role": "tab",
-        "name": "自动化任务"
       },
       {
         "role": "textbox",
@@ -230,42 +194,6 @@
       },
       {
         "role": "link",
-        "name": "Workspace"
-      },
-      {
-        "role": "tab",
-        "name": "Automations"
-      },
-      {
-        "role": "tab",
-        "name": "Decisions"
-      },
-      {
-        "role": "tab",
-        "name": "Environment"
-      },
-      {
-        "role": "tab",
-        "name": "Members"
-      },
-      {
-        "role": "tab",
-        "name": "Overview"
-      },
-      {
-        "role": "tab",
-        "name": "Resources"
-      },
-      {
-        "role": "tab",
-        "name": "Settings"
-      },
-      {
-        "role": "tab",
-        "name": "Tasks"
-      },
-      {
-        "role": "tab",
         "name": "Workbench"
       },
       {

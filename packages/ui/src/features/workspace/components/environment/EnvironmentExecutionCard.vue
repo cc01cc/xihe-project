@@ -154,7 +154,7 @@ function handleExecutionModeChange(value: string): void {
             </div>
             <div class="min-w-0">
                 <div class="flex items-start justify-between gap-4">
-                    <dt class="shrink-0 text-muted-foreground">
+                    <dt id="workspace-execution-mode-label" class="shrink-0 text-muted-foreground">
                         {{ t("workspace.environmentFieldExecutionMode") }}
                     </dt>
                     <dd v-if="isDirectAttachStorage" class="min-w-0 text-right">
@@ -173,6 +173,7 @@ function handleExecutionModeChange(value: string): void {
                         >
                             <SelectTrigger
                                 class="rounded border bg-background px-2 py-1 text-xs"
+                                aria-labelledby="workspace-execution-mode-label"
                                 aria-describedby="workspace-execution-mode-hint"
                                 data-testid="workspace-execution-mode"
                             >
