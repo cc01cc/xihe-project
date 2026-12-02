@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,8 +27,9 @@ import java.util.UUID;
 public class EmbeddingProfileService {
 
     public static final String DOMAIN = "embedding";
-    static final String FIXED_MODEL = "tongyi-embedding-vision-flash-2026-03-06";
-    static final int FIXED_DIMENSION = 768;
+    public static final String FIXED_MODEL = "tongyi-embedding-vision-flash-2026-03-06";
+    public static final int FIXED_DIMENSION = 768;
+
     static final String EMBEDDING_TYPE_ID = "dashscope-multimodal-embedding";
     static final int EMBEDDING_TYPE_VERSION = 1;
 
@@ -181,30 +181,14 @@ public class EmbeddingProfileService {
                 "profile");
     }
 
-    /** Issue the embedding credential lease for a resolved profile. */
-    public ProviderCredentialLeaseService.IssuedLease issueLease(
-            ResolvedProfile profile,
-            String userId,
-            String workspaceId,
-            String sessionId,
-            String runId) {
-        return leaseService.issue(userId, workspaceId, sessionId, runId,
-                profile.providerConnectionId(), profile.providerId(), profile.modelId(),
-                profile.connectionRevision());
-    }
-
-    private final com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService leaseService;
-
     public EmbeddingProfileService(ConfigJpaRepository configs,
                                    ProviderConnectionRepository connections,
                                    EnvOverlayRegistry envOverlay,
-                                   com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService leaseService,
                                    ObjectMapper json,
                                    com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity) {
         this.configs = configs;
         this.connections = connections;
         this.envOverlay = envOverlay;
-        this.leaseService = leaseService;
         this.json = json;
         this.instanceIdentity = instanceIdentity;
     }

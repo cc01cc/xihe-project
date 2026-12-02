@@ -228,7 +228,7 @@ public class ProblemDetailsHandler {
     @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class,
             MethodArgumentNotValidException.class})
     public ResponseEntity<Map<String, Object>> badRequest(Exception exception, HttpServletRequest request) {
-        if (exception instanceof CpApiException apiException) {
+        if (exception instanceof com.cc01cc.p.xihe.cp.error.ProblemException apiException) {
             logger.warn("Domain failure at {}: {}", request.getRequestURI(), apiException.getMessage());
             ResponseEntity<Map<String, Object>> response = apiException.getRequestId() == null
                     ? problem(apiException.getStatus(), apiException.getCode(), apiException.getMessage(), request)

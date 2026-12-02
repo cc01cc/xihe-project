@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import java.util.List;
@@ -58,7 +57,7 @@ final class ChatRunSubmission {
     List<AttachmentInfo> attachmentInfos;
     String attachmentsJson;
     String requestHash;
-    ProviderCredentialLeaseService.Admission admission;
+    com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission admission;
     com.cc01cc.p.xihe.cp.policy.ResourceGovernor.RunAdmission runAdmission;
     List<com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease> admittedLeases;
     boolean explicitAsParticipant;

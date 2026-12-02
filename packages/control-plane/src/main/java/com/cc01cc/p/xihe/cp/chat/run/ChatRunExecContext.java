@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +21,7 @@ final class ChatRunExecContext {
     final String requestId;
     final String runId;
     final SessionParticipantService.Responder effectiveResponder;
-    final ProviderCredentialLeaseService.Admission admission;
+    final com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission admission;
     final ChatRunContinuation continuationContext;
     AtomicBoolean terminalSent;
     AtomicBoolean approvalInFlight;
@@ -32,7 +31,7 @@ final class ChatRunExecContext {
     boolean refreshRootAgentsMd;
     String effectiveProvider;
     String effectiveModel;
-    ProviderCredentialLeaseService.IssuedLease credentialLease;
+    com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.IssuedLease credentialLease;
     Map<String, Object> agentRequest;
     Session boundSession;
     List<Map<String, Object>> imageReferences;
@@ -61,7 +60,7 @@ final class ChatRunExecContext {
                          List<AttachmentInfo> attachments, String userId, String workspaceId,
                          String requestId, String runId,
                          SessionParticipantService.Responder effectiveResponder,
-                         ProviderCredentialLeaseService.Admission admission,
+                         com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission admission,
                          ChatRunContinuation continuationContext) {
         this.sessionId = sessionId;
         this.content = content;

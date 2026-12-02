@@ -39,7 +39,7 @@ class ChatControllerMetricsAdapterTest {
             org.mockito.Mockito.mock(ChatActiveRunRegistry.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.status.HealthMonitor.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.status.RequestQueue.class),
-            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService.class),
+            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.provider.ApiRequestValidator.class),
             org.mockito.Mockito.mock(ChatRunRagContextService.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.config.ConfigService.class),

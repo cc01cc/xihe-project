@@ -1,7 +1,5 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.TenantContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,9 +28,11 @@ import java.util.UUID;
 public class RagController {
 
     private final RagDataService data;
+    private final RagRequestContextPort context;
 
-    public RagController(RagDataService data) {
+    public RagController(RagDataService data, RagRequestContextPort context) {
         this.data = data;
+        this.context = context;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -48,7 +48,7 @@ public class RagController {
             @RequestParam(value = "chunkSize", required = false) Integer chunkSize,
             @RequestParam(value = "chunkOverlap", required = false) Integer chunkOverlap) {
         if (file == null) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "file is required");
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "file is required");
         }
         try {
             return ResponseEntity.ok(data.ingest(
@@ -59,7 +59,7 @@ public class RagController {
                     chunkSize,
                     chunkOverlap));
         } catch (IOException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Uploaded file could not be read", e);
         }
     }
@@ -77,16 +77,16 @@ public class RagController {
     }
 
     private UUID currentUserId() {
-        String value = TenantContext.getUserId();
+        String value = context.userId();
         if (value == null || value.isBlank()) {
-            throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
+            throw new RagProblem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
                     "Authentication is required");
         }
         return UUID.fromString(value);
     }
 
     private UUID currentWorkspaceId() {
-        String value = TenantContext.getWorkspaceId();
+        String value = context.workspaceId();
         return value == null || value.isBlank() ? null : UUID.fromString(value);
     }
 }

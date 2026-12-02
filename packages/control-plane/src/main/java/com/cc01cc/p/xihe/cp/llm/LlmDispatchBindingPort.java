@@ -1,0 +1,39 @@
+package com.cc01cc.p.xihe.cp.llm;
+
+import java.util.Map;
+
+/**
+ * Provider-owned resolution of one dispatch's non-secret wire binding.
+ *
+ * <p>Provider validates connection ownership, revision, apiType and the credential
+ * lease, then returns only the immutable facts LLM transport needs to build the
+ * outbound request. The secret key travels separately through
+ * {@link LlmDispatchAuthPort} so a binding record can never be logged by accident.</p>
+ */
+public interface LlmDispatchBindingPort {
+
+    Binding resolveRun(LlmDispatchRequest request, LlmRunSnapshot run,
+                       String expectedOperation);
+
+    LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation);
+
+    record Binding(
+            String providerConnectionId,
+            String providerId,
+            String baseUrl,
+            long connectionRevision,
+            String apiTypeId,
+            int apiTypeVersion,
+            Map<String, Object> definition,
+            String apiKey,
+            String userId,
+            String workspaceId,
+            String sessionId) {
+    }
+
+    record LeaseBinding(
+            Binding binding,
+            String apiTypeId,
+            int apiTypeVersion) {
+    }
+}

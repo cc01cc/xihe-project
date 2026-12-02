@@ -1,7 +1,5 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchException;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
@@ -30,11 +28,9 @@ import java.util.regex.Pattern;
  * RAG transaction. The provider key never leaves CP.</p>
  */
 @Component
-public class RagEmbeddingClient {
+public class RagEmbeddingClient implements RagEmbeddingPort {
 
     private static final Logger logger = LoggerFactory.getLogger(RagEmbeddingClient.class);
-    static final int MAX_BATCH_TEXTS = 64;
-    static final int MAX_BATCH_CHARS = 60_000;
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Z0-9_.-]{1,80}");
 
     private final ObjectMapper objectMapper;
@@ -45,15 +41,16 @@ public class RagEmbeddingClient {
         this.dispatcher = dispatcher;
     }
 
-    public List<float[]> embed(EmbeddingProfileService.ResolvedProfile profile,
+    @Override
+    public List<float[]> embed(RagEmbeddingProfile profile,
                                String credentialLease, List<String> texts) {
         if (texts == null || texts.isEmpty() || texts.size() > MAX_BATCH_TEXTS) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Embedding batch must contain 1 to " + MAX_BATCH_TEXTS + " texts");
         }
         long totalChars = texts.stream().mapToLong(text -> text == null ? 0 : text.length()).sum();
         if (totalChars > MAX_BATCH_CHARS) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Embedding batch is too large");
         }
         if (credentialLease == null || credentialLease.isBlank()) {
@@ -91,7 +88,7 @@ public class RagEmbeddingClient {
             JsonNode payloadNode = objectMapper.readTree(response.toByteArray());
             return parseVectors(payloadNode.path("output").path("embeddings"),
                     texts.size(), profile.dimension());
-        } catch (CpApiException failure) {
+        } catch (RagProblem failure) {
             throw failure;
         } catch (LlmDispatchException rejected) {
             // Dispatch rejection text can carry provider/contract details; expose
@@ -139,11 +136,11 @@ public class RagEmbeddingClient {
         return List.copyOf(output);
     }
 
-    private static CpApiException unavailable(String code) {
+    private static RagProblem unavailable(String code) {
         String safe = code != null && SAFE_CODE.matcher(code).matches() && code.startsWith("EMBEDDING_")
                 ? code
                 : "EMBEDDING_PROVIDER_UNREACHABLE";
-        return new CpApiException(HttpStatus.BAD_GATEWAY, safe,
+        return new RagProblem(HttpStatus.BAD_GATEWAY, safe,
                 "Embedding provider request failed");
     }
 }

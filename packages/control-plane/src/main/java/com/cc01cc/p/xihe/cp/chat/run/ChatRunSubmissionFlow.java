@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.util.List;
 import java.util.Map;
@@ -203,7 +202,7 @@ final class ChatRunSubmissionFlow {
                         q.admission.connectionId(), q.admission.providerId(), q.admission.model(),
                         q.chatRun.getProviderConnectionId(), q.chatRun.getProvider(), q.chatRun.getModel());
                 c.governor.releaseRun(q.runId);
-                q.admission = ProviderCredentialLeaseService.Admission.none();
+                q.admission = com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission.none();
                 // task-1200 / task-1239: releaseRun dropped every lease bound to this run, including both
                 // run-ceiling slots, which do NOT depend on the connection key. Re-bind them so the
                 // workspace AND principal ceilings keep holding for the life of this run.
@@ -231,7 +230,7 @@ final class ChatRunSubmissionFlow {
                     c.governor.releaseRun(q.runId);
                     // The slots are gone, so the worker must not treat itself as already admitted —
                     // otherwise a flag would suppress the acquire and the ceiling would be bypassed.
-                    q.admission = ProviderCredentialLeaseService.Admission.none();
+                    q.admission = com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission.none();
                     // task-131: the parked run is no longer being driven, so it must stop looking
                     // like "someone is running it" to the recovery drain — otherwise the drain's own
                     // claim guard rejects the run that this very request just parked (measured: run
@@ -378,8 +377,10 @@ final class ChatRunSubmissionFlow {
                 return ResponseEntity.accepted().body(humanOnlyBody);
             }
 
-            final ProviderCredentialLeaseService.Admission dispatchAdmission =
-                    q.admission == null ? ProviderCredentialLeaseService.Admission.none() : q.admission;
+            final com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission dispatchAdmission =
+                    q.admission == null
+                            ? com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission.none()
+                            : q.admission;
             c.execution.execAsync(q.sessionId, q.content, q.provider, q.model, q.toolMode, q.perCallTimeouts.values(),
                     q.attachmentInfos, q.userId, q.workspaceId, q.requestId, q.runId, dispatchAdmission, null, q.responder);
             // PLAN-0624 M4 (D24-10): mention fan-out rides the accepted submission — the

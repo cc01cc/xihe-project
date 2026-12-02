@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -26,7 +25,8 @@ public class RagWorkspaceTransaction {
 
     public <T> T execute(UUID workspaceId, JdbcWork<T> work) {
         if (workspaceId == null) {
-            throw CpApiException.workspaceContextRequired();
+            throw new RagProblem(org.springframework.http.HttpStatus.CONFLICT,
+                    "WORKSPACE_CONTEXT_REQUIRED", "Workspace context is required");
         }
         return transactions.execute(status -> {
             jdbc.queryForObject(

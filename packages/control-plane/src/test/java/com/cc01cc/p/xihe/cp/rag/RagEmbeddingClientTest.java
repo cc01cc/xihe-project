@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.rag;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResult;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
@@ -103,10 +102,10 @@ class RagEmbeddingClientTest {
         return vector.append("]}").toString();
     }
 
-    private static EmbeddingProfileService.ResolvedProfile profile() {
+    private static RagEmbeddingProfile profile() {
         UUID workspace = UUID.randomUUID();
         UUID user = UUID.randomUUID();
-        return new EmbeddingProfileService.ResolvedProfile(
+        return new RagEmbeddingProfile(
                 workspace,
                 user,
                 "USER",

@@ -61,7 +61,7 @@ class ChatControllerContinuationDispatchTest {
                 activeRunRegistry,
                 healthMonitor,
                 Mockito.mock(com.cc01cc.p.xihe.cp.status.RequestQueue.class),
-                Mockito.mock(com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.provider.ApiRequestValidator.class),
                 Mockito.mock(ChatRunRagContextService.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.config.ConfigService.class),

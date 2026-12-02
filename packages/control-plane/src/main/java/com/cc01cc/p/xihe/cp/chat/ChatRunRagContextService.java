@@ -1,8 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
 import com.cc01cc.p.xihe.cp.rag.RagDataService;
+import com.cc01cc.p.xihe.cp.rag.RagProblem;
+import com.cc01cc.p.xihe.cp.rag.RagRequestedContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -32,11 +33,8 @@ public class ChatRunRagContextService {
     static final int MAX_CONTEXT_CHARS = 12_000;
 
     private final RagDataService data;
-    private final ApiRequestValidator requestValidator;
-
-    public ChatRunRagContextService(RagDataService data, ApiRequestValidator requestValidator) {
+    public ChatRunRagContextService(RagDataService data) {
         this.data = data;
-        this.requestValidator = requestValidator;
     }
 
     /**
@@ -45,7 +43,7 @@ public class ChatRunRagContextService {
      */
     public Optional<RagContext> retrieve(
             String userId, String workspaceId, String query, JsonNode contextTemplateSnapshot) {
-        if (!requestValidator.usesRagContext(contextTemplateSnapshot)) {
+        if (!RagRequestedContext.requested(contextTemplateSnapshot)) {
             return Optional.empty();
         }
         UUID user = uuidOrNull(userId);
@@ -61,7 +59,7 @@ public class ChatRunRagContextService {
             Map<String, Object> response = data.search(
                     user, workspace, new RagDataService.SearchRequest(boundedQuery, TOP_K, MIN_SCORE));
             return Optional.of(render(workspaceId, response.get("results")));
-        } catch (CpApiException error) {
+        } catch (RagProblem error) {
             if (isProfileFailure(error)) {
                 throw new CpApiException(HttpStatus.CONFLICT, "RAG_PROFILE_UNAVAILABLE",
                         "The Run knowledge-base embedding profile is unavailable", error);
@@ -74,7 +72,7 @@ public class ChatRunRagContextService {
         }
     }
 
-    private static boolean isProfileFailure(CpApiException error) {
+    private static boolean isProfileFailure(RagProblem error) {
         return switch (error.getCode()) {
             case "EMBEDDING_PROFILE_REQUIRED",
                  "EMBEDDING_PROFILE_CONFLICT",

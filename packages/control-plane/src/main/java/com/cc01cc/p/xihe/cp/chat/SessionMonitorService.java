@@ -1,9 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunTransportAttemptRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
@@ -36,14 +34,14 @@ public class SessionMonitorService {
     private final ChatRunRepository chatRuns;
     private final ChatRunTransportAttemptRepository transportAttempts;
     private final ApprovalService approvalService;
-    private final ProviderConnectionService providerConnections;
+    private final ChatProviderVisibilityPort providerConnections;
     private final HealthMonitor healthMonitor;
     private final SessionParticipantRepository sessionParticipants;
 
     public SessionMonitorService(ChatRunRepository chatRuns,
                                  ChatRunTransportAttemptRepository transportAttempts,
                                  ApprovalService approvalService,
-                                 ProviderConnectionService providerConnections, HealthMonitor healthMonitor,
+                                 ChatProviderVisibilityPort providerConnections, HealthMonitor healthMonitor,
                                  SessionParticipantRepository sessionParticipants) {
         this.chatRuns = chatRuns;
         this.transportAttempts = transportAttempts;
@@ -165,7 +163,7 @@ public class SessionMonitorService {
         if (connectionId == null || connectionId.isBlank()) {
             return null;
         }
-        ProviderConnection connection;
+        ChatProviderVisibilityPort.View connection;
         try {
             connection = providerConnections.requireVisible(connectionId);
         } catch (IllegalArgumentException notVisible) {
@@ -173,10 +171,10 @@ public class SessionMonitorService {
             return null;
         }
         Map<String, Object> view = new LinkedHashMap<>();
-        view.put("status", connection.getStatus());
-        view.put("lastErrorCode", connection.getLastErrorCode());
-        view.put("lastVerifiedAt", connection.getLastVerifiedAt() == null
-                ? null : connection.getLastVerifiedAt().toString());
+        view.put("status", connection.status());
+        view.put("lastErrorCode", connection.lastErrorCode());
+        view.put("lastVerifiedAt", connection.lastVerifiedAt() == null
+                ? null : connection.lastVerifiedAt().toString());
         return view;
     }
 

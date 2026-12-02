@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.LlmDispatchBindingAdapter;
 import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -109,7 +109,7 @@ class LlmLeaseDispatchTest {
         lease.setModel("m");
         lease.setExpiresAt(Instant.now().plusSeconds(30));
 
-        ChatRunRepository runs = mock(ChatRunRepository.class);
+        LlmRunSnapshotPort runs = mock(LlmRunSnapshotPort.class);
         ProviderConnectionService connections = mock(ProviderConnectionService.class);
         when(connections.requireUsableForOwner(anyString(), any(), any())).thenReturn(connection);
         ProviderCredentialAccess credentials = mock(ProviderCredentialAccess.class);
@@ -127,8 +127,8 @@ class LlmLeaseDispatchTest {
                     null, java.util.List.of(), "k", requestApiTypeId, 1, "chat", false, false));
         }
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
-        LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
-                leases, leaseRepo, apiTypes, MAPPER,
+        LlmDispatchResolver resolver = new LlmDispatchResolver(runs,
+                new LlmDispatchBindingAdapter(connections, credentials, leases, leaseRepo, apiTypes), MAPPER,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
                 LlmRetrySettings.disabled(),

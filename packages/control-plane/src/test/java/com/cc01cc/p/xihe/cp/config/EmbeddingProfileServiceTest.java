@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.config;
 import com.cc01cc.p.xihe.cp.support.TestInstanceIdentity;
 import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,9 +27,8 @@ class EmbeddingProfileServiceTest {
     private final ConfigJpaRepository configs = mock(ConfigJpaRepository.class);
     private final ProviderConnectionRepository connections = mock(ProviderConnectionRepository.class);
     private final EnvOverlayRegistry envOverlay = mock(EnvOverlayRegistry.class);
-    private final ProviderCredentialLeaseService leaseService = mock(ProviderCredentialLeaseService.class);
     private final EmbeddingProfileService service = new EmbeddingProfileService(
-            configs, connections, envOverlay, leaseService, new ObjectMapper(),
+            configs, connections, envOverlay, new ObjectMapper(),
             TestInstanceIdentity.mock());
 
     private static final UUID USER = UUID.fromString("22222222-2222-2222-2222-222222222222");

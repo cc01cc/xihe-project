@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -49,25 +47,28 @@ public class RagDataService {
                     + " AND model_id = ?"
                     + " AND dimension = ?";
 
-    private final EmbeddingProfileService profiles;
-    private final RagEmbeddingClient embeddings;
+    private final RagEmbeddingProfilePort profiles;
+    private final RagEmbeddingCredentialPort credentials;
+    private final RagEmbeddingPort embeddings;
     private final RagWorkspaceTransaction transactions;
     private final RagAudit audit;
-    private final ConfigService configs;
+    private final RagSettingsPort settings;
     private final ObjectMapper objectMapper;
 
     public RagDataService(
-            EmbeddingProfileService profiles,
-            RagEmbeddingClient embeddings,
+            RagEmbeddingProfilePort profiles,
+            RagEmbeddingCredentialPort credentials,
+            RagEmbeddingPort embeddings,
             RagWorkspaceTransaction transactions,
             RagAudit audit,
-            ConfigService configs,
+            RagSettingsPort settings,
             ObjectMapper objectMapper) {
         this.profiles = profiles;
+        this.credentials = credentials;
         this.embeddings = embeddings;
         this.transactions = transactions;
         this.audit = audit;
-        this.configs = configs;
+        this.settings = settings;
         this.objectMapper = objectMapper;
     }
 
@@ -81,14 +82,14 @@ public class RagDataService {
         int chunkCount = 0;
         try {
             if (content == null || content.length == 0) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "Uploaded file is empty");
             }
             if (content.length > MAX_FILE_BYTES) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "Uploaded file is too large");
             }
-            EmbeddingProfileService.ResolvedProfile profile = profiles.resolve(userId, workspaceId);
+            RagEmbeddingProfile profile = profiles.resolveForRag(userId, workspaceId);
             int resolvedSize = chunkSize == null
                     ? settingInt(userId, workspaceId, "chunkSize", DEFAULT_CHUNK_SIZE)
                     : chunkSize;
@@ -96,17 +97,17 @@ public class RagDataService {
                     ? settingInt(userId, workspaceId, "chunkOverlap", DEFAULT_CHUNK_OVERLAP)
                     : chunkOverlap;
             if (resolvedSize < 1 || resolvedSize > MAX_CHUNK_SIZE || resolvedOverlap < 0) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "chunkSize/chunkOverlap is outside the supported range");
             }
             List<RagChunker.Chunk> chunks = RagChunker.chunk(
                     new String(content, StandardCharsets.UTF_8), resolvedSize, resolvedOverlap);
             if (chunks.isEmpty()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "Uploaded file contains no indexable text");
             }
             if (chunks.size() > MAX_CHUNKS) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "Uploaded file produces too many chunks");
             }
             chunkCount = chunks.size();
@@ -134,23 +135,23 @@ public class RagDataService {
     public Map<String, Object> search(UUID userId, UUID workspaceId, SearchRequest request) {
         requireWorkspace(workspaceId);
         if (request == null || request.query() == null || request.query().isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "query is required");
+            throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "query is required");
         }
         int hits = 0;
         try {
-            EmbeddingProfileService.ResolvedProfile profile = profiles.resolve(userId, workspaceId);
+            RagEmbeddingProfile profile = profiles.resolveForRag(userId, workspaceId);
             int topK = request.topK() == null
                     ? settingInt(userId, workspaceId, "topK", DEFAULT_TOP_K)
                     : request.topK();
             if (topK < 1 || topK > MAX_TOP_K) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "topK is outside the supported range");
             }
             double minScore = request.minScore() == null
                     ? settingDouble(userId, workspaceId, "minScore", 0.0)
                     : request.minScore();
             if (!Double.isFinite(minScore) || minScore < 0.0 || minScore > 1.0) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                throw new RagProblem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "minScore must be between 0 and 1");
             }
             List<float[]> vectors = embedAll(profile, userId, workspaceId, List.of(request.query()));
@@ -173,7 +174,7 @@ public class RagDataService {
     public Map<String, Object> stats(UUID userId, UUID workspaceId) {
         requireWorkspace(workspaceId);
         try {
-            EmbeddingProfileService.ResolvedProfile profile = profiles.resolve(userId, workspaceId);
+            RagEmbeddingProfile profile = profiles.resolveForRag(userId, workspaceId);
             Map<String, Object> response = transactions.execute(workspaceId, jdbc -> {
                 Integer total = jdbc.queryForObject(
                         "SELECT COUNT(DISTINCT doc_id) FROM document_chunks WHERE " + PARTITION_WHERE,
@@ -210,7 +211,7 @@ public class RagDataService {
         UUID docId = parseDocId(rawDocId);
         boolean deleted;
         try {
-            EmbeddingProfileService.ResolvedProfile profile = profiles.resolve(userId, workspaceId);
+            RagEmbeddingProfile profile = profiles.resolveForRag(userId, workspaceId);
             deleted = transactions.execute(workspaceId, jdbc -> {
                 int changed = jdbc.update(
                         "DELETE FROM document_chunks WHERE " + PARTITION_WHERE + " AND doc_id = ?",
@@ -227,13 +228,13 @@ public class RagDataService {
             throw e;
         }
         if (!deleted) {
-            throw new CpApiException(HttpStatus.NOT_FOUND, "RAG_DOCUMENT_NOT_FOUND",
+            throw new RagProblem(HttpStatus.NOT_FOUND, "RAG_DOCUMENT_NOT_FOUND",
                     "Document not found");
         }
         return Map.of("deleted", true);
     }
 
-    private List<float[]> embedAll(EmbeddingProfileService.ResolvedProfile profile,
+    private List<float[]> embedAll(RagEmbeddingProfile profile,
                                    UUID userId, UUID workspaceId, List<String> texts) {
         List<float[]> vectors = new ArrayList<>(texts.size());
         int start = 0;
@@ -241,9 +242,9 @@ public class RagDataService {
             int end = start;
             int chars = 0;
             while (end < texts.size()
-                    && end - start < RagEmbeddingClient.MAX_BATCH_TEXTS) {
+                    && end - start < RagEmbeddingPort.MAX_BATCH_TEXTS) {
                 int next = texts.get(end).length();
-                if (end > start && chars + next > RagEmbeddingClient.MAX_BATCH_CHARS) {
+                if (end > start && chars + next > RagEmbeddingPort.MAX_BATCH_CHARS) {
                     break;
                 }
                 chars += next;
@@ -252,19 +253,19 @@ public class RagDataService {
             if (end == start) {
                 end++;
             }
-            String lease = profiles.issueLease(
+            String lease = credentials.issueRagLease(
                     profile,
                     userId.toString(),
                     workspaceId.toString(),
                     null,
-                    null).token();
+                    null);
             vectors.addAll(embeddings.embed(profile, lease, texts.subList(start, end)));
             start = end;
         }
         return List.copyOf(vectors);
     }
 
-    private void insertChunks(JdbcTemplate jdbc, EmbeddingProfileService.ResolvedProfile profile,
+    private void insertChunks(JdbcTemplate jdbc, RagEmbeddingProfile profile,
                               UUID docId, String filename, List<RagChunker.Chunk> chunks,
                               List<float[]> vectors) {
         if (chunks.size() != vectors.size()) {
@@ -304,7 +305,7 @@ public class RagDataService {
     }
 
     private List<Map<String, Object>> searchRows(JdbcTemplate jdbc,
-                                                 EmbeddingProfileService.ResolvedProfile profile,
+                                                 RagEmbeddingProfile profile,
                                                  String vector, int topK, double minScore) {
         Object[] args = new Object[] {
                 vector,
@@ -342,7 +343,7 @@ public class RagDataService {
         return List.copyOf(output);
     }
 
-    private Object[] partitionArgs(EmbeddingProfileService.ResolvedProfile profile) {
+    private Object[] partitionArgs(RagEmbeddingProfile profile) {
         return new Object[] {
                 profile.workspaceId(),
                 profile.connectionOwnerType(),
@@ -374,7 +375,7 @@ public class RagDataService {
     }
 
     private int settingInt(UUID userId, UUID workspaceId, String key, int fallback) {
-        String raw = configs.resolve("rag", key, userId, workspaceId);
+        String raw = settings.resolve("rag", key, userId, workspaceId);
         try {
             return raw == null || raw.isBlank() ? fallback : Integer.parseInt(raw);
         } catch (NumberFormatException e) {
@@ -383,7 +384,7 @@ public class RagDataService {
     }
 
     private double settingDouble(UUID userId, UUID workspaceId, String key, double fallback) {
-        String raw = configs.resolve("rag", key, userId, workspaceId);
+        String raw = settings.resolve("rag", key, userId, workspaceId);
         try {
             return raw == null || raw.isBlank() ? fallback : Double.parseDouble(raw);
         } catch (NumberFormatException e) {
@@ -395,14 +396,14 @@ public class RagDataService {
         try {
             return UUID.fromString(rawDocId);
         } catch (RuntimeException e) {
-            throw new CpApiException(HttpStatus.NOT_FOUND, "RAG_DOCUMENT_NOT_FOUND",
+            throw new RagProblem(HttpStatus.NOT_FOUND, "RAG_DOCUMENT_NOT_FOUND",
                     "Document not found");
         }
     }
 
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
-            throw CpApiException.workspaceContextRequired();
+            throw new RagProblem(HttpStatus.CONFLICT, "WORKSPACE_CONTEXT_REQUIRED", "Workspace context is required");
         }
     }
 

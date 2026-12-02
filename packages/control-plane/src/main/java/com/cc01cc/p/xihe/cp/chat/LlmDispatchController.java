@@ -1,7 +1,10 @@
-package com.cc01cc.p.xihe.cp.llm;
+package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchException;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
+import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -19,17 +22,6 @@ import java.util.Map;
 /**
  * {@code POST /internal/v1/llm/dispatch} and {@code POST /internal/v1/llm/embed} — the CP-side LLM
  * passthrough (task-1201) and its embedding sibling (task-1252).
- *
- * <p>Service-to-service only: the global {@code /internal/v1/**} rule requires
- * {@code ROLE_INTERNAL_SERVICE} and the internal-token filter, exactly like the other internal
- * routes. The chat response is the provider's stream, relayed unchanged; on a pre-stream rejection
- * the status is rewritten to a problem+json body so a caller never sees a 200 with an error inside.</p>
- *
- * <p><b>Embedding differs only in framing:</b> the apiType must be declared
- * {@code operation=embedding} (the dispatcher rejects the other family), the response is a single
- * JSON body rather than an event stream, and it is written out through the same byte-for-byte relay
- * so the provider's body reaches the caller unmodified. CP never accepts a key or a base URL from
- * the caller: both are resolved from the run's bound connection.</p>
  */
 @RestController
 @RequestMapping("/internal/v1/llm")
@@ -79,17 +71,10 @@ public class LlmDispatchController {
         }
     }
 
-    /**
-     * {@code POST /internal/v1/llm/embed} — CP-side embedding passthrough (task-1252). Same identity
-     * carrier ({@code runId}), same revision re-check, same in-memory-only credential, same
-     * read-only body: CP forwards the exact bytes the caller rendered and scans usage on the side.
-     */
     @PostMapping("/embed")
     @PolicyChecked(atom = "action:USE_WORKSPACE_RUNTIME")
     public void embed(@RequestBody LlmDispatchRequest request, HttpServletResponse response)
             throws IOException {
-        // Set the framing before forwarding: the relay flushes as it writes, so a header assigned
-        // after the body is already committed would be dropped.
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         try {

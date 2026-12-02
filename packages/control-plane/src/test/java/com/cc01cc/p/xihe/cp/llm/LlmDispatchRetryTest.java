@@ -1,11 +1,11 @@
 package com.cc01cc.p.xihe.cp.llm;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.LlmDispatchBindingAdapter;
+import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -92,22 +92,12 @@ class LlmDispatchRetryTest {
                            LlmDispatchRequest request) {}
 
     private Harness harness(String baseUrl, LlmRetrySettings settings) {
-        ChatRun run = new ChatRun();
-        run.setId(UUID.randomUUID());
-        run.setSessionId(UUID.randomUUID().toString());
-        run.setBranchId(UUID.randomUUID().toString());
-        run.setUserId(UUID.randomUUID().toString());
-        run.setWorkspaceId(UUID.randomUUID().toString());
-        run.setIdempotencyKey(UUID.randomUUID().toString());
-        run.setRequestHash("hash");
-        run.setStatus("running");
-        run.setProviderConnectionId(UUID.randomUUID().toString());
-        run.setConnectionRevision(CONNECTION_REVISION);
+        LlmRunSnapshot run = runSnapshot(UUID.randomUUID());
 
         ProviderConnection connection = new ProviderConnection();
-        connection.setId(UUID.fromString(run.getProviderConnectionId()));
+        connection.setId(UUID.fromString(run.providerConnectionId()));
         connection.setOwnerType(ProviderConnection.OWNER_USER);
-        connection.setOwnerId(run.getUserId());
+        connection.setOwnerId(run.userId());
         connection.setProviderId("custom-openai-compatible");
         connection.setConnectionKey("k");
         connection.setLabel("fixture");
@@ -119,8 +109,8 @@ class LlmDispatchRetryTest {
         connection.setRevision(CONNECTION_REVISION);
         connection.setCredentialId(UUID.randomUUID());
 
-        ChatRunRepository runs = mock(ChatRunRepository.class);
-        when(runs.findById(run.getId())).thenReturn(Optional.of(run));
+        LlmRunSnapshotPort runs = mock(LlmRunSnapshotPort.class);
+        when(runs.findById(run.id())).thenReturn(Optional.of(run));
         ProviderConnectionService connections = mock(ProviderConnectionService.class);
         when(connections.requireUsableForOwner(anyString(), any(), any())).thenReturn(connection);
         ProviderCredentialAccess credentials = mock(ProviderCredentialAccess.class);
@@ -133,16 +123,27 @@ class LlmDispatchRetryTest {
                 "requiredBaseSuffix", "/v1",
                 "authScheme", "bearer"));
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
-        LlmDispatchResolver resolver = new LlmDispatchResolver(runs, connections, credentials,
-                null, null, apiTypes, MAPPER,
+        LlmDispatchResolver resolver = new LlmDispatchResolver(runs,
+                new LlmDispatchBindingAdapter(connections, credentials, null,
+                        mock(ProviderCredentialLeaseRepository.class), apiTypes), MAPPER,
                 new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings,
                 new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         byte[] payload = payload();
-        LlmDispatchRequest request = new LlmDispatchRequest(run.getId().toString(),
+        LlmDispatchRequest request = new LlmDispatchRequest(run.id().toString(),
                 "openai-chat-completions", 1, CONNECTION_REVISION,
                 Base64.getEncoder().encodeToString(payload));
         return new Harness(dispatcher, recorder, request);
+    }
+
+    private static LlmRunSnapshot runSnapshot(UUID runId) {
+        return new LlmRunSnapshot(
+                runId,
+                UUID.randomUUID().toString(),
+                UUID.randomUUID().toString(),
+                UUID.randomUUID().toString(),
+                UUID.randomUUID().toString(),
+                CONNECTION_REVISION);
     }
 
     private record Captured(int attempts, List<Integer> attemptNumbers, List<String> outcomes,

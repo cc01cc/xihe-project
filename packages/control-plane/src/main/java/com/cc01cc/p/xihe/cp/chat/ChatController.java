@@ -7,7 +7,6 @@ import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.event.UserChannelPort;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import com.cc01cc.p.xihe.cp.status.RequestQueue;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,7 +61,7 @@ public class ChatController {
     final ChatAttachmentService chatAttachmentService;
     final HealthMonitor healthMonitor;
     final RequestQueue requestQueue;
-    final ProviderCredentialLeaseService credentialLeases;
+    final ChatProviderLeasePort credentialLeases;
     final ApiRequestValidator requestValidator;
     final ChatRunRagContextService ragContextService;
     final com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver;
@@ -122,7 +121,7 @@ public class ChatController {
             com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService participantCapabilityService,
             ChatAttachmentService chatAttachmentService, ChatActiveRunRegistry activeRunRegistry,
             HealthMonitor healthMonitor, RequestQueue requestQueue,
-            ProviderCredentialLeaseService credentialLeases,
+            ChatProviderLeasePort credentialLeases,
             ApiRequestValidator requestValidator, ChatRunRagContextService ragContextService,
             ConfigService configService,
             com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder,

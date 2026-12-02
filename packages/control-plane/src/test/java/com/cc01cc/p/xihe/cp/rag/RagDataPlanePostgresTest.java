@@ -1,12 +1,9 @@
 package com.cc01cc.p.xihe.cp.rag;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.EmbeddingProfileService;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
@@ -23,7 +20,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,19 +78,19 @@ class RagDataPlanePostgresTest {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), appRole, appPassword);
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        EmbeddingProfileService profiles = mock(EmbeddingProfileService.class);
-        when(profiles.resolve(any(), any())).thenAnswer(invocation ->
+        RagEmbeddingProfilePort profiles = mock(RagEmbeddingProfilePort.class);
+        when(profiles.resolveForRag(any(), any())).thenAnswer(invocation ->
                 profile(invocation.getArgument(1)));
-        when(profiles.issueLease(any(), any(), any(), any(), any()))
-                .thenReturn(new ProviderCredentialLeaseService.IssuedLease(
-                        "lease-" + UUID.randomUUID(), Instant.now().plusSeconds(60)));
+        RagEmbeddingCredentialPort credentials = mock(RagEmbeddingCredentialPort.class);
+        when(credentials.issueRagLease(any(), any(), any(), any(), any()))
+                .thenReturn("lease-" + UUID.randomUUID());
 
-        RagEmbeddingClient embeddings = mock(RagEmbeddingClient.class);
+        RagEmbeddingPort embeddings = mock(RagEmbeddingPort.class);
         when(embeddings.embed(any(), any(), any())).thenAnswer(invocation -> {
             List<String> texts = invocation.getArgument(2);
             return texts.stream().map(text -> vector()).toList();
         });
-        ConfigService configs = mock(ConfigService.class);
+        RagSettingsPort settings = mock(RagSettingsPort.class);
         AuditLogRepository auditRows = mock(AuditLogRepository.class);
         when(auditRows.save(any(AuditLog.class))).thenAnswer(invocation -> {
             AuditLog row = invocation.getArgument(0);
@@ -117,10 +113,11 @@ class RagDataPlanePostgresTest {
                 new DataSourceTransactionManager(dataSource));
         service = new RagDataService(
                 profiles,
+                credentials,
                 embeddings,
                 new RagWorkspaceTransaction(jdbc, new DataSourceTransactionManager(dataSource)),
                 audit,
-                configs,
+                settings,
                 new ObjectMapper());
     }
 
@@ -273,8 +270,8 @@ class RagDataPlanePostgresTest {
         }
     }
 
-    private static EmbeddingProfileService.ResolvedProfile profile(UUID workspace) {
-        return new EmbeddingProfileService.ResolvedProfile(
+    private static RagEmbeddingProfile profile(UUID workspace) {
+        return new RagEmbeddingProfile(
                 workspace,
                 USER,
                 "USER",

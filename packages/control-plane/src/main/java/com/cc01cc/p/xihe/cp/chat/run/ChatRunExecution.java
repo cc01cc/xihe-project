@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.io.InputStream;
 import java.net.URI;
@@ -29,7 +28,7 @@ final class ChatRunExecution {
                    Map<String, Integer> toolTimeouts,
                    List<com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo> attachments,
                    String userId, String workspaceId, String requestId, String runId,
-                   ProviderCredentialLeaseService.Admission admission,
+                   com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission admission,
                    ChatRunContinuation continuationContext,
                    SessionParticipantService.Responder responder) {
         final SessionParticipantService.Responder effectiveResponder = responder != null
@@ -188,7 +187,7 @@ final class ChatRunExecution {
                             ? null : ctx.effectiveResponder.principalId().toString();
                     ctx.credentialLease = c.credentialLeases.issue(ctx.userId, ctx.workspaceId, ctx.sessionId, ctx.runId,
                             ctx.persistedRun.providerConnectionId(), ctx.effectiveProvider, ctx.effectiveModel,
-                            ctx.persistedRun.connectionRevision(), null, leasePrincipalId,
+                            ctx.persistedRun.connectionRevision(), leasePrincipalId,
                             // PLAN-0623 M1b-② / PLAN-0689 A7/D-55: single-source cap — the same
                             // Responder that names the lease identity also bounds it.
                             c.lifecycle.leaseCapFor(ctx.effectiveResponder, ctx.workspaceId, ctx.sessionId),

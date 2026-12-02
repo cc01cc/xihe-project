@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
-import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
 import com.cc01cc.p.xihe.cp.rag.RagDataService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,8 +28,7 @@ class ChatRunRagContextServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ChatRunRagContextService(
-                data, new ApiRequestValidator(new ApiInputTypeService(json)));
+        service = new ChatRunRagContextService(data);
     }
 
     @Test
