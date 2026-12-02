@@ -2903,8 +2903,8 @@ describe("api.getSessions delegation lineage (PLAN-0659 T1.4)", () => {
 function openapiText(): string {
     // jsdom/Vitest gives an http(s) import.meta.url, so resolve from the UI package cwd instead.
     const candidates = [
-        resolve(process.cwd(), "../../docs/api/openapi.yaml"),
-        resolve(process.cwd(), "docs/api/openapi.yaml"),
+        resolve(process.cwd(), "../../spec/protocol/http/openapi.yaml"),
+        resolve(process.cwd(), "spec/protocol/http/openapi.yaml"),
     ];
     for (const candidate of candidates) {
         if (existsSync(candidate)) return readFileSync(candidate, "utf8");

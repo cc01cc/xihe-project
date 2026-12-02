@@ -8,13 +8,13 @@ import { BASE } from "../instanceResources";
  *
  * 实例层资源路径是**写死的字符串**，而 mock 夹具当时也有自己的一份 —— 两份各自漂，
  * 结果是「mock 绿、真栈 404」。所以这里直接拿**契约正文**对账：`BASE` 里每个段都必须在
- * `docs/api/openapi.yaml` 里以 `  /api/v1<base>:` 的形式存在。
+ * `spec/protocol/http/openapi.yaml` 里以 `  /api/v1<base>:` 的形式存在。
  *
  * 对账对象选契约而不是 CP 注解，因为契约是 wire 的唯一 SSOT（AGENTS.md API 契约治理段）；
  * CP 与契约不一致时，先红的是契约门而不是这个 spec，两者层次不重复。
  */
-// __tests__ → services → src → ui → packages → A03-xihe（5 层），契约在 A03/docs/api/
-const OPENAPI_PATH = path.resolve(__dirname, "../../../../../docs/api/openapi.yaml");
+// __tests__ → services → src → ui → packages → A03-xihe（5 层），契约在 A03/spec/protocol/http/
+const OPENAPI_PATH = path.resolve(__dirname, "../../../../../spec/protocol/http/openapi.yaml");
 
 describe("实例层资源路径必须出现在契约里（task-38 R1）", () => {
     const openapi = readFileSync(OPENAPI_PATH, "utf8");

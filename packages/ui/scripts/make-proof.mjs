@@ -211,7 +211,7 @@ function selftest() {
     );
     check(
         "包外路径 ⇒ category=outside",
-        classify("docs/api/openapi.yaml").category === "outside",
+        classify("spec/protocol/http/openapi.yaml").category === "outside",
         "",
     );
     check(

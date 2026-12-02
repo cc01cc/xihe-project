@@ -18,7 +18,7 @@ import { normalizePath } from "./normalize.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** e2e/dual-lane -> packages/ui -> A03-xihe */
 const REPO = path.resolve(HERE, "..", "..", "..", "..");
-export const OPENAPI = path.join(REPO, "docs", "api", "openapi.yaml");
+export const OPENAPI = path.join(REPO, "spec", "protocol", "http", "openapi.yaml");
 const SHAPE_PY = path.join(HERE, "openapi-shape.py");
 
 function findPython() {
