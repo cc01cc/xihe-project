@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { request } from "../../../composables/api";
 import OnboardingView from "../OnboardingView.vue";
 import type * as apiModule from "../../../composables/api";
+import { nextTick } from "vue";
 
 const { authMock, pushMock, routeMock, setupProviderMock } = vi.hoisted(() => ({
     authMock: {
@@ -98,7 +99,7 @@ const runtimeEntry = {
     credential: { required: false, kind: "none", fields: [] },
     risk: "medium",
     sideEffect: "browser",
-    defaultEnabled: false,
+    defaultEnabled: true,
     toolAllowlist: ["browser_navigate"],
     homepage: null,
     license: "Apache-2.0",
@@ -159,11 +160,19 @@ beforeEach(() => {
     setupProviderMock.mockReset();
     setupProviderMock.mockResolvedValue({ model: "deepseek-flash" });
     mockedRequest.mockReset();
-    mockedRequest.mockImplementation(async (path: string) => {
+    mockedRequest.mockImplementation(async (path: string, options?: unknown) => {
         if (path === "/instance/mcp/runtimes/node") return notInstalledRuntime as never;
         if (path === "/instance/mcp/runtimes/node/install") return installedRuntime as never;
         if (path === "/instance/mcp/catalog") return catalog as never;
-        if (path.endsWith("/add")) return { server: {}, credentialRequired: false } as never;
+        if (path.endsWith("/add")) {
+            const body = JSON.parse(
+                String((options as { body?: string } | undefined)?.body ?? "{}"),
+            ) as { enabled?: boolean };
+            return {
+                server: { enabled: body.enabled === true },
+                credentialRequired: false,
+            } as never;
+        }
         throw new Error(`unexpected request: ${path}`);
     });
 });
@@ -276,6 +285,50 @@ describe("OnboardingView validation (BL-151)", () => {
 });
 
 describe("OnboardingView managed MCP runtime", () => {
+    it("安装期间显示服务端下载进度，并在完成后停止轮询", async () => {
+        let finishInstall: (value: typeof installedRuntime) => void = () => {};
+        const installResult = new Promise<typeof installedRuntime>((resolve) => {
+            finishInstall = resolve;
+        });
+        const wrapper = await openRecommendations();
+        await wrapper
+            .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+        await settle();
+        mockedRequest.mockImplementation(async (path: string) => {
+            if (path === "/instance/mcp/runtimes/node/install") return installResult as never;
+            if (path === "/instance/mcp/runtimes/node") {
+                return {
+                    ...notInstalledRuntime,
+                    state: "downloading",
+                    downloadedBytes: 1024,
+                } as never;
+            }
+            if (path.endsWith("/add")) return { server: {} } as never;
+            throw new Error(`unexpected request: ${path}`);
+        });
+        vi.useFakeTimers();
+        try {
+            await wrapper
+                .find('[data-testid="onboarding-mcp-runtime-confirm-install"]')
+                .trigger("click");
+            await vi.advanceTimersByTimeAsync(1000);
+            await nextTick();
+            const progress = wrapper.get(
+                '[data-testid="onboarding-mcp-runtime-progress"] progress',
+            );
+            expect(progress.attributes("value")).toBe("1024");
+            finishInstall(installedRuntime);
+            await vi.advanceTimersByTimeAsync(0);
+            const countAfterInstall = requestsFor("/instance/mcp/runtimes/node");
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(requestsFor("/instance/mcp/runtimes/node")).toBe(countAfterInstall);
+        } finally {
+            wrapper.unmount();
+            vi.useRealTimers();
+        }
+    });
+
     it("缺 Node 时先打开确认，不提前发起安装请求", async () => {
         const wrapper = await openRecommendations();
 
@@ -327,12 +380,21 @@ describe("OnboardingView managed MCP runtime", () => {
         const addCall = mockedRequest.mock.calls.find(
             ([path]) => path === "/instance/mcp/catalog/playwright/add",
         );
-        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: false });
+        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: true });
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-success"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-startup-summary"]').exists()).toBe(
+            true,
+        );
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-startup-summary"]').text(),
+        ).toContain("startupVerified");
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-startup-summary"]').text(),
+        ).toContain("startupEnabled");
         wrapper.unmount();
     });
 
-    it("确认安装时可以选择添加后立即启用", async () => {
+    it("确认安装时可以选择添加后保持停用", async () => {
         const wrapper = await openRecommendations();
 
         await wrapper
@@ -350,7 +412,7 @@ describe("OnboardingView managed MCP runtime", () => {
         const addCall = mockedRequest.mock.calls.find(
             ([path]) => path === "/instance/mcp/catalog/playwright/add",
         );
-        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: true });
+        expect(JSON.parse(String(addCall?.[1]?.body))).toEqual({ enabled: false });
         wrapper.unmount();
     });
 

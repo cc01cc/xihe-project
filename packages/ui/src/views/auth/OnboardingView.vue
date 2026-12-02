@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, onUnmounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { completeFirstRunProviderSetup } from "../../components/settings/provider-hub/useProviderConnections";
@@ -90,6 +90,28 @@ const mcpRuntimeBusy = computed(
         mcpRuntimeInstalling.value ||
         ["downloading", "verifying", "installing"].includes(mcpRuntimeState.value),
 );
+let runtimeProgressTimer: ReturnType<typeof setInterval> | undefined;
+let runtimeProgressRequest = false;
+
+function stopRuntimeProgress(): void {
+    if (runtimeProgressTimer !== undefined) clearInterval(runtimeProgressTimer);
+    runtimeProgressTimer = undefined;
+}
+
+onUnmounted(stopRuntimeProgress);
+
+async function refreshRuntimeProgress(): Promise<void> {
+    if (runtimeProgressRequest) return;
+    runtimeProgressRequest = true;
+    try {
+        const status = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH);
+        if (mcpRuntimeInstalling.value) mcpRuntime.value = status;
+    } catch (cause) {
+        logger.warn("Failed to refresh the managed Node runtime progress", cause);
+    } finally {
+        runtimeProgressRequest = false;
+    }
+}
 
 /** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
@@ -224,7 +246,7 @@ function toggleMcpRecommendations(): void {
 
 function openMcpRuntimeConfirm(entryId: string): void {
     mcpPendingEntryId.value = entryId;
-    mcpPendingEntryEnabled.value = false;
+    mcpPendingEntryEnabled.value = entryId === "playwright";
     mcpRuntimeInstallError.value = "";
     mcpRuntimeActionError.value = "";
     mcpRuntimeSuccess.value = "";
@@ -244,6 +266,7 @@ async function installMcpRuntime(): Promise<void> {
     if (mcpRuntimeInstalling.value) return;
     const entryId = mcpPendingEntryId.value;
     mcpRuntimeInstalling.value = true;
+    runtimeProgressTimer = setInterval(() => void refreshRuntimeProgress(), 1000);
     mcpRuntimeInstallError.value = "";
     mcpRuntimeActionError.value = "";
     mcpRuntimeSuccess.value = "";
@@ -286,6 +309,7 @@ async function installMcpRuntime(): Promise<void> {
         logger.warn("Failed to install the managed Node runtime during onboarding", cause);
     } finally {
         mcpRuntimeInstalling.value = false;
+        stopRuntimeProgress();
     }
 }
 </script>
@@ -612,6 +636,21 @@ async function installMcpRuntime(): Promise<void> {
                         {{ mcpRuntime?.installDir ?? "—" }}
                     </dd>
                 </dl>
+                <div
+                    v-if="mcpRuntimeInstalling && mcpRuntime?.state === 'downloading'"
+                    class="text-xs text-muted-foreground"
+                    role="status"
+                    data-testid="onboarding-mcp-runtime-progress"
+                >
+                    {{ formatFileSize(mcpRuntime.downloadedBytes) }} /
+                    {{ formatFileSize(mcpRuntime.downloadBytes) }}
+                    <progress
+                        class="w-full"
+                        :value="mcpRuntime.downloadedBytes"
+                        :max="mcpRuntime.downloadBytes || undefined"
+                        :aria-label="t('onboarding.providerWizardMcpRuntimeInstalling')"
+                    />
+                </div>
                 <div class="flex items-center gap-2">
                     <Switch
                         id="onboarding-mcp-runtime-enable"

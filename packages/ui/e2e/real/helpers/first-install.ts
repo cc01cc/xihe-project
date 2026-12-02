@@ -333,9 +333,8 @@ export async function completeFirstRunProviderWizard(
 }
 
 /**
- * Installs the managed Node runtime and enables the recommended Playwright entry
- * from the same wizard surface a first-run user sees. The switch is explicit:
- * a browser-capable MCP server is not enabled just because Node was installed.
+ * Installs the managed Node runtime and adds the default-enabled Playwright entry
+ * from the same wizard surface a first-run user sees.
  */
 export async function installPlaywrightMcpFromOnboarding(
     page: Page,
@@ -351,7 +350,10 @@ export async function installPlaywrightMcpFromOnboarding(
         await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await page.getByTestId("onboarding-mcp-runtime-enable").click();
+        await expect(page.getByTestId("onboarding-mcp-runtime-enable")).toHaveAttribute(
+            "data-state",
+            "checked",
+        );
 
         const runtimeResponsePromise = page.waitForResponse(
             (response) =>
@@ -383,7 +385,10 @@ export async function installPlaywrightMcpFromOnboarding(
     await expect(page.getByTestId("instance-mcp-catalog-confirm")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
-    await page.getByTestId("instance-mcp-catalog-enable").click();
+    await expect(page.getByTestId("instance-mcp-catalog-enable")).toHaveAttribute(
+        "data-state",
+        "checked",
+    );
     const addResponsePromise = page.waitForResponse(
         (response) =>
             response.request().method() === "POST" &&

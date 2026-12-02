@@ -89,6 +89,12 @@ interface CatalogPayload {
     count: number;
 }
 
+interface CatalogAddResult {
+    server?: {
+        enabled?: boolean;
+    };
+}
+
 const props = withDefaults(
     defineProps<{
         servers: InstanceMcpServer[];
@@ -118,6 +124,12 @@ const enabledOnAdd = ref(false);
 const submitting = ref(false);
 const addError = ref<string | null>(null);
 const locallyAddedIds = ref<Set<string>>(new Set());
+/**
+ * task-1741: the add endpoint only proves startup when it actually started a server
+ * (`playwright` + enabled). The UI must not turn "added" into a claimed tools/list
+ * verification; `verifiedIds` is populated only after the backend accepted that enabled add.
+ */
+const startupVerifiedIds = ref<Set<string>>(new Set());
 
 const addedIds = computed(() => {
     const ids = new Set<string>();
@@ -250,12 +262,18 @@ async function performAdd(entry: CatalogEntry, enabled: boolean): Promise<boolea
     submitting.value = true;
     addError.value = null;
     try {
-        await request<unknown>(`/instance/mcp/catalog/${encodeURIComponent(entry.id)}/add`, {
-            method: "POST",
-            body: JSON.stringify({ enabled }),
-        });
+        const result = await request<CatalogAddResult>(
+            `/instance/mcp/catalog/${encodeURIComponent(entry.id)}/add`,
+            {
+                method: "POST",
+                body: JSON.stringify({ enabled }),
+            },
+        );
         toast.success(t("settings.mcpCatalog.addedToast", { name: entry.name }));
         locallyAddedIds.value = new Set([...locallyAddedIds.value, entry.id]);
+        if (entry.id === "playwright" && result.server?.enabled === true) {
+            startupVerifiedIds.value = new Set([...startupVerifiedIds.value, entry.id]);
+        }
         emit("added");
         return true;
     } catch (cause) {
@@ -319,6 +337,24 @@ onMounted(() => {
         </div>
 
         <SettingsErrorSurface :cause="loadCause" :retry="load" />
+        <p v-if="addError && !confirming" role="alert" class="text-xs text-destructive">
+            {{ addError }}
+        </p>
+        <div
+            v-if="startupVerifiedIds.size > 0"
+            role="status"
+            class="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+            data-testid="instance-mcp-catalog-startup-summary"
+        >
+            <p class="font-medium text-foreground">
+                {{ t("settings.mcpCatalog.startupRegistered") }}
+            </p>
+            <ul>
+                <li>{{ t("settings.mcpCatalog.startupRuntime") }}</li>
+                <li>{{ t("settings.mcpCatalog.startupVerified") }}</li>
+                <li>{{ t("settings.mcpCatalog.startupEnabled") }}</li>
+            </ul>
+        </div>
 
         <div
             v-if="loading"
@@ -400,6 +436,20 @@ onMounted(() => {
                             {{ credentialLabel(entry) }}
                         </span>
                     </div>
+
+                    <p v-if="entry.browser" class="text-xs text-muted-foreground">
+                        {{ t("settings.mcpCatalog.browserPrerequisite") }}
+                    </p>
+                    <ul
+                        v-if="startupVerifiedIds.has(entry.id)"
+                        role="status"
+                        class="text-xs text-muted-foreground"
+                    >
+                        <li>{{ t("settings.mcpCatalog.startupRegistered") }}</li>
+                        <li>{{ t("settings.mcpCatalog.startupRuntime") }}</li>
+                        <li>{{ t("settings.mcpCatalog.startupVerified") }}</li>
+                        <li>{{ t("settings.mcpCatalog.startupEnabled") }}</li>
+                    </ul>
 
                     <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span class="text-xs text-muted-foreground">

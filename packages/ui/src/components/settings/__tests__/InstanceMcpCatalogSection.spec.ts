@@ -75,11 +75,23 @@ function mountSection(
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mockedRequest.mockResolvedValue({
-        version: 1,
-        updatedAt: "2026-12-01",
-        entries: [runtimeEntry, remoteEntry],
-        count: 2,
+    mockedRequest.mockImplementation(async (path, options) => {
+        if (path === "/instance/mcp/catalog") {
+            return {
+                version: 1,
+                updatedAt: "2026-12-01",
+                entries: [runtimeEntry, remoteEntry],
+                count: 2,
+            } as never;
+        }
+        if (String(path).endsWith("/add")) {
+            const body = JSON.parse(String(options?.body ?? "{}")) as { enabled?: boolean };
+            return {
+                server: { enabled: body.enabled === true },
+                credentialRequired: false,
+            } as never;
+        }
+        throw new Error(`unexpected request: ${path}`);
     });
 });
 
@@ -166,6 +178,55 @@ describe("InstanceMcpCatalogSection", () => {
                 .attributes("disabled"),
         ).toBeDefined();
         expect(wrapper.emitted("added")).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("does not claim a startup verification when Playwright is added disabled", async () => {
+        const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
+        await flushPromises();
+
+        const added = await (
+            wrapper.vm as unknown as {
+                addAfterRuntime: (entryId: string, enabled?: boolean) => Promise<boolean>;
+            }
+        ).addAfterRuntime("playwright", false);
+        await flushPromises();
+
+        expect(added).toBe(true);
+        expect(wrapper.text()).not.toContain("settings.mcpCatalog.startupVerified");
+        wrapper.unmount();
+    });
+
+    it("shows startup verification only after the enabled add was accepted", async () => {
+        mockedRequest.mockImplementation(async (path, options) => {
+            if (path === "/instance/mcp/catalog") {
+                return {
+                    version: 1,
+                    updatedAt: "2026-12-01",
+                    entries: [{ ...runtimeEntry, defaultEnabled: true }, remoteEntry],
+                    count: 2,
+                } as never;
+            }
+            if (String(path).endsWith("/add")) {
+                const body = JSON.parse(String(options?.body ?? "{}")) as { enabled?: boolean };
+                return {
+                    server: { enabled: body.enabled === true },
+                    credentialRequired: false,
+                } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
+        await flushPromises();
+
+        await wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]').trigger("click");
+        await flushPromises();
+        await wrapper.find('[data-testid="instance-mcp-catalog-confirm-add"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.text()).toContain("包启动与 tools/list：通过");
+        expect(wrapper.text()).toContain("tools/list");
+        expect(wrapper.text()).toContain("tools/call");
         wrapper.unmount();
     });
 
