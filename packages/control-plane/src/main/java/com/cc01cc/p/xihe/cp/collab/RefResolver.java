@@ -3,8 +3,6 @@ package com.cc01cc.p.xihe.cp.collab;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.CollabDecision;
-import com.cc01cc.p.xihe.cp.service.DecisionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.springframework.http.HttpStatus;
@@ -47,16 +45,16 @@ public class RefResolver {
     private static final int MAX_BACKLINKS = 50;
 
     private final RefVisibility visibility;
-    private final DecisionService decisions;
+    private final CollabRefReadModel readModel;
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
     public RefResolver(RefVisibility visibility,
-                       DecisionService decisions,
+                       CollabRefReadModel readModel,
                        NamedParameterJdbcTemplate jdbc,
                        ObjectMapper objectMapper) {
         this.visibility = visibility;
-        this.decisions = decisions;
+        this.readModel = readModel;
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
@@ -127,15 +125,14 @@ public class RefResolver {
     private List<DecisionContext> decisionContext(RefVisibility.Actor actor, UUID workspaceId,
                                                   String projectKey) {
         String project = projectKey == null || projectKey.isBlank() ? null : projectKey.trim();
-        List<DecisionService.DecisionView> rows = decisions.list(
-                actor.workspaceUserId(), workspaceId, null).stream()
-                .filter(row -> CollabDecision.STATUS_EFFECTIVE.equals(row.status()))
+        List<CollabRefReadModel.Decision> rows =
+                readModel.findEffectiveDecisions(actor.workspaceUserId(), workspaceId).stream()
                 .filter(row -> project == null || project.equals(row.projectKey()))
                 .toList();
 
         LinkedHashSet<RefVisibility.RefKey> refs = new LinkedHashSet<>();
-        for (DecisionService.DecisionView row : rows) {
-            for (DecisionService.RefView ref : row.refs()) {
+        for (CollabRefReadModel.Decision row : rows) {
+            for (CollabRefReadModel.DecisionRef ref : row.refs()) {
                 if (visibility.allowsEdge("decision", ref.type())) {
                     refs.add(new RefVisibility.RefKey(ref.type(), ref.id()));
                 }
@@ -148,7 +145,7 @@ public class RefResolver {
         }
 
         List<DecisionContext> context = new ArrayList<>();
-        for (DecisionService.DecisionView row : rows) {
+        for (CollabRefReadModel.Decision row : rows) {
             List<ResolvedRef> links = row.refs().stream()
                     .map(ref -> resolved.get(key(ref.type(), ref.id())))
                     .filter(ref -> ref != null)

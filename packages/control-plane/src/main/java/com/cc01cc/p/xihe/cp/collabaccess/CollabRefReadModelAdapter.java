@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.collab.CollabRefReadModel;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.CollabDecision;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
 import com.cc01cc.p.xihe.cp.service.AnnouncementService;
 import com.cc01cc.p.xihe.cp.service.DecisionService;
@@ -11,6 +12,7 @@ import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,13 +75,28 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
     public Optional<Decision> findDecision(UUID userId, UUID workspaceId, UUID decisionId) {
         try {
             DecisionService.DecisionView row = decisions.get(userId, workspaceId, decisionId);
-            return Optional.of(new Decision(row.id(), row.title(), row.summary(), row.status(),
-                    row.visibility()));
+            return Optional.of(toDecision(row));
         } catch (CpApiException failure) {
             if (failure.getStatus() == HttpStatus.NOT_FOUND) {
                 return Optional.empty();
             }
             throw failure;
         }
+    }
+
+    @Override
+    public List<Decision> findEffectiveDecisions(UUID userId, UUID workspaceId) {
+        return decisions.list(userId, workspaceId, null).stream()
+                .filter(row -> CollabDecision.STATUS_EFFECTIVE.equals(row.status()))
+                .map(CollabRefReadModelAdapter::toDecision)
+                .toList();
+    }
+
+    private static Decision toDecision(DecisionService.DecisionView row) {
+        return new Decision(row.id(), row.title(), row.summary(), row.projectKey(),
+                row.status(), row.visibility(), row.decidedAt(),
+                row.refs().stream()
+                        .map(ref -> new DecisionRef(ref.type(), ref.id()))
+                        .toList());
     }
 }

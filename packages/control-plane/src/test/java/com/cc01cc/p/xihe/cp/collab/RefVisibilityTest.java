@@ -10,6 +10,7 @@ import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,8 +75,8 @@ class RefVisibilityTest {
     void visibleDecisionReturnsOnlyTheServerProjection() {
         when(readModel.findDecision(ACTOR, WORKSPACE, DECISION))
                 .thenReturn(Optional.of(new CollabRefReadModel.Decision(DECISION,
-                        "Ship the workspace task ledger", "Decision summary",
-                        "effective", "workspace")));
+                        "Ship the workspace task ledger", "Decision summary", null,
+                        "effective", "workspace", null, List.of())));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
 

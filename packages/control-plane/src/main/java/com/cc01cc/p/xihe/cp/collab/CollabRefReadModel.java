@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.collab;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,9 @@ public interface CollabRefReadModel {
 
     Optional<Decision> findDecision(UUID userId, UUID workspaceId, UUID decisionId);
 
+    /** Effective decisions visible to the user; ordering and status derivation stay owner-side. */
+    List<Decision> findEffectiveDecisions(UUID userId, UUID workspaceId);
+
     record Task(UUID id, long number, String subject, String ownerName, String status) { }
 
     record Calendar(UUID id, UUID workspaceId, UUID ownerUserId, String title,
@@ -24,5 +28,8 @@ public interface CollabRefReadModel {
     record Announcement(UUID id, UUID workspaceId, String title, String channel,
                         String visibility) { }
 
-    record Decision(UUID id, String title, String summary, String status, String visibility) { }
+    record DecisionRef(String type, String id) { }
+
+    record Decision(UUID id, String title, String summary, String projectKey, String status,
+                    String visibility, Instant decidedAt, List<DecisionRef> refs) { }
 }

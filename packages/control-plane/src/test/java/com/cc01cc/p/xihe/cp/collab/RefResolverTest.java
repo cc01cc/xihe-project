@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.collab;
 
-import com.cc01cc.p.xihe.cp.entity.CollabDecision;
-import com.cc01cc.p.xihe.cp.service.DecisionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -28,17 +29,15 @@ class RefResolverTest {
             UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID DECISION =
             UUID.fromString("33333333-3333-3333-3333-333333333333");
-    private static final UUID SECOND_DECISION =
-            UUID.fromString("44444444-4444-4444-4444-444444444444");
     private static final UUID TASK =
             UUID.fromString("55555555-5555-5555-5555-555555555555");
 
     private final RefVisibility visibility = Mockito.mock(RefVisibility.class);
-    private final DecisionService decisions = Mockito.mock(DecisionService.class);
+    private final CollabRefReadModel readModel = Mockito.mock(CollabRefReadModel.class);
     private final NamedParameterJdbcTemplate jdbc =
             Mockito.mock(NamedParameterJdbcTemplate.class);
     private final RefResolver resolver =
-            new RefResolver(visibility, decisions, jdbc, new ObjectMapper());
+            new RefResolver(visibility, readModel, jdbc, new ObjectMapper());
 
     @Test
     void resolveDeduplicatesRefsAndUsesTheServerProvidedHref() {
@@ -79,7 +78,7 @@ class RefResolverTest {
     }
 
     @Test
-    void decisionContextFiltersEffectiveProjectAndResolvesItsRefsOnce() {
+    void decisionContextFiltersProjectAndResolvesItsRefsOnce() {
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
         when(visibility.human(ACTOR, WORKSPACE)).thenReturn(actor);
@@ -90,20 +89,15 @@ class RefResolverTest {
                 .thenReturn(Optional.of(new RefVisibility.Target(
                         "task", TASK, "TASK-7 Ship it", "", "in_progress",
                         "workspace", false)));
-        DecisionService.DecisionView proposed = decision(
-                SECOND_DECISION, CollabDecision.STATUS_PROPOSED, "project-x", List.of());
-        DecisionService.DecisionView effective = decision(
-                DECISION, CollabDecision.STATUS_EFFECTIVE, "project-x",
-                List.of(new DecisionService.RefView("task", TASK.toString()),
-                        new DecisionService.RefView("session", TASK.toString())));
-        DecisionService.DecisionView otherProject = decision(
+        CollabRefReadModel.Decision effective = decision(
+                DECISION, "project-x",
+                List.of(new CollabRefReadModel.DecisionRef("task", TASK.toString()),
+                        new CollabRefReadModel.DecisionRef("session", TASK.toString())));
+        CollabRefReadModel.Decision otherProject = decision(
                 UUID.fromString("66666666-6666-6666-6666-666666666666"),
-                CollabDecision.STATUS_EFFECTIVE, "project-y", List.of());
-        DecisionService.DecisionView superseded = decision(
-                UUID.fromString("77777777-7777-7777-7777-777777777777"),
-                CollabDecision.STATUS_SUPERSEDED, "project-x", List.of());
-        when(decisions.list(ACTOR, WORKSPACE, null))
-                .thenReturn(List.of(proposed, effective, otherProject, superseded));
+                "project-y", List.of());
+        when(readModel.findEffectiveDecisions(ACTOR, WORKSPACE))
+                .thenReturn(List.of(effective, otherProject));
 
         List<RefResolver.DecisionContext> result =
                 resolver.decisionContextForHuman(ACTOR, WORKSPACE, "project-x");
@@ -112,17 +106,29 @@ class RefResolverTest {
         assertEquals(DECISION, result.getFirst().id());
         assertEquals(1, result.getFirst().links().size());
         assertEquals("TASK-7 Ship it", result.getFirst().links().getFirst().title());
-        verify(decisions).list(ACTOR, WORKSPACE, null);
+        verify(readModel).findEffectiveDecisions(ACTOR, WORKSPACE);
         verify(visibility, times(1)).resolve(any(), any(), any());
     }
 
-    private static DecisionService.DecisionView decision(
-            UUID id, String status, String projectKey, List<DecisionService.RefView> refs) {
+    @Test
+    void doesNotDependOnWorkspaceDecisionImplementation() {
+        JavaClasses production = new ClassFileImporter()
+                .withImportOption(location -> !location.contains("test-classes"))
+                .importPackages("com.cc01cc.p.xihe.cp");
+
+        noClasses().that().haveFullyQualifiedName(
+                        "com.cc01cc.p.xihe.cp.collab.RefResolver")
+                .should().dependOnClassesThat().haveFullyQualifiedName(
+                        "com.cc01cc.p.xihe.cp.service.DecisionService")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(
+                        "com.cc01cc.p.xihe.cp.entity.CollabDecision")
+                .check(production);
+    }
+
+    private static CollabRefReadModel.Decision decision(
+            UUID id, String projectKey, List<CollabRefReadModel.DecisionRef> refs) {
         Instant now = Instant.parse("2026-12-01T00:00:00Z");
-        return new DecisionService.DecisionView(id, WORKSPACE, projectKey,
-                "Decision " + id, "Decision summary", status,
-                CollabDecision.VISIBILITY_WORKSPACE, ACTOR, "human", now, List.of(),
-                null, null, refs, List.of(), List.of(), ACTOR, "human", now, now,
-                null, false, false);
+        return new CollabRefReadModel.Decision(id, "Decision " + id, "Decision summary",
+                projectKey, "effective", "workspace", now, refs);
     }
 }
