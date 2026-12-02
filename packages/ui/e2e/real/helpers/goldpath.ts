@@ -191,7 +191,16 @@ export async function enterPreparedWorkbench(page: Page, workspaceId: string): P
     await page.waitForURL(new RegExp(`/workbench/${workspaceId}(?:/|$)`), {
         timeout: LONG_TIMEOUT_MS,
     });
-    await expect(page.getByTestId("workspace-conversation")).toBeVisible({
+    const pathname = new URL(page.url()).pathname;
+    if (pathname.startsWith(targetPath) && pathname.slice(targetPath.length) !== "") {
+        await expect(page.getByTestId("workspace-conversation")).toBeVisible({
+            timeout: LONG_TIMEOUT_MS,
+        });
+        return;
+    }
+    // `/workbench/:workspaceId` is the workspace root's session-index page (D-1978);
+    // the conversation panel only exists under `/session/:sessionId`.
+    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
 }
@@ -204,11 +213,13 @@ export async function createSessionThroughUi(
 ): Promise<string> {
     const groupNew = page.getByTestId(`sidebar-workspace-group-new-${workspaceId}`);
     const emptyNew = page.getByTestId("workspace-create-session");
+    const indexNew = page.getByTestId("sessions-index-new");
     await expect
         .poll(
             async () => {
                 if (await groupNew.isVisible().catch(() => false)) return "group";
                 if (await emptyNew.isVisible().catch(() => false)) return "empty";
+                if (await indexNew.isVisible().catch(() => false)) return "index";
                 return "";
             },
             {
@@ -218,11 +229,12 @@ export async function createSessionThroughUi(
             },
         )
         .not.toBe("");
-    if (await groupNew.isVisible().catch(() => false)) {
-        await groupNew.click();
-    } else {
-        await emptyNew.click();
-    }
+    const entry = (await groupNew.isVisible().catch(() => false))
+        ? groupNew
+        : (await emptyNew.isVisible().catch(() => false))
+          ? emptyNew
+          : indexNew;
+    await entry.click();
     await expect(page.getByTestId("workspace-agent-principal-select")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
