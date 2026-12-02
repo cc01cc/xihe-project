@@ -1,0 +1,178 @@
+package com.cc01cc.p.xihe.cp.calendar;
+
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
+import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderCommands;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskReferenceLookup;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * task-1782: actual provenance is an admission-free trust label.
+ *
+ * <p>Calendar actuals must remain readable regardless of whether they were human-confirmed,
+ * Agent-reported, or linked to a run. Only {@code human_confirmed} carries the human-presence
+ * metadata {@code confirmedByUserId}/{@code confirmedAt}.</p>
+ */
+class CalendarActualSourceSemanticsTest {
+
+    private static final UUID OWNER = UUID.fromString("11111111-1111-4111-8111-111111111111");
+    private static final UUID WORKSPACE = UUID.fromString("22222222-2222-4222-8222-222222222222");
+    private static final UUID PRINCIPAL =
+            UUID.fromString("33333333-3333-4333-8333-333333333333");
+    private static final UUID RUN = UUID.fromString("44444444-4444-4444-8444-444444444444");
+
+    private CalendarEventRepository events;
+    private CalendarWorkspaceAccess workspaceAccess;
+    private CalendarRunLookup runs;
+    private CalendarAgentLookup principals;
+    private CalendarReminderCommands reminders;
+    private CalendarService service;
+
+    @BeforeEach
+    void setUp() {
+        events = Mockito.mock(CalendarEventRepository.class);
+        workspaceAccess = Mockito.mock(CalendarWorkspaceAccess.class);
+        runs = Mockito.mock(CalendarRunLookup.class);
+        principals = Mockito.mock(CalendarAgentLookup.class);
+        reminders = Mockito.mock(CalendarReminderCommands.class);
+        service = new CalendarService(events, workspaceAccess, runs, principals,
+                new ObjectMapper(), Mockito.mock(AuditLogger.class), reminders,
+                Mockito.mock(ScheduledTaskReferenceLookup.class));
+        when(events.existsByOwnerUserIdAndOccurrenceKey(any(), any())).thenReturn(false);
+    }
+
+    @Test
+    void humanCreatedActualIsImmediatelyHumanConfirmed() {
+        Instant startsAt = Instant.now().plusSeconds(600);
+        EventView view = service.createHuman(OWNER.toString(), null,
+                actualInput("Human completed the review", null, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        verify(reminders).arm(any(CalendarReminderOccurrence.class));
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED, saved.getActualSource());
+        assertEquals(OWNER, saved.getConfirmedByUserId());
+        assertNotNull(saved.getConfirmedAt(), "human-authored actual is confirmed on creation");
+        assertEquals(CalendarEvent.STATUS_CONFIRMED, view.status(),
+                "user-authored actual takes effect immediately, without a second confirmation");
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED, view.actualSource());
+    }
+
+    @Test
+    void humanActualLinkedToRunUsesLinkedRunSourceWithoutClaimingHumanConfirmation() {
+        UUID workspaceId = WORKSPACE;
+        Instant startsAt = Instant.now().plusSeconds(600);
+        when(runs.find(RUN)).thenReturn(Optional.of(
+                new CalendarRunLookup.RunRef(RUN, OWNER, workspaceId)));
+
+        EventView view = service.createHuman(OWNER.toString(), workspaceId,
+                actualInput("Run completed the build", RUN, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, saved.getActualSource());
+        assertEquals(RUN, saved.getLinkedRunId());
+        assertNull(saved.getConfirmedByUserId(),
+                "a linked run records provenance, not human presence");
+        assertNull(saved.getConfirmedAt());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, view.actualSource());
+    }
+
+    @Test
+    void agentReportedActualIsReadableAndNeverFabricatesHumanConfirmation() {
+        when(principals.find(PRINCIPAL)).thenReturn(Optional.of(
+                new CalendarAgentLookup.AgentRef(PRINCIPAL, OWNER, false)));
+        when(workspaceAccess.isAgentBound(WORKSPACE, PRINCIPAL)).thenReturn(true);
+        Instant startsAt = Instant.now().plusSeconds(600);
+
+        EventView view = service.proposeForAgent(PRINCIPAL, OWNER, WORKSPACE,
+                actualInput("Agent completed the task", null, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        assertEquals(CalendarEvent.CREATOR_AGENT, saved.getCreatorType());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, saved.getActualSource());
+        assertEquals(CalendarEvent.STATUS_CONFIRMED, saved.getStatus(),
+                "an Agent observation is an actual, not a pending proposal");
+        assertNull(saved.getConfirmedByUserId(),
+                "an Agent must not claim a human confirmed the observation");
+        assertNull(saved.getConfirmedAt());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, view.actualSource());
+        assertFalse(view.participants().stream()
+                        .anyMatch(participant -> "owner".equals(participant.label())),
+                "the agent-created actual does not inject the human owner as a participant");
+    }
+
+    @Test
+    void actualListReturnsAllThreeSourcesWithoutUsingSourceAsAdmission() {
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(3600);
+        List<CalendarEvent> rows = List.of(
+                actualRow(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED, null),
+                actualRow(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, null),
+                actualRow(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, RUN));
+        when(events
+                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                        eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
+                .thenReturn(rows);
+
+        List<EventView> views = service.listMine(OWNER.toString(), null,
+                CalendarEvent.VIEW_ACTUAL, from, to);
+
+        assertEquals(3, views.size(), "actual reads must not filter by provenance");
+        assertEquals(List.of(
+                CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED,
+                CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED,
+                CalendarEvent.ACTUAL_SOURCE_LINKED_RUN),
+                views.stream().map(EventView::actualSource).toList());
+    }
+
+    private CalendarEvent captureSaved() {
+        ArgumentCaptor<CalendarEvent> captor = ArgumentCaptor.forClass(CalendarEvent.class);
+        verify(events).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private static EventInput actualInput(String conclusion, UUID linkedRunId, Instant startsAt) {
+        return new EventInput(CalendarEvent.VIEW_ACTUAL, "Actual occurrence", null,
+                startsAt, startsAt.plusSeconds(1800), "UTC", "busy", "async", "blocked",
+                "private", null, null, linkedRunId, List.of(), List.of(), conclusion, false);
+    }
+
+    private static CalendarEvent actualRow(String actualSource, UUID linkedRunId) {
+        CalendarEvent row = CalendarEvent.create();
+        row.setOwnerUserId(OWNER);
+        row.setCreatorType(CalendarEvent.CREATOR_HUMAN);
+        row.setViewKind(CalendarEvent.VIEW_ACTUAL);
+        row.setStatus(CalendarEvent.STATUS_CONFIRMED);
+        row.setTitle("Actual occurrence");
+        row.setStartsAt(Instant.now().minusSeconds(60));
+        row.setEndsAt(Instant.now().plusSeconds(600));
+        row.setTimezone("UTC");
+        row.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
+        row.setDisturbance(CalendarEvent.DISTURBANCE_ASYNC);
+        row.setAgentQuestionPolicy(CalendarEvent.AGENT_QUESTIONS_BLOCKED);
+        row.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
+        row.setOccurrenceKey("actual:" + actualSource);
+        row.setActualSource(actualSource);
+        row.setLinkedRunId(linkedRunId);
+        return row;
+    }
+}

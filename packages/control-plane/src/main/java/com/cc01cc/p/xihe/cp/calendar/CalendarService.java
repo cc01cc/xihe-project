@@ -12,47 +12,35 @@ import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderCommands;
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskReferenceLookup;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
-import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.conflict;
-import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.dataInvalid;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.actualSource;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.normalizeParticipants;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.normalizeRefs;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.occurrenceKey;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.optionalText;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.readList;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireEnum;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireTime;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireUser;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requiredText;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.timezone;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.window;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.writeJson;
 
 @Service
 public class CalendarService {
-    private static final Set<String> VIEWS = Set.of(CalendarEvent.VIEW_SCHEDULE,
-            CalendarEvent.VIEW_ACTUAL);
-    private static final Set<String> AVAILABILITIES = Set.of(
-            CalendarEvent.AVAILABILITY_FREE, CalendarEvent.AVAILABILITY_BUSY,
-            CalendarEvent.AVAILABILITY_TENTATIVE);
-    private static final Set<String> DISTURBANCES = Set.of(
-            CalendarEvent.DISTURBANCE_SILENT, CalendarEvent.DISTURBANCE_ASYNC,
-            CalendarEvent.DISTURBANCE_URGENT, CalendarEvent.DISTURBANCE_LIVE);
-    private static final Set<String> QUESTION_POLICIES = Set.of(
-            CalendarEvent.AGENT_QUESTIONS_ALLOWED, CalendarEvent.AGENT_QUESTIONS_ASYNC_ONLY,
-            CalendarEvent.AGENT_QUESTIONS_BLOCKED);
-    private static final Set<String> VISIBILITIES = Set.of(
-            CalendarEvent.VISIBILITY_PRIVATE, CalendarEvent.VISIBILITY_WORKSPACE);
-    private static final Set<String> REF_TYPES = Set.of(
-            "task", "session", "run", "calendar", "announcement", "decision",
-            "commit", "file", "scheduled_task");
-    private static final Set<String> PARTICIPANT_TYPES = Set.of("human", "agent");
-    private static final Duration MAX_WINDOW = Duration.ofDays(366);
-    private record Window(Instant from, Instant to) { }
     private final CalendarEventRepository events;
     private final CalendarWorkspaceAccess workspaceAccess;
     private final CalendarRunLookup runs;
@@ -80,8 +68,8 @@ public class CalendarService {
     public List<EventView> listMine(String userId, UUID workspaceId, String view,
                                     Instant from, Instant to) {
         UUID owner = requireUser(userId);
-        String eventView = requireEnum(view, VIEWS, "view");
-        Window window = window(eventView, from, to);
+        String eventView = requireEnum(view, CalendarInputs.VIEWS, "view");
+        CalendarInputs.Window window = window(eventView, from, to);
         if (workspaceId != null) {
             requireWorkspace(owner, workspaceId);
         }
@@ -96,13 +84,15 @@ public class CalendarService {
     @Transactional
     public EventView createHuman(String userId, UUID workspaceId, EventInput input) {
         UUID owner = requireUser(userId);
-        CalendarEvent row = baseRow(owner, workspaceId, input,
-                CalendarEvent.CREATOR_HUMAN, owner, null);
+        CalendarEvent row = baseRow(owner, workspaceId, input, CalendarEvent.CREATOR_HUMAN, owner,
+                null, true);
         if (CalendarEvent.VIEW_ACTUAL.equals(row.getViewKind())) {
             row.setStatus(CalendarEvent.STATUS_CONFIRMED);
-            row.setActualSource(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED);
-            row.setConfirmedByUserId(owner);
-            row.setConfirmedAt(Instant.now());
+            row.setActualSource(actualSource(CalendarEvent.CREATOR_HUMAN, row.getLinkedRunId()));
+            if (CalendarInputs.isHumanConfirmed(row.getActualSource())) {
+                row.setConfirmedByUserId(owner);
+                row.setConfirmedAt(Instant.now());
+            }
             row.setPreparationEnabled(false);
         } else {
             row.setStatus(CalendarEvent.STATUS_ACCEPTED);
@@ -133,13 +123,16 @@ public class CalendarService {
             throw forbidden("Agent principal is not bound to this workspace");
         }
         requireWorkspace(owner, workspaceId);
-        if (input != null && CalendarEvent.VIEW_ACTUAL.equals(input.view())) {
-            throw badRequest("CALENDAR_AGENT_ACTUAL_FORBIDDEN",
-                    "Agent observations cannot be human-confirmed actuals");
+        boolean actualView = input != null && CalendarEvent.VIEW_ACTUAL.equals(input.view());
+        CalendarEvent row = baseRow(owner, workspaceId, input, CalendarEvent.CREATOR_AGENT,
+                null, agentPrincipalId, !actualView);
+        if (CalendarEvent.VIEW_ACTUAL.equals(row.getViewKind())) {
+            row.setStatus(CalendarEvent.STATUS_CONFIRMED);
+            row.setActualSource(actualSource(CalendarEvent.CREATOR_AGENT, row.getLinkedRunId()));
+            row.setPreparationEnabled(false);
+        } else {
+            row.setStatus(CalendarEvent.STATUS_PROPOSED);
         }
-        CalendarEvent row = baseRow(owner, workspaceId, input,
-                CalendarEvent.CREATOR_AGENT, null, agentPrincipalId);
-        row.setStatus(CalendarEvent.STATUS_PROPOSED);
         saveNew(row);
         recordAudit(owner, row, "calendar_event_agent_proposal");
         return view(row);
@@ -184,7 +177,7 @@ public class CalendarService {
     public BusyView teamBusy(String userId, UUID workspaceId, Instant from, Instant to) {
         UUID actor = requireUser(userId);
         requireWorkspace(actor, workspaceId);
-        Window window = window(CalendarEvent.VIEW_SCHEDULE, from, to);
+        CalendarInputs.Window window = window(CalendarEvent.VIEW_SCHEDULE, from, to);
         List<BusyBlock> blocks = events
                 .findByWorkspaceIdAndViewKindAndStatusAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
                         workspaceId, CalendarEvent.VIEW_SCHEDULE,
@@ -228,11 +221,12 @@ public class CalendarService {
     }
     private CalendarEvent baseRow(UUID owner, UUID workspaceId, EventInput input,
                                   String creatorType, UUID createdByUserId,
-                                  UUID createdByAgentPrincipalId) {
+                                  UUID createdByAgentPrincipalId,
+                                  boolean includeOwnerParticipant) {
         if (input == null) {
             throw badRequest("INVALID_REQUEST", "request body is required");
         }
-        String eventView = requireEnum(input.view(), VIEWS, "view");
+        String eventView = requireEnum(input.view(), CalendarInputs.VIEWS, "view");
         if (workspaceId != null) {
             requireWorkspace(owner, workspaceId);
         }
@@ -272,14 +266,19 @@ public class CalendarService {
         row.setStartsAt(input.startsAt().truncatedTo(ChronoUnit.MICROS));
         row.setEndsAt(input.endsAt().truncatedTo(ChronoUnit.MICROS));
         row.setTimezone(timezone(input.timezone()));
-        row.setAvailability(requireEnum(input.availability(), AVAILABILITIES, "availability"));
-        row.setDisturbance(requireEnum(input.disturbance(), DISTURBANCES, "disturbance"));
+        row.setAvailability(requireEnum(input.availability(), CalendarInputs.AVAILABILITIES,
+                "availability"));
+        row.setDisturbance(requireEnum(input.disturbance(), CalendarInputs.DISTURBANCES,
+                "disturbance"));
         row.setAgentQuestionPolicy(requireEnum(
-                input.agentQuestionPolicy(), QUESTION_POLICIES, "agentQuestionPolicy"));
-        row.setVisibility(requireEnum(input.visibility(), VISIBILITIES, "visibility"));
+                input.agentQuestionPolicy(), CalendarInputs.QUESTION_POLICIES,
+                "agentQuestionPolicy"));
+        row.setVisibility(requireEnum(input.visibility(), CalendarInputs.VISIBILITIES,
+                "visibility"));
         row.setOccurrenceKey(occurrenceKey(input.occurrenceKey(), row.getId(), eventView));
-        row.setParticipants(writeJson(normalizeParticipants(owner, input.participants())));
-        row.setRefs(writeJson(normalizeRefs(input.refs())));
+        row.setParticipants(writeJson(objectMapper, normalizeParticipants(
+                owner, input.participants(), includeOwnerParticipant)));
+        row.setRefs(writeJson(objectMapper, normalizeRefs(input.refs())));
         row.setScheduledTaskId(scheduledTaskId);
         row.setLinkedRunId(linkedRunId);
         row.setConclusion(conclusion);
@@ -309,59 +308,12 @@ public class CalendarService {
         }
         return linkedRunId;
     }
-    private List<ParticipantRef> normalizeParticipants(UUID owner,
-                                                       List<ParticipantRef> input) {
-        LinkedHashMap<String, ParticipantRef> rows = new LinkedHashMap<>();
-        rows.put("human:" + owner, new ParticipantRef("human", owner.toString(), "owner"));
-        if (input != null) {
-            for (ParticipantRef item : input) {
-                if (item == null) {
-                    continue;
-                }
-                String type = requireEnum(item.type(), PARTICIPANT_TYPES, "participant.type");
-                String id = requiredText(item.id(), 64, "participant.id");
-                validateParticipantId(type, id);
-                String label = optionalText(item.label(), 128, "participant.label");
-                rows.put(type + ":" + id, new ParticipantRef(type, id, label));
-                if (rows.size() > 50) {
-                    throw badRequest("CALENDAR_TOO_MANY_PARTICIPANTS",
-                            "at most 50 participants are allowed");
-                }
-            }
-        }
-        return List.copyOf(rows.values());
-    }
-    private List<EventRef> normalizeRefs(List<EventRef> input) {
-        if (input == null || input.isEmpty()) {
-            return List.of();
-        }
-        if (input.size() > 100) {
-            throw badRequest("CALENDAR_TOO_MANY_REFS", "at most 100 refs are allowed");
-        }
-        LinkedHashMap<String, EventRef> rows = new LinkedHashMap<>();
-        for (EventRef item : input) {
-            if (item == null) {
-                continue;
-            }
-            String type = requireEnum(item.type(), REF_TYPES, "ref.type");
-            String id = requiredText(item.id(), 200, "ref.id");
-            rows.put(type + ":" + id, new EventRef(type, id));
-        }
-        return List.copyOf(rows.values());
-    }
-    private static void validateParticipantId(String type, String id) {
-        String value = "agent".equals(type) && id.startsWith("agent:")
-                ? id.substring("agent:".length()) : id;
-        try {
-            UUID.fromString(value);
-        } catch (IllegalArgumentException invalid) {
-            throw badRequest("CALENDAR_INVALID_PARTICIPANT", "participant.id must be a UUID");
-        }
-    }
     private EventView view(CalendarEvent row) {
         return row.toView(
-                readList(row.getParticipants(), new TypeReference<List<ParticipantRef>>() { }),
-                readList(row.getRefs(), new TypeReference<List<EventRef>>() { }));
+                readList(objectMapper, row.getParticipants(),
+                        new TypeReference<List<ParticipantRef>>() { }),
+                readList(objectMapper, row.getRefs(),
+                        new TypeReference<List<EventRef>>() { }));
     }
     private static CalendarReminderOccurrence reminderOccurrence(CalendarEvent row) {
         return CalendarReminderOccurrenceFactory.from(row);
@@ -374,115 +326,12 @@ public class CalendarService {
     private void requireWorkspace(UUID userId, UUID workspaceId) {
         workspaceAccess.requireAccessible(workspaceId, userId);
     }
-    private static UUID requireUser(String userId) {
-        if (userId == null || userId.isBlank()) {
-            throw new CpApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
-                    "Authentication required");
-        }
-        try {
-            return UUID.fromString(userId);
-        } catch (IllegalArgumentException invalid) {
-            throw new CpApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
-                    "Authentication required");
-        }
-    }
-    private static String requireEnum(String value, Set<String> allowed, String field) {
-        if (value == null || !allowed.contains(value)) {
-            throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(),
-                    field + " must be one of " + allowed);
-        }
-        return value;
-    }
-    private static String requiredText(String value, int max, String field) {
-        if (value == null || value.isBlank()) {
-            throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(), field + " is required");
-        }
-        String trimmed = value.trim();
-        if (trimmed.length() > max) {
-            throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(),
-                    field + " exceeds " + max + " characters");
-        }
-        return trimmed;
-    }
-    private static String optionalText(String value, int max, String field) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        String trimmed = value.trim();
-        if (trimmed.length() > max) {
-            throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(),
-                    field + " exceeds " + max + " characters");
-        }
-        return trimmed;
-    }
-    private static void requireTime(Instant startsAt, Instant endsAt) {
-        if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) {
-            throw badRequest("CALENDAR_INVALID_TIME", "startsAt must be before endsAt");
-        }
-    }
-    private static String timezone(String value) {
-        String zone = value == null || value.isBlank() ? "UTC" : value.trim();
-        try {
-            ZoneId.of(zone);
-        } catch (RuntimeException invalid) {
-            throw badRequest("CALENDAR_INVALID_TIMEZONE", "timezone must be an IANA zone");
-        }
-        if (zone.length() > 64) {
-            throw badRequest("CALENDAR_INVALID_TIMEZONE", "timezone is too long");
-        }
-        return zone;
-    }
-
-    private static String occurrenceKey(String value, UUID id, String eventView) {
-        if (value == null || value.isBlank()) {
-            return eventView + ":" + id;
-        }
-        String normalized = value.trim();
-        if (normalized.length() > 200) {
-            throw badRequest("CALENDAR_INVALID_OCCURRENCE_KEY",
-                    "occurrenceKey exceeds 200 characters");
-        }
-        return normalized;
-    }
-
-    private static Window window(String view, Instant from, Instant to) {
-        Instant now = Instant.now();
-        Instant effectiveTo = to != null ? to : CalendarEvent.VIEW_ACTUAL.equals(view)
-                ? now.plus(Duration.ofDays(1)) : now.plus(Duration.ofDays(30));
-        Instant effectiveFrom = from != null ? from : CalendarEvent.VIEW_ACTUAL.equals(view)
-                ? now.minus(Duration.ofDays(30)) : now.minus(Duration.ofDays(1));
-        if (!effectiveFrom.isBefore(effectiveTo)) {
-            throw badRequest("CALENDAR_INVALID_RANGE", "from must be before to");
-        }
-        if (Duration.between(effectiveFrom, effectiveTo).compareTo(MAX_WINDOW) > 0) {
-            throw badRequest("CALENDAR_INVALID_RANGE", "calendar window exceeds 366 days");
-        }
-        return new Window(effectiveFrom, effectiveTo);
-    }
-
     private static void requireSchedule(CalendarEvent row, String action) {
         if (!CalendarEvent.VIEW_SCHEDULE.equals(row.getViewKind())) {
             throw conflict("Calendar actuals cannot " + action);
         }
     }
 
-    private JsonNode writeJson(Object value) {
-        try {
-            return objectMapper.valueToTree(value);
-        } catch (RuntimeException invalid) {
-            throw dataInvalid(invalid);
-        }
-    }
-    private <T> List<T> readList(JsonNode node, TypeReference<List<T>> type) {
-        if (node == null || node.isEmpty()) {
-            return List.of();
-        }
-        try {
-            return objectMapper.convertValue(node, type);
-        } catch (RuntimeException invalid) {
-            throw dataInvalid(invalid);
-        }
-    }
     private void recordAudit(UUID owner, CalendarEvent row, String action) {
         String workspaceId = row.getWorkspaceId() == null ? null
                 : row.getWorkspaceId().toString();

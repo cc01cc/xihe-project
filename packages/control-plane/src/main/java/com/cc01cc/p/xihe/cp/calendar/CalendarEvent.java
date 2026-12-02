@@ -17,15 +17,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1650: one calendar occurrence, either a planned event or a confirmed actual.
+ * task-1650: one calendar occurrence, either a planned event or an actual occurrence.
  *
  * <p>The three policy axes stay independent columns by design: availability answers "does this
  * block time", disturbance answers "how may this event interrupt", and agent questions answer
  * "may an Agent ask during this event". They are not a single availability string.</p>
  *
- * <p>An actual row is never inferred from a run, job, file event, or acceptance. The service only
- * writes {@code human_confirmed} actuals for the owner; Agent observations, when added by a later
- * surface, must remain {@code agent_reported} and cannot claim human presence.</p>
+ * <p>An actual row is never inferred from a run, job, file event, or acceptance. Once an actual
+ * exists, its {@code actualSource} records provenance rather than admission: human-authored rows
+ * stay {@code human_confirmed}, Agent observations stay {@code agent_reported}, and an actual
+ * with a {@code linkedRunId} stays {@code linked_run}. All three are readable actuals; only
+ * {@code human_confirmed} carries {@code confirmedByUserId}/{@code confirmedAt}, because only that
+ * source asserts human presence.</p>
  *
  * <p>This entity intentionally does not publish reminders or trigger automation. A stable
  * {@code occurrenceKey} is stored so task-1693 can deduplicate reminders and cancel/re-arm the

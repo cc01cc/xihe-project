@@ -263,7 +263,7 @@ describe("CalendarView", () => {
 
         await view.get('[data-testid="calendar-add"]').trigger("click");
         expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
-            "不会从会话、文件或接受状态自动推断",
+            "保存后立即进入实际视图",
         );
         expect(view.find('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
     });

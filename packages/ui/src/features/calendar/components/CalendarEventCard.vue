@@ -69,7 +69,7 @@ function submitReschedule(): void {
     const startsAt = toIso(start.value);
     const endsAt = toIso(end.value);
     if (!startsAt || !endsAt || new Date(startsAt).getTime() >= new Date(endsAt).getTime()) {
-        rescheduleError.value = t("workspaceNav.calendarPage.event.timeOrder");
+        rescheduleError.value = t("workspaceNav.calendarPage.form.timeOrder");
         return;
     }
     emit("reschedule", startsAt, endsAt, timezone.value);

@@ -13436,6 +13436,12 @@ components:
           type: string
           enum: [human_confirmed, agent_reported, linked_run]
           nullable: true
+          description: |
+            Provenance of an actual occurrence, never its admission rule. All three values are
+            readable in the actual view. `human_confirmed` means the owner authored the record
+            and is the only source with `confirmedByUserId`/`confirmedAt`; `agent_reported`
+            means an Agent observed it; `linked_run` is materialized from a Run and never claims
+            human presence.
         confirmedByUserId:
           type: string
           format: uuid
