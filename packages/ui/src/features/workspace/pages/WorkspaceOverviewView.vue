@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { ArrowRight, Users } from "@lucide/vue";
 import { api } from "../../../composables/api";
@@ -16,6 +16,7 @@ import {
     workspaceSettingsPath,
 } from "../../../lib/routes";
 import { useEnvironmentLabels } from "../composables/useEnvironmentLabels";
+import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { statusMetaFor } from "../lib/environmentLabels";
 import { Badge } from "@/components/ui/badge";
 
@@ -37,16 +38,13 @@ import { Badge } from "@/components/ui/badge";
  * 本页必须逐字一致（`statusMetaFor` + `statusLabel` 同一实现）。在这页另写一套映射，
  * 同一工作区会在两页读出两种措辞 —— 那正是「第三处重复」要防的形态。</p>
  */
-const route = useRoute(),
-    router = useRouter(),
+const router = useRouter(),
     auth = useAuthStore(),
     sessionStore = useSessionStore(),
     { t } = useI18n(),
     { statusLabel } = useEnvironmentLabels();
 
-const workspaceId = computed(
-    () => String(route.params.workspaceId ?? "").trim() || auth.currentWorkspaceId || "",
-);
+const { workspaceId, workspaceName } = useWorkspaceNav(() => auth.currentWorkspaceId || "");
 
 /**
  * 身份投影：只在 id 对得上时采用 tab 上下文（与 `useWorkspaceNav` 面包屑同一条判据），
@@ -57,7 +55,6 @@ const identity = computed(() => {
     if (current && current.id === workspaceId.value) return current;
     return null;
 });
-const workspaceName = computed(() => identity.value?.name || workspaceId.value);
 const workspaceDescription = computed(() => identity.value?.description?.trim() || "");
 
 const environment = ref<WorkspaceEnvironment | null>(null),

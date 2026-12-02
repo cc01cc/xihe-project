@@ -20,6 +20,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import type { MockWorkspaceListRecord } from "./helpers/grouped-sessions";
 import { workspaceWire } from "./helpers/workspace-fixture";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { shortId } from "../../src/lib/shortId";
 
 const WS_A = "11111111-1111-4111-8111-111111111111";
 const WS_B = "22222222-2222-4222-8222-222222222222";
@@ -151,6 +152,28 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
         timeout: EXPECT_TIMEOUT_MS,
     });
     await expectBreadcrumb(page, "工作台", WS_B_NAME, "会话");
+    await page.getByRole("dialog").getByRole("button", { name: "取消" }).click();
+    await page.getByTestId("workspace-nav-overview").click();
+    await expectBreadcrumb(page, "工作台", WS_B_NAME, "概览");
+    await expect(page.getByTestId("workspace-overview-title")).toHaveText(WS_B_NAME);
+    await expect(page.getByTestId("workspace-nav-overview")).toHaveAttribute(
+        "aria-selected",
+        "true",
+    );
+});
+
+test("task-1753：缺少工作区名称时区头与面包屑均显示短标识", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await setupMockAuth(page, {
+        workspace: { id: WS_A, name: "" },
+        workspaceList: [{ id: WS_A, name: "" }] as unknown as Array<Record<string, unknown>>,
+    });
+    await setupMockSessions(page, { sessions: [] });
+    await stubWorkspaceDetail(page, WS_A, "");
+
+    await page.goto(`/workbench/${WS_A}/overview`);
+    await expectBreadcrumb(page, "工作台", shortId(WS_A), "概览");
+    await expect(page.getByTestId("workspace-overview-title")).toHaveText(shortId(WS_A));
 });
 
 test("task-1753：会话页保留工作区名面包屑，但不挂工作区二级导航带", async ({ page }) => {
