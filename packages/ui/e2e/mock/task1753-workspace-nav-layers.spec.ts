@@ -1,0 +1,173 @@
+// timeout-exempt: mock lane boot + workspace switch re-reads two workspace projections
+/**
+ * task-1753：工作台（全局模块）→ 当前工作区 → 页面 的**三层**必须在屏幕上读得出来。
+ *
+ * <p>本 spec 只钉四条，且每条都能被「改回同名 / 面包屑丢名字 / 导航溢出」判红：</p>
+ * <ol>
+ *   <li>全局 rail 的「工作台」与容器内导航首项**不同义**（同名会让新手读成两个入口）；</li>
+ *   <li>面包屑三段是「工作台 › 当前工作区名 › 页面」，不是「工作区 › 工作区名」；</li>
+ *   <li>切到另一个工作区后，面包屑第二段同步成新名字（不残留旧区名）；</li>
+ *   <li>1440 / 1920 下导航行不横向溢出（`scrollWidth ≤ clientWidth + 1`）。</li>
+ * </ol>
+ *
+ * <p><b>为什么会话页只测「无二级导航带」</b>：导航带与面包屑是两个读数，不能合并成一条。
+ * 本 spec 只用会话页证明第二层（工作区名）仍在、第三层导航带退场；会话页顶栏几何仍由
+ * `workspace-chat-chrome.spec.ts`（task-118）守着。</p>
+ */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./helpers/mock-test";
+import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import type { MockWorkspaceListRecord } from "./helpers/grouped-sessions";
+import { workspaceWire } from "./helpers/workspace-fixture";
+import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+
+const WS_A = "11111111-1111-4111-8111-111111111111";
+const WS_B = "22222222-2222-4222-8222-222222222222";
+const WS_A_NAME = "Alpha 工作区";
+const WS_B_NAME = "Beta 工作区";
+
+async function stubWorkspaceDetail(page: Page, id: string, name: string): Promise<void> {
+    await page.route(`**/api/v1/workspaces/${id}`, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ workspace: workspaceWire({ id, name }) }),
+        });
+    });
+}
+
+async function bootstrap(
+    page: Page,
+    workspaces: MockWorkspaceListRecord[],
+    sessions: Array<{ id: string; title: string; workspaceId: string }>,
+): Promise<void> {
+    await setupMockAuth(page, {
+        workspace: { id: WS_A, name: WS_A_NAME },
+        workspaceList: workspaces as unknown as Array<Record<string, unknown>>,
+    });
+    await setupMockSessions(page, { sessions });
+    await stubWorkspaceDetail(page, WS_A, WS_A_NAME);
+    await stubWorkspaceDetail(page, WS_B, WS_B_NAME);
+}
+
+function navBand(page: Page) {
+    return page.getByTestId("workspace-secondary-nav");
+}
+
+async function expectBreadcrumb(
+    page: Page,
+    moduleLabel: string,
+    workspaceName: string,
+    pageLabel: string,
+): Promise<void> {
+    const root = page.getByTestId("workspace-breadcrumb");
+    await expect(root).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    const items = root.locator('[data-slot="breadcrumb-item"]');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toContainText(moduleLabel);
+    await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(workspaceName);
+    await expect(items.nth(2)).toContainText(pageLabel);
+}
+
+for (const width of [1440, 1920]) {
+    test(`task-1753：${width} 下全局「工作台」与容器内页签不同义，面包屑含工作区名`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 960 });
+        await bootstrap(
+            page,
+            [
+                { id: WS_A, name: WS_A_NAME },
+                { id: WS_B, name: WS_B_NAME },
+            ],
+            [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+        );
+
+        await page.goto(`/workbench/${WS_A}`);
+        await expect(navBand(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+
+        // ① 全局模块名 vs 容器内首项：两者不得同义。
+        // 展开全局 rail 才能读到模块文字；折叠态只有图标（`hidden`），文字不是可见读数。
+        const toggle = page.getByTestId("global-rail-toggle");
+        if ((await toggle.getAttribute("aria-expanded")) === "false") {
+            await toggle.click();
+        }
+        const globalWorkbench = page.getByTestId("global-rail-module-workbench");
+        await expect(globalWorkbench).toContainText("工作台");
+        const inContainer = page.getByTestId("workspace-nav-workbench");
+        await expect(inContainer).toBeVisible();
+        const containerLabel = (await inContainer.innerText()).trim();
+        const globalLabel = (await globalWorkbench.innerText()).trim();
+        expect(containerLabel).not.toBe(globalLabel);
+        // 容器内首项表达「这个工作区里的哪个面」，不与全局模块同名。
+        expect(containerLabel).toBe("会话");
+
+        // ② 面包屑三段：工作台 › Alpha 工作区 › 会话。
+        await expectBreadcrumb(page, "工作台", WS_A_NAME, containerLabel);
+
+        // ③ 容器内导航行不溢出（1440 / 1920 两档都要过）。
+        const overflow = await navBand(page).evaluate((el) => ({
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+        }));
+        expect(
+            overflow.scrollWidth,
+            `${width} 下导航行不得横向溢出：${JSON.stringify(overflow)}`,
+        ).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    });
+}
+
+test("task-1753：切换工作区后面包屑第二段同步成新区名", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await bootstrap(
+        page,
+        [
+            { id: WS_A, name: WS_A_NAME },
+            { id: WS_B, name: WS_B_NAME },
+        ],
+        [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    );
+
+    await page.goto(`/workbench/${WS_A}`);
+    await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话");
+
+    const sidebar = page.getByTestId("sidebar");
+    const groupB = sidebar.getByTestId(`sidebar-workspace-group-${WS_B}`);
+    await expect(groupB).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await groupB.getByTestId(`sidebar-workspace-group-toggle-${WS_B}`).click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+
+    // 工作区 B 没有会话，组内给「在此新建」入口；点它会把 tab 上下文切到 B 并落到 B 的工作台。
+    await groupB.getByTestId(`sidebar-workspace-group-new-${WS_B}`).click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+    await expect(page).toHaveURL(new RegExp(`/workbench/${WS_B}(?:[/?]|$)`), {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+
+    await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(WS_B_NAME, {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expectBreadcrumb(page, "工作台", WS_B_NAME, "会话");
+});
+
+test("task-1753：会话页保留工作区名面包屑，但不挂工作区二级导航带", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await bootstrap(
+        page,
+        [
+            { id: WS_A, name: WS_A_NAME },
+            { id: WS_B, name: WS_B_NAME },
+        ],
+        [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    );
+
+    await page.goto(`/workbench/${WS_A}/session/s-a1`);
+    await expect(page.getByTestId("workspace-breadcrumb")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(WS_A_NAME);
+});

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { ref } from "vue";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../../i18n";
 import WorkspaceStatusBar from "../WorkspaceStatusBar.vue";
@@ -20,7 +21,19 @@ import WorkspaceStatusBar from "../WorkspaceStatusBar.vue";
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 const WORKSPACE_NAME = "演示工作区";
 
-const routeState = vi.hoisted(() => ({ routeName: "workspace-environment" as string }));
+/** 路由必须是**响应式**对象：工作区切换会改 `params.workspaceId`，静态快照不会重算面包屑。 */
+const routeState = vi.hoisted(() => ({
+    routeName: "workspace-environment" as string,
+    workspaceId: "55555555-5555-4555-8555-555555555555" as string,
+}));
+
+/** 响应式路由：切换工作区会改 `params.workspaceId`，静态快照不会重算面包屑。 */
+const route = ref({
+    name: routeState.routeName,
+    params: { workspaceId: routeState.workspaceId },
+    path: `/workbench/${routeState.workspaceId}/environment`,
+    query: {},
+});
 
 vi.mock("vue-router", () => ({
     createRouter: () => ({
@@ -33,13 +46,7 @@ vi.mock("vue-router", () => ({
     }),
     createWebHistory: () => ({}),
     RouterLink: { template: "<a><slot /></a>" },
-    useRoute: () =>
-        ({
-            name: routeState.routeName,
-            path: `/workbench/${WORKSPACE_ID}/environment`,
-            params: { workspaceId: WORKSPACE_ID },
-            query: {},
-        }) as unknown as RouteLocationNormalizedLoaded,
+    useRoute: () => route.value as unknown as RouteLocationNormalizedLoaded,
     useRouter: () => ({
         resolve: (to: { name?: string; params?: Record<string, string> }) => ({
             href:
@@ -109,6 +116,13 @@ beforeEach(() => {
     sessionStorage.clear();
     vi.clearAllMocks();
     routeState.routeName = "workspace-environment";
+    routeState.workspaceId = WORKSPACE_ID;
+    route.value = {
+        name: routeState.routeName,
+        params: { workspaceId: routeState.workspaceId },
+        path: `/workbench/${routeState.workspaceId}/environment`,
+        query: {},
+    };
     localStorage.setItem("xihe-token", "test-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
 });
@@ -173,7 +187,7 @@ describe("WorkspaceStatusBar 三态（task-312）", () => {
 });
 
 describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => {
-    it('三段齐全：工作区 › 工作区名 › 当前页，且 aria-current="page" 全页只有一处', async () => {
+    it('三段齐全：工作台 › 工作区名 › 当前页，且 aria-current="page" 全页只有一处', async () => {
         await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
         const wrapper = await mountBar();
 
@@ -182,12 +196,43 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
         expect(middle.text()).toBe(WORKSPACE_NAME);
 
         const whole = wrapper.find('[data-testid="workspace-breadcrumb"]').text();
-        expect(whole).toContain("工作区");
+        expect(whole).toContain(i18n.global.t("sidebar.workbench"));
         expect(whole).toContain(WORKSPACE_NAME);
         expect(whole).toContain(i18n.global.t("workspaceNav.environment"));
 
         // 一页只能有一个「当前页」：面包屑末段（BreadcrumbPage 自带）占掉它，导航行不能再有。
         expect(wrapper.findAll('[aria-current="page"]').length).toBe(1);
+        wrapper.unmount();
+    });
+
+    it("根段是全局模块「工作台」，不是泛称「工作区」；第二段才是当前工作区名", async () => {
+        await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
+        const wrapper = await mountBar();
+        const items = wrapper.findAll('[data-slot="breadcrumb-item"]');
+        const first = items.at(0);
+        expect(first?.text()).toBe(i18n.global.t("sidebar.workbench"));
+        expect(first?.text()).not.toBe(i18n.global.t("workspaceNav.workspaceContainer"));
+        wrapper.unmount();
+    });
+
+    it("路由参数换成另一个工作区：面包屑第二段同步成新名字（不是旧工作区名）", async () => {
+        await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
+        const wrapper = await mountBar();
+        const middle = wrapper.find('[data-testid="workspace-breadcrumb-container"]');
+        expect(middle.text()).toBe(WORKSPACE_NAME);
+
+        const otherId = "66666666-6666-4666-8666-666666666666";
+        const otherName = "另一个工作区";
+        // 面包屑的名字只认**路由参数对得上的那个工作区**：只改 `auth.workspace` 不改路由，
+        // 地址栏仍是旧区，回退成 id 是设计（防止「地址是 A、面包屑写 B」）。
+        routeState.workspaceId = otherId;
+        // 就地改，不换对象：composable 在 mount 时已经持有这份对象，替换 `route.value`
+        // 只会让计算属性继续读旧引用（这正是本条用例要抓的切换形态）。
+        route.value.params.workspaceId = otherId;
+        route.value.path = `/workbench/${otherId}/environment`;
+        await setAuthWorkspace(otherId, otherName);
+        await flushPromises();
+        expect(middle.text()).toBe(otherName);
         wrapper.unmount();
     });
 
@@ -205,13 +250,14 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
     it("chat 页（无独立页名）只有两段且没有 aria-current —— 设计如此，判据只对多级页面成立", async () => {
         await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
         routeState.routeName = "workbench-session";
+        route.value.name = "workbench-session";
         const wrapper = await mountBar();
 
         // 数 `breadcrumb-item`（vendor 的 `li` 会同时承载条目与分隔符 ⇒ 直接数 `li` 会多一个）。
         const items = wrapper.findAll('[data-slot="breadcrumb-item"]');
         const whole = wrapper.find('[data-testid="workspace-breadcrumb"]').text();
-        expect(items.length, "两段：工作区 › 工作区名").toBe(2);
-        expect(whole).toContain("工作区");
+        expect(items.length, "两段：工作台 › 工作区名").toBe(2);
+        expect(whole).toContain(i18n.global.t("sidebar.workbench"));
         expect(whole).toContain(WORKSPACE_NAME);
         expect(wrapper.findAll('[aria-current="page"]').length, "无末段 ⇒ 无当前项").toBe(0);
         // 末段不是「用了 span 的链接」，而是**整段不存在**：连 BreadcrumbPage 都没有。

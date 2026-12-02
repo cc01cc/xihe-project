@@ -8,9 +8,11 @@ export const messages = {
             workspaceContainer: "工作区",
             // task-1564 / D-1963：工作区**根页**是只读「概览」（`/workspace/:id`）。
             overview: "概览",
-            // 工作台页的标签挂在路由 meta（`workspaceNav.workbench`，见下方 workbench 键）；
+            // task-1753：工作区首页表达的是「这个工作区里的会话面」，不再重复全局模块名。
+            // 路由 meta 仍用 `workspaceNav.workbench` 这个 key（改 key 要动路由表，且会与
+            // 全局模块的 `sidebar.workbench` 混淆）。
             // 旧 `sessions` 键随 task-1564 删除（导航项从路由表派生，页面清单不在本文件）。
-            workbench: "工作台",
+            workbench: "会话",
             environment: "环境",
             scheduledTasks: "自动化任务",
             tasks: "任务",
@@ -29,7 +31,7 @@ export const messages = {
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
             overview: "Overview",
-            workbench: "Workbench",
+            workbench: "Sessions",
             environment: "Environment",
             scheduledTasks: "Automations",
             tasks: "Tasks",

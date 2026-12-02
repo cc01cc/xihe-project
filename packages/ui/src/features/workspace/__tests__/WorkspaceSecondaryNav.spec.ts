@@ -138,6 +138,10 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
         const sessions = wrapper.find('[data-testid="workspace-nav-workbench"]');
         expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
         expect(sessions.text()).not.toContain("workspaceNav.");
+        // task-1753：工作区内部第一页不能与全局模块「工作台」同名 —— 否则新手读不出
+        // 「工作台模块 › 当前工作区 › 页面」这三层。
+        expect(sessions.text()).not.toBe(i18n.global.t("sidebar.workbench"));
+        expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
         wrapper.unmount();
     });
 });

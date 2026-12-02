@@ -81,7 +81,17 @@ const showSandboxReading = computed(() => auth.workspace?.executionMode === "win
  * 所以导航行那边**必须**去掉 `aria-current`，否则一页里有两个「当前页」。
  */
 const { trail } = useWorkspaceNav();
-const containerLabel = computed(() => t("workspaceNav.workspaceContainer"));
+/**
+ * task-1753：面包屑读作「工作台 › <当前工作区名> › <页面>」。
+ *
+ * <p>第一段是**全局模块**（工作台），第二段是当前工作区名。改前第一段写「工作区」、
+ * 第二段才是工作区名，读者会先看到一个泛称再看到一个具体名，层级读不出来；
+ * 两个工作区并排时也无法区分。</p>
+ *
+ * <p>文案 key 直接复用全局 rail 的 `sidebar.workbench`：两处是**同一个模块名**，
+ * 共用一处来源就不会出现「rail 叫工作台、面包屑叫别的」漂移。</p>
+ */
+const moduleLabel = computed(() => t("sidebar.workbench"));
 
 /** 待审批总数：全局 store，**本组件直接读**（壳层也拿得到，不需要 props 透传）。 */
 const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
@@ -230,7 +240,7 @@ const usageCostTitle = computed(() =>
                             `aria-current="false"`（ARIA 规范里「明确不是当前项」），末段保留唯一的 page。
                         -->
                         <RouterLink :to="trail.rootPath" aria-current-value="false">{{
-                            containerLabel
+                            moduleLabel
                         }}</RouterLink>
                     </BreadcrumbLink>
                 </BreadcrumbItem>
