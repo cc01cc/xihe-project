@@ -39,6 +39,7 @@ final class ChatRunExecContext {
     String agentInstructions;
     Map<String, Map<String, String>> userOverrides;
     Map<String, Map<String, String>> workspaceOverrides;
+    ChatRunRagContextService.RagContext ragContext;
     String agentRequestBody;
     String runToken;
     boolean overflowRetried;

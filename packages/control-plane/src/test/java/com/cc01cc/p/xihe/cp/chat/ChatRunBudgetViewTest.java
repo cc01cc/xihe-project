@@ -49,7 +49,8 @@ class ChatRunBudgetViewTest {
             mock(ChatRunTransportAttemptRepository.class),
             approvals,
             mock(MessageRepository.class),
-            config);
+            config,
+            new com.fasterxml.jackson.databind.ObjectMapper());
 
     /** A durable {@code chat_runs} row, not a hand-built response stub. */
     private ChatRun durableRow() {

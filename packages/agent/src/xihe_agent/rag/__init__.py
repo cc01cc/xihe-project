@@ -1,4 +1,7 @@
-from xihe_agent.rag.chunking import chunk_document
-from xihe_agent.rag.embeddings import EmbeddingService, ProviderEmbeddings
+"""Agent-side RAG surface is embed-only.
 
-__all__ = ["EmbeddingService", "ProviderEmbeddings", "chunk_document"]
+CP owns chunking, storage, retrieval and audit. The only Agent module is
+``dashscope``, which renders a provider body and sends it to CP dispatch.
+"""
+
+__all__: list[str] = []

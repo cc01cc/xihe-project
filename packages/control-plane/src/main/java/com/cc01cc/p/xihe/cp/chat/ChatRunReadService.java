@@ -7,9 +7,12 @@ import com.cc01cc.p.xihe.cp.entity.ChatRunTransportAttempt;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunTransportAttemptRepository;
 import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,6 +26,8 @@ import java.util.UUID;
 @Service
 public class ChatRunReadService {
 
+    private static final Logger logger = LoggerFactory.getLogger(ChatRunReadService.class);
+
     /** task-105: the config domain that owns runMaxTokens / runMaxTokensCeiling / budgetAccounting. */
     static final String AGENT_RUNTIME_DOMAIN = "agent-config";
 
@@ -31,17 +36,20 @@ public class ChatRunReadService {
     private final ApprovalService approvalService;
     private final com.cc01cc.p.xihe.cp.repository.MessageRepository messages;
     private final ConfigService configService;
+    private final ObjectMapper objectMapper;
 
     public ChatRunReadService(ChatRunRepository chatRunRepository,
                               ChatRunTransportAttemptRepository transportAttempts,
                               ApprovalService approvalService,
                               com.cc01cc.p.xihe.cp.repository.MessageRepository messages,
-                              ConfigService configService) {
+                              ConfigService configService,
+                              ObjectMapper objectMapper) {
         this.chatRunRepository = chatRunRepository;
         this.transportAttempts = transportAttempts;
         this.approvalService = approvalService;
         this.messages = messages;
         this.configService = configService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -288,6 +296,7 @@ public class ChatRunReadService {
                 .map(run -> new ExecutionRun(run.getProvider(), run.getModel(), run.getProviderConnectionId(),
                         run.getConnectionRevision(), run.getUserMessageId(), run.getBranchId(),
                         run.getParentRunId(),
+                        run.getRagContext(),
                         new ContextTemplateSourceService.RunContext(
                         run.getId().toString(), run.getSessionId(), run.getWorkspaceId(), run.getUserId(),
                         run.getContextTemplateSnapshot(),
@@ -298,8 +307,28 @@ public class ChatRunReadService {
                         continuationDescriptor(run)));
     }
 
+    /**
+     * task-1731: one-shot freeze of the Run's retrieved RAG context.
+     *
+     * <p>Write-once is enforced in SQL ({@code rag_context IS NULL}); a no-op means an
+     * earlier dispatch already froze it. Serialization or persistence failure is thrown so
+     * the worker fails the Run instead of dispatching an unfrozen context.</p>
+     */
+    void freezeRagContext(String runId, ChatRunRagContextService.RagContext context) {
+        try {
+            String document = objectMapper.writeValueAsString(context.toSnapshot());
+            int updated = chatRunRepository.recordRagContext(UUID.fromString(runId), document);
+            if (updated == 0) {
+                logger.debug("[RAG] event=freeze_skipped runId={} reason=already_recorded", runId);
+            }
+        } catch (Exception failure) {
+            throw new IllegalStateException("RAG context could not be frozen for run " + runId, failure);
+        }
+    }
+
     record ExecutionRun(String provider, String model, String providerConnectionId, Long connectionRevision,
                         String userMessageId, String branchId, String parentRunId,
+                        com.fasterxml.jackson.databind.JsonNode ragContext,
                         ContextTemplateSourceService.RunContext context,
                         ContinuationDescriptor continuation) {
     }

@@ -32,7 +32,8 @@ class ChatRunReadServiceAttachmentsTest {
             mock(ChatRunTransportAttemptRepository.class),
             mock(ApprovalService.class),
             messages,
-            mock(com.cc01cc.p.xihe.cp.config.ConfigService.class));
+            mock(com.cc01cc.p.xihe.cp.config.ConfigService.class),
+            new com.fasterxml.jackson.databind.ObjectMapper());
 
     private ChatRun run(String userMessageId) {
         ChatRun run = new ChatRun();

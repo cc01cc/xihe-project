@@ -184,6 +184,18 @@ public class ChatRun {
     @Column(name = "context_truncation", columnDefinition = "jsonb")
     private JsonNode contextTruncation;
 
+    /**
+     * task-1731: CP-retrieved RAG context frozen before the first Agent dispatch.
+     *
+     * <p>Nullable on purpose: {@code NULL} means this Run never captured RAG (the request
+     * template has no RAG slot, or the row predates task-1731). Dispatch reads this column
+     * only, so a restart cannot re-run retrieval against a different knowledge-base state.
+     * The document never carries instructions authority; it is reference material.</p>
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "rag_context", columnDefinition = "jsonb")
+    private JsonNode ragContext;
+
     @Column(name = "user_message_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String userMessageId;
@@ -314,10 +326,7 @@ public class ChatRun {
     public void setTriggerSource(String triggerSource) { this.triggerSource = triggerSource; }
     @PrePersist
     protected void onCreate() {
-        ensureContextTemplateSnapshot();
-        ensureSkillsSnapshot();
-        ensurePluginSnapshot();
-        ensureRunFreezeSnapshots();
+        ensureJsonSnapshots();
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
@@ -330,39 +339,17 @@ public class ChatRun {
     protected void onUpdate() {
         // Defensive: detached-merge re-saves must never null the snapshot
         // (column is NOT NULL DEFAULT '{}'; merge copies detached nulls).
-        ensureContextTemplateSnapshot();
-        ensureSkillsSnapshot();
-        ensurePluginSnapshot();
-        ensureRunFreezeSnapshots();
+        ensureJsonSnapshots();
         updatedAt = Instant.now();
     }
 
-    /** DEV-017 §4: the two V204 jsonb columns are NOT NULL, so neither may be merged as null. */
-    private void ensureRunFreezeSnapshots() {
-        if (configSnapshot == null) {
-            configSnapshot = JsonNodeFactory.instance.objectNode();
-        }
-        if (permissionSnapshot == null) {
-            permissionSnapshot = JsonNodeFactory.instance.objectNode();
-        }
-    }
-
-    private void ensureContextTemplateSnapshot() {
-        if (contextTemplateSnapshot == null) {
-            contextTemplateSnapshot = JsonNodeFactory.instance.objectNode();
-        }
-    }
-
-    private void ensureSkillsSnapshot() {
-        if (skillsSnapshot == null) {
-            skillsSnapshot = JsonNodeFactory.instance.objectNode();
-        }
-    }
-
-    private void ensurePluginSnapshot() {
-        if (pluginSnapshot == null) {
-            pluginSnapshot = JsonNodeFactory.instance.objectNode();
-        }
+    /** All five run-snapshot columns are NOT NULL; a detached merge must not null them. */
+    private void ensureJsonSnapshots() {
+        contextTemplateSnapshot = ChatRunJsonSnapshots.orEmptyObject(contextTemplateSnapshot);
+        skillsSnapshot = ChatRunJsonSnapshots.orEmptyObject(skillsSnapshot);
+        pluginSnapshot = ChatRunJsonSnapshots.orEmptyObject(pluginSnapshot);
+        configSnapshot = ChatRunJsonSnapshots.orEmptyObject(configSnapshot);
+        permissionSnapshot = ChatRunJsonSnapshots.orEmptyObject(permissionSnapshot);
     }
 
     public UUID getId() { return id; }
@@ -434,6 +421,11 @@ public class ChatRun {
     public JsonNode getContextTruncation() { return contextTruncation; }
     public void setContextTruncation(JsonNode contextTruncation) {
         this.contextTruncation = contextTruncation == null ? null : contextTruncation.deepCopy();
+    }
+
+    public JsonNode getRagContext() { return ragContext; }
+    public void setRagContext(JsonNode ragContext) {
+        this.ragContext = ragContext == null ? null : ragContext.deepCopy();
     }
     public String getUserMessageId() { return userMessageId; }
     public void setUserMessageId(String userMessageId) { this.userMessageId = userMessageId; }

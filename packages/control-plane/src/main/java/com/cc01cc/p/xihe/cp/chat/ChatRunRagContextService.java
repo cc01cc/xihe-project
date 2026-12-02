@@ -1,10 +1,12 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.error.ProblemException;
 import com.cc01cc.p.xihe.cp.rag.RagDataService;
-import com.cc01cc.p.xihe.cp.rag.RagProblem;
 import com.cc01cc.p.xihe.cp.rag.RagRequestedContext;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -59,10 +61,10 @@ public class ChatRunRagContextService {
             Map<String, Object> response = data.search(
                     user, workspace, new RagDataService.SearchRequest(boundedQuery, TOP_K, MIN_SCORE));
             return Optional.of(render(workspaceId, response.get("results")));
-        } catch (RagProblem error) {
+        } catch (ProblemException error) {
             if (isProfileFailure(error)) {
                 throw new CpApiException(HttpStatus.CONFLICT, "RAG_PROFILE_UNAVAILABLE",
-                        "The Run knowledge-base embedding profile is unavailable", error);
+                        "The Run knowledge-base embedding profile is unavailable");
             }
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "RAG_QUERY_FAILED",
                     "The Run knowledge-base retrieval failed", error);
@@ -72,7 +74,7 @@ public class ChatRunRagContextService {
         }
     }
 
-    private static boolean isProfileFailure(RagProblem error) {
+    private static boolean isProfileFailure(ProblemException error) {
         return switch (error.getCode()) {
             case "EMBEDDING_PROFILE_REQUIRED",
                  "EMBEDDING_PROFILE_CONFLICT",
@@ -161,6 +163,32 @@ public class ChatRunRagContextService {
             String state,
             int matches,
             String text) {
+
+        /** The durable run document: metadata plus the exact text sent to the Agent. */
+        public ObjectNode toSnapshot() {
+            ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+            snapshot.put("version", version);
+            snapshot.put("workspaceId", workspaceId);
+            snapshot.put("profile", profile);
+            snapshot.put("state", state);
+            snapshot.put("matches", matches);
+            snapshot.put("text", text);
+            return snapshot;
+        }
+
+        /** Rehydrate the frozen run document; empty when the document is absent. */
+        public static RagContext fromSnapshot(JsonNode snapshot, String workspaceId) {
+            if (snapshot == null || !snapshot.isObject()) {
+                return null;
+            }
+            return new RagContext(
+                    snapshot.path("version").asText(VERSION),
+                    snapshot.path("workspaceId").asText(workspaceId == null ? "" : workspaceId),
+                    snapshot.path("profile").asText(""),
+                    snapshot.path("state").asText("empty"),
+                    snapshot.path("matches").asInt(0),
+                    snapshot.path("text").asText(""));
+        }
 
         public Map<String, Object> metadata() {
             Map<String, Object> result = new LinkedHashMap<>();

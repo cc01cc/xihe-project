@@ -255,13 +255,12 @@ final class ChatRunExecution {
                 if (!ctx.imageReferences.isEmpty()) {
                     ctx.agentRequest.put("images", ctx.imageReferences);
                 }
-                c.ragContextService.retrieve(
-                                ctx.userId, ctx.workspaceId, ctx.content,
-                                ctx.persistedRun.context().contextTemplateSnapshot())
-                        .ifPresent(rag -> {
-                            ctx.agentRequest.put("rag_context", rag.text());
-                            ctx.agentRequest.put("ragContext", rag.metadata());
-                        });
+                // task-1731: retrieve once, freeze on the Run, then reuse the frozen document.
+                ctx.ragContext = ChatRunRagContextReader.resolve(
+                        c.ragContextService, c.chatRunReadService, ctx.persistedRun.ragContext(),
+                        ctx.runId, ctx.userId, ctx.workspaceId, ctx.content,
+                        ctx.persistedRun.context().contextTemplateSnapshot());
+                ChatRunRagContextReader.apply(ctx.agentRequest, ctx.ragContext);
                 ctx.componentSources =
                         c.contextTemplateSourceService.resolve(ctx.persistedRun.context(), ctx.boundSession);
                 if (!ctx.componentSources.isEmpty()) {

@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.rag.RagDataService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -91,7 +92,8 @@ class ChatRunRagContextServiceTest {
     void embeddingProfileFailureMapsToRagProfileUnavailable() {
         when(data.search(UUID.fromString(user), UUID.fromString(workspace),
                 new RagDataService.SearchRequest("query", 5, 0.0)))
-                .thenThrow(new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
+                .thenThrow(new com.cc01cc.p.xihe.cp.config.CpApiException(
+                        org.springframework.http.HttpStatus.CONFLICT,
                         "EMBEDDING_PROFILE_REQUIRED", "No embedding profile is configured"));
 
         var error = assertThrows(CpApiException.class, () -> service.retrieve(
@@ -99,6 +101,29 @@ class ChatRunRagContextServiceTest {
 
         assertEquals("RAG_PROFILE_UNAVAILABLE", error.getCode());
         assertFalse(error.getMessage().contains("No embedding profile is configured"));
+    }
+
+    @Test
+    void frozenSnapshotRoundTripsTextAndMetadataWithoutAnotherSearch() {
+        when(data.search(UUID.fromString(user), UUID.fromString(workspace),
+                new RagDataService.SearchRequest("find this", 5, 0.0)))
+                .thenReturn(Map.of("results", List.of(Map.of(
+                        "docId", "doc-1",
+                        "filename", "notes.txt",
+                        "score", 0.91,
+                        "text", "the retrieved passage"))));
+        var context = service.retrieve(
+                user, workspace, "find this", snapshot("{\"data\":\"${xh.rag_context}\"}"))
+                .orElseThrow();
+        JsonNode frozen = context.toSnapshot();
+
+        var restored = ChatRunRagContextService.RagContext.fromSnapshot(frozen, workspace);
+
+        assertEquals(context.text(), restored.text());
+        assertEquals(context.state(), restored.state());
+        assertEquals(context.matches(), restored.matches());
+        assertEquals(context.metadata().get("version"), restored.metadata().get("version"));
+        assertEquals(context.workspaceId(), restored.workspaceId());
     }
 
     private com.fasterxml.jackson.databind.JsonNode snapshot(String body) {

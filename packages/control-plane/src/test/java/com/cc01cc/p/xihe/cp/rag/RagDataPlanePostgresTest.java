@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.rag;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
@@ -154,7 +153,7 @@ class RagDataPlanePostgresTest {
         assertEquals(List.of(), service.search(
                 USER, otherWorkspace, new RagDataService.SearchRequest("alpha", 5, 0.0))
                 .get("results"));
-        CpApiException missing = assertThrows(CpApiException.class,
+        RagProblem missing = assertThrows(RagProblem.class,
                 () -> service.delete(USER, otherWorkspace, docId));
         assertEquals("RAG_DOCUMENT_NOT_FOUND", missing.getCode());
 

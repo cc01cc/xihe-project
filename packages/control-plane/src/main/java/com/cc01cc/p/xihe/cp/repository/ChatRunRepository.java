@@ -67,6 +67,21 @@ public interface ChatRunRepository extends JpaRepository<ChatRun, UUID> {
             + "WHERE id = :runId AND context_fingerprint IS NULL", nativeQuery = true)
     int recordContextFingerprint(@Param("runId") UUID runId, @Param("fingerprint") String fingerprint);
 
+    /**
+     * task-1731: freeze the CP-retrieved RAG context once, before the first dispatch.
+     *
+     * <p>The {@code rag_context IS NULL} guard makes the freeze genuinely write-once: an
+     * overflow re-dispatch must send the same context, never a fresh search. Writing
+     * {@code null} is not allowed here — "no RAG" is a document ({@code state=disabled}), not
+     * an update.</p>
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Query(value = "UPDATE chat_runs SET rag_context = CAST(:ragContext AS jsonb), "
+            + "updated_at = CURRENT_TIMESTAMP "
+            + "WHERE id = :runId AND rag_context IS NULL", nativeQuery = true)
+    int recordRagContext(@Param("runId") UUID runId, @Param("ragContext") String ragContext);
+
     Optional<ChatRun> findByUserIdAndSessionIdAndIdempotencyKey(
             String userId, String sessionId, String idempotencyKey);
 
