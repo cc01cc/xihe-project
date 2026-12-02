@@ -357,7 +357,7 @@ cd packages/control-plane
 mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile
 ```
 
-从 Git Bash 或其它 shell 调用时，先过 `scripts/cp-mvn.ps1`；它把目标目录作为 `-TargetDir` 显式参数，
+从 Git Bash 或其它 shell 调用时，先过 `scripts/cp-mvn.ps1`；它读取 POM 中唯一一条 guard 正则，
 在启动 Maven 前拒绝反斜杠、控制字符、私用区字符、第二个冒号和多段相对路径：
 
 ```powershell
@@ -365,7 +365,10 @@ cd packages/control-plane
 & ../scripts/cp-mvn.ps1 -TargetDir C:/zeotmp/cp-build-a test-compile
 ```
 
-回归只校验参数、不启动 Maven：
+裸 `mvn` 同样不能绕过：POM 的 `validate` 阶段先执行 Enforcer guard，再执行 Checkstyle，因此非法值会在
+任何输出目录创建前失败。默认 `target/` 路径不激活该 profile，普通构建行为不变。
+
+回归包含参数校验与裸 `mvn validate` 反证：
 
 ```powershell
 node --test ../scripts/__tests__/cp-mvn.test.mjs

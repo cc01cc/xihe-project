@@ -26,48 +26,24 @@ function Test-TargetDirValue {
         Fail-TargetDir -Value $Value -Reason '值为空；请给出正斜杠绝对路径或单段相对后缀'
     }
 
-    for ($i = 0; $i -lt $Value.Length; $i++) {
-        $category = [System.Globalization.CharUnicodeInfo]::GetUnicodeCategory($Value[$i])
-        if ($category -eq [System.Globalization.UnicodeCategory]::Control -or
-            $category -eq [System.Globalization.UnicodeCategory]::Format -or
-            $category -eq [System.Globalization.UnicodeCategory]::Surrogate -or
-            $category -eq [System.Globalization.UnicodeCategory]::PrivateUse -or
-            $category -eq [System.Globalization.UnicodeCategory]::OtherNotAssigned) {
-            Fail-TargetDir -Value $Value -Reason '含控制字符、格式字符或私用区字符（Git Bash 常把反斜杠转义成这样）'
-        }
-    }
-
-    if ($Value.Contains('\')) {
-        Fail-TargetDir -Value $Value -Reason '含反斜杠；Maven 只接受正斜杠。Git Bash 会把 H:\... 转义成 H: + 控制/私用区字符'
-    }
-
-    $colon = $Value.IndexOf(':')
-    if ($colon -ge 0) {
-        if ($colon -ne 1 -or $Value.Length -lt 4 -or
-            -not [char]::IsLetter($Value[0]) -or
-            $Value[2] -ne '/') {
-            Fail-TargetDir -Value $Value -Reason '冒号只允许出现在盘符后且紧跟 /，例如 C:/path；其他冒号一律拒绝'
-        }
-        if ($Value.IndexOf(':', 2) -ge 0) {
-            Fail-TargetDir -Value $Value -Reason '路径中只允许一个盘符冒号'
-        }
-        return
-    }
-
-    if ($Value.StartsWith('/')) {
-        if ($Value.Length -lt 2 -or $Value.Contains('//')) {
-            Fail-TargetDir -Value $Value -Reason '绝对路径必须以单斜杠开头且不能为空'
-        }
-        return
-    }
-
-    if ($Value.Contains('/')) {
-        Fail-TargetDir -Value $Value -Reason '相对后缀只允许单段；多段相对路径会落进仓库，例如 a/b 或 ../x'
-    }
-    if ($Value.StartsWith('.')) {
-        Fail-TargetDir -Value $Value -Reason '相对后缀不能以 . 开头（拒绝 ./x 与 ../x）'
+    if (-not [regex]::IsMatch($Value, $TargetDirPattern)) {
+        Fail-TargetDir -Value $Value -Reason '不符合 POM guard 的唯一判据：只接受 / 分隔绝对路径或单段相对后缀；拒绝反斜杠、私用区/控制字符、冒号与仓内多段相对路径'
     }
 }
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$pomPath = Join-Path $repoRoot 'packages/control-plane/pom.xml'
+if (-not (Test-Path -LiteralPath $pomPath -PathType Leaf)) {
+    [Console]::Error.WriteLine("[cp-mvn] 找不到 POM：$pomPath")
+    exit 1
+}
+[xml]$pom = Get-Content -LiteralPath $pomPath -Raw
+$regexNodes = @($pom.GetElementsByTagName('regex'))
+if ($regexNodes.Count -ne 1) {
+    [Console]::Error.WriteLine("[cp-mvn] POM guard regex 数量应为 1，实际为 $($regexNodes.Count)；拒绝启动 Maven")
+    exit 1
+}
+$TargetDirPattern = $regexNodes[0].InnerText
 
 for ($i = 0; $i -lt $mavenArgs.Count; $i++) {
     $arg = [string]$mavenArgs[$i]

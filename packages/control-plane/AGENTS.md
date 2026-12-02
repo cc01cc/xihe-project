@@ -79,10 +79,10 @@ Maven 无锁，结果是**静默互覆盖 → 假绿 / 假红**。
 
 ```powershell
 # lane A / lane B 同时跑（绝对路径，任意卷；两条 lane 目录必须不同）
-mvn -o -q "-Dxihe.target.dir=H:\zeotmp\cp-build-a" test-compile
-mvn -o -q "-Dxihe.target.dir=H:\zeotmp\cp-build-b" test-compile
+mvn -o -q "-Dxihe.target.dir=H:/zeotmp/cp-build-a" test-compile
+mvn -o -q "-Dxihe.target.dir=H:/zeotmp/cp-build-b" test-compile
 # 定向测试同样适用（surefire 报告也落在该目录）
-mvn -o "-Dxihe.target.dir=H:\zeotmp\cp-build-a" test -Dtest=ApprovalServiceTest
+mvn -o "-Dxihe.target.dir=H:/zeotmp/cp-build-a" test -Dtest=ApprovalServiceTest
 ```
 
 - 属性默认值 `${project.basedir}/target`；**不传该属性时行为与之前完全一致**。
