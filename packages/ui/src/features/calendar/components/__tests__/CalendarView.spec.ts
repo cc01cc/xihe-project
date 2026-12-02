@@ -200,4 +200,52 @@ describe("CalendarView", () => {
         );
         expect(view.get('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
     });
+
+    it("selects a week-grid event and exposes its actions without leaving the grid", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return {
+                    events: [
+                        event({
+                            status: "proposed",
+                            creatorType: "agent",
+                            title: "Agent 提议的日程",
+                        }),
+                    ],
+                };
+            }
+            if (path.includes("/calendar/availability?")) {
+                return { blocks: [] };
+            }
+            return event({ status: "accepted" });
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-layout-week"]').trigger("click");
+        await flushPromises();
+
+        const segment = view.find('[data-testid="calendar-week-event-evt-1-2026-12-02"]');
+        expect(segment.exists()).toBe(true);
+        await segment.trigger("click");
+
+        expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain(
+            "Agent 提议的日程",
+        );
+        const accept = view.findAll("button").find((button) => button.text() === "接受");
+        expect(accept).toBeTruthy();
+        await accept!.trigger("click");
+        await flushPromises();
+
+        const patch = mockedRequest.mock.calls.find(([path]) => path === "/calendar/events/evt-1");
+        expect(patch?.[1]).toEqual(
+            expect.objectContaining({
+                method: "PATCH",
+                body: JSON.stringify({
+                    action: "accept",
+                    expectedRevision: 1,
+                }),
+            }),
+        );
+    });
 });

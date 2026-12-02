@@ -2,22 +2,45 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { CalendarDays, LoaderCircle, Plus, RefreshCw } from "@lucide/vue";
+import {
+    CalendarDays,
+    ChevronLeft,
+    ChevronRight,
+    LoaderCircle,
+    Plus,
+    RefreshCw,
+} from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
-import { formatDateTime } from "../../../lib/dateFormat";
-import { presentCauseError } from "../../../lib/errorMessages";
+import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
+import CalendarBusyPanel from "../components/CalendarBusyPanel.vue";
 import CalendarEventCard from "../components/CalendarEventCard.vue";
 import CalendarEventForm from "../components/CalendarEventForm.vue";
+import CalendarMiniMonth from "../components/CalendarMiniMonth.vue";
+import CalendarMonthView from "../components/CalendarMonthView.vue";
+import CalendarWeekView from "../components/CalendarWeekView.vue";
 import {
-    AVAILABILITY_LABELS,
     type CalendarBusyBlock,
     type CalendarEventInput,
     type CalendarEventRow,
     type CalendarViewKind,
 } from "../components/calendarTypes";
+import {
+    addCalendarDays,
+    monthLoadWindow,
+    monthLabel,
+    startOfCalendarWeek,
+    weekLoadWindow,
+    type CalendarDateWindow,
+    type CalendarScheduleLayout,
+} from "../components/calendarTime";
 
 const copy = {
     title: "日历",
@@ -36,36 +59,46 @@ const copy = {
     emptyActual: "还没有本人确认的实际活动",
     emptyActualDesc: "实际视图不会从 run、任务或文件事件自动推断；请由本人明确确认。",
     actualHint: "实际视图只显示本人确认的记录，并单独标注 Agent 上报。",
-    teamBusy: "团队忙闲",
-    teamBusyHint: "工作区成员只看到时间块、归属与忙闲，不显示日程标题、说明或参与者。",
-    teamBusyLoading: "团队忙闲加载中…",
-    teamBusyFailed: "团队忙闲加载失败",
-    teamBusyEmpty: "此时间窗内没有可显示的忙闲块",
-    noWorkspace: "通过 ?workspaceId 打开工作区过滤后，才显示团队忙闲。",
-    privateDetail: "私有日程",
-    busyWindow: "时间窗",
+    layoutList: "列表",
+    layoutWeek: "周",
+    layoutMonth: "月",
+    layoutLabel: "安排布局",
+    previousPeriod: "上一段",
+    nextPeriod: "下一段",
+    today: "今天",
+    loadingWeek: "周视图加载中…",
+    loadingMonth: "月视图加载中…",
 } as const;
 
 const route = useRoute();
 const { t } = useI18n();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
 const activeView = ref<CalendarViewKind>("schedule");
+const scheduleLayout = ref<CalendarScheduleLayout>("list");
+const anchorDate = ref(initialAnchorDate());
 const events = ref<CalendarEventRow[]>([]);
 const loading = ref(false);
-const error = ref("");
+const error = ref<ErrorPresentation | null>(null);
 const formOpen = ref(false);
 const formView = ref<CalendarViewKind>("schedule");
 const formBusy = ref(false);
 const formError = ref("");
 const actionBusy = ref("");
 const actionError = ref("");
+const selectedGridEventId = ref("");
 const busyBlocks = ref<CalendarBusyBlock[]>([]);
 const busyLoading = ref(false);
 const busyError = ref("");
 let loadSequence = 0;
 let busySequence = 0;
 
-function windowFor(view: CalendarViewKind): { from: string; to: string } {
+function initialAnchorDate(): Date {
+    const requested = String(route.query.anchor ?? "").trim();
+    const parsed = requested ? new Date(`${requested}T00:00:00`) : null;
+    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
+}
+
+function windowFor(view: CalendarViewKind): CalendarDateWindow {
     const now = new Date();
     if (view === "actual") {
         return {
@@ -73,10 +106,74 @@ function windowFor(view: CalendarViewKind): { from: string; to: string } {
             to: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
         };
     }
+    if (scheduleLayout.value === "week") return weekLoadWindow(anchorDate.value);
+    if (scheduleLayout.value === "month") return monthLoadWindow(anchorDate.value);
     return {
         from: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(),
         to: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     };
+}
+
+function windowForBusy(): CalendarDateWindow {
+    if (activeView.value === "schedule") return windowFor("schedule");
+    return windowFor("actual");
+}
+
+const layoutLabel = computed(() => {
+    if (activeView.value === "actual") return "";
+    if (scheduleLayout.value === "week") {
+        const start = startOfCalendarWeek(anchorDate.value);
+        const end = addCalendarDays(start, 6);
+        return `${monthLabel(start)} ${start.getDate()}日 – ${monthLabel(end)} ${end.getDate()}日`;
+    }
+    if (scheduleLayout.value === "month") return monthLabel(anchorDate.value);
+    return "";
+});
+
+const loadingLabel = computed(() => {
+    if (scheduleLayout.value === "week") return copy.loadingWeek;
+    if (scheduleLayout.value === "month") return copy.loadingMonth;
+    return copy.loading;
+});
+
+const busyWindowLabel = computed(() => {
+    if (activeView.value === "actual") return "近 30 天";
+    if (scheduleLayout.value === "week") return "本周";
+    if (scheduleLayout.value === "month") return "本月";
+    return "未来 30 天";
+});
+
+const selectedGridEvent = computed(
+    () => events.value.find((event) => event.id === selectedGridEventId.value) ?? null,
+);
+
+function shiftPeriod(amount: number): void {
+    if (scheduleLayout.value === "week") {
+        anchorDate.value = addCalendarDays(anchorDate.value, amount * 7);
+        return;
+    }
+    if (scheduleLayout.value === "month") {
+        anchorDate.value = new Date(
+            anchorDate.value.getFullYear(),
+            anchorDate.value.getMonth() + amount,
+            1,
+        );
+    }
+}
+
+function jumpToToday(): void {
+    anchorDate.value = new Date();
+}
+
+function selectDate(date: Date): void {
+    anchorDate.value = date;
+    if (scheduleLayout.value === "month") {
+        scheduleLayout.value = "week";
+    }
+}
+
+function selectLayout(layout: CalendarScheduleLayout): void {
+    scheduleLayout.value = layout;
 }
 
 function headers(): Record<string, string> | undefined {
@@ -88,7 +185,7 @@ async function load(): Promise<void> {
     const view = activeView.value;
     const window = windowFor(view);
     loading.value = true;
-    error.value = "";
+    error.value = null;
     actionError.value = "";
     try {
         const query = new URLSearchParams({
@@ -103,10 +200,16 @@ async function load(): Promise<void> {
         );
         if (sequence !== loadSequence) return;
         events.value = Array.isArray(response.events) ? response.events : [];
+        if (
+            selectedGridEventId.value &&
+            !events.value.some((event) => event.id === selectedGridEventId.value)
+        ) {
+            selectedGridEventId.value = "";
+        }
     } catch (cause) {
         if (sequence !== loadSequence) return;
         events.value = [];
-        error.value = presentCauseError(t, cause, copy.loadFailed).copy;
+        error.value = presentCauseError(t, cause, copy.loadFailed);
     } finally {
         if (sequence === loadSequence) loading.value = false;
     }
@@ -114,12 +217,14 @@ async function load(): Promise<void> {
 
 async function loadBusy(): Promise<void> {
     if (!workspaceId.value) {
+        busySequence += 1;
         busyBlocks.value = [];
+        busyLoading.value = false;
         busyError.value = "";
         return;
     }
     const sequence = ++busySequence;
-    const window = windowFor("schedule");
+    const window = windowForBusy();
     busyLoading.value = true;
     busyError.value = "";
     try {
@@ -133,7 +238,7 @@ async function loadBusy(): Promise<void> {
     } catch (cause) {
         if (sequence !== busySequence) return;
         busyBlocks.value = [];
-        busyError.value = presentCauseError(t, cause, copy.teamBusyFailed).copy;
+        busyError.value = presentCauseError(t, cause, "团队忙闲加载失败").copy;
     } finally {
         if (sequence === busySequence) busyLoading.value = false;
     }
@@ -202,11 +307,12 @@ function eventBusy(event: CalendarEventRow): boolean {
     return actionBusy.value.startsWith(`${event.id}:`);
 }
 
-watch([workspaceId, activeView], () => {
-    void load();
-});
+function selectGridEvent(eventId: string): void {
+    selectedGridEventId.value = eventId;
+}
 
-watch(workspaceId, () => {
+watch([workspaceId, activeView, scheduleLayout, anchorDate], () => {
+    void load();
     void loadBusy();
 });
 
@@ -258,109 +364,240 @@ onMounted(() => {
             @cancel="formOpen = false"
         />
 
-        <div
-            class="rounded-lg border border-border bg-muted/20 p-3"
-            data-testid="calendar-team-busy"
-        >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-sm font-medium">{{ copy.teamBusy }}</h2>
-                    <p class="text-xs text-muted-foreground">{{ copy.teamBusyHint }}</p>
-                </div>
-                <span class="text-xs text-muted-foreground"> {{ copy.busyWindow }} · 30d </span>
-            </div>
-            <p v-if="!workspaceId" class="mt-2 text-xs text-muted-foreground">
-                {{ copy.noWorkspace }}
-            </p>
-            <p v-else-if="busyLoading" class="mt-2 text-xs text-muted-foreground">
-                {{ copy.teamBusyLoading }}
-            </p>
-            <p v-else-if="busyError" class="mt-2 text-xs text-destructive" role="alert">
-                {{ copy.teamBusyFailed }}
-            </p>
-            <p v-else-if="busyBlocks.length === 0" class="mt-2 text-xs text-muted-foreground">
-                {{ copy.teamBusyEmpty }}
-            </p>
-            <div v-else class="mt-2 flex flex-wrap gap-1.5">
-                <span
-                    v-for="block in busyBlocks"
-                    :key="`${block.ownerUserId}:${block.startsAt}:${block.endsAt}`"
-                    class="rounded border border-border bg-background px-2 py-1 text-[11px]"
-                >
-                    {{ block.ownerUserId.slice(0, 8) }} ·
-                    {{ AVAILABILITY_LABELS[block.availability] }} ·
-                    {{ formatDateTime(block.startsAt, "—") }}–{{
-                        formatDateTime(block.endsAt, "—")
-                    }}
-                </span>
-            </div>
-        </div>
-
         <p v-if="actionError" class="text-sm text-destructive" role="alert">
             {{ actionError }}
         </p>
 
-        <div v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-            {{ copy.loading }}
-        </div>
-        <div
-            v-else-if="error"
-            class="flex items-center gap-2 text-sm text-destructive"
-            role="alert"
-        >
-            <span>{{ error }}</span>
-            <Button variant="outline" size="sm" @click="load">{{ t("common.retry") }}</Button>
-        </div>
-        <Tabs v-else v-model="activeView" class="min-h-0 flex-1">
-            <TabsList class="w-fit">
-                <TabsTrigger value="schedule" data-testid="calendar-tab-schedule">
-                    {{ copy.schedule }}
-                </TabsTrigger>
-                <TabsTrigger value="actual" data-testid="calendar-tab-actual">
-                    {{ copy.actual }}
-                </TabsTrigger>
-            </TabsList>
-            <TabsContent value="schedule" class="mt-3">
-                <Empty v-if="events.length === 0" data-testid="calendar-empty-schedule">
-                    <EmptyHeader>
-                        <EmptyTitle>{{ copy.emptySchedule }}</EmptyTitle>
-                        <EmptyDescription>{{ copy.emptyScheduleDesc }}</EmptyDescription>
-                    </EmptyHeader>
-                </Empty>
-                <div v-else class="flex flex-col gap-2">
-                    <CalendarEventCard
-                        v-for="event in events"
-                        :key="event.id"
-                        :event="event"
-                        :busy="eventBusy(event)"
-                        @accept="patchEvent(event, 'accept')"
-                        @decline="patchEvent(event, 'decline')"
-                        @cancel="patchEvent(event, 'cancel')"
-                        @reschedule="
-                            (startsAt, endsAt, timezone) =>
-                                reschedule(event, { startsAt, endsAt, timezone })
-                        "
-                    />
+        <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
+            <div class="min-w-0">
+                <div
+                    v-if="loading"
+                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                    data-testid="calendar-loading"
+                >
+                    <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                    {{ loadingLabel }}
                 </div>
-            </TabsContent>
-            <TabsContent value="actual" class="mt-3">
-                <p class="mb-2 text-xs text-muted-foreground">{{ copy.actualHint }}</p>
-                <Empty v-if="events.length === 0" data-testid="calendar-empty-actual">
-                    <EmptyHeader>
-                        <EmptyTitle>{{ copy.emptyActual }}</EmptyTitle>
-                        <EmptyDescription>{{ copy.emptyActualDesc }}</EmptyDescription>
-                    </EmptyHeader>
-                </Empty>
-                <div v-else class="flex flex-col gap-2">
-                    <CalendarEventCard
-                        v-for="event in events"
-                        :key="event.id"
-                        :event="event"
-                        :busy="eventBusy(event)"
-                    />
+                <div
+                    v-else-if="error"
+                    class="flex items-center gap-2 text-sm text-destructive"
+                    role="alert"
+                    data-testid="calendar-error"
+                >
+                    <div class="min-w-0">
+                        <p>{{ copy.loadFailed }}</p>
+                        <p v-if="error.copy !== copy.loadFailed" class="mt-0.5 text-xs">
+                            {{ error.copy }}
+                        </p>
+                        <Collapsible v-if="error.code || error.technicalDetail">
+                            <CollapsibleTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="mt-1 rounded text-xs text-muted-foreground underline underline-offset-2"
+                                    data-testid="calendar-error-detail-toggle"
+                                >
+                                    {{ t("errors.technicalDetail") }}
+                                </button>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <p
+                                    v-if="error.code"
+                                    class="mt-1 text-xs text-muted-foreground"
+                                    data-testid="calendar-error-code"
+                                >
+                                    {{ t("errors.errorCodeLabel") }}
+                                    <code
+                                        class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                                        >{{ error.code }}</code
+                                    >
+                                </p>
+                                <pre
+                                    v-if="error.technicalDetail"
+                                    class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                                    data-testid="calendar-error-detail-body"
+                                    >{{ error.technicalDetail }}</pre>
+                            </CollapsibleContent>
+                        </Collapsible>
+                    </div>
+                    <Button variant="outline" size="sm" @click="load">{{
+                        t("common.retry")
+                    }}</Button>
                 </div>
-            </TabsContent>
-        </Tabs>
+                <Tabs v-else v-model="activeView" class="min-h-0 flex-1">
+                    <TabsList class="w-fit">
+                        <TabsTrigger value="schedule" data-testid="calendar-tab-schedule">
+                            {{ copy.schedule }}
+                        </TabsTrigger>
+                        <TabsTrigger value="actual" data-testid="calendar-tab-actual">
+                            {{ copy.actual }}
+                        </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="schedule" class="mt-3">
+                        <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                            <div
+                                class="flex flex-wrap items-center gap-1"
+                                role="group"
+                                :aria-label="copy.layoutLabel"
+                                data-testid="calendar-layout-switcher"
+                            >
+                                <button
+                                    v-for="option in [
+                                        { key: 'list', label: copy.layoutList },
+                                        { key: 'week', label: copy.layoutWeek },
+                                        { key: 'month', label: copy.layoutMonth },
+                                    ] as Array<{ key: CalendarScheduleLayout; label: string }>"
+                                    :key="option.key"
+                                    type="button"
+                                    class="rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :class="
+                                        scheduleLayout === option.key
+                                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                            : 'border-border text-muted-foreground hover:bg-muted'
+                                    "
+                                    :aria-pressed="scheduleLayout === option.key"
+                                    :data-testid="`calendar-layout-${option.key}`"
+                                    @click="selectLayout(option.key)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
+                            <div
+                                v-if="scheduleLayout !== 'list'"
+                                class="flex min-w-0 items-center gap-1"
+                            >
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    :aria-label="copy.previousPeriod"
+                                    data-testid="calendar-period-prev"
+                                    @click="shiftPeriod(-1)"
+                                >
+                                    <ChevronLeft aria-hidden="true" />
+                                </Button>
+                                <span
+                                    class="min-w-0 truncate text-xs text-muted-foreground"
+                                    data-testid="calendar-period-label"
+                                >
+                                    {{ layoutLabel }}
+                                </span>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    :aria-label="copy.nextPeriod"
+                                    data-testid="calendar-period-next"
+                                    @click="shiftPeriod(1)"
+                                >
+                                    <ChevronRight aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    type="button"
+                                    data-testid="calendar-period-today"
+                                    @click="jumpToToday"
+                                >
+                                    {{ copy.today }}
+                                </Button>
+                            </div>
+                        </div>
+
+                        <Empty
+                            v-if="events.length === 0 && scheduleLayout === 'list'"
+                            data-testid="calendar-empty-schedule"
+                        >
+                            <EmptyHeader>
+                                <EmptyTitle>{{ copy.emptySchedule }}</EmptyTitle>
+                                <EmptyDescription>{{ copy.emptyScheduleDesc }}</EmptyDescription>
+                            </EmptyHeader>
+                        </Empty>
+                        <div
+                            v-else-if="scheduleLayout === 'week'"
+                            class="grid min-w-0 gap-3 lg:grid-cols-[13rem_minmax(0,1fr)]"
+                            data-testid="calendar-week-layout"
+                        >
+                            <CalendarMiniMonth
+                                :anchor="anchorDate"
+                                :busy-blocks="busyBlocks"
+                                @select="selectDate"
+                            />
+                            <CalendarWeekView
+                                :events="events"
+                                :busy-blocks="busyBlocks"
+                                :anchor="anchorDate"
+                                @select="selectGridEvent"
+                            />
+                        </div>
+                        <CalendarMonthView
+                            v-else-if="scheduleLayout === 'month'"
+                            :events="events"
+                            :anchor="anchorDate"
+                            @select="selectDate"
+                        />
+                        <div v-else class="flex flex-col gap-2">
+                            <CalendarEventCard
+                                v-for="event in events"
+                                :key="event.id"
+                                :event="event"
+                                :busy="eventBusy(event)"
+                                @accept="patchEvent(event, 'accept')"
+                                @decline="patchEvent(event, 'decline')"
+                                @cancel="patchEvent(event, 'cancel')"
+                                @reschedule="
+                                    (startsAt, endsAt, timezone) =>
+                                        reschedule(event, { startsAt, endsAt, timezone })
+                                "
+                            />
+                        </div>
+                        <div
+                            v-if="selectedGridEvent && scheduleLayout !== 'list'"
+                            class="mt-3"
+                            data-testid="calendar-grid-selected"
+                        >
+                            <CalendarEventCard
+                                :event="selectedGridEvent"
+                                :busy="eventBusy(selectedGridEvent)"
+                                @accept="patchEvent(selectedGridEvent, 'accept')"
+                                @decline="patchEvent(selectedGridEvent, 'decline')"
+                                @cancel="patchEvent(selectedGridEvent, 'cancel')"
+                                @reschedule="
+                                    (startsAt, endsAt, timezone) =>
+                                        reschedule(selectedGridEvent, {
+                                            startsAt,
+                                            endsAt,
+                                            timezone,
+                                        })
+                                "
+                            />
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="actual" class="mt-3">
+                        <p class="mb-2 text-xs text-muted-foreground">{{ copy.actualHint }}</p>
+                        <Empty v-if="events.length === 0" data-testid="calendar-empty-actual">
+                            <EmptyHeader>
+                                <EmptyTitle>{{ copy.emptyActual }}</EmptyTitle>
+                                <EmptyDescription>{{ copy.emptyActualDesc }}</EmptyDescription>
+                            </EmptyHeader>
+                        </Empty>
+                        <div v-else class="flex flex-col gap-2">
+                            <CalendarEventCard
+                                v-for="event in events"
+                                :key="event.id"
+                                :event="event"
+                                :busy="eventBusy(event)"
+                            />
+                        </div>
+                    </TabsContent>
+                </Tabs>
+            </div>
+            <CalendarBusyPanel
+                :workspace-id="workspaceId"
+                :window-label="busyWindowLabel"
+                :loading="busyLoading"
+                :error="busyError"
+                :blocks="busyBlocks"
+            />
+        </div>
     </section>
 </template>

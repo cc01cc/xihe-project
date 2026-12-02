@@ -1,0 +1,121 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { ChevronLeft, ChevronRight } from "@lucide/vue";
+import { Button } from "../../../components/ui/button";
+import {
+    WEEKDAY_LABELS,
+    buildCalendarBusySegments,
+    calendarMonthCells,
+    monthLabel,
+} from "./calendarTime";
+import type { CalendarBusyBlock } from "./calendarTypes";
+
+const props = defineProps<{
+    anchor: Date;
+    busyBlocks?: CalendarBusyBlock[];
+}>();
+const emit = defineEmits<{
+    select: [date: Date];
+}>();
+
+const viewMonth = ref(new Date(props.anchor.getFullYear(), props.anchor.getMonth(), 1));
+const cells = computed(() => calendarMonthCells(viewMonth.value));
+const busySegments = computed(() =>
+    buildCalendarBusySegments(
+        props.busyBlocks ?? [],
+        cells.value.map((cell) => cell.date),
+    ),
+);
+const copy = {
+    previousMonth: "上个月",
+    nextMonth: "下个月",
+    miniMonth: "月历",
+} as const;
+
+watch(
+    () => props.anchor,
+    (value) => {
+        const next = new Date(value.getFullYear(), value.getMonth(), 1);
+        if (next.getTime() !== viewMonth.value.getTime()) viewMonth.value = next;
+    },
+);
+
+function shiftMonth(amount: number): void {
+    viewMonth.value = new Date(
+        viewMonth.value.getFullYear(),
+        viewMonth.value.getMonth() + amount,
+        1,
+    );
+}
+</script>
+
+<template>
+    <aside
+        class="min-w-0 rounded-lg border border-border bg-card p-2.5"
+        data-testid="calendar-mini-month"
+        :aria-label="copy.miniMonth"
+    >
+        <div class="flex items-center justify-between gap-1">
+            <h3 class="min-w-0 truncate text-sm font-medium">{{ monthLabel(viewMonth) }}</h3>
+            <div class="flex shrink-0 items-center">
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    type="button"
+                    :aria-label="copy.previousMonth"
+                    data-testid="calendar-mini-prev"
+                    @click="shiftMonth(-1)"
+                >
+                    <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    type="button"
+                    :aria-label="copy.nextMonth"
+                    data-testid="calendar-mini-next"
+                    @click="shiftMonth(1)"
+                >
+                    <ChevronRight aria-hidden="true" />
+                </Button>
+            </div>
+        </div>
+
+        <div class="mt-2 grid grid-cols-7 gap-0.5 text-center text-[10px] text-muted-foreground">
+            <span v-for="label in WEEKDAY_LABELS" :key="label">{{ label.slice(1) }}</span>
+        </div>
+        <div class="mt-1 grid grid-cols-7 gap-0.5">
+            <button
+                v-for="cell in cells"
+                :key="cell.key"
+                type="button"
+                class="flex h-7 min-w-0 flex-col items-center justify-center rounded text-[11px] transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                :class="
+                    cell.inMonth
+                        ? cell.isToday
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-foreground'
+                        : 'text-muted-foreground/50'
+                "
+                :data-testid="`calendar-mini-day-${cell.key}`"
+                :aria-label="`${cell.key}${cell.isToday ? '，今天' : ''}`"
+                @click="emit('select', cell.date)"
+            >
+                <span>{{ cell.date.getDate() }}</span>
+                <span
+                    v-if="busySegments.some((segment) => segment.dayKey === cell.key)"
+                    class="h-0.5 w-3 rounded bg-selected-indicator"
+                    aria-hidden="true"
+                />
+            </button>
+        </div>
+        <button
+            type="button"
+            class="mt-2 w-full rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            data-testid="calendar-mini-today"
+            @click="emit('select', new Date())"
+        >
+            今天
+        </button>
+    </aside>
+</template>

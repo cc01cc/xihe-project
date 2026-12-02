@@ -1,0 +1,295 @@
+import type { Page } from "@playwright/test";
+import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { MOCK_WORKSPACE_ID, setupMockAuth } from "./helpers/auth";
+import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
+
+/**
+ * task-1752：日历安排视图的周/月读模型。
+ *
+ * 固定锚点 `2026-12-02` 落在周三；月格以周一为起点 ⇒ 12 月 2 日始终在第二行第三列。
+ * 事件按本地墙上日历日裁切，跨日事件必须在两天各出现一段，且带延续标记。
+ */
+const ANCHOR = "2026-12-02";
+const todayNoon = (dayOffset = 0): Date => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0);
+};
+
+interface CalendarEventSeed {
+    id: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+}
+
+function eventRow(seed: CalendarEventSeed): Record<string, unknown> {
+    return {
+        workspaceId: MOCK_WORKSPACE_ID,
+        ownerUserId: "user-1",
+        creatorType: "human",
+        createdByUserId: "user-1",
+        createdByAgentPrincipalId: null,
+        view: "schedule",
+        status: "accepted",
+        description: null,
+        timezone: "Asia/Singapore",
+        availability: "busy",
+        disturbance: "async",
+        agentQuestionPolicy: "allowed",
+        visibility: "private",
+        occurrenceKey: `task1752:${seed.id}`,
+        participants: [{ type: "human", id: "user-1", label: "owner" }],
+        refs: [],
+        scheduledTaskId: null,
+        linkedRunId: null,
+        conclusion: null,
+        actualSource: null,
+        confirmedByUserId: null,
+        confirmedAt: null,
+        preparationEnabled: false,
+        revision: 1,
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+        ...seed,
+    };
+}
+
+async function stubCalendar(
+    page: Page,
+    events: CalendarEventSeed[] = [],
+    options: { withWorkspace?: boolean; failEvents?: boolean } = {},
+): Promise<void> {
+    await setupMockAuth(page);
+    await page.route(/\/api\/v1\/calendar\/events(\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") {
+            await route.fulfill({ status: 405, contentType: "application/json", body: "{}" });
+            return;
+        }
+        if (options.failEvents) {
+            await route.fulfill({
+                status: 500,
+                contentType: "application/problem+json",
+                body: JSON.stringify({ code: "CALENDAR_UNAVAILABLE", detail: "boom" }),
+            });
+            return;
+        }
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ events: events.map(eventRow) }),
+        });
+    });
+    await page.route(
+        /\/api\/v1\/workspaces\/[^/]+\/calendar\/availability(\?.*)?$/,
+        async (route) => {
+            if (!options.withWorkspace) {
+                await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+                return;
+            }
+            const from = new Date(todayNoon(-1)).toISOString();
+            const to = new Date(todayNoon(2)).toISOString();
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    blocks: [
+                        {
+                            ownerUserId: "user-2",
+                            startsAt: from,
+                            endsAt: to,
+                            availability: "busy",
+                            masked: true,
+                        },
+                    ],
+                }),
+            });
+        },
+    );
+}
+
+async function openCalendar(
+    page: Page,
+    options: { withWorkspace?: boolean; anchor?: string | null } = {},
+): Promise<void> {
+    const query = new URLSearchParams();
+    if (options.withWorkspace) query.set("workspaceId", MOCK_WORKSPACE_ID);
+    if (options.anchor !== null) query.set("anchor", options.anchor ?? ANCHOR);
+    const suffix = query.size > 0 ? `?${query.toString()}` : "";
+    await page.goto(`/calendar${suffix}`, { waitUntil: "load" });
+    await expect(page.getByTestId("calendar-page")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(page.getByTestId("calendar-layout-list")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+}
+
+async function switchLayout(page: Page, layout: "week" | "month"): Promise<void> {
+    await page.getByTestId(`calendar-layout-${layout}`).click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(page.getByTestId(`calendar-${layout}-view`)).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+}
+
+async function expectNoHorizontalOverflow(page: Page, selector: string): Promise<void> {
+    const metrics = await page.evaluate((sel) => {
+        const el = sel === "html" ? document.documentElement : document.querySelector(sel);
+        if (!el) return null;
+        let widest = { tag: "", cls: "", width: 0 };
+        for (const child of Array.from(el.querySelectorAll("*"))) {
+            const box = child.getBoundingClientRect();
+            if (box.width > widest.width) {
+                widest = {
+                    tag: child.tagName.toLowerCase(),
+                    cls: (child.getAttribute("class") ?? "").slice(0, 80),
+                    width: Math.round(box.width),
+                };
+            }
+        }
+        return { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, widest };
+    }, selector);
+    expect(metrics, `找不到 ${selector}`).not.toBeNull();
+    if (!metrics) return;
+    expect(
+        metrics.scrollWidth,
+        `${selector} 横向溢出：scrollWidth=${metrics.scrollWidth} clientWidth=${metrics.clientWidth}` +
+            `；最宽子元素 <${metrics.widest.tag} class="${metrics.widest.cls}"> ${metrics.widest.width}px`,
+    ).toBeLessThanOrEqual(metrics.clientWidth + 1);
+}
+
+test.describe("task-1752 calendar week/month read model", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test("switches week/month with anchored single-day and cross-day events", async ({ page }) => {
+        await stubCalendar(
+            page,
+            [
+                {
+                    id: "evt-single",
+                    title: "单日评审",
+                    startsAt: "2026-12-02T01:00:00Z",
+                    endsAt: "2026-12-02T02:00:00Z",
+                },
+                {
+                    id: "evt-cross",
+                    title: "跨日上线",
+                    startsAt: "2026-12-02T15:00:00Z",
+                    endsAt: "2026-12-04T03:00:00Z",
+                },
+            ],
+            { withWorkspace: true },
+        );
+        await openCalendar(page, { withWorkspace: true });
+
+        await switchLayout(page, "week");
+        await expect(page.getByTestId("calendar-mini-month")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-period-label")).toContainText("2026年12月");
+        await expect(page.getByTestId("calendar-week-day-2026-12-02")).toContainText("2");
+        await expect(page.getByTestId("calendar-week-event-evt-single-2026-12-02")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-week-event-evt-cross-2026-12-02")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-week-event-evt-cross-2026-12-03")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-week-event-evt-cross-2026-12-04")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-week-event-evt-cross-2026-12-02")).toHaveAttribute(
+            "data-continues-after",
+            "true",
+        );
+        await expect(page.getByTestId("calendar-team-busy")).toContainText("user-2");
+        await expect(page.getByTestId("calendar-team-busy")).not.toContainText("单日评审");
+
+        await switchLayout(page, "month");
+        await expect(page.getByTestId("calendar-month-day-2026-12-02")).toContainText("单日评审");
+        await expect(page.getByTestId("calendar-month-day-2026-12-02")).toContainText("跨日上线");
+
+        await page.getByTestId("calendar-month-day-2026-12-03").click({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-week-view")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-period-label")).toContainText("12月");
+    });
+
+    test("keeps empty and error states distinct in every schedule layout", async ({ page }) => {
+        await stubCalendar(page, [], { withWorkspace: false });
+        await openCalendar(page, { withWorkspace: false, anchor: null });
+
+        await switchLayout(page, "week");
+        await expect(page.getByTestId("calendar-week-view")).toContainText("这一周还没有安排");
+        await expect(page.getByTestId("calendar-team-busy")).toContainText("才显示团队忙闲");
+        await expect(page.getByTestId("calendar-team-busy")).not.toContainText("user-2");
+        await expect(page.getByTestId("calendar-week-event-evt-single-2026-12-02")).toHaveCount(0);
+
+        await switchLayout(page, "month");
+        await expect(page.getByTestId("calendar-month-view")).toContainText("这个月还没有安排");
+    });
+
+    test.describe("calendar error path", () => {
+        // This case deliberately stubs a calendar 500; the shared page-failure gate must still
+        // reject every unrelated failure. Allow only the endpoint the test itself breaks.
+        test.use({
+            mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`calendar/events`],
+        });
+
+        test("shows a calendar error instead of an empty grid when loading fails", async ({
+            page,
+        }) => {
+            await stubCalendar(page, [], { failEvents: true });
+            // openCalendar() calls the request endpoint; it would fire a second 500 and wait for a
+            // layout control that the error state deliberately replaces. Navigate directly instead.
+            await page.goto(`/calendar?anchor=${ANCHOR}`, { waitUntil: "load" });
+            await expect(page.getByTestId("calendar-page")).toBeVisible({
+                timeout: EXPECT_TIMEOUT_MS,
+            });
+
+            await expect(page.getByTestId("calendar-error")).toBeVisible({
+                timeout: EXPECT_TIMEOUT_MS,
+            });
+            await expect(page.getByTestId("calendar-error")).toContainText("日历加载失败");
+            await expect(page.getByTestId("calendar-week-view")).toHaveCount(0);
+            await expect(page.getByTestId("calendar-month-view")).toHaveCount(0);
+        });
+    });
+});
+
+for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+] as const) {
+    test.describe(`task-1752 ${viewport.width}×${viewport.height} no horizontal overflow`, () => {
+        test.use({ viewport });
+
+        test("week and month grids stay inside the page", async ({ page }) => {
+            await stubCalendar(
+                page,
+                [
+                    {
+                        id: "evt-long",
+                        title: "很长的跨日事件标题用于检查网格裁切",
+                        startsAt: "2026-12-02T15:00:00Z",
+                        endsAt: "2026-12-04T03:00:00Z",
+                    },
+                ],
+                { withWorkspace: true },
+            );
+            await openCalendar(page, { withWorkspace: true });
+
+            await switchLayout(page, "week");
+            await expectNoHorizontalOverflow(page, "html");
+            await expectNoHorizontalOverflow(page, '[data-testid="calendar-week-grid"]');
+            await expectNoHorizontalOverflow(page, '[data-testid="calendar-week-view"]');
+            await expectNoHorizontalOverflow(page, '[data-testid="calendar-page"]');
+
+            await switchLayout(page, "month");
+            await expectNoHorizontalOverflow(page, '[data-testid="calendar-month-grid"]');
+            await expectNoHorizontalOverflow(page, '[data-testid="calendar-month-view"]');
+        });
+    });
+}
