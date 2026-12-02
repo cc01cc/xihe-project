@@ -31,6 +31,7 @@
  *     --pgvector <dir>      pgvector dist dir (vector.dll/vector.control/…)
  *     --port-base <n>       write five consecutive ports starting at n (ui, cp, agent, runtime, postgres)
  *     --ports-json <path>   use an existing ports.json document instead of rendering stack-1
+ *     --work-root <dir>     stage/cache/work root (default: <repo>/.tmp/pkg; env XIHE_PKG_WORK_ROOT)
  *     --makensis <path>     makensis.exe (default: PATH or C:\Program Files (x86)\NSIS)
  *     --skip-jre            reuse the cached jlink JRE even if the module list changed
  *     --jobs <n>            reserved (reserved for future parallel file staging)
@@ -46,12 +47,26 @@ import { parse } from '../../packages/devkit-core/src/kernel/index.mts';
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)));
 const REPO = resolve(PKG_DIR, '..', '..');
-const TMP = join(REPO, '.tmp', 'pkg');
+const IS_MAIN = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+/**
+ * Keep the default shipping lane unchanged while letting an isolated E2E lane put the
+ * multi-hundred-MiB stage/cache outside the checkout. The launcher contract only reads
+ * `<work-root>/stage`, so this changes no packaged path.
+ */
+export function resolvePackageWorkRoot({ workRoot, repo = REPO } = {}) {
+  return workRoot === undefined || workRoot === '' ? join(repo, '.tmp', 'pkg') : resolve(workRoot);
+}
+
+const args = IS_MAIN ? parseArgs(process.argv.slice(2)) : {};
+const TMP = resolvePackageWorkRoot({
+  workRoot: args.workRoot ?? process.env.XIHE_PKG_WORK_ROOT,
+  repo: REPO,
+});
 const STAGE = join(TMP, 'stage');
 const CACHE = join(TMP, 'cache');
 const DIST = join(TMP, 'dist');
 const WORK = join(TMP, 'work');
-const IS_MAIN = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 /**
  * Pinned inputs. Each one is a distribution artifact identifier, never a "latest": a build that
@@ -103,8 +118,6 @@ const JLINK_MODULES = [
   'jdk.charsets',
 ];
 
-const args = IS_MAIN ? parseArgs(process.argv.slice(2)) : {};
-
 function parseArgs(argv) {
   const parsed = { stageOnly: false, skipJre: false, allowStaleCpJar: false, empiricalPgvector: null };
   let values;
@@ -122,6 +135,7 @@ function parseArgs(argv) {
         'jobs',
         'port-base',
         'ports-json',
+        'work-root',
       ],
       booleans: ['stage-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
       aliases: { h: 'help' },
@@ -133,7 +147,7 @@ function parseArgs(argv) {
   if (values['skip-jre'] === true) parsed.skipJre = true;
   if (values['allow-stale-cp-jar'] === true) parsed.allowStaleCpJar = true;
   if (values.help === true) parsed.help = true;
-  for (const key of ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis', 'ports-json']) {
+  for (const key of ['version', 'cp-jar', 'agent-dir', 'runtime-exe', 'ui-dist', 'pgvector', 'empirical-pgvector', 'makensis', 'ports-json', 'work-root']) {
     if (values[key] !== undefined) parsed[key.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(values[key]);
   }
   if (values.jobs !== undefined) parsed.jobs = Number(values.jobs);
@@ -962,7 +976,7 @@ let capabilities;
 
 async function main() {
   if (args.help) {
-    console.log('usage: node scripts/pkg/build-installer.mjs [--stage-only] [--version v] [--cp-jar p] [--agent-dir p] [--runtime-exe p] [--ui-dist p] [--pgvector d] [--empirical-pgvector d] [--port-base n | --ports-json p] [--makensis p] [--skip-jre] [--allow-stale-cp-jar]');
+    console.log('usage: node scripts/pkg/build-installer.mjs [--stage-only] [--version v] [--cp-jar p] [--agent-dir p] [--runtime-exe p] [--ui-dist p] [--pgvector d] [--empirical-pgvector d] [--port-base n | --ports-json p] [--work-root d] [--makensis p] [--skip-jre] [--allow-stale-cp-jar]');
     console.log('  --empirical-pgvector <dir>  EMPIRICAL ONLY (default off): use a locally-built ABI-equivalent pgvector WITHOUT the ship sha-pin. NOT FOR SHIPPING. Ship sha gate unchanged when absent.');
     return;
   }

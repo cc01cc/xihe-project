@@ -15,6 +15,10 @@ export const E2E_COMMANDS: ToolCommands = {
         script: "e2e-host.mts",
         summary: "run the isolated host E2E lane",
     },
+    "first-install-packaged": {
+        script: "first-install-packaged.mts",
+        summary: "run first-install against an isolated packaged launcher",
+    },
     preflight: {
         script: "e2e-preflight.mts",
         summary: "check host E2E preconditions without booting",

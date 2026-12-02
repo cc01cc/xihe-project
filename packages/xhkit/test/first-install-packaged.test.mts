@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { parseCliOptions } from "../src/first-install-packaged.mts";
+import {
+    assertIsolatedPorts,
+    buildStageArgs,
+    choosePortBase,
+    firstInstallSpecEnv,
+    isFirstRunPending,
+    launcherChildEnv,
+    parsePackagedPorts,
+    type PackagedLaneOptions,
+} from "../src/lib/packaged-first-install.mts";
+
+const PORTS = { ui: 28_100, cp: 28_101, agent: 28_102, runtime: 28_103, postgres: 28_104 };
+
+function options(overrides: Partial<PackagedLaneOptions> = {}): PackagedLaneOptions {
+    return {
+        root: "G:\\zeotmp\\first-install",
+        stage: "G:\\zeotmp\\first-install\\pkg\\stage",
+        portBase: PORTS.ui,
+        build: true,
+        spec: true,
+        headless: false,
+        installPlaywright: false,
+        allowMissingProviderKey: false,
+        skipJre: false,
+        allowStaleCpJar: false,
+        ...overrides,
+    };
+}
+
+test("ports.json is parsed strictly", () => {
+    assert.deepEqual(parsePackagedPorts(JSON.stringify({ stackId: "x", ports: PORTS })), {
+        stackId: "x",
+        ports: PORTS,
+    });
+    assert.throws(
+        () => parsePackagedPorts(JSON.stringify({ ports: { ...PORTS, ui: "28100" } })),
+        /ui must be an integer/,
+    );
+    assert.throws(
+        () => parsePackagedPorts(JSON.stringify({ ports: { ...PORTS, extra: 1 } })),
+        /unexpected keys/,
+    );
+});
+
+test("packaged lane refuses dev-stack or non-contiguous ports", () => {
+    assert.doesNotThrow(() => assertIsolatedPorts(PORTS));
+    assert.throws(
+        () => assertIsolatedPorts({ ...PORTS, ui: 12_630 }),
+        /every port must stay in 27000-29999/,
+    );
+    assert.throws(() => assertIsolatedPorts({ ...PORTS, runtime: 28_200 }), /not contiguous/);
+});
+
+test("port selection skips occupied blocks and stays in the e2e range", async () => {
+    const occupied = new Set([28_100, 28_101, 28_104]);
+    const selected = await choosePortBase("seed", async (port) => !occupied.has(port));
+    assert.ok(selected >= 27_000 && selected <= 29_995);
+    for (let offset = 0; offset < 5; offset += 1) {
+        assert.equal(occupied.has(selected + offset), false);
+    }
+});
+
+test("stage build args carry the isolated root and five-port base", () => {
+    const args = buildStageArgs(
+        options({
+            cpJar: "G:\\inputs\\cp.jar",
+            empiricalPgvector: "G:\\inputs\\pgvector",
+            skipJre: true,
+        }),
+        "G:\\zeotmp\\first-install\\pkg",
+    );
+    assert.deepEqual(args.slice(0, 6), [
+        "--stage-only",
+        "--port-base",
+        "28100",
+        "--work-root",
+        "G:\\zeotmp\\first-install\\pkg",
+        "--cp-jar",
+    ]);
+    assert.ok(args.includes("--empirical-pgvector"));
+    assert.ok(args.includes("--skip-jre"));
+});
+
+test("Playwright env pins UI and CP to the packaged CP origin", () => {
+    const env = firstInstallSpecEnv(PORTS, "G:\\run\\artifacts", {
+        headless: true,
+        installPlaywright: false,
+    });
+    assert.equal(env.XIHE_E2E_EXTERNAL_SERVER, "1");
+    assert.equal(env.XIHE_UI_PORT, "28101");
+    assert.equal(env.XIHE_CP_PORT, "28101");
+    assert.equal(env.XIHE_CP_BASE_URL, "http://127.0.0.1:28101");
+    assert.equal(env.XIHE_E2E_HEADED, "0");
+    assert.equal(env.XIHE_E2E_FIRST_INSTALL_UI, "1");
+});
+
+test("launcher env points LOCALAPPDATA at the run and drops inherited XIHE_* state", () => {
+    const env = launcherChildEnv(
+        { PATH: "x", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local", XIHE_CP_PORT: "12631" },
+        "G:\\run\\localappdata",
+    );
+    assert.equal(env.LOCALAPPDATA, "G:\\run\\localappdata");
+    assert.equal(env.PATH, "x");
+    assert.equal(env.XIHE_CP_PORT, undefined);
+});
+
+test("first-run status must be explicitly pending=true", () => {
+    assert.equal(isFirstRunPending({ pending: true }), true);
+    assert.equal(isFirstRunPending({ pending: false }), false);
+    assert.equal(isFirstRunPending({}), false);
+    assert.equal(isFirstRunPending(null), false);
+});
+
+test("CLI reuses a stage without inventing a new port base", () => {
+    const parsed = parseCliOptions(
+        [
+            "--root",
+            "G:\\zeotmp\\run",
+            "--stage",
+            "G:\\zeotmp\\run\\stage",
+            "--reuse-stage",
+            "--no-spec",
+            "--headless",
+        ],
+        "unused",
+    );
+    assert.equal(parsed.build, false);
+    assert.equal(parsed.spec, false);
+    assert.equal(parsed.headless, true);
+    assert.equal(parsed.portBase, 0);
+});

@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import {
   MCP_CATALOG_SOURCE,
   copyMcpCatalogToStage,
+  resolvePackageWorkRoot,
   resolvePortsDocument,
 } from './build-installer.mjs';
 import { parsePortsJson } from './ports-json.mjs';
@@ -49,6 +50,15 @@ test('staging copies the catalog to the packaged CP cwd', (t) => {
 test('default packaged ports stay unchanged', () => {
   const document = resolvePortsDocument();
   assert.deepEqual(document.ports, { ui: 12630, cp: 12631, agent: 12632, runtime: 12633, postgres: 12634 });
+});
+
+test('--work-root relocates the stage without changing the packaged layout', () => {
+  const repo = 'H:\\repo\\A03-xihe';
+  assert.equal(resolvePackageWorkRoot({ repo }), 'H:\\repo\\A03-xihe\\.tmp\\pkg');
+  assert.equal(
+    resolvePackageWorkRoot({ workRoot: 'G:\\zeotmp\\first-install\\pkg', repo }),
+    'G:\\zeotmp\\first-install\\pkg',
+  );
 });
 
 test('--port-base maps the five packaged ports into a valid contiguous range', () => {
