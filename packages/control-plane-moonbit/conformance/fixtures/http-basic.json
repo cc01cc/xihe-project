@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "health",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "auth": false,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "service", "timestamp"],
+        "equals": {
+          "status": "ok",
+          "service": "xh-moonbit-cp-research"
+        }
+      }
+    },
+    {
+      "id": "status",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": true,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "timestamp", "research", "services"],
+        "equals": {
+          "status": "degraded",
+          "research": true
+        }
+      }
+    },
+    {
+      "id": "version",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "auth": true,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": [
+          "stackId",
+          "releaseChannel",
+          "startedAt",
+          "commit",
+          "modules.cp.version",
+          "modules.cp.commit",
+          "modules.agent.framework",
+          "modules.runtime.commit"
+        ],
+        "equals": {
+          "stackId": "stack-8",
+          "releaseChannel": "dev"
+        },
+        "equalsEnv": {
+          "commit": "XH_MOON_CP_COMMIT",
+          "modules.cp.commit": "XH_MOON_CP_COMMIT"
+        }
+      }
+    },
+    {
+      "id": "unauthorized",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": false,
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "detail", "requestId"],
+        "equals": {
+          "code": "AUTHORIZATION_REQUIRED",
+          "status": 401
+        }
+      }
+    },
+    {
+      "id": "not-found",
+      "method": "GET",
+      "path": "/api/v1/nope",
+      "auth": true,
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "NOT_FOUND",
+          "status": 404
+        }
+      }
+    },
+    {
+      "id": "method-not-allowed",
+      "method": "POST",
+      "path": "/api/v1/health",
+      "auth": false,
+      "expect": {
+        "status": 405,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "METHOD_NOT_ALLOWED",
+          "status": 405
+        }
+      }
+    }
+  ]
+}

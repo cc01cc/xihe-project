@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cc01cc/xihe-control-plane-moonbit"
+
+import {
+  "moonbitlang/async/http",
+}
+
+// Values
+pub fn format_iso8601(UInt64) -> String
+
+pub fn handle_request(Config, @http.Request) -> Response
+
+pub fn parse_non_negative_int(String, Int32) -> Int32
+
+pub async fn serve(Config, String, Int32) -> Unit
+
+// Errors
+
+// Types and methods
+pub(all) struct Config {
+  token : String
+  commit : String?
+  version : String
+  stack_id : String
+  release_channel : String
+  started_at : String
+}
+pub fn Config::new(String, String?, String, String, String, String) -> Self
+
+pub(all) struct Response {
+  status : Int32
+  reason : String
+  content_type : String
+  request_id : String
+  body : String
+  www_authenticate : Bool
+}
+
+// Type aliases
+
+// Traits

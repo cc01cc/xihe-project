@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T16:21:23.6549944Z",
+  "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26) ~\\.moon\\bin\\moon.exe\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~\\.moon\\bin\\moonc.exe\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~\\.moon\\bin\\moonrun.exe\n",
+  "commit": "1c2a06d952bf5c147d87ca438f812908717b080f",
+  "cases": [
+    {
+      "id": "health",
+      "status": "PASS",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "body": {
+        "status": "ok",
+        "service": "xh-moonbit-cp-research",
+        "timestamp": 1796228484315
+      },
+      "failures": []
+    },
+    {
+      "id": "status",
+      "status": "PASS",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "body": {
+        "status": "degraded",
+        "timestamp": 1796228484339,
+        "research": true,
+        "services": [
+          {
+            "name": "MoonBit CP research slice",
+            "key": "cp",
+            "status": "up",
+            "responseMs": 0,
+            "detail": "system HTTP surface only; no business services loaded"
+          },
+          {
+            "name": "PostgreSQL",
+            "key": "postgres",
+            "status": "not_configured"
+          },
+          {
+            "name": "Agent",
+            "key": "agent",
+            "status": "not_configured"
+          },
+          {
+            "name": "Runtime",
+            "key": "runtime",
+            "status": "not_configured"
+          }
+        ]
+      },
+      "failures": []
+    },
+    {
+      "id": "version",
+      "status": "PASS",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "body": {
+        "stackId": "stack-8",
+        "releaseChannel": "dev",
+        "startedAt": "2026-12-02T16:21:23.761Z",
+        "commit": "1c2a06d952bf5c147d87ca438f812908717b080f",
+        "modules": {
+          "cp": {
+            "version": "0.1.0-research",
+            "commit": "1c2a06d952bf5c147d87ca438f812908717b080f"
+          },
+          "agent": {
+            "version": null,
+            "commit": null,
+            "framework": null
+          },
+          "runtime": {
+            "version": null,
+            "commit": null
+          }
+        }
+      },
+      "failures": []
+    },
+    {
+      "id": "unauthorized",
+      "status": "PASS",
+      "httpStatus": 401,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Unauthorized",
+        "status": 401,
+        "code": "AUTHORIZATION_REQUIRED",
+        "detail": "a valid research bearer token is required",
+        "requestId": "req-1796228484346"
+      },
+      "failures": []
+    },
+    {
+      "id": "not-found",
+      "status": "PASS",
+      "httpStatus": 404,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "code": "NOT_FOUND",
+        "detail": "route is not part of this research slice",
+        "requestId": "req-1796228484353"
+      },
+      "failures": []
+    },
+    {
+      "id": "method-not-allowed",
+      "status": "PASS",
+      "httpStatus": 405,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Method Not Allowed",
+        "status": 405,
+        "code": "METHOD_NOT_ALLOWED",
+        "detail": "method does not match the OpenAPI route",
+        "requestId": "req-1796228484355"
+      },
+      "failures": []
+    }
+  ],
+  "negatives": [
+    {
+      "id": "bounded-shutdown",
+      "status": "PASS",
+      "detail": "server closed after 7 requests"
+    },
+    {
+      "id": "missing-build-metadata",
+      "status": "PASS",
+      "detail": "commit is null and status is degraded"
+    },
+    {
+      "id": "port-conflict",
+      "status": "PASS",
+      "detail": "bind failure surfaced as a nonzero exit"
+    }
+  ]
+}

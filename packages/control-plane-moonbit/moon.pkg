@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/async/http" @http,
+  "moonbitlang/async/socket" @socket,
+  "moonbitlang/core/env" @env,
+  "moonbitlang/core/json" @json,
+  "moonbitlang/core/string" @string,
+}
+
+import {
+  "cc01cc/xihe-control-plane-moonbit" @app,
+} for "test"

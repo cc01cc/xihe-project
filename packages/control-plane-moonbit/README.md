@@ -1,0 +1,78 @@
+# XH control-plane MoonBit research slice
+
+Research-only MoonBit implementation for task-1765. It is not a second control
+plane and is not wired into Java, Go, Agent, Runtime, UI, installer or workspace
+gates.
+
+## Toolchain
+
+- `moon 0.1.20261126` (`ccd306a`, 2026-11-26)
+- `moonc v1.0.0-rc1+3c0520448`
+- `moonrun 0.1.20261126`
+- `moonbitlang/async@0.22.11`
+
+The public installer serves the toolchain from its `latest` channel. The
+bootstrap script installs that channel and then fails unless the exact pinned
+version above is reported, so a future drift cannot silently change the test
+baseline.
+
+Toolchain discovery order is `XH_MOONBIT_HOME`, package `.toolchain/`,
+`MOON_HOME`, `$HOME/.moon`, then `PATH`. A Codex process with stale environment
+variables can therefore use an existing user install without editing the
+persistent PATH.
+
+```powershell
+$env:XH_MOONBIT_HOME = "$HOME\.moon"
+./scripts/build.ps1
+```
+
+Current MoonBit uses `moon.mod` and `moon.pkg`. The task wording
+`moon.mod.json`/`moon.pkg.json` is treated as the manifest pair; the toolchain
+does not consume JSON manifests.
+
+## What is real
+
+- Native HTTP server from `moonbitlang/async/http`.
+- `GET /api/v1/health` is public.
+- `GET /api/v1/status` and `GET /api/v1/version` require a static local bearer
+  token from `XH_MOON_CP_RESEARCH_TOKEN`.
+- `version.commit` comes from `XH_MOON_CP_COMMIT`; a missing value is reported
+  as JSON `null`, not invented.
+- Errors use the OpenAPI `ProblemDetails` envelope and carry `X-Request-ID`.
+- The service can stop after a bounded request count for smoke tests, which
+  closes the listener before process exit.
+
+## Deliberately absent
+
+- No JWT, workspace, policy, database, RAG, Agent, Runtime, SSE or business
+  handlers.
+- The bearer token comparison is plain equality, not constant-time.
+- One request is served per connection; keep-alive reuse is not implemented.
+- OS signal handling is not exposed by the current slice. Bounded request count
+  is the tested graceful-shutdown path.
+- `status` is always `degraded` with `research: true`; it is not a health claim
+  for production CP.
+
+## Build and test
+
+```powershell
+./scripts/bootstrap-toolchain.ps1
+./scripts/build.ps1
+./scripts/smoke.ps1
+```
+
+The smoke script starts a real listener, checks HTTP status and JSON shape,
+checks the unauthorized envelope, checks missing build metadata, and verifies
+port-conflict failure. Results are written to
+`conformance/results/http-basic.json`.
+
+## Run
+
+```powershell
+$env:XH_MOON_CP_RESEARCH_TOKEN = '<local-test-token>'
+$env:XH_MOON_CP_COMMIT = (git -C ..\.. rev-parse HEAD)
+./scripts/run.ps1
+```
+
+Default address is `127.0.0.1:18081`. `XH_MOON_CP_MAX_REQUESTS=0` means
+unbounded; a positive value stops after that many HTTP requests.
