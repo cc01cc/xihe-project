@@ -58,9 +58,10 @@ vi.mock("vue-router", () => ({
                 name: "workbench-workspace",
                 meta: {
                     workspacePage: {
-                        id: "workbench",
-                        labelKey: "workspaceNav.workbench",
+                        id: "sessions-index",
+                        labelKey: "workspaceNav.sessionsIndex",
                         order: 10,
+                        nav: false,
                     },
                 },
             },

@@ -214,7 +214,7 @@ describe("H2：写点必须是 afterEach —— redirect 目标不得写入上�
             kind: "workspace",
             workspaceId: WS_LAST,
             sessionId: null,
-            page: "workbench",
+            page: "sessions-index",
         });
 
         await navigate(`/workbench/${WS_LAST}/members`);

@@ -13,26 +13,25 @@ import type { WorkspacePageMeta } from "./workspacePages";
 export const WORKSPACE_PICKER_PATH = "/workspace";
 
 /**
- * 工作区**根地址**（task-1655）：Workbench > Workspace 后，根地址就是工作台页。
- *
- * <p>凡是「进入工作区」而不指定页的地方（建工作区成功后、返回工作区、面包屑根段）都用它，
- * 语义是「带我到这个工作区的工作台」。概览是二级页 `/overview`，不再占根地址。</p>
+ * 工作区**根地址**。根页属于工作区层级，展示会话索引列表；具体会话只在
+ * `workspaceSessionPath` 的地址渲染。
  */
 export function workspacePath(workspaceId: string): string {
     return `/workbench/${encodeURIComponent(workspaceId)}`;
 }
 
 /**
- * 工作区**工作台**地址（task-1655）：与工作区根地址同址。
+ * 工作区**会话索引**地址。
  *
- * <p>高频动作（新建会话、导入源、关闭末页签回落）一律落这里；落根地址只会让概览页原地
- * 消费不到它们的 query（task-147 / DSD-1514「点了没反应」的回归形态）。</p>
+ * <p>会话索引是工作区根页的一部分，不是具体会话页，也不出现在工作区页签里。
+ * 高频动作（新建会话、导入源、关闭末页签回落）仍落这里；具体会话必须使用
+ * `workspaceSessionPath`。</p>
  */
 export function workspaceSessionsPath(workspaceId: string): string {
     return workspacePath(workspaceId);
 }
 
-/** 工作区**概览**地址（task-1655）：工作台内的只读概览，不再是工作区根地址。 */
+/** 工作区**概览**地址（task-1655）：工作区根页之外的只读概览页。 */
 export function workspaceOverviewPath(workspaceId: string): string {
     return `${workspacePath(workspaceId)}/overview`;
 }
@@ -82,7 +81,7 @@ export function workspaceDecisionsPath(workspaceId: string): string {
  */
 export const WORKSPACE_PAGE_IDS = [
     "overview",
-    "workbench",
+    "sessions-index",
     "environment",
     "scheduled-tasks",
     "tasks",
@@ -98,12 +97,12 @@ export function isWorkspacePageId(value: unknown): value is WorkspacePageId {
     return typeof value === "string" && (WORKSPACE_PAGE_IDS as readonly string[]).includes(value);
 }
 
-/** 页 id → 地址（`workbench` 是工作区根地址；`overview` 是其下的二级页）。 */
+/** 页 id → 地址（`sessions-index` 是工作区根地址；`overview` 是其下的二级页）。 */
 export function workspacePagePath(workspaceId: string, page: WorkspacePageId): string {
     switch (page) {
         case "overview":
             return workspaceOverviewPath(workspaceId);
-        case "workbench":
+        case "sessions-index":
             return workspaceSessionsPath(workspaceId);
         case "environment":
             return workspaceEnvironmentPath(workspaceId);

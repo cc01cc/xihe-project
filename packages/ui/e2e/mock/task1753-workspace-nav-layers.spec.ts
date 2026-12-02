@@ -4,7 +4,7 @@
  *
  * <p>本 spec 只钉四条，且每条都能被「改回同名 / 面包屑丢名字 / 导航溢出」判红：</p>
  * <ol>
- *   <li>全局 rail 的「工作台」与容器内导航首项**不同义**（同名会让新手读成两个入口）；</li>
+ *   <li>全局 rail 的「工作台」是唯一上层入口，工作区页签里根本没有「工作台」项；</li>
  *   <li>面包屑三段是「工作台 › 当前工作区名 › 页面」，不是「工作区 › 工作区名」；</li>
  *   <li>切到另一个工作区后，面包屑第二段同步成新名字（不残留旧区名）；</li>
  *   <li>1440 / 1920 下导航行不横向溢出（`scrollWidth ≤ clientWidth + 1`）。</li>
@@ -88,24 +88,29 @@ for (const width of [1440, 1920]) {
         await page.goto(`/workbench/${WS_A}`);
         await expect(navBand(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
-        // ① 全局模块名 vs 容器内首项：两者不得同义。
-        // 展开全局 rail 才能读到模块文字；折叠态只有图标（`hidden`），文字不是可见读数。
+        // ① 工作台只存在于全局 rail；进入工作区后只有八个工作区能力页签。
         const toggle = page.getByTestId("global-rail-toggle");
         if ((await toggle.getAttribute("aria-expanded")) === "false") {
             await toggle.click();
         }
         const globalWorkbench = page.getByTestId("global-rail-module-workbench");
         await expect(globalWorkbench).toContainText("工作台");
-        const inContainer = page.getByTestId("workspace-nav-workbench");
-        await expect(inContainer).toBeVisible();
-        const containerLabel = (await inContainer.innerText()).trim();
-        const globalLabel = (await globalWorkbench.innerText()).trim();
-        expect(containerLabel).not.toBe(globalLabel);
-        // 容器内首项表达「这个工作区里的哪个面」，不与全局模块同名。
-        expect(containerLabel).toBe("会话");
+        await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
+        const tabs = navBand(page).getByRole("tab");
+        await expect(tabs).toHaveCount(8);
+        await expect(tabs).toHaveText([
+            "概览",
+            "任务",
+            "决策",
+            "成员",
+            "资源",
+            "自动化任务",
+            "环境",
+            "设置",
+        ]);
 
-        // ② 面包屑三段：工作台 › Alpha 工作区 › 会话。
-        await expectBreadcrumb(page, "工作台", WS_A_NAME, containerLabel);
+        // ② 面包屑三段：工作台 › Alpha 工作区 › 会话索引。
+        await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话索引");
 
         // ③ 容器内导航行不溢出（1440 / 1920 两档都要过）。
         const overflow = await navBand(page).evaluate((el) => ({
@@ -131,7 +136,7 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
     );
 
     await page.goto(`/workbench/${WS_A}`);
-    await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话");
+    await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话索引");
 
     const sidebar = page.getByTestId("sidebar");
     const groupB = sidebar.getByTestId(`sidebar-workspace-group-${WS_B}`);
@@ -151,7 +156,7 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
     await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(WS_B_NAME, {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expectBreadcrumb(page, "工作台", WS_B_NAME, "会话");
+    await expectBreadcrumb(page, "工作台", WS_B_NAME, "会话索引");
     await page.getByRole("dialog").getByRole("button", { name: "取消" }).click();
     await page.getByTestId("workspace-nav-overview").click();
     await expectBreadcrumb(page, "工作台", WS_B_NAME, "概览");

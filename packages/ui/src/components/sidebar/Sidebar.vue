@@ -42,7 +42,7 @@ import WorkspaceSourceImportDialog from "../../features/workspace/components/Wor
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
-import { standaloneChatPath, workspaceOverviewPath, workspaceSessionsPath } from "../../lib/routes";
+import { standaloneChatPath, workspacePath, workspaceSessionsPath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
 
@@ -123,7 +123,7 @@ const panelStyle = computed(() => (props.isMobile ? { width: "100%" } : undefine
 
 /**
  * task-352 / `D-1206`：分组头与会话项各自的「新建」都落到**那个工作区**，不是当前工作区。
- * task-1564：「新建会话」⇒ 落 `/sessions`。
+ * 「新建会话」⇒ 落工作区根页（会话索引），再以 `newChat=1` 创建并打开具体会话。
  */
 function startNewChatInWorkspace(workspaceId: string) {
     void router.push({ path: workspaceSessionsPath(workspaceId), query: { newChat: "1" } });
@@ -205,7 +205,7 @@ async function openImportSource() {
 /** 创建成功 → 直达新工作区（与 `WorkspaceView.handleWorkspaceCreated` 同形）。 */
 function onWorkspaceCreated(workspaceId: string) {
     workspaceCreateOpen.value = false;
-    void router.push(workspaceOverviewPath(workspaceId));
+    void router.push(workspacePath(workspaceId));
 }
 
 /**

@@ -135,7 +135,11 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-event-evt-1"]').text()).toContain(
             "Agent 提议的评审",
         );
-        expect(view.get('[data-testid="calendar-team-busy"]').text()).not.toContain("私密评审");
+        expect(view.get('[data-testid="calendar-source-team"]').attributes("aria-pressed")).toBe(
+            "true",
+        );
+        // 团队忙闲只在网格/mini-month 里以匿名时间块表达；标题与参与者不得进入 DOM。
+        expect(view.html()).not.toContain("私密评审");
 
         const accept = view.findAll("button").find((button) => button.text() === "接受");
         expect(accept).toBeTruthy();
@@ -247,5 +251,25 @@ describe("CalendarView", () => {
                 }),
             }),
         );
+    });
+
+    it("keeps one calendar sidebar and filters personal and team sources independently", async () => {
+        const view = await mountView();
+
+        expect(view.findAll('[data-testid="calendar-sidebar"]')).toHaveLength(1);
+        expect(view.findAll('[data-testid="calendar-mini-month"]')).toHaveLength(1);
+        expect(view.find('[data-testid="calendar-team-busy"]').exists()).toBe(false);
+
+        const personal = view.get('[data-testid="calendar-source-personal"]');
+        const team = view.get('[data-testid="calendar-source-team"]');
+        expect(personal.attributes("aria-pressed")).toBe("true");
+        expect(team.attributes("aria-pressed")).toBe("true");
+
+        await personal.trigger("click");
+        expect(personal.attributes("aria-pressed")).toBe("false");
+        expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(false);
+
+        await team.trigger("click");
+        expect(team.attributes("aria-pressed")).toBe("false");
     });
 });

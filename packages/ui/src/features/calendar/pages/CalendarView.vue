@@ -20,11 +20,10 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
-import CalendarBusyPanel from "../components/CalendarBusyPanel.vue";
 import CalendarEventCard from "../components/CalendarEventCard.vue";
 import CalendarEventForm from "../components/CalendarEventForm.vue";
-import CalendarMiniMonth from "../components/CalendarMiniMonth.vue";
 import CalendarMonthView from "../components/CalendarMonthView.vue";
+import CalendarSidebar from "../components/CalendarSidebar.vue";
 import CalendarWeekView from "../components/CalendarWeekView.vue";
 import {
     type CalendarBusyBlock,
@@ -89,8 +88,13 @@ const selectedGridEventId = ref("");
 const busyBlocks = ref<CalendarBusyBlock[]>([]);
 const busyLoading = ref(false);
 const busyError = ref("");
+const showPersonal = ref(true);
+const showTeam = ref(true);
 let loadSequence = 0;
 let busySequence = 0;
+
+const visibleEvents = computed(() => (showPersonal.value ? events.value : []));
+const visibleBusyBlocks = computed(() => (showTeam.value ? busyBlocks.value : []));
 
 function initialAnchorDate(): Date {
     const requested = String(route.query.anchor ?? "").trim();
@@ -144,7 +148,7 @@ const busyWindowLabel = computed(() => {
 });
 
 const selectedGridEvent = computed(
-    () => events.value.find((event) => event.id === selectedGridEventId.value) ?? null,
+    () => visibleEvents.value.find((event) => event.id === selectedGridEventId.value) ?? null,
 );
 
 const scheduleLayoutOptions: CalendarScheduleLayout[] = ["list", "week", "month"];
@@ -169,7 +173,7 @@ function jumpToToday(): void {
 
 function selectDate(date: Date): void {
     anchorDate.value = date;
-    if (scheduleLayout.value === "month") {
+    if (scheduleLayout.value !== "week") {
         scheduleLayout.value = "week";
     }
 }
@@ -349,7 +353,7 @@ onMounted(() => {
 
 <template>
     <section
-        class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6"
+        class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 sm:p-6"
         data-testid="calendar-page"
     >
         <header class="flex flex-wrap items-start justify-between gap-2">
@@ -364,6 +368,7 @@ onMounted(() => {
                 <Button
                     variant="ghost"
                     size="sm"
+                    data-testid="calendar-refresh"
                     @click="
                         load();
                         loadBusy();
@@ -393,7 +398,21 @@ onMounted(() => {
             {{ actionError }}
         </p>
 
-        <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div class="grid min-w-0 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+            <CalendarSidebar
+                :anchor="anchorDate"
+                :busy-blocks="busyBlocks"
+                :busy-loading="busyLoading"
+                :busy-error="busyError"
+                :busy-window-label="busyWindowLabel"
+                :show-personal="showPersonal"
+                :show-team="showTeam"
+                @select-date="selectDate"
+                @new-event="openForm"
+                @update:show-personal="showPersonal = $event"
+                @update:show-team="showTeam = $event"
+            />
+
             <div class="min-w-0">
                 <div
                     v-if="error"
@@ -441,14 +460,19 @@ onMounted(() => {
                     }}</Button>
                 </div>
                 <Tabs v-else v-model="activeView" class="min-h-0 flex-1">
-                    <TabsList class="w-fit">
-                        <TabsTrigger value="schedule" data-testid="calendar-tab-schedule">
-                            {{ copy.schedule }}
-                        </TabsTrigger>
-                        <TabsTrigger value="actual" data-testid="calendar-tab-actual">
-                            {{ copy.actual }}
-                        </TabsTrigger>
-                    </TabsList>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <TabsList class="w-fit">
+                            <TabsTrigger value="schedule" data-testid="calendar-tab-schedule">
+                                {{ copy.schedule }}
+                            </TabsTrigger>
+                            <TabsTrigger value="actual" data-testid="calendar-tab-actual">
+                                {{ copy.actual }}
+                            </TabsTrigger>
+                        </TabsList>
+                        <p v-if="activeView === 'actual'" class="text-xs text-muted-foreground">
+                            {{ copy.actualHint }}
+                        </p>
+                    </div>
                     <TabsContent value="schedule" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
                             <div
@@ -531,7 +555,7 @@ onMounted(() => {
                             {{ loadingLabel }}
                         </div>
                         <Empty
-                            v-else-if="events.length === 0 && scheduleLayout === 'list'"
+                            v-else-if="visibleEvents.length === 0 && scheduleLayout === 'list'"
                             data-testid="calendar-empty-schedule"
                         >
                             <EmptyHeader>
@@ -541,30 +565,25 @@ onMounted(() => {
                         </Empty>
                         <div
                             v-else-if="scheduleLayout === 'week'"
-                            class="grid min-w-0 gap-3 lg:grid-cols-[13rem_minmax(0,1fr)]"
+                            class="min-w-0"
                             data-testid="calendar-week-layout"
                         >
-                            <CalendarMiniMonth
-                                :anchor="anchorDate"
-                                :busy-blocks="busyBlocks"
-                                @select="selectDate"
-                            />
                             <CalendarWeekView
-                                :events="events"
-                                :busy-blocks="busyBlocks"
+                                :events="visibleEvents"
+                                :busy-blocks="visibleBusyBlocks"
                                 :anchor="anchorDate"
                                 @select="selectGridEvent"
                             />
                         </div>
                         <CalendarMonthView
                             v-else-if="scheduleLayout === 'month'"
-                            :events="events"
+                            :events="visibleEvents"
                             :anchor="anchorDate"
                             @select="selectDate"
                         />
                         <div v-else class="flex flex-col gap-2">
                             <CalendarEventCard
-                                v-for="event in events"
+                                v-for="event in visibleEvents"
                                 :key="event.id"
                                 :event="event"
                                 :busy="eventBusy(event)"
@@ -601,8 +620,10 @@ onMounted(() => {
                         </div>
                     </TabsContent>
                     <TabsContent value="actual" class="mt-3">
-                        <p class="mb-2 text-xs text-muted-foreground">{{ copy.actualHint }}</p>
-                        <Empty v-if="events.length === 0" data-testid="calendar-empty-actual">
+                        <Empty
+                            v-if="visibleEvents.length === 0"
+                            data-testid="calendar-empty-actual"
+                        >
                             <EmptyHeader>
                                 <EmptyTitle>{{ copy.emptyActual }}</EmptyTitle>
                                 <EmptyDescription>{{ copy.emptyActualDesc }}</EmptyDescription>
@@ -610,7 +631,7 @@ onMounted(() => {
                         </Empty>
                         <div v-else class="flex flex-col gap-2">
                             <CalendarEventCard
-                                v-for="event in events"
+                                v-for="event in visibleEvents"
                                 :key="event.id"
                                 :event="event"
                                 :busy="eventBusy(event)"
@@ -619,13 +640,6 @@ onMounted(() => {
                     </TabsContent>
                 </Tabs>
             </div>
-            <CalendarBusyPanel
-                :workspace-id="workspaceId"
-                :window-label="busyWindowLabel"
-                :loading="busyLoading"
-                :error="busyError"
-                :blocks="busyBlocks"
-            />
         </div>
     </section>
 </template>

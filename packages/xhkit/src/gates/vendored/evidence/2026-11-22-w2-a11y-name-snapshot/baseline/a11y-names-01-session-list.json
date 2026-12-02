@@ -60,15 +60,7 @@
       },
       {
         "role": "button",
-        "name": "新建页签，选择面板类型"
-      },
-      {
-        "role": "button",
         "name": "在工作区「Mock Workspace」新建会话"
-      },
-      {
-        "role": "button",
-        "name": "展开右栏"
       },
       {
         "role": "button",
@@ -81,6 +73,10 @@
       {
         "role": "button",
         "name": "组织成员"
+      },
+      {
+        "role": "button",
+        "name": "a11y names"
       },
       {
         "role": "button",
@@ -99,11 +95,47 @@
         "name": "跳到主内容"
       },
       {
+        "role": "tab",
+        "name": "成员"
+      },
+      {
+        "role": "tab",
+        "name": "概览"
+      },
+      {
+        "role": "tab",
+        "name": "环境"
+      },
+      {
+        "role": "tab",
+        "name": "决策"
+      },
+      {
+        "role": "tab",
+        "name": "任务"
+      },
+      {
+        "role": "tab",
+        "name": "设置"
+      },
+      {
+        "role": "tab",
+        "name": "资源"
+      },
+      {
+        "role": "tab",
+        "name": "自动化任务"
+      },
+      {
         "role": "textbox",
         "name": "搜索会话"
       }
     ],
     "en-US": [
+      {
+        "role": "button",
+        "name": "a11y names"
+      },
       {
         "role": "button",
         "name": "Automations"
@@ -123,10 +155,6 @@
       {
         "role": "button",
         "name": "CP connected · Last success just now · Retry CP connection"
-      },
-      {
-        "role": "button",
-        "name": "Expand the right panel"
       },
       {
         "role": "button",
@@ -162,10 +190,6 @@
       },
       {
         "role": "button",
-        "name": "New tab: choose a panel type"
-      },
-      {
-        "role": "button",
         "name": "New workspace"
       },
       {
@@ -195,6 +219,38 @@
       {
         "role": "link",
         "name": "Workbench"
+      },
+      {
+        "role": "tab",
+        "name": "Automations"
+      },
+      {
+        "role": "tab",
+        "name": "Decisions"
+      },
+      {
+        "role": "tab",
+        "name": "Environment"
+      },
+      {
+        "role": "tab",
+        "name": "Members"
+      },
+      {
+        "role": "tab",
+        "name": "Overview"
+      },
+      {
+        "role": "tab",
+        "name": "Resources"
+      },
+      {
+        "role": "tab",
+        "name": "Settings"
+      },
+      {
+        "role": "tab",
+        "name": "Tasks"
       },
       {
         "role": "textbox",

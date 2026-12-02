@@ -25,7 +25,7 @@ import {
     writeTabWorkspaceId,
 } from "../lib/workspaceContext";
 import { isUuid } from "../lib/uuid";
-import { WORKSPACE_PICKER_PATH, workspaceMembersPath, workspaceOverviewPath } from "../lib/routes";
+import { WORKSPACE_PICKER_PATH, workspaceMembersPath, workspacePath } from "../lib/routes";
 import {
     forgetLastLocationForWorkspace,
     isColdEntryNavigation,
@@ -148,24 +148,23 @@ const router = createRouter({
                     component: () => import("../features/workspace/pages/WorkspaceShell.vue"),
                     children: [
                         {
-                            // task-1655：工作区根地址 = 工作台页（Workbench > Workspace > Session）。
+                            // 工作区根页 = 工作区壳 + 会话索引（列表），不是具体会话页。
                             path: "",
                             name: "workbench-workspace",
                             component: () =>
                                 import("../features/workspace/pages/WorkbenchView.vue"),
                             meta: {
                                 workspacePage: {
-                                    id: "workbench",
-                                    labelKey: "workspaceNav.workbench",
+                                    id: "sessions-index",
+                                    labelKey: "workspaceNav.sessionsIndex",
                                     order: 20,
                                     icon: LayoutGrid,
                                     nav: false,
                                 },
-                                workspaceSecondaryNav: false,
                             },
                         },
                         {
-                            // task-1655：概览从工作区根降为工作台内的二级页。
+                            // 概览是工作区根页之外的只读页。
                             path: "overview",
                             name: "workspace-overview",
                             component: () =>
@@ -816,7 +815,7 @@ router.beforeEach(async (to, from) => {
                     const restored = resolveLastLocationTarget(last);
                     if (restored) return { path: restored, query: to.query };
                 }
-                return { path: workspaceOverviewPath(tabWorkspaceId), query: to.query };
+                return { path: workspacePath(tabWorkspaceId), query: to.query };
             }
             // task-145 ①（Lead 2026-11-17 裁定）：**站内到达 `workbench-home` 一律不恢复**。
             // 上一跳的用途只有「冷启回到停下的地方」；站内主动去 picker 的都是显式意图 —— 删工作区

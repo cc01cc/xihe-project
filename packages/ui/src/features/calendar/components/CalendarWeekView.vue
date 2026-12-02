@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Clock3 } from "@lucide/vue";
+import { useI18n } from "vue-i18n";
 import {
     buildCalendarDayLayouts,
     buildCalendarBusySegments,
@@ -12,6 +13,8 @@ import {
     type CalendarWeekSegment,
 } from "./calendarTime";
 import type { CalendarBusyBlock, CalendarEventRow } from "./calendarTypes";
+
+const { t } = useI18n();
 
 const HOUR_HEIGHT_PX = 56;
 const DAY_MINUTES = 24 * 60;
@@ -83,7 +86,9 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
             <div
                 class="grid min-w-0 grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b border-border bg-muted/20"
             >
-                <div class="border-r border-border p-1 text-[10px] text-muted-foreground">本地</div>
+                <div class="border-r border-border p-1 text-[10px] text-muted-foreground">
+                    {{ t("workspaceNav.calendarSidebar.localTime") }}
+                </div>
                 <div
                     v-for="day in days"
                     :key="`header-${calendarDayKey(day)}`"

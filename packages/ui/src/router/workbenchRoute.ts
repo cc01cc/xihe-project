@@ -3,8 +3,8 @@ import type { RouteLocationNormalizedLoaded, RouteLocation } from "vue-router";
 /**
  * task-110：哪些工作区路由会挂载工作台（Content Workbench）？
  *
- * <p>这一事实的 SSOT 是**路由表**：`/workbench/:workspaceId`
- * 与 `/workbench/:workspaceId/session/:sessionId` 两条记录渲染同一个 `WorkspaceView`，只有它们在
+ * <p>这一事实的 SSOT 是**路由表**：`/workbench/:workspaceId`（工作区根页的会话索引）
+ * 与 `/workbench/:workspaceId/session/:sessionId`（具体会话）渲染同一个 `WorkspaceView`，只有它们在
  * mount 时给页签行发 claim（`WorkspaceWorkbench.vue:252-260`）。其余六个工作区页（概览/环境/
  * 定时任务/资源/设置/成员）在工作区壳内但**不挂工作台**，所以顶部全局页签行不属于它们。</p>
  *

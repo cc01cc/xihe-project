@@ -345,7 +345,7 @@ function openWorkspaceMembers(workspace: ApiWorkspace): void {
 
 function openWorkspaceImport(workspace: ApiWorkspace): void {
     switchTabContext(workspace);
-    // task-1564：导入源对话框只由工作台消费 ⇒ 落 `/sessions`。
+    // 导入源对话框只由工作区根页消费 ⇒ 落会话索引地址。
     void router.push({ path: workspaceSessionsPath(workspace.id), query: { importSource: "1" } });
 }
 

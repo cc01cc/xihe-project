@@ -37,7 +37,7 @@ vi.mock("vue-router", () => ({
     }),
     createWebHistory: () => ({}),
     // task-1643：页面身份只由路由参数决定。`mountView` 会把测试当前的 currentSession
-    // 显式写进 `sessionId` 参数，模拟真实会话 URL；`/sessions` 用例则显式不写该参数。
+    // 显式写进 `sessionId` 参数，模拟真实会话 URL；工作区根页用例则显式不写该参数。
     useRoute: () => routeState,
     useRouter: () => ({
         push: async (target: Parameters<Router["push"]>[0]) => {
@@ -107,6 +107,7 @@ const i18n = createI18n({
             common: {
                 files: globalCopy("common.files"),
                 openChat: globalCopy("common.openChat"),
+                retry: globalCopy("common.retry"),
             },
             chat: {
                 titleChat: globalCopy("chat.titleChat"),
@@ -120,6 +121,8 @@ const i18n = createI18n({
             },
             sidebar: {
                 newChat: globalCopy("sidebar.newChat"),
+                groupSessionsLoading: globalCopy("sidebar.groupSessionsLoading"),
+                emptyNoSession: { title: globalCopy("sidebar.emptyNoSession.title") },
             },
             validation: {
                 principalNameRequired: globalCopy("validation.principalNameRequired"),
@@ -135,6 +138,12 @@ const i18n = createI18n({
                 panelAgents: globalCopy("workspace.panelAgents"),
                 chatHeader: "Workspace chat",
                 noSession: "No active session",
+                tabChatFallback: "Chat",
+                overviewSessionTimeUnknown: "Time unknown",
+                sessionsIndexDescription: "Session index",
+                sessionsIndexEmptyDesc: "No sessions yet",
+                sessionsIndexLoadFailed: "Could not load the session list",
+                sessionsIndexUpdated: "Updated {time}",
                 createSession: "New chat",
                 // task-52：新建会话的默认标题（`stores/session.ts#createSession` 的默认参数）。
                 sessionDefaultTitle: "Untitled session",
@@ -243,7 +252,7 @@ const i18n = createI18n({
                 agentCapSnapshotHint: globalCopy("workspace.agentCapSnapshotHint"),
             },
             workspaceNav: {
-                workbench: globalCopy("workspaceNav.workbench"),
+                sessionsIndex: globalCopy("workspaceNav.sessionsIndex"),
             },
             workspacePicker: {
                 workbenchSubtitle: globalCopy("workspacePicker.workbenchSubtitle"),
@@ -436,8 +445,8 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
 
         expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="workspace-sessions-empty"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="workspace-create-session"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-sessions-index"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(true);
     });
 
     /**

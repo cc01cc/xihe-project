@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { i18n } from "../../../i18n";
+import { useSessionStore } from "../../../stores/session";
+import type { Session } from "../../../types";
+import WorkspaceSessionsIndex from "../pages/WorkspaceSessionsIndex.vue";
+
+const WORKSPACE_ID = "workspace-1";
+
+function session(overrides: Partial<Session>): Session {
+    return {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        title: "Design review",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+        workspaceId: WORKSPACE_ID,
+        ...overrides,
+    };
+}
+
+describe("WorkspaceSessionsIndex", () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
+    it("loads the workspace projection, orders rows, and opens a concrete session", async () => {
+        const store = useSessionStore();
+        const first = session({
+            id: "11111111-1111-4111-8111-111111111111",
+            title: "Older",
+            updatedAt: "2026-12-01T00:00:00Z",
+        });
+        const second = session({
+            id: "22222222-2222-4222-8222-222222222222",
+            title: "Newer",
+            updatedAt: "2026-12-03T00:00:00Z",
+        });
+        const spawned = session({
+            id: "33333333-3333-4333-8333-333333333333",
+            title: "Spawned child",
+            kind: "SPAWN",
+        });
+        const load = vi
+            .spyOn(store, "loadWorkspaceSessions")
+            .mockResolvedValue([first, second, spawned]);
+        store.sessions = [first, second, spawned];
+
+        const wrapper = mount(WorkspaceSessionsIndex, {
+            props: { workspaceId: WORKSPACE_ID },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(load).toHaveBeenCalledWith(WORKSPACE_ID, true);
+        const rows = wrapper.findAll('[data-testid^="sessions-index-item-"]');
+        expect(rows).toHaveLength(2);
+        expect(rows[0]?.text()).toContain("Newer");
+        expect(rows[0]?.attributes("aria-label")).toBe("Newer");
+        expect(wrapper.text()).not.toContain("Spawned child");
+
+        await rows[1]!.trigger("click");
+        expect(wrapper.emitted("open")).toEqual([[first.id]]);
+
+        await wrapper.get('[data-testid="sessions-index-new"]').trigger("click");
+        expect(wrapper.emitted("new")).toHaveLength(1);
+    });
+});

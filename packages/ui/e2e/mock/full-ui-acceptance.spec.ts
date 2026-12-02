@@ -180,9 +180,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111",
-                // The workspace page identity marker is the secondary-nav
-                // "工作台" tab (current page nav, not the retired session tab).
-                marker: page.getByTestId("workspace-nav-workbench"),
+                marker: page.getByTestId("workspace-sessions-index"),
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111/environment",
@@ -213,11 +211,10 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             "aria-current",
             "page",
         );
-        // The secondary nav is the surviving page-nav surface; "工作台" is the
-        // identity marker (and selected state) of the workspace page.
-        const workbenchNav = page.getByTestId("workspace-nav-workbench");
-        await expect(workbenchNav).toBeVisible();
-        await expect(workbenchNav).toHaveAttribute("aria-selected", "true");
+        // 工作台只是全局模块；工作区内没有同名页签，根页是当前工作区的会话索引。
+        await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
+        await expect(page.getByTestId("workspace-sessions-index")).toBeVisible();
+        await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(8);
 
         // 选择器用 testid 而不是 `getByRole(name)`。
         // **这段注释在 task-30 后已过期并改写**（改前：折叠态下模块标签的 `<span>` 被

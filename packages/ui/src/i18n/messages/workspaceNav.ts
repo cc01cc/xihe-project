@@ -8,16 +8,23 @@ export const messages = {
             workspaceContainer: "工作区",
             // task-1564 / D-1963：工作区**根页**是只读「概览」（`/workspace/:id`）。
             overview: "概览",
-            // task-1753：工作区首页表达的是「这个工作区里的会话面」，不再重复全局模块名。
-            // 路由 meta 仍用 `workspaceNav.workbench` 这个 key（改 key 要动路由表，且会与
-            // 全局模块的 `sidebar.workbench` 混淆）。
-            // 旧 `sessions` 键随 task-1564 删除（导航项从路由表派生，页面清单不在本文件）。
-            workbench: "会话",
+            sessionsIndex: "会话索引",
             environment: "环境",
             scheduledTasks: "自动化任务",
             tasks: "任务",
             decisions: "决策",
             calendar: "日历",
+            calendarSidebar: {
+                newEvent: "新建日程",
+                sourcesTitle: "日历",
+                personal: "我的日程",
+                team: "团队忙闲",
+                teamHint: "只显示时间块、归属与忙闲，不显示标题或参与者。",
+                teamLoading: "团队忙闲加载中…",
+                today: "今天",
+                todayLabel: "{date}，今天",
+                localTime: "本地",
+            },
             // PLAN-0773 M4-2（task-210）：本工作区资源页（`/workspace/:id/resources`）。
             resources: "资源",
             settings: "设置",
@@ -31,12 +38,23 @@ export const messages = {
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
             overview: "Overview",
-            workbench: "Sessions",
+            sessionsIndex: "Session index",
             environment: "Environment",
             scheduledTasks: "Automations",
             tasks: "Tasks",
             decisions: "Decisions",
             calendar: "Calendar",
+            calendarSidebar: {
+                newEvent: "New event",
+                sourcesTitle: "Calendars",
+                personal: "My calendar",
+                team: "Team availability",
+                teamHint: "Shows time blocks and status only, never titles or participants.",
+                teamLoading: "Loading team availability…",
+                today: "Today",
+                todayLabel: "{date}, today",
+                localTime: "Local",
+            },
             resources: "Resources",
             settings: "Settings",
             members: "Members",

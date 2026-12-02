@@ -84,7 +84,7 @@ const overflowOpen = ref(false);
 function newChat() {
     const id = props.workspaceId || auth.currentWorkspaceId;
     overflowOpen.value = false;
-    // task-1564 / D-1963：「新建会话」落工作台（`/sessions`），不落概览根地址。
+    // 「新建会话」落工作区根页（会话索引），不落概览地址。
     if (id) router.push({ path: workspaceSessionsPath(id), query: { newChat: "1" } });
 }
 

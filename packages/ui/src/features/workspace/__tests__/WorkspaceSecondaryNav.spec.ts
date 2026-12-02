@@ -57,9 +57,10 @@ vi.mock("vue-router", () => ({
                 name: "workbench-workspace",
                 meta: {
                     workspacePage: {
-                        id: "workbench",
-                        labelKey: "workspaceNav.workbench",
+                        id: "sessions-index",
+                        labelKey: "workspaceNav.sessionsIndex",
                         order: 10,
+                        nav: false,
                     },
                 },
             },
@@ -93,7 +94,7 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     vi.clearAllMocks();
-    routeState.routeName = "workbench-workspace";
+    routeState.routeName = "workspace-environment";
     localStorage.setItem("xihe-token", "test-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
 });
@@ -118,30 +119,25 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
         wrapper.unmount();
     });
 
-    it("导航项仍在：role=tab + aria-selected 标记激活项，且全页不再有 aria-current", async () => {
+    it("根会话索引不冒充工作区页签，role=tab 只标记工作区层级页面", async () => {
         const wrapper = await mountNav();
-        const sessions = wrapper.find('[data-testid="workspace-nav-workbench"]');
-        expect(sessions.exists()).toBe(true);
-        expect(sessions.attributes("role")).toBe("tab");
-        expect(sessions.attributes("aria-selected")).toBe("true");
+        expect(wrapper.find('[data-testid="workspace-nav-workbench"]').exists()).toBe(false);
 
         const environment = wrapper.find('[data-testid="workspace-nav-environment"]');
-        expect(environment.attributes("aria-selected")).toBe("false");
+        expect(environment.exists()).toBe(true);
+        expect(environment.attributes("role")).toBe("tab");
+        expect(environment.attributes("aria-selected")).toBe("true");
+        expect(wrapper.findAll('[role="tab"]')).toHaveLength(1);
 
-        // 一页只能有一个「当前页」：它属于状态栏面包屑末段，导航行不许再叠一个。
         expect(wrapper.findAll('[aria-current="page"]').length).toBe(0);
         wrapper.unmount();
     });
 
     it("导航项文案来自 i18n（不是裸 key）", async () => {
         const wrapper = await mountNav();
-        const sessions = wrapper.find('[data-testid="workspace-nav-workbench"]');
-        expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
-        expect(sessions.text()).not.toContain("workspaceNav.");
-        // task-1753：工作区内部第一页不能与全局模块「工作台」同名 —— 否则新手读不出
-        // 「工作台模块 › 当前工作区 › 页面」这三层。
-        expect(sessions.text()).not.toBe(i18n.global.t("sidebar.workbench"));
-        expect(sessions.text()).toBe(i18n.global.t("workspaceNav.workbench"));
+        const environment = wrapper.find('[data-testid="workspace-nav-environment"]');
+        expect(environment.text()).toBe(i18n.global.t("workspaceNav.environment"));
+        expect(environment.text()).not.toContain("workspaceNav.");
         wrapper.unmount();
     });
 });

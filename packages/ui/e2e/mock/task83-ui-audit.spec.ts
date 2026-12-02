@@ -36,7 +36,7 @@ const THEME_KEY = "xihe-theme";
 
 /** 批次 01 拍过的那批页面（同组 URL，便于逐张对照）。 */
 const PAGES = [
-    { name: "workbench", path: "/workbench/" + WS, ready: "workspace-nav-workbench" },
+    { name: "sessions-index", path: "/workbench/" + WS, ready: "workspace-sessions-index" },
     {
         name: "environment",
         path: "/workbench/" + WS + "/environment",
@@ -639,7 +639,7 @@ test.describe("task-83 ② 移动端 390×844", () => {
         // 判据原文：「折起时的文字必须完全移除，文字残留 = 溢出裁切的根源」。
         // 实测姿势：窄视口（390）下导航/侧栏通常已折叠；找出**被隐藏**但仍有文本的元素，
         // 若其文本仍占布局或被读出，即残留。
-        await gotoPage(page, "/workbench/" + WS, "workspace-nav-workbench");
+        await gotoPage(page, "/workbench/" + WS, "workspace-sessions-index");
         const residual = await page.evaluate(() => {
             const out: string[] = [];
             const root =

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { ChevronLeft, ChevronRight } from "@lucide/vue";
+import { useI18n } from "vue-i18n";
 import { Button } from "../../../components/ui/button";
 import {
     WEEKDAY_LABELS,
@@ -9,6 +10,8 @@ import {
     monthLabel,
 } from "./calendarTime";
 import type { CalendarBusyBlock } from "./calendarTypes";
+
+const { t } = useI18n();
 
 const props = defineProps<{
     anchor: Date;
@@ -98,7 +101,11 @@ function shiftMonth(amount: number): void {
                         : 'text-muted-foreground/50'
                 "
                 :data-testid="`calendar-mini-day-${cell.key}`"
-                :aria-label="`${cell.key}${cell.isToday ? '，今天' : ''}`"
+                :aria-label="
+                    cell.isToday
+                        ? t('workspaceNav.calendarSidebar.todayLabel', { date: cell.key })
+                        : cell.key
+                "
                 @click="emit('select', cell.date)"
             >
                 <span>{{ cell.date.getDate() }}</span>
@@ -115,7 +122,7 @@ function shiftMonth(amount: number): void {
             data-testid="calendar-mini-today"
             @click="emit('select', new Date())"
         >
-            今天
+            {{ t("workspaceNav.calendarSidebar.today") }}
         </button>
     </aside>
 </template>

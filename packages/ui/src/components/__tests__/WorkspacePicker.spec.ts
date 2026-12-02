@@ -228,8 +228,8 @@ describe("WorkspacePicker", () => {
         expect(mocks.writeTabWorkspace).toHaveBeenCalledWith(
             expect.objectContaining({ id: NEW_ID, name: "My First Workspace" }),
         );
-        // task-1753：选中工作区先落到工作区页（概览），不再落到会话列表。
-        expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}/overview`);
+        // 选中工作区落到工作区根页；根页属于工作区层级，展示会话索引。
+        expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}`);
     });
     // ── task-169 / F-02：列表页三件套（新建入口 / 搜索 / 空态出口）─────────────
     it("F-02: 有工作区时 header 也提供「新建工作区」入口；单工作区不显示搜索", async () => {

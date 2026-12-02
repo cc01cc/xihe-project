@@ -21,13 +21,14 @@ import { FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } from "@lucide
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
+import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
 import MobileWorkspaceSheet from "../components/MobileWorkspaceSheet.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import MobileChangesSheet from "../components/MobileChangesSheet.vue";
 import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
-import { workspaceOverviewPath, workspaceSessionPath } from "../../../lib/routes";
+import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
     Collapsible,
@@ -75,7 +76,7 @@ const onSessionRoute = computed(() =>
 );
 
 // PLAN-0343: run-terminal usage line in the workspace conversation header.
-// Page identity comes only from the route; /sessions is the workbench home and has no usage line.
+// Page identity comes only from the route; the workspace root shows the session index and has no usage line.
 const usageLineSessionId = computed(() => (onSessionRoute.value ? routeSessionId.value : ""));
 const lastUsage = computed(() =>
     usageLineSessionId.value ? chatStore.getSessionLastUsage(usageLineSessionId.value) : null,
@@ -152,7 +153,7 @@ function handleToggleMembers() {
 }
 
 function handleWorkspaceCreated(id: string) {
-    router.push(workspaceOverviewPath(id));
+    router.push(workspacePath(id));
 }
 
 /**
@@ -245,7 +246,7 @@ function openAgentSessionRecovery(): void {
 const sessionId = computed(() => {
     if (!onSessionRoute.value) return null;
     // A session route should always carry the route id; the store id is only a
-    // post-create hydration fallback and is never consulted by the /sessions home.
+    // post-create hydration fallback and is never consulted by the workspace root.
     return routeSessionId.value || sessionStore.currentSessionId || null;
 });
 
@@ -413,6 +414,11 @@ async function createSessionForWorkspace() {
     const result = await submitAgentSession(defaultAgent.principalId, true);
     if (result.id) return result.id;
     return null;
+}
+
+function openWorkspaceSession(targetSessionId: string): void {
+    if (!workspaceId.value) return;
+    void router.push(workspaceSessionPath(workspaceId.value, targetSessionId));
 }
 
 async function confirmCreateAgentSession() {
@@ -598,7 +604,13 @@ watch(isMobileViewport, (mobile) => {
                 <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
             </button>
         </div>
-        <div class="flex min-h-0 min-w-0 flex-1">
+        <WorkspaceSessionsIndex
+            v-if="!onSessionRoute"
+            :workspace-id="workspaceId"
+            @open="openWorkspaceSession"
+            @new="createSessionForWorkspace()"
+        />
+        <div v-else class="flex min-h-0 min-w-0 flex-1">
             <WorkspaceWorkbench
                 ref="workbenchRef"
                 :workspace-id="workspaceId"
@@ -722,7 +734,7 @@ watch(isMobileViewport, (mobile) => {
                                         t(
                                             onSessionRoute
                                                 ? "workspace.noSession"
-                                                : "workspaceNav.workbench",
+                                                : "workspaceNav.sessionsIndex",
                                         )
                                     }}
                                 </EmptyTitle>
