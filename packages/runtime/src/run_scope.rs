@@ -43,6 +43,12 @@ pub fn current_root_grants() -> Option<Vec<RootGrant>> {
     ROOT_GRANTS.try_with(Clone::clone).ok()
 }
 
+/// Scope one tool call's concrete target path (or `cwd`) inside the Run grant.
+///
+/// This is intentionally separate from [`scope_root_grants`]: the grant set is
+/// frozen per Run, while the target changes per tool call. The executor reads
+/// both and narrows at its own boundary; keeping them as two task-locals
+/// prevents a second "grant" source from appearing.
 /// Parse the CP header. A malformed or oversized grant list fails closed.
 pub fn parse_header(raw: &str) -> Result<Vec<RootGrant>, String> {
     let grants: Vec<RootGrant> = serde_json::from_str(raw)

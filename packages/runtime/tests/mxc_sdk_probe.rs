@@ -18,10 +18,18 @@ fn start_state_aware_terminal(
     xihe_runtime::mxc_sdk::IsolationSessionProvision,
     xihe_runtime::mxc_sdk::MxcTerminal,
 ) {
-    let provision =
-        xihe_runtime::mxc_sdk::provision_isolation_session().expect("provision IsolationSession");
-    xihe_runtime::mxc_sdk::start_isolation_session(&provision.sandbox_id)
-        .expect("start IsolationSession");
+    let provision = xihe_runtime::mxc_sdk::provision_isolation_session().unwrap_or_else(|error| {
+        panic!(
+            "UNSUPPORTED_OR_FAILED: provision IsolationSession: {}",
+            classify_mxc_probe_error(error)
+        )
+    });
+    xihe_runtime::mxc_sdk::start_isolation_session(&provision.sandbox_id).unwrap_or_else(|error| {
+        panic!(
+            "UNSUPPORTED_OR_FAILED: start IsolationSession: {}",
+            classify_mxc_probe_error(error)
+        )
+    });
     let execution = xihe_runtime::mxc_sdk::IsolationSessionExecution {
         command_line: command_line.to_string(),
         cwd: None,
@@ -31,6 +39,20 @@ fn start_state_aware_terminal(
         xihe_runtime::mxc_sdk::spawn_pty_terminal(&provision.sandbox_id, &execution, size)
             .expect("spawn PTY in IsolationSession");
     (provision, terminal)
+}
+
+#[cfg(windows)]
+fn classify_mxc_probe_error(error: xihe_runtime::mxc_sdk::MxcSdkError) -> String {
+    let raw = format!("{error}");
+    let lower = raw.to_ascii_lowercase();
+    // 0x8007042a is HRESULT_FROM_WIN32(1066): the Windows isolation/session
+    // service is disabled in this host session. This is an environment fact,
+    // not a reason to mark the probe green.
+    if lower.contains("0x8007042a") || lower.contains("0x80040233") {
+        format!("UNSUPPORTED (Windows isolation/session service unavailable): {raw}")
+    } else {
+        raw
+    }
 }
 
 #[cfg(windows)]

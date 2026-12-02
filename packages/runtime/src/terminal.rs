@@ -11,8 +11,10 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 
 use crate::mxc_sdk::{
-    IsolationSessionExecution, MxcSdkError, MxcSdkOutput, MxcTerminal, MxcTerminalOutput,
+    IsolationSessionExecution, MxcSdkError, MxcSdkOutput, MxcTerminalOutput,
 };
+#[cfg(windows)]
+use crate::mxc_sdk::MxcTerminal;
 
 pub const DEFAULT_TERMINAL_ROWS: u16 = 24;
 pub const DEFAULT_TERMINAL_COLS: u16 = 80;

@@ -790,10 +790,16 @@ pub(crate) async fn terminate_process_tree(pid: u32) -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 mod probe;
+#[cfg(not(windows))]
+mod probe_stub;
+#[cfg(windows)]
 use probe::{mxc_path, probe_mxc};
+#[cfg(not(windows))]
+use probe_stub::probe_mxc;
 // Only the in-module tests drive these two directly.
-#[cfg(test)]
+#[cfg(all(test, windows))]
 use probe::{MxcProbeCommandFailure, run_mxc_probe_command};
 
 #[cfg(test)]

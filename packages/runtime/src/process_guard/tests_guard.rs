@@ -330,13 +330,19 @@
     #[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
     async fn mxc_timeout_terminates_the_wrapper_process_tree() {
         let directory = tempfile::tempdir().expect("temporary workspace directory");
+        let marker = directory.path().join("delayed-marker.txt");
+        let command = format!(
+            "ping -n 6 127.0.0.1 >NUL & echo delayed > {}",
+            marker.display()
+        );
+        let started = std::time::Instant::now();
         let error = super::execute(super::ProcessRequest {
             contract_version: CONTRACT_VERSION.to_string(),
             backend_kind: Some("windows-mxc".to_string()),
             backend_revision: Some("builtin".to_string()),
             execution_mode: "windows-mxc".to_string(),
             program: "cmd.exe".to_string(),
-            args: vec!["/C".to_string(), "ping -n 20 127.0.0.1 > nul".to_string()],
+            args: vec!["/C".to_string(), command],
             cwd: Some(directory.path().to_path_buf()),
             env: BTreeMap::new(),
             filesystem: super::FilesystemPolicy {
@@ -349,7 +355,17 @@
         })
         .await
         .expect_err("long-running MXC process must time out");
-        assert!(matches!(error, super::RuntimeError::ProcessTimeout { .. }));
+        assert!(
+            matches!(error, super::RuntimeError::ProcessTimeout { .. }),
+            "elapsed={:?} error={error:?}",
+            started.elapsed()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(
+            !marker.exists(),
+            "the delayed marker proves the tree was still alive after the timeout; \
+             its presence means the timeout path did not terminate the tree"
+        );
     }
 
     #[cfg(windows)]

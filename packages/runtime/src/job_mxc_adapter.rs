@@ -25,6 +25,10 @@ pub struct MxcJobRequest {
     pub cwd: Option<String>,
     pub env: BTreeMap<String, String>,
     pub timeout_secs: u64,
+    /// task-1745: whether the caller supplied a concrete `cwd`/target. When
+    /// false the adapter uses the frozen Run set unchanged and records
+    /// `run-default`; it must not claim a minimal path.
+    pub narrowing: crate::call_scope::Narrowing,
 }
 
 /// Builds the `LaunchPlan` for one MXC job and writes its policy artifact into
@@ -56,6 +60,23 @@ pub fn build_mxc_job_with_roots(
     roots: &ResolvedRoots,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
+    let narrowed = if let Some(cwd) = request
+        .cwd
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        crate::call_scope::narrow_to_cwd(roots, cwd).map_err(|error| {
+            JobEngineError::PolicyDenied(format!("call scope {error}: cwd={cwd}"))
+        })?
+    } else {
+        crate::call_scope::run_default(roots)
+    };
+    tracing::info!(
+        narrowing = narrowed.narrowing.as_str(),
+        roots = %crate::call_scope::audit_signature(&narrowed),
+        "task-1745: MXC job root scope"
+    );
+    let roots = &narrowed.roots;
     let workspace = PathBuf::from(&request.workspace_path);
     let cwd = request
         .cwd
@@ -280,6 +301,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env,
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &root,
@@ -345,6 +367,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env,
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &root,
@@ -371,6 +394,7 @@ mod tests {
                 args: vec!["--file-worker".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 30,
             },
             &crate::hydrate::ResolvedRoots {
@@ -482,6 +506,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &resolved_roots(
@@ -532,6 +557,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &resolved_roots(
@@ -567,6 +593,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &resolved_roots(
@@ -590,6 +617,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &resolved_roots(
@@ -621,6 +649,7 @@ mod tests {
                 args: vec!["/C".to_string(), "exit 0".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 5,
             },
             &resolved_roots(
@@ -779,6 +808,7 @@ mod tests {
                 args: vec!["--file-worker".to_string(), "--workspace".to_string()],
                 cwd: None,
                 env: BTreeMap::new(),
+                narrowing: crate::call_scope::Narrowing::RunDefault,
                 timeout_secs: 30,
             },
             &root,

@@ -878,15 +878,13 @@ impl SessionDriver {
         }
         match running {
             Running::Docker(running) => {
-                running
-                    .input
-                    .write_all(&bytes)
-                    .await
-                    .map_err(|error| RuntimeError::McpSessionFailed {
+                running.input.write_all(&bytes).await.map_err(|error| {
+                    RuntimeError::McpSessionFailed {
                         workspace_id: self.workspace_id.clone(),
                         server_id: self.spec.server_id.clone(),
                         reason: format!("write failed: {error}"),
-                    })?;
+                    }
+                })?;
                 running
                     .input
                     .flush()
@@ -898,15 +896,13 @@ impl SessionDriver {
                     })?;
             }
             Running::Host(running) => {
-                running
-                    .input
-                    .write_all(&bytes)
-                    .await
-                    .map_err(|error| RuntimeError::McpSessionFailed {
+                running.input.write_all(&bytes).await.map_err(|error| {
+                    RuntimeError::McpSessionFailed {
                         workspace_id: self.workspace_id.clone(),
                         server_id: self.spec.server_id.clone(),
                         reason: format!("write failed: {error}"),
-                    })?;
+                    }
+                })?;
                 running
                     .input
                     .flush()

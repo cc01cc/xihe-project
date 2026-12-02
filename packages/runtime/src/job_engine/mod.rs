@@ -370,6 +370,7 @@ struct JobEntry {
     /// D-1985: `windows-mxc` runs in-process; this handle owns the live SDK
     /// process so cancel/timeout terminate the real process rather than only
     /// abandoning a wait result.
+    #[cfg(windows)]
     sdk: Mutex<Option<SdkExecution>>,
     state: Mutex<JobState>,
     outputs: OutputPaths,
@@ -903,6 +904,7 @@ impl JobEngine {
             },
             job_object: Arc::clone(&job_object),
             child: Mutex::new(Some(child)),
+            #[cfg(windows)]
             sdk: Mutex::new(None),
             state: Mutex::new(JobState {
                 status: JobStatus::Running,
@@ -1016,6 +1018,7 @@ impl JobEngine {
             },
             job_object: Arc::clone(&job_object),
             child: Mutex::new(None),
+            #[cfg(windows)]
             sdk: Mutex::new(Some(SdkExecution { process })),
             state: Mutex::new(JobState {
                 status: JobStatus::Running,
@@ -1214,6 +1217,7 @@ struct TerminateReport {
 }
 
 fn terminate_and_confirm(entry: &Arc<JobEntry>) -> TerminateReport {
+    #[cfg(windows)]
     if entry.sdk.lock().expect("job sdk poisoned").is_some() {
         let confirmed = terminate_sdk(entry, false);
         return TerminateReport {
@@ -1364,6 +1368,7 @@ fn taskkill_tree(entry: &Arc<JobEntry>) {
 }
 
 fn reap_child(entry: &Arc<JobEntry>) -> Option<i32> {
+    #[cfg(windows)]
     if entry.sdk.lock().expect("job sdk poisoned").is_some() {
         let exit_code = {
             let mut sdk = entry.sdk.lock().expect("job sdk poisoned");

@@ -10,8 +10,8 @@
 
 #[cfg(windows)]
 use std::io::{Read, Write};
-#[cfg(windows)]
 use std::path::Path;
+#[cfg(windows)]
 use std::sync::{Arc, Mutex};
 
 use crate::job_engine::{MxcContainment, MxcSdkPlan};

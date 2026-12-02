@@ -763,9 +763,17 @@ impl XiheRuntime {
             timeout,
         }): Parameters<WebFetchRequest>,
     ) -> Result<Json<WebFetchResult>, String> {
-        fetch::web_fetch(&url, format.as_deref(), timeout)
-            .await
-            .map(Json)
+        let allowlist = fetch::current_request_headers()
+            .and_then(|headers| headers.get(fetch::HEADER_ALLOWED_HOSTS).cloned())
+            .and_then(|value| value.to_str().ok().map(str::to_owned));
+        fetch::web_fetch_with_header_allowlist(
+            &url,
+            format.as_deref(),
+            timeout,
+            allowlist.as_deref(),
+        )
+        .await
+        .map(Json)
     }
 
     // === task-993 / verdict-989 option B: the four-tool browser surface ===
@@ -1106,6 +1114,11 @@ impl ServerHandler for XiheRuntime {
         let correlation = tool_timeout::correlation_from_extensions(&context.extensions);
         // T3.4（决策 #31 ②）：CP 下发的输出上限授权（调用方只可收窄）。
         let output_limit = tool_timeout::output_limit_from_extensions(&context.extensions);
+        let request_headers = context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .map(|parts| parts.headers.clone())
+            .unwrap_or_default();
         // D-1982: CP freezes the scoped root set per run. A malformed header is a
         // protocol error, never a silent fallback to the whole workspace.
         let root_grants = match context
@@ -1135,12 +1148,13 @@ impl ServerHandler for XiheRuntime {
         let tool_call_context =
             rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
         let tool_router = Self::tool_router();
-        let call = tool_timeout::scope_tool_call(
+        let scoped_router = tool_timeout::scope_tool_call(
             effective,
             correlation,
             output_limit,
             tool_router.call(tool_call_context),
         );
+        let call = fetch::scope_request_headers(request_headers, scoped_router);
         match root_grants {
             Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, call).await,
             None => call.await,

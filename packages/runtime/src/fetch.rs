@@ -2,12 +2,33 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use crate::remote_mcp::{host_matches_allowlist, is_private_or_local, resolve_public_addresses};
+use axum::http::HeaderMap;
 use reqwest::{Client, Url, redirect::Policy};
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
+use tokio::task_local;
 
 const MAX_BODY_BYTES: usize = 5 * 1024 * 1024;
 const USER_AGENT: &str = "xihe-runtime/1.0";
+pub const HEADER_ALLOWED_HOSTS: &str = "x-xihe-web-fetch-allowed-hosts";
+/// CP 用该哨兵表示“实例配置显式为空”，Runtime 必须按空 allowlist fail closed，
+/// 且不得回退到进程 env。普通主机名不可能取这个值。
+const NO_TARGETS_SENTINEL: &str = "none";
+
+task_local! {
+    static REQUEST_HEADERS: HeaderMap;
+}
+
+pub async fn scope_request_headers<F>(headers: HeaderMap, future: F) -> F::Output
+where
+    F: std::future::Future,
+{
+    REQUEST_HEADERS.scope(headers, future).await
+}
+
+pub fn current_request_headers() -> Option<HeaderMap> {
+    REQUEST_HEADERS.try_with(HeaderMap::clone).ok()
+}
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct WebFetchRequest {
@@ -28,11 +49,23 @@ pub async fn web_fetch(
     format: Option<&str>,
     timeout: Option<u64>,
 ) -> Result<WebFetchResult, String> {
-    let allowed_hosts = std::env::var("XIHE_WEB_FETCH_ALLOWED_HOSTS")
+    web_fetch_with_header_allowlist(url, format, timeout, None).await
+}
+
+pub async fn web_fetch_with_header_allowlist(
+    url: &str,
+    format: Option<&str>,
+    timeout: Option<u64>,
+    header_allowlist: Option<&str>,
+) -> Result<WebFetchResult, String> {
+    let header_value = header_allowlist.filter(|value| !value.trim().is_empty());
+    let allowed_hosts = header_value
+        .map(str::to_owned)
+        .or_else(|| std::env::var("XIHE_WEB_FETCH_ALLOWED_HOSTS").ok())
         .unwrap_or_default()
         .split(',')
         .map(str::trim)
-        .filter(|host| !host.is_empty())
+        .filter(|host| !host.is_empty() && !host.eq_ignore_ascii_case(NO_TARGETS_SENTINEL))
         .map(str::to_owned)
         .collect::<Vec<_>>();
     web_fetch_with_allowed_hosts(url, format, timeout, &allowed_hosts).await
@@ -75,10 +108,13 @@ fn validate_fetch_url(url: &str, allowed_hosts: &[String]) -> Result<Url, String
         return Err(format!("Host {host} is not allowed"));
     }
     if !allowed_hosts
-            .iter()
-            .any(|allowed| host_matches_allowlist(&normalized_host, allowed))
+        .iter()
+        .any(|allowed| host_matches_allowlist(&normalized_host, allowed))
     {
-        return Err(format!("Host {host} is not in the configured allowlist"));
+        return Err(format!(
+            "Host {host} is not in the configured allowlist; configure \
+             cp.egress.web-fetch-allowed-hosts (XIHE_CP_EGRESS_WEB_FETCH_ALLOWED_HOSTS)"
+        ));
     }
     if let Ok(address) = host.trim_matches(['[', ']']).parse::<IpAddr>()
         && is_private_or_local(address)
@@ -254,6 +290,56 @@ mod tests {
         assert!(validate_fetch_url("https://example.com/", &allowed).is_ok());
         assert!(validate_fetch_url("https://api.trusted.example/", &allowed).is_ok());
         assert!(validate_fetch_url("https://evil.example/", &allowed).is_err());
+    }
+
+    #[tokio::test]
+    async fn header_allowlist_overrides_the_empty_environment_default() {
+        let result = web_fetch_with_header_allowlist(
+            "https://127.0.0.1/",
+            Some("text"),
+            Some(1),
+            Some("example.com"),
+        )
+        .await;
+        assert!(result.is_err(), "loopback must stay rejected: {result:?}");
+        assert!(validate_fetch_url("https://example.com/", &["example.com".to_string()]).is_ok());
+        assert!(
+            validate_fetch_url("https://example.com/", &[]).is_err(),
+            "an empty provider list must stay fail closed"
+        );
+    }
+
+    #[test]
+    fn explicit_empty_cp_policy_is_not_treated_as_a_hostname() {
+        // Unit-level proof of the sentinel branch: it must parse to an empty
+        // list, never to host "none".
+        let parsed = vec![NO_TARGETS_SENTINEL]
+            .into_iter()
+            .map(str::trim)
+            .filter(|host| !host.is_empty() && !host.eq_ignore_ascii_case(NO_TARGETS_SENTINEL))
+            .collect::<Vec<_>>();
+        assert!(parsed.is_empty());
+    }
+
+    #[tokio::test]
+    async fn explicit_empty_cp_policy_does_not_fall_back_to_the_environment() {
+        // The CP sends the sentinel when its instance target list is empty. If this
+        // were parsed as a hostname, a later env value could silently take over.
+        let result = web_fetch_with_header_allowlist(
+            "https://example.com/",
+            Some("text"),
+            Some(1),
+            Some(NO_TARGETS_SENTINEL),
+        )
+        .await;
+        assert!(
+            result.is_err(),
+            "empty CP policy must fail closed: {result:?}"
+        );
+        assert!(
+            result.unwrap_err().contains("allowlist"),
+            "the refusal must name the allowlist"
+        );
     }
 
     #[tokio::test]

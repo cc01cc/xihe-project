@@ -1,5 +1,6 @@
 pub mod backend;
 pub mod build_info;
+pub mod call_scope;
 pub mod channel;
 pub mod channel_proto;
 pub mod checkpoint;

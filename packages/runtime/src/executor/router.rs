@@ -76,6 +76,7 @@ impl WorkspaceExecutionRouter {
                 cwd: Some(target_path),
                 env: std::collections::BTreeMap::new(),
                 timeout_secs: 30,
+                narrowing: crate::call_scope::Narrowing::TargetPath,
             },
             &roots,
             &self.job_engine.output_dir(&job_id),
@@ -540,6 +541,11 @@ impl WorkspaceExecutionRouter {
                     .unwrap_or(false);
                 let plan = if execution_mode == "windows-mxc" {
                     let declared_roots = self.ensurer.declared_roots(workspace_id).await?;
+                    let narrowing = cwd
+                        .as_ref()
+                        .filter(|path| path.is_absolute())
+                        .map(|_| crate::call_scope::Narrowing::TargetPath)
+                        .unwrap_or(crate::call_scope::Narrowing::RunDefault);
                     crate::job_mxc_adapter::build_mxc_job_with_roots(
                         crate::job_mxc_adapter::MxcJobRequest {
                             workspace_path: workspace_path.to_string(),
@@ -548,6 +554,7 @@ impl WorkspaceExecutionRouter {
                             cwd: cwd.map(|path| path.to_string_lossy().into_owned()),
                             env,
                             timeout_secs: timeout_ms.div_ceil(1_000),
+                            narrowing,
                         },
                         &declared_roots,
                         &self.job_engine.output_dir(&job_id),

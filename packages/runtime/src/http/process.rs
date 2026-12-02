@@ -605,6 +605,11 @@ async fn build_direct_attach_mxc_plan(
             workspace_path: workspace_path.to_string(),
             command: command.to_string(),
             args,
+            narrowing: cwd
+                .as_ref()
+                .filter(|path| path.trim().starts_with('/') || path.contains(":/"))
+                .map(|_| xihe_runtime::call_scope::Narrowing::TargetPath)
+                .unwrap_or(xihe_runtime::call_scope::Narrowing::RunDefault),
             cwd,
             env,
             timeout_secs,

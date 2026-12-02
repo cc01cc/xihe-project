@@ -437,7 +437,9 @@ pub(crate) async fn mcp_servers_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
 ) -> Result<AxumJson<serde_json::Value>, (StatusCode, AxumJson<serde_json::Value>)> {
-    app.ensure_workspace(&ws_id).await.map_err(runtime_problem)?;
+    app.ensure_workspace(&ws_id)
+        .await
+        .map_err(runtime_problem)?;
     let servers = app.mcp_sessions.servers(&ws_id).await;
     Ok(AxumJson(serde_json::json!({
         "servers": servers,
@@ -450,7 +452,9 @@ pub(crate) async fn mcp_session_stop_handler(
     Path((ws_id, server_id)): Path<(String, String)>,
     State(app): State<Arc<AppState>>,
 ) -> Result<AxumJson<serde_json::Value>, (StatusCode, AxumJson<serde_json::Value>)> {
-    app.ensure_workspace(&ws_id).await.map_err(runtime_problem)?;
+    app.ensure_workspace(&ws_id)
+        .await
+        .map_err(runtime_problem)?;
     let known = app.mcp_sessions.spec(&ws_id, &server_id).await.is_some()
         || app
             .mcp_sessions
@@ -530,7 +534,10 @@ pub(crate) async fn mcp_stdio_handler(
     State(app): State<Arc<AppState>>,
     body: axum::body::Bytes,
 ) -> Result<AxumJson<serde_json::Value>, (StatusCode, AxumJson<serde_json::Value>)> {
-    let instance = app.ensure_workspace(&ws_id).await.map_err(runtime_problem)?;
+    let instance = app
+        .ensure_workspace(&ws_id)
+        .await
+        .map_err(runtime_problem)?;
     let spec = stdio_spec_for(&app, &ws_id, &server_id)
         .await
         .map_err(runtime_problem)?;

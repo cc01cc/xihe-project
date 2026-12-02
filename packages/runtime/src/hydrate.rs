@@ -69,6 +69,13 @@ impl RootAccess {
     pub fn is_write(self) -> bool {
         matches!(self, Self::Write)
     }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Write => "write",
+        }
+    }
 }
 
 /// Isolation mode supplied by the run permission snapshot (CP-owned schema).
