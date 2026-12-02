@@ -130,9 +130,13 @@ public class McpProxyInvoke {
         if (route.error() != null) {
             return route.error();
         }
-        return applyPolicy(wsId, route.toolName(), route.serverId(), body, headers, sessionId, access);
+        try {
+            return applyPolicy(wsId, route.toolName(), route.serverId(), body, headers, sessionId, access);
+        } catch (CpApiException e) {
+            audit.record(sessionId, route.toolName(), "tool_error", e.getCode());
+            return dispatch.cpToolErrorResponse(body, e.getCode());
+        }
     }
-
     /** task-1264：tools/call 前置 —— 取工具名、身份校验、映射解析与 CP-owned 改名。 */
     private Route routeToolCall(String wsId, String body, HttpHeaders headers, String sessionId,
             AccessContext access) {
@@ -141,7 +145,6 @@ public class McpProxyInvoke {
         if (toolName == null) {
             return new Route(toolName, earlyServerId, support.problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Tool name is required"));
         }
-
         if (access == null) {
             audit.record(sessionId, toolName, "caller_context_rejected", "missing authenticated caller");
             return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "Tool execution is not permitted"));
@@ -156,7 +159,6 @@ public class McpProxyInvoke {
             return new Route(toolName, earlyServerId, support.problem(HttpStatus.BAD_REQUEST,
                     "MCP_BUDGET_SESSION_PATH_REQUIRED", "MCP call needs X-Session-Id for budget attribution."));
         }
-
         Map<String, String> mapping = toolTimeoutService.mappingFor(wsId);
         String serverId = mapping.get(toolName);
         SystemToolSurface refreshed = null;
@@ -266,7 +268,7 @@ public class McpProxyInvoke {
             String sessionId, AccessContext access) {
         String policyToolName = McpProxyToolNames.backendName(
                 catalog.findStdioServer(wsId, serverId).orElse(null), toolName);
-        // task-1591: only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
+        // Only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
         String runId = headers.getFirst("X-Chat-Run-Id");
         String responderPrincipalId = access.internalService()
                 ? responderResolver.resolve(runId).orElse(null) : null;
@@ -281,13 +283,9 @@ public class McpProxyInvoke {
             return dispatch.cpToolErrorResponse(body, e.getCode());
         }
 
-        // PLAN-275 M1: All tools, including __system__, go through policy evaluation.
-        // __system__ tools are auto_allow (read-only) or require_approval (mutations).
-        // Unknown tools are deny (fail-closed).
+        // PLAN-275 M1: all tools, including __system__, pass policy; unknown tools deny.
         String rewritten = rewriter.rewrite(policyToolName, body, sessionId);
-        // PLAN-0328 M1：闸门按分层 Verdict 判定（身份入参供 instance/user/workspace 层解析；
-        // mode 传 null 表示由会话态决定）。硬保护/模式/命中层已在引擎内记录审计。
-        // T1.15：同一次加载的 context 同时供 Verdict 与工具面解析使用（不二次加载）。
+        // PLAN-0328 M1: Verdict uses the same context as the tool face; no second load.
         PolicyContext policyContext = policy.loadContext(access.userId(), wsId, sessionId);
         boolean userPrincipalOnly = !access.internalService();
         // task-870 / D-1921: an external MCP server is a resource of its own. Append it to the

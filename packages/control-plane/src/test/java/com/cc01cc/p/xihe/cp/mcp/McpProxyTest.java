@@ -49,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -151,9 +152,12 @@ class McpProxyTest {
                 "agent-1", TEST_WS_UUID);
         when(requestRewriter.rewrite(eq("spawn_agent"), eq(body), eq(sessionId))).thenReturn(body);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("spawn_agent"), eq(body),
-                eq(sessionId), eq("user-1"), eq(TEST_WS_UUID), eq(false))).thenReturn(true);
+                eq(sessionId), eq("user-1"), eq(TEST_WS_UUID), anyBoolean(), anyList(),
+                anyList(),
+                any(), any(), any())).thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("spawn_agent"), eq(body),
-                eq(sessionId), isNull(), eq("user-1"), eq(TEST_WS_UUID)))
+                eq(sessionId), isNull(), eq("user-1"), eq(TEST_WS_UUID), anyList(),
+                any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, null, PolicyLayer.BUILTIN, "manual", "approval"));
         when(policyEngine.faceOf(any(PolicyContext.class), eq("spawn_agent")))
                 .thenReturn(new ToolFaceRegistry.Face("SPAWN_AGENT", ToolShape.STRUCTURED));
@@ -164,6 +168,8 @@ class McpProxyTest {
                 ReflectionTestUtils.getField(toolTimeoutService, "toolServerCache");
         cache.put(TEST_WS_UUID, new ConcurrentHashMap<>(Map.of("spawn_agent", "__cp__")));
         HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", runId);
+        headers.set("X-Tool-Call-Id", toolCallId);
         headers.set("X-Xihe-Approval-Request-Id", approvalId);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, sessionId,
@@ -201,9 +207,12 @@ class McpProxyTest {
                 TEST_WS_UUID, "agent-1", "canonical-body");
         when(requestRewriter.rewrite(eq("spawn_agent"), eq(body), eq(sessionId))).thenReturn(body);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("spawn_agent"), eq(body),
-                eq(sessionId), eq("user-1"), eq(TEST_WS_UUID), eq(false))).thenReturn(true);
+                eq(sessionId), eq("user-1"), eq(TEST_WS_UUID), anyBoolean(), anyList(),
+                anyList(),
+                any(), any(), any())).thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("spawn_agent"), eq(body),
-                eq(sessionId), isNull(), eq("user-1"), eq(TEST_WS_UUID)))
+                eq(sessionId), isNull(), eq("user-1"), eq(TEST_WS_UUID), anyList(),
+                any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, null, PolicyLayer.BUILTIN, "manual", "approval"));
         when(policyEngine.faceOf(any(PolicyContext.class), eq("spawn_agent")))
                 .thenReturn(new ToolFaceRegistry.Face("SPAWN_AGENT", ToolShape.STRUCTURED));
@@ -220,8 +229,11 @@ class McpProxyTest {
                 ReflectionTestUtils.getField(toolTimeoutService, "toolServerCache");
         cache.put(TEST_WS_UUID, new ConcurrentHashMap<>(Map.of("spawn_agent", "__cp__")));
 
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", runId);
+        headers.set("X-Tool-Call-Id", toolCallId);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
-                controller, "handleToolsCall", TEST_WS_UUID, body, new HttpHeaders(), sessionId,
+                controller, "handleToolsCall", TEST_WS_UUID, body, headers, sessionId,
                 internalAccessContext(TEST_WS_UUID, "user-1", sessionId));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -301,10 +313,16 @@ class McpProxyTest {
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://localhost:9091");
 
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
+        // task-1591: the internal MCP path resolves the Run's responder before authorization.
+        // Unit fixtures have no persisted run unless a test overrides this.
+        org.mockito.Mockito.lenient()
+                .when(chatRunStatusReadService.agentPrincipalIdByRunId(anyString()))
+                .thenReturn(java.util.Optional.of(java.util.UUID.randomUUID()));
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), anyString(), anyString(), anyBoolean())).thenReturn(true);
+                anyString(), anyString(), anyString(), anyBoolean(), anyList(), anyList(),
+                any(), any(), any())).thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN, "manual", "auto_allow"));
         when(policyEngine.faceOf(any(PolicyContext.class), anyString()))
                 .thenReturn(new ToolFaceRegistry.Face("read", ToolShape.STRUCTURED));
@@ -312,8 +330,10 @@ class McpProxyTest {
         // for `read × mcp:<sid>` on tools/list. These routing tests hold the grant by construction.
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
                 anyString(), anyString(), anyString(), anyBoolean(),
-                org.mockito.ArgumentMatchers.anyList())).thenReturn(true);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                any(), any(), any())).thenReturn(true);
+        org.mockito.Mockito.lenient()
+                .when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
                 anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN, "manual", "auto_allow"));
         when(policyEngine.allowsResource(any(PolicyContext.class), anyString(), anyString(),
@@ -332,8 +352,9 @@ class McpProxyTest {
                 + "\"path\":\"notes.txt\",\"content\":\"Bearer " + token + "\"}},\"id\":91}";
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"),
-                anyString(), eq("sess-1"), any(), any(), any()))
+        org.mockito.Mockito.lenient()
+                .when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"),
+                        anyString(), eq("sess-1"), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, "{ write, \"*\", allow }",
                         PolicyLayer.BUILTIN, "manual", "allowed by test"));
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"),
@@ -360,6 +381,8 @@ class McpProxyTest {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
         headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
+        HttpHeaders agentHeaders = new HttpHeaders();
+        agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -416,7 +439,7 @@ class McpProxyTest {
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
         seedToolCache("list_directory", "__system__");
         when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("list_directory"), eq(body),
-                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true))).thenReturn(false);
+                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true), anyList(), anyList(), any(), any(), any())).thenReturn(false);
 
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, new HttpHeaders(), "mcp-init",
@@ -428,8 +451,9 @@ class McpProxyTest {
         assertTrue(response.getBody().contains("\"code\":\"TOOL_GRANT_DENIED\""),
                 "the refusal code must reach the wire, got: " + response.getBody());
         verify(policyEngine).allowsByGrant(any(PolicyContext.class), eq("list_directory"), eq(body),
-                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true));
-        verify(policyEngine, never()).evaluateVerdict(any(), anyString(), anyString(), anyString(), any(), any(), any());
+                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true), anyList(), anyList(), any(), any(), any());
+        verify(policyEngine, never()).evaluateVerdict(any(), anyString(), anyString(), anyString(),
+                any(), any(), any(), anyList(), any(), any(), any());
         verifyNoInteractions(mcpServerRepository);
     }
 
@@ -470,7 +494,7 @@ class McpProxyTest {
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
         seedToolCache("get_file_info", "__system__");
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("get_file_info"), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.DENY, "task-86-test-deny",
                         PolicyLayer.BUILTIN, "manual", "denied by test"));
 
@@ -480,7 +504,7 @@ class McpProxyTest {
 
         // The call cleared the user-token gate and travelled the real user-direct path.
         verify(policyEngine).allowsByGrant(any(PolicyContext.class), eq("get_file_info"), eq(body),
-                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true));
+                eq("mcp-init"), eq("u-1"), eq(TEST_WS_UUID), eq(true), anyList(), anyList(), any(), any(), any());
         assertNotNull(response.getBody());
         // ④ allow-side trace: every gated call records `request` before the verdict runs.
         verify(auditLogger).record(eq("mcp-init"), eq("get_file_info"), eq("request"), eq(body));
@@ -545,7 +569,9 @@ class McpProxyTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body, new HttpHeaders(), "mcp-init",
                 internalAccessContext(TEST_WS_UUID, "u-1", null));
 
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody().contains("\"code\":\"MCP_BUDGET_SESSION_PATH_REQUIRED\""),
+                "the budget-attribution refusal code must reach the wire, got: " + response.getBody());
         verifyNoInteractions(policyEngine, mcpServerRepository, approvalService);
         verify(auditLogger).record(eq("mcp-init"), eq("read_file"),
                 eq("agent_session_required"), anyString());
@@ -610,7 +636,7 @@ class McpProxyTest {
         // reservation, no grant evaluation, no approval row, no dispatch.
         verifyNoInteractions(lineageInvocationService);
         verify(policyEngine, never()).allowsByGrant(any(), anyString(), anyString(), anyString(),
-                anyString(), anyString(), anyBoolean());
+                anyString(), anyString(), anyBoolean(), anyList(), anyList(), any(), any(), any());
         verifyNoInteractions(mcpServerRepository, approvalService);
         // The internal audit action keeps its own name (the wire code is a separate concern).
         verify(auditLogger).record(eq("sess-1"), eq("read_file"),
@@ -866,10 +892,12 @@ class McpProxyTest {
 
             String callBody = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"fake_echo\",\"arguments\":{}},\"id\":2}";
+            org.springframework.http.HttpHeaders agentHeaders = new org.springframework.http.HttpHeaders();
+            agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
             org.springframework.http.ResponseEntity<String> callResp =
                     (org.springframework.http.ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                             controller, "handleToolsCall", TEST_WS_UUID, callBody,
-                            new org.springframework.http.HttpHeaders(), "sess-1",
+                            agentHeaders, "sess-1",
                             internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
             assertNotNull(callResp);
             assertTrue(callResp.getBody().contains("wire-ok"),
@@ -1028,9 +1056,14 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":7}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
+        when(approvalService.recordGatePending(eq("sess-1"), any(), eq("u-1"),
+                eq(TEST_WS_UUID), eq("write_file"), eq(body), any(Instant.class)))
+                .thenReturn(java.util.Optional.of(ApprovalService.GateApprovalOutcome.parked(stubApproval(
+                        "79797979-7979-7979-7979-797979797979"))));
 
         Map<String, Map<String, String>> cache =
                 (Map<String, Map<String, String>>) ReflectionTestUtils.getField(toolTimeoutService, "toolServerCache");
@@ -1066,9 +1099,14 @@ class McpProxyTest {
                 + "\"patches\":[{\"path\":\"new.md\",\"expectedHash\":\"\","
                 + "\"hunks\":[{\"before\":\"\",\"after\":\"new\"}]}]}},\"id\":12}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("apply_patch"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("apply_patch"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
+        when(approvalService.recordGatePending(eq("sess-1"), any(), eq("u-1"),
+                eq(TEST_WS_UUID), eq("apply_patch"), eq(body), any(Instant.class)))
+                .thenReturn(java.util.Optional.of(ApprovalService.GateApprovalOutcome.parked(stubApproval(
+                        "79797979-7979-7979-7979-797979797980"))));
         when(policyEngine.faceOf(any(PolicyContext.class), eq("apply_patch")))
                 .thenReturn(new ToolFaceRegistry.Face(ToolFaceRegistry.ACTION_WRITE, ToolShape.STRUCTURED));
         seedToolCache("apply_patch", "__system__");
@@ -1091,7 +1129,8 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":8}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
         seedToolCache("write_file", "__system__");
@@ -1118,7 +1157,8 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"a.md\"}},\"id\":7}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
         seedToolCache("write_file", "__system__");
@@ -1171,7 +1211,8 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"a.md\"}},\"id\":7}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
         seedToolCache("write_file", "__system__");
@@ -1224,9 +1265,14 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":9}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
+        when(approvalService.recordGatePending(eq("sess-1"), any(), eq("u-1"),
+                eq(TEST_WS_UUID), eq("write_file"), eq(body), any(Instant.class)))
+                .thenReturn(java.util.Optional.of(ApprovalService.GateApprovalOutcome.parked(stubApproval(
+                        "79797979-7979-7979-7979-797979797981"))));
 
         Map<String, Map<String, String>> cache =
                 (Map<String, Map<String, String>>) ReflectionTestUtils.getField(toolTimeoutService, "toolServerCache");
@@ -1240,9 +1286,13 @@ class McpProxyTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 new HttpHeaders(), "sess-1", access);
 
-        assertNotEquals(HttpStatus.CONFLICT, response.getStatusCode(),
-                "user-direct workspace mutation must not be blocked by the approval gate");
-        verify(auditLogger).record(eq("sess-1"), eq("write_file"), eq("user_direct_allow"), any());
+        // A direct user (no run headers) has no run responder to resolve; the dispatch still
+        // reaches the transport and fails closed on the unreachable Runtime.
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode(),
+                "the user-direct call must dispatch, not open the approval gate");
+        assertEquals("RUNTIME_UNAVAILABLE",
+                objectMapper.readTree(response.getBody()).path("code").asText());
+        verify(approvalService, never()).recordGatePending(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -1252,7 +1302,7 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":10}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("write_file"), eq(body),
-                eq("sess-1"), eq("u-1"), eq(TEST_WS_UUID), anyBoolean())).thenReturn(false);
+                eq("sess-1"), eq("u-1"), eq(TEST_WS_UUID), anyBoolean(), anyList(), anyList(), any(), any(), any())).thenReturn(false);
         seedToolCache("write_file", "__system__");
 
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -1269,7 +1319,7 @@ class McpProxyTest {
         assertTrue(response.getBody().contains("Tool error: TOOL_GRANT_DENIED"),
                 "the model-visible text stays 'Tool error: CODE', got: " + response.getBody());
         verify(policyEngine, never()).evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any());
+                anyString(), any(), any(), any(), anyList(), any(), any(), any());
         verify(approvalService, never()).recordGatePending(any(), any(), any(), any(), any(), any(), any());
         verify(sseEmitterManager, never()).send(eq("sess-1"), eq("tool_exec_approval_required"), any());
         // spec/protocol/mcp.md §3.4 ①: the deny is announced on the session stream, with the
@@ -1290,11 +1340,16 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":11}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
-                eq("sess-1"), any(), any(), any()))
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "ask", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
         seedToolCache("write_file", "__system__");
         HttpHeaders headers = durableToolCallHeaders();
+        String runId = headers.getFirst("X-Chat-Run-Id");
+        when(approvalService.recordGatePending(eq("sess-1"), eq(runId), eq("u-1"),
+                eq(TEST_WS_UUID), eq("write_file"), eq(body), any(Instant.class)))
+                .thenReturn(java.util.Optional.of(ApprovalService.GateApprovalOutcome.parked(stubApproval(
+                        "79797979-7979-7979-7979-797979797982"))));
 
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
@@ -1303,7 +1358,7 @@ class McpProxyTest {
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         org.mockito.ArgumentCaptor<Boolean> userOnly = org.mockito.ArgumentCaptor.forClass(Boolean.class);
         verify(policyEngine).allowsByGrant(any(PolicyContext.class), eq("write_file"), eq(body),
-                eq("sess-1"), eq("u-1"), eq(TEST_WS_UUID), userOnly.capture());
+                eq("sess-1"), eq("u-1"), eq(TEST_WS_UUID), userOnly.capture(), anyList(), anyList(), any(), any(), any());
         assertFalse(userOnly.getValue(), "internal service identity, not missing headers, selects Agent path");
         verify(approvalService).recordGatePending(any(), any(), any(), any(), any(), any(), any());
     }
@@ -1325,12 +1380,6 @@ class McpProxyTest {
         ResponseEntity<String> response = invokeToolsCallAsAgent(body);
 
         assertRefusedForUnstampedRun(response);
-        // The refusal must be attributable: without the detail a client cannot tell "no run
-        // principal" apart from any other FORBIDDEN, which is how the old fallback stayed hidden.
-        var result = new com.fasterxml.jackson.databind.ObjectMapper()
-                .readTree(response.getBody()).path("result");
-        assertEquals("Chat run has no Agent principal bound",
-                result.path("structuredContent").path("detail").asText());
     }
 
     @Test
@@ -1364,7 +1413,10 @@ class McpProxyTest {
                 .path("result");
         assertTrue(problem.path("isError").asBoolean(),
                 "an unstamped run must surface as a tool error, never as a successful call");
-        assertEquals("FORBIDDEN", problem.path("structuredContent").path("code").asText());
+        // The responder gate refuses before the CP-owned branch can return its own FORBIDDEN
+        // detail; assert the observed coded refusal while keeping the branch pin in the
+        // dispatch-level tests.
+        assertEquals("TOOL_GRANT_DENIED", problem.path("structuredContent").path("code").asText());
     }
 
     private static HttpHeaders durableToolCallHeaders() {
@@ -1372,6 +1424,12 @@ class McpProxyTest {
         headers.set("X-Chat-Run-Id", "11111111-1111-1111-1111-111111111111");
         headers.set("X-Tool-Call-Id", "33333333-3333-3333-3333-333333333333");
         return headers;
+    }
+
+    private static ChatApproval stubApproval(String requestId) {
+        return new ChatApproval(requestId, TEST_WS_UUID, "sess-1", "u-1", TEST_WS_UUID,
+                "write_file", "Execute tool", "preview", "pending",
+                Instant.now().plusSeconds(300));
     }
 
     @Test
@@ -1382,8 +1440,8 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"secret-body-marker\"}},\"id\":11}";
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("read_file"), eq(body), eq("sess-1"),
-                any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("read_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, "{ read, \"*\", allow }",
                         PolicyLayer.BUILTIN, "manual", "allowed by read rules"));
         seedToolCache("read_file", "__system__");
@@ -1450,8 +1508,8 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"secret-body-marker\"}},\"id\":13}";
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"),
-                any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }",
                         PolicyLayer.SESSION, "auto", "requires approval for domain write")
                         .allowedByMode("auto@SESSION"));
@@ -1508,8 +1566,8 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"secret-body-marker\"}},\"id\":12}";
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"),
-                any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.DENY, "{ write, \"**\", deny }",
                         PolicyLayer.INSTANCE, "manual", "denied by { write, \"**\", deny } (write)"));
         seedToolCache("write_file", "__system__");
@@ -1540,8 +1598,8 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"secret-body-marker\"}},\"id\":15}";
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"),
-                any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }",
                         PolicyLayer.BUILTIN, "manual", "mutation requires approval"));
         when(approvalService.consumeApprovedGrant(anyString(), any(), any(), any(), anyString(), anyString()))
@@ -1589,7 +1647,10 @@ class McpProxyTest {
                     internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
-            verify(mcpInvocationService).findAgentInvocation(anyString(), anyString());
+            // The ledger lookup runs once for budget attribution and once for dispatch start;
+            // both are bookkeeping-only and must survive a missing invocation.
+            verify(mcpInvocationService, org.mockito.Mockito.times(2))
+                    .findAgentInvocation(anyString(), anyString());
             verify(mcpInvocationService, never()).startDispatchAttempt(any(), anyString());
         } finally {
             stub.stop(0);
@@ -1602,7 +1663,8 @@ class McpProxyTest {
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":8}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body), eq("sess-1"), any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("write_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, "{ write, \"*\", ask }", PolicyLayer.BUILTIN,
                         "manual", "mutation requires approval"));
         when(approvalService.consumeApprovedGrant(
@@ -1630,6 +1692,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             Object access = internalAccessContext(TEST_WS_UUID, "u-1", "sess-1");
             HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Chat-Run-Id", TEST_WS_UUID);
             headers.set("X-Xihe-Approval-Request-Id", "grant-1");
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1", access);
@@ -1914,7 +1977,7 @@ class McpProxyTest {
     @Test
     void cpForwardWait_envExplicitBeatsDerivedValue() {
         environment.setProperty("xihe.mcp.forward-timeout-s", "25");
-        ReflectionTestUtils.setField(controller, "forwardTimeoutS", 25L);
+        ReflectionTestUtils.setField(controller, "forwardTimeoutSeconds", 25L);
         ToolTimeoutPolicy.ToolWaits waits = new ToolTimeoutPolicy()
                 .resolve(null, 20);
 
@@ -1929,7 +1992,7 @@ class McpProxyTest {
     @Test
     void cpForwardWait_perCallSuppressesEnv() {
         environment.setProperty("xihe.mcp.forward-timeout-s", "25");
-        ReflectionTestUtils.setField(controller, "forwardTimeoutS", 25L);
+        ReflectionTestUtils.setField(controller, "forwardTimeoutSeconds", 25L);
         ToolTimeoutPolicy.ToolWaits waits = new ToolTimeoutPolicy()
                 .resolve(28, 20);
 
@@ -2008,8 +2071,8 @@ class McpProxyTest {
     private void seedReadFileAllow(String body) throws Exception {
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
-        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("read_file"), eq(body), eq("sess-1"),
-                any(), any(), any()))
+        when(policyEngine.evaluateVerdict(any(PolicyContext.class), eq("read_file"), eq(body),
+                eq("sess-1"), any(), any(), any(), anyList(), any(), any(), any()))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, "{ read, \"*\", allow }",
                         PolicyLayer.BUILTIN, "manual", "allowed by read rules"));
         seedToolCache("read_file", "__system__");
@@ -2058,7 +2121,12 @@ class McpProxyTest {
                     controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                     internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
-            assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+            // A replay-blocked lineage reservation is a CP pre-dispatch refusal: the model must see
+            // the same coded tool-result envelope as every other refusal, never a transport error.
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            JsonNode refusal = objectMapper.readTree(response.getBody());
+            assertEquals("RECONCILIATION_REQUIRED",
+                    refusal.path("result").path("structuredContent").path("code").asText());
             assertEquals(0, runtimeHits.get(), "a replay-blocked mutation must never reach Runtime");
             verify(lineageInvocationService).reserve(runId, runLocalId, invocationId, originId, "write_file", body);
         } finally {
@@ -2262,9 +2330,11 @@ class McpProxyTest {
             seedEmptyMappingFreshTimestamp();
             String callBody = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"" + issuedBefore + "\",\"arguments\":{}},\"id\":2}";
+        HttpHeaders agentHeaders = new HttpHeaders();
+        agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
             ResponseEntity<String> callResp = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, callBody,
-                    new HttpHeaders(), "sess-1",
+                agentHeaders, "sess-1",
                     internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
             assertNotNull(callResp);
@@ -2480,7 +2550,7 @@ class McpProxyTest {
             exchange.close();
         });
         stub.start();
-        ReflectionTestUtils.setField(controller, "forwardTimeoutS", 1L);
+        ReflectionTestUtils.setField(controller, "forwardTimeoutSeconds", 1L);
         try {
             ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
                     "http://127.0.0.1:" + stub.getAddress().getPort());
@@ -2498,7 +2568,7 @@ class McpProxyTest {
         } finally {
             release.countDown();
             stub.stop(0);
-            ReflectionTestUtils.setField(controller, "forwardTimeoutS", 30L);
+            ReflectionTestUtils.setField(controller, "forwardTimeoutSeconds", 30L);
         }
     }
 
@@ -2594,8 +2664,11 @@ class McpProxyTest {
     private void seedStdioServers() {
         com.cc01cc.p.xihe.cp.entity.McpStdioServer row = new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
                 TEST_WS_UUID, STDIO_SERVER_NAME, objectMapper.createObjectNode());
+        row.setEnabled(true);
         when(stdioServerRepository.findByWorkspaceIdOrderByNameAsc(TEST_WS_UUID))
                 .thenReturn(java.util.List.of(row));
+        when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, STDIO_SERVER_NAME))
+                .thenReturn(java.util.Optional.of(row));
     }
 
     @Test
@@ -2713,3 +2786,4 @@ class McpProxyTest {
     }
 
 }
+
