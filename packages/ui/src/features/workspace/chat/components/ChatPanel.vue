@@ -247,6 +247,7 @@ const {
     followUpQueueContinuing,
     followUpQueueBusyItemId,
     followUpQueueMode,
+    followUpQueueNotice,
     followUpQueueFull,
     refreshFollowUpQueue,
     handleFollowUpQueue,
@@ -498,6 +499,7 @@ watch(isStreaming, (streaming, previous) => {
             :session-id="sessionId"
             :is-streaming="isStreaming"
             :queue-mode="followUpQueueMode"
+            :queue-notice="followUpQueueNotice"
             :queue-full="followUpQueueFull"
             :queue-paused="followUpQueue?.queueState === 'paused'"
             :queue-submitting="followUpQueueSubmitting"

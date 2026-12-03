@@ -50,6 +50,7 @@ export const shardMessages = {
         followUpEnqueuing: "加入中…",
         followUpPlaceholder: "添加到当前会话的后续队列…",
         followUpComposerNotice: "这条内容将在当前回合之后执行。",
+        followUpQueuedNotice: "新内容会排到已有队列之后；当前没有运行中的回合。",
         followUpPausedNotice: "新内容仍追加到队尾，不会绕过暂停中的任务。",
         followUpFullNotice: "队列已满；撤回一项或等待已排任务完成。草稿会保留。",
         followUpQueueLoadFailed: "读取后续队列失败",
@@ -134,6 +135,8 @@ export const shardMessages = {
         followUpEnqueuing: "Queueing…",
         followUpPlaceholder: "Add a follow-up to this session…",
         followUpComposerNotice: "This message will run after the current ChatRun.",
+        followUpQueuedNotice:
+            "New messages join the existing queue; no ChatRun is active right now.",
         followUpPausedNotice: "New messages join the tail; paused items are not bypassed.",
         followUpFullNotice: "Queue full. Withdraw an item or wait; your draft will remain.",
         followUpQueueLoadFailed: "Could not load the Follow-up queue",

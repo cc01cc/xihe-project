@@ -815,6 +815,10 @@ export const useChatStore = defineStore("chat", () => {
             // live status line (the error box is the terminal surface).
             clearRunQueued(sessionId);
             removeRunStatusMarker(sessionId);
+            // B1-04: with no bubble to carry the terminal surface, the run state must
+            // still leave the live set. Otherwise the next send sees `thinking` and is
+            // offered as a follow-up to a turn that has already ended.
+            if (liveStreamKeys(sessionId).length === 0) setSessionRunState(sessionId, "idle");
             return;
         }
 

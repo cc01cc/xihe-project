@@ -68,6 +68,18 @@ export function useChatFollowUpQueue(opts: {
             followUpQueue.value.outstandingCount >= followUpQueue.value.capacityLimit,
         ),
     );
+    /**
+     * B1-04: "after the current turn" is only true while a run is actually live.
+     * Queue mode can also mean "this session already has queued follow-ups" or
+     * "the queue is paused", neither of which has a current turn to wait for.
+     */
+    const followUpQueueNotice = computed<"running" | "paused" | "queued" | "full" | null>(() => {
+        if (followUpQueueFull.value) return "full";
+        if (followUpQueue.value?.queueState === "paused") return "paused";
+        if (opts.isStreaming()) return "running";
+        if ((followUpQueue.value?.outstandingCount ?? 0) > 0) return "queued";
+        return null;
+    });
 
     async function refreshFollowUpQueue(sessionId: string) {
         const requestId = ++followUpQueueRequestId;
@@ -318,6 +330,7 @@ export function useChatFollowUpQueue(opts: {
         followUpQueueContinuing,
         followUpQueueBusyItemId,
         followUpQueueMode,
+        followUpQueueNotice,
         followUpQueueFull,
         refreshFollowUpQueue,
         handleFollowUpQueue,

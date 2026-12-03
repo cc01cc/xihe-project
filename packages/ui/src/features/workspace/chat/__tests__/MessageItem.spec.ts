@@ -452,6 +452,12 @@ describe("MessageItem responder identity", () => {
             runStatus: "ambiguous",
         });
         expect(wrapper.find('[data-testid="message-retry-button"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="message-ambiguous-terminal"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="message-ambiguous-terminal"]').text()).toContain(
+            i18n.global.t("chat.ambiguousNoRetry"),
+        );
+        expect(wrapper.find('[data-testid="message-ambiguous-settings"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="message-ambiguous-new-session"]').exists()).toBe(true);
 
         const failed = mountMessage({
             role: "assistant",

@@ -33,6 +33,8 @@ const props = defineProps<{
     sessionId: string;
     isStreaming?: boolean;
     queueMode?: boolean;
+    /** B1-04: why queue mode is on — a live turn, a paused queue, or only queued items. */
+    queueNotice?: "running" | "paused" | "queued" | "full" | null;
     queueFull?: boolean;
     queuePaused?: boolean;
     queueSubmitting?: boolean;
@@ -712,11 +714,13 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                 data-testid="follow-up-composer-notice"
             >
                 {{
-                    queueFull
+                    props.queueNotice === "full" || queueFull
                         ? t("chat.followUpFullNotice")
-                        : queuePaused
+                        : props.queueNotice === "paused" || queuePaused
                           ? t("chat.followUpPausedNotice")
-                          : t("chat.followUpComposerNotice")
+                          : props.queueNotice === "queued"
+                            ? t("chat.followUpQueuedNotice")
+                            : t("chat.followUpComposerNotice")
                 }}
             </p>
             <!-- task-1584：附件预览条搬到 input-area/AttachmentPreviewStrip.vue。 -->

@@ -223,9 +223,36 @@ describe("ChatPanel empty-state recipient truth (task-1796)", () => {
         const empty = wrapper.getComponent(ChatEmptyState);
         expect(empty.props("hasAgentRecipient")).toBe(false);
         expect(empty.find('[data-testid="chat-no-agent-greeting"]').exists()).toBe(true);
-        expect(empty.text()).not.toContain(i18n.global.t("chat.emptyGreeting", {
-            brand: i18n.global.t("chat.brandName"),
-        }));
+        expect(empty.text()).not.toContain(
+            i18n.global.t("chat.emptyGreeting", {
+                brand: i18n.global.t("chat.brandName"),
+            }),
+        );
+        wrapper.unmount();
+    });
+});
+
+describe("ChatPanel first-send queue semantics (B1-04)", () => {
+    it("does not offer the follow-up queue before the first send creates a live run", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const input = wrapper.findComponent(InputArea);
+        expect(input.props("queueMode")).toBe(false);
+        expect(input.props("isStreaming")).toBe(false);
+        expect(input.props("queueNotice")).toBeNull();
+        wrapper.unmount();
+    });
+
+    it("does not claim a current turn when only queued items exist", async () => {
+        vi.mocked(api.getFollowUpQueue).mockResolvedValue(queuedFollowUpSnapshot("later"));
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const input = wrapper.findComponent(InputArea);
+        expect(input.props("queueMode")).toBe(true);
+        expect(input.props("queueNotice")).toBe("queued");
+        expect(input.props("queueNotice")).not.toBe("running");
         wrapper.unmount();
     });
 });
