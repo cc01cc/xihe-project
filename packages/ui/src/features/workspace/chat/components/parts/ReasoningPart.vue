@@ -4,9 +4,9 @@
  * 单行可折叠 chip（icon + label + 首行摘要 + chevron），展开看全文。
  */
 import { computed } from "vue";
-import { Brain } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import ProcessRow, { type ProcessRowActor } from "../ProcessRow.vue";
+import type { MotionState } from "../../../../../components/MotionStateIcon.vue";
 
 const props = defineProps<{
     content: string;
@@ -16,6 +16,7 @@ const props = defineProps<{
      * without one because this component dropped the prop.
      */
     actor?: ProcessRowActor;
+    motionState?: MotionState;
 }>();
 
 const { t } = useI18n();
@@ -30,7 +31,7 @@ const summary = computed(() => {
 <template>
     <ProcessRow
         kind="reasoning"
-        :icon="Brain"
+        :motion-state="props.motionState ?? 'thinking'"
         :label="t('chat.reasoning')"
         :summary="summary"
         expandable

@@ -12,7 +12,7 @@ import { useI18n } from "vue-i18n";
 import type { ToolCall } from "../../../../types";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
-import { formatToolDuration, toolStatusIcon, toolStatusTone } from "./toolCallStatus";
+import { formatToolDuration, toolStatusMotion, toolStatusTone } from "./toolCallStatus";
 
 const props = defineProps<{
     toolCall: ToolCall;
@@ -24,8 +24,8 @@ const props = defineProps<{
 const expanded = defineModel<boolean>("expanded", { default: false });
 const { t } = useI18n();
 
-const statusIcon = computed(() => toolStatusIcon(props.toolCall.status));
 const statusTone = computed(() => toolStatusTone(props.toolCall.status));
+const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));
 const statusLabel = computed(() => t(`chat.toolStatus.${props.toolCall.status}`));
 
 const duration = computed(() =>
@@ -36,7 +36,7 @@ const duration = computed(() =>
 <template>
     <ProcessRow
         kind="tool"
-        :icon="statusIcon"
+        :motion-state="statusMotion"
         :tone="statusTone"
         :label="toolCall.name"
         :summary="summary"

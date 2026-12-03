@@ -29,16 +29,7 @@ import {
     AttachmentTrigger,
 } from "@/components/ui/attachment";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import {
-    Download,
-    Brain,
-    LoaderCircle,
-    Clock,
-    Trash2,
-    GitBranch,
-    Shield,
-    ChevronDown,
-} from "@lucide/vue";
+import { Download, Trash2, GitBranch, Shield, ChevronDown } from "@lucide/vue";
 import { Message as MessageRoot, MessageContent, MessageHeader } from "@/components/ui/message";
 import ProcessRow from "./ProcessRow.vue";
 import AttachmentPreviewDialog from "./AttachmentPreviewDialog.vue";
@@ -206,14 +197,14 @@ function getTextContent(): string {
     return textParts.map((p) => p.content).join("");
 }
 
-const statusIcon = computed(() => {
+const statusMotion = computed<"thinking" | "running" | "pending">(() => {
     switch (props.message.status) {
         case "thinking":
-            return Brain;
+            return "thinking";
         case "executing":
-            return LoaderCircle;
+            return "running";
         default:
-            return Clock;
+            return "pending";
     }
 });
 
@@ -407,7 +398,7 @@ onUnmounted(() => {
     <ProcessRow
         v-if="isMarker"
         kind="thinking"
-        :icon="statusIcon"
+        :motion-state="statusMotion"
         :label="markerLabel"
         :class="message.status === 'executing' ? 'shimmer' : ''"
         testid="process-thinking"
@@ -529,7 +520,9 @@ onUnmounted(() => {
                     </AttachmentMedia>
                     <AttachmentContent>
                         <AttachmentTitle>{{ attachment.name }}</AttachmentTitle>
-                        <AttachmentDescription>{{ formatFileSize(attachment.size) }}</AttachmentDescription>
+                        <AttachmentDescription>{{
+                            formatFileSize(attachment.size)
+                        }}</AttachmentDescription>
                     </AttachmentContent>
                     <AttachmentActions>
                         <AttachmentAction

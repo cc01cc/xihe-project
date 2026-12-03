@@ -160,7 +160,7 @@ describe("ToolCallCard", () => {
         const wrapper = mountCard({ toolCall: makeToolCall({ status: "cancelled" }) });
 
         expect(wrapper.text()).toContain("Cancelled");
-        expect(wrapper.find(".animate-spin").exists()).toBe(false);
+        expect(wrapper.find('[data-motion-state="running"]').exists()).toBe(false);
     });
 
     it("emits approve when approve button clicked", async () => {

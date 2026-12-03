@@ -122,4 +122,17 @@ describe("ProcessRow", () => {
         expect(wrapper.find('[data-testid="extra-row"]').exists()).toBe(true);
         expect(wrapper.text()).not.toContain("body");
     });
+
+    it("routes status icons through the shared motion primitive", () => {
+        const running = mount(ProcessRow, {
+            props: { kind: "tool", label: "read_file", motionState: "running" },
+        });
+        expect(running.get('[data-motion-state="running"]').classes()).toContain("animate-spin");
+        const thinking = mount(ProcessRow, {
+            props: { kind: "thinking", label: "思考中", motionState: "thinking" },
+        });
+        expect(thinking.get('[data-motion-state="thinking"]').classes()).toContain(
+            "motion-state-thinking",
+        );
+    });
 });

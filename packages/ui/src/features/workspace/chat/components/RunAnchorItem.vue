@@ -11,7 +11,8 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { ArrowUpRight, CircleAlert, CircleSlash, LoaderCircle, ShieldAlert } from "@lucide/vue";
+import { ArrowUpRight, CircleAlert, CircleSlash, ShieldAlert } from "@lucide/vue";
+import MotionStateIcon from "../../../../components/MotionStateIcon.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import {
     runStateIsFailure,
@@ -73,11 +74,7 @@ function open(): void {
             data-testid="run-anchor-open"
             @click="open"
         >
-            <LoaderCircle
-                v-if="tier === 'active'"
-                class="size-3.5 shrink-0 animate-spin"
-                aria-hidden="true"
-            />
+            <MotionStateIcon v-if="tier === 'active'" state="running" class="shrink-0" />
             <CircleAlert
                 v-else-if="tier === 'needs-human'"
                 class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"

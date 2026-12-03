@@ -15,6 +15,7 @@
 import { computed, useSlots } from "vue";
 import { ChevronDown } from "@lucide/vue";
 import type { Component } from "vue";
+import MotionStateIcon, { type MotionState } from "../../../../components/MotionStateIcon.vue";
 
 export interface ProcessRowActor {
     name: string;
@@ -40,6 +41,8 @@ const props = withDefaults(
         tone?: string;
         icon?: Component;
         iconClass?: string;
+        /** When set, the icon is rendered through the shared motion primitive. */
+        motionState?: MotionState;
         /** 失败/拒绝：折叠行红色 + `data-failed`（不展开也可见）。 */
         failed?: boolean;
         /** 是否有展开体（无 slot 时也可显式关闭）。 */
@@ -85,9 +88,15 @@ function toggle(): void {
             :data-testid="toggleTestid"
             @click="toggle"
         >
+            <MotionStateIcon
+                v-if="motionState"
+                :state="motionState"
+                class="shrink-0"
+                :class="[iconClass ?? tone ?? 'text-muted-foreground']"
+            />
             <component
                 :is="icon"
-                v-if="icon"
+                v-else-if="icon"
                 class="size-3.5 shrink-0"
                 :class="[iconClass ?? tone ?? 'text-muted-foreground']"
                 aria-hidden="true"

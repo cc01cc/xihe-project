@@ -6,6 +6,7 @@
  */
 import { Bot, CheckCircle, Clock, LoaderCircle, XCircle } from "@lucide/vue";
 import type { Component } from "vue";
+import type { MotionState } from "../../../../components/MotionStateIcon.vue";
 
 const statusIcons: Record<string, Component> = {
     pending: Clock,
@@ -49,6 +50,28 @@ export function toolStatusIcon(status: string): Component {
 
 export function toolStatusTone(status: string): string {
     return statusTones[status] ?? "text-muted-foreground";
+}
+
+/** One status-to-motion mapping for process rows and tool cards. */
+export function toolStatusMotion(status: string): MotionState {
+    switch (status) {
+        case "thinking":
+            return "thinking";
+        case "pending":
+            return "pending";
+        case "running":
+            return "running";
+        case "completed":
+        case "approved":
+            return "completed";
+        case "failed":
+        case "rejected":
+            return "failed";
+        case "cancelled":
+            return "cancelled";
+        default:
+            return "pending";
+    }
 }
 
 export function formatToolDuration(startedAt?: string, completedAt?: string): string | null {

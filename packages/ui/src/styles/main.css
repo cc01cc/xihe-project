@@ -270,6 +270,54 @@
     }
 }
 
+/* Status motion primitives: one vocabulary for thinking, work and completion. */
+@keyframes motion-thinking-breathe {
+    0%,
+    100% {
+        opacity: 0.45;
+        transform: scale(0.92);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+}
+
+@keyframes motion-completed-settle {
+    0% {
+        transform: scale(0.7);
+        opacity: 0.4;
+    }
+    70% {
+        transform: scale(1.08);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .motion-state-thinking {
+        animation: motion-thinking-breathe 1.8s ease-in-out infinite;
+    }
+    .motion-state-running {
+        animation: spin 1s linear infinite;
+    }
+    .motion-state-completed {
+        animation: motion-completed-settle 180ms ease-out;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .motion-state-thinking,
+    .motion-state-running,
+    .motion-state-completed {
+        animation: none;
+    }
+}
+
 .katex-display {
     overflow-x: auto;
     overflow-y: hidden;
