@@ -28,6 +28,8 @@ pub fn hmac_sha256(String, String) -> Bytes
 
 pub fn inspect_atom_fixture(String) -> AtomFixtureSummary?
 
+pub fn inspect_event_catalog(String, String) -> EventCatalogSummary?
+
 pub fn parse_non_negative_int(String, Int32) -> Int32
 
 pub fn results_json(Array[JwtCaseResult]) -> String
@@ -83,6 +85,19 @@ pub(all) struct Config {
   started_at : String
 }
 pub fn Config::new(String, String?, String, String, String, String) -> Self
+
+pub(all) struct EventCatalogSummary {
+  contract : String
+  version : Int32
+  channels : Int32
+  operations : Int32
+  event_types : Int32
+  valid_fixtures : Int32
+  invalid_fixtures : Int32
+  dedupe_cases : Int32
+  automation_actions : Int32
+  advice_actions : Int32
+}
 
 pub(all) struct JwtCaseResult {
   id : String

@@ -74,6 +74,12 @@ The JWT runner loads the shared auth-policy fixture through an absolute path,
 evaluates all cases, and writes `conformance/results/jwt-fixtures.json`. It
 exits non-zero if any expected verdict differs.
 
+The event-catalog structure test reads the shared `spec/events/asyncapi.json`
+and `spec/events/fixtures/manifest.json`. It checks 8 channels, 8 operations, 8
+event types, 6 valid and 4 invalid fixtures, 3 dedupe cases, and the advice
+versus automation action split. It does not validate JSON Schema instances,
+evaluate subscription filtering, persist deliveries or execute any action.
+
 The atom fixture tests read `spec/fixtures/auth-policy/atom-decisions.json`
 without copying constants. `atom_eval.mbt` covers all 21 non-canonical cases:
 level intersection, structured `*`/`**` globs, `fs:` prefixes, credential

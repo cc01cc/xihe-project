@@ -1,0 +1,102 @@
+{
+  "contract": "trigger-automation",
+  "version": 2,
+  "generatedBy": "go-cp-trigger-probe",
+  "goVersion": "go1.27.3",
+  "postgresVersion": "17.10 (Debian 17.10-1.pgdg12+1)",
+  "databaseMode": "isolated-disposable-database",
+  "productionSchemaWritten": false,
+  "cases": [
+    {
+      "id": "trigger.isolation",
+      "status": "PASS",
+      "detail": "created disposable database xh_go_cp_trigger_a224d16c1b59 and NOBYPASSRLS app/worker roles"
+    },
+    {
+      "id": "trigger.schema",
+      "status": "PASS",
+      "detail": "trigger_events, trigger_subscriptions and trigger_deliveries mirror V224/V231"
+    },
+    {
+      "id": "trigger.outbox.same-tx-commit",
+      "status": "PASS",
+      "detail": "event and subscription committed in one transaction"
+    },
+    {
+      "id": "trigger.outbox.same-tx-rollback",
+      "status": "PASS",
+      "detail": "rolled-back event left no trigger_events row"
+    },
+    {
+      "id": "trigger.event.dedupe",
+      "status": "PASS",
+      "detail": "second insert with identical event_key created no event row; original stayed 51e51da8-9b65-488c-9582-851fea969de0"
+    },
+    {
+      "id": "trigger.event.immutable",
+      "status": "PASS",
+      "detail": "payload mutation rejected: ERROR: trigger_events fact columns are immutable (SQLSTATE P0001)"
+    },
+    {
+      "id": "trigger.delivery.dedupe",
+      "status": "PASS",
+      "detail": "one (subscription_id, event_id) delivery row exists after replay"
+    },
+    {
+      "id": "trigger.delivery.eight-attempts",
+      "status": "PASS",
+      "detail": "delivery reached attempts=8 exactly once and CAS moved it to dead_letter"
+    },
+    {
+      "id": "trigger.delivery.cancelled-not-claimable",
+      "status": "PASS",
+      "detail": "cancelled delivery is terminal and is not claimable"
+    },
+    {
+      "id": "trigger.delivery.attempts-cap",
+      "status": "PASS",
+      "detail": "attempts=8 row is accepted by the database constraint; the worker must settle it instead of claiming again"
+    },
+    {
+      "id": "trigger.notify.human-durable",
+      "status": "PASS",
+      "detail": "notify_human wrote one durable human_notifications row bound to delivery"
+    },
+    {
+      "id": "trigger.lease.exclusive-claim",
+      "status": "PASS",
+      "detail": "worker-b could not claim the delivery while worker-a held the lease"
+    },
+    {
+      "id": "trigger.lease.expired-reclaim",
+      "status": "PASS",
+      "detail": "worker-b reclaimed only after worker-a's lease expired; attempts moved to 2"
+    },
+    {
+      "id": "trigger.lease.stale-owner-rejected",
+      "status": "PASS",
+      "detail": "stale worker-a could not settle worker-b's lease"
+    },
+    {
+      "id": "trigger.roles.worker-read",
+      "status": "PASS",
+      "detail": "worker role can read trigger_deliveries; NOBYPASSRLS flags verified separately"
+    },
+    {
+      "id": "trigger.schema.owner",
+      "status": "PASS",
+      "detail": "trigger_events owner=xihe"
+    },
+    {
+      "id": "trigger.roles.no-bypass",
+      "status": "PASS",
+      "detail": "app and worker are NOSUPERUSER NOBYPASSRLS"
+    }
+  ],
+  "summary": {
+    "total": 17,
+    "pass": 17,
+    "skip": 0,
+    "fail": 0
+  }
+}

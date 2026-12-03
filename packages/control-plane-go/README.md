@@ -139,3 +139,31 @@ probe reproduces the manifest's truncation asymmetry.
 `automation_test.go` also runs the shared `dedupeCases` manifest through this
 model. The six outbox tests plus the existing 25-case catalog/schema/semantics
 suite do not establish producer/consumer runtime parity.
+
+## Trigger outbox database probe
+
+`internal/triggerdb` is the GO-CP-004 database probe. It mirrors the V224/V231
+`trigger_events`, `trigger_subscriptions`, `trigger_deliveries` and
+`human_notifications` shape in a uniquely named disposable database. It never
+writes a stack database or the production migration directory.
+
+```powershell
+$env:XH_GO_CP_TRIGGER_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
+go test ./internal/triggerdb -run TestTriggerOutboxProbe -v
+go run ./cmd/xh-go-cp-trigger-probe -out conformance/results/trigger-outbox.json
+```
+
+When no DSN is set the probe returns one explicit `SKIP`. With a DSN it checks
+17 cases: isolated database/roles, V224/V231-shaped schema, event and
+subscription commit in one transaction, rollback leaves no event row,
+`event_key` dedupe, immutable event facts, `(subscription_id, event_id)`
+delivery dedupe, a delivery that reaches `attempts=8` and is CAS-settled to
+`dead_letter`, cancelled deliveries staying out of the claimable set, an
+`attempts=8` row accepted only for terminal settlement, one durable
+`notify_human` notification bound to its delivery, worker read access, table
+ownership, `NOSUPERUSER NOBYPASSRLS` app/worker roles, exclusive worker claims,
+expired-lease reclaim, and stale-owner settlement rejection.
+
+The probe does not execute Java action classes, HTTP subscription CRUD, a real
+worker loop, lease-expiry races, webhook ingress, or file-event production. It
+also does not prove Java/Go runtime parity; those remain `UNVERIFIED`.
