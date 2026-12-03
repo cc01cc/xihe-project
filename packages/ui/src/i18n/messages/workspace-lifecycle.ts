@@ -71,7 +71,7 @@ export const shardMessages = {
         capabilityUnknown: "能力未知",
         capabilityPendingHint: "选择目录后自动检测",
         addWorkspace: "添加 Workspace",
-        addWorkspaceTitle: "添加 Workspace",
+        addWorkspaceTitle: "添加工作区",
         addWorkspaceDesc: "选择目录处理方式，确认执行后端后创建一个新的工作区。",
         addWorkspaceStorageHint:
             "托管副本会复制到 XH 管理目录；直接使用会保留原目录，并建立原目录绑定。",

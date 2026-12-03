@@ -14,7 +14,7 @@ export const messages = {
             submitting: "提交中…",
             errorAlreadySettled: "这个问题已被处理，列表已刷新",
             errorExpired: "问题已过期，无法再回答",
-            errorDeliveryFailed: "回答没能送达 Agent，请重试",
+            errorDeliveryFailed: "回答没能送达智能体，请重试",
             errorGeneric: "提交失败，请重试",
             loadFailed: "待答问题加载失败",
             errorForbidden: "没有查看待答问题的权限",

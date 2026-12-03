@@ -41,9 +41,9 @@ export const messages = {
             },
             emptyNoMatch: "没有匹配的会话",
             groupsLoading: "正在加载工作区…",
-            groupsFailed: "工作区列表加载失败",
+            groupsFailed: "工作区列表加载失败，请刷新页面重试；持续失败请检查 CP 连接",
             groupSessionsLoading: "正在加载会话…",
-            groupSessionsFailed: "这个分组的会话加载失败",
+            groupSessionsFailed: "这个分组的会话加载失败，请刷新页面重试；持续失败请检查 CP 连接",
             groupNewSession: "在此工作区新建会话",
             // task-1432 B：工作区行 hover / 焦点内出现的「新建会话」入口必须带对象名 ——
             // 与搜索行「新建会话」菜单里的同名项区分开（用户：「两个加号看不出来区别」）。
@@ -56,7 +56,7 @@ export const messages = {
             standaloneGroup: "独立会话",
             newChatStandalone: "新建独立会话",
             standaloneLoading: "正在加载独立会话…",
-            standaloneFailed: "独立会话加载失败",
+            standaloneFailed: "独立会话加载失败，请刷新页面重试；持续失败请检查 CP 连接",
             // 非当前工作区的分组是**展开时拉取的快照**：折叠再展开不重拉（判据③），
             // 所以别处对该组会话的增删要刷新后才看得到。这条提示是「不静默陈旧」的最低成本做法。
             groupSnapshotHint: "展开时加载；该工作区在别处有变动时，刷新页面后才会显示最新列表",
@@ -143,9 +143,11 @@ export const messages = {
             },
             emptyNoMatch: "No matching sessions",
             groupsLoading: "Loading workspaces…",
-            groupsFailed: "Failed to load workspaces",
+            groupsFailed:
+                "Failed to load workspaces; refresh the page to retry, and check the CP connection if it persists.",
             groupSessionsLoading: "Loading sessions…",
-            groupSessionsFailed: "Failed to load this group’s sessions",
+            groupSessionsFailed:
+                "Failed to load this group’s sessions; refresh the page to retry, and check the CP connection if it persists.",
             groupNewSession: "New session in this workspace",
             groupNewSessionNamed: "New session in workspace “{name}”",
             showMoreSessions: "Show more (+{count})",
@@ -153,7 +155,8 @@ export const messages = {
             standaloneGroup: "Standalone",
             newChatStandalone: "New standalone session",
             standaloneLoading: "Loading standalone sessions…",
-            standaloneFailed: "Failed to load standalone sessions",
+            standaloneFailed:
+                "Failed to load standalone sessions; refresh the page to retry, and check the CP connection if it persists.",
             groupSnapshotHint:
                 "Loaded on expand; if this workspace changes elsewhere, reload the page to see the latest list",
             workspacesSection: "Sessions",

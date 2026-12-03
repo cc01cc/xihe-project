@@ -11,7 +11,8 @@ export const messages = {
             workspacesFailed:
                 "读不到工作区清单，因此无法判断你能管理哪些工作区。这是读取失败，不是没有权限。",
             retry: "重试",
-            noPermission: "你没有可管理的工作区智能体权限，这里的绑定不可修改。",
+            noPermission:
+                "你没有可管理的工作区智能体权限，这里的绑定不可修改。请让实例管理员在「授权预设与绑定」授予 MANAGE_WORKSPACE_AGENTS 后重试。",
             empty: "还没有任何工作区可绑定。",
             badgeDefault: "工作区默认",
             stateBound: "已绑定",
@@ -85,7 +86,7 @@ export const messages = {
                 "The workspace list could not be read, so it is unknown which workspaces you may manage. This is a read failure, not a lack of permission.",
             retry: "Retry",
             noPermission:
-                "You have no manageable workspace-agent permission, so these bindings are read-only for you.",
+                "You have no manageable workspace-agent permission, so these bindings are read-only for you. Ask an instance administrator to grant MANAGE_WORKSPACE_AGENTS under “Authorization presets & bindings”, then retry.",
             empty: "No workspace is available for binding yet.",
             badgeDefault: "Workspace default",
             stateBound: "Bound",

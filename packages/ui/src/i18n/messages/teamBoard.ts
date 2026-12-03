@@ -19,10 +19,10 @@ export const messages = {
             createdAtLabel: "创建于 {time}",
             updatedAtLabel: "更新于 {time}",
             emptyTitle: "本队暂无任务",
-            emptyDesc: "派活与认领通过对话中的 agent 工具完成。",
+            emptyDesc: "派活与认领通过对话中的智能体工具完成。",
             errorTitle: "任务板加载失败",
             retry: "重试",
-            readonlyNote: "只读展示 · 派活与认领请在对话中指派给 agent",
+            readonlyNote: "只读展示 · 派活与认领请在对话中指派给智能体",
         },
     },
     en: {

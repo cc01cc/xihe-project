@@ -7,7 +7,8 @@ export const messages = {
             noDefaultHint: "还没有默认智能体：新建会话时会先让你选择一个。",
             setDefaultFailed: "设为默认智能体失败",
             clearDefaultFailed: "取消默认智能体失败",
-            actionDisabled: "需要工作区智能体管理权限才能修改默认智能体",
+            actionDisabled:
+                "需要工作区智能体管理权限才能修改默认智能体；请让工作区管理员授予该权限后重试",
             frozenCapSummary: "已冻结 {count} 项",
             frozenCapToggle: "展开查看全部",
         },
@@ -21,7 +22,7 @@ export const messages = {
             setDefaultFailed: "Could not set the default Agent",
             clearDefaultFailed: "Could not clear the default Agent",
             actionDisabled:
-                "Managing the default Agent requires Workspace Agent management permission",
+                "Managing the default Agent requires Workspace Agent management permission; ask a workspace administrator to grant it, then retry",
             frozenCapSummary: "Frozen {count} item(s)",
             frozenCapToggle: "Show all",
         },

@@ -26,14 +26,14 @@ const EN_ALLOWED = new Set(["Run a workspace job", "Run"]);
 
 describe("terminology: 界面主名词（PLAN-0674 T3.2）", () => {
     it("zh 文案不出现裸 Run（应统一为「回合」）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("zh-CN"))
+        const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
             .filter((leaf) => BARE_RUN.test(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
     });
 
     it("en 文案主名词不出现裸 Run（动词/动作标签白名单除外）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("en-US"))
+        const offenders = leaves(i18n.global.getLocaleMessage("en"))
             .filter((leaf) => BARE_RUN.test(leaf.value) && !EN_ALLOWED.has(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
@@ -41,7 +41,7 @@ describe("terminology: 界面主名词（PLAN-0674 T3.2）", () => {
 });
 
 /** 取某 locale 某键的文案（走 messages 树，避免依赖当前 locale 状态）。 */
-function copyOf(locale: "zh-CN" | "en-US", path: string): string {
+function copyOf(locale: "zh-Hans" | "en", path: string): string {
     return (
         leaves(i18n.global.getLocaleMessage(locale)).find((leaf) => leaf.path === path)?.value ?? ""
     );
@@ -55,8 +55,8 @@ function copyOf(locale: "zh-CN" | "en-US", path: string): string {
  */
 describe("层名词典（task-251）：同一层只有一个层名", () => {
     it("contextTemplate.layerUser 不得用「用户层 / User layer」", () => {
-        expect(copyOf("zh-CN", "settings.contextTemplate.layerUser"), "zh 层名").toBe("个人层");
-        expect(copyOf("en-US", "settings.contextTemplate.layerUser"), "en 层名").toBe(
+        expect(copyOf("zh-Hans", "settings.contextTemplate.layerUser"), "zh 层名").toBe("个人层");
+        expect(copyOf("en", "settings.contextTemplate.layerUser"), "en 层名").toBe(
             "Personal layer",
         );
     });
@@ -73,10 +73,10 @@ describe("层名词典（task-251）：同一层只有一个层名", () => {
  */
 describe("层标签（task-82 / D-1112）：宽度紧张的标签不带「值/层」后缀", () => {
     it("left-nav layer label is 工作区默认 / Workspace default", () => {
-        expect(copyOf("zh-CN", "settings.ia.layerWorkspaceDefault"), "zh 左栏层标签").toBe(
+        expect(copyOf("zh-Hans", "settings.ia.layerWorkspaceDefault"), "zh 左栏层标签").toBe(
             "工作区默认",
         );
-        expect(copyOf("en-US", "settings.ia.layerWorkspaceDefault"), "en 左栏层标签").toBe(
+        expect(copyOf("en", "settings.ia.layerWorkspaceDefault"), "en 左栏层标签").toBe(
             "Workspace default",
         );
     });
@@ -85,7 +85,7 @@ describe("层标签（task-82 / D-1112）：宽度紧张的标签不带「值/�
 /** 取 zh-CN 某键的渲染文案（走 messages 树，避免依赖当前 locale 状态）。 */
 function zhCopy(path: string): string {
     return (
-        leaves(i18n.global.getLocaleMessage("zh-CN")).find((leaf) => leaf.path === path)?.value ??
+        leaves(i18n.global.getLocaleMessage("zh-Hans")).find((leaf) => leaf.path === path)?.value ??
         ""
     );
 }
@@ -158,19 +158,19 @@ describe("设置区 eyebrow 走 i18n（task-22 P2-3）", () => {
  */
 describe("Provider 主名词（task-18 / D-1664）：统一 Provider，不译「提供商」", () => {
     it("zh 文案不出现「提供商」（技术专名未译，如 API/MCP）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("zh-CN"))
+        const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
             .filter((leaf) => leaf.value.includes("提供商"))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
     });
 
     it("关键键钉死：domainLlmProvider / provider / providerSelect / addProvider", () => {
-        expect(copyOf("zh-CN", "settings.domainLlmProvider"), "zh 域标签").toBe("LLM Provider");
-        expect(copyOf("en-US", "settings.domainLlmProvider"), "en 域标签").toBe("LLM Provider");
-        expect(copyOf("zh-CN", "settings.provider"), "zh 字段标签").toBe("Provider");
-        expect(copyOf("en-US", "settings.provider"), "en 字段标签").toBe("Provider");
-        expect(copyOf("zh-CN", "settings.providerSelect"), "zh 选择占位").toBe("选择 Provider");
-        expect(copyOf("zh-CN", "settings.addProvider"), "zh 添加按钮").toBe("添加 Provider");
+        expect(copyOf("zh-Hans", "settings.domainLlmProvider"), "zh 域标签").toBe("LLM Provider");
+        expect(copyOf("en", "settings.domainLlmProvider"), "en 域标签").toBe("LLM Provider");
+        expect(copyOf("zh-Hans", "settings.provider"), "zh 字段标签").toBe("Provider");
+        expect(copyOf("en", "settings.provider"), "en 字段标签").toBe("Provider");
+        expect(copyOf("zh-Hans", "settings.providerSelect"), "zh 选择占位").toBe("选择 Provider");
+        expect(copyOf("zh-Hans", "settings.addProvider"), "zh 添加按钮").toBe("添加 Provider");
     });
 });
 
@@ -243,7 +243,7 @@ function isBareEnglishIdentity(value: string): boolean {
  */
 describe("身份类别标签（task-88）：zh 的人类 / 智能体类别名必须是中文词", () => {
     it("① 键名以 Human/Agent 结尾的 zh 文案必须含汉字（不得是裸英文类别名）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("zh-CN"))
+        const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
             .filter((leaf) => isIdentityLabelKey(leaf.path) && !hasHan(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         // 改前读数：唯一红点 = `workspace.scheduledTasks.creatorHuman: human`。
@@ -251,15 +251,115 @@ describe("身份类别标签（task-88）：zh 的人类 / 智能体类别名必
     });
 
     it("② zh 文案里不存在「值整体就是裸英文身份词」的条目（键名不限）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("zh-CN"))
+        const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
             .filter((leaf) => isBareEnglishIdentity(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
     });
 
     it("③ 反向：en 侧同族键不得出现汉字（防把中文抄进英文 locale）", () => {
-        const offenders = leaves(i18n.global.getLocaleMessage("en-US"))
+        const offenders = leaves(i18n.global.getLocaleMessage("en"))
             .filter((leaf) => isIdentityLabelKey(leaf.path) && hasHan(leaf.value))
+            .map((leaf) => `${leaf.path}: ${leaf.value}`);
+        expect(offenders).toEqual([]);
+    });
+});
+
+/**
+ * task-1796 · 英文界面的漏翻译。i18n 键对称门只证明「两个 locale 都有这个键」，
+ * 不证明值真的是英文；实测 `settings.providerHub.credentialUnresolved` 曾写成
+ * `Key saved; it cannot be shown again（不可回显）`，英文界面直接露出中文。
+ *
+ * 白名单只保留两处**按设计**含汉字的值：
+ * - `settings.languageZh`：语言选择器必须用该语言自己的写法；
+ * - `register.usernameInvalid`：用中文示例说明允许中文字符，属输入规则本身。
+ * 其余任何汉字一律按漏翻译处理，新增例外必须显式说明原因。
+ */
+describe("英文 locale 不得夹带中文（task-1796）", () => {
+    const EN_HAN_ALLOWED = new Set(["settings.languageZh", "register.usernameInvalid"]);
+
+    it("除语言选择器与用户名示例外，en 树不含汉字", () => {
+        const offenders = leaves(i18n.global.getLocaleMessage("en"))
+            .filter((leaf) => hasHan(leaf.value) && !EN_HAN_ALLOWED.has(leaf.path))
+            .map((leaf) => `${leaf.path}: ${leaf.value}`);
+        expect(offenders).toEqual([]);
+    });
+});
+
+/**
+ * task-1796 · 中文界面的残留英文状态词。技术专名（API / MCP / Provider / Agent 等）
+ * 按既有裁定保留英文；这里只钉**可观测性表头**与**执行记录身份标签**这两类
+ * 用户会当成普通名词读、且已有成熟中文译法的位置。
+ */
+describe("中文界面的高频残留英文（task-1796）", () => {
+    it("请求指纹表头使用中文，不出现 hash / count / bytes", () => {
+        for (const key of [
+            "monitor.fingerprint.hashColumn",
+            "monitor.fingerprint.countColumn",
+            "monitor.fingerprint.bytesColumn",
+            "monitor.fingerprint.countDeltaColumn",
+            "monitor.fingerprint.bytesDeltaColumn",
+        ] as const) {
+            const value = zhCopy(key);
+            expect(value, key).not.toBe("");
+            expect(value, key).toMatch(/[\u4e00-\u9fa5]/);
+            expect(value, key).not.toMatch(/\b(hash|count|bytes)\b/i);
+        }
+    });
+
+    it("任务执行记录的 Agent 标签中文化", () => {
+        expect(zhCopy("workspaceTask.agent")).toBe("智能体");
+    });
+});
+
+/**
+ * task-1796 · 失败文案必须给出下一步。这里不扫全部 toast（按钮旁通常已有恢复入口），
+ * 只钉「用户会停在原地」的页面级加载/保存失败：读不到数据时没有恢复路径，新手只能退出。
+ */
+describe("页面级失败文案带恢复路径（task-1796）", () => {
+    const KEYS = [
+        "sidebar.groupsFailed",
+        "sidebar.groupSessionsFailed",
+        "sidebar.standaloneFailed",
+        "sessionSettings.modelReadFailed",
+        "sessionSettings.modelSaveFailed",
+        "sessionSettings.configSnapshotReadFailed",
+        "sessionSettings.isolationReadFailed",
+        "sessionSettings.isolationSaveFailed",
+        "chat.branchLoadFailed",
+    ] as const;
+
+    it("中文：页面级失败文案包含重试/刷新/检查等恢复动作", () => {
+        for (const key of KEYS) {
+            const value = zhCopy(key);
+            expect(value, key).not.toBe("");
+            expect(value, key).toMatch(/重试|刷新|检查|联系|管理员/);
+        }
+    });
+});
+
+/**
+ * task-1796 · 中文叙述里的英文主名词。技术实体可以保留英文（Provider / API / MCP /
+ * Agent principal / `{brand} Agent` 产品名），但普通叙述应写「智能体」「工作区」。
+ * 这里只扫**含中文**的值，并排除已裁定的技术实体短语，不是全量禁英文。
+ */
+describe("中文叙述不残留 Agent / workspace 主名词（task-1796）", () => {
+    const TECH_ALLOWED =
+        /Agent principal|Agent principals|Agent HTTP|Agent API|\{brand\} Agent|Agent Run|agent run|XH \/ Agent/;
+    /** 叙述型键：用户读到的是句子，而不是标识符/枚举/路径语法。 */
+    const COPY_KEY =
+        /(desc|description|hint|body|note|notes|message|empty|title|label|help|text|copy)$/i;
+    /** 明确是枚举值、路径语法或字段语法的值，不按自然语言判断。 */
+    const SYNTAX =
+        /human:UUID|agent:UUID|fs:<workspace-uuid>|definitionScope|workspaceId|Workspace Job|弱隔离（workspace）|强隔离（scoped）/;
+
+    it("叙述型文案不出现裸 Agent / workspace", () => {
+        const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
+            .filter((leaf) => hasHan(leaf.value))
+            .filter((leaf) => COPY_KEY.test(leaf.path))
+            .filter((leaf) => !SYNTAX.test(leaf.value))
+            .filter((leaf) => !TECH_ALLOWED.test(leaf.value))
+            .filter((leaf) => /\bAgent\b|\bworkspace\b/i.test(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
     });

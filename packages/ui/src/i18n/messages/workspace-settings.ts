@@ -83,7 +83,8 @@ export const shardMessages = {
         membersUserNotFound: "该用户不存在，请对方先注册",
         membersAlreadyExists: "该用户已是工作区成员",
         membersLastOwner: "不能移除或降级唯一所有者",
-        membersForbidden: "没有执行该操作的权限",
+        membersForbidden:
+            "没有执行该操作的权限；仅工作区所有者可以管理成员，请联系工作区所有者，或改用其他账号操作",
         membersActionFailed: "操作失败",
         membersRoleUpdated: "角色已更新",
         membersRemoved: "成员已移除",
@@ -153,6 +154,15 @@ export const shardMessages = {
         environmentPreparePreparing: "准备中…",
         environmentStorageTitle: "存储",
         environmentExecutionTitle: "执行配置",
+        mcpCapabilityTitle: "MCP 运行位置与隔离边界",
+        mcpCapabilityHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不在 MXC 沙盒内。",
+        mcpCapabilityHostAdvisory:
+            "host 执行不受限制：这里的路径范围只是提示，不是操作系统强制边界。",
+        mcpCapabilityMxcHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不进入 MXC 沙盒。",
+        mcpCapabilityMxcBoundary: "MXC 只隔离 Runtime 的 Job / 命令执行面，不隔离 MCP 宿主进程。",
+        mcpCapabilityDockerFrozen: "Docker 执行后端已冻结：MCP 不可用。",
+        mcpCapabilityDockerNoFallback: "不会静默回退到 host。",
+        mcpCapabilityUnknown: "暂时无法读取 MCP 运行位置；可刷新后重试。",
         environmentRuntimeTitle: "运行时",
         environmentJobsTitle: "工作区 Job",
         environmentFieldBackend: "后端",
@@ -364,7 +374,8 @@ export const shardMessages = {
         membersUserNotFound: "This user does not exist yet. Ask them to register first.",
         membersAlreadyExists: "This user is already a member of the workspace",
         membersLastOwner: "The last owner cannot be removed or downgraded",
-        membersForbidden: "You are not allowed to perform this action",
+        membersForbidden:
+            "You are not allowed to perform this action; only the workspace owner can manage members. Ask the workspace owner, or use an account with permission.",
         membersActionFailed: "The action failed",
         membersRoleUpdated: "Role updated",
         membersRemoved: "Member removed",
@@ -441,6 +452,18 @@ export const shardMessages = {
         environmentPreparePreparing: "Preparing…",
         environmentStorageTitle: "Storage",
         environmentExecutionTitle: "Execution config",
+        mcpCapabilityTitle: "MCP location and isolation boundary",
+        mcpCapabilityHostProcess:
+            "stdio MCP runs as a Windows host process, outside the MXC sandbox.",
+        mcpCapabilityHostAdvisory:
+            "Host execution is unrestricted: path scope shown here is advisory, not an OS-enforced boundary.",
+        mcpCapabilityMxcHostProcess:
+            "stdio MCP runs as a Windows host process and does not enter the MXC sandbox.",
+        mcpCapabilityMxcBoundary:
+            "MXC isolates Runtime job and command execution only; MCP host processes are not isolated.",
+        mcpCapabilityDockerFrozen: "The Docker execution backend is frozen: MCP is unavailable.",
+        mcpCapabilityDockerNoFallback: "It does not silently fall back to host.",
+        mcpCapabilityUnknown: "MCP location is unavailable right now; refresh and retry.",
         environmentRuntimeTitle: "Runtime",
         environmentJobsTitle: "Workspace jobs",
         environmentFieldBackend: "Backend",

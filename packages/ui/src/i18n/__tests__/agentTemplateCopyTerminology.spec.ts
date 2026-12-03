@@ -23,7 +23,7 @@ const KEYS = [
 
 describe("task-1132 A-07：智能体模板页中文术语", () => {
     it("zh-CN 不含 principal / provider secret / System prompt / Provider / Model", () => {
-        const message = i18n.global.getLocaleMessage("zh-CN") as Record<string, any>;
+        const message = i18n.global.getLocaleMessage("zh-Hans") as Record<string, any>;
         const offenders = KEYS.map((key) => [key, String(message.settings?.[key] ?? "")] as const)
             .filter(([, value]) =>
                 /principal|provider secret|System prompt|Provider|Model/i.test(value),
@@ -33,7 +33,7 @@ describe("task-1132 A-07：智能体模板页中文术语", () => {
     });
 
     it("zh-CN 使用裁定后的用户词", () => {
-        const message = i18n.global.getLocaleMessage("zh-CN") as Record<string, any>;
+        const message = i18n.global.getLocaleMessage("zh-Hans") as Record<string, any>;
         expect(message.settings.agentTemplateSnapshotNote).toContain("智能体主体");
         expect(message.settings.agentTemplateSnapshotNote).toContain("提供方密钥");
         expect(message.settings.agentTemplatePrompt).toBe("系统提示词");

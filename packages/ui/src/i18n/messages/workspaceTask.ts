@@ -2,7 +2,7 @@ export const messages = {
     "zh-Hans": {
         workspaceTask: {
             workspaceTitle: "工作区任务",
-            workspaceDescription: "跨会话、跨 run 的工作区任务账本",
+            workspaceDescription: "跨会话、跨回合的工作区任务账本",
             sessionTitle: "会话任务",
             sessionDescription: "只显示与本会话有关的工作区任务与执行记录",
             create: "新建任务",
@@ -16,7 +16,7 @@ export const messages = {
             acceptanceCriteria: "验收口径",
             description: "说明",
             owner: "负责人（协作标注）",
-            ownerPlaceholder: "可填写人名或 Agent 名称",
+            ownerPlaceholder: "可填写人名或智能体名称",
             start: "开始",
             complete: "完成",
             edit: "编辑",
@@ -31,7 +31,7 @@ export const messages = {
             noExecutions: "还没有执行关联",
             session: "会话",
             run: "运行",
-            agent: "Agent",
+            agent: "智能体",
             retired: "已退役",
             retireExecution: "退役执行关联",
             emptyTitle: "暂无工作区任务",
@@ -61,7 +61,8 @@ export const messages = {
             edit: "Edit",
             linkSession: "Link this session",
             deleteTitle: "Delete task",
-            deleteDescription: "Delete {label}? The task is tombstoned; execution links are retained.",
+            deleteDescription:
+                "Delete {label}? The task is tombstoned; execution links are retained.",
             status: "Status",
             notSet: "Not set",
             blockedBy: "Depends on",

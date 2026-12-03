@@ -99,7 +99,8 @@ export const messages = {
             errKeyPairRequired: "请输入 Access Key 与 Secret Key",
             errWorkspaceRequired: "请选择工作区",
             errUnauthorized: "会话已过期，请重新登录",
-            errForbidden: "没有权限执行该操作",
+            errForbidden:
+                "没有权限执行该操作；请让实例管理员授予凭据管理权限，或改用有权限的账号后再试",
             errNotFound: "凭据不存在或已删除",
             errConflict: "凭据已被并发修改，请刷新后重试",
             errUnprocessable: "内容未通过校验，请检查输入",
@@ -252,7 +253,8 @@ export const messages = {
             errKeyPairRequired: "Enter both the access key and the secret key",
             errWorkspaceRequired: "Select a workspace",
             errUnauthorized: "Session expired — sign in again",
-            errForbidden: "You do not have permission for this action",
+            errForbidden:
+                "You do not have permission for this action. Ask an instance administrator to grant credential-management permission, or retry with an account that has it.",
             errNotFound: "Credential not found or already deleted",
             errConflict: "The credential changed concurrently; refresh and retry",
             errUnprocessable: "The input did not pass validation",

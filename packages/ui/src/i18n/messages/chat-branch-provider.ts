@@ -12,15 +12,15 @@ export const shardMessages = {
         branchPathOption: "分支",
         branchFromMessage: "从此消息创建分支",
         branchCreated: "分支已创建并切换",
-        branchCreateFailed: "创建分支失败",
-        branchLoadFailed: "无法加载对话分支，暂时无法发送消息",
+        branchCreateFailed: "创建分支失败，请重试",
+        branchLoadFailed: "无法加载对话分支，暂时无法发送消息；请刷新页面后重试",
         // PLAN-0663 M2/T2.1：审批过期是终态——弹窗关闭，用非模态提示告知（不再要求用户点）。
         approvalExpiredNotice: "这条审批已过期，已自动关闭；如需继续请重新发起。",
         providerAutoBound: "已补齐智能体默认模型：{agent} · {model}",
         failedSendTarget: "连接：{connection} · 模型：{model}",
         providerBindingGuideTitle: "智能体配置存在问题",
         providerBindingGuideProviderRequired:
-            "发送给「{agent}」需要 Agent Run，但缺少{missing}。请检查智能体配置与 Provider 连接。",
+            "发送给「{agent}」需要智能体回合，但缺少{missing}。请检查智能体配置与 Provider 连接。",
         providerBindingGuideMissingDefaultModel: "可解析的默认模型",
         providerBindingGuideRetry: "补齐默认模型",
         providerBindingGuideSettings: "去设置",
@@ -35,8 +35,9 @@ export const shardMessages = {
         branchPathOption: "Branch",
         branchFromMessage: "Create branch from this message",
         branchCreated: "Branch created and selected",
-        branchCreateFailed: "Failed to create branch",
-        branchLoadFailed: "Branches could not be loaded; chat is temporarily unavailable",
+        branchCreateFailed: "Failed to create branch; please retry",
+        branchLoadFailed:
+            "Branches could not be loaded, so chat is temporarily unavailable; refresh the page and retry.",
         // PLAN-0663 M2/T2.1: an expired approval is terminal — the modal closes and a
         // non-modal notice explains it instead of asking for a decision that cannot be taken.
         approvalExpiredNotice:
@@ -45,7 +46,7 @@ export const shardMessages = {
         failedSendTarget: "Connection: {connection} · Model: {model}",
         providerBindingGuideTitle: "Agent configuration needs attention",
         providerBindingGuideProviderRequired:
-            "Sending to “{agent}” requires an Agent Run, but {missing} is missing. Check the Agent configuration and Provider connection.",
+            "Sending to “{agent}” requires an agent run, but {missing} is missing. Check the Agent configuration and Provider connection.",
         providerBindingGuideMissingDefaultModel: "a resolvable default model",
         providerBindingGuideRetry: "Fill default model",
         providerBindingGuideSettings: "Open Settings",

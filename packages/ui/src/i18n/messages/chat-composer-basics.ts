@@ -21,7 +21,7 @@ export const shardMessages = {
         },
         // PLAN-0659 T1.1：run 头的折叠开关 aria-label（run 短码仅展示）。
         runHeader: {
-            toggle: "展开或折叠 run {run}",
+            toggle: "展开或折叠回合 {run}",
         },
         // PLAN-0659 T1.3：消息头投递语义三态（发送 / 抄送 / 被 @）。`listSeparator` 供
         // 名单按 locale 连接（不在视图里硬编码 "、" / ", "）。
@@ -57,7 +57,7 @@ export const shardMessages = {
             summarizeCode: "Summarize this code",
         },
         runHeader: {
-            toggle: "Expand or collapse run {run}",
+            toggle: "Expand or collapse turn {run}",
         },
         // PLAN-0659 T1.3: delivery semantics (to / cc / mentioned). TO/CC are durable in
         // `messages.delivery` jsonb (V120 / PLAN-0665 D3, BL-239 closed), so they survive a

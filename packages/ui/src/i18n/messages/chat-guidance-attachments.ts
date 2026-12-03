@@ -7,7 +7,7 @@ export const i18nRoot = "chat";
 
 export const shardMessages = {
     "zh-Hans": {
-        guidancePanelTitle: "指导当前运行",
+        guidancePanelTitle: "指导当前回合",
         guidancePanelHint: "作为来源明确的用户意图注入下一轮规划",
         guidancePlaceholder: "向当前回合注入指导…",
         guidanceSubmit: "提交指导",
@@ -20,7 +20,7 @@ export const shardMessages = {
         guidanceStatusExpired: "已失效",
         guidanceConsumedAt: "消费于 {time}",
         guidanceExpiredAt: "失效于 {time}",
-        guidanceAuthorSuffix: "by {id}",
+        guidanceAuthorSuffix: "作者 {id}",
         guidanceErrorNotActive: "回合已结束或不再接受指导",
         guidanceErrorForbidden: "无权限指导该回合",
         guidanceErrorNotFound: "回合不存在或已被清理",
@@ -39,7 +39,7 @@ export const shardMessages = {
         run: "运行",
     },
     en: {
-        guidancePanelTitle: "Guide current run",
+        guidancePanelTitle: "Guide current turn",
         guidancePanelHint: "Inject explicit user intent into the next planning round",
         guidancePlaceholder: "Inject guidance into the current turn...",
         guidanceSubmit: "Submit guidance",

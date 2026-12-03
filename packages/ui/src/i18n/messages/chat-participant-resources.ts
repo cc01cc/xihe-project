@@ -34,7 +34,7 @@ export const shardMessages = {
         rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
         rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
         rebindRequiredToast: "会话的模型连接或请求模板不完整：请在会话设置里重新选择连接后再发送",
-        principalMissing: "此会话尚未绑定可用的智能体（Agent principal）",
+        principalMissing: "此会话尚未绑定可用的智能体（智能体主体）",
         principalMissingHint:
             "请在工作区设置 → 智能体管理绑定一个智能体，或联系工作区管理员开通绑定权限后重试",
         // PLAN-0750 V10 (A1-lite): toast 通道专用（与上面的卡片通道分开），经

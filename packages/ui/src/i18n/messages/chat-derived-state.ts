@@ -60,7 +60,7 @@ export const shardMessages = {
         runState: {
             queued: "排队中",
             queuedHint: "已受理，等待执行",
-            reasonAgentDown: "Agent 暂不可用；恢复后会自动执行，也可以停止这一次",
+            reasonAgentDown: "智能体暂不可用；恢复后会自动执行，也可以停止这一次",
             awaitingApproval: "等待审批",
         },
         toolDiagnosticsTitle: "诊断",

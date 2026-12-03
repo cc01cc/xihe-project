@@ -36,7 +36,7 @@ function flatten(node: unknown, prefix = ""): Flat {
     return [];
 }
 
-const LOCALES = ["zh-CN", "en-US"] as const;
+const LOCALES = ["zh-Hans", "en"] as const;
 
 /**
  * 扫描面 = **唯一覆盖路径**。task-26（批 1）把 `resources` 纳入，并**同批删掉** task-22 的
@@ -163,8 +163,8 @@ describe("设置区 + 资源区用户可见文案：不得出现内部编号与�
 // 两键必须逐字等于裁定文案。改词必须同时改这里与 SettingsDomainView 侧断言，防止第三份口径悄悄长出来。
 describe("domainKeysCount 新文案唯一来源（task-29 L-2）", () => {
     const EXPECTED: Record<(typeof LOCALES)[number], string> = {
-        "zh-CN": "本层存有 {count} 个配置值（含只读）",
-        "en-US": "{count} stored values in this layer (incl. read-only)",
+        "zh-Hans": "本层存有 {count} 个配置值（含只读）",
+        en: "{count} stored values in this layer (incl. read-only)",
     };
     for (const locale of LOCALES) {
         it(`${locale}: settings.ia.domainKeysCount 逐字等于裁定文案`, () => {
@@ -172,7 +172,7 @@ describe("domainKeysCount 新文案唯一来源（task-29 L-2）", () => {
             expect(message.settings.ia.domainKeysCount).toBe(EXPECTED[locale]);
             // 徽标量词保持「项 / editable」不变（本次只改 summary 一侧）。
             expect(message.settings.ia.domainEditableCount).toBe(
-                locale === "zh-CN" ? "可编辑 {count} 项" : "{count} editable",
+                locale === "zh-Hans" ? "可编辑 {count} 项" : "{count} editable",
             );
         });
     }

@@ -464,7 +464,7 @@ export const shardMessages = {
             // task-146 (DSD-1512): where the connection key comes from — keep / bind / inline.
             fieldCredentialSource: "Key source",
             credentialCurrent: "Currently bound credential",
-            credentialUnresolved: "Key saved; it cannot be shown again（不可回显）",
+            credentialUnresolved: "Key saved; it cannot be shown again",
             credentialReplace: "Replace credential",
             credentialSelectPlaceholder: "Select an existing credential",
             credentialNoOptionsPlaceholder: "No credentials available",

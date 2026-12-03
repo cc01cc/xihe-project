@@ -10,7 +10,7 @@ export const shardMessages = {
         panelCode: "代码",
         panelChanges: "变更",
         noWorkspaceTitle: "暂无工作区",
-        noWorkspaceBody: "上一个工作区已删除。创建一个新的工作区开始使用文件、终端与 Agent 工具。",
+        noWorkspaceBody: "上一个工作区已删除。创建一个新的工作区开始使用文件、终端与智能体工具。",
         noWorkspaceCreate: "创建工作区",
         noWorkspaceFootnote:
             "每账号同时持有 1 个活动工作区 · 物理目录由系统按 hostRoot/workspaceId 派生，宿主机可直接访问",

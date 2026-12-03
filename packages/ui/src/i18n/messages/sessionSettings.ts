@@ -19,15 +19,15 @@ export const messages = {
             memberPermissionSource: "生效来源：{source}",
             memberPermissionWorkspaceConfig: "去工作区配置",
             isolationTitle: "隔离模式",
-            isolationAffectsNextRun: "切换只影响下一次 run；在途 run 保持原设置。",
+            isolationAffectsNextRun: "切换只影响下一次回合；在途回合保持原设置。",
             isolationLoading: "读取隔离模式…",
-            isolationReadFailed: "读取隔离模式失败。",
-            isolationSaveFailed: "保存隔离模式失败。",
+            isolationReadFailed: "读取隔离模式失败，请重试；持续失败请检查 CP 连接。",
+            isolationSaveFailed: "保存隔离模式失败，请重试；持续失败请检查 CP 连接。",
             isolationSaved: "隔离模式已保存。",
             isolationWorkspaceLabel: "弱隔离（workspace）",
             isolationScopedLabel: "强隔离（scoped）",
             isolationScopedDisabled: "当前工作区不是 MXC 模式，强隔离不可用。",
-            isolationMxcPerCall: "两档都是 MXC per-call；切换不改变运行中的 run。",
+            isolationMxcPerCall: "两档都是 MXC per-call；切换不改变运行中的回合。",
             isolationScopedMeaning: "强隔离是路径前缀 + 读写轴，不是 per-file ACL。",
             isolationHostTitle: "host = unrestricted（宿主执行，路径范围仅供参考）",
             isolationHostInvalidTitle: "不适用的保护",
@@ -43,7 +43,7 @@ export const messages = {
             memberPermissionInherit: "继承自身权限",
             memberPermissionCustom: "自定义会话权限",
             memberPermissionBaseEmpty: "该成员当前没有可用权限。",
-            memberPermissionRunSnapshot: "修改只影响后续回合；在途 Run 保持启动时的权限快照。",
+            memberPermissionRunSnapshot: "修改只影响后续回合；在途回合保持启动时的权限快照。",
             memberPermissionSaved: "成员权限已保存",
             memberPermissionExceedsBase: "会话内权限不能超过成员自身权限。",
             memberPermissionInvalid: "权限原子无效，请重新选择。",
@@ -67,11 +67,12 @@ export const messages = {
             modelTemplate: "请求模板：{template}",
             modelEffectiveNote: "改动对新回复生效；进行中的回合仍用启动时冻结的模型。",
             modelLoading: "正在读取会话模型…",
-            modelReadFailed: "会话模型读取失败。",
+            modelReadFailed: "会话模型读取失败，请重试；持续失败请检查 CP 连接。",
             modelClear: "切回继承",
             modelCleared: "已切回继承",
-            modelClearFailed: "切回继承失败",
-            modelNoPermission: "无权限修改会话模型",
+            modelClearFailed: "切回继承失败，请重试",
+            modelNoPermission:
+                "无权限修改会话模型；请让工作区管理员授予会话配置权限，或改用有权限的账号后再试",
             modelPermissionUnknown: "正在确认模型修改权限…",
             modelPermissionUnreadable:
                 "读取不到会话参与者，无法确认修改权限；这只表示「读不到」，不代表没有权限。",
@@ -80,7 +81,7 @@ export const messages = {
             modelConnectionInvisible: "当前连接不可见或已变更；这里只警示，不会自动改写。",
             modelSave: "保存模型覆盖",
             modelSaved: "模型覆盖已保存",
-            modelSaveFailed: "保存模型覆盖失败",
+            modelSaveFailed: "保存模型覆盖失败，请重试",
             modelIncomplete: "提供方、连接、模型要一起选，或一起留空。",
             modelConnectionNotReady: "所选连接没有可用的 revision，请重新选择连接。",
             modelWhitelistNotice:
@@ -89,7 +90,7 @@ export const messages = {
             configSnapshotDescription:
                 "默认只读摘要；会话覆盖项优先，继承值按来源层折叠。原始键值只在高级区展示。",
             configSnapshotLoading: "正在读取配置快照…",
-            configSnapshotReadFailed: "读取配置快照失败。",
+            configSnapshotReadFailed: "读取配置快照失败，请重试；持续失败请检查 CP 连接。",
             configSnapshotEmpty: "该会话暂无可读配置项。",
             configSnapshotEmptyValue: "（空）",
             configSnapshotClampedFrom: "被窄化前：{value}",
@@ -102,7 +103,7 @@ export const messages = {
             configSnapshotGroupContext: "上下文",
             configSnapshotGroupPermissions: "权限与智能体",
             configSnapshotGroupApproval: "审批",
-            configSnapshotGroupRun: "运行",
+            configSnapshotGroupRun: "回合",
             configSnapshotGroupOther: "其他配置",
             configSnapshotSourceTitle: "来源与元数据",
             configSnapshotAdvancedTitle: "高级：原始配置快照",
@@ -124,7 +125,7 @@ export const messages = {
             configFieldDelegationDepthCeiling: "委派深度硬上限",
             configFieldBudgetAccounting: "预算核算方式",
             configFieldLoopExemptTools: "循环保护豁免工具",
-            configFieldMaxConcurrentRuns: "会话并发 Run 上限",
+            configFieldMaxConcurrentRuns: "会话并发回合上限",
             configFieldAgentPresets: "智能体预设",
             configFieldAgentTemplates: "智能体模板",
             configFieldWakeChainDepth: "唤醒链最大深度",
@@ -187,7 +188,7 @@ export const messages = {
             memberPermissionCustom: "Custom session permission",
             memberPermissionBaseEmpty: "This member currently has no available permission.",
             memberPermissionRunSnapshot:
-                "Changes affect later turns; an in-flight Run keeps the permission snapshot captured at start.",
+                "Changes affect later turns; an in-flight turn keeps the permission snapshot captured at start.",
             memberPermissionSaved: "Member permission saved",
             memberPermissionExceedsBase:
                 "Session permission cannot exceed the member's own permission.",
@@ -214,11 +215,13 @@ export const messages = {
             modelEffectiveNote:
                 "Changes apply to new replies; a running turn keeps the model frozen at start.",
             modelLoading: "Reading the session model…",
-            modelReadFailed: "Could not read the session model.",
+            modelReadFailed:
+                "Could not read the session model; retry, and check the CP connection if it persists.",
             modelClear: "Back to inherited",
             modelCleared: "Switched back to inherited",
-            modelClearFailed: "Could not switch back to inherited",
-            modelNoPermission: "No permission to change the session model",
+            modelClearFailed: "Could not switch back to inherited; please retry",
+            modelNoPermission:
+                "No permission to change the session model; ask a workspace administrator to grant session-configuration permission, or retry with an account that has it.",
             modelPermissionUnknown: "Checking permission to change the session model…",
             modelPermissionUnreadable:
                 "The participant roster is unreadable, so the permission cannot be confirmed; this does not mean it is absent.",
@@ -229,7 +232,7 @@ export const messages = {
                 "The current connection is not visible or has changed; this is a warning only, nothing is rewritten.",
             modelSave: "Save model override",
             modelSaved: "Model override saved",
-            modelSaveFailed: "Could not save the model override",
+            modelSaveFailed: "Could not save the model override; please retry",
             modelIncomplete:
                 "Pick provider, connection and model together, or leave all three empty.",
             modelConnectionNotReady:
@@ -240,7 +243,8 @@ export const messages = {
             configSnapshotDescription:
                 "Read-only summary by default: session overrides come first and inherited values are folded by source layer. Raw keys stay in Advanced.",
             configSnapshotLoading: "Reading the config snapshot…",
-            configSnapshotReadFailed: "Could not read the config snapshot.",
+            configSnapshotReadFailed:
+                "Could not read the config snapshot; retry, and check the CP connection if it persists.",
             configSnapshotEmpty: "No readable config items in this session.",
             configSnapshotEmptyValue: "(empty)",
             configSnapshotClampedFrom: "Before narrowing: {value}",
@@ -254,7 +258,7 @@ export const messages = {
             configSnapshotGroupContext: "Context",
             configSnapshotGroupPermissions: "Permissions and agents",
             configSnapshotGroupApproval: "Approval",
-            configSnapshotGroupRun: "Run",
+            configSnapshotGroupRun: "Turn",
             configSnapshotGroupOther: "Other configuration",
             configSnapshotSourceTitle: "Source and metadata",
             configSnapshotAdvancedTitle: "Advanced: raw config snapshot",
@@ -307,17 +311,19 @@ export const messages = {
             configSnapshotSourceSession: "Session",
             isolationTitle: "Isolation mode",
             isolationAffectsNextRun:
-                "The switch affects only the next run; in-flight runs keep their setting.",
+                "The switch affects only the next turn; in-flight turns keep their setting.",
             isolationLoading: "Reading isolation mode…",
-            isolationReadFailed: "Could not read isolation mode.",
-            isolationSaveFailed: "Could not save isolation mode.",
+            isolationReadFailed:
+                "Could not read isolation mode; retry, and check the CP connection if it persists.",
+            isolationSaveFailed:
+                "Could not save isolation mode; retry, and check the CP connection if it persists.",
             isolationSaved: "Isolation mode saved.",
             isolationWorkspaceLabel: "Weak isolation (workspace)",
             isolationScopedLabel: "Strong isolation (scoped)",
             isolationScopedDisabled:
                 "The workspace is not in MXC mode; strong isolation is unavailable.",
             isolationMxcPerCall:
-                "Both modes are MXC per-call; switching does not change an in-flight run.",
+                "Both modes are MXC per-call; switching does not change an in-flight turn.",
             isolationScopedMeaning:
                 "Strong isolation is a path-prefix + read/write axis, not a per-file ACL.",
             isolationHostTitle: "host = unrestricted (host execution; path scope is advisory only)",

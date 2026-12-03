@@ -153,10 +153,7 @@ describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
                 const root = (messages[SUPPORTED_LOCALES[0]] as unknown as Tree)[
                     manifest.root
                 ] as Tree;
-                let path = firstLeafPath(
-                    root[group.keys[0]],
-                    `${manifest.root}.${group.keys[0]}`,
-                );
+                let path = firstLeafPath(root[group.keys[0]], `${manifest.root}.${group.keys[0]}`);
                 for (const key of group.keys.slice(1)) {
                     if (path) break;
                     path = firstLeafPath(root[key], `${manifest.root}.${key}`);
@@ -164,10 +161,7 @@ describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
                 expect(path, `${group.file} 没有可解析叶子`).toBeTruthy();
                 for (const locale of SUPPORTED_LOCALES) {
                     const resolved = isolated.global.t(path as string, {}, { locale });
-                    expect(
-                        typeof resolved,
-                        `${locale} 解析失败：${path}`,
-                    ).toBe("string");
+                    expect(typeof resolved, `${locale} 解析失败：${path}`).toBe("string");
                     expect(String(resolved).length, `${locale} 空文案：${path}`).toBeGreaterThan(0);
                 }
             }

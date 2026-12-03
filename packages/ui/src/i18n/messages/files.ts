@@ -56,7 +56,7 @@ export const messages = {
             editorList: "列表",
             editorPreview: "预览",
             editorSource: "源码",
-            mobileSheetDescription: "浏览和管理当前 workspace 的文件。",
+            mobileSheetDescription: "浏览和管理当前工作区的文件。",
         },
     },
     en: {

@@ -641,7 +641,7 @@ describe("WorkspaceCreateDialog (task-957)", () => {
     it("是真正的模态对话框：role/aria-modal/名字来自标题（task-49）", async () => {
         await mountCreateDialog(wrappers);
 
-        expectModalDialog("workspace-create-dialog", "dialog", "添加 Workspace");
+        expectModalDialog("workspace-create-dialog", "dialog", "添加工作区");
     });
 
     /**

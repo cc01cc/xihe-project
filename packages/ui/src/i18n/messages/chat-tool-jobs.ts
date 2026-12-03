@@ -38,7 +38,7 @@ export const shardMessages = {
         jobOutputLoadFailed: "加载任务输出失败",
         jobCancelButton: "取消这个 job",
         jobCancelHint: "取消仅终止该 job，不影响本轮对话",
-        jobCancelConfirmHint: "确认取消？该 job（{jobId}）的输出将保留，run 继续。",
+        jobCancelConfirmHint: "确认取消？该 job（{jobId}）的输出将保留，回合继续。",
         jobCancelConfirm: "确认取消",
         jobCancelBack: "返回",
         jobCancelPending: "取消中…",
@@ -85,7 +85,7 @@ export const shardMessages = {
         jobCancelButton: "Cancel this job",
         jobCancelHint: "Only this job is terminated; the chat continues",
         jobCancelConfirmHint:
-            "Cancel this job ({jobId})? Its output is kept and the run continues.",
+            "Cancel this job ({jobId})? Its output is kept and the turn continues.",
         jobCancelConfirm: "Confirm cancel",
         jobCancelBack: "Back",
         jobCancelPending: "Cancelling…",
