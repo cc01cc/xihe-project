@@ -46,82 +46,89 @@ interface DecisionRow {
     reviewDue: boolean;
 }
 
-const copy = {
-    title: "决策记录",
-    description: "待裁定 / 已生效未落实 / 到期复核；生效但没挂 task 的决策会在这里显式告警。",
-    create: "新建决策",
-    refresh: "刷新",
-    export: "导出",
-    loading: "决策加载中…",
-    loadFailed: "决策加载失败",
-    emptyPending: "暂无待裁定决策",
-    emptyPendingDesc: "新建一条 proposed 决策，确认后再由工作区管理员裁定生效。",
-    emptyUnfulfilled: "没有已生效未落实的决策",
-    emptyUnfulfilledDesc: "所有已生效决策都挂了至少一个 task 引用。",
-    emptyReview: "没有到期复核项",
-    emptyReviewDesc: "到达 revisitWhen / deferUntil 的生效决策会出现在这里。",
-    projectKey: "项目线",
-    visibility: "可见性",
-    workspace: "工作区",
-    private: "私有",
-    decided: "裁定",
-    refs: "引用",
-    noRefs: "无引用",
-    evidence: "证据",
-    options: "备选",
-    unfulfilledWarning: "已生效但没挂 task —— 这条决策还没有落在执行物上。",
-    reviewWarning: "已到复核时间 —— 请确认继续有效、被取代或作废。",
-    effective: "裁定生效",
-    void: "作废",
-    voidReason: "作废理由（可选）",
-    confirmVoid: "确认作废",
-    cancel: "取消",
-    createTitle: "标题",
-    summary: "正文/结论",
-    projectKeyField: "项目线标签",
-    refsField: "引用（每行 type:id）",
-    replacesField: "取代的决策 id（逗号分隔）",
-    evidenceField: "证据（每行一条）",
-    optionsField: "被否决的备选（每行一条）",
-    revisitField: "复核时间",
-    deferField: "推迟到",
-    save: "提交为 proposed",
-    saving: "提交中…",
-    createFailed: "创建失败",
-    required: "标题与正文必填",
-    exportFailed: "导出失败",
-    statusProposed: "待裁定",
-    statusEffective: "已生效",
-    statusVoided: "已作废",
-    statusSuperseded: "已被取代",
-} as const;
+const { t } = useI18n();
 
-const SCREENS: Array<{ id: ScreenId; label: string; emptyTitle: string; emptyDesc: string }> = [
+const copy = computed(() => ({
+    title: t("workspaceDecisions.title"),
+    description: t("workspaceDecisions.description"),
+    create: t("workspaceDecisions.create"),
+    refresh: t("workspaceDecisions.refresh"),
+    export: t("workspaceDecisions.export"),
+    loading: t("workspaceDecisions.loading"),
+    loadFailed: t("workspaceDecisions.loadFailed"),
+    emptyPending: t("workspaceDecisions.emptyPending"),
+    emptyPendingDesc: t("workspaceDecisions.emptyPendingDesc"),
+    emptyUnfulfilled: t("workspaceDecisions.emptyUnfulfilled"),
+    emptyUnfulfilledDesc: t("workspaceDecisions.emptyUnfulfilledDesc"),
+    emptyReview: t("workspaceDecisions.emptyReview"),
+    emptyReviewDesc: t("workspaceDecisions.emptyReviewDesc"),
+    projectKey: t("workspaceDecisions.projectKey"),
+    visibility: t("workspaceDecisions.visibility"),
+    workspace: t("workspaceDecisions.workspace"),
+    private: t("workspaceDecisions.private"),
+    decided: t("workspaceDecisions.decided"),
+    refs: t("workspaceDecisions.refs"),
+    noRefs: t("workspaceDecisions.noRefs"),
+    evidence: t("workspaceDecisions.evidence"),
+    options: t("workspaceDecisions.options"),
+    unfulfilledWarning: t("workspaceDecisions.unfulfilledWarning"),
+    reviewWarning: t("workspaceDecisions.reviewWarning"),
+    effective: t("workspaceDecisions.effective"),
+    void: t("workspaceDecisions.void"),
+    voidReason: t("workspaceDecisions.voidReason"),
+    confirmVoid: t("workspaceDecisions.confirmVoid"),
+    cancel: t("workspaceDecisions.cancel"),
+    createTitle: t("workspaceDecisions.titleField"),
+    summary: t("workspaceDecisions.summary"),
+    projectKeyField: t("workspaceDecisions.projectKeyField"),
+    refsField: t("workspaceDecisions.refsField"),
+    replacesField: t("workspaceDecisions.replacesField"),
+    evidenceField: t("workspaceDecisions.evidenceField"),
+    optionsField: t("workspaceDecisions.optionsField"),
+    revisitField: t("workspaceDecisions.revisitField"),
+    deferField: t("workspaceDecisions.deferField"),
+    save: t("workspaceDecisions.save"),
+    saving: t("workspaceDecisions.saving"),
+    createFailed: t("workspaceDecisions.createFailed"),
+    required: t("workspaceDecisions.required"),
+    exportFailed: t("workspaceDecisions.exportFailed"),
+    statusProposed: t("workspaceDecisions.statusProposed"),
+    statusEffective: t("workspaceDecisions.statusEffective"),
+    statusVoided: t("workspaceDecisions.statusVoided"),
+    statusSuperseded: t("workspaceDecisions.statusSuperseded"),
+}));
+
+const SCREENS: Array<{
+    id: ScreenId;
+    labelKey: string;
+    emptyTitleKey: string;
+    emptyDescKey: string;
+}> = [
     {
         id: "pending",
-        label: "待裁定",
-        emptyTitle: copy.emptyPending,
-        emptyDesc: copy.emptyPendingDesc,
+        labelKey: "workspaceDecisions.statusProposed",
+        emptyTitleKey: "workspaceDecisions.emptyPending",
+        emptyDescKey: "workspaceDecisions.emptyPendingDesc",
     },
     {
         id: "unfulfilled",
-        label: "已生效未落实",
-        emptyTitle: copy.emptyUnfulfilled,
-        emptyDesc: copy.emptyUnfulfilledDesc,
+        labelKey: "workspaceDecisions.tabUnfulfilled",
+        emptyTitleKey: "workspaceDecisions.emptyUnfulfilled",
+        emptyDescKey: "workspaceDecisions.emptyUnfulfilledDesc",
     },
     {
         id: "review",
-        label: "到期复核",
-        emptyTitle: copy.emptyReview,
-        emptyDesc: copy.emptyReviewDesc,
+        labelKey: "workspaceDecisions.tabReview",
+        emptyTitleKey: "workspaceDecisions.emptyReview",
+        emptyDescKey: "workspaceDecisions.emptyReviewDesc",
     },
 ];
 
 const STATUS_LABELS: Record<DecisionStatus, string> = {
-    proposed: copy.statusProposed,
-    effective: copy.statusEffective,
-    voided: copy.statusVoided,
-    superseded: copy.statusSuperseded,
+    proposed: "workspaceDecisions.statusProposed",
+    effective: "workspaceDecisions.statusEffective",
+    voided: "workspaceDecisions.statusVoided",
+    superseded: "workspaceDecisions.statusSuperseded",
 };
 
 const STATUS_CLASSES: Record<DecisionStatus, string> = {
@@ -132,7 +139,6 @@ const STATUS_CLASSES: Record<DecisionStatus, string> = {
 };
 
 const route = useRoute();
-const { t } = useI18n();
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 const decisions = ref<DecisionRow[] | null>(null);
 const loading = ref(false);
@@ -231,7 +237,7 @@ function toIso(value: string): string | null {
 async function createDecision(): Promise<void> {
     createError.value = "";
     if (!form.value.title.trim() || !form.value.summary.trim()) {
-        createError.value = copy.required;
+        createError.value = copy.value.required;
         return;
     }
     createBusy.value = true;
@@ -267,7 +273,7 @@ async function createDecision(): Promise<void> {
         showCreate.value = false;
         await load();
     } catch (cause) {
-        createError.value = presentCauseError(t, cause, copy.createFailed).copy;
+        createError.value = presentCauseError(t, cause, copy.value.createFailed).copy;
     } finally {
         createBusy.value = false;
     }
@@ -290,7 +296,7 @@ async function changeState(id: string, action: "effective" | "voided"): Promise<
         voidReason.value = "";
         await load();
     } catch (cause) {
-        actionError.value = presentCauseError(t, cause, copy.createFailed).copy;
+        actionError.value = presentCauseError(t, cause, copy.value.createFailed).copy;
     } finally {
         actionBusy.value = "";
     }
@@ -313,14 +319,14 @@ async function exportDecisions(): Promise<void> {
         anchor.remove();
         URL.revokeObjectURL(url);
     } catch {
-        error.value = copy.exportFailed;
+        error.value = copy.value.exportFailed;
     } finally {
         exporting.value = false;
     }
 }
 
 function statusLabel(status: DecisionStatus): string {
-    return STATUS_LABELS[status];
+    return t(STATUS_LABELS[status]);
 }
 
 function statusClass(status: DecisionStatus): string {
@@ -329,7 +335,7 @@ function statusClass(status: DecisionStatus): string {
 
 function refsText(row: DecisionRow): string {
     return row.refs.length === 0
-        ? copy.noRefs
+        ? copy.value.noRefs
         : row.refs.map((entry) => `${entry.type}:${entry.id}`).join(" · ");
 }
 
@@ -478,7 +484,7 @@ onMounted(() => {
             </p>
             <TabsList class="w-fit">
                 <TabsTrigger v-for="item in SCREENS" :key="item.id" :value="item.id">
-                    {{ item.label }}
+                    {{ t(item.labelKey) }}
                     <span class="ml-1 text-xs tabular-nums text-muted-foreground">
                         {{ counts[item.id] }}
                     </span>
@@ -490,8 +496,8 @@ onMounted(() => {
                     :data-testid="`decisions-empty-${item.id}`"
                 >
                     <EmptyHeader>
-                        <EmptyTitle>{{ item.emptyTitle }}</EmptyTitle>
-                        <EmptyDescription>{{ item.emptyDesc }}</EmptyDescription>
+                        <EmptyTitle>{{ t(item.emptyTitleKey) }}</EmptyTitle>
+                        <EmptyDescription>{{ t(item.emptyDescKey) }}</EmptyDescription>
                     </EmptyHeader>
                 </Empty>
                 <div v-else class="flex flex-col gap-2">

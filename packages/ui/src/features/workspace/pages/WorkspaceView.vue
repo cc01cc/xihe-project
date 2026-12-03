@@ -22,6 +22,7 @@ import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
 import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
+import WorkspaceAgentSessionNotices from "../components/WorkspaceAgentSessionNotices.vue";
 import MobileWorkspaceSheet from "../components/MobileWorkspaceSheet.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import MobileChangesSheet from "../components/MobileChangesSheet.vue";
@@ -31,11 +32,6 @@ import ChatPanel from "../chat/components/ChatPanel.vue";
 import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import { settingsDomainPath } from "../../../lib/settingsIa";
 import BaseModal from "../../../components/shared/BaseModal.vue";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../../../components/ui/collapsible";
 import {
     Select,
     SelectContent,
@@ -259,9 +255,7 @@ function openAgentSessionRecovery(): void {
 }
 
 function openProviderDefaultsSettings(): void {
-    void router.push(
-        settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"),
-    );
+    void router.push(settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"));
 }
 
 const sessionId = computed(() => {
@@ -626,12 +620,31 @@ watch(isMobileViewport, (mobile) => {
                 <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
             </button>
         </div>
-        <WorkspaceSessionsIndex
-            v-if="!onSessionRoute"
-            :workspace-id="workspaceId"
-            @open="openWorkspaceSession"
-            @new="createSessionForWorkspace()"
-        />
+        <template v-if="!onSessionRoute">
+            <WorkspaceSessionsIndex
+                :workspace-id="workspaceId"
+                @open="openWorkspaceSession"
+                @new="createSessionForWorkspace()"
+            />
+            <!--
+                task-1751 P0-01：索引分支以前不渲染任何建会话失败的可见解释 —— 「新建会话」的两个
+                入口都在这里，CP 的 400（PROVIDER_REQUIRED 等）只进 console/toast，用户读到的是
+                「点了没反应」。现在与会话分支共用 `WorkspaceAgentSessionNotices` 同一份实现。
+            -->
+            <WorkspaceAgentSessionNotices
+                :notice="agentSessionNotice"
+                :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
+                :unavailable-action-label="t('workspace.openAgentManagement')"
+                :action-label="agentSessionActionLabel"
+                :provider-setup-required="providerSetupRequired"
+                :provider-settings-label="t('workspace.openProviderSettings')"
+                :technical-detail-label="t('errors.technicalDetail')"
+                :error-code-label="t('errors.errorCodeLabel')"
+                @manage-agents="handleOpenAgentsPanel"
+                @recover="openAgentSessionRecovery"
+                @open-provider-settings="openProviderDefaultsSettings"
+            />
+        </template>
         <div v-else class="flex min-h-0 min-w-0 flex-1">
             <WorkspaceWorkbench
                 ref="workbenchRef"
@@ -664,81 +677,24 @@ watch(isMobileViewport, (mobile) => {
                         （`WorkspaceWorkbench` 的 `session-topbar`），本列不再渲染任何身份行。
                         **状态不在这里**：连接态/沙箱读数仍在底部状态栏（WorkspaceStatusBar）。
                     -->
-                        <!-- PLAN-0622 D27：工作区没有「可用」agent 时必须说明**真实原因**，
-                         不能一律说"尚未绑定"（用户会去重复绑定一个已经绑好的 agent）。 -->
-                        <div
-                            v-if="agentUnavailableReason"
-                            class="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
-                            data-testid="workspace-agent-unavailable-hint"
-                        >
-                            <span>{{ agentUnavailableCopy }}</span>
-                            <button
-                                type="button"
-                                class="rounded border border-amber-500/50 px-2 py-0.5"
-                                data-testid="workspace-agent-unavailable-manage"
-                                @click="handleOpenAgentsPanel"
-                            >
-                                {{ t("workspace.openAgentManagement") }}
-                            </button>
-                        </div>
-                        <!-- task-928：CP 解析不出可用默认时的可操作文案（原样上屏，不改写）。 -->
-                        <div
-                            v-if="agentSessionNotice"
-                            class="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
-                            data-testid="workspace-agent-session-notice"
-                            role="alert"
-                        >
-                            <p>{{ agentSessionNotice.copy }}</p>
-                            <button
-                                type="button"
-                                class="mt-2 rounded border border-amber-500/50 px-2 py-0.5"
-                                data-testid="workspace-agent-session-action"
-                                @click="openAgentSessionRecovery"
-                            >
-                                {{ agentSessionActionLabel }}
-                            </button>
-                            <button
-                                v-if="providerSetupRequired"
-                                type="button"
-                                class="mt-2 ml-2 rounded border border-amber-500/50 px-2 py-0.5"
-                                data-testid="workspace-agent-provider-settings"
-                                @click="openProviderDefaultsSettings"
-                            >
-                                {{ t("workspace.openProviderSettings") }}
-                            </button>
-                            <Collapsible
-                                v-if="agentSessionNotice.code || agentSessionNotice.technicalDetail"
-                            >
-                                <CollapsibleTrigger as-child>
-                                    <button
-                                        type="button"
-                                        class="mt-2 block rounded text-xs text-muted-foreground underline underline-offset-2"
-                                        data-testid="workspace-agent-session-detail-toggle"
-                                    >
-                                        {{ t("errors.technicalDetail") }}
-                                    </button>
-                                </CollapsibleTrigger>
-                                <CollapsibleContent>
-                                    <p
-                                        v-if="agentSessionNotice.code"
-                                        class="mt-1 text-xs text-muted-foreground"
-                                    >
-                                        {{ t("errors.errorCodeLabel") }}
-                                        <code
-                                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
-                                        >
-                                            {{ agentSessionNotice.code }}
-                                        </code>
-                                    </p>
-                                    <pre
-                                        v-if="agentSessionNotice.technicalDetail"
-                                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                                        data-testid="workspace-agent-session-detail-body"
-                                    >
-                                    {{ agentSessionNotice.technicalDetail }}</pre>
-                                </CollapsibleContent>
-                            </Collapsible>
-                        </div>
+                        <!--
+                            task-1751 P0-01：两块通知抽成 `WorkspaceAgentSessionNotices`，
+                            与索引分支共用一份实现（PLAN-0622 D27 / task-928 的语义不变）。
+                        -->
+                        <WorkspaceAgentSessionNotices
+                            :notice="agentSessionNotice"
+                            :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
+                            :unavailable-action-label="t('workspace.openAgentManagement')"
+                            :action-label="agentSessionActionLabel"
+                            :provider-setup-required="providerSetupRequired"
+                            :provider-settings-label="t('workspace.openProviderSettings')"
+                            :technical-detail-label="t('errors.technicalDetail')"
+                            :error-code-label="t('errors.errorCodeLabel')"
+                            @manage-agents="handleOpenAgentsPanel"
+                            @recover="openAgentSessionRecovery"
+                            @open-provider-settings="openProviderDefaultsSettings"
+                        />
+
                         <ChatPanel
                             v-if="sessionId"
                             ref="chatPanelRef"

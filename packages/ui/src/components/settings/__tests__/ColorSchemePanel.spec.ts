@@ -50,6 +50,7 @@ const messages = {
                 modeLight: "浅色",
                 modeDark: "深色",
                 modeSystem: "跟随系统",
+                defaultBadge: "默认",
                 options: {
                     neutral: "中性 Neutral",
                     gray: "灰 Gray",
@@ -142,15 +143,18 @@ describe("ColorSchemePanel", () => {
         expect(localStorage.getItem("xihe-theme")).toBeNull();
     });
 
-    it("DEFAULT 角标只在默认方案项上出现", () => {
+    it("默认角标只在默认方案项上出现，且随界面语言本地化", () => {
         const wrapper = mountPanel();
         const marker = `[data-testid="settings-color-scheme-${DEFAULT_COLOR_SCHEME}"]`;
-        expect(wrapper.find(marker).text()).toContain("DEFAULT");
+        const badge = wrapper.find('[data-testid="settings-color-scheme-default-badge"]');
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe("默认");
+        expect(wrapper.find(marker).text()).toContain("默认");
         const other = COLOR_SCHEMES.find((scheme) => scheme !== DEFAULT_COLOR_SCHEME)!;
         expect(
             wrapper.find(`[data-testid="settings-color-scheme-${other}"]`).text(),
-            "非默认项不该带 DEFAULT 角标",
-        ).not.toContain("DEFAULT");
+            "非默认项不该带默认角标",
+        ).not.toContain("默认");
     });
 
     /**

@@ -19,6 +19,7 @@ export const shardMessages = {
             codeThemeFollow: "跟随主题",
             codeThemeLight: "中性浅色",
             codeThemeDark: "中性深色",
+            defaultBadge: "默认",
             options: {
                 neutral: "中性 Neutral",
                 gray: "灰 Gray",
@@ -317,6 +318,7 @@ export const shardMessages = {
             codeThemeFollow: "Follow theme",
             codeThemeLight: "Neutral light",
             codeThemeDark: "Neutral dark",
+            defaultBadge: "Default",
             options: {
                 neutral: "Neutral",
                 gray: "Gray",

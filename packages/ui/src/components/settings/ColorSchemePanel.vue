@@ -188,9 +188,10 @@ function commitCodeFont(value: unknown): void {
                 -->
                 <span
                     v-if="colorScheme === option.value && isDefault"
+                    data-testid="settings-color-scheme-default-badge"
                     class="ml-auto text-xs text-foreground/60"
                 >
-                    DEFAULT
+                    {{ t("settings.colorScheme.defaultBadge") }}
                 </span>
             </div>
         </RadioGroup>
