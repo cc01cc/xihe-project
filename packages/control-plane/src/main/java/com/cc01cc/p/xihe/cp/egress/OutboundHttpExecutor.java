@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.URL;
@@ -75,7 +76,7 @@ public class OutboundHttpExecutor {
         }
 
         URL url = target.uri().toURL();
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection(proxyFor(target));
         int connectMillis = toTimeoutMillis(connectTimeout, "connect timeout");
         int readMillis = toTimeoutMillis(readTimeout, "read timeout");
         connection.setConnectTimeout(connectMillis);
@@ -140,6 +141,23 @@ public class OutboundHttpExecutor {
 
     int pinnedSocketCreations() {
         return pinnedSocketCreations.get();
+    }
+
+    /**
+     * HTTP has no TLS socket factory to pin the validated DNS answer. A direct
+     * loopback connection would let HttpURLConnection resolve the URL host a
+     * second time. Route the only permitted plain-HTTP form (explicit loopback)
+     * through a one-hop proxy that connects to the already-validated address.
+     */
+    private static Proxy proxyFor(OutboundTarget target) throws IOException {
+        if (!"http".equalsIgnoreCase(target.uri().getScheme()) || !target.loopback()) {
+            return Proxy.NO_PROXY;
+        }
+        if (!target.hasAddresses()) {
+            throw new IOException("loopback target has no validated address");
+        }
+        return new Proxy(Proxy.Type.HTTP,
+                new InetSocketAddress(target.addresses().getFirst(), target.port()));
     }
 
     private static void connect(HttpURLConnection connection) throws IOException {

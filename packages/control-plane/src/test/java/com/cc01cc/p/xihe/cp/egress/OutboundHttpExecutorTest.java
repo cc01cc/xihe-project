@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.egress;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import org.junit.jupiter.api.AfterAll;
@@ -178,6 +179,26 @@ class OutboundHttpExecutorTest {
                 () -> factory.createSocket("pinned.invalid", 443));
         assertThrows(IOException.class,
                 () -> factory.createSocket(new Socket(), "pinned.invalid", 443, true));
+    }
+
+    @Test
+    void loopbackHttpUsesThePinnedAddressWithoutResolvingTheUrlHost() throws Exception {
+        HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        http.createContext("/models", exchange -> respond(exchange, 200, "{\"data\":[]}"));
+        http.start();
+        int httpPort = http.getAddress().getPort();
+        try {
+            OutboundTarget target = new OutboundTarget(
+                    URI.create("http://never-resolves.invalid:" + httpPort + "/models"),
+                    "never-resolves.invalid", httpPort, List.of(address()), true);
+            try (OutboundHttpResponse response = new OutboundHttpExecutor().execute(
+                    target, "GET", Map.of(), null,
+                    Duration.ofSeconds(3), Duration.ofSeconds(3))) {
+                assertEquals(200, response.statusCode());
+            }
+        } finally {
+            http.stop(0);
+        }
     }
 
     @Test

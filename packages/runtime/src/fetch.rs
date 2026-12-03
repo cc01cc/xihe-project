@@ -456,6 +456,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn streamed_utf8_body_is_cut_on_a_character_boundary() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        tokio::spawn(async move {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            let mut request = [0_u8; 1024];
+            let _ = stream.read(&mut request).await;
+            // One byte before the cap plus a 4-byte code point means the cap
+            // lands in the middle of the code point, not on a safe boundary.
+            let prefix = vec![b'a'; MAX_BODY_BYTES - 1];
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                MAX_BODY_BYTES + 3
+            );
+            if stream.write_all(header.as_bytes()).await.is_err() {
+                return;
+            }
+            if stream.write_all(&prefix).await.is_err() {
+                return;
+            }
+            if stream.write_all("💥".as_bytes()).await.is_err() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        });
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(2),
+            fetch_url(
+                Url::parse(&format!("http://{address}/")).expect("url"),
+                &[],
+                Some("text"),
+                Some(1),
+            ),
+        )
+        .await
+        .expect("body limit must not wait for the full response")
+        .expect("fetch");
+        assert!(result.truncated);
+        assert_eq!(result.content.len(), MAX_BODY_BYTES - 1);
+        assert!(result.content.is_char_boundary(result.content.len()));
+        assert!(!result.content.contains('💥'));
+    }
+
+    #[tokio::test]
     #[ignore = "requires public outbound network"]
     async fn public_https_small_response_is_readable() {
         let result = web_fetch("https://example.com/", Some("text"), Some(10))
