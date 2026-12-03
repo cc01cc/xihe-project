@@ -24,6 +24,10 @@
       },
       {
         "role": "button",
+        "name": "工作台"
+      },
+      {
+        "role": "button",
         "name": "切换导航面板"
       },
       {
@@ -100,10 +104,6 @@
       },
       {
         "role": "link",
-        "name": "工作台"
-      },
-      {
-        "role": "link",
         "name": "跳到主内容"
       },
       {
@@ -113,6 +113,10 @@
       {
         "role": "tab",
         "name": "概览"
+      },
+      {
+        "role": "tab",
+        "name": "个人记事本"
       },
       {
         "role": "tab",
@@ -225,6 +229,10 @@
         "name": "Workbench"
       },
       {
+        "role": "button",
+        "name": "Workbench"
+      },
+      {
         "role": "combobox",
         "name": "Add member"
       },
@@ -239,10 +247,6 @@
       {
         "role": "link",
         "name": "Skip to main content"
-      },
-      {
-        "role": "link",
-        "name": "Workbench"
       },
       {
         "role": "tab",
@@ -267,6 +271,10 @@
       {
         "role": "tab",
         "name": "Resources"
+      },
+      {
+        "role": "tab",
+        "name": "Scratchpad"
       },
       {
         "role": "tab",

@@ -23,6 +23,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
+import {
+    collectPageFailures,
+    expectNoPageFailures,
+    type PageFailures,
+} from "./helpers/page-failures";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { setupMockParticipants } from "./helpers/session-matrix";
 import { installApprovalSSE } from "./helpers/approval-sse";
@@ -36,8 +41,13 @@ const AGENT_PRINCIPAL_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const RUN_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
 
-const LOCALES = ["zh-CN", "en-US"] as const;
+/**
+ * Runtime locale SSOT is `zh-Hans` / `en` (task-1440). Snapshot files keep the historical
+ * `zh-CN` / `en-US` keys so existing baselines still parse; the mapping happens at serialization.
+ */
+const LOCALES = ["zh-Hans", "en"] as const;
 type Locale = (typeof LOCALES)[number];
+const SNAPSHOT_LOCALE_KEY = { "zh-Hans": "zh-CN", en: "en-US" } as const;
 
 const UPDATE_BASELINE = process.env.XIHE_A11Y_SNAPSHOT_UPDATE === "1";
 const MOCK_DIR = import.meta.dirname;
@@ -73,7 +83,8 @@ interface CapturedEntry extends NameEntry {
 interface FaceSnapshot {
     task: "task-762";
     face: { id: string; label: string };
-    locales: Record<Locale, NameEntry[]>;
+    /** Snapshot files keep the historical locale keys; runtime locales remain zh-Hans/en. */
+    locales: Record<(typeof SNAPSHOT_LOCALE_KEY)[Locale], NameEntry[]>;
 }
 
 interface Face {
@@ -377,9 +388,34 @@ async function captureStable(page: Page): Promise<CapturedEntry[]> {
 }
 
 async function loadLocale(page: Page, face: Face, locale: Locale): Promise<CapturedEntry[]> {
-    await page.evaluate((value) => localStorage.setItem("xihe-language", value), locale);
-    await page.reload();
+    /**
+     * The canonical runtime keys are `zh-Hans` / `en`. `addInitScript` accumulates across
+     * passes and its relative order is not something this spec should depend on; hand the
+     * requested locale to one one-shot consumer instead. The first init script that runs
+     * applies the value and clears it, so later registered scripts are no-ops.
+     */
+    await page.addInitScript((value) => {
+        // The mock lane is served by `preview-real.html`, whose inline bootstrap hard-codes
+        // `xihe-language = zh-CN`. That is fine for static previews but makes the English pass
+        // impossible to observe. Keep the override local to this snapshot lane: route only this
+        // one key through the requested locale; every other storage write is untouched.
+        const originalSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, nextValue) {
+            const effective = this === localStorage && key === "xihe-language" ? value : nextValue;
+            return originalSetItem.call(this, key, effective);
+        };
+        localStorage.setItem("xihe-language", value);
+    }, locale);
+    await page.goto(face.url);
     await face.ready(page);
+    console.log(
+        "[a11y-locale] requested=" +
+            locale +
+            " stored=" +
+            (await page.evaluate(() => localStorage.getItem("xihe-language"))) +
+            " lang=" +
+            (await page.evaluate(() => document.documentElement.lang)),
+    );
     if (face.afterReady) await face.afterReady(page);
     return captureStable(page);
 }
@@ -465,21 +501,36 @@ function writeJson(file: string, value: unknown): void {
 }
 
 for (const face of FACES) {
-    test(`task-762 ${face.label} 可访问名称快照`, async ({ page }) => {
-        if (face.prepare) await face.prepare(page);
-        await page.goto(face.url);
-
+    test(`task-762 ${face.label} 可访问名称快照`, async ({ page, mockAllow }) => {
+        const extraPages: Page[] = [];
+        const extraFailures: PageFailures[] = [];
         const captured = {} as Record<Locale, CapturedEntry[]>;
-        for (const locale of LOCALES) {
-            captured[locale] = await loadLocale(page, face, locale);
+        try {
+            for (const locale of LOCALES) {
+                // Each locale gets a fresh document. Reusing one page makes the second locale
+                // depend on init-script ordering and on refs hydrated by the first document.
+                const target = locale === LOCALES[0] ? page : await page.context().newPage();
+                if (target !== page) {
+                    extraPages.push(target);
+                    extraFailures.push(collectPageFailures(target));
+                }
+                if (face.prepare) await face.prepare(target);
+                captured[locale] = await loadLocale(target, face, locale);
+            }
+        } finally {
+            const allow = (Array.isArray(mockAllow) ? mockAllow : []).map(
+                (pattern) => new RegExp(pattern),
+            );
+            for (const failures of extraFailures) expectNoPageFailures(failures, allow);
+            for (const target of extraPages) await target.close();
         }
 
         const snapshot: FaceSnapshot = {
             task: "task-762",
             face: { id: face.id, label: face.label },
             locales: {
-                "zh-CN": captured["zh-CN"].map(({ role, name }) => ({ role, name })),
-                "en-US": captured["en-US"].map(({ role, name }) => ({ role, name })),
+                "zh-CN": captured["zh-Hans"].map(({ role, name }) => ({ role, name })),
+                "en-US": captured["en"].map(({ role, name }) => ({ role, name })),
             },
         };
         writeJson(snapshotPath(CURRENT_DIR, face), snapshot);
@@ -495,7 +546,7 @@ for (const face of FACES) {
                 }
             });
         }
-        const cjkNames = captured["en-US"]
+        const cjkNames = captured["en"]
             .filter((entry) => CJK.test(entry.name))
             .map((entry) => `[${entry.role}] "${entry.name}"`);
         // 两类缺口一次报全（先报空名会遮住 CJK，上一版实测把 23 条 CJK 藏掉了）。
@@ -518,7 +569,10 @@ for (const face of FACES) {
         const baseline = JSON.parse(readFileSync(baselineFile, "utf8")) as FaceSnapshot;
         const driftLines: string[] = [];
         for (const locale of LOCALES) {
-            const drift = diffEntries(baseline.locales[locale] ?? [], captured[locale]);
+            const drift = diffEntries(
+                baseline.locales[SNAPSHOT_LOCALE_KEY[locale]] ?? [],
+                captured[locale],
+            );
             const text = formatDrift(drift);
             if (text) driftLines.push(`${locale}:\n${text}`);
         }

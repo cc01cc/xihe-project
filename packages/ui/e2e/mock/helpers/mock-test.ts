@@ -27,7 +27,7 @@
  * 全绿或全红都会让门禁失去意义（`page-failures.ts` 头注释有同源说明）。
  */
 import { test as base, expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { collectPageFailures, expectNoPageFailures, type PageFailures } from "./page-failures";
 
 /**
@@ -56,7 +56,7 @@ export const test = base.extend<MockGateFixtures>({
     mockAllow: [[...DEFAULT_MOCK_ALLOW], { option: true }],
     pageFailures: [
         async (
-            { page, mockAllow }: { page: Page; mockAllow: string[] },
+            { context, page, mockAllow }: { context: BrowserContext; page: Page; mockAllow: string[] },
             use: (value: PageFailures) => Promise<void>,
         ) => {
             const failures: PageFailures = collectPageFailures(page);
@@ -64,7 +64,11 @@ export const test = base.extend<MockGateFixtures>({
             // Vite proxy 返回 502，console-error 门禁因此把 6 条无关断言判红。用与路由守卫失败回退
             // 一致的语义（`router/index.ts` 的 `{initialized:true}`）兜底；业务 spec 自己后注册
             // 的 route 仍按 Playwright 后注册优先覆盖本兜底。
-            await page.route("**/api/v1/auth/bootstrap-status", (route) =>
+            // Register these entry-shell probes on the context, not one page. Specs may open
+            // sibling pages (for example the a11y zh/en passes); page.route is not inherited by
+            // context.newPage(), so a page-level fallback leaks those probes to Vite's proxy.
+            // Spec-level page.route remains the more specific override for intentional cases.
+            await context.route("**/api/v1/auth/bootstrap-status", (route) =>
                 route.fulfill({
                     status: 200,
                     contentType: "application/json",
@@ -75,7 +79,7 @@ export const test = base.extend<MockGateFixtures>({
             // before any setupMockAuth fixture exists. These two probes are shell startup
             // reads, not test assertions; without a neutral answer they reach Vite's
             // proxy as 502 and fail the shared page-failure gate.
-            await page.route(/\/api\/v1\/health$/, (route) => {
+            await context.route(/\/api\/v1\/health$/, (route) => {
                 if (route.request().method() !== "GET") return route.fallback();
                 return route.fulfill({
                     status: 200,
@@ -83,7 +87,7 @@ export const test = base.extend<MockGateFixtures>({
                     body: JSON.stringify({ status: "UP" }),
                 });
             });
-            await page.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, (route) => {
+            await context.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, (route) => {
                 if (route.request().method() !== "GET") return route.fallback();
                 return route.fulfill({
                     status: 200,

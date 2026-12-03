@@ -8,14 +8,6 @@
     "zh-CN": [
       {
         "role": "button",
-        "name": "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭"
-      },
-      {
-        "role": "button",
-        "name": "不选由默认 TO 作答；选了相当于 @（重要通知，不受免打扰影响，可多选）"
-      },
-      {
-        "role": "button",
         "name": "查看工作区环境"
       },
       {
@@ -60,6 +52,10 @@
       },
       {
         "role": "button",
+        "name": "工作台"
+      },
+      {
+        "role": "button",
         "name": "关闭 监控"
       },
       {
@@ -81,6 +77,10 @@
       {
         "role": "button",
         "name": "解释选中的文件"
+      },
+      {
+        "role": "button",
+        "name": "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复"
       },
       {
         "role": "button",
@@ -188,10 +188,6 @@
       },
       {
         "role": "link",
-        "name": "工作台"
-      },
-      {
-        "role": "link",
         "name": "跳到主内容"
       },
       {
@@ -212,10 +208,6 @@
       }
     ],
     "en-US": [
-      {
-        "role": "button",
-        "name": "↑↓ to choose · Enter to confirm · Tab to complete · Esc to close"
-      },
       {
         "role": "button",
         "name": "Attachment"
@@ -286,10 +278,6 @@
       },
       {
         "role": "button",
-        "name": "Leave empty and the default TO answers; selecting is equivalent to @ (important notification, not muted by do-not-disturb, multi-select)"
-      },
-      {
-        "role": "button",
         "name": "List files"
       },
       {
@@ -335,6 +323,10 @@
       {
         "role": "button",
         "name": "New workspace"
+      },
+      {
+        "role": "button",
+        "name": "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply"
       },
       {
         "role": "button",
@@ -389,16 +381,16 @@
         "name": "Workbench"
       },
       {
+        "role": "button",
+        "name": "Workbench"
+      },
+      {
         "role": "combobox",
         "name": "Send"
       },
       {
         "role": "link",
         "name": "Skip to main content"
-      },
-      {
-        "role": "link",
-        "name": "Workbench"
       },
       {
         "role": "tab",

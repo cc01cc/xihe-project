@@ -494,7 +494,9 @@ test.describe("task-83 ① 深色模式", () => {
     });
 
     test("dark 下不得出现纯黑背景（避免极端对比眩光）", async ({ page }) => {
-        await gotoDark(page, "/workbench/" + WS, "workspace-workbench");
+        // The workbench container only exists on a concrete session route; the workspace root
+        // is the sessions index. The dark-theme check needs the shell, not the old container.
+        await gotoDark(page, "/workbench/" + WS, "workspace-sessions-index");
         // 不用 probe() 读 body：其可见性判据是 offsetParent !== null，而 body 恒为 null
         // ⇒ probe 对 body 一律抛 no visible element。这是探针限制，不是页面缺陷。
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);

@@ -13,9 +13,9 @@ const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 /**
  * task-174 两条**定向**读数（Lead 2026-11-15 要求：两个读数冲突时不许选一个信）。
  *
- * ① 状态栏 `aria-current`：S2a 那轮读到「状态栏内恒 1 处」(`cac2a82b9`)，本批在 chat 页读到 0。
- *    定向做法 = 换**确实有面包屑**的页面（scheduled-tasks）再读，并同时报「该页有没有面包屑元素」。
- *    结论只能是甲（本批回归）/ 乙（该页本来没有面包屑 ⇒ 0 是正确值，判据要改写成「有面包屑时 1 处」）。
+ * ① 状态栏 `aria-current`：旧口径在 chat 页读到 0，但 task-1796 收口后会话页也有
+ *    「工作台 › 工作区 › 会话」三段，末段是唯一当前页。这里同时报属性计数、`page` 计数、
+ *    节点明细与状态栏实例数，避免把 `aria-current="false"` 或重复挂载误读成「两个当前页」。
  *
  * ② 顶部全局页签行：`v-if="tabs.length > 0 && claims === 0"` —— **条件隐藏 ≠ 实例移除**。
  *    必须在**确实有 tab 打开**（`v-if` 为真）的页面读实例数；为 0 才说明实例真的不再渲染。
@@ -37,7 +37,21 @@ test.describe("task-174 定向读数", () => {
             });
             const bar = page.locator('[data-testid="workspace-status-bar"]');
             reads[target.name] = {
+                statusBarInstances: await bar.count(),
                 statusBarAriaCurrent: await bar.locator("[aria-current]").count(),
+                statusBarAriaCurrentPage: await bar
+                    .locator('[aria-current="page"]')
+                    .count(),
+                statusBarAriaCurrentNodes: await bar
+                    .locator("[aria-current]")
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) => ({
+                            tag: node.tagName.toLowerCase(),
+                            dataSlot: node.getAttribute("data-slot"),
+                            current: node.getAttribute("aria-current"),
+                            text: (node.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40),
+                        })),
+                    ),
                 breadcrumbAny: await page
                     .locator(
                         '[data-testid*="breadcrumb"], nav[aria-label*="面包屑"], [aria-label*="readcrumb"]',
@@ -50,6 +64,16 @@ test.describe("task-174 定向读数", () => {
         console.log("[task174-targeted] " + JSON.stringify(reads));
         // 只钉「两个页面都读到了」，结论由读数 + 卡面裁定，不在这里强行判甲/乙。
         expect(Object.keys(reads)).toEqual(["chat", "scheduled"]);
+        // 新 IA 下 chat 与 scheduled 都必须恰好一个状态栏、一个 `aria-current="page"`；
+        // 计数包含属性而非节点时，`=2` 可能只是根段写了 `false`，不能据此判重复当前项。
+        for (const [name, reading] of Object.entries(reads)) {
+            const r = reading as {
+                statusBarInstances: number;
+                statusBarAriaCurrentPage: number;
+            };
+            expect(r.statusBarInstances, name + " 只挂一个状态栏").toBe(1);
+            expect(r.statusBarAriaCurrentPage, name + " 只保留一个 aria-current=page").toBe(1);
+        }
     });
 
     test("② 有 tab 打开时：全局行实例数（条件隐藏 vs 实例移除）", async ({ page }) => {
