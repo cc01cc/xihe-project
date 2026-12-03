@@ -32,8 +32,17 @@ const sessions = computed<Session[]>(() => {
         .filter((session) => !session.kind || session.kind !== "SPAWN")
         .sort((left, right) => (right.updatedAt || "").localeCompare(left.updatedAt || ""));
 });
-const sessionTitle = (session: Session): string =>
-    session.title?.trim() || defaultSessionTitle.value;
+/**
+ * Both the API normalizer and the store materialize a missing title as the literal
+ * `"Untitled"` (the CP uses the same sentinel). That wire sentinel is not a product title:
+ * render the localized default in every locale so a Chinese UI never shows English text.
+ * A user-authored title that happens to be `"Untitled"` is indistinguishable on this wire,
+ * so this view treats the sentinel as "missing" by design.
+ */
+const sessionTitle = (session: Session): string => {
+    const title = session.title?.trim();
+    return title && title !== "Untitled" ? title : defaultSessionTitle.value;
+};
 
 async function load(): Promise<void> {
     if (!props.workspaceId) return;

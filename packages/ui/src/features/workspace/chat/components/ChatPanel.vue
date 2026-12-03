@@ -550,3 +550,39 @@ watch(isStreaming, (streaming, previous) => {
         />
     </div>
 </template>
+
+<style scoped>
+/*
+ * task-1796: the composer's attachment and recipient surfaces are dense at narrow widths.
+ * Keep the visual primitives untouched (they are owned by other components) and constrain
+ * the slots from the composition root: filenames truncate instead of widening the strip,
+ * and the TO/CC row lets the left field absorb pressure first.
+ *
+ * DOM seams are the stable testids already used by the composer specs. This is a layout
+ * repair only; no new state or second styling system.
+ */
+:deep([data-testid="selected-attachment"]) {
+    max-width: min(100%, 10rem);
+}
+
+:deep([data-testid="selected-attachment"] > div:first-child > span) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:deep([data-testid="composer-recipient-row"]) {
+    overflow-x: clip;
+}
+
+:deep([data-testid="composer-recipient-row"] > [data-testid="to-targets-bar"]) {
+    flex: 1 1 0;
+}
+
+:deep([data-testid="composer-recipient-row"] [data-testid="cc-bar"]) {
+    flex: 0 1 14rem;
+    max-width: min(14rem, 45%);
+}
+</style>

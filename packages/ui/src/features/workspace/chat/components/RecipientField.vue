@@ -62,9 +62,12 @@ const displayNameOf = (participantId: string) =>
     t("workspace.participantUnknownName");
 
 const selected = computed(() => props.modelValue.map((id) => ({ id, name: displayNameOf(id) })));
+const notifiableCount = computed(
+    () => props.candidates.filter((item) => !item.disabledAt && Boolean(item.displayName)).length,
+);
 const emptySearchHint = computed(() =>
     selected.value.length === 0 && !query.value.trim()
-        ? t("workspace.recipientSearchHint", { count: props.candidates.length })
+        ? t("workspace.recipientSearchHint", { count: notifiableCount.value })
         : "",
 );
 

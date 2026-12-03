@@ -34,6 +34,7 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { ShieldAlert } from "@lucide/vue";
 import {
     Breadcrumb,
@@ -50,6 +51,7 @@ import { useCpConnectionStore } from "../../../stores/cpConnection";
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { WORKSPACE_PICKER_PATH } from "../../../lib/routes";
+import { clearTabWorkspace } from "../../../lib/workspaceContext";
 
 const { t } = useI18n();
 const agentStore = useAgentStore();
@@ -82,6 +84,7 @@ const showSandboxReading = computed(() => auth.workspace?.executionMode === "win
  * 所以导航行那边**必须**去掉 `aria-current`，否则一页里有两个「当前页」。
  */
 const { trail } = useWorkspaceNav();
+const route = useRoute();
 /**
  * task-1753：面包屑读作「工作台 › <当前工作区名> › <页面>」。
  *
@@ -95,6 +98,27 @@ const { trail } = useWorkspaceNav();
 const moduleLabel = computed(() => t("sidebar.workbench"));
 /** First breadcrumb segment is the global workbench picker, not a workspace-root pseudo-link. */
 const workbenchPickerPath = WORKSPACE_PICKER_PATH;
+/**
+ * `RouterLink` cannot clear the tab workspace itself. Going through the picker with a live tab
+ * context would otherwise restore straight back into this workspace, which makes the first
+ * segment a pseudo-link again. Use the same one-shot handler as the shell's "switch workspace"
+ * action: clear the tab context, then navigate to the picker entry.
+ */
+const router = useRouter();
+function openWorkbenchPicker(): void {
+    clearTabWorkspace();
+    void router.push(workbenchPickerPath);
+}
+
+/**
+ * A concrete session is a container-level page, not a workspace secondary page, so the route
+ * table intentionally omits `meta.workspacePage` for it. The status bar still needs the
+ * third layer: `Workbench > Workspace > Session`. Keep this a presentation-only label; the
+ * session title remains the page's own content and is not duplicated in the breadcrumb.
+ */
+const sessionPageLabel = computed(() =>
+    route.name === "workbench-session" ? t("workspaceNav.session") : null,
+);
 
 /** 待审批总数：全局 store，**本组件直接读**（壳层也拿得到，不需要 props 透传）。 */
 const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
@@ -242,9 +266,15 @@ const usageCostTitle = computed(() =>
                             （根链接 + 末段 `BreadcrumbPage`）。一页只能有一个：这里显式降级成
                             `aria-current="false"`（ARIA 规范里「明确不是当前项」），末段保留唯一的 page。
                         -->
-                        <RouterLink :to="workbenchPickerPath" aria-current-value="false">{{
-                            moduleLabel
-                        }}</RouterLink>
+                        <button
+                            type="button"
+                            data-testid="workspace-breadcrumb-workbench"
+                            class="cursor-pointer"
+                            aria-current="false"
+                            @click="openWorkbenchPicker"
+                        >
+                            {{ moduleLabel }}
+                        </button>
                     </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
@@ -260,9 +290,11 @@ const usageCostTitle = computed(() =>
                         {{ trail.container.label }}
                     </span>
                 </BreadcrumbItem>
-                <BreadcrumbSeparator v-if="trail.page" />
-                <BreadcrumbItem v-if="trail.page">
-                    <BreadcrumbPage>{{ t(trail.page.labelKey) }}</BreadcrumbPage>
+                <BreadcrumbSeparator v-if="trail.page || sessionPageLabel" />
+                <BreadcrumbItem v-if="trail.page || sessionPageLabel">
+                    <BreadcrumbPage>{{
+                        trail.page ? t(trail.page.labelKey) : sessionPageLabel
+                    }}</BreadcrumbPage>
                 </BreadcrumbItem>
             </BreadcrumbList>
         </Breadcrumb>

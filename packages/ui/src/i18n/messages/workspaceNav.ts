@@ -6,6 +6,7 @@ export const messages = {
             ariaLabel: "工作区导航",
             breadcrumbLabel: "工作区导航位置",
             workspaceContainer: "工作区",
+            session: "会话",
             // task-1564 / D-1963：工作区**根页**是只读「概览」（`/workspace/:id`）。
             overview: "概览",
             sessionsIndex: "会话索引",
@@ -216,6 +217,7 @@ export const messages = {
             ariaLabel: "Workspace navigation",
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
+            session: "Session",
             overview: "Overview",
             sessionsIndex: "Session index",
             environment: "Environment",

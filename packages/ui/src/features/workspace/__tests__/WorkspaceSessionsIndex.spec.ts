@@ -87,4 +87,24 @@ describe("WorkspaceSessionsIndex", () => {
         await flushPromises();
         expect(alert.text()).toContain("WORKSPACE_BUSY");
     });
+
+    it("renders the localized default title when the wire sentinel is Untitled", async () => {
+        const store = useSessionStore();
+        const untitled = session({ title: "Untitled" });
+        vi.spyOn(store, "loadWorkspaceSessions").mockResolvedValue([untitled]);
+        store.sessions = [untitled];
+
+        const wrapper = mount(WorkspaceSessionsIndex, {
+            props: { workspaceId: WORKSPACE_ID },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const row = wrapper.get(`[data-testid="sessions-index-item-${untitled.id}"]`);
+        expect(row.text()).toContain(i18n.global.t("workspace.sessionDefaultTitle"));
+        expect(row.text()).not.toContain("Untitled");
+        expect(row.attributes("aria-label")).toBe(
+            i18n.global.t("workspace.sessionDefaultTitle"),
+        );
+    });
 });

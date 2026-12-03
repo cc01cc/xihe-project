@@ -26,7 +26,10 @@ const i18n = createI18n({
                     recipientEmpty: "没有匹配的成员",
                 },
             },
-            workspace: { participantUnknownName: "未知成员" },
+            workspace: {
+                participantUnknownName: "未知成员",
+                recipientSearchHint: "输入成员名搜索；当前会话可通知 {count} 位成员",
+            },
         },
     },
 });
@@ -152,6 +155,24 @@ describe("RecipientField — 自由输入兜底", () => {
 });
 
 describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）", () => {
+    it("shows the search hint only before selection/typing, counting notifiable candidates", () => {
+        const wrapper = mountField({
+            candidates: [
+                ...ROSTER,
+                { ...candidate("id-disabled", "停用成员"), disabledAt: "2026-12-01T00:00:00Z" },
+            ],
+        });
+        const hint = wrapper.get('[data-testid="cc-search-hint"]');
+        expect(hint.text()).toBe("输入成员名搜索；当前会话可通知 2 位成员");
+
+        return wrapper
+            .get('[data-testid="cc-input"]')
+            .setValue("林")
+            .then(() => {
+                expect(wrapper.find('[data-testid="cc-search-hint"]').exists()).toBe(false);
+            });
+    });
+
     it("候选列表是绝对定位 overlay：不占文档流，锚在字段容器的 relative 上", async () => {
         const wrapper = mountField();
         await wrapper.get('[data-testid="cc-input"]').setValue("林");
