@@ -23,10 +23,29 @@ pub(all) struct JwtUser {
 ///|
 pub(all) struct JwtCaseResult {
   id : String
+  category : String
   expected : String
   actual : String
   expected_reason : String
   reason : String
+  known_gap_id : String
+}
+
+///|
+fn case_matches(result : JwtCaseResult) -> Bool {
+  result.expected == result.actual &&
+  (result.expected == "accept" || result.expected_reason == result.reason)
+}
+
+///|
+pub fn case_status(result : JwtCaseResult) -> String {
+  if !case_matches(result) {
+    "FAIL"
+  } else if result.known_gap_id != "" {
+    "KNOWN_GAP"
+  } else {
+    "PASS"
+  }
 }
 
 ///|
@@ -224,7 +243,11 @@ pub fn evaluate_token(
   }
   if algorithm != "HS256" {
     return Reject(
-      if algorithm == "none" { "algorithm-none" } else { "algorithm-mismatch" },
+      if algorithm == "none" {
+        "algorithm-none"
+      } else {
+        "algorithm-mismatch"
+      },
     )
   }
   let key = match kind {
@@ -491,6 +514,9 @@ pub fn run_fixture(fixture_text : String) -> Array[JwtCaseResult] {
     let id = json_string(case.get_or_default("id", @json.Json::string(""))).unwrap_or(
       "",
     )
+    let category = json_string(
+      case.get_or_default("category", @json.Json::string("")),
+    ).unwrap_or("")
     let kind = match
       json_string(case.get_or_default("kind", @json.Json::string(""))) {
       Some("refresh") => Refresh
@@ -542,7 +568,18 @@ pub fn run_fixture(fixture_text : String) -> Array[JwtCaseResult] {
       Accept => "accept"
       Reject(value) => value
     }
-    results.push({ id, expected, actual, expected_reason, reason, })
+    let known_gap_id = json_string(
+      case.get_or_default("gapId", @json.Json::string("")),
+    ).unwrap_or("")
+    results.push({
+      id,
+      category,
+      expected,
+      actual,
+      expected_reason,
+      reason,
+      known_gap_id,
+    })
   }
   results
 }
@@ -552,30 +589,36 @@ pub fn results_json(results : Array[JwtCaseResult]) -> String {
   let total = results.length()
   let pass = results
     .iter()
-    .filter(fn(result) {
-      result.expected == result.actual &&
-      (result.expected == "accept" || result.expected_reason == result.reason)
-    })
+    .filter(fn(result) { case_status(result) == "PASS" })
     .count()
-  let fail = total - pass
+  let known_gap = results
+    .iter()
+    .filter(fn(result) { case_status(result) == "KNOWN_GAP" })
+    .count()
+  let fail = results
+    .iter()
+    .filter(fn(result) { case_status(result) == "FAIL" })
+    .count()
   let cases : Array[@json.Json] = []
   for result in results {
-    let matched = result.expected == result.actual &&
-      (result.expected == "accept" || result.expected_reason == result.reason)
     cases.push({
       "id": @json.Json::string(result.id),
+      "category": @json.Json::string(result.category),
       "expected": @json.Json::string(result.expected),
       "actual": @json.Json::string(result.actual),
       "reason": @json.Json::string(result.reason),
       "expectedReason": @json.Json::string(result.expected_reason),
-      "status": @json.Json::string(if matched { "PASS" } else { "FAIL" }),
+      "knownGapId": @json.Json::string(result.known_gap_id),
+      "status": @json.Json::string(case_status(result)),
     })
   }
   let body : @json.Json = {
     "contract": @json.Json::string("auth-policy/jwt"),
     "research": @json.Json::boolean(true),
+    "implementation": @json.Json::string("moonbit"),
     "total": @json.Json::number(total.to_double()),
     "pass": @json.Json::number(pass.to_double()),
+    "knownGap": @json.Json::number(known_gap.to_double()),
     "fail": @json.Json::number(fail.to_double()),
     "cases": @json.Json::array(cases),
   }

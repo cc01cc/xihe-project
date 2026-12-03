@@ -14,13 +14,14 @@ async fn main {
   @fs.write_file(output, json, create_mode=CreateOrTruncate)
   let fail = results
     .iter()
-    .filter(fn(result) {
-      result.expected != result.actual ||
-      (result.expected == "reject" && result.expected_reason != result.reason)
-    })
+    .filter(fn(result) { @app.case_status(result) == "FAIL" })
+    .count()
+  let known_gap = results
+    .iter()
+    .filter(fn(result) { @app.case_status(result) == "KNOWN_GAP" })
     .count()
   println(
-    "jwt fixtures total=\{results.length()} fail=\{fail} result=\{output}",
+    "jwt fixtures total=\{results.length()} knownGap=\{known_gap} fail=\{fail} result=\{output}",
   )
   if fail > 0 {
     @env.exit(1)

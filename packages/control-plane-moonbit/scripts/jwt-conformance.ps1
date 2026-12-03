@@ -14,6 +14,9 @@ if (-not (Test-Path -LiteralPath $moon)) {
 }
 $fixture = Join-Path $repoRoot "spec\fixtures\auth-policy\jwt-vectors.json"
 $result = Join-Path $packageRoot "conformance\results\jwt-fixtures.json"
+$commit = (& git -C $repoRoot rev-parse HEAD).Trim()
+$moonVersion = ((& $moon version --all | Out-String) -split "`r?`n" |
+  ForEach-Object { $_ -replace "\s+[A-Za-z]:\\.*$", "" }) -join "`n"
 $oldMoonHome = $env:MOON_HOME
 $oldPath = $env:Path
 $oldFixture = $env:XH_MOON_CP_JWT_FIXTURE
@@ -43,4 +46,27 @@ try {
   $env:XH_MOON_CP_JWT_FIXTURE = $oldFixture
   $env:XH_MOON_CP_JWT_RESULT = $oldResult
 }
+
+$raw = Get-Content -LiteralPath $result -Raw | ConvertFrom-Json
+$enriched = [ordered]@{
+  contract = $raw.contract
+  version = 1
+  research = $raw.research
+  implementation = $raw.implementation
+  generatedAt = (Get-Date).ToUniversalTime().ToString("o")
+  moonVersion = $moonVersion
+  commit = $commit
+  fixture = "spec/fixtures/auth-policy/jwt-vectors.json"
+  total = $raw.total
+  pass = $raw.pass
+  knownGap = $raw.knownGap
+  fail = $raw.fail
+  cases = @($raw.cases)
+}
+$jsonResult = ($enriched | ConvertTo-Json -Depth 12).Replace("`r`n", "`n")
+[System.IO.File]::WriteAllText(
+  $result,
+  "$jsonResult`n",
+  [System.Text.UTF8Encoding]::new($false)
+)
 Write-Output "result=$result"

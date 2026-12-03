@@ -14,6 +14,8 @@ pub fn base64url_decode(String) -> Bytes?
 
 pub fn base64url_encode(Bytes) -> String
 
+pub fn case_status(JwtCaseResult) -> String
+
 pub fn create_token(@json.Json, String, String, Int64) -> String
 
 pub fn decode_json_part(String) -> @json.Json?
@@ -101,10 +103,12 @@ pub(all) struct EventCatalogSummary {
 
 pub(all) struct JwtCaseResult {
   id : String
+  category : String
   expected : String
   actual : String
   expected_reason : String
   reason : String
+  known_gap_id : String
 }
 
 pub(all) enum JwtKind {

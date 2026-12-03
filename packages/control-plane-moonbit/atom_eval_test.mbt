@@ -13,8 +13,13 @@ async test "shared atom decisions fixture matches all non-canonical cases" {
     .iter()
     .filter(fn(result) {
       result.actual != "skip" &&
-      (result.expected != result.actual ||
-        (result.expected_code != "" && result.expected_code != result.actual_code))
+      (
+        result.expected != result.actual ||
+        (
+          result.expected_code != "" &&
+          result.expected_code != result.actual_code
+        )
+      )
     })
     .to_array()
   assert_eq(failures.length(), 0)

@@ -1,15 +1,15 @@
 ///|
 pub(all) struct EventCatalogSummary {
   contract : String
-  version : Int
-  channels : Int
-  operations : Int
-  event_types : Int
-  valid_fixtures : Int
-  invalid_fixtures : Int
-  dedupe_cases : Int
-  automation_actions : Int
-  advice_actions : Int
+  version : Int32
+  channels : Int32
+  operations : Int32
+  event_types : Int32
+  valid_fixtures : Int32
+  invalid_fixtures : Int32
+  dedupe_cases : Int32
+  automation_actions : Int32
+  advice_actions : Int32
 }
 
 ///|
@@ -61,7 +61,8 @@ pub fn inspect_event_catalog(
   if contract != "event-catalog" {
     return None
   }
-  let version = match manifest_map.get_or_default("version", @json.Json::null()) {
+  let version = match
+    manifest_map.get_or_default("version", @json.Json::null()) {
     @json.Json::Number(number, ..) => number.to_int()
     _ => return None
   }

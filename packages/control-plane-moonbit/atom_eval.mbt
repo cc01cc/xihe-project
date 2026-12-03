@@ -65,7 +65,10 @@ fn atom_eval_contains(values : Array[String], value : String) -> Bool {
 }
 
 ///|
-fn atom_eval_canonical_action(value : String, fixtures : AtomFixtures) -> String? {
+fn atom_eval_canonical_action(
+  value : String,
+  fixtures : AtomFixtures,
+) -> String? {
   let bare = match value.strip_prefix("action:") {
     Some(rest) => rest.to_owned()
     None => value
@@ -95,16 +98,21 @@ fn atom_eval_resource(atom : Map[String, @json.Json]) -> String {
 ///|
 fn atom_eval_fs_parts(value : String) -> (String, String)? {
   match value.strip_prefix("fs:") {
-    Some(rest) => match rest.to_owned().split_once("/") {
-      Some((root, path)) => Some((root.to_owned(), path.to_owned()))
-      None => Some((rest.to_owned(), ""))
-    }
+    Some(rest) =>
+      match rest.to_owned().split_once("/") {
+        Some((root, path)) => Some((root.to_owned(), path.to_owned()))
+        None => Some((rest.to_owned(), ""))
+      }
     None => None
   }
 }
 
 ///|
-fn atom_eval_glob(pattern : String, resource : String, structured : Bool) -> Bool {
+fn atom_eval_glob(
+  pattern : String,
+  resource : String,
+  structured : Bool,
+) -> Bool {
   if pattern == "*" {
     return true
   }
@@ -146,17 +154,23 @@ fn atom_eval_resource_matches(
   if resource.has_prefix("mcp:") && !pattern.has_prefix("mcp:") {
     return false
   }
-  if pattern.has_prefix("fs:") && resource.has_prefix("fs:") && !pattern.contains("*") {
-    let matched = match (atom_eval_fs_parts(pattern), atom_eval_fs_parts(resource)) {
+  if pattern.has_prefix("fs:") &&
+    resource.has_prefix("fs:") &&
+    !pattern.contains("*") {
+    let matched = match
+      (atom_eval_fs_parts(pattern), atom_eval_fs_parts(resource)) {
       (Some((pattern_root, pattern_path)), Some((resource_root, resource_path))) =>
         pattern_root == resource_root &&
-        (pattern_path == "" ||
+        (
+          pattern_path == "" ||
           resource_path == pattern_path ||
-          resource_path.has_prefix("\{pattern_path}/"))
+          resource_path.has_prefix("\{pattern_path}/")
+        )
       _ => false
     }
     matched
-  } else if pattern.has_prefix("credential:") && resource.has_prefix("credential:") {
+  } else if pattern.has_prefix("credential:") &&
+    resource.has_prefix("credential:") {
     pattern == "credential:*" || pattern == resource
   } else if pattern == "*" || pattern == resource {
     true
@@ -172,21 +186,30 @@ fn atom_eval_case(
   case : Map[String, @json.Json],
   fixtures : AtomFixtures,
 ) -> (String, String) {
-  let gate = match atom_fixture_string(
-    case.get_or_default("gate", @json.Json::string("")),
-  ) {
+  let gate = match
+    atom_fixture_string(case.get_or_default("gate", @json.Json::string(""))) {
     Some(value) => value
     None => return ("deny", "")
   }
   if gate == "evaluate" {
-    let levels = atom_fixture_array(case.get_or_default("levels", @json.Json::array([])))
-    let request = match atom_fixture_object(case.get_or_default("request", @json.Json::null())) {
+    let levels = atom_fixture_array(
+      case.get_or_default("levels", @json.Json::array([])),
+    )
+    let request = match
+      atom_fixture_object(case.get_or_default("request", @json.Json::null())) {
       Some(value) => value
       None => return ("deny", "")
     }
-    let actions = atom_eval_strings(request.get_or_default("actionClasses", @json.Json::array([])))
-    let resources = atom_eval_strings(request.get_or_default("resources", @json.Json::array([])))
-    let shape = match atom_fixture_string(request.get_or_default("shape", @json.Json::string(""))) {
+    let actions = atom_eval_strings(
+      request.get_or_default("actionClasses", @json.Json::array([])),
+    )
+    let resources = atom_eval_strings(
+      request.get_or_default("resources", @json.Json::array([])),
+    )
+    let shape = match
+      atom_fixture_string(
+        request.get_or_default("shape", @json.Json::string("")),
+      ) {
       Some(value) => value
       None => ""
     }
@@ -207,23 +230,30 @@ fn atom_eval_case(
             Some(value) => value
             None => return ("deny", "")
           }
-          let atoms = atom_fixture_array(level.get_or_default("atoms", @json.Json::array([])))
+          let atoms = atom_fixture_array(
+            level.get_or_default("atoms", @json.Json::array([])),
+          )
           let mut hit = false
           for atom_json in atoms {
             let atom = match atom_fixture_object(atom_json) {
               Some(value) => value
               None => continue
             }
-            let raw = match atom_fixture_string(
-              atom.get_or_default("actionClass", @json.Json::string("")),
-            ) {
+            let raw = match
+              atom_fixture_string(
+                atom.get_or_default("actionClass", @json.Json::string("")),
+              ) {
               Some(value) => value
               None => ""
             }
             match atom_eval_canonical_action(raw, fixtures) {
               Some(candidate) =>
                 if candidate == action &&
-                  atom_eval_resource_matches(atom_eval_resource(atom), resource, shape) {
+                  atom_eval_resource_matches(
+                    atom_eval_resource(atom),
+                    resource,
+                    shape,
+                  ) {
                   hit = true
                   break
                 }
@@ -239,21 +269,32 @@ fn atom_eval_case(
     return ("allow", "")
   }
   if gate == "scope" {
-    let name = match atom_fixture_string(case.get_or_default("atom", @json.Json::string(""))) {
+    let name = match
+      atom_fixture_string(case.get_or_default("atom", @json.Json::string(""))) {
       Some(value) => value
       None => ""
     }
-    let scope = match atom_fixture_string(case.get_or_default("scopeType", @json.Json::string(""))) {
+    let scope = match
+      atom_fixture_string(
+        case.get_or_default("scopeType", @json.Json::string("")),
+      ) {
       Some(value) => value
       None => ""
     }
     let capability = atom_eval_contains(fixtures.capability_atoms, name) ||
-      atom_eval_contains(fixtures.capability_atoms, match name.strip_prefix("cap:") {
-        Some(rest) => rest.to_owned()
-        None => name
-      })
+      atom_eval_contains(
+        fixtures.capability_atoms,
+        match name.strip_prefix("cap:") {
+          Some(rest) => rest.to_owned()
+          None => name
+        },
+      )
     if capability {
-      return if scope == "instance" { ("allow", "") } else { ("deny", "ROLE_SCOPE_MISMATCH") }
+      return if scope == "instance" {
+        ("allow", "")
+      } else {
+        ("deny", "ROLE_SCOPE_MISMATCH")
+      }
     }
     match atom_eval_canonical_action(name, fixtures) {
       None => ("deny", "UNKNOWN_ACTION_CLASS")
@@ -262,7 +303,8 @@ fn atom_eval_case(
           Some(rest) => rest.to_owned()
           None => canonical
         }
-        if atom_eval_contains(fixtures.instance_only, bare) && scope != "instance" {
+        if atom_eval_contains(fixtures.instance_only, bare) &&
+          scope != "instance" {
           ("deny", "ROLE_SCOPE_MISMATCH")
         } else {
           ("allow", "")
@@ -270,7 +312,8 @@ fn atom_eval_case(
       }
     }
   } else if gate == "capability" {
-    let name = match atom_fixture_string(case.get_or_default("atom", @json.Json::string(""))) {
+    let name = match
+      atom_fixture_string(case.get_or_default("atom", @json.Json::string(""))) {
       Some(value) => value
       None => ""
     }
@@ -285,21 +328,24 @@ fn atom_eval_case(
       }
     }
   } else if gate == "parse" {
-    let atoms = atom_fixture_array(case.get_or_default("atoms", @json.Json::array([])))
+    let atoms = atom_fixture_array(
+      case.get_or_default("atoms", @json.Json::array([])),
+    )
     for atom_json in atoms {
       let atom = match atom_fixture_object(atom_json) {
         Some(value) => value
         None => return ("deny", "")
       }
-      let raw = match atom_fixture_string(
-        atom.get_or_default("actionClass", @json.Json::string("")),
-      ) {
+      let raw = match
+        atom_fixture_string(
+          atom.get_or_default("actionClass", @json.Json::string("")),
+        ) {
         Some(value) => value
         None => ""
       }
       match atom_eval_canonical_action(raw, fixtures) {
         None => return ("deny", "")
-        Some(canonical) => {
+        Some(canonical) =>
           if canonical.has_prefix("action:credential_") {
             let resource = atom_eval_resource(atom)
             let valid = resource == "credential:*" ||
@@ -308,12 +354,14 @@ fn atom_eval_case(
               return ("deny", "INVALID_CREDENTIAL_RESOURCE")
             }
           }
-        }
       }
     }
     ("allow", "")
   } else if gate == "grant-write" {
-    let resource = match atom_fixture_string(case.get_or_default("resource", @json.Json::string(""))) {
+    let resource = match
+      atom_fixture_string(
+        case.get_or_default("resource", @json.Json::string("")),
+      ) {
       Some(value) => value
       None => ""
     }
@@ -333,7 +381,8 @@ fn atom_eval_case(
         _ => "UNKNOWN"
       }
     }
-    let check = match atom_fixture_string(case.get_or_default("check", @json.Json::string(""))) {
+    let check = match
+      atom_fixture_string(case.get_or_default("check", @json.Json::string(""))) {
       Some(value) => value
       None => ""
     }
@@ -367,7 +416,8 @@ pub fn run_atom_fixture(fixture_text : String) -> Array[AtomCaseResult] {
     _ => return []
   }
   let cases = match atom_fixture_object(root) {
-    Some(map) => atom_fixture_array(map.get_or_default("cases", @json.Json::array([])))
+    Some(map) =>
+      atom_fixture_array(map.get_or_default("cases", @json.Json::array([])))
     None => []
   }
   let results : Array[AtomCaseResult] = []
@@ -376,24 +426,29 @@ pub fn run_atom_fixture(fixture_text : String) -> Array[AtomCaseResult] {
       Some(value) => value
       None => continue
     }
-    let id = match atom_fixture_string(case.get_or_default("id", @json.Json::string(""))) {
+    let id = match
+      atom_fixture_string(case.get_or_default("id", @json.Json::string(""))) {
       Some(value) => value
       None => ""
     }
-    let expected = match atom_fixture_string(case.get_or_default("expect", @json.Json::string(""))) {
+    let expected = match
+      atom_fixture_string(case.get_or_default("expect", @json.Json::string(""))) {
       Some(value) => value
       None => ""
     }
-    let expected_code = match atom_fixture_string(
-      case.get_or_default("problemCode", @json.Json::string("")),
-    ) {
-      Some(value) => value
-      None => match atom_fixture_string(
-        case.get_or_default("diagnosticCode", @json.Json::string("")),
+    let expected_code = match
+      atom_fixture_string(
+        case.get_or_default("problemCode", @json.Json::string("")),
       ) {
-        Some(value) => value
-        None => ""
-      }
+      Some(value) => value
+      None =>
+        match
+          atom_fixture_string(
+            case.get_or_default("diagnosticCode", @json.Json::string("")),
+          ) {
+          Some(value) => value
+          None => ""
+        }
     }
     let (actual, actual_code) = atom_eval_case(case, fixtures)
     results.push({ id, expected, actual, expected_code, actual_code, })

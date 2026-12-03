@@ -1,8 +1,10 @@
 # XH control-plane MoonBit research slice
 
-Research-only MoonBit implementation for task-1765. It is not a second control
-plane and is not wired into Java, Go, Agent, Runtime, UI, installer or workspace
-gates.
+Research-only MoonBit implementation for task-1765/task-1767/task-1768. It is not
+a second control plane and is not wired into Java, Go, Agent, Runtime, UI,
+installer or workspace gates. Decision: `NOT ADOPTED` as a production CP
+equivalent. Compatibility and cost are recorded in
+`docs/research/moonbit-cp-compatibility-cost.md`.
 
 ## Toolchain
 
@@ -50,11 +52,18 @@ does not consume JSON manifests.
 - JWT/HS256 verification consumes the shared
   `spec/fixtures/auth-policy/jwt-vectors.json` fixture: 26 cases including
   signature, algorithm, exp/nbf boundaries, token version and session version.
+  The two fixture-declared security gaps are reported as `KNOWN_GAP`, not as
+  ordinary parity passes.
 
 ## Deliberately absent
 
 - No JWT-authenticated HTTP routes, workspace, policy, database, RAG, Agent,
   Runtime, SSE or business handlers.
+- The main package has no database dependency and never reads a DSN. A separate
+  research-only probe under `probes/pg-probe` compiled the pure-MoonBit
+  `moonbit-community/postgres@0.1.4` client and passed a real PG17.10 +
+  pgvector 0.8.5 probe. Results and limits are in
+  `docs/research/moonbit-cp-db-boundary.md`.
 - The bearer token comparison is plain equality, not constant-time.
 - One request is served per connection; keep-alive reuse is not implemented.
 - OS signal handling is not exposed by the current slice. Bounded request count
@@ -69,6 +78,8 @@ does not consume JSON manifests.
 ./scripts/build.ps1
 ./scripts/smoke.ps1
 ./scripts/jwt-conformance.ps1
+./scripts/go-http-compat.ps1 -SkipBuild
+./scripts/pg-probe.ps1
 ```
 
 The smoke script starts a real listener, checks HTTP status and JSON shape,
@@ -78,7 +89,14 @@ port-conflict failure. Results are written to
 
 The JWT runner loads the shared auth-policy fixture through an absolute path,
 evaluates all cases, and writes `conformance/results/jwt-fixtures.json`. It
-exits non-zero if any expected verdict differs.
+exits non-zero if any expected verdict differs. The summary separates ordinary
+`PASS` from manifest-declared `KNOWN_GAP` cases.
+
+The Go HTTP compatibility runner reads
+`packages/control-plane-go/conformance/fixtures/http-basic.json` directly,
+executes it against the MoonBit listener and writes
+`conformance/results/go-http-compat.json`. A `KNOWN_DIFF` must match one of the
+recorded implementation boundaries; any other mismatch is `FAIL`.
 
 The event-catalog structure test reads the shared `spec/events/asyncapi.json`
 and `spec/events/fixtures/manifest.json`. It checks 8 channels, 8 operations, 8
@@ -113,9 +131,16 @@ case-insensitive, and both variants now match the Go research surface. No HTTP
 fixture case remains a `SKIP`: 17 fixture requests and 3 negative scenarios pass
 against a real listener.
 
-`moon test --target native` currently runs 24 tests. It includes the 26-case
+The Go-client compatibility probe reports 8 exact matches and 4 explicit
+differences: service identity, configured `stackId`, request-id character
+validation, and generated-route `501` behavior. Java remains canonical for
+request IDs, so a non-blank value with spaces is preserved by MoonBit while Go
+rejects it.
+
+`moon test --target native` currently runs 32 tests. It includes the 26-case
 JWT fixture, the 22-case atom structure guard and the 21 non-canonical atom
-semantics cases; the canonical atom case and BCrypt remain unsupported.
+semantics cases, plus a strict reader for the 12-case Go HTTP manifest. The
+canonical atom case and BCrypt remain unsupported.
 
 The bearer token is still plain equality, not constant-time comparison. Do not
 reuse this slice as production authentication.

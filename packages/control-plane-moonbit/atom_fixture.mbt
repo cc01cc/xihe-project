@@ -1,13 +1,13 @@
 ///|
 pub(all) struct AtomFixtureSummary {
   contract : String
-  version : Int
-  total_cases : Int
-  evaluated_cases : Int
-  canonical_cases : Int
-  action_atoms : Int
-  capability_atoms : Int
-  instance_only_atoms : Int
+  version : Int32
+  total_cases : Int32
+  evaluated_cases : Int32
+  canonical_cases : Int32
+  action_atoms : Int32
+  capability_atoms : Int32
+  instance_only_atoms : Int32
   unknown_gate : String
 }
 
@@ -36,7 +36,7 @@ fn atom_fixture_object(value : @json.Json) -> Map[String, @json.Json]? {
 }
 
 ///|
-fn atom_fixture_count_strings(value : @json.Json) -> Int {
+fn atom_fixture_count_strings(value : @json.Json) -> Int32 {
   let mut count = 0
   for item in atom_fixture_array(value) {
     match atom_fixture_string(item) {
@@ -66,9 +66,8 @@ pub fn inspect_atom_fixture(fixture_text : String) -> AtomFixtureSummary? {
     Some(value) => value
     None => return None
   }
-  let contract = match atom_fixture_string(
-    map.get_or_default("contract", @json.Json::string("")),
-  ) {
+  let contract = match
+    atom_fixture_string(map.get_or_default("contract", @json.Json::string(""))) {
     Some(value) => value
     None => return None
   }
@@ -76,7 +75,9 @@ pub fn inspect_atom_fixture(fixture_text : String) -> AtomFixtureSummary? {
     @json.Json::Number(number, ..) => number.to_int()
     _ => return None
   }
-  let cases = atom_fixture_array(map.get_or_default("cases", @json.Json::array([])))
+  let cases = atom_fixture_array(
+    map.get_or_default("cases", @json.Json::array([])),
+  )
   let mut evaluated = 0
   let mut canonical = 0
   let mut unknown = ""

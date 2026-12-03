@@ -4,6 +4,8 @@
 > 不需要 Node.js/JS FFI。研究切片只实现 `health`、`status`、`version` 三个只读面，
 > 不是第二套生产 CP，也未接入 Java、Go、Agent、Runtime、UI、安装器或 workspace gate。
 > 代码位置：`A03-xihe/packages/control-plane-moonbit/`。
+> 跨语言矩阵、成本与 `NOT ADOPTED` 决策见
+> [moonbit-cp-compatibility-cost.md](moonbit-cp-compatibility-cost.md)。
 
 ## 工具链与可复现
 
@@ -148,3 +150,55 @@
 - 不宣称生产性能、并发能力、keep-alive 或 OS signal 优雅退出。
 - 不把 `status: degraded` 当作生产 CP 健康证明。
 - 不把本切片作为 Java CP 的替代或第二状态源。
+
+## token/HTTP fixtures 与 DB 边界（task-1767 续）
+
+验证冻结 HEAD 为 `b8a6e792347bdbcccf225dd9460df71d3c535659`；该提交未改
+`packages/control-plane-moonbit/**` 或本文件。结果文件绑定该 HEAD。
+本 lane 未提交、未触碰共享契约，也未修改 Java/Go/UI/OpenAPI。
+
+### 已落地
+
+- JWT runner 直接消费 `spec/fixtures/auth-policy/jwt-vectors.json`，保留
+  `jwt.access.token-version-mismatch`、`jwt.access.malformed` 等 26 个 case 的
+  期望裁决与拒绝原因。
+- fixture 的 `gapId` 进入结果；两个已知差距
+  `jwt.issuer-audience-not-validated`、`jwt.exp-claim-not-required` 标
+  `KNOWN_GAP`，不再混入普通 `PASS`。
+- HTTP ProblemDetails 测试改为严格 JSON 解析，检查
+  `type/title/status/code/requestId`、header/body requestId 一致、Content-Type，
+  并断言响应不包含 bearer 明文或 `Authorization`。
+- 新增 Go HTTP manifest 的 MoonBit 读取测试，固定 12 个 case 名称、请求形状与
+  `${TOKEN}` 占位；不复制 Go 实现。
+- 新增 `scripts/go-http-compat.ps1`：读取
+  `packages/control-plane-go/conformance/fixtures/http-basic.json`，对真实
+  MoonBit listener 执行同一批请求，写入 `conformance/results/go-http-compat.json`。
+  未登记差异记 `FAIL`，脚本非零退出。
+- 结果文件增加 `implementation: moonbit`、分项计数和每例状态，可供后续统一
+  conformance runner 消费；本轮未改 task-1759 runner 本体。
+
+### 读数
+
+- 工具链固定：`moon 0.1.20261126 (ccd306a 2026-11-26)`、
+  `moonc v1.0.0-rc1+3c0520448`、`moonrun 0.1.20261126 (ccd306a 2026-11-26)`。
+- `moon fmt` PASS；`moon check --target native --deny-warn` PASS。
+- `moon test --target native`：32/32 PASS。
+- `scripts/jwt-conformance.ps1`：26 total，24 PASS，2 KNOWN_GAP，0 FAIL。
+- `scripts/smoke.ps1 -SkipBuild`：17 fixture cases + 3 negatives，20/20 PASS。
+- `scripts/go-http-compat.ps1 -SkipBuild`：12 total，8 PASS，4 KNOWN_DIFF，0 FAIL。
+
+### 显式差异
+
+- 服务身份不同：Go `xh-go-cp-research`，MoonBit `xh-moonbit-cp-research`。
+- `stackId` 是配置值；探针显式设 `stack-1` 后与 Go fixture 一致。
+- request ID 字符集不一致：Go 只接受字母、数字与 `-_.:`；Java
+  `RequestIdFilter` 与 MoonBit 只拒绝 blank/超长值，因此 MoonBit 保留含空格值。
+  该差异保持 Java 为 canonical，未静默改契约。
+- MoonBit 没有生成式 route catalog：Go 对 `/api/v1/logs` 返回 501，对未实现的
+  `/api/v1/auth/me` 返回 501；MoonBit 分别返回 405 与 404。
+
+### PostgreSQL/RLS/pgvector 边界
+
+[moonbit-cp-db-boundary.md](moonbit-cp-db-boundary.md)。
+主包仍不持有 DSN 或数据库依赖；隔离的 `probes/pg-probe` 已通过 PG17.10 +
+pgvector 0.8.5 最小运行探针。生产采用、TLS/SCRAM 和 XH schema 仍未验证。

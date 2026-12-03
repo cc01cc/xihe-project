@@ -1,3 +1,4 @@
+///|
 pub(all) struct Config {
   token : String
   commit : String?
@@ -7,6 +8,7 @@ pub(all) struct Config {
   started_at : String
 }
 
+///|
 pub(all) struct Response {
   status : Int32
   reason : String
@@ -16,6 +18,7 @@ pub(all) struct Response {
   www_authenticate : Bool
 }
 
+///|
 pub fn Config::new(
   token : String,
   commit : String?,
@@ -24,16 +27,10 @@ pub fn Config::new(
   release_channel : String,
   started_at : String,
 ) -> Config {
-  {
-    token,
-    commit,
-    version,
-    stack_id,
-    release_channel,
-    started_at,
-  }
+  { token, commit, version, stack_id, release_channel, started_at, }
 }
 
+///|
 pub fn format_iso8601(epoch_ms : UInt64) -> String {
   let millis = epoch_ms.reinterpret_as_int64()
   let seconds = millis / 1000L
@@ -41,12 +38,13 @@ pub fn format_iso8601(epoch_ms : UInt64) -> String {
   let second_of_day = seconds % 86400L
   let (year, month, day) = civil_from_days(days)
   let hour = second_of_day / 3600L
-  let minute = (second_of_day % 3600L) / 60L
+  let minute = second_of_day % 3600L / 60L
   let second = second_of_day % 60L
   let millisecond = millis % 1000L
   "\{pad(year, 4)}-\{pad(month, 2)}-\{pad(day, 2)}T\{pad(hour, 2)}:\{pad(minute, 2)}:\{pad(second, 2)}.\{pad(millisecond, 3)}Z"
 }
 
+///|
 fn pad(value : Int64, width : Int32) -> String {
   let mut out = value.to_string()
   while out.length() < width {
@@ -55,6 +53,7 @@ fn pad(value : Int64, width : Int32) -> String {
   out
 }
 
+///|
 fn request_id_entropy() -> Bytes {
   match @env.rand(16) {
     Some(bytes) if bytes.length() == 16 => bytes
@@ -62,6 +61,7 @@ fn request_id_entropy() -> Bytes {
   }
 }
 
+///|
 fn random_uuid_v4() -> String {
   let bytes = request_id_entropy()
   let mut out = ""
@@ -79,6 +79,7 @@ fn random_uuid_v4() -> String {
   out
 }
 
+///|
 fn normalize_request_id(value : String?) -> String {
   match value {
     Some(id) if !id.is_blank() && id.length() <= 128 => id
@@ -86,14 +87,18 @@ fn normalize_request_id(value : String?) -> String {
   }
 }
 
+///|
 fn civil_from_days(days_since_epoch : Int64) -> (Int64, Int64, Int64) {
   let z = days_since_epoch + 719468L
   let era = if z >= 0L { z / 146097L } else { (z - 146096L) / 146097L }
   let day_of_era = z - era * 146097L
   let year_of_era = (
-    day_of_era - day_of_era / 1460L + day_of_era / 36524L -
-    day_of_era / 146096L
-  ) / 365L
+      day_of_era -
+      day_of_era / 1460L +
+      day_of_era / 36524L -
+      day_of_era / 146096L
+    ) /
+    365L
   let year = year_of_era + era * 400L
   let day_of_year = day_of_era -
     (365L * year_of_era + year_of_era / 4L - year_of_era / 100L)
@@ -104,7 +109,8 @@ fn civil_from_days(days_since_epoch : Int64) -> (Int64, Int64, Int64) {
   (adjusted_year, month, day)
 }
 
-pub fn parse_non_negative_int(value : String, fallback : Int) -> Int {
+///|
+pub fn parse_non_negative_int(value : String, fallback : Int32) -> Int32 {
   let parsed = @string.parse_int(value) catch { _ => return fallback }
   if parsed < 0 {
     fallback
@@ -113,10 +119,12 @@ pub fn parse_non_negative_int(value : String, fallback : Int) -> Int {
   }
 }
 
+///|
 fn request_id(request : @http.Request) -> String {
   normalize_request_id(request.headers.get("X-Request-Id"))
 }
 
+///|
 fn path_only(path : String) -> String {
   match path.split_once("?") {
     Some((value, _)) => value.to_owned()
@@ -124,6 +132,7 @@ fn path_only(path : String) -> String {
   }
 }
 
+///|
 fn is_bearer_prefix(value : String) -> Bool {
   let chars = value.to_array()
   if chars.length() < 7 {
@@ -138,6 +147,7 @@ fn is_bearer_prefix(value : String) -> Bool {
   chars[6] == ' '
 }
 
+///|
 fn authorized(config : Config, request : @http.Request) -> Bool {
   if config.token == "" {
     return false
@@ -153,6 +163,7 @@ fn authorized(config : Config, request : @http.Request) -> Bool {
   }
 }
 
+///|
 fn response_json(
   status : Int32,
   reason : String,
@@ -169,6 +180,7 @@ fn response_json(
   }
 }
 
+///|
 fn problem(
   status : Int32,
   reason : String,
@@ -196,29 +208,21 @@ fn problem(
   }
 }
 
+///|
 fn unauthorized(request_id : String) -> Response {
   problem(
-    401,
-    "Unauthorized",
-    "AUTHORIZATION_REQUIRED",
-    "Unauthorized",
-    "a valid research bearer token is required",
-    request_id,
-    true,
+    401, "Unauthorized", "AUTHORIZATION_REQUIRED", "Unauthorized", "a valid research bearer token is required",
+    request_id, true,
   )
 }
 
+///|
 pub fn handle_request(config : Config, request : @http.Request) -> Response {
   let id = request_id(request)
   if request.meth != @http.Get {
     return problem(
-      405,
-      "Method Not Allowed",
-      "METHOD_NOT_ALLOWED",
-      "Method Not Allowed",
-      "method does not match the OpenAPI route",
-      id,
-      false,
+      405, "Method Not Allowed", "METHOD_NOT_ALLOWED", "Method Not Allowed", "method does not match the OpenAPI route",
+      id, false,
     )
   }
   match path_only(request.path) {
@@ -307,18 +311,18 @@ pub fn handle_request(config : Config, request : @http.Request) -> Response {
       }
     _ =>
       problem(
-        404,
-        "Not Found",
-        "NOT_FOUND",
-        "Not Found",
-        "route is not part of this research slice",
-        id,
-        false,
+        404, "Not Found", "NOT_FOUND", "Not Found", "route is not part of this research slice",
+        id, false,
       )
   }
 }
 
-pub async fn serve(config : Config, address : String, max_requests : Int) -> Unit {
+///|
+pub async fn serve(
+  config : Config,
+  address : String,
+  max_requests : Int32,
+) -> Unit {
   let server = @http.Server(@socket.Addr::parse(address))
   defer server.close()
   let mut served = 0

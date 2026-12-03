@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T13:09:10.6232436Z",
+  "generatedAt": "2026-12-03T17:10:19.8808625Z",
   "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
-  "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
+  "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659",
   "cases": [
     {
       "id": "health",
@@ -12,7 +12,7 @@
       "body": {
         "status": "ok",
         "service": "xh-moonbit-cp-research",
-        "timestamp": 1796303351280
+        "timestamp": 1796317820505
       },
       "failures": [],
       "skipReason": null
@@ -24,7 +24,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796303351305,
+        "timestamp": 1796317820534,
         "research": true,
         "services": [
           {
@@ -62,12 +62,12 @@
       "body": {
         "stackId": "stack-8",
         "releaseChannel": "dev",
-        "startedAt": "2026-12-03T13:09:10.72Z",
-        "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
+        "startedAt": "2026-12-03T17:10:19.943Z",
+        "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659",
         "modules": {
           "cp": {
             "version": "0.1.0-research",
-            "commit": "8c209cbb5049a11e7758645e29355dd167d421a2"
+            "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659"
           },
           "agent": {
             "version": null,
@@ -94,7 +94,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "5325d3bc-d2fa-4930-87cd-34c85ce9ac50"
+        "requestId": "5e3800b8-b67f-47f4-b727-c92bfb559551"
       },
       "failures": [],
       "skipReason": null
@@ -110,7 +110,7 @@
         "status": 404,
         "code": "NOT_FOUND",
         "detail": "route is not part of this research slice",
-        "requestId": "7a6795cb-ed76-4f0b-817c-0ff48a92563c"
+        "requestId": "f47748b3-d80e-44c6-abe4-19d217eefe19"
       },
       "failures": [],
       "skipReason": null
@@ -126,7 +126,7 @@
         "status": 405,
         "code": "METHOD_NOT_ALLOWED",
         "detail": "method does not match the OpenAPI route",
-        "requestId": "28f13aaf-644b-43fd-a66a-959850f19d6d"
+        "requestId": "fc3f5ed4-1dd7-47ec-98f9-3e59e74398f0"
       },
       "failures": [],
       "skipReason": null
@@ -158,7 +158,7 @@
         "status": 404,
         "code": "NOT_FOUND",
         "detail": "route is not part of this research slice",
-        "requestId": "75cd5446-7291-4eeb-8307-f52043d44888"
+        "requestId": "b743eb43-2234-4523-9eab-b01fe5e2e2ae"
       },
       "failures": [],
       "skipReason": null
@@ -174,7 +174,7 @@
         "status": 404,
         "code": "NOT_FOUND",
         "detail": "route is not part of this research slice",
-        "requestId": "9220389e-9b14-4df3-8d72-d725cb269c24"
+        "requestId": "ecab9eb3-2de0-4874-8731-f890afc6450d"
       },
       "failures": [],
       "skipReason": null
@@ -206,7 +206,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "71d93501-aec6-44b2-81f8-4d278477fa11"
+        "requestId": "0c234ab2-3e6a-4c52-9f4b-b5730221f21f"
       },
       "failures": [],
       "skipReason": null
@@ -222,7 +222,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "19bd1a97-f4fb-4598-b825-d826ff663cca"
+        "requestId": "857797ca-b79d-4a5d-bfcf-6083baf1719e"
       },
       "failures": [],
       "skipReason": null
@@ -234,7 +234,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796303351348,
+        "timestamp": 1796317820606,
         "research": true,
         "services": [
           {
@@ -271,7 +271,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796303351349,
+        "timestamp": 1796317820609,
         "research": true,
         "services": [
           {
@@ -309,7 +309,7 @@
       "body": {
         "status": "ok",
         "service": "xh-moonbit-cp-research",
-        "timestamp": 1796303351351
+        "timestamp": 1796317820612
       },
       "failures": [],
       "skipReason": null
@@ -321,7 +321,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796303351353,
+        "timestamp": 1796317820615,
         "research": true,
         "services": [
           {
@@ -359,12 +359,12 @@
       "body": {
         "stackId": "stack-8",
         "releaseChannel": "dev",
-        "startedAt": "2026-12-03T13:09:10.72Z",
-        "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
+        "startedAt": "2026-12-03T17:10:19.943Z",
+        "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659",
         "modules": {
           "cp": {
             "version": "0.1.0-research",
-            "commit": "8c209cbb5049a11e7758645e29355dd167d421a2"
+            "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659"
           },
           "agent": {
             "version": null,

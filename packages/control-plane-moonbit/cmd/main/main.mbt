@@ -1,3 +1,4 @@
+///|
 fn env_or(name : String, fallback : String) -> String {
   match @env.get_env_var(name) {
     Some(value) if value != "" => value
@@ -5,6 +6,7 @@ fn env_or(name : String, fallback : String) -> String {
   }
 }
 
+///|
 async fn main {
   let token = match @env.get_env_var("XH_MOON_CP_RESEARCH_TOKEN") {
     Some(value) if value != "" => value
@@ -31,7 +33,7 @@ async fn main {
     0,
   )
   println("MoonBit CP research server listening on \{address}")
-  try @app.serve(config, address, max_requests) catch {
+  @app.serve(config, address, max_requests) catch {
     error => {
       println("server failed: \{error}")
       @env.exit(2)
