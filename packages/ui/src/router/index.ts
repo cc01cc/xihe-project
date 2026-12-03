@@ -36,12 +36,19 @@ import {
 } from "../lib/lastLocation";
 import { resolveUnauthenticatedEntry } from "../lib/authEntry";
 import { isEntryRouteName, shouldBounceEntryToWorkspace } from "./loginEntry";
-import { defaultLayerPath, defaultResourcePath, RESOURCE_DEFS } from "../lib/settingsIa";
+import {
+    defaultLayerPath,
+    defaultResourcePath,
+    RESOURCES_ENTRY_PATH,
+    RESOURCE_DEFS,
+    SETTINGS_ENTRY_PATH,
+} from "../lib/settingsIa";
 import {
     normalizeResourceLayerQuery,
     resourceDetailRouteName,
     resourceDetailRoutePath,
 } from "./resourceDetailRoutes";
+import { resolveSettingsEntryRedirect } from "./settingsEntry";
 import { LAYER_DOMAINS } from "../stores/config";
 import { consumeRouteFocus } from "./focusTarget";
 // 资源页宿主映射（PLAN-0772 M2 引入；PLAN-0773 M4-2 / task-210 搬到 `lib/resourceViews.ts`
@@ -305,14 +312,16 @@ const router = createRouter({
              * 只注册矩阵里存在的「层×域」组合（task-1411 并域后 8 + 5）——不存在的组合根本不匹配，
              * 落到末尾的 404 兜底；这是「路由不存在」的直译，而不是渲染一个错误页假装存在。
              */
-            path: "/settings",
+            path: SETTINGS_ENTRY_PATH,
             component: () => import("../layouts/SettingsLayout.vue"),
             meta: { requiresAuth: true },
             children: [
                 {
-                    // 层默认页：实例层第一个域；非管理员由域页的 403 视图兜底（V4）
+                    // 默认层按权限投影选择：实例内容可读才进实例层，否则直接进个人层。
                     path: "",
-                    redirect: () => defaultLayerPath("instance"),
+                    component: () => import("../views/settings/SettingsEntryView.vue"),
+                    meta: { entryFromHome: "settings" as const },
+                    beforeEnter: async () => resolveSettingsEntryRedirect(),
                 },
                 // task-1411：组页路由已删除。`model-config` / `agent-config` 现在由下面的
                 // `LAYER_DOMAINS` 循环注册成**一域一页**；旧组页/单域两套路由并成一套。
@@ -520,11 +529,15 @@ const router = createRouter({
              * 路由只注册**真实存在的资源**（`RESOURCE_DEFS` 里没有 gaps 的），knowledge 单独一条
              * 缺口落点（左栏不链接它，但深链不该 404）。</p>
              */
-            path: "/resources",
+            path: RESOURCES_ENTRY_PATH,
             component: () => import("../layouts/ResourcesLayout.vue"),
             meta: { requiresAuth: true },
             children: [
-                { path: "", redirect: () => defaultResourcePath() },
+                {
+                    path: "",
+                    meta: { entryFromHome: "resources" as const },
+                    redirect: () => defaultResourcePath(),
+                },
                 {
                     /**
                      * task-1686：资源区「工具 > 内置工具」的唯一编辑入口。

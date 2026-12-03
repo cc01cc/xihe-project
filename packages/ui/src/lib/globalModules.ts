@@ -1,19 +1,14 @@
 import type { Component } from "vue";
+import { Boxes, Briefcase, CalendarDays, Inbox, ListChecks, Network, Settings } from "@lucide/vue";
 import {
-    Boxes,
-    Briefcase,
-    CalendarDays,
-    Inbox,
-    ListChecks,
-    Network,
-    Settings,
-} from "@lucide/vue";
-import {
-    defaultLayerPath,
+    defaultResourcePath,
     DOMAIN_LABEL_KEY,
     domainsForLayer,
+    RESOURCES_ENTRY_PATH,
     RESOURCE_DEFS,
     resourcePath,
+    SETTINGS_ENTRY_PATH,
+    SETTINGS_ENTRY_TARGETS,
     settingsDomainPath,
 } from "./settingsIa";
 
@@ -56,8 +51,19 @@ export interface GlobalModuleDef {
     icon: Component;
     /** 模块的路径前缀（激活态判定用；不是落地页 —— 落地页是 `path`）。 */
     basePath: string;
-    /** 点一级项时去哪（模块落地页）。 */
+    /** 点一级项时的稳定入口；`entryFromHome` 存在时由路由选择最终默认落点。 */
     path: string;
+    /**
+     * 默认落点契约：模块入口是稳定根路径，打开后由路由按当前主体投影选择落点。
+     *
+     * <p>没有该字段 = `path` 本身就是可导航的命名路由。有该字段时，`path` 必须等于
+     * `root`，且 `targets` 中每个候选落点都必须是真实命名路由。这样路由门既不会把 redirect
+     * 根误判成死链，也不会只因为“能 resolve”而放过落错页。</p>
+     */
+    entryFromHome?: {
+        root: string;
+        targets: readonly string[];
+    };
     /** 二级菜单项（悬浮/点击/键盘打开）。 */
     items: readonly GlobalMenuItem[];
 }
@@ -176,17 +182,24 @@ export const GLOBAL_MODULES: readonly GlobalModuleDef[] = [
         id: "resources",
         labelKey: "sidebar.resources",
         icon: Boxes,
-        basePath: "/resources",
-        path: resourcePath(RESOURCE_DEFS[0].id),
+        basePath: RESOURCES_ENTRY_PATH,
+        path: RESOURCES_ENTRY_PATH,
+        entryFromHome: {
+            root: RESOURCES_ENTRY_PATH,
+            targets: [defaultResourcePath()],
+        },
         items: resourceItems(),
     },
     {
         id: "settings",
         labelKey: "sidebar.settings",
         icon: Settings,
-        basePath: "/settings",
-        // 落地页与 `GlobalRail` 的「设置」跳转同一个派生函数（`settingsIa.ts:136`）。
-        path: defaultLayerPath("instance"),
+        basePath: SETTINGS_ENTRY_PATH,
+        path: SETTINGS_ENTRY_PATH,
+        entryFromHome: {
+            root: SETTINGS_ENTRY_PATH,
+            targets: SETTINGS_ENTRY_TARGETS,
+        },
         items: settingsItems(),
     },
     {

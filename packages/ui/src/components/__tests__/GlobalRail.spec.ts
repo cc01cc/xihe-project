@@ -1,53 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import GlobalRail from "../sidebar/GlobalRail.vue";
 import { GLOBAL_RAIL_OPEN_WIDTH_DEFAULT, useGlobalRailState } from "../sidebar/globalRailState";
 import { useAuthStore } from "../../stores/auth";
-import { defaultLayerPath, defaultResourcePath } from "../../lib/settingsIa";
-
-const messages = {
-    "zh-CN": {
-        sidebar: {
-            workbench: "工作台",
-            // PLAN-0772 M2：全局条第三个入口（资源模块）。
-            resources: "资源",
-            settings: "设置",
-            logout: "退出登录",
-            admin: "管理",
-            toggle: "切换导航面板",
-            // task-214：footer 顺序断言要读 `global-rail-toggle` 的 aria-label（随态变化）。
-            collapse: "收起导航面板",
-            expand: "展开导航面板",
-            logoutConfirmTitle: "退出登录？",
-            logoutConfirmBody: "未保存的草稿会丢失。",
-            // 夹具补齐（本条与本卡改动无关的存量缺口）：`GlobalRailModule` 用到
-            // `sidebar.moduleMenu`，而本夹具的 messages 没这条 ⇒ 该文件在 HEAD 上就红
-            // （"渲染结果里出现裸 i18n 键"）。补键不改判据、不放宽断言。
-            moduleMenu: "打开模块页面菜单",
-            // 夹具补齐（task-259 顺带；与本次回退无关的存量缺口）：`GLOBAL_MODULES` 自
-            // `dc3603db6`（组织成员页）起多了一个 `org-members` 模块，其 labelKey 是
-            // `sidebar.orgMembers`，而本夹具没这条 ⇒ 本文件在 HEAD 上就红（渲染结果里出现裸键）。
-            // 补键不放宽任何断言。
-            orgMembers: "组织成员",
-        },
-        // task-365 C-1：rail 的工作区面板组复用工作区页的 labelKey（路由 meta 的 SSOT），
-        // 所以夹具要带 workspaceNav 分支，否则渲染出裸键。
-        workspaceNav: {
-            scheduledTasks: "自动化任务",
-            environment: "环境",
-        },
-        // task-84/task-89：rail 的地标名与跳过链接文案都来自 common.*，夹具必须跟着补齐，
-        // 否则新断言读到的是裸 i18n 键（本仓历史上就是靠这条红发现夹具缺口的）。
-        common: {
-            globalNav: "全局导航",
-            skipToMain: "跳到主内容",
-            messages: "消息",
-        },
-    },
-};
+import { i18n } from "../../i18n";
+import {
+    defaultLayerPath,
+    defaultResourcePath,
+    defaultSettingsPath,
+    RESOURCES_ENTRY_PATH,
+    SETTINGS_ENTRY_PATH,
+} from "../../lib/settingsIa";
+import { WORKSPACE_PICKER_PATH } from "../../lib/routes";
 
 const { pushSpy, routeState, mockRouteRecords } = vi.hoisted(() => ({
     mockRouteRecords: [
@@ -110,13 +76,6 @@ vi.mock("vue-router", () => ({
     useRoute: () => routeState,
 }));
 
-const i18n = createI18n({
-    legacy: false,
-    locale: "zh-CN",
-    fallbackLocale: "zh-CN",
-    messages,
-});
-
 function patchAuth(isInstanceAdmin = false) {
     const auth = useAuthStore();
     auth.$patch({
@@ -171,6 +130,7 @@ function footerActionOrder(wrapper: ReturnType<typeof mount>): string[] {
 beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
+    i18n.global.locale.value = "zh-Hans";
     useGlobalRailState().value = {
         open: false,
         width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
@@ -196,6 +156,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
                 .map((n) => n.attributes("data-testid")),
         ).toEqual([
             "global-rail-module-workbench",
+            "global-rail-module-calendar",
             "global-rail-module-notifications",
             "global-rail-module-org-members",
             "global-rail-module-resources",
@@ -328,25 +289,49 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(railState(wrapper)).toBe("expanded");
     });
 
-    it("switches modules: workbench -> /workspace, resources -> defaultResourcePath(), settings -> default layer path", async () => {
+    it("switches modules through stable roots: workbench -> picker, resources -> /resources, settings -> /settings", async () => {
         patchAuth();
         const wrapper = await mountRail();
         await wrapper.get('[data-testid="global-rail-module-settings"]').trigger("click");
-        expect(pushSpy).toHaveBeenLastCalledWith(defaultLayerPath("instance"));
+        expect(pushSpy).toHaveBeenLastCalledWith(SETTINGS_ENTRY_PATH);
 
         await wrapper.get('[data-testid="global-rail-module-workbench"]').trigger("click");
-        expect(pushSpy).toHaveBeenLastCalledWith("/workbench");
+        expect(pushSpy).toHaveBeenLastCalledWith(WORKSPACE_PICKER_PATH);
 
         await wrapper.get('[data-testid="global-rail-module-notifications"]').trigger("click");
         expect(pushSpy).toHaveBeenLastCalledWith("/notifications");
 
-        // PLAN-0772 M2：第三入口点下去要落到**默认资源子页**。
-        // 组件侧落地 = `resourcePath(RESOURCE_DEFS[0].id)`（`globalModules.ts:100`，**不带层**）；
-        // `defaultResourcePath()` 额外带 `?layer=`，层由 `/resources/<id>` 的 `beforeEnter`
-        // 规范化写回 ⇒ 判据是「落到同一页」，故这里比**路径部分**而不是整串。
+        // 全局入口只负责稳定根；默认层与默认资源由对应路由的单一派生函数决定。
         await wrapper.get('[data-testid="global-rail-module-resources"]').trigger("click");
-        expect(String(pushSpy.mock.lastCall?.[0])).toBe(defaultResourcePath().split("?")[0]);
+        expect(pushSpy).toHaveBeenLastCalledWith(RESOURCES_ENTRY_PATH);
         expect(defaultResourcePath()).toBe("/resources/credentials?layer=USER");
+        expect(defaultSettingsPath({ canReadInstanceContent: true })).toBe(
+            defaultLayerPath("instance"),
+        );
+        expect(defaultSettingsPath({ canReadInstanceContent: false })).toBe(
+            defaultLayerPath("user"),
+        );
+    });
+
+    it("keeps the same entry roots under zh-Hans and en", async () => {
+        for (const locale of ["zh-Hans", "en"] as const) {
+            i18n.global.locale.value = locale;
+            patchAuth();
+            const wrapper = await mountRail();
+            expect(
+                wrapper
+                    .get('[data-testid="global-rail-module-resources"]')
+                    .attributes("aria-label"),
+            ).toBe(i18n.global.t("sidebar.resources", {}, { locale }));
+            expect(
+                wrapper.get('[data-testid="global-rail-module-settings"]').attributes("aria-label"),
+            ).toBe(i18n.global.t("sidebar.settings", {}, { locale }));
+            await wrapper.get('[data-testid="global-rail-module-resources"]').trigger("click");
+            expect(pushSpy).toHaveBeenLastCalledWith(RESOURCES_ENTRY_PATH);
+            await wrapper.get('[data-testid="global-rail-module-settings"]').trigger("click");
+            expect(pushSpy).toHaveBeenLastCalledWith(SETTINGS_ENTRY_PATH);
+            wrapper.unmount();
+        }
     });
 
     it("资源入口在 /resources/** 上保持激活（前缀判定，含详情深链）", async () => {
@@ -428,6 +413,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         // 名字与可见标签同源（`module.labelKey` / `sidebar.logout`），不新增 i18n 裸键。
         const expected: Record<string, string> = {
             "global-rail-module-workbench": "工作台",
+            "global-rail-module-calendar": "日历",
             "global-rail-module-notifications": "消息",
             "global-rail-module-org-members": "组织成员",
             "global-rail-module-resources": "资源",
@@ -498,6 +484,7 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
     /** 模块行的带名基线：testid → 收起态 aria-label（名来自 i18n，不是硬编码中文）。 */
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
+        ["global-rail-module-calendar", "日历"],
         ["global-rail-module-notifications", "消息"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],

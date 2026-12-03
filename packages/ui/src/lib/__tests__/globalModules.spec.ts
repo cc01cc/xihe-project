@@ -13,11 +13,14 @@ import {
     WORKBENCH_PATH,
 } from "../globalModules";
 import {
-    defaultLayerPath,
+    defaultResourcePath,
+    defaultSettingsPath,
     DOMAIN_LABEL_KEY,
     domainsForLayer,
+    RESOURCES_ENTRY_PATH,
     RESOURCE_DEFS,
     resourcePath,
+    SETTINGS_ENTRY_PATH,
     settingsDomainPath,
 } from "../settingsIa";
 
@@ -101,6 +104,11 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
 
     it("资源模块的子项 == RESOURCE_DEFS（个数 / id / 路径 / 标签 key 全等）", () => {
         const resources = globalModule("resources");
+        expect(resources.path).toBe(RESOURCES_ENTRY_PATH);
+        expect(resources.entryFromHome).toEqual({
+            root: RESOURCES_ENTRY_PATH,
+            targets: [defaultResourcePath()],
+        });
         const expected = RESOURCE_DEFS.map((def) => ({
             id: def.id,
             labelKey: def.labelKey,
@@ -119,8 +127,16 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         expect(settings.items).toEqual(expected);
     });
 
-    it("设置模块落地页 == defaultLayerPath(instance)（与一级跳转同源）", () => {
-        expect(globalModule("settings").path).toBe(defaultLayerPath("instance"));
+    it("设置模块落到稳定根，候选落点由读权限投影派生", () => {
+        const settings = globalModule("settings");
+        expect(settings.path).toBe(SETTINGS_ENTRY_PATH);
+        expect(settings.entryFromHome).toEqual({
+            root: SETTINGS_ENTRY_PATH,
+            targets: [
+                defaultSettingsPath({ canReadInstanceContent: true }),
+                defaultSettingsPath({ canReadInstanceContent: false }),
+            ],
+        });
     });
 
     it("自动化任务模块：单一路由 + 单一项 + 指向 SCHEDULED_TASKS_PATH（task-11）", () => {
@@ -157,7 +173,11 @@ describe("globalModules：每个可点击路径都在路由表里（task-934 / R
     /** 全局导航真正会 `router.push()` 的路径：模块落地页 + 每个二级项。 */
     function clickablePaths(): readonly { module: string; path: string }[] {
         return GLOBAL_MODULES.flatMap((module) => [
-            { module: module.id, path: module.path },
+            ...(module.entryFromHome ? [] : [{ module: module.id, path: module.path }]),
+            ...(module.entryFromHome?.targets ?? []).map((path) => ({
+                module: module.id,
+                path,
+            })),
             ...module.items.map((item) => ({ module: module.id, path: item.path })),
         ]);
     }
@@ -176,7 +196,7 @@ describe("globalModules：每个可点击路径都在路由表里（task-934 / R
             resolved.name === "not-found" ||
             last?.name !== resolved.name ||
             last?.redirect !== undefined ||
-            resolved.path !== requestPath
+            resolved.path !== requestPath.split(/[?#]/, 1)[0]
         );
     }
 
@@ -185,6 +205,23 @@ describe("globalModules：每个可点击路径都在路由表里（task-934 / R
             .filter((entry) => isDeadLink(entry.path))
             .map((entry) => `${entry.module}: ${entry.path}`);
         expect(dead).toEqual([]);
+    });
+
+    it("entryFromHome 根必须是 redirect，候选落点必须全部命中命名路由", () => {
+        for (const module of GLOBAL_MODULES) {
+            if (!module.entryFromHome) continue;
+            const resolved = router.resolve(module.path);
+            const landing = resolved.matched.at(-1);
+            expect(landing?.meta?.entryFromHome, module.id).toBe(module.id);
+            expect(
+                typeof landing?.redirect === "function" ||
+                    typeof landing?.beforeEnter === "function",
+                module.id,
+            ).toBe(true);
+            for (const target of module.entryFromHome.targets) {
+                expect(isDeadLink(target), `${module.id}: ${target}`).toBe(false);
+            }
+        }
     });
 
     it("反向自检：未注册的路径必须被判死（否则上一条判据可能恒真）", () => {

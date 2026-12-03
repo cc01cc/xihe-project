@@ -176,15 +176,43 @@ export function navItemsForLayer(layer: SettingsLayer): SettingsNavItem[] {
     }));
 }
 
+/** 全局设置模块的稳定入口；真正的默认层由 `defaultSettingsPath()` 按权限投影选择。 */
+export const SETTINGS_ENTRY_PATH = "/settings";
+
+/** 资源模块的稳定入口；真正的默认资源由 `defaultResourcePath()` 选择。 */
+export const RESOURCES_ENTRY_PATH = "/resources";
+
 /** 全局设置页的域路径（instance / workspace-default / user 三层都进 `/settings`）。 */
 export function settingsDomainPath(layer: SettingsLayer, domain: ConfigDomain): string {
-    return `/settings/${layer}/${domain}`;
+    return `${SETTINGS_ENTRY_PATH}/${layer}/${domain}`;
 }
 
-/** 层默认页：实例层与非管理员都落到矩阵里的第一个域。 */
+/** 层默认页：落到该层矩阵里的第一个域。 */
 export function defaultLayerPath(layer: SettingsLayer): string {
     const first = LAYER_DOMAINS[layer][0];
     return first ? settingsDomainPath(layer, first) : "/settings/user/model-config";
+}
+
+/**
+ * 全局设置入口的权限投影。
+ *
+ * <p>实例配置域的读门是动作原子 `READ_INSTANCE_CONTENT`（`SettingsDomainView` 与 CP
+ * `ConfigController.canReadInstanceContent()` 同轴），不是角色名或能力位。入口必须在投影
+ * 落定后按这个事实选择落点，避免先落实例层再吃 403。</p>
+ */
+export interface SettingsEntryAccess {
+    canReadInstanceContent: boolean;
+}
+
+/** 当前主体可获得的全部设置入口落点；路由门用它做默认落点契约普查。 */
+export const SETTINGS_ENTRY_TARGETS: readonly string[] = [
+    defaultLayerPath("instance"),
+    defaultLayerPath("user"),
+];
+
+/** 全局设置入口的默认落点：实例内容可读才进实例层，否则直接进个人层。 */
+export function defaultSettingsPath(access: SettingsEntryAccess): string {
+    return access.canReadInstanceContent ? defaultLayerPath("instance") : defaultLayerPath("user");
 }
 
 /** PLAN-0766 T3.3：写 workspace-default 层的唯一能力原子（CP 用自己的 catalog 求值，UI 不复制名单）。 */
@@ -450,9 +478,12 @@ export function resolveResourceLayer(id: ResourceId, raw: unknown): ResourceLaye
     return visible.some((layer) => layer === upper) ? (upper as ResourceLayer) : fallback;
 }
 
+/** 资源模块的默认资源：凭据。私人记事本只是个人资源子项，不得抢占模块首页。 */
+export const DEFAULT_RESOURCE_ID: ResourceId = "credentials";
+
 /** 资源页路径（不带层）：`/resources/credentials`。层在 `?layer=`，不进路径段。 */
 export function resourcePath(id: ResourceId): string {
-    return `/resources/${id}`;
+    return `${RESOURCES_ENTRY_PATH}/${id}`;
 }
 
 /** 资源页 + 具体层的深链：`/resources/credentials?layer=USER`。 */
@@ -462,7 +493,7 @@ export function resourceLayerPath(id: ResourceId, layer: ResourceLayer): string 
 
 /** 资源模块的默认落点（= 凭据 · 我的层，与 GlobalRail 第三入口同源）。 */
 export function defaultResourcePath(): string {
-    return resourceLayerPath("credentials", resourceDef("credentials").defaultLayer);
+    return resourceLayerPath(DEFAULT_RESOURCE_ID, resourceDef(DEFAULT_RESOURCE_ID).defaultLayer);
 }
 
 /**

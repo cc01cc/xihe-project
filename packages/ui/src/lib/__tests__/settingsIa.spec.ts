@@ -5,8 +5,10 @@ import { i18n } from "../../i18n";
 import SettingsLayout from "../../layouts/SettingsLayout.vue";
 import router from "../../router";
 import {
+    DEFAULT_RESOURCE_ID,
     defaultLayerPath,
     defaultResourcePath,
+    defaultSettingsPath,
     domainRouteExists,
     domainsForLayer,
     instanceOpsGroups,
@@ -17,12 +19,15 @@ import {
     resolveLayerRoute,
     resolveResourceLayer,
     RESOURCE_DEFS,
+    RESOURCES_ENTRY_PATH,
     resourceDef,
     resourceGroups,
     resourceLayerPath,
     resourcePath,
     SETTINGS_LAYERS,
     SETTINGS_LAYERS_LOW_TO_HIGH,
+    SETTINGS_ENTRY_PATH,
+    SETTINGS_ENTRY_TARGETS,
     settingsDomainPath,
     settingsLayerForPath,
     settingsPageTitleKey,
@@ -193,6 +198,21 @@ describe("path helpers", () => {
     it("defaults to the first domain of the layer", () => {
         expect(defaultLayerPath("instance")).toBe("/settings/instance/model-config");
         expect(defaultLayerPath("user")).toBe("/settings/user/model-config");
+    });
+
+    it("uses stable module roots and selects the settings layer from the read-atom projection", () => {
+        expect(RESOURCES_ENTRY_PATH).toBe("/resources");
+        expect(SETTINGS_ENTRY_PATH).toBe("/settings");
+        expect(defaultSettingsPath({ canReadInstanceContent: true })).toBe(
+            defaultLayerPath("instance"),
+        );
+        expect(defaultSettingsPath({ canReadInstanceContent: false })).toBe(
+            defaultLayerPath("user"),
+        );
+        expect(SETTINGS_ENTRY_TARGETS).toEqual([
+            defaultLayerPath("instance"),
+            defaultLayerPath("user"),
+        ]);
     });
 });
 
@@ -472,7 +492,7 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         // 大小写都收：换 skills 继续钉同一解析器 —— 但 WORKSPACE 已迁出 ⇒ 落 USER。
         expect(resolveResourceLayer("skills", "workspace")).toBe("USER");
         // 默认层**不因新增层而改变**（仍是个人主体）：工作区层只在显式 `?layer=` 时进入。
-        expect(defaultResourcePath()).toBe("/resources/credentials?layer=USER");
+        expect(DEFAULT_RESOURCE_ID).toBe("credentials");
         expect(defaultResourcePath()).toBe("/resources/credentials?layer=USER");
     });
 

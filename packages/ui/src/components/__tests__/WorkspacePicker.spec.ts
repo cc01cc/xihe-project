@@ -499,8 +499,8 @@ describe("WorkspacePicker", () => {
             ["notifications", "/notifications"],
             ["scheduled-tasks", "/scheduled-tasks"],
             ["org-members", "/members"],
-            ["resources", "/resources/scratchpad"],
-            ["settings", "/settings/instance/model-config"],
+            ["resources", "/resources"],
+            ["settings", "/settings"],
         ] as const;
         for (const [id, href] of expected) {
             const link = links.get(`[data-testid="workspace-picker-link-${id}"]`);
@@ -510,7 +510,7 @@ describe("WorkspacePicker", () => {
         expect(links.findAll("a")).toHaveLength(expected.length);
 
         await links.get('[data-testid="workspace-picker-link-settings"]').trigger("click");
-        expect(mocks.push).toHaveBeenCalledWith("/settings/instance/model-config");
+        expect(mocks.push).toHaveBeenCalledWith("/settings");
         await links.get('[data-testid="workspace-picker-link-calendar"]').trigger("click");
         expect(mocks.push).toHaveBeenCalledWith("/calendar");
         await links.get('[data-testid="workspace-picker-link-notifications"]').trigger("click");

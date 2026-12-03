@@ -17,6 +17,8 @@
  *     ② 命中的末条记录 name ≠ resolved.name（兜底记录没有 name）；
  *     ③ 命中记录带 `redirect`（打开会被换到别处）；
  *     ④ `resolved.path` ≠ 请求路径（redirect 已经把 path 改了）。
+ *     ⑤ 声明 `entryFromHome` 的模块根没有 redirect/guard 默认处理器，或任一候选落点
+ *        不是真实命名路由（错误码 `default-mismatch` / `default-target`）。
  *
  * `basePath` **不按「可导航」判**（它的语义是激活态前缀，不是落地页），另判一条弱判据：
  * 必须至少有某个已注册路由的 path 以它开头（前缀写错时 rail 的激活态会静默失灵）。
@@ -53,6 +55,10 @@ export const REASON = Object.freeze({
     UNNAMED_MATCH: "unnamed-match",
     REDIRECT: "redirect",
     PATH_CHANGED: "path-changed",
+    DEFAULT_MISMATCH: "default-mismatch",
+    DEFAULT_TARGET: "default-target",
+    ENTRY_CONTRACT: "entry-contract",
+    ENTRY_TARGET: "entry-target",
 });
 
 /**
@@ -62,14 +68,28 @@ export const REASON = Object.freeze({
  * 是用户直接点击的对象，漏一项就是一条死链。
  */
 export function collectEntries(globalModules) {
-    return globalModules.flatMap((module) => [
-        { module: module.id, kind: "module.path", path: module.path },
-        ...module.items.map((item, index) => ({
-            module: module.id,
-            kind: `items[${index}].path`,
-            path: item.path,
-        })),
-    ]);
+    return globalModules.flatMap((module) => {
+        const behavior = module.entryFromHome ? "default-landing" : "direct";
+        return [
+            { module: module.id, kind: "module.path", path: module.path, behavior },
+            ...(module.entryFromHome?.targets ?? []).map((path, index) => ({
+                module: module.id,
+                kind: `entryFromHome.targets[${index}]`,
+                path,
+                behavior: "direct",
+            })),
+            ...module.items.map((item, index) => ({
+                module: module.id,
+                kind: `items[${index}].path`,
+                path: item.path,
+                behavior: "direct",
+            })),
+        ];
+    });
+}
+
+function pathnameOf(path) {
+    return path.split(/[?#]/, 1)[0];
 }
 
 /**
@@ -80,42 +100,110 @@ export function collectEntries(globalModules) {
 export function classify(entries, resolveFn) {
     const failures = [];
     for (const entry of entries) {
+        const defaultTarget = entry.kind.startsWith("entryFromHome.targets[");
         let resolved;
         try {
             resolved = resolveFn(entry.path);
         } catch (error) {
             failures.push({
                 ...entry,
-                reason: REASON.NO_NAME,
+                reason: defaultTarget ? REASON.DEFAULT_TARGET : REASON.NO_NAME,
                 detail: `resolve() 抛错：${message(error)}`,
             });
             continue;
         }
         const last = resolved.matched?.at(-1);
+        if (entry.behavior === "default-landing") {
+            const hasDefaultHandler =
+                last?.meta?.entryFromHome !== undefined &&
+                (typeof last?.redirect === "function" || typeof last?.beforeEnter === "function");
+            if (!hasDefaultHandler) {
+                failures.push({
+                    ...entry,
+                    reason: REASON.DEFAULT_MISMATCH,
+                    detail:
+                        "默认入口必须命中带 entryFromHome 标记的 redirect/guard 根，" +
+                        `实际命中 ${last?.path ?? "(无匹配)"}`,
+                });
+            } else if (resolved.path !== pathnameOf(entry.path)) {
+                failures.push({
+                    ...entry,
+                    reason: REASON.PATH_CHANGED,
+                    detail: `resolved.path=${resolved.path} ≠ ${entry.path}`,
+                });
+            }
+            continue;
+        }
         if (!resolved.name) {
             failures.push({
                 ...entry,
-                reason: REASON.NO_NAME,
+                reason: defaultTarget ? REASON.DEFAULT_TARGET : REASON.NO_NAME,
                 detail: `命中 ${last?.path ?? "(无匹配)"}，没有命名路由`,
             });
         } else if (last?.name !== resolved.name) {
             failures.push({
                 ...entry,
-                reason: REASON.UNNAMED_MATCH,
+                reason: defaultTarget ? REASON.DEFAULT_TARGET : REASON.UNNAMED_MATCH,
                 detail: `name=${resolved.name}，但末条匹配 ${last?.path ?? "(无)"} 不带同名 name`,
             });
         } else if (last?.redirect !== undefined) {
             failures.push({
                 ...entry,
-                reason: REASON.REDIRECT,
+                reason: defaultTarget ? REASON.DEFAULT_TARGET : REASON.REDIRECT,
                 detail: `命中的路由带 redirect（打开会被换到别处）`,
             });
-        } else if (resolved.path !== entry.path) {
+        } else if (resolved.path !== pathnameOf(entry.path)) {
             failures.push({
                 ...entry,
-                reason: REASON.PATH_CHANGED,
+                reason: defaultTarget ? REASON.DEFAULT_TARGET : REASON.PATH_CHANGED,
                 detail: `resolved.path=${resolved.path} ≠ ${entry.path}`,
             });
+        }
+    }
+    return failures;
+}
+
+/**
+ * 默认入口契约：声明了 `entryFromHome` 的模块，`path` 必须是稳定根，
+ * 且所有候选落点都必须在该根命名空间内。候选落点本身是否真实由 `classify()` 再判。
+ */
+export function checkEntryContracts(globalModules) {
+    const failures = [];
+    for (const module of globalModules) {
+        const contract = module.entryFromHome;
+        if (!contract) continue;
+        if (contract.root !== module.path || contract.root !== module.basePath) {
+            failures.push({
+                module: module.id,
+                kind: "entryFromHome.root",
+                path: contract.root,
+                reason: REASON.ENTRY_CONTRACT,
+                detail: "root 必须同时等于 module.path 与 module.basePath",
+            });
+        }
+        if (contract.targets.length === 0) {
+            failures.push({
+                module: module.id,
+                kind: "entryFromHome.targets",
+                path: "",
+                reason: REASON.ENTRY_CONTRACT,
+                detail: "默认入口必须至少声明一个候选落点",
+            });
+        }
+        for (const [index, target] of contract.targets.entries()) {
+            if (
+                target !== contract.root &&
+                !target.startsWith(`${contract.root}/`) &&
+                !target.startsWith(`${contract.root}?`)
+            ) {
+                failures.push({
+                    module: module.id,
+                    kind: `entryFromHome.targets[${index}]`,
+                    path: target,
+                    reason: REASON.ENTRY_TARGET,
+                    detail: `候选落点必须位于默认入口根 ${contract.root} 内`,
+                });
+            }
         }
     }
     return failures;
@@ -196,8 +284,13 @@ export function selftest() {
         path,
         matched: [{ path, name, redirect: undefined }],
     });
+    const redirected = (path) => ({
+        name: undefined,
+        path,
+        matched: [{ path, meta: { entryFromHome: true }, redirect: () => path }],
+    });
     const entries = [{ module: "demo", kind: "module.path", path: "/demo" }];
-    const cases = [
+    const routingCases = [
         {
             name: "live route passes",
             resolveFn: () => named("/demo", "demo"),
@@ -229,15 +322,102 @@ export function selftest() {
             expected: 1,
         },
     ];
+    const landingEntries = [
+        {
+            module: "demo",
+            kind: "module.path",
+            path: "/demo",
+            behavior: "default-landing",
+        },
+        {
+            module: "demo",
+            kind: "entryFromHome.targets[0]",
+            path: "/demo/default",
+            behavior: "direct",
+        },
+    ];
+    const landingCases = [
+        {
+            name: "default landing root redirect passes",
+            resolveFn: (path) =>
+                path === "/demo" ? redirected("/demo") : named("/demo/default", "demo-default"),
+            expected: 0,
+        },
+        {
+            name: "default landing root without redirect fails",
+            resolveFn: (path) =>
+                path === "/demo" ? named("/demo", "demo") : named("/demo/default", "demo-default"),
+            expected: 1,
+        },
+        {
+            name: "default target resolving to another redirect fails",
+            resolveFn: (path) =>
+                path === "/demo" ? redirected("/demo") : redirected("/demo/default"),
+            expected: 1,
+        },
+    ];
+    const contractCases = [
+        {
+            name: "valid default landing contract passes",
+            modules: [
+                {
+                    id: "demo",
+                    path: "/demo",
+                    basePath: "/demo",
+                    entryFromHome: { root: "/demo", targets: ["/demo/default"] },
+                },
+            ],
+            expected: 0,
+        },
+        {
+            name: "root drift fails with entry-contract",
+            modules: [
+                {
+                    id: "demo",
+                    path: "/demo",
+                    basePath: "/other",
+                    entryFromHome: { root: "/demo", targets: ["/demo/default"] },
+                },
+            ],
+            expected: 1,
+        },
+        {
+            name: "target outside root fails with entry-target",
+            modules: [
+                {
+                    id: "demo",
+                    path: "/demo",
+                    basePath: "/demo",
+                    entryFromHome: { root: "/demo", targets: ["/elsewhere"] },
+                },
+            ],
+            expected: 1,
+        },
+    ];
     // 逐个用例只保留下游真正读取的三个字段（name/expected/failures）；
     // 不用 `{ ...testCase, failures }` 的展开式改写（oxc(no-map-spread)）。
-    const results = cases.map((testCase) => {
+    const routingResults = routingCases.map((testCase) => {
         return {
             name: testCase.name,
             expected: testCase.expected,
             failures: classify(entries, testCase.resolveFn),
         };
     });
+    const landingResults = landingCases.map((testCase) => {
+        return {
+            name: testCase.name,
+            expected: testCase.expected,
+            failures: classify(landingEntries, testCase.resolveFn),
+        };
+    });
+    const contractResults = contractCases.map((testCase) => {
+        return {
+            name: testCase.name,
+            expected: testCase.expected,
+            failures: checkEntryContracts(testCase.modules),
+        };
+    });
+    const results = [...routingResults, ...landingResults, ...contractResults];
     const failed = results.filter((result) => result.failures.length !== result.expected);
     const lines = results.map(
         (result) =>
@@ -285,7 +465,8 @@ async function main(argv) {
         globalModules,
         router.getRoutes().map((route) => route.path),
     );
-    const failures = [...deadLinks, ...basePathFailures];
+    const entryContractFailures = checkEntryContracts(globalModules);
+    const failures = [...deadLinks, ...basePathFailures, ...entryContractFailures];
 
     if (argv.includes("--json")) {
         printJson({
@@ -308,6 +489,12 @@ async function main(argv) {
         for (const failure of basePathFailures) {
             console.log(
                 `FAIL ${failure.module} basePath = ${failure.path} (${failure.reason}: ${failure.detail})`,
+            );
+        }
+        for (const failure of entryContractFailures) {
+            console.log(
+                `FAIL ${failure.module} ${failure.kind} = ${failure.path} ` +
+                    `(${failure.reason}: ${failure.detail})`,
             );
         }
         console.log(

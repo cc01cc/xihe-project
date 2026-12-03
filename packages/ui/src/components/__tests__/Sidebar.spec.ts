@@ -243,8 +243,8 @@ describe("Sidebar", () => {
             ["calendar", "/calendar"],
             ["notifications", "/notifications"],
             ["org-members", "/members"],
-            ["resources", "/resources/scratchpad"],
-            ["settings", "/settings/instance/model-config"],
+            ["resources", "/resources"],
+            ["settings", "/settings"],
             ["scheduled-tasks", "/scheduled-tasks"],
         ] as const;
         for (const [id, href] of expected) {

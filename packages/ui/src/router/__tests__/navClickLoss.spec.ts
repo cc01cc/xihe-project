@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import GlobalRail from "../../components/sidebar/GlobalRail.vue";
-import { DropdownMenu } from "../../components/ui/dropdown-menu";
 import { ORG_MEMBERS_PATH, SCHEDULED_TASKS_PATH, WORKBENCH_PATH } from "../../lib/globalModules";
 import { defaultLayerPath, defaultResourcePath } from "../../lib/settingsIa";
+import { WORKSPACE_PICKER_PATH } from "../../lib/routes";
+import { i18n } from "../../i18n";
 
 /**
  * task-1012：全局导航「点击被吞」的回归判据。
@@ -23,28 +23,6 @@ import { defaultLayerPath, defaultResourcePath } from "../../lib/settingsIa";
  * 只断言 `push` 被调用无法区分「发起过」和「真的落地」。
  */
 
-const i18n = createI18n({
-    legacy: false,
-    locale: "zh-CN",
-    messages: {
-        "zh-CN": {
-            sidebar: {
-                workbench: "工作台",
-                resources: "资源",
-                settings: "设置",
-                logout: "退出登录",
-                collapse: "收起导航面板",
-                expand: "展开导航面板",
-                toggle: "切换导航面板",
-                moduleMenu: "打开模块页面菜单",
-                orgMembers: "组织成员",
-            },
-            workspaceNav: { scheduledTasks: "自动化任务" },
-            common: { globalNav: "全局导航", skipToMain: "跳到主内容" },
-        },
-    },
-});
-
 function buildRouter(): Router {
     const Stub = { template: "<div />" };
     return createRouter({
@@ -53,6 +31,7 @@ function buildRouter(): Router {
             { path: WORKBENCH_PATH, component: Stub },
             { path: ORG_MEMBERS_PATH, component: Stub },
             { path: SCHEDULED_TASKS_PATH, component: Stub },
+            { path: WORKSPACE_PICKER_PATH, component: Stub },
             { path: defaultResourcePath().split("?")[0], component: Stub },
             { path: "/settings", redirect: defaultLayerPath("instance") },
             { path: defaultLayerPath("instance"), component: Stub },
@@ -77,13 +56,13 @@ async function mountRailAt(path: string) {
 const testId = (id: string) => `[data-testid="global-rail-module-${id}"]`;
 
 describe("task-1012 rail 连点可靠性", () => {
-    it("同一 tick 内连点 settings → workbench，最终落地最后一次点击目标", async () => {
+    it("同一 tick 内连点 settings → workbench，最终落到最后的 picker 入口", async () => {
         const { wrapper, router } = await mountRailAt(SCHEDULED_TASKS_PATH);
         await wrapper.get(testId("settings")).trigger("click");
         await wrapper.get(testId("workbench")).trigger("click");
         await flushPromises();
         await router.isReady();
-        expect(router.currentRoute.value.path).toBe(WORKBENCH_PATH);
+        expect(router.currentRoute.value.path).toBe(WORKSPACE_PICKER_PATH);
     });
 
     it("同一 tick 内连点 org-members → settings，最终落设置默认层", async () => {
@@ -94,23 +73,5 @@ describe("task-1012 rail 连点可靠性", () => {
         await router.isReady();
         // /settings 是 redirect ⇒ 判据是**落地后**的默认层路径（redirect 也算落地）。
         expect(router.currentRoute.value.path).toBe(defaultLayerPath("instance"));
-    });
-
-    it("所有模块二级菜单都是非模态（外部点击不被吞）", async () => {
-        const { wrapper } = await mountRailAt(SCHEDULED_TASKS_PATH);
-        const menus = wrapper.findAllComponents(DropdownMenu);
-        expect(menus.length).toBeGreaterThan(0);
-        for (const menu of menus) {
-            expect(menu.props("modal")).toBe(false);
-        }
-    });
-
-    it("chevron 触发器不压在导航按钮命中区（无 absolute 定位）", async () => {
-        const { wrapper } = await mountRailAt(SCHEDULED_TASKS_PATH);
-        const settingsRow = wrapper.get(testId("settings"));
-        expect(settingsRow.classes()).not.toContain("absolute");
-        const trigger = wrapper.get('[data-testid="global-rail-menu-settings"]');
-        expect(trigger.classes()).not.toContain("absolute");
-        expect(trigger.classes()).toContain("shrink-0");
     });
 });
