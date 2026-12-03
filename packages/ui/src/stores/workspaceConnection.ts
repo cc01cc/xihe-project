@@ -24,6 +24,13 @@ export const USAGE_COST_NOTE_I18N_KEYS: Record<string, string> = {
     "no pricing entry": "workspace.usageCostNoteNoPricing",
 };
 
+/** 建连超过该时限仍未进入 connected/error ⇒ 由看门狗落到显式错误态。 */
+export const WORKSPACE_EVENT_CONNECT_TIMEOUT_MS = 5_000;
+/** 建连看门狗产生的稳定错误码；UI 不展示裸码，只进详情与排障属性。 */
+export const WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE = "WORKSPACE_EVENTS_CONNECT_TIMEOUT";
+/** fetch/EventSource 失败的 Error.message 可能为空；空串不能冒充“无错误”。 */
+export const WORKSPACE_EVENT_CONNECT_FAILED_CODE = "WORKSPACE_EVENTS_CONNECT_FAILED";
+
 /**
  * 工作区**连接读数**（task-160 / S2a；`D-1527` ①）。
  *
@@ -83,6 +90,31 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
     const usageInput = ref<number | null>(null);
     /** 本次 run 的输出 tokens（无 run 时 `null`）。 */
     const usageOutput = ref<number | null>(null);
+    /** 每次发布/重试推进一次，防止旧看门狗覆盖新连接尝试。 */
+    let connectionAttempt = 0;
+    let connectWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+    function clearConnectWatchdog(): void {
+        if (connectWatchdog !== null) {
+            clearTimeout(connectWatchdog);
+            connectWatchdog = null;
+        }
+    }
+
+    function armConnectWatchdog(): void {
+        clearConnectWatchdog();
+        if (!subscribed.value || !connecting.value) return;
+        const attempt = connectionAttempt;
+        connectWatchdog = setTimeout(() => {
+            connectWatchdog = null;
+            if (attempt !== connectionAttempt || !subscribed.value || !connecting.value) {
+                return;
+            }
+            connected.value = false;
+            connecting.value = false;
+            error.value = WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE;
+        }, WORKSPACE_EVENT_CONNECT_TIMEOUT_MS);
+    }
 
     /**
      * 计费读数的唯一事实源（task-941）：`chatStore.getSessionLastUsage(当前会话)`。
@@ -129,12 +161,16 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
         connecting: boolean;
         error: string | null;
     }): void {
+        connectionAttempt += 1;
         // 能发布连接读数这件事本身就证明本页有发布方 ⇒ 订阅态置 true。
         // 不额外收一个 `subscribed` 入参：那样调用方可能传 false 却同时传读数，自相矛盾。
         subscribed.value = true;
         connected.value = next.connected;
         connecting.value = next.connecting;
-        error.value = next.error;
+        const normalizedError = next.error?.trim() ?? "";
+        error.value =
+            normalizedError || (next.error === null ? null : WORKSPACE_EVENT_CONNECT_FAILED_CODE);
+        armConnectWatchdog();
     }
 
     /** 页面侧发布 run 用量（无 run 传 `null`；`0` 是有效读数，不能当无值）。 */
@@ -149,6 +185,12 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
     }
 
     function requestRetry(): void {
+        if (!subscribed.value) return;
+        connectionAttempt += 1;
+        connected.value = false;
+        connecting.value = true;
+        error.value = null;
+        armConnectWatchdog();
         retryHandler.value?.();
     }
 
@@ -161,6 +203,8 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
      * 「**本页未订阅**」这个中性事实，而不是一个看起来像故障的读数。</p>
      */
     function reset(): void {
+        connectionAttempt += 1;
+        clearConnectWatchdog();
         subscribed.value = false;
         connected.value = false;
         connecting.value = false;

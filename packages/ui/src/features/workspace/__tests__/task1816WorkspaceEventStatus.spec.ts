@@ -1,0 +1,217 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, nextTick } from "vue";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { i18n } from "../../../i18n";
+import {
+    useWorkspaceConnectionStore,
+    WORKSPACE_EVENT_CONNECT_FAILED_CODE,
+    WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
+    WORKSPACE_EVENT_CONNECT_TIMEOUT_MS,
+} from "../../../stores/workspaceConnection";
+import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
+import WorkspaceStatusBar from "../components/WorkspaceStatusBar.vue";
+
+const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
+const routeState = vi.hoisted(() => ({ routeName: "workspace-environment" }));
+
+vi.mock("vue-router", () => ({
+    createRouter: () => ({
+        push: vi.fn<() => Promise<void>>(),
+        replace: vi.fn<() => Promise<void>>(),
+        beforeEach: vi.fn<() => void>(),
+        afterEach: vi.fn<() => void>(),
+        isReady: () => Promise.resolve(),
+        currentRoute: { value: {} },
+    }),
+    createWebHistory: () => ({}),
+    RouterLink: { template: "<a><slot /></a>" },
+    useRoute: () => ({
+        name: routeState.routeName,
+        path: `/workbench/${WORKSPACE_ID}/environment`,
+        params: { workspaceId: WORKSPACE_ID },
+        query: {},
+    }),
+    useRouter: () => ({
+        push: vi.fn<(to: string) => Promise<void>>(() => Promise.resolve()),
+        resolve: (to: { name?: string; params?: Record<string, string> }) => ({
+            href:
+                to.name === "workbench-workspace"
+                    ? `/workbench/${String(to.params?.workspaceId ?? "")}`
+                    : `/workbench/${String(to.params?.workspaceId ?? "")}/${String(to.name)}`,
+            name: to.name,
+        }),
+        getRoutes: () => [],
+    }),
+}));
+
+beforeAll(() => {
+    if (!globalThis.ResizeObserver) {
+        globalThis.ResizeObserver = class {
+            observe(): void {}
+            unobserve(): void {}
+            disconnect(): void {}
+        };
+    }
+});
+
+beforeEach(() => {
+    vi.useRealTimers();
+    setActivePinia(createPinia());
+    localStorage.clear();
+    sessionStorage.clear();
+    document.body.innerHTML = "";
+});
+
+afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+});
+
+function mountStatusBar() {
+    return mount(WorkspaceStatusBar, {
+        attachTo: document.body,
+        global: {
+            plugins: [i18n],
+            stubs: { RouterLink: { template: "<a><slot /></a>" } },
+        },
+    });
+}
+
+describe("task-1816 文件事件连接状态机", () => {
+    it("connecting 超过时限 ⇒ error，不能永久停在连接中", () => {
+        vi.useFakeTimers();
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({ connected: false, connecting: true, error: null });
+
+        vi.advanceTimersByTime(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS - 1);
+        expect(store.connecting).toBe(true);
+        expect(store.error).toBeNull();
+
+        vi.advanceTimersByTime(1);
+        expect(store.connecting).toBe(false);
+        expect(store.connected).toBe(false);
+        expect(store.error).toBe(WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE);
+        store.reset();
+    });
+
+    it("connected 抢先完成 ⇒ 取消旧看门狗", () => {
+        vi.useFakeTimers();
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({ connected: false, connecting: true, error: null });
+        vi.advanceTimersByTime(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS - 1);
+        store.publishConnection({ connected: true, connecting: false, error: null });
+
+        vi.advanceTimersByTime(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS * 2);
+        expect(store.connected).toBe(true);
+        expect(store.error).toBeNull();
+        store.reset();
+    });
+
+    it("底层已报 error ⇒ 保留真实错误（可视态由 error 优先生成）", () => {
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({
+            connected: false,
+            connecting: true,
+            error: "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
+        });
+        expect(store.error).toBe("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT");
+        store.reset();
+    });
+
+    it("底层错误消息为空 ⇒ 归一化为稳定失败码，不能被当成无错误", () => {
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({
+            connected: false,
+            connecting: true,
+            error: "",
+        });
+        expect(store.error).toBe(WORKSPACE_EVENT_CONNECT_FAILED_CODE);
+        store.reset();
+    });
+
+    it("requestRetry ⇒ 清错、重新进入 connecting，并调用页面登记的 owner", () => {
+        vi.useFakeTimers();
+        const store = useWorkspaceConnectionStore();
+        const retry = vi.fn<() => void>();
+        store.registerRetry(retry);
+        store.publishConnection({ connected: false, connecting: false, error: "SSE_FAILED" });
+
+        store.requestRetry();
+        expect(retry).toHaveBeenCalledOnce();
+        expect(store.connecting).toBe(true);
+        expect(store.error).toBeNull();
+
+        vi.advanceTimersByTime(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS);
+        expect(store.error).toBe(WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE);
+        store.reset();
+    });
+
+    it("composable 将非空 error 派生为 error 态，而不是未连接态", () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({
+            connected: false,
+            connecting: true,
+            error: WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
+        });
+        const snapshot = { state: "", label: "" };
+        const Probe = defineComponent({
+            setup() {
+                const status = useWorkspaceEventStatus();
+                return () => {
+                    snapshot.state = status.state.value;
+                    snapshot.label = status.label.value;
+                    return h("i");
+                };
+            },
+        });
+        mount(Probe, { global: { plugins: [pinia, i18n] } });
+
+        expect(snapshot.state).toBe("error");
+        expect(snapshot.label).toBe(i18n.global.t("workspace.eventsDisconnected"));
+        store.reset();
+    });
+
+    it("状态栏 error 态给出重试与技术详情", async () => {
+        localStorage.setItem("xihe-token", "test-token");
+        localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
+        const store = useWorkspaceConnectionStore();
+        const retry = vi.fn<() => void>();
+        store.registerRetry(retry);
+        const wrapper = mountStatusBar();
+        store.publishConnection({
+            connected: false,
+            connecting: false,
+            error: WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
+        });
+        await flushPromises();
+
+        const status = wrapper.get('[data-testid="workspace-status-connection"]');
+        expect(status.attributes("data-connection-state")).toBe("error");
+        expect(status.attributes("data-connection-error")).toBe(
+            WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
+        );
+        await wrapper.get('[data-testid="workspace-status-connection-retry"]').trigger("click");
+        expect(retry).toHaveBeenCalledOnce();
+        expect(store.connecting).toBe(true);
+
+        store.publishConnection({
+            connected: false,
+            connecting: false,
+            error: WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
+        });
+        await flushPromises();
+        await wrapper.get('[data-testid="workspace-status-connection-details"]').trigger("click");
+        await flushPromises();
+        await nextTick();
+        const code = document.body.querySelector(
+            '[data-testid="workspace-status-connection-error-code"]',
+        );
+        expect(code?.textContent).toContain(WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE);
+        wrapper.unmount();
+        store.reset();
+    });
+});

@@ -24,7 +24,12 @@ import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection
  * <p>读数来自 `useWorkspaceConnectionStore`（页面侧 `useWorkspaceSSE` 以 `immediate` watch 发布，
  * 首帧即有值，不会先闪一个错态）。</p>
  */
-export type WorkspaceEventState = "unsubscribed" | "connecting" | "connected" | "disconnected";
+export type WorkspaceEventState =
+    | "unsubscribed"
+    | "connecting"
+    | "connected"
+    | "error"
+    | "disconnected";
 
 export function useWorkspaceEventStatus() {
     const { t } = useI18n();
@@ -32,6 +37,7 @@ export function useWorkspaceEventStatus() {
 
     const state = computed<WorkspaceEventState>(() => {
         if (!connection.subscribed) return "unsubscribed";
+        if (connection.error && !connection.connected) return "error";
         if (connection.connecting) return "connecting";
         if (connection.connected) return "connected";
         return "disconnected";
@@ -45,10 +51,12 @@ export function useWorkspaceEventStatus() {
                 return t("workspace.eventsConnecting");
             case "connected":
                 return t("workspace.eventsConnected");
+            case "error":
+                return t("workspace.eventsDisconnected");
             default:
                 return t("workspace.eventsDisconnected");
         }
     });
 
-    return { state, label };
+    return { state, label, error: computed(() => connection.error) };
 }

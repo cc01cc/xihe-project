@@ -35,7 +35,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { ShieldAlert } from "@lucide/vue";
+import { RefreshCw, ShieldAlert } from "@lucide/vue";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -44,6 +44,14 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "../../../components/ui/breadcrumb";
+import {
+    Popover,
+    PopoverContent,
+    PopoverDescription,
+    PopoverHeader,
+    PopoverTitle,
+    PopoverTrigger,
+} from "../../../components/ui/popover";
 import { useAgentStore } from "../../../stores/agent";
 import { useAuthStore } from "../../../stores/auth";
 import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
@@ -142,7 +150,13 @@ const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
  * 「文件事件重连中」与「本页未订阅文件事件」互相矛盾的两句。派生顺序与文案的唯一实现
  * 见该 composable；本组件只负责视觉（文字 + 状态点颜色）。
  */
-const { state: connectionState, label: connectionLabel } = useWorkspaceEventStatus();
+const {
+    state: connectionState,
+    label: connectionLabel,
+    error: connectionError,
+} = useWorkspaceEventStatus();
+const showConnectionError = computed(() => connectionState.value === "error");
+const connectionErrorDetail = computed(() => connectionError.value ?? "UNKNOWN");
 
 /**
  * task-1516：CP 可达性与「文件事件 SSE」是两条独立读数 —— 重启前旧标签页的 SSE 已死、
@@ -222,6 +236,8 @@ const dotClass = computed(() => {
             return "bg-amber-500";
         case "connected":
             return "bg-emerald-600";
+        case "error":
+            return "bg-destructive";
         // unsubscribed 与 disconnected 都落 default（灰）：靠文案区分，不靠颜色（见上）。
         default:
             return "bg-muted-foreground";
@@ -315,6 +331,10 @@ const usageCostTitle = computed(() =>
         <span
             data-testid="workspace-status-connection"
             :data-connection-state="connectionState"
+            :data-connection-error="showConnectionError ? connectionErrorDetail : undefined"
+            :title="showConnectionError ? t('workspace.sseDisconnectedHint') : undefined"
+            role="status"
+            aria-live="polite"
             class="inline-flex items-center gap-1.5"
         >
             <span
@@ -323,6 +343,41 @@ const usageCostTitle = computed(() =>
                 aria-hidden="true"
             />
             <span>{{ connectionLabel }}</span>
+            <button
+                v-if="showConnectionError"
+                type="button"
+                data-testid="workspace-status-connection-retry"
+                class="inline-flex items-center gap-1 rounded px-1 font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="connection.requestRetry()"
+            >
+                <RefreshCw class="size-3" aria-hidden="true" />
+                {{ t("workspace.sseNoticeRetry") }}
+            </button>
+            <Popover v-if="showConnectionError">
+                <PopoverTrigger as-child>
+                    <button
+                        type="button"
+                        data-testid="workspace-status-connection-details"
+                        class="rounded px-1 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" class="w-80">
+                    <PopoverHeader>
+                        <PopoverTitle>{{ t("workspace.sseDisconnectedTitle") }}</PopoverTitle>
+                        <PopoverDescription>{{
+                            t("workspace.sseDisconnectedHint")
+                        }}</PopoverDescription>
+                    </PopoverHeader>
+                    <div class="rounded border bg-muted/40 p-2 text-xs">
+                        <div class="text-muted-foreground">{{ t("errors.errorCodeLabel") }}</div>
+                        <code data-testid="workspace-status-connection-error-code">{{
+                            connectionErrorDetail
+                        }}</code>
+                    </div>
+                </PopoverContent>
+            </Popover>
         </span>
 
         <!--
