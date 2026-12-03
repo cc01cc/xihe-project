@@ -332,7 +332,9 @@ const usageCostTitle = computed(() =>
                 aria-hidden="true"
             />
             <span>{{ cpStatusLabel }}</span>
-            <span class="text-muted-foreground/80">· {{ cpLastSuccessText }}</span>
+            <span data-testid="workspace-status-cp-last-success" class="text-muted-foreground"
+                >· {{ cpLastSuccessText }}</span
+            >
         </button>
 
         <!--

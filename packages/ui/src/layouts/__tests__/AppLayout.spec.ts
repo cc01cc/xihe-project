@@ -7,6 +7,7 @@ import { api } from "../../composables/api";
 import type * as apiModule from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 import { useSessionStore } from "../../stores/session";
+import { useWorkspaceConnectionStore } from "../../stores/workspaceConnection";
 import { NAV_WIDTH_MAX, NAV_WIDTH_MIN } from "../../composables/useWorkspaceLayout";
 import AppLayout from "../AppLayout.vue";
 
@@ -35,6 +36,15 @@ const i18n = createI18n({
                 pendingApprovalGoTo: "Review now",
                 pendingApprovalLive: "Pending approval count updated",
                 resize: "Resize navigation panel",
+            },
+            workspace: {
+                sseSubscriberLimitTitle: "Live updates stopped.",
+                sseSubscriberLimitHint: "Reload this page.",
+                sseDisconnectedTitle: "Live updates are disconnected.",
+                sseDisconnectedHint: "Retry or reload.",
+                sseReconnectingTitle: "Switching the live-update connection.",
+                sseReconnectingHint: "Live updates are reconnecting.",
+                sseNoticeRetry: "Retry",
             },
         },
     },
@@ -490,5 +500,50 @@ describe("AppLayout pending approval indicators", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+describe("AppLayout SSE notice state", () => {
+    it("does not label the first acquisition as reconnecting, then shows it only after a successful connection", async () => {
+        const wrapper = await mountLayout(createTestRouter());
+        const notice = () => wrapper.find('[data-testid="sse-subscriber-limit-notice"]');
+        const connection = useWorkspaceConnectionStore();
+
+        expect(notice().exists()).toBe(false);
+
+        // 首次订阅：leader 从 acquiring 起步。此时没有“旧连接”可切换，不显示横幅。
+        connection.publishConnection({ connected: false, connecting: true, error: null });
+        await flushPromises();
+        expect(notice().exists()).toBe(false);
+
+        // 首次连接成功：无横幅。
+        connection.publishConnection({ connected: true, connecting: false, error: null });
+        await flushPromises();
+        expect(notice().exists()).toBe(false);
+
+        // 同一订阅周期内再次 connecting：这时才是真正的重连。
+        connection.publishConnection({ connected: false, connecting: true, error: null });
+        await flushPromises();
+        expect(notice().exists()).toBe(true);
+        expect(notice().attributes("data-state")).toBe("reconnecting");
+
+        // 重连成功：横幅再次消失。
+        connection.publishConnection({ connected: true, connecting: false, error: null });
+        await flushPromises();
+        expect(notice().exists()).toBe(false);
+
+        // 首次连接失败仍必须显示真实断线告警。
+        connection.reset();
+        await flushPromises();
+        connection.publishConnection({
+            connected: false,
+            connecting: false,
+            error: "connection refused",
+        });
+        await flushPromises();
+        expect(notice().exists()).toBe(true);
+        expect(notice().attributes("data-state")).toBe("disconnected");
+
+        wrapper.unmount();
     });
 });

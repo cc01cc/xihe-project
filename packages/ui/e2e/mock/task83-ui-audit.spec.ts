@@ -453,6 +453,15 @@ async function bgStack(page: Page, selector: string): Promise<string[]> {
     }, selector);
 }
 
+async function textContrast(page: Page, selector: string): Promise<number> {
+    const foreground = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        if (!el) throw new Error("not found: " + sel);
+        return getComputedStyle(el).color;
+    }, selector);
+    return contrastRatio(foreground, await bgStack(page, selector));
+}
+
 // ============================================================================
 // ① 深色模式 + 状态点可辨性
 // ============================================================================
@@ -673,6 +682,24 @@ test.describe("task-83 ② 移动端 390×844", () => {
 // ============================================================================
 
 test.describe("task-83 ③ 对比度扫描", () => {
+    test("状态栏最近成功与知识库缺口标签达到正文 4.5:1", async ({ page }) => {
+        await gotoPage(page, "/workbench/" + WS, "workspace-sessions-index");
+        const statusRatio = await textContrast(
+            page,
+            '[data-testid="workspace-status-cp-last-success"]',
+        );
+        console.log("[contrast] status-cp-last-success => " + statusRatio + ":1");
+        expect(statusRatio).toBeGreaterThanOrEqual(AA_BODY);
+
+        await gotoPage(page, "/resources/knowledge", "resources-knowledge-gap");
+        const knowledgeRatio = await textContrast(
+            page,
+            '[data-testid="settings-nav-resource-gap-label-knowledge"]',
+        );
+        console.log("[contrast] knowledge-gap-label => " + knowledgeRatio + ":1");
+        expect(knowledgeRatio).toBeGreaterThanOrEqual(AA_BODY);
+    });
+
     test("逐页扫描文本节点对比度，报「扫了多少对 / 不达标几对」", async ({ page }) => {
         let totalPairs = 0;
         const violations: string[] = [];

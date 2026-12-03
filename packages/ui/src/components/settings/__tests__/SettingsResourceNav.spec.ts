@@ -17,7 +17,7 @@ import SettingsResourceNav from "../SettingsResourceNav.vue";
 const messages = {
     "zh-CN": {
         // task-96：`nameAgents` 随资源区智能体页一起删（夹具不再替过期文案背书）。
-        resources: { navGroup: "资源" },
+        resources: { navGroup: "资源", navGroupTools: "工具" },
         settings: {
             ia: {
                 resourceCredentials: "凭据",
@@ -105,16 +105,18 @@ describe("SettingsResourceNav（资源模块左栏）", () => {
             );
         });
         expect(real.map((node) => node.attributes("data-testid"))).toEqual([
-            "settings-nav-resource-credentials",
             "settings-nav-resource-mcp",
+            "settings-nav-resource-credentials",
             "settings-nav-resource-skills",
         ]);
         // 路径形态的判据在 `settingsIa.spec` 里（`resourceGroups()` 的 path 与 `resourcePath()` 同源）：
         // 这里只锁「哪几条是真链接」，不复制第二份路径字面量（复制就会漂）。
-        expect(real.map((node) => node.text())).toEqual(["凭据", "MCP 服务器", "技能"]);
-        // task-293：组标签的条目计数与 `resourceGroups()` 实际条数一致（5 = 4 真 + 1 缺口）。
-        // 稿面 S1 一直画着「资源 5」，代码此前没渲染 ⇒ 这一行钉住「稿面画的读数在页面上真的有」。
-        expect(wrapper.get('[data-testid="resources-nav-count"]').text()).toBe("4");
+        expect(real.map((node) => node.text())).toEqual(["MCP 服务器", "凭据", "技能"]);
+        // task-293：组标签的条目计数与 `resourceGroups()` 实际条数一致
+        // （工具 1 + 资源 3 = 4；资源组内包含 2 个真链接与 1 个缺口）。
+        const counts = wrapper.findAll('[data-testid^="resources-nav-count-"]');
+        expect(counts.map((node) => node.text())).toEqual(["1", "3"]);
+        expect(counts.reduce((sum, node) => sum + Number(node.text()), 0)).toBe(4);
         wrapper.unmount();
     });
 
@@ -132,12 +134,13 @@ describe("SettingsResourceNav（资源模块左栏）", () => {
         // task-106 / DEV-011:165：禁用行要「降对比但仍 ≥3:1」。vendor 的 `aria-disabled:opacity-50`
         // 会与文字自身的半透明 alpha 叠成两层 ⇒ 有效 alpha 0.3，实测远低于 3:1（读数见
         // internal/A03-xihe/evidence/2026-11-17-ui-contrast-probe/，此处不复制读数 D-1767）。
-        // jsdom 不算 Tailwind，故这里钉的是「结构契约」：整行透明度必须被顶回 100%，降对比只走
-        // 文字自身的 alpha；且 hover 必须被中和（否则 opacity 撤掉后缺口项比可点条目更亮）。 */
+        // jsdom 不算 Tailwind，故这里钉的是「结构契约」：整行透明度和前景 alpha 都必须撤掉；
+        // 且 hover 必须被中和（否则 opacity 撤掉后缺口项比可点条目更亮）。 */
         const gapClass = gap.attributes("class") ?? "";
         expect(gapClass).toContain("aria-disabled:opacity-100");
         expect(gapClass).not.toContain("aria-disabled:opacity-50");
-        expect(gapClass).toContain("text-muted-foreground/85");
+        expect(gapClass).toContain("text-muted-foreground");
+        expect(gapClass).not.toContain("text-muted-foreground/85");
         expect(gapClass).not.toContain("text-muted-foreground/60");
         expect(gapClass).toContain("hover:bg-transparent");
         expect(gapClass).toContain("cursor-not-allowed");
