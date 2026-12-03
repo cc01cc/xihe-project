@@ -758,10 +758,6 @@ public class ConfigController {
             @PathVariable String domain,
             @RequestParam(value = "userId", required = false) String queryUserId,
             @RequestParam(value = "workspaceId", required = false) String queryWorkspaceId) {
-        if ("agent-config".equals(domain)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Agent templates have no merged effective view");
-        }
         if (!ConfigService.DOMAINS.contains(domain)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");

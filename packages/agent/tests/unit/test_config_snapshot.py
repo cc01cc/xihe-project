@@ -78,6 +78,20 @@ async def test_missing_workspace_never_asks_for_a_workspace_layer(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_agent_config_runtime_entries_reach_the_run_snapshot():
+    client = FakeClient(
+        results={"agent-config": {"runMaxTurns": "17", "useSupervisor": "true"}}
+    )
+    resolver = _resolver(client, ttl_seconds=60, max_entries=4)
+
+    snapshot = await resolver.resolve("ws-a", "user-1")
+
+    assert snapshot.degraded == ()
+    assert snapshot.get("agent-config", "runMaxTurns") == "17"
+    assert snapshot.get_bool("agent-config", "useSupervisor") is True
+
+
+@pytest.mark.asyncio
 async def test_ttl_expiry_refetches(monkeypatch):
     client = FakeClient()
     resolver = _resolver(client, ttl_seconds=30, max_entries=4)

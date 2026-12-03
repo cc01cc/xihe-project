@@ -382,6 +382,7 @@ public class ConfigService {
         }
 
         ConfigPolicy.applyDefaults(domain, merged);
+        merged.keySet().removeIf(key -> !ConfigPolicy.isEffectiveKey(domain, key));
         return new EffectiveConfig(domain, revisionOf(rows), source, merged);
     }
 

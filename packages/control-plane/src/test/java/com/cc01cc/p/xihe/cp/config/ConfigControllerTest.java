@@ -244,6 +244,25 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void internalEffective_agentConfigReturnsRuntimeKeysWithoutTemplateLists() {
+        configService.putLayer("instance", "agent-config",
+                Map.of("runMaxTurns", "33", "presets", "[]", "templates", "[]"),
+                "admin", null, null);
+
+        ResponseEntity<Map> resp = restClient.exchange(
+            url("/internal/v1/config/effective/agent-config"), HttpMethod.GET,
+            new HttpEntity<>(internalApiHeaders()), Map.class);
+
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertEquals("agent-config", resp.getBody().get("domain"));
+        Map<String, String> entries = (Map<String, String>) resp.getBody().get("entries");
+        assertEquals("33", entries.get("runMaxTurns"));
+        assertFalse(entries.containsKey("presets"));
+        assertFalse(entries.containsKey("templates"));
+    }
+
+    @Test
     void internalEffective_invalidDomain_returns400() {
         ResponseEntity<Map> resp = restClient.exchange(
             url("/internal/v1/config/effective/not-a-domain"), HttpMethod.GET,

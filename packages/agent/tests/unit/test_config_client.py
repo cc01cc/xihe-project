@@ -202,6 +202,37 @@ class TestConfigClientSync:
         assert report["domains"]["model-config"]["source"] == "workspace"
 
     @patch("httpx.AsyncClient")
+    async def test_agent_config_runtime_entries_are_not_degraded(self, mock_httpx):
+        mock_client = AsyncMock()
+        mock_httpx.return_value.__aenter__.return_value = mock_client
+
+        async def mock_get(url, **kwargs):
+            if url.endswith("/effective/model-config"):
+                return _mock_response(200, _effective({"temperature": "0.5"}))
+            if url.endswith("/effective/agent-config"):
+                return _mock_response(
+                    200,
+                    {
+                        "domain": "agent-config",
+                        "revision": "agent-r1",
+                        "source": "workspace",
+                        "entries": {"runMaxTurns": "17", "useSupervisor": "false"},
+                    },
+                )
+            return _mock_response(404)
+
+        mock_client.get = mock_get
+
+        c = ConfigClient("http://cp:8080", "token", workspace_id="ws-42")
+        report = await c.sync()
+
+        assert report["ok"] is True
+        assert report["degraded"] == []
+        assert report["domains"]["agent-config"]["status"] == "ok"
+        assert c.get("agent-config", "runMaxTurns") == "17"
+        assert c.get_bool("agent-config", "useSupervisor") is False
+
+    @patch("httpx.AsyncClient")
     async def test_sync_handles_non_200_gracefully(self, mock_httpx):
         mock_client = AsyncMock()
         mock_httpx.return_value.__aenter__.return_value = mock_client
