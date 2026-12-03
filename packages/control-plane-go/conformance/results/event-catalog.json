@@ -1,0 +1,248 @@
+{
+  "contract": "event-catalog",
+  "version": 1,
+  "generatedBy": "go-cp-event-conformance",
+  "goVersion": "go1.27.3",
+  "fixtureDir": "spec/events",
+  "fixtureSha256": {
+    "asyncapi.json": "e78770e58a3724c9b83264ff7423ce632b7caed9861c65a4be32c6bd116f0beb",
+    "fixtures/manifest.json": "3ae9e9542cfde6e4ad4f35e0afc0d9cbfb2dbea5abcef15062e16cc9535160c2",
+    "invalid/approval-with-secret.json": "44bf030afb5feeb7a49cb05ed03d0bce2bd3a7073e9800d145eb45f1adf7cf39",
+    "invalid/calendar-missing-occurrence-key.json": "713f9b99148b230629bad587be6248f0b6c69ad6128e6aa5c0fbfb2a0f3e979f",
+    "invalid/subscription-advice-in-automation.json": "d33707a0cbf2b983c526b2e828b777892014bc26a27cc391db0b54c90848b140",
+    "invalid/workspace-task-revision-mismatch.json": "efa0eed17b0ddb8507b3f4d0ce69be4ac5d08f45fa5bc0a9565097bf7d3446a5",
+    "schemas/action.schema.json": "34ec8379de272db5abbad4cd6a2066db6abe48e07e6623bb9c908cff47197037",
+    "schemas/automation-delivery.schema.json": "7cd28e359c5c91a1be0bf65d82c008941919029b415b39b1746a8fb8612e2b21",
+    "schemas/event-envelope.schema.json": "9e5fd1c6c84e7e6d43f81cf826c2bd0cfe991d98a47df48c3e1d171991a7ab67",
+    "schemas/event.schema.json": "9075f6c2e7f2876da3671f3facf8822000e29813394d668806f0fb6b68d7adc9",
+    "schemas/subscription.schema.json": "723402b20f8b9de402b5118ece47ecbfecac56dfd526ce42f6370487ddf95555",
+    "valid/approval-requested.json": "74b4cda886e680415f62a704104c23a20d1c08c4c04c072a308c33749646f2c9",
+    "valid/automation-delivery-pending.json": "44827eb5a9c5d319a4e4d79d289b0b7f6d5b96d32979b8082b111c70d05fc4ae",
+    "valid/calendar-starting-soon.json": "ed310e97ccb902e58d554778bb67c10635bdff7f1445411233a12179a5fc22ac",
+    "valid/subscription-approval-advice.json": "acc1fe2c10e1c247ed381cd80f6545cea197d7cabcb99d453295ada302cbd6cc",
+    "valid/subscription-calendar-notify.json": "95a900ad210e772009feaf48ab2e9c2ef745aef2ad43dd52fdcd300fe9565714",
+    "valid/workspace-task-completed.json": "4337ede2910e670049ad2d9bdd060e4d14d063b88521257230f664eaddb33141"
+  },
+  "catalog": {
+    "total": 9,
+    "pass": 9,
+    "knownGap": 0,
+    "skip": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "event.catalog.coverage",
+        "category": "catalog",
+        "expected": "all event types",
+        "actual": "approval.requested,calendar.event.starting_soon,chat.run.terminal,job.terminal,schedule.due,webhook.received,workspace.file.changed,workspace_task.completed",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.approval-requested",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=advice actions=advise visibility=session",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.calendar-event-starting-soon",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=participants",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.chat-run-terminal",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=session",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.job-terminal",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.schedule-due",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=owner",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.webhook-received",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.workspace-file-changed",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "status": "PASS"
+      },
+      {
+        "id": "event.channel.workspace-task-completed",
+        "category": "channel-matrix",
+        "expected": "valid handler/action pair",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=workspace",
+        "status": "PASS"
+      }
+    ]
+  },
+  "schema": {
+    "total": 10,
+    "pass": 10,
+    "knownGap": 0,
+    "skip": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "event.schema.valid.valid-approval-requested-json",
+        "category": "event",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.valid.valid-calendar-starting-soon-json",
+        "category": "event",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.valid.valid-workspace-task-completed-json",
+        "category": "event",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.valid.valid-subscription-approval-advice-json",
+        "category": "subscription",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.valid.valid-subscription-calendar-notify-json",
+        "category": "subscription",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.valid.valid-automation-delivery-pending-json",
+        "category": "delivery",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS"
+      },
+      {
+        "id": "event.schema.invalid.invalid-calendar-missing-occurrence-key-json",
+        "category": "event",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/event.schema.json#/$defs/calendarStartingSoon'"
+      },
+      {
+        "id": "event.schema.invalid.invalid-approval-with-secret-json",
+        "category": "event",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/event.schema.json#/$defs/approvalRequested'"
+      },
+      {
+        "id": "event.schema.invalid.invalid-subscription-advice-in-automation-json",
+        "category": "subscription",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/subscription.schema.json#'"
+      },
+      {
+        "id": "event.schema.invalid.invalid-workspace-task-revision-mismatch-json",
+        "category": "event",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "detail": "$.subject.revision = 6, want envelope revision 7"
+      }
+    ]
+  },
+  "semantics": {
+    "total": 3,
+    "pass": 3,
+    "knownGap": 0,
+    "skip": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "event.semantics.valid-approval-requested-json",
+        "category": "semantics",
+        "expected": "consistent",
+        "actual": "ok",
+        "status": "PASS"
+      },
+      {
+        "id": "event.semantics.valid-calendar-starting-soon-json",
+        "category": "semantics",
+        "expected": "consistent",
+        "actual": "ok",
+        "status": "PASS"
+      },
+      {
+        "id": "event.semantics.valid-workspace-task-completed-json",
+        "category": "semantics",
+        "expected": "consistent",
+        "actual": "ok",
+        "status": "PASS"
+      }
+    ]
+  },
+  "dedupe": {
+    "total": 3,
+    "pass": 3,
+    "knownGap": 0,
+    "skip": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "event.dedupe.same-subscription-same-dedupe-key",
+        "category": "dedupe",
+        "expected": "dedupe side effect count",
+        "actual": "side effects = 1",
+        "status": "PASS"
+      },
+      {
+        "id": "event.dedupe.different-subscription-same-dedupe-key",
+        "category": "dedupe",
+        "expected": "dedupe side effect count",
+        "actual": "side effects = 2",
+        "status": "PASS"
+      },
+      {
+        "id": "event.dedupe.different-calendar-offset",
+        "category": "dedupe",
+        "expected": "dedupe side effect count",
+        "actual": "side effects = 2",
+        "status": "PASS"
+      }
+    ]
+  },
+  "summary": {
+    "total": 25,
+    "pass": 25,
+    "knownGap": 0,
+    "skip": 0,
+    "fail": 0
+  }
+}
