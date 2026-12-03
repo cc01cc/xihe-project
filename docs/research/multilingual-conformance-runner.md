@@ -63,6 +63,35 @@ Node `verify.mjs` 只做契约形状与引用检查，不执行 Go/Java 语义�
 它不是跨语言 runner。Java 的 4 个测试覆盖 JWT、BCrypt、Atom 与 fixture
 版本一致性，不等于每一个 case 都单独报告。
 
+### 2.3 MoonBit event-automation 契约切片
+
+在 `packages/control-plane-moonbit` 新增纯内存 outbox 契约模型与独立 runner：
+
+```powershell
+./scripts/event-conformance.ps1
+```
+
+该 runner 直接读取共享 `spec/events/fixtures/manifest.json`，执行 3 个
+`dedupeCases`，并补 4 个纯语义用例：2s 起指数退避、第 8 次失败进入
+`dead_letter`、pending 取消后不可 claim、succeeded 终态不可再取消。结果写入
+`packages/control-plane-moonbit/conformance/results/event-automation.json`。
+
+2026-12-04 目标 HEAD `cf2f21a5` 读数；生成时工作树非 clean，结果文件记录了
+`worktreeDirty=true` 与状态条目数，且不含其他 lane 的源码内容：
+
+| 项目 | 读数 |
+| --- | --- |
+| 总用例 | 9 |
+| PASS | 7 |
+| SKIP | 2 |
+| FAIL | 0 |
+| DB / 端口 | 未使用 |
+| 生产 schema 写入 | 否 |
+
+两个 `SKIP` 分别是真实 PostgreSQL outbox runtime 与并发 worker loop；
+MoonBit 当前只有纯模型，不能把 `SKIP` 当 `PASS`。本轮没有创建数据库、角色或
+监听器，因此无清理对象；搬运的只是共享 fixture 的只读解析。
+
 ## 3. 缺口
 
 1. **入口不统一**：Go auth 用 `authconformance`，HTTP 用 `internal/conformance`，

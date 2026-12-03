@@ -10,17 +10,35 @@ import {
 // Values
 pub fn atom_results_json(Array[AtomCaseResult]) -> String
 
+pub fn automation_backoff_seconds(Int32) -> Int32
+
+pub fn automation_fixture_failure(String) -> Array[AutomationCaseResult]
+
+pub fn automation_results_json(Array[AutomationCaseResult]) -> String
+
+pub fn automation_side_effects(AutomationOutbox) -> Int32
+
+pub fn automation_status_name(AutomationDeliveryStatus) -> String
+
 pub fn base64url_decode(String) -> Bytes?
 
 pub fn base64url_encode(Bytes) -> String
 
+pub fn cancel_automation_delivery(AutomationOutbox, String) -> Bool
+
 pub fn case_status(JwtCaseResult) -> String
+
+pub fn claim_automation_delivery(AutomationOutbox, String) -> Bool
 
 pub fn create_token(@json.Json, String, String, Int64) -> String
 
 pub fn decode_json_part(String) -> @json.Json?
 
+pub fn enqueue_automation_delivery(AutomationOutbox, String, String, String) -> (AutomationDelivery, Bool)?
+
 pub fn evaluate_token(JwtKind, String, String, String, JwtUser, Int64) -> JwtVerdict
+
+pub fn fail_automation_delivery(AutomationOutbox, String, String) -> Bool
 
 pub fn format_iso8601(UInt64) -> String
 
@@ -32,11 +50,15 @@ pub fn inspect_atom_fixture(String) -> AtomFixtureSummary?
 
 pub fn inspect_event_catalog(String, String) -> EventCatalogSummary?
 
+pub fn new_automation_outbox() -> AutomationOutbox
+
 pub fn parse_non_negative_int(String, Int32) -> Int32
 
 pub fn results_json(Array[JwtCaseResult]) -> String
 
 pub fn run_atom_fixture(String) -> Array[AtomCaseResult]
+
+pub fn run_automation_contract(String) -> Array[AutomationCaseResult]?
 
 pub fn run_fixture(String) -> Array[JwtCaseResult]
 
@@ -47,6 +69,8 @@ pub fn sign_hs256(String, String, String) -> String
 pub fn sign_hs256_json_parts(@json.Json, @json.Json, String) -> String
 
 pub fn split_jwt(String) -> (String, String, String)?
+
+pub fn succeed_automation_delivery(AutomationOutbox, String, String) -> Bool
 
 // Errors
 
@@ -76,6 +100,38 @@ pub(all) struct AtomFixtures {
   action_atoms : Array[String]
   capability_atoms : Array[String]
   instance_only : Array[String]
+}
+
+pub(all) struct AutomationCaseResult {
+  id : String
+  category : String
+  expected : String
+  actual : String
+  status : String
+  detail : String
+}
+
+pub(all) struct AutomationDelivery {
+  id : String
+  status : AutomationDeliveryStatus
+  attempts : Int32
+  next_attempt_at_sec : Int32
+  last_error : String
+  result_ref : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AutomationDeliveryStatus {
+  Pending
+  Leased
+  Succeeded
+  DeadLetter
+  Cancelled
+}
+
+pub(all) struct AutomationOutbox {
+  deliveries : Map[String, AutomationDelivery]
+  by_key : Map[String, String]
 }
 
 pub(all) struct Config {

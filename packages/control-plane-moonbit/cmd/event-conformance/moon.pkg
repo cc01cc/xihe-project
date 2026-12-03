@@ -1,0 +1,7 @@
+import {
+  "cc01cc/xihe-control-plane-moonbit" @app,
+  "moonbitlang/async/fs",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

@@ -78,6 +78,7 @@ does not consume JSON manifests.
 ./scripts/build.ps1
 ./scripts/smoke.ps1
 ./scripts/jwt-conformance.ps1
+./scripts/event-conformance.ps1
 ./scripts/go-http-compat.ps1 -SkipBuild
 ./scripts/pg-probe.ps1
 ```
@@ -103,6 +104,16 @@ and `spec/events/fixtures/manifest.json`. It checks 8 channels, 8 operations, 8
 event types, 6 valid and 4 invalid fixtures, 3 dedupe cases, and the advice
 versus automation action split. It does not validate JSON Schema instances,
 evaluate subscription filtering, persist deliveries or execute any action.
+
+The event-automation contract runner also reads the shared manifest, but
+evaluates the three `dedupeCases` against a pure in-memory outbox model and
+checks retry/dead-letter/cancel transitions. It writes
+`conformance/results/event-automation.json` with explicit `PASS`, `SKIP` and
+`FAIL` statuses. Current reading: 9 total / 7 PASS / 2 SKIP / 0 FAIL. The two
+skips are the PostgreSQL runtime outbox and concurrent worker loop; this slice
+has no DB or listener, so there is nothing to clean up and no production schema
+write to claim. The result records `worktreeDirty=true` because other lanes had
+unrelated WIP when it was generated.
 
 The atom fixture tests read `spec/fixtures/auth-policy/atom-decisions.json`
 without copying constants. `atom_eval.mbt` covers all 21 non-canonical cases:
@@ -137,10 +148,11 @@ validation, and generated-route `501` behavior. Java remains canonical for
 request IDs, so a non-blank value with spaces is preserved by MoonBit while Go
 rejects it.
 
-`moon test --target native` currently runs 32 tests. It includes the 26-case
+`moon test --target native` currently runs 36 tests. It includes the 26-case
 JWT fixture, the 22-case atom structure guard and the 21 non-canonical atom
-semantics cases, plus a strict reader for the 12-case Go HTTP manifest. The
-canonical atom case and BCrypt remain unsupported.
+semantics cases, a strict reader for the 12-case Go HTTP manifest, and the
+9-case event-automation contract. The canonical atom case and BCrypt remain
+unsupported.
 
 The bearer token is still plain equality, not constant-time comparison. Do not
 reuse this slice as production authentication.
