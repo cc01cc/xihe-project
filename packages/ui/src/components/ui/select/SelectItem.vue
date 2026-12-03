@@ -4,7 +4,7 @@ import type { SelectItemProps } from "reka-ui";
 import type { HTMLAttributes } from "vue";
 import { CheckIcon } from "@lucide/vue";
 import { reactiveOmit } from "@vueuse/core";
-import { computed, onBeforeUnmount, onMounted, ref, useAttrs } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useAttrs, watch } from "vue";
 import { cn } from "@/lib/utils";
 import { SelectItem, SelectItemIndicator, SelectItemText, useForwardProps } from "reka-ui";
 
@@ -21,6 +21,7 @@ const forwardedProps = useForwardProps(delegatedProps);
  */
 const labelEl = ref<HTMLElement | null>(null);
 const renderedLabel = ref("");
+const textRegistrationKey = ref(0);
 let labelObserver: MutationObserver | null = null;
 
 const explicitTitle = computed(() => {
@@ -30,17 +31,26 @@ const explicitTitle = computed(() => {
 
 const title = computed(() => explicitTitle.value || renderedLabel.value || undefined);
 
-onMounted(() => {
-    if (explicitTitle.value) return;
-    const el = labelEl.value;
-    if (!el) return;
+function observeLabel(el: HTMLElement | null): void {
+    labelObserver?.disconnect();
+    labelObserver = null;
+    if (explicitTitle.value || !el) return;
+
     const sync = () => {
-        renderedLabel.value = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        const next = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (renderedLabel.value && next !== renderedLabel.value) {
+            textRegistrationKey.value += 1;
+        }
+        renderedLabel.value = next;
     };
     sync();
     labelObserver = new MutationObserver(sync);
     labelObserver.observe(el, { childList: true, characterData: true, subtree: true });
-});
+}
+
+watch(labelEl, observeLabel, { flush: "post" });
+
+onMounted(() => observeLabel(labelEl.value));
 
 onBeforeUnmount(() => {
     labelObserver?.disconnect();
@@ -68,7 +78,7 @@ onBeforeUnmount(() => {
             </SelectItemIndicator>
         </span>
 
-        <SelectItemText class="min-w-0 flex-1">
+        <SelectItemText :key="textRegistrationKey" class="min-w-0 flex-1">
             <span ref="labelEl" class="block min-w-0 truncate">
                 <slot />
             </span>

@@ -38,6 +38,7 @@ const i18n = createI18n({
                     modeLight: "浅色",
                     modeDark: "深色",
                     modeSystem: "跟随系统",
+                    defaultBadge: "默认",
                     codeThemeLabel: "代码配色",
                     codeThemeFollow: "跟随主题",
                     options: {

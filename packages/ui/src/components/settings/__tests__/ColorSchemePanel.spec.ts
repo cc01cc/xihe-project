@@ -71,6 +71,37 @@ const messages = {
             },
         },
     },
+    en: {
+        settings: {
+            colorScheme: {
+                title: "Color scheme",
+                hint: "Hint",
+                previewLabel: "Current sample",
+                modeLabel: "Appearance",
+                modeLight: "Light",
+                modeDark: "Dark",
+                modeSystem: "Follow system",
+                defaultBadge: "Default",
+                options: {
+                    neutral: "Neutral",
+                    gray: "Gray",
+                    slate: "Slate",
+                    stone: "Stone",
+                    zinc: "Zinc",
+                },
+                codeThemeLabel: "Code theme",
+                codeThemeFollow: "Follow app theme",
+            },
+            codeFont: {
+                label: "Code font",
+                hint: "Applies immediately to all code editors and is remembered on this device.",
+                follow: "Follow default",
+                cascadia: "Cascadia Code",
+                jetbrains: "JetBrains Mono",
+                consolas: "Consolas",
+            },
+        },
+    },
 };
 
 const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
@@ -251,6 +282,22 @@ describe("ColorSchemePanel", () => {
         );
         await flushPromises();
         expect(sample.style.fontFamily).toBe(committedFamily);
+    });
+
+    it("界面语言切换后，两个 Select 的选中值同步刷新", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const themeTrigger = wrapper.get('[data-testid="settings-code-theme"]');
+        const fontTrigger = wrapper.get('[data-testid="settings-code-font"]');
+        expect(themeTrigger.text()).toContain("跟随主题");
+        expect(fontTrigger.text()).toContain("跟随默认");
+
+        i18n.global.locale.value = "en";
+        await flushPromises();
+
+        expect(themeTrigger.text()).toContain("Follow app theme");
+        expect(fontTrigger.text()).toContain("Follow default");
     });
 
     it("首选字体缺失时解析到第一个已安装回落字体", () => {
