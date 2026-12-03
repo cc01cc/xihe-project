@@ -105,6 +105,90 @@
       }
     },
     {
+      "id": "request-id-preserved",
+      "method": "GET",
+      "path": "/api/v1/nope",
+      "auth": true,
+      "requestIdHeader": {
+        "value": "req-conformance-123"
+      },
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "NOT_FOUND",
+          "requestId": "req-conformance-123"
+        },
+        "requestId": {
+          "equals": "req-conformance-123",
+          "matchesBody": true
+        }
+      }
+    },
+    {
+      "id": "request-id-missing-generated",
+      "method": "GET",
+      "path": "/api/v1/nope",
+      "auth": true,
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "NOT_FOUND"
+        },
+        "requestId": {
+          "uuidV4": true,
+          "matchesBody": true
+        }
+      }
+    },
+    {
+      "id": "request-id-oversized-generated",
+      "method": "GET",
+      "path": "/api/v1/nope",
+      "auth": true,
+      "requestIdHeader": {
+        "value": "x",
+        "repeat": 129
+      },
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "NOT_FOUND"
+        },
+        "requestId": {
+          "uuidV4": true,
+          "matchesBody": true
+        }
+      }
+    },
+    {
+      "id": "request-id-128-preserved",
+      "method": "GET",
+      "path": "/api/v1/nope",
+      "auth": true,
+      "requestIdHeader": {
+        "value": "x",
+        "repeat": 128
+      },
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "requestId"],
+        "equals": {
+          "code": "NOT_FOUND"
+        },
+        "requestId": {
+          "matchesSent": true,
+          "matchesBody": true
+        }
+      }
+    },
+    {
       "id": "auth-wrong-token",
       "method": "GET",
       "path": "/api/v1/status",

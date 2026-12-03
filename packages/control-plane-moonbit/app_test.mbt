@@ -17,6 +17,29 @@ fn get(path : String) -> @http.Request {
   }
 }
 
+fn get_with_header(name : String, value : String) -> @http.Request {
+  {
+    meth: @http.Get,
+    path: "/api/v1/health",
+    headers: Map([
+      (@http.CaseInsensitiveString(name), value),
+    ]),
+  }
+}
+
+fn is_uuid_v4_shape(value : String) -> Bool {
+  if value.length() != 36 {
+    return false
+  }
+  let chars = value.to_array()
+  chars[8] == '-' &&
+  chars[13] == '-' &&
+  chars[18] == '-' &&
+  chars[23] == '-' &&
+  chars[14] == '4' &&
+  (chars[19] == '8' || chars[19] == '9' || chars[19] == 'a' || chars[19] == 'b')
+}
+
 test "iso8601 formatting" {
   assert_eq(@app.format_iso8601(0UL), "1970-01-01T00:00:00.000Z")
   assert_eq(@app.format_iso8601(1_704_067_200_000UL), "2024-01-01T00:00:00.000Z")
@@ -83,6 +106,42 @@ test "bearer auth still rejects malformed prefixes" {
   }
 }
 
+test "request id preserves valid inbound values up to 128 characters" {
+  let short = @app.handle_request(
+    test_config(Some("1c2a06d95")),
+    get_with_header("X-Request-Id", "req-abc-123"),
+  )
+  assert_eq(short.request_id, "req-abc-123")
+
+  let max_length = "x".repeat(128)
+  let boundary = @app.handle_request(
+    test_config(Some("1c2a06d95")),
+    get_with_header("x-request-id", max_length),
+  )
+  assert_eq(boundary.request_id, max_length)
+}
+
+test "request id generates a uuid when missing or blank" {
+  let missing = @app.handle_request(test_config(Some("1c2a06d95")), get("/api/v1/health"))
+  assert_true(is_uuid_v4_shape(missing.request_id))
+
+  let blank = @app.handle_request(
+    test_config(Some("1c2a06d95")),
+    get_with_header("X-Request-Id", " \t "),
+  )
+  assert_true(is_uuid_v4_shape(blank.request_id))
+}
+
+test "request id replaces oversized inbound values" {
+  let oversized = "y".repeat(129)
+  let response = @app.handle_request(
+    test_config(Some("1c2a06d95")),
+    get_with_header("X-Request-Id", oversized),
+  )
+  assert_true(is_uuid_v4_shape(response.request_id))
+  assert_true(response.request_id != oversized)
+}
+
 test "version is shaped and reports missing metadata" {
   let headers : @http.Headers = Map([
     (@http.CaseInsensitiveString("Authorization"), "Bearer research-token"),
@@ -106,5 +165,8 @@ test "unknown route uses problem envelope" {
   let response = @app.handle_request(test_config(Some("1c2a06d95")), get("/api/v1/nope"))
   assert_eq(response.status, 404)
   assert_true(response.body.contains("\"code\":\"NOT_FOUND\""))
-  assert_true(response.body.contains("\"requestId\":\"req-"))
+  assert_true(is_uuid_v4_shape(response.request_id))
+  assert_true(
+    response.body.contains("\"requestId\":\"\{response.request_id}\""),
+  )
 }

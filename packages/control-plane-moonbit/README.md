@@ -40,7 +40,11 @@ does not consume JSON manifests.
   itself remains case-sensitive.
 - `version.commit` comes from `XH_MOON_CP_COMMIT`; a missing value is reported
   as JSON `null`, not invented.
-- Errors use the OpenAPI `ProblemDetails` envelope and carry `X-Request-ID`.
+- `X-Request-Id` values that are non-blank and at most 128 characters are
+  propagated unchanged. Missing, blank or oversized values are replaced with a
+  UUID v4, matching the Java `RequestIdFilter` boundary.
+- Errors use the OpenAPI `ProblemDetails` envelope and carry `X-Request-Id`;
+  `ProblemDetails.requestId` and the response header are the same value.
 - The service can stop after a bounded request count for smoke tests, which
   closes the listener before process exit.
 - JWT/HS256 verification consumes the shared
@@ -49,8 +53,8 @@ does not consume JSON manifests.
 
 ## Deliberately absent
 
-- No JWT, workspace, policy, database, RAG, Agent, Runtime, SSE or business
-  handlers.
+- No JWT-authenticated HTTP routes, workspace, policy, database, RAG, Agent,
+  Runtime, SSE or business handlers.
 - The bearer token comparison is plain equality, not constant-time.
 - One request is served per connection; keep-alive reuse is not implemented.
 - OS signal handling is not exposed by the current slice. Bounded request count
@@ -103,12 +107,13 @@ The fixture separates `PASS`, `SKIP`, and `FAIL`:
   in `skipReason`; a SKIP that stops matching becomes `FAIL`.
 - `FAIL`: the request or expectation did not match; the smoke exits non-zero.
 
-The HTTP/auth fixture covers lowercase and mixed-case bearer schemes. RFC 6750
-says the auth scheme is case-insensitive, and both variants now match the Go
-research surface. No HTTP fixture case remains a `SKIP`: 13 fixture requests and
-3 negative scenarios pass against a real listener.
+The HTTP/auth fixture covers lowercase and mixed-case bearer schemes, plus
+request-ID propagation and replacement. RFC 6750 says the auth scheme is
+case-insensitive, and both variants now match the Go research surface. No HTTP
+fixture case remains a `SKIP`: 17 fixture requests and 3 negative scenarios pass
+against a real listener.
 
-`moon test --target native` currently runs 21 tests. It includes the 26-case
+`moon test --target native` currently runs 24 tests. It includes the 26-case
 JWT fixture, the 22-case atom structure guard and the 21 non-canonical atom
 semantics cases; the canonical atom case and BCrypt remain unsupported.
 

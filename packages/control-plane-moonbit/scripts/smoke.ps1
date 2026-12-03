@@ -119,6 +119,11 @@ function Get-ContentType {
   return (@($Response.Headers["Content-Type"]) -join ",")
 }
 
+function Get-ResponseHeaderValue {
+  param($Response, [string]$Name)
+  return (@($Response.Headers[$Name]) -join ",")
+}
+
 function Get-JsonPath {
   param($Value, [string]$Path)
   $current = $Value
@@ -202,10 +207,19 @@ function Invoke-FixtureCase {
   param([string]$BaseUri, $Case, [string]$Commit)
   $isSkip = [bool]($Case.skip -and $Case.required -eq $false)
   $headers = @{}
+  $sentRequestId = $null
   if ($Case.auth) {
     $headers.Authorization = "Bearer $token"
   } elseif ($Case.authHeader) {
     $headers.Authorization = [string]$Case.authHeader
+  }
+  if ($Case.requestIdHeader) {
+    $requestIdValue = [string]$Case.requestIdHeader.value
+    if ($null -ne $Case.requestIdHeader.repeat) {
+      $requestIdValue = $requestIdValue * [int]$Case.requestIdHeader.repeat
+    }
+    $sentRequestId = $requestIdValue
+    $headers["X-Request-Id"] = $requestIdValue
   }
   $response = Invoke-WebRequest -UseBasicParsing -SkipHttpErrorCheck `
     -Uri "$BaseUri$($Case.path)" -Method $Case.method -Headers $headers `
@@ -249,6 +263,42 @@ function Invoke-FixtureCase {
       }
       if ("$actual" -ne "$expected") {
         $failures.Add("$($property.Name) '$actual' != env $($property.Value)")
+      }
+    }
+  }
+  if ($Case.expect.requestId) {
+    $expectedRequestId = $Case.expect.requestId
+    $actualRequestId = Get-ResponseHeaderValue $response "X-Request-Id"
+    if ([string]::IsNullOrEmpty($actualRequestId)) {
+      $failures.Add("missing response header X-Request-Id")
+    }
+    $equalsProperty = $expectedRequestId.PSObject.Properties["equals"]
+    if ($null -ne $equalsProperty -and
+      $actualRequestId -ne [string]$equalsProperty.Value) {
+      $failures.Add(
+        "X-Request-Id '$actualRequestId' != '$($equalsProperty.Value)'"
+      )
+    }
+    $matchesSentProperty = $expectedRequestId.PSObject.Properties["matchesSent"]
+    if ($null -ne $matchesSentProperty -and $matchesSentProperty.Value -and
+      $actualRequestId -ne $sentRequestId) {
+      $failures.Add(
+        "X-Request-Id '$actualRequestId' != sent '$sentRequestId'"
+      )
+    }
+    $uuidProperty = $expectedRequestId.PSObject.Properties["uuidV4"]
+    if ($null -ne $uuidProperty -and $uuidProperty.Value -and
+      $actualRequestId -notmatch
+        '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') {
+      $failures.Add("X-Request-Id '$actualRequestId' is not uuid v4")
+    }
+    $matchesBodyProperty = $expectedRequestId.PSObject.Properties["matchesBody"]
+    if ($null -ne $matchesBodyProperty -and $matchesBodyProperty.Value) {
+      $bodyRequestId = [string](Get-JsonPath $json "requestId")
+      if ($bodyRequestId -ne $actualRequestId) {
+        $failures.Add(
+          "body.requestId '$bodyRequestId' != X-Request-Id '$actualRequestId'"
+        )
       }
     }
   }

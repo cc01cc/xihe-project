@@ -55,6 +55,37 @@ fn pad(value : Int64, width : Int32) -> String {
   out
 }
 
+fn request_id_entropy() -> Bytes {
+  match @env.rand(16) {
+    Some(bytes) if bytes.length() == 16 => bytes
+    _ => @env.now().to_be_bytes() + @env.now().to_be_bytes()
+  }
+}
+
+fn random_uuid_v4() -> String {
+  let bytes = request_id_entropy()
+  let mut out = ""
+  for index in 0..<16 {
+    if index == 4 || index == 6 || index == 8 || index == 10 {
+      out = "\{out}-"
+    }
+    let byte = match index {
+      6 => ((bytes[index].to_int() & 0x0f) | 0x40).to_byte()
+      8 => ((bytes[index].to_int() & 0x3f) | 0x80).to_byte()
+      _ => bytes[index]
+    }
+    out = out + byte.to_hex()
+  }
+  out
+}
+
+fn normalize_request_id(value : String?) -> String {
+  match value {
+    Some(id) if !id.is_blank() && id.length() <= 128 => id
+    _ => random_uuid_v4()
+  }
+}
+
 fn civil_from_days(days_since_epoch : Int64) -> (Int64, Int64, Int64) {
   let z = days_since_epoch + 719468L
   let era = if z >= 0L { z / 146097L } else { (z - 146096L) / 146097L }
@@ -83,10 +114,7 @@ pub fn parse_non_negative_int(value : String, fallback : Int) -> Int {
 }
 
 fn request_id(request : @http.Request) -> String {
-  match request.headers.get("X-Request-ID") {
-    Some(value) if value != "" => value
-    _ => "req-\{@env.now()}"
-  }
+  normalize_request_id(request.headers.get("X-Request-Id"))
 }
 
 fn path_only(path : String) -> String {
@@ -300,7 +328,7 @@ pub async fn serve(config : Config, address : String, max_requests : Int) -> Uni
     let response = handle_request(config, request)
     let headers : @http.Headers = {
       "Content-Type": response.content_type,
-      "X-Request-ID": response.request_id,
+      "X-Request-Id": response.request_id,
     }
     if response.www_authenticate {
       headers["WWW-Authenticate"] = "Bearer"

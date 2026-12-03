@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T12:23:27.3012172Z",
+  "generatedAt": "2026-12-03T13:09:10.6232436Z",
   "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
-  "commit": "5c1bb212050514524ef01bafe35f32da326b372c",
+  "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
   "cases": [
     {
       "id": "health",
@@ -12,7 +12,7 @@
       "body": {
         "status": "ok",
         "service": "xh-moonbit-cp-research",
-        "timestamp": 1796300607524
+        "timestamp": 1796303351280
       },
       "failures": [],
       "skipReason": null
@@ -24,7 +24,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796300607557,
+        "timestamp": 1796303351305,
         "research": true,
         "services": [
           {
@@ -62,12 +62,12 @@
       "body": {
         "stackId": "stack-8",
         "releaseChannel": "dev",
-        "startedAt": "2026-12-03T12:23:27.42Z",
-        "commit": "5c1bb212050514524ef01bafe35f32da326b372c",
+        "startedAt": "2026-12-03T13:09:10.72Z",
+        "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
         "modules": {
           "cp": {
             "version": "0.1.0-research",
-            "commit": "5c1bb212050514524ef01bafe35f32da326b372c"
+            "commit": "8c209cbb5049a11e7758645e29355dd167d421a2"
           },
           "agent": {
             "version": null,
@@ -94,7 +94,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "req-1796300607567"
+        "requestId": "5325d3bc-d2fa-4930-87cd-34c85ce9ac50"
       },
       "failures": [],
       "skipReason": null
@@ -110,7 +110,7 @@
         "status": 404,
         "code": "NOT_FOUND",
         "detail": "route is not part of this research slice",
-        "requestId": "req-1796300607578"
+        "requestId": "7a6795cb-ed76-4f0b-817c-0ff48a92563c"
       },
       "failures": [],
       "skipReason": null
@@ -126,7 +126,71 @@
         "status": 405,
         "code": "METHOD_NOT_ALLOWED",
         "detail": "method does not match the OpenAPI route",
-        "requestId": "req-1796300607580"
+        "requestId": "28f13aaf-644b-43fd-a66a-959850f19d6d"
+      },
+      "failures": [],
+      "skipReason": null
+    },
+    {
+      "id": "request-id-preserved",
+      "status": "PASS",
+      "httpStatus": 404,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "code": "NOT_FOUND",
+        "detail": "route is not part of this research slice",
+        "requestId": "req-conformance-123"
+      },
+      "failures": [],
+      "skipReason": null
+    },
+    {
+      "id": "request-id-missing-generated",
+      "status": "PASS",
+      "httpStatus": 404,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "code": "NOT_FOUND",
+        "detail": "route is not part of this research slice",
+        "requestId": "75cd5446-7291-4eeb-8307-f52043d44888"
+      },
+      "failures": [],
+      "skipReason": null
+    },
+    {
+      "id": "request-id-oversized-generated",
+      "status": "PASS",
+      "httpStatus": 404,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "code": "NOT_FOUND",
+        "detail": "route is not part of this research slice",
+        "requestId": "9220389e-9b14-4df3-8d72-d725cb269c24"
+      },
+      "failures": [],
+      "skipReason": null
+    },
+    {
+      "id": "request-id-128-preserved",
+      "status": "PASS",
+      "httpStatus": 404,
+      "contentType": "application/problem+json",
+      "body": {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "code": "NOT_FOUND",
+        "detail": "route is not part of this research slice",
+        "requestId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       },
       "failures": [],
       "skipReason": null
@@ -142,7 +206,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "req-1796300607583"
+        "requestId": "71d93501-aec6-44b2-81f8-4d278477fa11"
       },
       "failures": [],
       "skipReason": null
@@ -158,7 +222,7 @@
         "status": 401,
         "code": "AUTHORIZATION_REQUIRED",
         "detail": "a valid research bearer token is required",
-        "requestId": "req-1796300607586"
+        "requestId": "19bd1a97-f4fb-4598-b825-d826ff663cca"
       },
       "failures": [],
       "skipReason": null
@@ -170,7 +234,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796300607589,
+        "timestamp": 1796303351348,
         "research": true,
         "services": [
           {
@@ -207,7 +271,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796300607592,
+        "timestamp": 1796303351349,
         "research": true,
         "services": [
           {
@@ -245,7 +309,7 @@
       "body": {
         "status": "ok",
         "service": "xh-moonbit-cp-research",
-        "timestamp": 1796300607594
+        "timestamp": 1796303351351
       },
       "failures": [],
       "skipReason": null
@@ -257,7 +321,7 @@
       "contentType": "application/json",
       "body": {
         "status": "degraded",
-        "timestamp": 1796300607597,
+        "timestamp": 1796303351353,
         "research": true,
         "services": [
           {
@@ -295,12 +359,12 @@
       "body": {
         "stackId": "stack-8",
         "releaseChannel": "dev",
-        "startedAt": "2026-12-03T12:23:27.42Z",
-        "commit": "5c1bb212050514524ef01bafe35f32da326b372c",
+        "startedAt": "2026-12-03T13:09:10.72Z",
+        "commit": "8c209cbb5049a11e7758645e29355dd167d421a2",
         "modules": {
           "cp": {
             "version": "0.1.0-research",
-            "commit": "5c1bb212050514524ef01bafe35f32da326b372c"
+            "commit": "8c209cbb5049a11e7758645e29355dd167d421a2"
           },
           "agent": {
             "version": null,
@@ -321,7 +385,7 @@
     {
       "id": "bounded-shutdown",
       "status": "PASS",
-      "detail": "server closed after 14 requests"
+      "detail": "server closed after 18 requests"
     },
     {
       "id": "missing-build-metadata",
