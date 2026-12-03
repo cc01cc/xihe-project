@@ -24,11 +24,11 @@ import java.util.UUID;
  * "may an Agent ask during this event". They are not a single availability string.</p>
  *
  * <p>An actual row is never inferred from a run, job, file event, or acceptance. Once an actual
- * exists, its {@code actualSource} records provenance rather than admission: human-authored rows
- * stay {@code human_confirmed}, Agent observations stay {@code agent_reported}, and an actual
- * with a {@code linkedRunId} stays {@code linked_run}. All three are readable actuals; only
- * {@code human_confirmed} carries {@code confirmedByUserId}/{@code confirmedAt}, because only that
- * source asserts human presence.</p>
+ * exists, its {@code actualSource} records provenance rather than admission: a human-authored row
+ * without a {@code linkedRunId} stays {@code human_confirmed}, a linked actual stays
+ * {@code linked_run}, and an Agent observation without a {@code linkedRunId} stays
+ * {@code agent_reported}. All three are readable actuals; only {@code human_confirmed} carries
+ * {@code confirmedByUserId}/{@code confirmedAt}, because only that source asserts human presence.</p>
  *
  * <p>This entity intentionally does not publish reminders or trigger automation. A stable
  * {@code occurrenceKey} is stored so task-1693 can deduplicate reminders and cancel/re-arm the

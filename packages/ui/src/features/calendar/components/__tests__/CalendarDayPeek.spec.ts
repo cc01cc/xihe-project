@@ -76,11 +76,9 @@ describe("CalendarDayPeek", () => {
             ],
             "actual-agent",
         );
-        expect(wrapper.text()).toContain("Agent 上报");
+        expect(wrapper.text()).toContain("智能体上报");
         expect(
-            wrapper
-                .get('[data-testid="calendar-day-peek-event-actual-agent"]')
-                .classes(),
+            wrapper.get('[data-testid="calendar-day-peek-event-actual-agent"]').classes(),
         ).toContain("border-selected-indicator");
     });
 

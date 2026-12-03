@@ -238,7 +238,7 @@ describe("CalendarView", () => {
         );
     });
 
-    it("switches to human-confirmed actuals and opens an actual-only form", async () => {
+    it("switches to actual records and opens a form whose outcome is optional", async () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) {
                 return {
@@ -250,7 +250,7 @@ describe("CalendarView", () => {
                             title: "参加架构评审",
                             conclusion: "确认方案边界并留下跟进项",
                             linkedRunId: "run-1",
-                            actualSource: "human_confirmed",
+                            actualSource: "linked_run",
                             confirmedByUserId: "user-1",
                             confirmedAt: "2026-12-02T02:00:00Z",
                         }),
@@ -279,7 +279,7 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-actual-layout-week"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain("实际活动");
-        expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("本人确认");
+        expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("关联运行记录");
         expect(view.get('[data-testid="calendar-event-actual-1"]').text()).toContain(
             "确认方案边界并留下跟进项",
         );
@@ -289,6 +289,52 @@ describe("CalendarView", () => {
             "保存后立即进入实际视图",
         );
         expect(view.find('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
+        expect(view.get('[data-testid="calendar-form-conclusion-hint"]').text()).toContain(
+            "可留空；保存后立即进入实际视图",
+        );
+        await view.get('[data-testid="calendar-form-title"]').setValue("已完成的巡检");
+        await view.get('[data-testid="calendar-event-form"]').trigger("submit");
+        expect(
+            mockedRequest.mock.calls.some(
+                ([path, init]) =>
+                    path === "/calendar/events" &&
+                    JSON.parse(String(init?.body))?.conclusion === null,
+            ),
+        ).toBe(true);
+    });
+
+    it("labels an unlinked human actual as human confirmed, never as linked run", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) {
+                return {
+                    events: [
+                        event({
+                            id: "actual-human",
+                            view: "actual",
+                            status: "confirmed",
+                            title: "Manual review",
+                            actualSource: "human_confirmed",
+                            linkedRunId: null,
+                        }),
+                    ],
+                };
+            }
+            if (path.startsWith("/calendar/events?")) {
+                return { events: [event()] };
+            }
+            if (path.includes("/calendar/availability?")) {
+                return { blocks: [] };
+            }
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+
+        const sources = view.findAll('[data-testid="calendar-actual-source"]');
+        expect(sources.map((source) => source.text())).toContain("本人确认");
+        expect(sources.map((source) => source.text())).not.toContain("关联运行记录");
     });
 
     it("keeps the actual month grid when there are no actual records", async () => {
@@ -389,7 +435,7 @@ describe("CalendarView", () => {
 
         const sources = view.findAll('[data-testid="calendar-actual-source"]');
         expect(sources.map((source) => source.text())).toEqual(
-            expect.arrayContaining(["Agent 上报", "关联会话记录"]),
+            expect.arrayContaining(["智能体上报", "关联运行记录"]),
         );
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
             "Agent regression report",

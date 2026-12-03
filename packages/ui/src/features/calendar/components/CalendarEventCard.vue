@@ -174,7 +174,12 @@ function participantLabel(type: string, id: string, label: string | null): strin
             <p class="text-[11px] font-medium text-muted-foreground">
                 {{ t("workspaceNav.calendarPage.event.conclusion") }}
             </p>
-            <p class="mt-0.5 whitespace-pre-wrap text-sm">{{ event.conclusion }}</p>
+            <p v-if="event.conclusion" class="mt-0.5 whitespace-pre-wrap text-sm">
+                {{ event.conclusion }}
+            </p>
+            <p v-else class="mt-0.5 text-sm text-muted-foreground">
+                {{ t("workspaceNav.calendarPage.event.noConclusion") }}
+            </p>
         </div>
         <div class="grid gap-2 text-xs sm:grid-cols-2">
             <div>

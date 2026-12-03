@@ -217,11 +217,11 @@ public final class CalendarInputs {
     }
 
     static String actualSource(String creatorType, UUID linkedRunId) {
-        if (CalendarEvent.CREATOR_AGENT.equals(creatorType)) {
-            return CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED;
+        if (linkedRunId != null) {
+            return CalendarEvent.ACTUAL_SOURCE_LINKED_RUN;
         }
-        return linkedRunId != null
-                ? CalendarEvent.ACTUAL_SOURCE_LINKED_RUN
+        return CalendarEvent.CREATOR_AGENT.equals(creatorType)
+                ? CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED
                 : CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED;
     }
 

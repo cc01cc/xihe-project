@@ -137,10 +137,6 @@ function submit(): void {
         formError.value = t("workspaceNav.calendarPage.form.timeOrder");
         return;
     }
-    if (isActual.value && !form.value.conclusion.trim()) {
-        formError.value = t("workspaceNav.calendarPage.form.actualRequired");
-        return;
-    }
     const participants = parseParticipants(form.value.participants);
     if (!participants) {
         formError.value = t("workspaceNav.calendarPage.form.invalidParticipants");
@@ -319,6 +315,12 @@ function submit(): void {
             </label>
             <label v-if="isActual" class="flex flex-col gap-1 text-xs md:col-span-2">
                 <span>{{ t("workspaceNav.calendarPage.form.conclusion") }}</span>
+                <span
+                    class="text-[11px] text-muted-foreground"
+                    data-testid="calendar-form-conclusion-hint"
+                >
+                    {{ t("workspaceNav.calendarPage.form.conclusionHint") }}
+                </span>
                 <textarea
                     v-model="form.conclusion"
                     maxlength="20000"

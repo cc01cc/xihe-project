@@ -8122,7 +8122,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/CalendarEventView"
     post:
-      summary: Create a human schedule occurrence or confirm a human actual
+      summary: Create a human schedule occurrence or record an actual occurrence
       requestBody:
         required: true
         content:
@@ -13651,10 +13651,11 @@ components:
           nullable: true
           description: |
             Provenance of an actual occurrence, never its admission rule. All three values are
-            readable in the actual view. `human_confirmed` means the owner authored the record
-            and is the only source with `confirmedByUserId`/`confirmedAt`; `agent_reported`
-            means an Agent observed it; `linked_run` is materialized from a Run and never claims
-            human presence.
+            readable in the actual view. A `linkedRunId` always yields `linked_run`, regardless
+            of who authored the row. `human_confirmed` means the owner authored an unlinked
+            record and is the only source with `confirmedByUserId`/`confirmedAt`;
+            `agent_reported` means an Agent observed an unlinked record; `linked_run` is
+            materialized from a Run and never claims human presence.
         confirmedByUserId:
           type: string
           format: uuid

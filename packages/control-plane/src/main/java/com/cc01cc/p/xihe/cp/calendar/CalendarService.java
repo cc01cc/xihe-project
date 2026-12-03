@@ -250,9 +250,6 @@ public class CalendarService {
                 throw badRequest("CALENDAR_INVALID_SCHEDULE_FIELDS",
                         "linkedRunId and conclusion belong to the actual view");
             }
-        } else if (conclusion == null) {
-            throw badRequest("CALENDAR_ACTUAL_CONCLUSION_REQUIRED",
-                    "actual events require a conclusion");
         }
         CalendarEvent row = CalendarEvent.create();
         row.setWorkspaceId(workspaceId);

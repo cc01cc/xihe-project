@@ -78,6 +78,22 @@ class CalendarActualSourceSemanticsTest {
     }
 
     @Test
+    void humanActualWithoutOutcomeIsAcceptedImmediately() {
+        Instant startsAt = Instant.now().plusSeconds(600);
+        EventView view = service.createHuman(OWNER.toString(), null,
+                actualInput(null, null, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        assertNull(saved.getConclusion(),
+                "an outcome is descriptive, not an admission requirement");
+        assertEquals(CalendarEvent.STATUS_CONFIRMED, saved.getStatus());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED, saved.getActualSource());
+        assertEquals(OWNER, saved.getConfirmedByUserId());
+        assertNotNull(saved.getConfirmedAt());
+        assertNull(view.conclusion());
+    }
+
+    @Test
     void humanActualLinkedToRunUsesLinkedRunSourceWithoutClaimingHumanConfirmation() {
         UUID workspaceId = WORKSPACE;
         Instant startsAt = Instant.now().plusSeconds(600);
@@ -94,6 +110,49 @@ class CalendarActualSourceSemanticsTest {
                 "a linked run records provenance, not human presence");
         assertNull(saved.getConfirmedAt());
         assertEquals(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, view.actualSource());
+    }
+
+    @Test
+    void agentActualLinkedToRunUsesLinkedRunSourceWithoutHumanConfirmation() {
+        when(principals.find(PRINCIPAL)).thenReturn(Optional.of(
+                new CalendarAgentLookup.AgentRef(PRINCIPAL, OWNER, false)));
+        when(workspaceAccess.isAgentBound(WORKSPACE, PRINCIPAL)).thenReturn(true);
+        when(runs.find(RUN)).thenReturn(Optional.of(
+                new CalendarRunLookup.RunRef(RUN, OWNER, WORKSPACE)));
+        Instant startsAt = Instant.now().plusSeconds(600);
+
+        EventView view = service.proposeForAgent(PRINCIPAL, OWNER, WORKSPACE,
+                actualInput("Agent linked the build run", RUN, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        assertEquals(CalendarEvent.CREATOR_AGENT, saved.getCreatorType());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, saved.getActualSource(),
+                "a linked run outranks the author type for provenance");
+        assertEquals(CalendarEvent.STATUS_CONFIRMED, saved.getStatus());
+        assertNull(saved.getConfirmedByUserId(),
+                "an Agent linked run is not human confirmation");
+        assertNull(saved.getConfirmedAt());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, view.actualSource());
+    }
+
+    @Test
+    void agentActualWithoutOutcomeIsAcceptedAsAgentReported() {
+        when(principals.find(PRINCIPAL)).thenReturn(Optional.of(
+                new CalendarAgentLookup.AgentRef(PRINCIPAL, OWNER, false)));
+        when(workspaceAccess.isAgentBound(WORKSPACE, PRINCIPAL)).thenReturn(true);
+        Instant startsAt = Instant.now().plusSeconds(600);
+
+        EventView view = service.proposeForAgent(PRINCIPAL, OWNER, WORKSPACE,
+                actualInput(null, null, startsAt));
+
+        CalendarEvent saved = captureSaved();
+        assertNull(saved.getConclusion(),
+                "an Agent actual does not need a human-style outcome to be readable");
+        assertEquals(CalendarEvent.STATUS_CONFIRMED, saved.getStatus());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, saved.getActualSource());
+        assertNull(saved.getConfirmedByUserId());
+        assertNull(saved.getConfirmedAt());
+        assertNull(view.conclusion());
     }
 
     @Test
@@ -142,6 +201,26 @@ class CalendarActualSourceSemanticsTest {
                 CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED,
                 CalendarEvent.ACTUAL_SOURCE_LINKED_RUN),
                 views.stream().map(EventView::actualSource).toList());
+    }
+
+    @Test
+    void actualReadReturnsUnlinkedRowsWithNoConclusion() {
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(3600);
+        CalendarEvent row = actualRow(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, null);
+        row.setConclusion(null);
+        when(events
+                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                        eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
+                .thenReturn(List.of(row));
+
+        List<EventView> views = service.listMine(OWNER.toString(), null,
+                CalendarEvent.VIEW_ACTUAL, from, to);
+
+        assertEquals(1, views.size(),
+                "absence of an outcome must not hide an otherwise valid actual");
+        assertNull(views.get(0).conclusion());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, views.get(0).actualSource());
     }
 
     private CalendarEvent captureSaved() {

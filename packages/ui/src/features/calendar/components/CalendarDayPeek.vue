@@ -50,8 +50,7 @@ function participantNames(event: CalendarEventRow): string {
     return event.participants
         .map(
             (participant) =>
-                participant.label ??
-                t("workspaceNav.calendarPage.event.memberFallback"),
+                participant.label ?? t("workspaceNav.calendarPage.event.memberFallback"),
         )
         .join(" · ");
 }
@@ -103,10 +102,7 @@ function participantNames(event: CalendarEventRow): string {
                             <span class="shrink-0 text-muted-foreground">
                                 {{ t(STATUS_LABEL_KEYS[event.status]) }}
                             </span>
-                            <span
-                                v-if="sourceLabel(event)"
-                                class="shrink-0 text-muted-foreground"
-                            >
+                            <span v-if="sourceLabel(event)" class="shrink-0 text-muted-foreground">
                                 · {{ sourceLabel(event) }}
                             </span>
                         </span>
