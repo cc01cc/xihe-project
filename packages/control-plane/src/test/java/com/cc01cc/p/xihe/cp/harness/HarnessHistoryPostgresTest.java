@@ -149,9 +149,9 @@ class HarnessHistoryPostgresTest {
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
 
-        assertEquals(2, report.failed());
-        assertEquals(0, count("harness_sessions"));
-        assertEquals(0, count("harness_events"));
+        assertEquals(1, report.failed());
+        assertEquals(1, count("harness_sessions"));
+        assertEquals(1, rejectedArtifactLinks());
     }
 
     @Test
@@ -163,8 +163,9 @@ class HarnessHistoryPostgresTest {
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
 
-        assertEquals(2, report.failed());
-        assertEquals(0, count("harness_sessions"));
+        assertEquals(1, report.failed());
+        assertEquals(1, count("harness_sessions"));
+        assertEquals(1, rejectedArtifactLinks());
     }
 
     @Test
@@ -177,8 +178,9 @@ class HarnessHistoryPostgresTest {
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
 
-        assertEquals(2, report.failed());
-        assertEquals(0, count("harness_sessions"));
+        assertEquals(1, report.failed());
+        assertEquals(1, count("harness_sessions"));
+        assertEquals(1, rejectedArtifactLinks());
     }
 
     @Test
@@ -251,6 +253,15 @@ class HarnessHistoryPostgresTest {
 
     private int count(String table) {
         Integer value = adminJdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+        return value == null ? 0 : value;
+    }
+
+    private int rejectedArtifactLinks() {
+        Integer value = adminJdbc.queryForObject(
+                "SELECT COUNT(*) FROM harness_attachment_links"
+                        + " WHERE status = 'rejected'"
+                        + " AND source_ref = 'sessions/s1/artifact.bin'",
+                Integer.class);
         return value == null ? 0 : value;
     }
 

@@ -20,6 +20,14 @@ public interface HarnessSourceAdapter {
 
     String label();
 
+    default boolean available() {
+        return true;
+    }
+
+    default String unavailableReason() {
+        return available() ? "" : "SOURCE_UNAVAILABLE";
+    }
+
     List<SessionDescriptor> listSessions() throws IOException;
 
     SessionPreview preview(String sourceSessionId) throws IOException;

@@ -7,7 +7,6 @@ import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -16,7 +15,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -128,11 +126,9 @@ class HarnessImportControllerTest {
     }
 
     private MockMvc mvc(Stream<HarnessSourceAdapter> adapters) {
-        @SuppressWarnings("unchecked")
-        ObjectProvider<HarnessSourceAdapter> provider = mock(ObjectProvider.class);
-        when(provider.orderedStream()).thenAnswer(ignored -> adapters);
+        HarnessAdapterRegistry registry = new HarnessAdapterRegistry(adapters.toList());
         return MockMvcBuilders
-                .standaloneSetup(new HarnessImportController(store, provider, authority, audit))
+                .standaloneSetup(new HarnessImportController(store, registry, authority, audit))
                 .setControllerAdvice(new ProblemDetailsHandler(5_000))
                 .build();
     }

@@ -174,7 +174,7 @@ class HarnessImportServiceTest {
     }
 
     @Test
-    void materializedAttachmentRequiresUsableFile() {
+    void materializedAttachmentIsRejectedWithoutBlockingTheSession() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
@@ -182,8 +182,13 @@ class HarnessImportServiceTest {
 
         HarnessImportService.ImportReport report = service.run(OWNER, false);
 
-        assertEquals(2, report.failed());
-        assertEquals(0, store.sessionCount());
+        assertEquals(1, report.failed());
+        assertEquals(1, store.sessionCount());
+        assertTrue(store.allAttachmentLinks().stream()
+                .anyMatch(link -> link.status() == AttachmentStatus.REJECTED
+                        && "sessions/s1/artifact.bin".equals(link.sourceRef())));
+        assertTrue(report.issues().stream()
+                .anyMatch(issue -> "ATTACHMENT_FILE_REJECTED".equals(issue.code())));
     }
 
     @Test
@@ -223,6 +228,25 @@ class HarnessImportServiceTest {
         assertEquals(1, audit.size());
         assertEquals(OWNER, audit.get(0).ownerPrincipalId());
         assertFalse(audit.get(0).toString().contains("single event"));
+    }
+
+    @Test
+    void oneMalformedEventDoesNotBlockTheRestOfTheSession() {
+        HarnessImportFixture fixture = HarnessImportFixture.single();
+        fixture.appendEvent("s1", new HarnessSourceAdapter.SourceEvent(
+                "bad", -1, "user", "message", "malformed", null,
+                Instant.EPOCH, "bad-hash", List.of()));
+        InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
+        HarnessImportService service = service(
+                fixture, store, new ArrayList<>(), new AtomicInteger());
+
+        HarnessImportService.ImportReport report = service.run(OWNER, false);
+
+        assertEquals(1, report.imported());
+        assertEquals(1, report.eventCount());
+        assertEquals(1, store.eventCount());
+        assertTrue(report.issues().stream()
+                .anyMatch(issue -> "EVENT_INVALID".equals(issue.code())));
     }
 
     private static HarnessImportService service(

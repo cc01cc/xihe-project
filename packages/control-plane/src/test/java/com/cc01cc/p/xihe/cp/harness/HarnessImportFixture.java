@@ -120,6 +120,13 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
         payloads.put(sourceSessionId, new SessionPayload(current.descriptor(), events));
     }
 
+    void appendEvent(String sourceSessionId, SourceEvent event) {
+        SessionPayload current = payloads.get(sourceSessionId);
+        java.util.ArrayList<SourceEvent> events = new java.util.ArrayList<>(current.events());
+        events.add(event);
+        payloads.put(sourceSessionId, new SessionPayload(current.descriptor(), events));
+    }
+
     void fail(String sourceSessionId) {
         failingSessions.add(sourceSessionId);
     }

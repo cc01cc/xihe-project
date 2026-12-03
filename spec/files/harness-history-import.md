@@ -87,6 +87,9 @@ seq:<sequence>:<content_sha256>
 - `dry-run` 只执行 `listSessions + preview`，不得写 source/session/event/chunk/link。
 - 每个 session 独立执行；一个 session 失败不能阻止其他 session 导入。
 - 单会话失败只记录该 session 的错误码与摘要，不记录完整正文或密钥。
+- 单事件失败只跳过该事件，不阻止同会话其他事件导入。
+- 失败事件、附件拒绝和扫描预算通过 `ImportReport.issues` 返回。
+- 文件 adapter 对单文件设置行数、事件数和 wall-clock 预算；超预算显式失败。
 - JDBC 实现必须把单个 session 的 session/event/chunk/link 写入放在同一事务边界内；
   失败回滚该 session，不留下半套事件。
 
@@ -98,6 +101,23 @@ seq:<sequence>:<content_sha256>
   事件内容未变时复用已有 chunk 行，不重新生成。
 - `isMaterializedFileUsable` 要求 `files.workspace_id` 与当前 workspace 一致，
   且 `files.status=active`、`blob_objects.status=committed`。
+
+### 3.6 Adapter registry
+
+`HarnessAdapterRegistry` 固定六个首期 source kind：
+
+| Source | 当前能力 |
+| --- | --- |
+| `codex` | 真实 JSONL adapter；按 thread `session_id` 聚合 rollout |
+| `pi` | 真实 JSONL adapter；一会话一文件 |
+| `kilo` | `SQLITE_READER_NOT_INTEGRATED` |
+| `mimo` | `SQLITE_READER_NOT_INTEGRATED` |
+| `opencode` | `SQLITE_READER_NOT_INTEGRATED` |
+| `dsh` | `ZSTD_READER_NOT_INTEGRATED` |
+
+不可用 source 必须返回明确原因；不得以空 adapter 或伪造事件冒充已支持。
+文件型 adapter 只遍历配置根下的真实普通文件，拒绝符号链接和路径逃逸。
+Codex 支持 `sessions/` 与 `archived_sessions/`；Pi 支持 `sessions/<slug>/`。
 
 ## 4. 附件语义
 
@@ -128,7 +148,9 @@ Importer 不建立第二套附件存储，也不把宿主绝对路径写入 API 
 - `HarnessHistoryStore` 五表持久化接口；
 - `HarnessSourceAdapter` 只读 adapter 契约；
 - `HarnessImportService` 的 list/preview/dry-run/import、幂等、增量 hash、
-  单会话失败隔离、chunk 切分与附件状态校验；
+  单会话/单事件失败隔离、扫描预算、chunk 切分与附件降级；
+- `HarnessAdapterRegistry` 与六个 source kind 的可用性；
+- `CodexHarnessSourceAdapter` 与 `PiHarnessSourceAdapter` 的真实只读解析；
 - read-only fixture、内存 store 与定向测试；
 - 默认 private、authorizer/audit seam；
 - `V243__task1819_harness_history.sql` 五表、typed link、RLS 和索引；
@@ -143,7 +165,7 @@ Importer 不建立第二套附件存储，也不把宿主绝对路径写入 API 
 
 仍未完成：
 
-- 生产 harness adapter；
+- Kilo/MiMo/OpenCode 的 SQLite reader 与 DSH zstd reader；
 - 历史浏览 UI、Agent search/read 工具面；
 - 工作区分享、handoff、跨工作区搜索；
 - durable audit、配额、GC 和后台 importer job。

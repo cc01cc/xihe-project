@@ -36,6 +36,14 @@ The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
   "eventCount": 12,
   "chunkCount": 18,
   "attachmentCount": 2,
+  "issues": [
+    {
+      "sourceSessionId": "source-session-1",
+      "sourceEventId": "event-7",
+      "code": "EVENT_CONTENT_LIMIT",
+      "detail": "content exceeds 2000000"
+    }
+  ],
   "outcomes": [
     {
       "sourceSessionId": "source-session-1",
@@ -52,6 +60,21 @@ The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
 
 `SessionOutcome.status` is one of `IMPORTED`, `WOULD_IMPORT`, `SKIPPED`,
 `WOULD_SKIP`, or `FAILED`.
+
+`ImportIssue.code` values currently include `SOURCE_LIST_FAILED`,
+`SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `EVENT_INVALID`,
+`EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `ATTACHMENT_INVALID`,
+`ATTACHMENT_SCAN_LIMIT`, `ATTACHMENT_FILE_REJECTED`, and
+`ATTACHMENT_FILE_IGNORED`. Issue entries never contain message body,
+attachment bytes, credentials, or absolute source paths.
+
+Adapter availability is explicit:
+
+- `codex` and `pi` are available when their configured local roots contain
+  the expected `sessions/` directory;
+- requested known but unavailable kinds return `404 HARNESS_SOURCE_UNAVAILABLE`
+  with the registry reason in the Problem Details message;
+- no available adapter returns `501 HARNESS_ADAPTER_UNAVAILABLE`.
 
 Errors use the existing Problem Details shape:
 

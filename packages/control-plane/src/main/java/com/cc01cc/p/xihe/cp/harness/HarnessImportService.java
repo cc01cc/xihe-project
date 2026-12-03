@@ -36,6 +36,10 @@ import java.util.UUID;
 public final class HarnessImportService {
 
     public static final int CHUNK_CHARS = 2_000;
+    public static final int MAX_EVENTS_PER_SESSION = 20_000;
+    public static final int MAX_ATTACHMENTS_PER_EVENT = 32;
+    public static final int MAX_EVENT_CHARS = 2_000_000;
+    public static final int MAX_SESSIONS_PER_RUN = 2_000;
 
     private final HarnessHistoryStore store;
     private final HarnessSourceAdapter adapter;
@@ -84,9 +88,17 @@ public final class HarnessImportService {
             return report(dryRun, sourceKind, 0, 0, 0, 1, 0, 0, 0,
                     List.of(new SessionOutcome(
                             "", SessionStatus.FAILED, 0, 0, 0,
-                            "SOURCE_LIST_FAILED", detail(error))));
+                            "SOURCE_LIST_FAILED", detail(error))),
+                    List.of(issue("", "", "SOURCE_LIST_FAILED",
+                            error.getClass().getSimpleName())));
         }
 
+        List<ImportIssue> issues = new ArrayList<>();
+        if (descriptors.size() > MAX_SESSIONS_PER_RUN) {
+            descriptors = descriptors.subList(0, MAX_SESSIONS_PER_RUN);
+            issues.add(issue("", "", "SESSION_SCAN_LIMIT",
+                    "listed sessions were truncated to " + MAX_SESSIONS_PER_RUN));
+        }
         HarnessHistoryStore.HarnessSource source = dryRun
                 ? store.findSource(workspaceId, sourceKind, sourceId).orElse(null)
                 : store.ensureSource(workspaceId, new HarnessHistoryStore.NewSource(
@@ -103,7 +115,8 @@ public final class HarnessImportService {
             String sessionId = descriptor == null ? "" : safe(descriptor.sourceSessionId());
             try {
                 SessionOutcome outcome = runSession(
-                        ownerPrincipalId, workspaceId, sourceKind, source, descriptor, dryRun);
+                        ownerPrincipalId, workspaceId, sourceKind, source, descriptor,
+                        dryRun, issues);
                 outcomes.add(outcome);
                 switch (outcome.status()) {
                     case IMPORTED -> imported++;
@@ -122,6 +135,8 @@ public final class HarnessImportService {
                         sessionId, SessionStatus.FAILED, 0, 0, 0,
                         "SESSION_IMPORT_FAILED", detail(error));
                 outcomes.add(outcome);
+                issues.add(issue(sessionId, "", "SESSION_IMPORT_FAILED",
+                        error.getClass().getSimpleName()));
                 audit.record(new HarnessImportHooks.AuditEvent(
                         "harness.import.session", ownerPrincipalId, sourceKind,
                         sessionId, "FAILED", 0, 0, 0,
@@ -130,7 +145,7 @@ public final class HarnessImportService {
         }
         return report(
                 dryRun, sourceKind, descriptors.size(), imported, skipped, failed,
-                eventCount, chunkCount, attachmentCount, outcomes);
+                eventCount, chunkCount, attachmentCount, outcomes, issues);
     }
 
     private SessionOutcome runSession(
@@ -139,7 +154,8 @@ public final class HarnessImportService {
             String sourceKind,
             HarnessHistoryStore.HarnessSource source,
             SessionDescriptor descriptor,
-            boolean dryRun) throws IOException {
+            boolean dryRun,
+            List<ImportIssue> issues) throws IOException {
         String sourceSessionId = requireText(
                 descriptor == null ? null : descriptor.sourceSessionId(), "sourceSessionId");
         String sourceHash = requireText(
@@ -180,7 +196,6 @@ public final class HarnessImportService {
         String payloadHash = requireText(payloadDescriptor.sourceHash(), "payload sourceHash");
         List<SourceEvent> sourceEvents = payload.events() == null
                 ? List.of() : List.copyOf(payload.events());
-        validateSourceEvents(workspaceId, sourceEvents);
         UUID sessionId = existing.map(HarnessSession::id).orElse(UUID.randomUUID());
         Instant now = clock.instant();
 
@@ -202,11 +217,28 @@ public final class HarnessImportService {
         int chunks = 0;
         int attachments = 0;
         List<EventBatch> eventBatches = new ArrayList<>();
+        int eventIndex = 0;
         for (SourceEvent sourceEvent : sourceEvents) {
+            if (eventIndex++ >= MAX_EVENTS_PER_SESSION) {
+                issues.add(issue(sourceSessionId, "", "EVENT_SCAN_LIMIT",
+                        "events were truncated to " + MAX_EVENTS_PER_SESSION));
+                break;
+            }
             if (sourceEvent == null) {
-                throw new IOException("Adapter returned a null event");
+                issues.add(issue(sourceSessionId, "", "EVENT_INVALID", "null event"));
+                continue;
+            }
+            if (sourceEvent.sequence() < 0) {
+                issues.add(issue(sourceSessionId, sourceEvent.sourceEventId(),
+                        "EVENT_INVALID", "negative sequence"));
+                continue;
             }
             String content = sourceEvent.contentText() == null ? "" : sourceEvent.contentText();
+            if (content.length() > MAX_EVENT_CHARS) {
+                issues.add(issue(sourceSessionId, sourceEvent.sourceEventId(),
+                        "EVENT_CONTENT_LIMIT", "content exceeds " + MAX_EVENT_CHARS));
+                continue;
+            }
             String contentHash = blank(sourceEvent.contentHash())
                     ? sha256(content) : sourceEvent.contentHash();
             String sourceEventId = blank(sourceEvent.sourceEventId())
@@ -242,14 +274,9 @@ public final class HarnessImportService {
                 chunkRows = store.listChunks(workspaceId, event.id());
             }
             List<HarnessAttachmentLink> attachmentRows = new ArrayList<>();
-            for (SourceAttachment attachment : sourceEvent.attachments() == null
-                    ? List.<SourceAttachment>of() : sourceEvent.attachments()) {
-                validateAttachment(attachment);
-                if (attachment.status() == AttachmentStatus.MATERIALIZED
-                        && !store.isMaterializedFileUsable(workspaceId, attachment.fileId())) {
-                    throw new IOException(
-                            "A materialized attachment must reference a usable files.id");
-                }
+            List<SourceAttachment> sourceAttachments = safeAttachments(
+                    workspaceId, sourceSessionId, sourceEvent, issues);
+            for (SourceAttachment attachment : sourceAttachments) {
                 attachmentRows.add(new HarnessAttachmentLink(
                         UUID.randomUUID(),
                         event.id(),
@@ -276,41 +303,47 @@ public final class HarnessImportService {
         return outcome;
     }
 
-    private void validateSourceEvents(UUID workspaceId, List<SourceEvent> sourceEvents)
-            throws IOException {
-        for (SourceEvent sourceEvent : sourceEvents) {
-            if (sourceEvent == null) {
-                throw new IOException("Adapter returned a null event");
+    private List<SourceAttachment> safeAttachments(
+            UUID workspaceId,
+            String sourceSessionId,
+            SourceEvent event,
+            List<ImportIssue> issues) {
+        List<SourceAttachment> sourceAttachments = event.attachments() == null
+                ? List.of() : event.attachments();
+        if (sourceAttachments.size() > MAX_ATTACHMENTS_PER_EVENT) {
+            issues.add(issue(sourceSessionId, event.sourceEventId(),
+                    "ATTACHMENT_SCAN_LIMIT",
+                    "attachments were truncated to " + MAX_ATTACHMENTS_PER_EVENT));
+            sourceAttachments = sourceAttachments.subList(0, MAX_ATTACHMENTS_PER_EVENT);
+        }
+        List<SourceAttachment> safe = new ArrayList<>();
+        for (SourceAttachment attachment : sourceAttachments) {
+            if (attachment == null || attachment.sourceKind() == null
+                    || attachment.status() == null || blank(attachment.sourceRef())) {
+                issues.add(issue(sourceSessionId, event.sourceEventId(),
+                        "ATTACHMENT_INVALID", "invalid reference"));
+                continue;
             }
-            for (SourceAttachment attachment : sourceEvent.attachments() == null
-                    ? List.<SourceAttachment>of() : sourceEvent.attachments()) {
-                validateAttachment(attachment);
-                if (attachment.status() == AttachmentStatus.MATERIALIZED
-                        && !store.isMaterializedFileUsable(workspaceId, attachment.fileId())) {
-                    throw new IOException(
-                            "A materialized attachment must reference a usable files.id");
-                }
+            long size = Math.max(0, attachment.sizeBytes());
+            UUID fileId = attachment.fileId();
+            AttachmentStatus status = attachment.status();
+            if (status == AttachmentStatus.MATERIALIZED
+                    && (fileId == null
+                    || !store.isMaterializedFileUsable(workspaceId, fileId))) {
+                issues.add(issue(sourceSessionId, event.sourceEventId(),
+                        "ATTACHMENT_FILE_REJECTED", "files.id is unavailable"));
+                status = AttachmentStatus.REJECTED;
+                fileId = null;
+            } else if (status != AttachmentStatus.MATERIALIZED && fileId != null) {
+                issues.add(issue(sourceSessionId, event.sourceEventId(),
+                        "ATTACHMENT_FILE_IGNORED", "non-materialized link has files.id"));
+                fileId = null;
             }
+            safe.add(new SourceAttachment(
+                    attachment.sourceKind(), attachment.sourceRef(),
+                    attachment.originalName(), attachment.mimeType(), size, status, fileId));
         }
-    }
-
-    private void validateAttachment(SourceAttachment attachment) throws IOException {
-        if (attachment == null || attachment.sourceKind() == null
-                || attachment.status() == null
-                || blank(attachment.sourceRef())) {
-            throw new IOException("Adapter returned an invalid attachment reference");
-        }
-        if (attachment.sizeBytes() < 0) {
-            throw new IOException("Attachment size cannot be negative");
-        }
-        if (attachment.status() == AttachmentStatus.MATERIALIZED
-                && attachment.fileId() == null) {
-            throw new IOException("A materialized attachment requires a files.id");
-        }
-        if (attachment.status() != AttachmentStatus.MATERIALIZED
-                && attachment.fileId() != null) {
-            throw new IOException("A non-materialized attachment cannot reference a files.id");
-        }
+        return List.copyOf(safe);
     }
 
     private HarnessImportHooks.AuditEvent auditEvent(
@@ -361,10 +394,17 @@ public final class HarnessImportService {
             int eventCount,
             int chunkCount,
             int attachmentCount,
-            List<SessionOutcome> outcomes) {
+            List<SessionOutcome> outcomes,
+            List<ImportIssue> issues) {
         return new ImportReport(
                 dryRun, sourceKind, listed, imported, skipped, failed,
-                eventCount, chunkCount, attachmentCount, List.copyOf(outcomes));
+                eventCount, chunkCount, attachmentCount, List.copyOf(outcomes),
+                List.copyOf(issues));
+    }
+
+    private static ImportIssue issue(
+            String sourceSessionId, String sourceEventId, String code, String detail) {
+        return new ImportIssue(sourceSessionId, sourceEventId, code, detail);
     }
 
     private static String requireText(String value, String field) {
@@ -408,6 +448,13 @@ public final class HarnessImportService {
             String errorDetail) {
     }
 
+    public record ImportIssue(
+            String sourceSessionId,
+            String sourceEventId,
+            String code,
+            String detail) {
+    }
+
     public record ImportReport(
             boolean dryRun,
             String sourceKind,
@@ -418,7 +465,8 @@ public final class HarnessImportService {
             int eventCount,
             int chunkCount,
             int attachmentCount,
-            List<SessionOutcome> outcomes) {
+            List<SessionOutcome> outcomes,
+            List<ImportIssue> issues) {
     }
 
     public enum SessionStatus {

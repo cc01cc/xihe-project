@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -31,13 +29,13 @@ public class HarnessImportController {
     private static final String IMPORT_ATOM = ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT;
 
     private final HarnessHistoryStore store;
-    private final ObjectProvider<HarnessSourceAdapter> adapters;
+    private final HarnessAdapterRegistry adapters;
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
 
     public HarnessImportController(
             HarnessHistoryStore store,
-            ObjectProvider<HarnessSourceAdapter> adapters,
+            HarnessAdapterRegistry adapters,
             RequesterAuthority requesterAuthority,
             AuditLogger audit) {
         this.store = store;
@@ -70,11 +68,11 @@ public class HarnessImportController {
     }
 
     private HarnessSourceAdapter adapter(String sourceKind) {
-        List<HarnessSourceAdapter> available = adapters.orderedStream().toList();
+        var available = adapters.availableAdapters();
         if (available.isEmpty()) {
             throw new CpApiException(HttpStatus.NOT_IMPLEMENTED,
                     "HARNESS_ADAPTER_UNAVAILABLE",
-                    "No harness source adapter is configured");
+                    "No harness source adapter is available");
         }
         if (sourceKind == null || sourceKind.isBlank()) {
             if (available.size() == 1) {
@@ -84,12 +82,13 @@ public class HarnessImportController {
                     "HARNESS_SOURCE_KIND_REQUIRED",
                     "sourceKind is required when multiple adapters are configured");
         }
-        return available.stream()
-                .filter(adapter -> sourceKind.equals(adapter.sourceKind()))
-                .findFirst()
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "HARNESS_SOURCE_UNAVAILABLE",
-                        "Requested harness source is not configured"));
+        return adapters.available(sourceKind).orElseThrow(() -> new CpApiException(
+                HttpStatus.NOT_FOUND,
+                "HARNESS_SOURCE_UNAVAILABLE",
+                "Requested harness source is not available ("
+                        + adapters.status(sourceKind)
+                                .map(HarnessAdapterRegistry.AdapterStatus::reason)
+                                .orElse("UNKNOWN_SOURCE") + ")"));
     }
 
     private static UUID workspaceId() {
