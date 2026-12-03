@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
 import { logger } from "../../../lib/logger";
@@ -8,6 +8,7 @@ import { formatDate } from "../../../lib/dateFormat";
 import { shortId } from "../../../lib/shortId";
 import { useAuthStore } from "../../../stores/auth";
 import { Badge } from "../../../components/ui/badge";
+import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import { Button } from "../../../components/ui/button";
 import {
     AlertDialog,
@@ -34,6 +35,8 @@ import { ScrollArea } from "../../../components/ui/scroll-area";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Textarea } from "../../../components/ui/textarea";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
+import { useFocusTarget } from "../../../composables/useFocusTarget";
+import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import TeamBoardPanel from "../chat/components/TeamBoardPanel.vue";
 import {
     normalizeTeamTaskProjection,
@@ -144,6 +147,20 @@ function dependencyLabel(taskId: string): string {
     return task === undefined ? shortId(taskId) : task.label;
 }
 
+function taskPeek(task: WorkspaceTaskView): EntityPeekProjection {
+    return {
+        kind: "task",
+        id: task.taskId,
+        workspaceId: props.workspaceId,
+        title: task.subject,
+        subtitle: task.label,
+        statusLabel: t(teamBoardStatusLabelKey(task.displayStatus)),
+        summary: task.description,
+        timeLabel: formatDate(task.updatedAt),
+        participants: task.ownerName ? [task.ownerName] : [],
+    };
+}
+
 function sessionLinked(task: WorkspaceTaskView): boolean {
     return task.executions.some(
         (execution) => execution.sessionId === props.sessionId && !execution.retired,
@@ -208,13 +225,16 @@ async function loadTeamBoard() {
     }
 }
 
-async function revealFocusedTask(): Promise<void> {
-    if (!props.taskId) return;
-    await nextTick();
-    document
-        .querySelector(`[data-task-id="${CSS.escape(props.taskId)}"]`)
-        ?.scrollIntoView({ block: "center" });
-}
+const { apply: applyFocusedTask } = useFocusTarget({
+    kind: "task",
+    query: () => ({ focus: props.taskId ? `task:${props.taskId}` : undefined }),
+    ready: () => taskList.value.phase === "ready" || taskList.value.phase === "error",
+    selector: (id) => `[data-task-id="${CSS.escape(id)}"]`,
+    onApply: (id) => {
+        selectedId.value = id;
+        highlightedTaskId.value = id;
+    },
+});
 
 async function mutate(action: () => Promise<unknown>) {
     if (!canWrite.value) return;
@@ -291,7 +311,7 @@ watch(
         selectedId.value = props.taskId;
         highlightedTaskId.value = props.taskId;
         await reload();
-        await revealFocusedTask();
+        if (props.taskId) await applyFocusedTask();
     },
     { immediate: true },
 );
@@ -462,6 +482,18 @@ watch(
                             <Badge v-if="task.ownerName" variant="secondary" class="shrink-0">
                                 {{ task.ownerName }}
                             </Badge>
+                            <EntityPeekTrigger
+                                class="shrink-0"
+                                :ref-value="{
+                                    kind: 'task',
+                                    id: task.taskId,
+                                    workspaceId: props.workspaceId,
+                                }"
+                                :projection="taskPeek(task)"
+                                :label="t('common.entityPeek.preview')"
+                                trigger-class="rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-testid="workspace-task-peek"
+                            />
                         </div>
                     </li>
                 </ul>

@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { Download, LoaderCircle, Plus, RefreshCw } from "@lucide/vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
+import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import {
     presentCauseError,
     presentLocalError,
@@ -12,7 +13,9 @@ import {
 } from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
 import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
+import { useFocusTarget } from "../../../composables/useFocusTarget";
 import { Button } from "../../../components/ui/button";
+import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import {
     Collapsible,
     CollapsibleContent,
@@ -164,7 +167,6 @@ const voidTarget = ref("");
 const voidReason = ref("");
 const exporting = ref(false);
 const highlightedDecisionId = ref<string | null>(null);
-let clearHighlightTimer: ReturnType<typeof setTimeout> | null = null;
 const form = ref({
     projectKey: "",
     title: "",
@@ -211,7 +213,7 @@ async function load(): Promise<void> {
             { headers: workspaceHeaders(workspace) },
         );
         decisions.value = Array.isArray(rows) ? rows : [];
-        await revealFocusedDecision();
+        prepareFocusedScreen();
     } catch (cause) {
         decisions.value = null;
         error.value = presentCauseError(t, cause, copy.value.loadFailed);
@@ -346,26 +348,35 @@ function screenForDecision(id: string): ScreenId | null {
     return matched?.id ?? null;
 }
 
-async function revealFocusedDecision(): Promise<void> {
+function prepareFocusedScreen(): void {
     const id = focusedDecisionId.value;
-    if (!id) {
-        highlightedDecisionId.value = null;
-        return;
-    }
+    if (!id) return;
     const targetScreen = screenForDecision(id);
     if (targetScreen) screen.value = targetScreen;
-    highlightedDecisionId.value = id;
-    if (clearHighlightTimer) clearTimeout(clearHighlightTimer);
-    clearHighlightTimer = setTimeout(() => {
-        highlightedDecisionId.value = null;
-    }, 3200);
-    await nextTick();
-    document
-        .querySelector(`[data-testid="decision-${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: "center" });
+    void nextTick(() => applyFocusedDecision());
 }
 
-watch(focusedDecisionId, () => void revealFocusedDecision());
+const { apply: applyFocusedDecision, reset: resetFocusedDecision } = useFocusTarget({
+    kind: "decision",
+    query: () => route.query,
+    ready: () => !loading.value && error.value === null && decisions.value !== null,
+    selector: (id) => `[data-testid="decision-${CSS.escape(id)}"]`,
+    onApply: (id) => {
+        highlightedDecisionId.value = id;
+    },
+});
+
+watch(focusedDecisionId, () => {
+    if (!focusedDecisionId.value) resetFocusedDecision();
+    else {
+        prepareFocusedScreen();
+        void applyFocusedDecision();
+    }
+});
+
+watch([screen, loading, decisions], () => {
+    void applyFocusedDecision();
+});
 
 function statusLabel(status: DecisionStatus): string {
     return t(STATUS_LABELS[status]);
@@ -373,6 +384,36 @@ function statusLabel(status: DecisionStatus): string {
 
 function statusClass(status: DecisionStatus): string {
     return STATUS_CLASSES[status];
+}
+
+function decisionPeek(row: DecisionRow): EntityPeekProjection {
+    return {
+        kind: "decision",
+        id: row.id,
+        workspaceId: workspaceId.value || row.workspaceId,
+        title: row.title,
+        subtitle: row.projectKey,
+        statusLabel: statusLabel(row.status),
+        summary: row.summary,
+        timeLabel: row.decidedAt ? formatDateTime(row.decidedAt) : null,
+        participants: row.decidedBy ? [shortId(row.decidedBy)] : [],
+        refs: row.refs
+            .filter(
+                (
+                    entry,
+                ): entry is typeof entry & {
+                    type: "task" | "decision" | "calendar" | "announcement" | "session";
+                } =>
+                    ["task", "decision", "calendar", "announcement", "session"].includes(
+                        entry.type,
+                    ),
+            )
+            .map((entry) => ({
+                kind: entry.type,
+                id: entry.id,
+                workspaceId: row.workspaceId,
+            })),
+    };
 }
 
 function refsText(row: DecisionRow): string {
@@ -584,6 +625,18 @@ onMounted(() => {
                             >
                                 {{ row.projectKey }}
                             </span>
+                            <EntityPeekTrigger
+                                class="shrink-0"
+                                :ref-value="{
+                                    kind: 'decision',
+                                    id: row.id,
+                                    workspaceId: row.workspaceId,
+                                }"
+                                :projection="decisionPeek(row)"
+                                :label="t('common.entityPeek.preview')"
+                                trigger-class="rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-testid="decision-peek"
+                            />
                             <span
                                 v-if="row.visibility === 'private'"
                                 class="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground"

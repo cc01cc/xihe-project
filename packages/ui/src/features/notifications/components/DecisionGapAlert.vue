@@ -5,9 +5,10 @@ import { LoaderCircle, RefreshCw, TriangleAlert } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { EntityRef } from "../../../lib/entityRoutes";
+import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
-import EntityLink from "../../../components/EntityLink.vue";
+import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 
 interface GapDecision {
     id: string;
@@ -61,6 +62,18 @@ async function load(): Promise<void> {
 
 function entityOf(row: GapDecision): EntityRef {
     return { kind: "decision", id: row.id, workspaceId: props.workspaceId };
+}
+
+function decisionPeek(row: GapDecision): EntityPeekProjection {
+    return {
+        kind: "decision",
+        id: row.id,
+        workspaceId: props.workspaceId,
+        title: row.title,
+        subtitle: row.projectKey,
+        statusLabel: t("workspaceDecisions.statusEffective"),
+        summary: row.summary,
+    };
 }
 
 watch(
@@ -131,9 +144,13 @@ onMounted(() => void load());
                 :key="row.id"
                 class="rounded-lg border border-amber-500/30 bg-background/70 px-3 py-2"
             >
-                <EntityLink :refValue="entityOf(row)" class="text-sm font-medium">
+                <EntityPeekTrigger
+                    :refValue="entityOf(row)"
+                    :projection="decisionPeek(row)"
+                    class="text-sm font-medium"
+                >
                     {{ row.title }}
-                </EntityLink>
+                </EntityPeekTrigger>
                 <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">{{ row.summary }}</p>
                 <p v-if="row.projectKey" class="mt-1 font-mono text-[10px] text-muted-foreground">
                     {{ row.projectKey }}

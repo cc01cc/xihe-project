@@ -65,6 +65,7 @@ describe("DecisionsView focus", () => {
             global: { plugins: [i18n] },
         });
         await flushPromises();
+        await wrapper.vm.$nextTick();
 
         expect(wrapper.get(`[data-testid="decision-${DECISION}"]`).attributes("data-focused")).toBe(
             "true",

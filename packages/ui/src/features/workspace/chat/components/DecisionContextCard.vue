@@ -5,8 +5,9 @@ import { BookOpenCheck, LoaderCircle, RefreshCw } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../../composables/api";
 import { presentCauseError } from "../../../../lib/errorMessages";
 import type { EntityRef } from "../../../../lib/entityRoutes";
+import type { EntityPeekProjection } from "../../../../lib/entityPeek";
 import { Button } from "../../../../components/ui/button";
-import EntityLink from "../../../../components/EntityLink.vue";
+import EntityPeekTrigger from "../../../../components/EntityPeekTrigger.vue";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../../components/ui/empty";
 
 interface ResolvedRef {
@@ -47,6 +48,56 @@ function entityOf(type: string, id: string, workspaceId?: string): EntityRef {
         ? (type as EntityRef["kind"])
         : "decision";
     return { kind, id, workspaceId: workspaceId ?? props.workspaceId };
+}
+
+function linkPeek(link: ResolvedRef): EntityPeekProjection {
+    return {
+        kind: entityOf(link.type, link.id, link.workspaceId).kind,
+        id: link.id,
+        workspaceId: link.workspaceId ?? props.workspaceId,
+        title: link.masked ? t("sessionSettings.relatedDecisionsMasked") : link.title,
+        statusLabel:
+            link.status === "effective"
+                ? t("workspaceDecisions.statusEffective")
+                : link.status === "accepted"
+                  ? t("workspaceNav.calendarPage.event.accept")
+                  : null,
+        subtitle:
+            link.visibility === "private"
+                ? t("sessionSettings.relatedDecisionsVisibilityPrivate")
+                : t("sessionSettings.relatedDecisionsVisibilityWorkspace"),
+        masked: link.masked,
+    };
+}
+
+function decisionPeek(row: DecisionContextItem): EntityPeekProjection {
+    const statusLabel =
+        row.status === "effective"
+            ? t("workspaceDecisions.statusEffective")
+            : t("workspaceDecisions.statusProposed");
+    return {
+        kind: "decision",
+        id: row.id,
+        workspaceId: row.workspaceId ?? props.workspaceId,
+        title: row.title,
+        subtitle: row.projectKey,
+        statusLabel,
+        summary: row.summary,
+        refs: row.links
+            .filter(
+                (
+                    link,
+                ): link is ResolvedRef & {
+                    type: EntityRef["kind"];
+                } =>
+                    ["task", "decision", "calendar", "announcement", "session"].includes(link.type),
+            )
+            .map((link) => ({
+                kind: link.type,
+                id: link.id,
+                workspaceId: link.workspaceId ?? props.workspaceId,
+            })),
+    };
 }
 
 async function load(): Promise<void> {
@@ -130,12 +181,13 @@ onMounted(() => void load());
                 class="rounded-lg border border-border/70 px-3 py-2"
             >
                 <div class="flex items-start justify-between gap-3">
-                    <EntityLink
+                    <EntityPeekTrigger
                         :refValue="entityOf('decision', row.id, row.workspaceId)"
+                        :projection="decisionPeek(row)"
                         class="text-sm font-medium"
                     >
                         {{ row.title }}
-                    </EntityLink>
+                    </EntityPeekTrigger>
                     <span
                         class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px]"
                     >
@@ -154,8 +206,9 @@ onMounted(() => void load());
                 </p>
                 <ul v-if="row.links.length" class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     <li v-for="link in row.links" :key="`${link.type}:${link.id}`">
-                        <EntityLink
+                        <EntityPeekTrigger
                             :refValue="entityOf(link.type, link.id, link.workspaceId)"
+                            :projection="linkPeek(link)"
                             class="text-xs text-muted-foreground"
                         >
                             {{
@@ -163,7 +216,7 @@ onMounted(() => void load());
                                     ? t("sessionSettings.relatedDecisionsMasked")
                                     : link.title
                             }}
-                        </EntityLink>
+                        </EntityPeekTrigger>
                     </li>
                 </ul>
             </li>
