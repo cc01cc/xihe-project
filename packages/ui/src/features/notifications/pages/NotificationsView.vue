@@ -10,13 +10,13 @@
  * 权限口径：两条读面都以 `isAuthenticated()` + addressee/自身过滤为准，
  * 本页不做角色名特判；403 走「空 + 可读说明」，不泄露某条是否存在。
  *
- * 点击一条 = 落到**会话**（`/workspace/<ws>/session/<sid>`）。
- * 「滚到那条提醒」的目标页今天没有消费能力（会话页只认 `?agent=` / `?sessionConfig=`），
- * 按卡面要求**不另造跨页协议**，只跳会话；A3/滚动定位进 backlog。
+ * 点击一条 = 落到**会话**（`/workbench/<ws>/session/<sid>`）。
+ * 公告深链统一消费 `?focus=announcement:<id>`；旧 `announcementId` 只作为
+ * `parseFocusTarget` 的一次兼容输入，页面本身不再另造协议。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
     ChevronDown,
     LoaderCircle,
@@ -35,6 +35,7 @@ import { presentCauseError } from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
 import { request, workspaceHeaders } from "../../../composables/api";
+import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
@@ -44,6 +45,7 @@ import type { UserQuestionView } from "../../../types/userQuestion";
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 
 const questions = useUserQuestionsStore();
 const agent = useAgentStore();
@@ -157,6 +159,9 @@ const announcementError = ref("");
 const subscriptions = ref<SubscriptionRow[]>([]);
 const subscriptionBusy = ref<AnnouncementChannel | "">("");
 const expandedAnnouncements = ref<Set<string>>(new Set());
+const focusedAnnouncementId = computed(() =>
+    focusIdFor(parseFocusTarget(route.query), "announcement"),
+);
 const showAnnouncementComposer = ref(false);
 const publishBusy = ref(false);
 const publishError = ref("");
@@ -205,6 +210,7 @@ async function reloadAnnouncements(): Promise<void> {
     try {
         const rows = await request<AnnouncementRow[]>("/announcements?limit=50");
         announcementRows.value = Array.isArray(rows) ? rows : [];
+        await revealFocusedAnnouncement();
     } catch (cause) {
         announcementRows.value = null;
         announcementError.value = cause instanceof Error ? cause.message : String(cause);
@@ -212,6 +218,23 @@ async function reloadAnnouncements(): Promise<void> {
         announcementLoading.value = false;
     }
 }
+
+async function revealFocusedAnnouncement(): Promise<void> {
+    const id = focusedAnnouncementId.value;
+    if (!id) return;
+    const row = announcementRows.value?.find((item) => item.id === id);
+    if (!row) return;
+    const next = new Set(expandedAnnouncements.value);
+    next.add(id);
+    expandedAnnouncements.value = next;
+    if (!row.read) void markAnnouncementRead(row);
+    await nextTick();
+    document
+        .querySelector(`[data-announcement-id="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "center" });
+}
+
+watch(focusedAnnouncementId, () => void revealFocusedAnnouncement());
 
 async function loadSubscriptions(): Promise<void> {
     try {
@@ -668,8 +691,15 @@ onMounted(() => {
                 <article
                     v-for="row in visibleAnnouncements"
                     :key="row.id"
-                    class="overflow-hidden rounded-md border border-border/60"
+                    class="overflow-hidden rounded-md border transition-colors"
+                    :class="
+                        focusedAnnouncementId === row.id
+                            ? 'border-primary ring-2 ring-primary/40'
+                            : 'border-border/60'
+                    "
                     :data-testid="`notifications-announcement-${row.id}`"
+                    :data-announcement-id="row.id"
+                    :data-focused="focusedAnnouncementId === row.id ? 'true' : undefined"
                 >
                     <button
                         type="button"

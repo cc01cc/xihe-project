@@ -4,8 +4,10 @@ import { useI18n } from "vue-i18n";
 import { LoaderCircle, RefreshCw, TriangleAlert } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
+import type { EntityRef } from "../../../lib/entityRoutes";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
+import EntityLink from "../../../components/EntityLink.vue";
 
 interface GapDecision {
     id: string;
@@ -15,14 +17,6 @@ interface GapDecision {
     status: string;
     visibility: string;
     unfulfilled: boolean;
-    href?: string;
-}
-
-interface ResolvedRef {
-    type: string;
-    id: string;
-    title: string;
-    href: string;
 }
 
 const props = defineProps<{
@@ -32,7 +26,6 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const rows = ref<GapDecision[]>(props.decisions ?? []);
-const hrefById = ref<Record<string, string>>({});
 const loading = ref(false);
 const error = ref("");
 
@@ -58,41 +51,16 @@ async function load(): Promise<void> {
                 { headers: workspaceHeaders(workspace) },
             ));
         applyRows(Array.isArray(next) ? next : []);
-        await resolveHrefs(workspace);
     } catch (cause) {
         rows.value = [];
-        hrefById.value = {};
         error.value = presentCauseError(t, cause, t("userQuestions.decisionGap.loadFailed")).copy;
     } finally {
         loading.value = false;
     }
 }
 
-async function resolveHrefs(workspace: string): Promise<void> {
-    if (!hasRows.value) {
-        hrefById.value = {};
-        return;
-    }
-    const refs = rows.value.map((row) => ({ type: "decision", id: row.id }));
-    const resolved = await request<ResolvedRef[]>(
-        `/workspaces/${encodeURIComponent(workspace)}/refs/resolve`,
-        {
-            method: "POST",
-            headers: workspaceHeaders(workspace),
-            body: JSON.stringify({ refs, includeBacklinks: false }),
-        },
-    );
-    const next: Record<string, string> = {};
-    for (const item of resolved) {
-        if (item.type === "decision" && item.href) {
-            next[item.id] = item.href;
-        }
-    }
-    hrefById.value = next;
-}
-
-function hrefOf(row: GapDecision): string {
-    return row.href || hrefById.value[row.id] || "";
+function entityOf(row: GapDecision): EntityRef {
+    return { kind: "decision", id: row.id, workspaceId: props.workspaceId };
 }
 
 watch(
@@ -105,13 +73,6 @@ watch(
     (next) => {
         if (next) {
             applyRows(next);
-            void resolveHrefs(props.workspaceId.trim()).catch((cause) => {
-                error.value = presentCauseError(
-                    t,
-                    cause,
-                    t("userQuestions.decisionGap.resolveFailed"),
-                ).copy;
-            });
         }
     },
 );
@@ -170,14 +131,9 @@ onMounted(() => void load());
                 :key="row.id"
                 class="rounded-lg border border-amber-500/30 bg-background/70 px-3 py-2"
             >
-                <a
-                    v-if="hrefOf(row)"
-                    :href="hrefOf(row)"
-                    class="text-sm font-medium underline-offset-4 hover:underline"
-                >
+                <EntityLink :refValue="entityOf(row)" class="text-sm font-medium">
                     {{ row.title }}
-                </a>
-                <span v-else class="text-sm font-medium">{{ row.title }}</span>
+                </EntityLink>
                 <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">{{ row.summary }}</p>
                 <p v-if="row.projectKey" class="mt-1 font-mono text-[10px] text-muted-foreground">
                     {{ row.projectKey }}

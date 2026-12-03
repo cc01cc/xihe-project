@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
 import { logger } from "../../../lib/logger";
@@ -77,6 +77,7 @@ const loadError = computed(() => taskList.value.error);
 const actionError = ref<ErrorPresentation | null>(null);
 const saving = ref(false);
 const selectedId = ref<string | null>(props.taskId);
+const highlightedTaskId = ref<string | null>(null);
 const composerOpen = ref(false);
 const editing = ref(false);
 const form = reactive({
@@ -132,6 +133,7 @@ function closeComposer() {
 }
 
 function selectTask(task: WorkspaceTaskView) {
+    highlightedTaskId.value = null;
     selectedId.value = task.taskId;
     detail.value = task;
     emit("select", task.taskId);
@@ -206,6 +208,14 @@ async function loadTeamBoard() {
     }
 }
 
+async function revealFocusedTask(): Promise<void> {
+    if (!props.taskId) return;
+    await nextTick();
+    document
+        .querySelector(`[data-task-id="${CSS.escape(props.taskId)}"]`)
+        ?.scrollIntoView({ block: "center" });
+}
+
 async function mutate(action: () => Promise<unknown>) {
     if (!canWrite.value) return;
     saving.value = true;
@@ -277,9 +287,11 @@ async function retireExecution(task: WorkspaceTaskView, linkId: string) {
 
 watch(
     () => [props.workspaceId, props.mode, props.sessionId, props.taskId] as const,
-    () => {
+    async () => {
         selectedId.value = props.taskId;
-        void reload();
+        highlightedTaskId.value = props.taskId;
+        await reload();
+        await revealFocusedTask();
     },
     { immediate: true },
 );
@@ -410,10 +422,21 @@ watch(
 
             <ScrollArea v-else class="max-h-96" data-testid="workspace-task-data">
                 <ul class="divide-y divide-border rounded-md border">
-                    <li v-for="task in taskList.rows" :key="task.taskId">
+                    <li
+                        v-for="task in taskList.rows"
+                        :key="task.taskId"
+                        :data-task-id="task.taskId"
+                        :data-focused="highlightedTaskId === task.taskId ? 'true' : undefined"
+                    >
                         <div
-                            class="flex items-center gap-2 px-3 py-2"
-                            :class="task.taskId === selectedId ? 'bg-muted/50' : ''"
+                            class="flex items-center gap-2 px-3 py-2 transition-colors"
+                            :class="
+                                highlightedTaskId === task.taskId
+                                    ? 'bg-primary/10 ring-2 ring-primary/40 ring-inset'
+                                    : task.taskId === selectedId
+                                      ? 'bg-muted/50'
+                                      : ''
+                            "
                         >
                             <span
                                 class="size-2 shrink-0 rounded-full"

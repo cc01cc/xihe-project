@@ -32,8 +32,10 @@ import java.util.UUID;
  *
  * <p>Incoming refs are resolved one target at a time by {@link RefVisibility}. The response omits
  * both missing targets and targets the caller may not read; it never returns an "exists but
- * forbidden" distinction. Reverse links are found from the four authoritative tables with one
- * bounded query, then every source is resolved through the same visibility gate.</p>
+ * forbidden" distinction. Every entry is a structured entity ref ({@code type}, {@code id},
+ * {@code workspaceId}); the web client owns all URL construction, so the CP never emits front-end
+ * routes. Reverse links are found from the four authoritative tables with one bounded query, then
+ * every source is resolved through the same visibility gate.</p>
  *
  * <p>The class does not publish trigger events. Automation remains owned by the task-1693
  * Event -> Subscription -> Handler -> Action contract.</p>
@@ -62,17 +64,22 @@ public class RefResolver {
     public record ResolveRequest(List<RefVisibility.RefKey> refs, Boolean includeBacklinks) {
     }
 
-    public record Backlink(String type, String id, String title, String href) {
+    /**
+     * A backlink carries data only. UI routes are derived in the web client, so the CP stays
+     * independent of any front-end path naming.
+     */
+    public record Backlink(String type, String id, UUID workspaceId, String title) {
     }
 
-    public record ResolvedRef(String type, String id, String title, String subtitle,
-                              String status, String visibility, boolean masked, String href,
+    public record ResolvedRef(String type, String id, UUID workspaceId, String title, String subtitle,
+                              String status, String visibility, boolean masked,
                               List<Backlink> backlinks) {
     }
 
-    public record DecisionContext(UUID id, String title, String summary, String projectKey,
+    public record DecisionContext(UUID id, UUID workspaceId, String title, String summary,
+                                  String projectKey,
                                   String status, String visibility, Instant decidedAt,
-                                  String href, List<ResolvedRef> links) {
+                                  List<ResolvedRef> links) {
     }
 
     @Transactional(readOnly = true)
@@ -150,9 +157,8 @@ public class RefResolver {
                     .map(ref -> resolved.get(key(ref.type(), ref.id())))
                     .filter(ref -> ref != null)
                     .toList();
-            context.add(new DecisionContext(row.id(), row.title(), row.summary(),
-                    row.projectKey(), row.status(), row.visibility(), row.decidedAt(),
-                    href("decision", workspaceId, row.id().toString()), links));
+            context.add(new DecisionContext(row.id(), workspaceId, row.title(), row.summary(),
+                    row.projectKey(), row.status(), row.visibility(), row.decidedAt(), links));
         }
         return List.copyOf(context);
     }
@@ -211,8 +217,7 @@ public class RefResolver {
             }
             visibility.resolve(actor, workspaceId, candidate).ifPresent(source ->
                     links.add(new Backlink(source.type(), source.id().toString(),
-                            source.title(), href(source.type(), workspaceId,
-                            source.id().toString()))));
+                            workspaceId, source.title())));
         }
         return List.copyOf(links);
     }
@@ -252,28 +257,15 @@ public class RefResolver {
 
     private ResolvedRef toResolved(UUID workspaceId, RefVisibility.Target target,
                                    List<Backlink> backlinks) {
-        return new ResolvedRef(target.type(), target.id().toString(), target.title(),
+        return new ResolvedRef(target.type(), target.id().toString(), workspaceId, target.title(),
                 target.subtitle(), target.status(), target.visibility(), target.masked(),
-                href(target.type(), workspaceId, target.id().toString()), backlinks);
+                backlinks);
     }
 
     private String refJson(String typeKey, String type, String id) {
         ArrayNode array = objectMapper.createArrayNode();
         array.addObject().put(typeKey, type).put("id", id);
         return array.toString();
-    }
-
-    private static String href(String type, UUID workspaceId, String id) {
-        String workspace = workspaceId.toString();
-        return switch (type) {
-            case "task" -> "/workspace/" + workspace + "/tasks?taskId=" + id;
-            case "calendar" -> "/calendar?workspaceId=" + workspace + "&eventId=" + id;
-            case "announcement" ->
-                    "/notifications?section=announcements&announcementId=" + id;
-            case "decision" ->
-                    "/workspace/" + workspace + "/decisions?decisionId=" + id;
-            default -> "";
-        };
     }
 
     private static String key(String type, String id) {

@@ -4,29 +4,31 @@ import { useI18n } from "vue-i18n";
 import { BookOpenCheck, LoaderCircle, RefreshCw } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../../composables/api";
 import { presentCauseError } from "../../../../lib/errorMessages";
+import type { EntityRef } from "../../../../lib/entityRoutes";
 import { Button } from "../../../../components/ui/button";
+import EntityLink from "../../../../components/EntityLink.vue";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../../components/ui/empty";
 
 interface ResolvedRef {
     type: string;
     id: string;
+    workspaceId?: string;
     title: string;
     subtitle: string;
     status: string;
     visibility: string;
     masked: boolean;
-    href: string;
 }
 
 interface DecisionContextItem {
     id: string;
+    workspaceId?: string;
     title: string;
     summary: string;
     projectKey: string | null;
     status: string;
     visibility: string;
     decidedAt: string | null;
-    href: string;
     links: ResolvedRef[];
 }
 
@@ -39,6 +41,13 @@ const { t } = useI18n();
 const rows = ref<DecisionContextItem[] | null>(null);
 const loading = ref(false);
 const error = ref("");
+
+function entityOf(type: string, id: string, workspaceId?: string): EntityRef {
+    const kind = ["task", "decision", "calendar", "announcement", "session"].includes(type)
+        ? (type as EntityRef["kind"])
+        : "decision";
+    return { kind, id, workspaceId: workspaceId ?? props.workspaceId };
+}
 
 async function load(): Promise<void> {
     const workspace = props.workspaceId.trim();
@@ -121,14 +130,12 @@ onMounted(() => void load());
                 class="rounded-lg border border-border/70 px-3 py-2"
             >
                 <div class="flex items-start justify-between gap-3">
-                    <a
-                        v-if="row.href"
-                        :href="row.href"
-                        class="text-sm font-medium underline-offset-4 hover:underline"
+                    <EntityLink
+                        :refValue="entityOf('decision', row.id, row.workspaceId)"
+                        class="text-sm font-medium"
                     >
                         {{ row.title }}
-                    </a>
-                    <span v-else class="text-sm font-medium">{{ row.title }}</span>
+                    </EntityLink>
                     <span
                         class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px]"
                     >
@@ -147,24 +154,16 @@ onMounted(() => void load());
                 </p>
                 <ul v-if="row.links.length" class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     <li v-for="link in row.links" :key="`${link.type}:${link.id}`">
-                        <a
-                            v-if="link.href"
-                            :href="link.href"
-                            class="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                        <EntityLink
+                            :refValue="entityOf(link.type, link.id, link.workspaceId)"
+                            class="text-xs text-muted-foreground"
                         >
                             {{
                                 link.masked
                                     ? t("sessionSettings.relatedDecisionsMasked")
                                     : link.title
                             }}
-                        </a>
-                        <span v-else class="text-xs text-muted-foreground">
-                            {{
-                                link.masked
-                                    ? t("sessionSettings.relatedDecisionsMasked")
-                                    : link.title
-                            }}
-                        </span>
+                        </EntityLink>
                     </li>
                 </ul>
             </li>

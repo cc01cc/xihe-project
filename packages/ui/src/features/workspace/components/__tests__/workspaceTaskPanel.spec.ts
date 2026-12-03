@@ -162,4 +162,11 @@ describe("WorkspaceTaskPanel four states", () => {
         expect(wrapper.find('[data-testid="workspace-task-detail"]').exists()).toBe(true);
         wrapper.unmount();
     });
+
+    it("marks the task addressed by the route focus target", async () => {
+        const wrapper = await mountPanel({ tasks: [wireTask()], taskId: TASK_1 });
+        expect(wrapper.get(`[data-task-id="${TASK_1}"]`).attributes("data-focused")).toBe("true");
+        expect(wrapper.find('[data-testid="workspace-task-detail"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
 });

@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { Download, LoaderCircle, Plus, RefreshCw } from "@lucide/vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
-import { presentCauseError } from "../../../lib/errorMessages";
+import {
+    presentCauseError,
+    presentLocalError,
+    type ErrorPresentation,
+} from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
+import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
 import { Button } from "../../../components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 
@@ -140,9 +150,10 @@ const STATUS_CLASSES: Record<DecisionStatus, string> = {
 
 const route = useRoute();
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
+const focusedDecisionId = computed(() => focusIdFor(parseFocusTarget(route.query), "decision"));
 const decisions = ref<DecisionRow[] | null>(null);
 const loading = ref(false);
-const error = ref("");
+const error = ref<ErrorPresentation | null>(null);
 const screen = ref<ScreenId>("pending");
 const showCreate = ref(false);
 const createBusy = ref(false);
@@ -152,6 +163,8 @@ const actionError = ref("");
 const voidTarget = ref("");
 const voidReason = ref("");
 const exporting = ref(false);
+const highlightedDecisionId = ref<string | null>(null);
+let clearHighlightTimer: ReturnType<typeof setTimeout> | null = null;
 const form = ref({
     projectKey: "",
     title: "",
@@ -190,7 +203,7 @@ async function load(): Promise<void> {
         return;
     }
     loading.value = true;
-    error.value = "";
+    error.value = null;
     actionError.value = "";
     try {
         const rows = await request<DecisionRow[]>(
@@ -198,9 +211,10 @@ async function load(): Promise<void> {
             { headers: workspaceHeaders(workspace) },
         );
         decisions.value = Array.isArray(rows) ? rows : [];
+        await revealFocusedDecision();
     } catch (cause) {
         decisions.value = null;
-        error.value = cause instanceof Error ? cause.message : String(cause);
+        error.value = presentCauseError(t, cause, copy.value.loadFailed);
     } finally {
         loading.value = false;
     }
@@ -319,11 +333,39 @@ async function exportDecisions(): Promise<void> {
         anchor.remove();
         URL.revokeObjectURL(url);
     } catch {
-        error.value = copy.value.exportFailed;
+        error.value = presentLocalError(copy.value.exportFailed);
     } finally {
         exporting.value = false;
     }
 }
+
+function screenForDecision(id: string): ScreenId | null {
+    const row = (decisions.value ?? []).find((item) => item.id === id);
+    if (!row) return null;
+    const matched = SCREENS.find((item) => matchesScreen(row, item.id));
+    return matched?.id ?? null;
+}
+
+async function revealFocusedDecision(): Promise<void> {
+    const id = focusedDecisionId.value;
+    if (!id) {
+        highlightedDecisionId.value = null;
+        return;
+    }
+    const targetScreen = screenForDecision(id);
+    if (targetScreen) screen.value = targetScreen;
+    highlightedDecisionId.value = id;
+    if (clearHighlightTimer) clearTimeout(clearHighlightTimer);
+    clearHighlightTimer = setTimeout(() => {
+        highlightedDecisionId.value = null;
+    }, 3200);
+    await nextTick();
+    document
+        .querySelector(`[data-testid="decision-${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "center" });
+}
+
+watch(focusedDecisionId, () => void revealFocusedDecision());
 
 function statusLabel(status: DecisionStatus): string {
     return t(STATUS_LABELS[status]);
@@ -470,12 +512,31 @@ onMounted(() => {
             <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
             {{ copy.loading }}
         </div>
-        <div
-            v-else-if="error"
-            class="flex items-center gap-2 text-sm text-destructive"
-            role="alert"
-        >
-            <span>{{ copy.loadFailed }}</span>
+        <div v-else-if="error" class="flex flex-col gap-2 text-sm text-destructive" role="alert">
+            <p>{{ error.copy }}</p>
+            <Collapsible v-if="error.code || error.technicalDetail">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="w-fit rounded text-xs text-muted-foreground underline underline-offset-2"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p v-if="error.code" class="mt-1 text-xs text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            >{{ error.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="error.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        >{{ error.technicalDetail }}</pre>
+                </CollapsibleContent>
+            </Collapsible>
             <Button variant="outline" size="sm" @click="load">{{ t("common.retry") }}</Button>
         </div>
         <Tabs v-else v-model="screen" class="min-h-0 flex-1">
@@ -504,8 +565,14 @@ onMounted(() => {
                     <article
                         v-for="row in rowsFor(item.id)"
                         :key="row.id"
-                        class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
+                        class="flex flex-col gap-2 rounded-lg border bg-card p-3 transition-colors"
+                        :class="
+                            highlightedDecisionId === row.id
+                                ? 'border-primary ring-2 ring-primary/40'
+                                : 'border-border'
+                        "
                         :data-testid="`decision-${row.id}`"
+                        :data-focused="highlightedDecisionId === row.id ? 'true' : undefined"
                     >
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">

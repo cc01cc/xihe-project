@@ -40,7 +40,7 @@ class RefResolverTest {
             new RefResolver(visibility, readModel, jdbc, new ObjectMapper());
 
     @Test
-    void resolveDeduplicatesRefsAndUsesTheServerProvidedHref() {
+    void resolveDeduplicatesRefsAndReturnsAStructuredEntityRef() {
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
         RefVisibility.RefKey key =
@@ -56,8 +56,9 @@ class RefResolverTest {
                 ACTOR, WORKSPACE, List.of(key, key), false);
 
         assertEquals(1, result.size());
-        assertEquals("/workspace/" + WORKSPACE + "/decisions?decisionId=" + DECISION,
-                result.getFirst().href());
+        assertEquals("decision", result.getFirst().type());
+        assertEquals(DECISION.toString(), result.getFirst().id());
+        assertEquals(WORKSPACE, result.getFirst().workspaceId());
         assertTrue(result.getFirst().backlinks().isEmpty());
     }
 
@@ -104,8 +105,10 @@ class RefResolverTest {
 
         assertEquals(1, result.size());
         assertEquals(DECISION, result.getFirst().id());
+        assertEquals(WORKSPACE, result.getFirst().workspaceId());
         assertEquals(1, result.getFirst().links().size());
         assertEquals("TASK-7 Ship it", result.getFirst().links().getFirst().title());
+        assertEquals(WORKSPACE, result.getFirst().links().getFirst().workspaceId());
         verify(readModel).findEffectiveDecisions(ACTOR, WORKSPACE);
         verify(visibility, times(1)).resolve(any(), any(), any());
     }

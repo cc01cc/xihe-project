@@ -27,17 +27,17 @@ beforeEach(() => {
             status: "effective",
             visibility: "private",
             decidedAt: null,
-            href: "/decisions/decision-1",
+            workspaceId: "workspace-1",
             links: [
                 {
                     type: "calendar",
                     id: "calendar-1",
+                    workspaceId: "workspace-1",
                     title: "Release review",
                     subtitle: "",
                     status: "accepted",
                     visibility: "private",
                     masked: true,
-                    href: "/calendar/calendar-1",
                 },
             ],
         },
@@ -49,7 +49,7 @@ beforeEach(() => {
             status: "effective",
             visibility: "workspace",
             decidedAt: null,
-            href: "/decisions/decision-2",
+            workspaceId: "workspace-1",
             links: [],
         },
     ]);

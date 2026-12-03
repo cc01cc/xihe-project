@@ -8646,7 +8646,7 @@ paths:
       tags: [workspace]
       operationId: resolveWorkspaceRefs
       summary: Resolve task, calendar, announcement, and decision references
-      description: Preserves private-decision masking and returns the canonical href for each visible target.
+      description: Preserves private-decision masking and returns structured entity refs; the web client derives every route.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
@@ -8678,17 +8678,27 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [type, id, title, subtitle, status, visibility, masked, href, backlinks]
+                  required: [type, id, workspaceId, title, subtitle, status, visibility, masked, backlinks]
                   properties:
                     type: { type: string }
                     id: { type: string }
+                    workspaceId: { type: string, format: uuid }
                     title: { type: string }
                     subtitle: { type: string }
                     status: { type: string }
                     visibility: { type: string }
                     masked: { type: boolean }
-                    href: { type: string }
-                    backlinks: { type: array, items: { type: object, additionalProperties: true } }
+                    backlinks:
+                      type: array
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [type, id, workspaceId, title]
+                        properties:
+                          type: { type: string }
+                          id: { type: string }
+                          workspaceId: { type: string, format: uuid }
+                          title: { type: string }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -8710,17 +8720,42 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [id, title, summary, projectKey, status, visibility, decidedAt, href, links]
+                  required: [id, workspaceId, title, summary, projectKey, status, visibility, decidedAt, links]
                   properties:
                     id: { type: string }
+                    workspaceId: { type: string, format: uuid }
                     title: { type: string }
                     summary: { type: string }
                     projectKey: { type: [string, 'null'] }
                     status: { type: string }
                     visibility: { type: string }
                     decidedAt: { type: [string, 'null'], format: date-time }
-                    href: { type: string }
-                    links: { type: array, items: { type: object, additionalProperties: true } }
+                    links:
+                      type: array
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [type, id, workspaceId, title, subtitle, status, visibility, masked, backlinks]
+                        properties:
+                          type: { type: string }
+                          id: { type: string }
+                          workspaceId: { type: string, format: uuid }
+                          title: { type: string }
+                          subtitle: { type: string }
+                          status: { type: string }
+                          visibility: { type: string }
+                          masked: { type: boolean }
+                          backlinks:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [type, id, workspaceId, title]
+                              properties:
+                                type: { type: string }
+                                id: { type: string }
+                                workspaceId: { type: string, format: uuid }
+                                title: { type: string }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }

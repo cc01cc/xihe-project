@@ -24,18 +24,8 @@ beforeEach(() => {
 });
 
 describe("collaboration refs UI", () => {
-    it("loads decision gaps and their server hrefs with exactly two requests", async () => {
+    it("loads decision gaps and derives their routes from structured refs", async () => {
         requestMock.mockImplementation(async (url) => {
-            if (String(url).includes("/refs/resolve")) {
-                return [
-                    {
-                        type: "decision",
-                        id: DECISION,
-                        title: "Decision title",
-                        href: `/workspace/${WORKSPACE}/decisions?decisionId=${DECISION}`,
-                    },
-                ];
-            }
             return [
                 {
                     id: DECISION,
@@ -55,12 +45,12 @@ describe("collaboration refs UI", () => {
         });
         await flushPromises();
 
-        expect(requestMock).toHaveBeenCalledTimes(2);
+        expect(requestMock).toHaveBeenCalledTimes(1);
         expect(requestMock.mock.calls[0]?.[0]).toContain(
             `/workspaces/${WORKSPACE}/decisions?screen=unfulfilled`,
         );
         expect(wrapper.get("a").attributes("href")).toBe(
-            `/workspace/${WORKSPACE}/decisions?decisionId=${DECISION}`,
+            `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
         );
     });
 
@@ -74,17 +64,17 @@ describe("collaboration refs UI", () => {
                 status: "effective",
                 visibility: "workspace",
                 decidedAt: "2026-12-01T00:00:00Z",
-                href: `/workspace/${WORKSPACE}/decisions?decisionId=${DECISION}`,
+                workspaceId: WORKSPACE,
                 links: [
                     {
                         type: "calendar",
                         id: "33333333-3333-4333-8333-333333333333",
+                        workspaceId: WORKSPACE,
                         title: "Busy",
                         subtitle: "2026-12-01T09:00:00Z - 2026-12-01T10:00:00Z",
                         status: "accepted",
                         visibility: "workspace",
                         masked: true,
-                        href: `/calendar?workspaceId=${WORKSPACE}&eventId=33333333-3333-4333-8333-333333333333`,
                     },
                 ],
             },
