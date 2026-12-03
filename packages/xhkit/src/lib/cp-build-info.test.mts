@@ -101,6 +101,7 @@ test('mavenTargetDirArg rejects empty, control/private-use, multi-segment and UR
   assert.throws(() => mavenTargetDirArg('./a'), /single relative segment/u);
   assert.throws(() => mavenTargetDirArg('../a'), /single relative segment/u);
   assert.throws(() => mavenTargetDirArg('.hidden'), /single relative segment/u);
+  assert.throws(() => mavenTargetDirArg('H:'), /single relative segment|forward-slash absolute/u);
   assert.throws(() => mavenTargetDirArg('C:'), /single relative segment|forward-slash absolute/u);
   assert.throws(() => mavenTargetDirArg('C:/'), /forward-slash absolute/u);
   assert.throws(() => mavenTargetDirArg('C:/a:b'), /forward-slash absolute/u);

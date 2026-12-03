@@ -45,13 +45,18 @@ if ($regexNodes.Count -ne 1) {
 }
 $TargetDirPattern = $regexNodes[0].InnerText
 
+$seenTargetDirArg = $false
 for ($i = 0; $i -lt $mavenArgs.Count; $i++) {
     $arg = [string]$mavenArgs[$i]
     $prefix = '-Dxihe.target.dir='
     if ($arg.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
         $value = $arg.Substring($prefix.Length)
         Test-TargetDirValue -Value $value
-        [Console]::Out.WriteLine("[cp-mvn] xihe.target.dir 校验通过：$value")
+        if ($seenTargetDirArg) {
+            Fail-TargetDir -Value $value -Reason '重复的 -Dxihe.target.dir；包装器只接受 -TargetDir 一个来源'
+        }
+        $seenTargetDirArg = $true
+        [Console]::Out.WriteLine("[cp-mvn] xihe.target.dir 校验通过：$value（作为 Maven 透传参数）")
         continue
     }
     if ($arg.Equals('-Dxihe.target.dir', [StringComparison]::OrdinalIgnoreCase)) {
@@ -60,6 +65,9 @@ for ($i = 0; $i -lt $mavenArgs.Count; $i++) {
 }
 
 if ($null -ne $TargetDir -and $TargetDir -ne '') {
+    if ($seenTargetDirArg) {
+        Fail-TargetDir -Value $TargetDir -Reason '与透传的 -Dxihe.target.dir 重复；包装器只接受 -TargetDir 一个来源'
+    }
     Test-TargetDirValue -Value $TargetDir
     [Console]::Out.WriteLine("[cp-mvn] xihe.target.dir 校验通过：$TargetDir")
 }

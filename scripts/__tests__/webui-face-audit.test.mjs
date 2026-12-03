@@ -95,6 +95,19 @@ test("B: --evidence-dir 指向非合同目录 ⇒ fail-closed 且打印两个目
     assert.ok(result.stderr.includes(contractDir), result.stderr);
 });
 
+test("B2: --cp-target-dir 含控制/私用区字符 ⇒ 启动前 fail-closed，不进入 build-info 读取", () => {
+    const script = join(dirname(fileURLToPath(import.meta.url)), "..", "webui-face-audit.mjs");
+    const illegal = `H:${String.fromCodePoint(0x01)}/zeotmp/x`;
+    const result = spawnSync(
+        process.execPath,
+        [script, "--dry-run", "--cp-target-dir", illegal],
+        { encoding: "utf8" },
+    );
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /cp-target-dir/u);
+    assert.match(result.stderr, /control or private-use/u);
+});
+
 test("C: 产出目录中的 faces.json 正是 xh-mvp-verify W2 判定读取的目录", (t) => {
     const root = mkdtempSync(join(tmpdir(), "w2-evidence-dir-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));

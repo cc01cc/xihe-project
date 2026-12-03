@@ -324,7 +324,7 @@ function stackIdForPorts(options, stackPorts) {
  */
 async function inspectCpBuild(options, headCommit) {
     const [
-        { externalCpBuildCheck, readBuildInfo, sameCommit },
+        { externalCpBuildCheck, mavenTargetDirArg, readBuildInfo, sameCommit },
         { cpBuildRoot, resolveBuildTargetForStack },
         { STACK_PORTS },
     ] = await Promise.all([
@@ -332,7 +332,10 @@ async function inspectCpBuild(options, headCommit) {
         import("../packages/xhkit/src/lib/cp-build-dir.mts"),
         import("../packages/xhkit/src/lib/stack-ports.mts"),
     ]);
-    let targetDir = options.cpTargetDir ? resolve(options.cpTargetDir) : null;
+    let targetDir = null;
+    if (options.cpTargetDir) {
+        targetDir = resolveFaceAuditCpTargetDir(options.cpTargetDir, mavenTargetDirArg);
+    }
     let targetDirSource = options.cpTargetDir ? "arg" : null;
     let stackId = null;
     if (!targetDir) {
@@ -413,6 +416,23 @@ async function inspectCpBuild(options, headCommit) {
         cpExpectedCommit: check.expectedCommit,
         cpMessage: check.message,
     };
+}
+
+/**
+ * The CP target dir is display/read evidence, not Maven input, but it must still use the same
+ * one grammar: a backslash path or an escaped drive colon is exactly the "directory nobody can
+ * read" shape this script should never record as a build source.
+ *
+ * @param {string} value
+ * @param {(value: string) => string} normalize
+ * @returns {string}
+ */
+export function resolveFaceAuditCpTargetDir(value, normalize) {
+    try {
+        return resolve(normalize(value));
+    } catch (error) {
+        fail(`--cp-target-dir 非法：${error?.message ?? error}`);
+    }
 }
 
 function cpPlanLines(cpPlan) {

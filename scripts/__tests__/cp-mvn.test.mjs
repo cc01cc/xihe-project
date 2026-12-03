@@ -21,10 +21,12 @@ const here = dirname(fileURLToPath(import.meta.url))
 const script = join(here, '..', 'cp-mvn.ps1')
 const win = process.platform === 'win32'
 
-function check(value) {
+function check(value, extra = []) {
+    // The value's own backslashes/private-use characters are the test data; do not let
+    // PowerShell's native argument normalizer rewrite them before cp-mvn can inspect them.
     const result = spawnSync(
         'pwsh',
-        ['-NoProfile', '-File', script, '-CheckOnly', '-TargetDir', value],
+        ['-NoProfile', '-Command', `& '${script}' -CheckOnly -TargetDir '${value}' ${extra.map((arg) => `'${arg}'`).join(' ')}`],
         { encoding: 'utf8' },
     )
     return {
@@ -46,6 +48,7 @@ test('cp-mvn: 合法值与非法值的前置校验（Windows）', { skip: !win }
     const illegal = [
         ['H:\\zeotmp\\cp-build-a', /反斜杠/u],
         [`H:${String.fromCodePoint(0xf03a)}/zeotmp/x`, /私用区|控制字符/u],
+        ['H:', /单段|单段相对后缀/u],
         ['a/b', /单段/u],
         ['../x', /单段/u],
         ['C:/x:y', /冒号/u],
@@ -61,6 +64,25 @@ test('cp-mvn: 合法值与非法值的前置校验（Windows）', { skip: !win }
     const empty = check('')
     assert.equal(empty.status, 1, 'empty: expected exit 1')
     assert.match(empty.stderr, /缺少 -TargetDir|值为空/u)
+})
+
+test('cp-mvn: 直接 -Dxihe.target.dir 参数也必须走同一道护栏', { skip: !win }, () => {
+    // The defect's original shape was `mvn -Dxihe.target.dir=H:\zeotmp\x validate`, so the
+    // wrapper's positional `$args` path (not just `-TargetDir`) must reject it before Maven.
+    const illegal = check('C:/zeotmp/cp-build-a', ['-Dxihe.target.dir=H:\\zeotmp\\x', 'validate'])
+    assert.equal(illegal.status, 1, illegal.stderr)
+    assert.match(illegal.stderr, /反斜杠/u)
+    assert.match(illegal.stderr, /正确写法示例/u)
+
+    // A second, legal target-dir must also fail: the wrapper owns -TargetDir in the final argv,
+    // so allowing both would make Maven pick an unaccounted-for source.
+    const duplicate = check('C:/zeotmp/cp-build-a', ['-Dxihe.target.dir=C:/zeotmp/cp-build-b', 'validate'])
+    assert.equal(duplicate.status, 1, duplicate.stderr)
+    assert.match(duplicate.stderr, /重复/u)
+
+    const passthrough = check('C:/zeotmp/cp-build-a', ['-DskipTests', 'validate'])
+    assert.equal(passthrough.status, 0, passthrough.stderr)
+    assert.match(passthrough.stdout, /校验通过/u)
 })
 
 test('cp-mvn: 裸 mvn validate 对非法值先失败且不建仓库目录', { skip: !win }, () => {
