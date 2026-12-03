@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -159,10 +160,10 @@ final class RuntimeCache {
 
     List<String> references(String kind, String version, Path instancesRoot) throws IOException {
         String field = switch (normalizeKind(kind)) {
-            case "app" -> "appVersion";
-            case "pgsql" -> "pgVersion";
-            case "node" -> "nodeVersion";
-            case "mxc" -> "mxcVersion";
+            case "app" -> "app";
+            case "pgsql" -> "pg";
+            case "node" -> "node";
+            case "mxc" -> "mxc";
             default -> throw new IllegalArgumentException("unsupported cache kind: " + kind);
         };
         List<String> refs = new ArrayList<>();
@@ -176,9 +177,10 @@ final class RuntimeCache {
                     .toList()) {
                 try {
                     String text = Files.readString(manifest, StandardCharsets.UTF_8);
-                    String declared = jsonString(text, field);
+                    Map<String, Object> root = InstanceJson.parse(text);
+                    String declared = InstanceJson.string(InstanceJson.object(root, "versions"), field);
                     if (version.equals(declared)) {
-                        String id = jsonString(text, "instanceId");
+                        String id = InstanceJson.string(root, "instanceId");
                         refs.add(id == null || id.isBlank() ? manifest.getParent().getFileName().toString() : id);
                     }
                 } catch (IOException ignored) {

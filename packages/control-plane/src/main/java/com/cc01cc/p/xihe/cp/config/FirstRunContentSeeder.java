@@ -596,9 +596,8 @@ public class FirstRunContentSeeder {
             ownerId = instanceIdentity.ownerId();
         } catch (IllegalStateException notSeededYet) {
             // The identity runner and DataSeeder are both "runners", so their relative order is not
-            // guaranteed. This is the same idempotent call with the same configured deployment id, so
-            // the two can never end up with different identities.
-            instanceIdentity.ensureSeeded(environment.getProperty("XIHE_DEPLOYMENT_ID"));
+            // guaranteed. Both paths read XIHE_INSTANCE_ID, so they cannot derive different identities.
+            instanceIdentity.ensureSeeded(environment.getProperty("XIHE_INSTANCE_ID"));
             ownerId = instanceIdentity.ownerId();
         }
         if (instanceOwnership.current().ownerUserId() == null) {

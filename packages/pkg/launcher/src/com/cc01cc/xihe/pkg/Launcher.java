@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,6 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -77,7 +79,7 @@ public final class Launcher {
 
     /** Ordered phases, mirrored from the Node supervisor's PHASE_ORDER. */
     private static final List<String> PHASE_ORDER = List.of("pg", "cp", "agent", "runtime", "ui");
-    private static final List<String> PORT_ORDER = List.of("ui", "cp", "agent", "runtime", "postgres");
+    private static final List<String> PORT_ORDER = List.of("ui", "cp", "agent", "runtime", "pg");
 
     /**
      * Readiness budgets. Numbers and their evidence are copied from
@@ -96,6 +98,7 @@ public final class Launcher {
     private static final String RUNTIME_FILE = "runtime.json";
     private static final int INSTANCE_SCHEMA_VERSION = 1;
     private static final long MAX_BACKOFF_MS = 30_000;
+    private static final long DEFAULT_STORAGE_QUOTA_BYTES = 50L * 1024 * 1024 * 1024;
 
     private static final Map<String, String> PHASE_HINTS = Map.of(
             "pg", "PostgreSQL 未监听：确认 payload/pgsql 已解压、data/pg 已初始化，并查看 logs/pg.err.log；"
@@ -275,6 +278,8 @@ public final class Launcher {
     private Args args;
     private Map<String, ServiceSpec> activeServices;
     private RuntimeCache runtimeCache;
+    private ManagerState manager;
+    private String instanceSlug;
     private FileChannel instanceLockChannel;
     private FileLock instanceLock;
 
@@ -283,6 +288,7 @@ public final class Launcher {
         this.installDir = resolveInstallDir(parsed);
         this.appDir = installDir.resolve("app");
         this.payloadDir = installDir.resolve("payload");
+        this.manager = new ManagerState(ManagerState.defaultDbPath());
         if ("cache".equals(parsed.action)) {
             this.runtimeCacheRoot = resolveRuntimeCacheRoot(parsed.runtimeCacheRoot);
             return cacheCommand(parsed);
@@ -297,7 +303,11 @@ public final class Launcher {
         if ("instance".equals(parsed.action) && "list".equals(parsed.instanceAction)) {
             return instanceList(parsed);
         }
+        if ("instance".equals(parsed.action) && "session".equals(parsed.instanceAction)) {
+            return instanceSession();
+        }
         parsed.instanceId = resolveInstanceId(parsed.instanceId);
+        this.instanceSlug = parsed.instanceId;
         this.dataRoot = resolveDataRoot(parsed.instanceId, parsed.dataRoot);
         this.runtimeCacheRoot = resolveRuntimeCacheRoot(parsed.runtimeCacheRoot);
         this.runtimeCache = new RuntimeCache(runtimeCacheRoot);
@@ -317,7 +327,7 @@ public final class Launcher {
         }
         boolean requiresExisting = List.of("backup", "restore", "upgrade").contains(parsed.action)
                 || ("instance".equals(parsed.action)
-                        && List.of("shortcuts", "remove").contains(parsed.instanceAction));
+                        && List.of("shortcuts", "remove", "state").contains(parsed.instanceAction));
         if (requiresExisting && !Files.isRegularFile(dataRoot.resolve(INSTANCE_FILE))) {
             throw new LauncherException("实例不存在：" + parsed.instanceId,
                     "先用 start --instance " + parsed.instanceId + " 创建，或检查 --instance / --data-root");
@@ -333,7 +343,7 @@ public final class Launcher {
         try {
             if (List.of("start", "stop", "backup", "restore", "upgrade").contains(parsed.action)
                     || ("instance".equals(parsed.action)
-                            && List.of("shortcuts", "remove").contains(parsed.instanceAction))) {
+                            && List.of("shortcuts", "remove", "state").contains(parsed.instanceAction))) {
                 acquireInstanceLock();
             }
             return switch (parsed.action) {
@@ -361,13 +371,17 @@ public final class Launcher {
         boolean cleanupOnFailure;
         boolean help;
         String instanceId;
+        boolean instanceExplicit;
         Path dataRoot;
         Path portsFile;
         Integer portBase;
         String stackId;
         String databaseName;
         String displayName;
+        String description;
         String purpose;
+        Boolean autoStart;
+        String desiredState;
         String appVersion;
         String gitCommit;
         String pgVersion;
@@ -388,6 +402,9 @@ public final class Launcher {
         Path cacheSource;
         List<String> cacheRequired = new ArrayList<>();
         List<String> browserOrigins = new ArrayList<>();
+        List<String> storageRoots = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
 
         static Args parse(String[] argv) {
             Args args = new Args();
@@ -418,7 +435,10 @@ public final class Launcher {
                     case "--no-browser" -> args.noBrowser = true;
                     case "--quiet" -> args.quiet = true;
                     case "--cleanup-on-failure" -> args.cleanupOnFailure = true;
-                    case "--instance" -> args.instanceId = requireValue(argv, ++i, token);
+                    case "--instance" -> {
+                        args.instanceId = requireValue(argv, ++i, token);
+                        args.instanceExplicit = true;
+                    }
                     case "--data-root" ->
                             args.dataRoot = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
                     case "--ports" ->
@@ -427,7 +447,10 @@ public final class Launcher {
                     case "--stack" -> args.stackId = requireValue(argv, ++i, token);
                     case "--database" -> args.databaseName = requireValue(argv, ++i, token);
                     case "--name" -> args.displayName = requireValue(argv, ++i, token);
+                    case "--description" -> args.description = requireValue(argv, ++i, token);
                     case "--purpose" -> args.purpose = requireValue(argv, ++i, token);
+                    case "--auto-start" -> args.autoStart = parseBoolean(requireValue(argv, ++i, token), token);
+                    case "--desired-state" -> args.desiredState = requireValue(argv, ++i, token);
                     case "--app-version" -> args.appVersion = requireValue(argv, ++i, token);
                     case "--git-commit" -> args.gitCommit = requireValue(argv, ++i, token);
                     case "--pg-version" -> args.pgVersion = requireValue(argv, ++i, token);
@@ -451,6 +474,9 @@ public final class Launcher {
                             args.cacheSource = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
                     case "--required" -> args.cacheRequired.add(requireValue(argv, ++i, token));
                     case "--browser-origin" -> args.browserOrigins.add(requireValue(argv, ++i, token));
+                    case "--storage-root" -> args.storageRoots.add(requireValue(argv, ++i, token));
+                    case "--label" -> args.labels.add(requireValue(argv, ++i, token));
+                    case "--note" -> args.notes.add(requireValue(argv, ++i, token));
                     case "--help", "-h" -> args.help = true;
                     default -> throw new IllegalArgumentException("unknown argument " + token);
                 }
@@ -479,6 +505,16 @@ public final class Launcher {
                 throw new IllegalArgumentException(flag + " expects an integer port: " + raw);
             }
         }
+
+        private static boolean parseBoolean(String raw, String flag) {
+            if ("true".equalsIgnoreCase(raw) || "1".equals(raw)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(raw) || "0".equals(raw)) {
+                return false;
+            }
+            throw new IllegalArgumentException(flag + " expects true or false");
+        }
     }
 
     private static String usage() {
@@ -497,7 +533,13 @@ public final class Launcher {
                   --stack <id>           首次创建实例时指定 stack id
                   --database <name>      首次创建实例时指定 PostgreSQL database
                   --name <text>          实例显示名
+                  --description <text>   instance.json description
                   --purpose <kind>       production | test | candidate
+                  --auto-start <bool>    manager 状态：登录后是否恢复
+                  --desired-state <s>    manager 状态：running | stopped
+                  --storage-root <id>=<absolute-path> 追加实例 blob root（可重复）
+                  --label <key=value>    instance.json label（可重复）
+                  --note <text>          instance.json note（可重复）
                   --app-version <v>      显式记录/升级 app 版本
                   --git-commit <sha>     写入清单的构建提交
                   --pg-version <v>       显式记录/升级 PostgreSQL 版本
@@ -634,7 +676,12 @@ public final class Launcher {
             throw new IllegalArgumentException("cache delete requires --kind and --version");
         }
         Path instances = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
-        List<String> refs = cache.references(parsed.cacheKind, parsed.cacheVersion, instances);
+        Set<String> refs = new java.util.TreeSet<>(
+                cache.references(parsed.cacheKind, parsed.cacheVersion, instances));
+        for (ManagerState.State state : manager.list()) {
+            refs.addAll(cache.references(parsed.cacheKind, parsed.cacheVersion,
+                    Path.of(state.dataRoot()).toAbsolutePath().normalize()));
+        }
         Path target = cache.versionDir(parsed.cacheKind, parsed.cacheVersion);
         if (!refs.isEmpty()) {
             System.out.println("[launcher] cache delete kind=" + parsed.cacheKind
@@ -675,58 +722,84 @@ public final class Launcher {
     private int instanceList(Args parsed) throws IOException {
         Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
         System.out.println("[launcher] instances root=" + root);
+        Set<String> seen = new HashSet<>();
+        for (ManagerState.State state : manager.list()) {
+            seen.add(Path.of(state.dataRoot()).toAbsolutePath().normalize().toString());
+            System.out.println("  id=" + state.instanceId() + " slug=" + state.slug()
+                    + " name=" + state.displayName() + " purpose=" + state.purpose()
+                    + " app=" + state.appVersion() + " pg=" + state.pgVersion()
+                    + " node=" + state.nodeVersion() + " mxc=" + state.mxcVersion()
+                    + " desired=" + state.desiredState()
+                    + " revision=" + state.revision() + " sha256=" + state.manifestSha256()
+                    + " data=" + state.dataRoot());
+        }
         if (!Files.isDirectory(root)) {
             return 0;
         }
         try (var children = Files.list(root)) {
-            children.filter(Files::isDirectory)
-                    .filter(path -> !path.getFileName().toString().startsWith("."))
-                    .sorted()
-                    .forEach(path -> {
-                        Path manifest = path.resolve(INSTANCE_FILE);
-                        if (!Files.isRegularFile(manifest)) {
-                            return;
-                        }
-                        try {
-                            InstanceManifest item = readInstanceManifest(manifest);
-                            System.out.println("  id=" + item.id + " name=" + item.name
-                                    + " purpose=" + item.purpose + " app=" + item.appVersion
-                                    + " pg=" + item.pgVersion + " node=" + item.nodeVersion
-                                    + " mxc=" + item.mxcVersion + " desired=" + item.desiredState
-                                    + " data=" + item.dataRoot);
-                        } catch (IOException | RuntimeException error) {
-                            System.out.println("  id=" + path.getFileName() + " state=invalid error="
-                                    + error.getMessage());
-                        }
-                    });
+            for (Path path : children.filter(Files::isDirectory)
+                    .filter(item -> !item.getFileName().toString().startsWith("."))
+                    .sorted().toList()) {
+                Path manifest = path.resolve(INSTANCE_FILE);
+                if (!Files.isRegularFile(manifest) || seen.contains(path.toAbsolutePath().normalize().toString())) {
+                    continue;
+                }
+                try {
+                    InstanceManifest item = readInstanceManifest(manifest);
+                    System.out.println("  id=" + item.id + " slug=" + item.slug
+                            + " state=unregistered app=" + item.appVersion + " pg=" + item.pgVersion
+                            + " data=" + item.dataRoot);
+                } catch (IOException | RuntimeException error) {
+                    System.out.println("  slug=" + path.getFileName() + " state=invalid error="
+                            + error.getMessage());
+                }
+            }
         }
         return 0;
     }
 
     private int stopAllInstances(Args parsed) throws Exception {
         Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
-        if (!Files.isDirectory(root)) {
-            System.out.println("[launcher] no instances under " + root);
-            return 0;
-        }
         int failures = 0;
-        try (var children = Files.list(root)) {
-            for (Path path : children
-                    .filter(Files::isDirectory)
-                    .filter(dir -> Files.isRegularFile(dir.resolve(INSTANCE_FILE)))
-                    .sorted()
-                    .toList()) {
-                String id = readInstanceManifest(path.resolve(INSTANCE_FILE)).id;
-                Args childArgs = Args.parse(new String[] {
-                        "stop", "--install", installDir.toString(), "--instance", id,
-                        "--data-root", path.toString(), "--quiet"
-                });
-                System.out.println("[launcher] stopping instance=" + id);
-                int code = new Launcher().run(childArgs);
-                if (code != 0) {
-                    failures++;
+        Set<String> seen = new HashSet<>();
+        for (ManagerState.State state : manager.list()) {
+            Path path = Path.of(state.dataRoot()).toAbsolutePath().normalize();
+            seen.add(path.toString());
+            Args childArgs = Args.parse(new String[] {
+                    "stop", "--install", installDir.toString(), "--instance", state.slug(),
+                    "--data-root", path.toString(), "--quiet"
+            });
+            System.out.println("[launcher] stopping instance=" + state.slug() + " id=" + state.instanceId());
+            int code = new Launcher().run(childArgs);
+            if (code != 0) {
+                failures++;
+            }
+        }
+        if (Files.isDirectory(root)) {
+            try (var children = Files.list(root)) {
+                for (Path path : children
+                        .filter(Files::isDirectory)
+                        .filter(dir -> Files.isRegularFile(dir.resolve(INSTANCE_FILE)))
+                        .sorted()
+                        .toList()) {
+                    if (seen.contains(path.toAbsolutePath().normalize().toString())) {
+                        continue;
+                    }
+                    InstanceManifest item = readInstanceManifest(path.resolve(INSTANCE_FILE));
+                    Args childArgs = Args.parse(new String[] {
+                            "stop", "--install", installDir.toString(), "--instance", path.getFileName().toString(),
+                            "--data-root", path.toString(), "--quiet"
+                    });
+                    System.out.println("[launcher] stopping unregistered instance=" + path.getFileName());
+                    int code = new Launcher().run(childArgs);
+                    if (code != 0) {
+                        failures++;
+                    }
                 }
             }
+        }
+        if (manager.list().isEmpty() && !Files.isDirectory(root)) {
+            System.out.println("[launcher] no instances under " + root);
         }
         return failures == 0 ? 0 : 1;
     }
@@ -736,11 +809,49 @@ public final class Launcher {
         return switch (action) {
             case "shortcuts" -> instanceShortcuts(parsed);
             case "remove" -> instanceRemove(parsed);
+            case "state" -> instanceState(parsed);
             default -> {
-                System.err.println("usage: Xihe.exe instance list|shortcuts|remove [--instance <id>] [--purge]");
+                System.err.println("usage: Xihe.exe instance list|session|state|shortcuts|remove "
+                        + "[--instance <id>] [--purge]");
                 yield 2;
             }
         };
+    }
+
+    private int instanceSession() {
+        int sessionId = ManagerState.sessionId();
+        boolean interactive = sessionId > 0;
+        System.out.println("[launcher] windowsSession=" + sessionId + " interactive=" + interactive);
+        if (!interactive) {
+            System.err.println("[launcher] Session 0 不是交互式用户会话；MXC/PTY 必须由 per-user session helper 启动");
+        }
+        return interactive ? 0 : 1;
+    }
+
+    private int instanceState(Args parsed) throws IOException {
+        boolean changed = false;
+        if (parsed.autoStart != null) {
+            instance.autoStart = parsed.autoStart;
+            changed = true;
+        }
+        if (parsed.desiredState != null) {
+            String desired = parsed.desiredState.trim().toLowerCase(Locale.ROOT);
+            if (!List.of("running", "stopped").contains(desired)) {
+                throw new LauncherException("--desired-state 只接受 running 或 stopped",
+                        "修正 manager 状态值");
+            }
+            instance.desiredState = desired;
+            changed = true;
+        }
+        if (!changed) {
+            throw new LauncherException("instance state 需要 --auto-start 或 --desired-state",
+                    "例如：instance state --instance alpha --desired-state running --auto-start true");
+        }
+        writeInstanceManifest(instance);
+        System.out.println("[launcher] instance state slug=" + instance.slug
+                + " id=" + instance.id + " desired=" + instance.desiredState
+                + " autoStart=" + instance.autoStart);
+        return 0;
     }
 
     private int instanceShortcuts(Args parsed) {
@@ -749,7 +860,7 @@ public final class Launcher {
             target = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
         }
         String jar = installDir.resolve("app").resolve("xihe-launcher.jar").toString();
-        String id = instance.id;
+        String id = instance.slug;
         String label = id + " - " + instance.purpose + " " + instance.appVersion;
         String script = String.join("\n",
                 "$root=$env:XH_SHORTCUT_ROOT",
@@ -798,19 +909,25 @@ public final class Launcher {
         if (parsed.purge) {
             Path trash = dataRoot.getParent().resolve(".trash").resolve("instances");
             Files.createDirectories(trash);
-            Path target = trash.resolve(instance.id + "-" + Instant.now().toEpochMilli());
+            Path target = trash.resolve(instance.slug + "-" + Instant.now().toEpochMilli());
             releaseInstanceLock();
             Files.move(dataRoot, target);
-            System.out.println("[launcher] instance purged id=" + instance.id + " path=" + target);
+            ManagerState.State previous = manager.get(instance.id);
+            manager.audit(instance.id, currentActor(), previous == null ? null : previous.manifestSha256(),
+                    null, "purge instance dataRoot=" + target);
+            manager.delete(instance.id);
+            System.out.println("[launcher] instance purged id=" + instance.id + " slug=" + instance.slug
+                    + " path=" + target);
         } else {
-            System.out.println("[launcher] instance data kept id=" + instance.id + " data=" + dataRoot
+            System.out.println("[launcher] instance data kept id=" + instance.id + " slug=" + instance.slug
+                    + " data=" + dataRoot
                     + " (use --purge to move it to trash)");
         }
         return 0;
     }
 
     private void removeShortcuts(Args parsed) {
-        String id = instance.id;
+        String id = instance.slug;
         String script = String.join("\n",
                 "$root=$env:XH_SHORTCUT_ROOT",
                 "if ([string]::IsNullOrWhiteSpace($root)) {",
@@ -899,7 +1016,7 @@ public final class Launcher {
         }
         Files.createDirectories(target.getParent());
         ProcessResult result = runProcess(List.of(
-                pgDump.toString(), "-h", "127.0.0.1", "-p", String.valueOf(ports.get("postgres")),
+                pgDump.toString(), "-h", "127.0.0.1", "-p", String.valueOf(ports.get("pg")),
                 "-U", "xihe_migrator", "-d", instance.databaseName, "--format=custom",
                 "--no-password", "--file", target.toString()), null, "pg_dump",
                 Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
@@ -915,9 +1032,17 @@ public final class Launcher {
                     "用 backup 生成的目录作为 --backup");
         }
         String backupManifest = Files.readString(args.backupDir.resolve("manifest.json"), StandardCharsets.UTF_8);
-        requireSameRestoreVersion("app", instance.appVersion, jsonString(backupManifest, "appVersion"));
-        requireSameRestoreVersion("PostgreSQL", instance.pgVersion, jsonString(backupManifest, "pgVersion"));
-        String backupRoot = jsonString(backupManifest, "dataRoot");
+        Map<String, Object> backupJson;
+        try {
+            backupJson = InstanceJson.parse(backupManifest);
+        } catch (IllegalArgumentException error) {
+            throw new LauncherException("备份 manifest 不是标准 JSON：" + error.getMessage(),
+                    "用 backup-v1/launcher 生成的 manifest");
+        }
+        Map<String, Object> backupVersions = InstanceJson.object(backupJson, "versions");
+        requireSameRestoreVersion("app", instance.appVersion, InstanceJson.string(backupVersions, "app"));
+        requireSameRestoreVersion("PostgreSQL", instance.pgVersion, InstanceJson.string(backupVersions, "pg"));
+        String backupRoot = InstanceJson.string(backupJson, "dataRoot");
         if (backupRoot != null && !Path.of(backupRoot).toAbsolutePath().normalize()
                 .equals(dataRoot.toAbsolutePath().normalize())) {
             throw new LauncherException("备份 dataRoot 与目标实例不一致："
@@ -969,7 +1094,7 @@ public final class Launcher {
         }
         ProcessResult started = runProcess(List.of(
                 pgCtl.toString(), "start", "-D", pgData.toString(), "-o",
-                "-p " + ports.get("postgres") + " -c listen_addresses=127.0.0.1",
+                "-p " + ports.get("pg") + " -c listen_addresses=127.0.0.1",
                 "-w", "-t", "60"), pgCtl.getParent(), "pg_ctl start");
         if (started.exitCode != 0) {
             throw new LauncherException("恢复前启动 PostgreSQL 失败：" + tail(started.output),
@@ -979,7 +1104,7 @@ public final class Launcher {
             ProcessResult restored = runProcess(List.of(
                     pgPayloadDir().resolve("bin").resolve("pg_restore.exe").toString(),
                     "--clean", "--if-exists", "--no-owner", "--role=xihe_migrator",
-                    "-h", "127.0.0.1", "-p", String.valueOf(ports.get("postgres")),
+                    "-h", "127.0.0.1", "-p", String.valueOf(ports.get("pg")),
                     "-U", "xihe_migrator", "-d", instance.databaseName, dump.toString()),
                     null, "pg_restore", Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
             if (restored.exitCode != 0) {
@@ -996,6 +1121,26 @@ public final class Launcher {
         if (args.backupDir == null) {
             throw new LauncherException("upgrade 需要 --backup <目录>", "先指定本次升级的可恢复备份路径");
         }
+        String previousApp = instance.appVersion;
+        String previousPg = instance.pgVersion;
+        String previousNode = instance.nodeVersion;
+        String previousMxc = instance.mxcVersion;
+        String previousSchema = instance.dbSchemaVersion;
+        instance.appVersion = firstNonBlank(args.appVersion, instance.appVersion);
+        instance.pgVersion = firstNonBlank(args.pgVersion, instance.pgVersion);
+        instance.nodeVersion = firstNonBlank(args.nodeVersion, instance.nodeVersion);
+        instance.mxcVersion = firstNonBlank(args.mxcVersion, instance.mxcVersion);
+        instance.dbSchemaVersion = firstNonBlank(args.dbSchemaVersion, instance.dbSchemaVersion);
+        try {
+            enforceVersionPolicy(instance);
+        } catch (RuntimeException error) {
+            instance.appVersion = previousApp;
+            instance.pgVersion = previousPg;
+            instance.nodeVersion = previousNode;
+            instance.mxcVersion = previousMxc;
+            instance.dbSchemaVersion = previousSchema;
+            throw error;
+        }
         String oldManifest = Files.readString(dataRoot.resolve(INSTANCE_FILE), StandardCharsets.UTF_8);
         int backupCode = backup();
         if (backupCode != 0) {
@@ -1005,11 +1150,6 @@ public final class Launcher {
         if (stopCode != 0) {
             return stopCode;
         }
-        instance.appVersion = firstNonBlank(args.appVersion, instance.appVersion);
-        instance.pgVersion = firstNonBlank(args.pgVersion, instance.pgVersion);
-        instance.nodeVersion = firstNonBlank(args.nodeVersion, instance.nodeVersion);
-        instance.mxcVersion = firstNonBlank(args.mxcVersion, instance.mxcVersion);
-        instance.dbSchemaVersion = firstNonBlank(args.dbSchemaVersion, instance.dbSchemaVersion);
         refreshRuntimeCachePaths(instance);
         writeInstanceManifest(instance);
         prepareRuntimeCache();
@@ -1171,30 +1311,50 @@ public final class Launcher {
         Path file = dataRoot.resolve(INSTANCE_FILE);
         if (Files.isRegularFile(file)) {
             InstanceManifest existing = readInstanceManifest(file);
-            if (!parsed.instanceId.equals(existing.id)) {
-                throw new LauncherException("实例清单 id 不匹配：" + existing.id + " != " + parsed.instanceId,
-                        "instance.json 与所在目录不一致；迁移实例时同时移动目录和清单");
-            }
             if (!dataRoot.equals(existing.dataRoot.toAbsolutePath().normalize())) {
                 throw new LauncherException("实例清单 dataRoot 不匹配：" + existing.dataRoot + " != " + dataRoot,
                         "用原 dataRoot 启动，或把实例目录整体迁移后修正 instance.json");
             }
+            ManagerState.State state = manager.get(existing.id);
+            if (state == null) {
+                ManagerState.State sameRoot = manager.getByDataRoot(dataRoot);
+                if (sameRoot != null) {
+                    throw new LauncherException("dataRoot 已属于实例 " + sameRoot.instanceId() + "：" + dataRoot,
+                            "一个 dataRoot 只能登记一个实例；迁移实例时更新 manager 状态");
+                }
+                existing.slug = firstNonBlank(existing.slug, parsed.instanceId);
+                this.instanceSlug = existing.slug;
+                state = defaultState(existing, parsed);
+                manager.put(state, null);
+            } else {
+                if (parsed.instanceExplicit && !state.slug().equals(parsed.instanceId)) {
+                    throw new LauncherException("实例 slug 不匹配：manager=" + state.slug()
+                                    + "，--instance=" + parsed.instanceId,
+                            "slug 由 manager 固定；用 instance list 查看已登记实例");
+                }
+                existing.slug = state.slug();
+                this.instanceSlug = state.slug();
+            }
+            applyManagerState(existing, state);
             if (parsed.runtimeCacheRoot != null
                     && !parsed.runtimeCacheRoot.equals(existing.runtimeCacheRoot.toAbsolutePath().normalize())) {
                 throw new LauncherException("实例清单 runtimeCacheRoot 不匹配：" + existing.runtimeCacheRoot,
-                        "共享 cache 根已持久化；迁移 cache 时同时更新 instance.json");
+                        "共享 cache 根已在 manager 状态中固定；迁移 cache 时更新 manager 状态");
             }
             applyExplicitOverrides(existing, parsed);
             if (!"upgrade".equals(parsed.action)) {
                 refreshRuntimeVersions(existing, parsed);
             }
+            enforceVersionPolicy(existing);
             writeInstanceManifest(existing);
             return existing;
         }
 
         InstanceManifest created = new InstanceManifest();
-        created.id = parsed.instanceId;
+        created.id = UUID.randomUUID().toString();
+        created.slug = parsed.instanceId;
         created.name = firstNonBlank(parsed.displayName, parsed.instanceId);
+        created.description = firstNonBlank(parsed.description, parsed.displayName, "");
         created.purpose = normalizePurpose(parsed.purpose);
         created.dataRoot = dataRoot;
         created.runtimeCacheRoot = runtimeCacheRoot;
@@ -1206,8 +1366,20 @@ public final class Launcher {
                 ? databaseNameFor(parsed.instanceId)
                 : normalizeDatabaseName(parsed.databaseName);
         created.ports = resolveNewPorts(parsed);
+        created.storageRoots = new ArrayList<>();
+        created.storageRoots.add(new StorageRoot("default", "local", dataRoot.resolve("data").resolve("blobs"),
+                DEFAULT_STORAGE_QUOTA_BYTES, 0, true));
+        for (String raw : parsed.storageRoots) {
+            created.storageRoots.add(parseStorageRoot(raw, dataRoot));
+        }
+        validateStorageRoots(created);
+        created.labels = parseLabels(parsed.labels);
+        created.notes = parseNotes(parsed.notes);
+        created.revision = 0;
         created.autoStart = false;
         created.desiredState = "stopped";
+        created.createdAt = Instant.now().toString();
+        created.updatedAt = created.createdAt;
         created.browserAllowedOrigins = new ArrayList<>();
         created.browserAllowedOrigins.add(ownOrigin(created.ports.get("cp")));
         for (String origin : parsed.browserOrigins) {
@@ -1215,6 +1387,7 @@ public final class Launcher {
         }
         installDefaultPaths(created);
         refreshRuntimeVersions(created, parsed);
+        enforceVersionPolicy(created);
         writeInstanceManifest(created);
         return created;
     }
@@ -1254,9 +1427,199 @@ public final class Launcher {
         if (parsed.displayName != null && !parsed.displayName.isBlank()) {
             existing.name = parsed.displayName.trim();
         }
+        if (parsed.description != null && !parsed.description.isBlank()) {
+            existing.description = parsed.description.trim();
+        }
         if (parsed.purpose != null && !parsed.purpose.isBlank()) {
             existing.purpose = normalizePurpose(parsed.purpose);
         }
+        for (String raw : parsed.storageRoots) {
+            StorageRoot root = parseStorageRoot(raw, dataRoot);
+            existing.storageRoots.removeIf(item -> item.rootId().equals(root.rootId()));
+            existing.storageRoots.add(root);
+        }
+        validateStorageRoots(existing);
+        existing.labels.putAll(parseLabels(parsed.labels));
+        existing.notes.addAll(parseNotes(parsed.notes));
+    }
+
+    private ManagerState.State defaultState(InstanceManifest manifest, Args parsed) {
+        String now = Instant.now().toString();
+        return new ManagerState.State(manifest.id, instanceSlug,
+                firstNonBlank(parsed.displayName, manifest.slug), false, "stopped", null, 0,
+                now, now, InstanceJson.portable(dataRoot), manifest.purpose,
+                manifest.appVersion, manifest.pgVersion, manifest.nodeVersion, manifest.mxcVersion,
+                manifest.dbSchemaVersion, manifest.gitCommit, manifest.stackId, manifest.databaseName,
+                runtimeCacheRoot, manifest.browserAllowedOrigins, "");
+    }
+
+    private void applyManagerState(InstanceManifest manifest, ManagerState.State state) {
+        if (!Path.of(state.dataRoot()).toAbsolutePath().normalize().equals(dataRoot)) {
+            throw new LauncherException("manager 状态 dataRoot 不匹配：" + state.dataRoot() + " != " + dataRoot,
+                    "不要手工改写 manager.db；用 launcher 创建或迁移实例");
+        }
+        manifest.name = state.displayName();
+        manifest.autoStart = state.autoStart();
+        manifest.desiredState = state.desiredState();
+        manifest.lastExit = state.lastExit();
+        manifest.revision = state.revision();
+        manifest.createdAt = state.createdAt();
+        manifest.updatedAt = state.updatedAt();
+        manifest.stackId = state.stackId();
+        manifest.databaseName = state.databaseName();
+        manifest.runtimeCacheRoot = state.runtimeCacheRoot();
+        manifest.browserAllowedOrigins = new ArrayList<>(state.browserOrigins());
+        manifest.gitCommit = state.gitCommit();
+        manifest.dbSchemaVersion = state.dbSchemaVersion();
+        manifest.appVersion = state.appVersion();
+        manifest.pgVersion = state.pgVersion();
+        manifest.nodeVersion = state.nodeVersion();
+        manifest.mxcVersion = state.mxcVersion();
+        manifest.manifestSha256 = state.manifestSha256();
+    }
+
+    private ManagerState.State stateFrom(InstanceManifest manifest, String manifestSha256, long revision) {
+        return new ManagerState.State(manifest.id, instanceSlug, manifest.name, manifest.autoStart,
+                manifest.desiredState, manifest.lastExit, revision, manifest.createdAt, manifest.updatedAt,
+                InstanceJson.portable(dataRoot), manifest.purpose, manifest.appVersion, manifest.pgVersion,
+                manifest.nodeVersion, manifest.mxcVersion, manifest.dbSchemaVersion, manifest.gitCommit,
+                manifest.stackId, manifest.databaseName, manifest.runtimeCacheRoot,
+                manifest.browserAllowedOrigins, manifestSha256);
+    }
+
+    private StorageRoot parseStorageRoot(String raw, Path root) {
+        int separator = raw.indexOf('=');
+        if (separator <= 0 || separator == raw.length() - 1) {
+            throw new LauncherException("storage root 格式错误：" + raw,
+                    "使用 --storage-root <rootId>=<absolute-path>");
+        }
+        String rootId = raw.substring(0, separator).trim();
+        String value = raw.substring(separator + 1).trim();
+        if (!rootId.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) {
+            throw new LauncherException("storage root id 不合法：" + rootId,
+                    "rootId 只允许字母、数字、点、下划线和短横线");
+        }
+        Path path = Path.of(value);
+        if (!path.isAbsolute()) {
+            path = root.resolve(path);
+        }
+        path = path.toAbsolutePath().normalize();
+        if (path.toString().contains("..") || !path.isAbsolute()) {
+            throw new LauncherException("storage root 路径不合法：" + value,
+                    "使用实例目录之外的绝对路径");
+        }
+        return new StorageRoot(rootId, "local", path, DEFAULT_STORAGE_QUOTA_BYTES, 0, true);
+    }
+
+    private void validateStorageRoots(InstanceManifest manifest) {
+        if (manifest.storageRoots.isEmpty()) {
+            throw new LauncherException("storageRoots 不能为空", "至少保留 rootId=default");
+        }
+        Set<String> ids = new HashSet<>();
+        List<StorageRoot> paths = new ArrayList<>(manifest.storageRoots);
+        boolean hasDefault = false;
+        for (StorageRoot root : manifest.storageRoots) {
+            if (!ids.add(root.rootId())) {
+                throw new LauncherException("storageRoot rootId 重复：" + root.rootId(),
+                        "每个 storage root 必须有独立 rootId");
+            }
+            if (!root.path().isAbsolute()) {
+                throw new LauncherException("storageRoot 路径必须是绝对路径：" + root.path(),
+                        "storageRoots[].path 只接受绝对路径");
+            }
+            if (root.path().startsWith(installDir) || root.path().startsWith(runtimeCacheRoot)) {
+                throw new LauncherException("storageRoot 不能指向安装/payload/runtime cache：" + root.path(),
+                        "共享只读代码目录不能承载实例可写文件数据");
+            }
+            hasDefault |= "default".equals(root.rootId());
+        }
+        if (!hasDefault) {
+            throw new LauncherException("storageRoots 缺 default root", "至少保留 rootId=default");
+        }
+        for (int i = 0; i < paths.size(); i++) {
+            for (int j = i + 1; j < paths.size(); j++) {
+                Path left = paths.get(i).path();
+                Path right = paths.get(j).path();
+                if (left.startsWith(right) || right.startsWith(left)) {
+                    throw new LauncherException("storageRoot 路径重叠：" + left + " / " + right,
+                            "不同 storage root 不能是父子目录");
+                }
+            }
+        }
+        for (ManagerState.State other : manager.list()) {
+            if (other.instanceId().equals(manifest.id)) {
+                continue;
+            }
+            Path peerFile = Path.of(other.dataRoot()).resolve(INSTANCE_FILE);
+            if (!Files.isRegularFile(peerFile)) {
+                continue;
+            }
+            InstanceManifest peer;
+            try {
+                peer = readInstanceManifest(peerFile);
+            } catch (IOException | RuntimeException error) {
+                throw new LauncherException("无法校验其他实例的 storageRoots：" + error.getMessage(),
+                        "先修复 " + peerFile + "；共享可写 blob root 不能被实例静默复用");
+            }
+            for (StorageRoot left : manifest.storageRoots) {
+                for (StorageRoot right : peer.storageRoots) {
+                    if (left.path().startsWith(right.path()) || right.path().startsWith(left.path())) {
+                        throw new LauncherException("storageRoot 与实例 " + peer.slug + " 重叠："
+                                        + left.path() + " / " + right.path(),
+                                "每个实例的文件数据根必须独立；只允许共享只读 runtime cache");
+                    }
+                }
+            }
+        }
+    }
+
+    private Map<String, String> parseLabels(List<String> rawLabels) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (String raw : rawLabels) {
+            int separator = raw.indexOf('=');
+            if (separator <= 0) {
+                throw new LauncherException("label 格式错误：" + raw, "使用 --label key=value");
+            }
+            labels.put(raw.substring(0, separator).trim(), raw.substring(separator + 1).trim());
+        }
+        return labels;
+    }
+
+    private List<Note> parseNotes(List<String> rawNotes) {
+        List<Note> notes = new ArrayList<>();
+        String now = Instant.now().toString();
+        for (String text : rawNotes) {
+            if (text.length() > 2048) {
+                throw new LauncherException("note 超过 2048 字符", "缩短备注");
+            }
+            notes.add(new Note(UUID.randomUUID().toString(), null, text, "launcher", now));
+        }
+        return notes;
+    }
+
+    private void enforceVersionPolicy(InstanceManifest manifest) {
+        for (ManagerState.State other : manager.list()) {
+            if (other.instanceId().equals(manifest.id)) {
+                continue;
+            }
+            if (knownVersion(manifest.appVersion) && knownVersion(other.appVersion())
+                    && !manifest.appVersion.equalsIgnoreCase(other.appVersion())) {
+                throw new LauncherException("实例版本混跑被拒绝：" + manifest.slug + " app=" + manifest.appVersion
+                                + "，已登记 " + other.slug() + " app=" + other.appVersion(),
+                        "MVP 所有实例必须使用同一 app/PG 版本");
+            }
+            if (knownVersion(manifest.pgVersion) && knownVersion(other.pgVersion())
+                    && !manifest.pgVersion.equalsIgnoreCase(other.pgVersion())) {
+                throw new LauncherException("实例版本混跑被拒绝：" + manifest.slug + " pg=" + manifest.pgVersion
+                                + "，已登记 " + other.slug() + " pg=" + other.pgVersion(),
+                        "MVP 所有实例必须使用同一 app/PG 版本");
+            }
+        }
+    }
+
+    private static boolean knownVersion(String value) {
+        return value != null && !value.isBlank()
+                && !"unknown".equalsIgnoreCase(value) && !"bundled".equalsIgnoreCase(value);
     }
 
     private void requireSamePorts(InstanceManifest existing, Map<String, Integer> requested, String flag) {
@@ -1559,14 +1922,15 @@ public final class Launcher {
                     "ports 文件必须包含五个 127.0.0.1 端口");
         }
         Map<String, Integer> parsed = new LinkedHashMap<>();
-        Matcher matcher = Pattern.compile("\"(ui|cp|agent|runtime|postgres)\"\\s*:\\s*(\\d+)").matcher(block);
+        Matcher matcher = Pattern.compile("\"(ui|cp|agent|runtime|postgres|pg)\"\\s*:\\s*(\\d+)").matcher(block);
         while (matcher.find()) {
-            parsed.put(matcher.group(1), Integer.parseInt(matcher.group(2)));
+            String key = "postgres".equals(matcher.group(1)) ? "pg" : matcher.group(1);
+            parsed.put(key, Integer.parseInt(matcher.group(2)));
         }
         for (String key : PORT_ORDER) {
             if (!parsed.containsKey(key)) {
                 throw new LauncherException("ports 清单缺端口 " + key + "：" + source,
-                        "ports 文件必须包含 ui/cp/agent/runtime/postgres 五个端口");
+                        "ports 文件必须包含 ui/cp/agent/runtime/pg 五个端口");
             }
             int port = parsed.get(key);
             if (port < 1 || port > 65_535) {
@@ -1623,107 +1987,263 @@ public final class Launcher {
         String text = Files.readString(file, StandardCharsets.UTF_8);
         InstanceManifest manifest = new InstanceManifest();
         manifest.source = file;
-        manifest.schemaVersion = jsonInt(text, "schemaVersion", INSTANCE_SCHEMA_VERSION);
-        if (manifest.schemaVersion != INSTANCE_SCHEMA_VERSION) {
-            throw new LauncherException("不支持的 instance.json schemaVersion=" + manifest.schemaVersion,
-                    "当前 launcher 只支持 schemaVersion " + INSTANCE_SCHEMA_VERSION);
+        manifest.slug = file.getParent().getFileName().toString();
+        Map<String, Object> root;
+        try {
+            root = InstanceJson.parse(text);
+            InstanceSchema.validate(root);
+        } catch (IllegalArgumentException error) {
+            throw new LauncherException("instance.json 无效：" + error.getMessage() + "：" + file,
+                    "按 launcher/instance.schema.json 修复；unknown key、旧扁平字段和 JSONC 都会被拒绝");
         }
-        manifest.id = firstNonBlank(jsonString(text, "instanceId"), jsonString(text, "id"));
-        if (manifest.id == null || manifest.id.isBlank()) {
-            throw new LauncherException("清单缺 instanceId：" + file,
-                    "instance.json 必须由 launcher 生成；不要手工删除必填字段");
+        manifest.schemaVersion = (int) InstanceJson.integer(root, "schemaVersion");
+        manifest.id = InstanceJson.string(root, "instanceId");
+        manifest.purpose = normalizePurpose(InstanceJson.string(root, "purpose"));
+        manifest.description = InstanceJson.string(root, "description");
+        manifest.name = manifest.description;
+        manifest.dataRoot = Path.of(InstanceJson.string(root, "dataRoot")).toAbsolutePath().normalize();
+        Map<String, Object> versions = InstanceJson.object(root, "versions");
+        manifest.appVersion = InstanceJson.string(versions, "app");
+        manifest.pgVersion = InstanceJson.string(versions, "pg");
+        manifest.nodeVersion = InstanceJson.string(versions, "node");
+        manifest.mxcVersion = InstanceJson.string(versions, "mxc");
+        Map<String, Object> portObject = InstanceJson.object(root, "ports");
+        manifest.ports = new LinkedHashMap<>();
+        for (String key : PORT_ORDER) {
+            manifest.ports.put(key, (int) InstanceJson.integer(portObject, key));
         }
-        manifest.name = firstNonBlank(jsonString(text, "displayName"), jsonString(text, "name"), manifest.id);
-        manifest.purpose = normalizePurpose(firstNonBlank(jsonString(text, "purpose"), "production"));
-        manifest.dataRoot = Path.of(requiredJsonString(text, "dataRoot", file)).toAbsolutePath().normalize();
-        String cacheRootValue = jsonString(text, "runtimeCacheRoot");
-        manifest.runtimeCacheRoot = resolveRuntimeCacheRoot(
-                cacheRootValue == null || cacheRootValue.isBlank() ? null : Path.of(cacheRootValue));
-        manifest.stackId = normalizeStackId(requiredJsonString(text, "stackId", file));
-        manifest.databaseName = normalizeDatabaseName(requiredJsonString(text, "databaseName", file));
-        manifest.ports = portsFromText(text, file.toString());
-        manifest.appVersion = firstNonBlank(jsonString(text, "appVersion"), "unknown");
-        manifest.gitCommit = firstNonBlank(jsonString(text, "gitCommit"), "unknown");
-        manifest.pgVersion = firstNonBlank(jsonString(text, "pgVersion"), "bundled");
-        manifest.nodeVersion = firstNonBlank(jsonString(text, "nodeVersion"), "unknown");
-        manifest.mxcVersion = firstNonBlank(jsonString(text, "mxcVersion"), "unknown");
-        manifest.dbSchemaVersion = firstNonBlank(jsonString(text, "dbSchemaVersion"), "unknown");
-        manifest.autoStart = jsonBoolean(text, "autoStart", false);
-        manifest.desiredState = firstNonBlank(jsonString(text, "desiredState"), "stopped");
-        manifest.createdAt = jsonString(text, "createdAt");
-        manifest.updatedAt = jsonString(text, "updatedAt");
-        manifest.browserAllowedOrigins = jsonStringArray(text, "browserAllowedOrigins");
-        if (manifest.browserAllowedOrigins.isEmpty()) {
-            manifest.browserAllowedOrigins.add(ownOrigin(manifest.ports.get("cp")));
+        manifest.storageRoots = new ArrayList<>();
+        for (Object item : InstanceJson.array(root, "storageRoots")) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> entry = (Map<String, Object>) item;
+            manifest.storageRoots.add(new StorageRoot(
+                    InstanceJson.string(entry, "rootId"),
+                    InstanceJson.string(entry, "kind"),
+                    Path.of(InstanceJson.string(entry, "path")).toAbsolutePath().normalize(),
+                    InstanceJson.integer(entry, "quotaBytes"),
+                    (int) InstanceJson.integer(entry, "priority"),
+                    InstanceJson.bool(entry, "enabled")));
         }
-        String paths = jsonObject(text, "paths");
-        if (paths != null) {
-            for (String key : List.of("data", "pg", "logs", "run", "secrets", "config", "blobs",
-                    "workspaces", "runtimeState", "mcpPackages", "mxcRoot", "nodeRoot", "plugins",
-                    "mxcOverride", "appRuntime", "pgRuntime", "mxcManaged")) {
-                String value = jsonString(paths, key);
-                if (value != null && !value.isBlank()) {
-                    manifest.paths.put(key, value);
-                }
-            }
+        manifest.labels = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : InstanceJson.object(root, "labels").entrySet()) {
+            manifest.labels.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
-        if (manifest.paths.isEmpty()) {
-            installDefaultPaths(manifest);
-        } else {
-            refreshRuntimeCachePaths(manifest);
+        manifest.notes = new ArrayList<>();
+        for (Object item : InstanceJson.array(root, "notes")) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> entry = (Map<String, Object>) item;
+            manifest.notes.add(new Note(InstanceJson.string(entry, "id"),
+                    InstanceJson.optionalString(entry, "path"), InstanceJson.string(entry, "text"),
+                    InstanceJson.string(entry, "author"), InstanceJson.string(entry, "createdAt")));
         }
+        manifest.runtimeCacheRoot = resolveRuntimeCacheRoot(null);
+        manifest.stackId = "stack-" + sanitizeIdentifier(manifest.slug, 48);
+        manifest.databaseName = databaseNameFor(manifest.slug);
+        manifest.browserAllowedOrigins = new ArrayList<>();
+        manifest.browserAllowedOrigins.add(ownOrigin(manifest.ports.get("cp")));
+        manifest.autoStart = false;
+        manifest.desiredState = "stopped";
+        installDefaultPaths(manifest);
         validateManifestPaths(manifest, file.toString());
         return manifest;
     }
 
     private void writeInstanceManifest(InstanceManifest manifest) throws IOException {
+        validateStorageRoots(manifest);
+        installDefaultPaths(manifest);
         validateManifestPaths(manifest, dataRoot.resolve(INSTANCE_FILE).toString());
         if (manifest.createdAt == null || manifest.createdAt.isBlank()) {
             manifest.createdAt = Instant.now().toString();
         }
-        manifest.updatedAt = Instant.now().toString();
+        String json = canonicalManifest(manifest);
+        try {
+            InstanceSchema.validate(InstanceJson.parse(json));
+        } catch (IllegalArgumentException error) {
+            throw new LauncherException("launcher 生成的 instance.json 不符合 schema：" + error.getMessage(),
+                    "修复 launcher 的 manifest 写出逻辑；不要放宽 schema");
+        }
+        String hash = InstanceJson.sha256(json);
+        Path file = dataRoot.resolve(INSTANCE_FILE);
+        Path backup = file.resolveSibling(INSTANCE_FILE + ".bak");
+        Path lockFile = dataRoot.resolve("run").resolve("instance-manifest.lock");
+        Files.createDirectories(lockFile.getParent());
+        try (FileChannel lockChannel = FileChannel.open(lockFile, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE);
+                FileLock lock = lockChannel.lock()) {
+            ManagerState.State previous = manager.get(manifest.id);
+            boolean contentChanged = previous == null || !hash.equals(previous.manifestSha256());
+            boolean stateChanged = previous == null || managerStateChanged(previous, manifest, hash);
+            if (!contentChanged && !stateChanged) {
+                manifest.revision = previous.revision();
+                manifest.updatedAt = previous.updatedAt();
+                manifest.manifestSha256 = hash;
+                return;
+            }
+            long revision = previous == null ? 1 : previous.revision() + 1;
+            manifest.revision = revision;
+            manifest.updatedAt = Instant.now().toString();
+            manifest.manifestSha256 = hash;
+            ManagerState.State candidate = stateFrom(manifest, hash, revision);
+            boolean managerUpdated = false;
+            try {
+                manager.put(candidate, previous == null ? null : previous.revision());
+                managerUpdated = true;
+                if (contentChanged) {
+                    if (Files.isRegularFile(file)) {
+                        Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    atomicWriteUtf8(file, json);
+                }
+            } catch (RuntimeException conflict) {
+                if (managerUpdated) {
+                    rollbackManagerState(manifest.id, previous, revision);
+                }
+                if (conflict instanceof LauncherException launcherException) {
+                    throw launcherException;
+                }
+                throw new LauncherException("instance.json 乐观并发校验失败：" + conflict.getMessage(),
+                        "另一个 launcher 正在修改同一实例；重试本次操作");
+            } catch (IOException writeError) {
+                if (managerUpdated) {
+                    rollbackManagerState(manifest.id, previous, revision);
+                }
+                throw writeError;
+            }
+            manager.audit(manifest.id, currentActor(), previous == null ? null : previous.manifestSha256(),
+                    hash, contentChanged ? "write instance.json" : "update manager state");
+            if (contentChanged) {
+                System.out.println("[launcher] manifest id=" + manifest.id + " slug=" + instanceSlug
+                        + " revision=" + revision + " sha256=" + hash);
+            }
+        }
+    }
+
+    private void rollbackManagerState(String instanceId, ManagerState.State previous, long writtenRevision) {
+        try {
+            if (previous == null) {
+                manager.delete(instanceId);
+            } else {
+                manager.put(previous, writtenRevision);
+            }
+        } catch (RuntimeException rollbackError) {
+            log("ERROR: manager state rollback failed after instance.json write error: " + rollbackError);
+        }
+    }
+
+    private static String currentActor() {
+        String user = System.getProperty("user.name", "launcher");
+        return user == null || user.isBlank() ? "launcher" : user;
+    }
+
+    private boolean managerStateChanged(ManagerState.State previous, InstanceManifest manifest, String hash) {
+        return !java.util.Objects.equals(previous.instanceId(), manifest.id)
+                || !java.util.Objects.equals(previous.slug(), instanceSlug)
+                || !java.util.Objects.equals(previous.displayName(), manifest.name)
+                || previous.autoStart() != manifest.autoStart
+                || !java.util.Objects.equals(previous.desiredState(), manifest.desiredState)
+                || !java.util.Objects.equals(previous.lastExit(), manifest.lastExit)
+                || !java.util.Objects.equals(previous.dataRoot(), InstanceJson.portable(dataRoot))
+                || !java.util.Objects.equals(previous.purpose(), manifest.purpose)
+                || !java.util.Objects.equals(previous.appVersion(), manifest.appVersion)
+                || !java.util.Objects.equals(previous.pgVersion(), manifest.pgVersion)
+                || !java.util.Objects.equals(previous.nodeVersion(), manifest.nodeVersion)
+                || !java.util.Objects.equals(previous.mxcVersion(), manifest.mxcVersion)
+                || !java.util.Objects.equals(previous.dbSchemaVersion(), manifest.dbSchemaVersion)
+                || !java.util.Objects.equals(previous.gitCommit(), manifest.gitCommit)
+                || !java.util.Objects.equals(previous.stackId(), manifest.stackId)
+                || !java.util.Objects.equals(previous.databaseName(), manifest.databaseName)
+                || !java.util.Objects.equals(previous.runtimeCacheRoot().toAbsolutePath().normalize(),
+                        manifest.runtimeCacheRoot.toAbsolutePath().normalize())
+                || !java.util.Objects.equals(previous.browserOrigins(), manifest.browserAllowedOrigins)
+                || !java.util.Objects.equals(previous.manifestSha256(), hash);
+    }
+
+    private static String canonicalManifest(InstanceManifest manifest) {
         StringBuilder json = new StringBuilder();
         json.append("{\n");
         json.append("  \"schemaVersion\": ").append(INSTANCE_SCHEMA_VERSION).append(",\n");
-        json.append("  \"instanceId\": ").append(quote(manifest.id)).append(",\n");
-        json.append("  \"displayName\": ").append(quote(manifest.name)).append(",\n");
-        json.append("  \"purpose\": ").append(quote(manifest.purpose)).append(",\n");
-        json.append("  \"dataRoot\": ").append(quote(dataRoot.toString())).append(",\n");
-        json.append("  \"runtimeCacheRoot\": ").append(quote(manifest.runtimeCacheRoot.toString())).append(",\n");
-        json.append("  \"stackId\": ").append(quote(manifest.stackId)).append(",\n");
-        json.append("  \"databaseName\": ").append(quote(manifest.databaseName)).append(",\n");
-        json.append("  \"appVersion\": ").append(quote(manifest.appVersion)).append(",\n");
-        json.append("  \"gitCommit\": ").append(quote(manifest.gitCommit)).append(",\n");
-        json.append("  \"pgVersion\": ").append(quote(manifest.pgVersion)).append(",\n");
-        json.append("  \"nodeVersion\": ").append(quote(manifest.nodeVersion)).append(",\n");
-        json.append("  \"mxcVersion\": ").append(quote(manifest.mxcVersion)).append(",\n");
-        json.append("  \"dbSchemaVersion\": ").append(quote(manifest.dbSchemaVersion)).append(",\n");
-        json.append("  \"autoStart\": ").append(manifest.autoStart).append(",\n");
-        json.append("  \"desiredState\": ").append(quote(manifest.desiredState)).append(",\n");
-        json.append("  \"createdAt\": ").append(quote(manifest.createdAt)).append(",\n");
-        json.append("  \"updatedAt\": ").append(quote(manifest.updatedAt)).append(",\n");
+        json.append("  \"instanceId\": ").append(InstanceJson.quote(manifest.id)).append(",\n");
+        json.append("  \"purpose\": ").append(InstanceJson.quote(manifest.purpose)).append(",\n");
+        json.append("  \"description\": ").append(InstanceJson.quote(manifest.description)).append(",\n");
+        json.append("  \"dataRoot\": ").append(InstanceJson.quote(InstanceJson.portable(manifest.dataRoot)))
+                .append(",\n");
+        json.append("  \"versions\": {\n");
+        json.append("    \"app\": ").append(InstanceJson.quote(manifest.appVersion)).append(",\n");
+        json.append("    \"pg\": ").append(InstanceJson.quote(manifest.pgVersion)).append(",\n");
+        json.append("    \"node\": ").append(InstanceJson.quote(manifest.nodeVersion)).append(",\n");
+        json.append("    \"mxc\": ").append(InstanceJson.quote(manifest.mxcVersion)).append("\n");
+        json.append("  },\n");
         json.append("  \"ports\": {\n");
         List<String> portEntries = new ArrayList<>();
         for (String key : PORT_ORDER) {
-            portEntries.add("    " + quote(key) + ": " + manifest.ports.get(key));
+            portEntries.add("    " + InstanceJson.quote(key) + ": " + manifest.ports.get(key));
         }
         json.append(String.join(",\n", portEntries)).append("\n  },\n");
-        json.append("  \"browserAllowedOrigins\": [");
-        for (int i = 0; i < manifest.browserAllowedOrigins.size(); i++) {
-            if (i > 0) {
-                json.append(", ");
+        json.append("  \"storageRoots\": [\n");
+        List<StorageRoot> roots = new ArrayList<>(manifest.storageRoots);
+        roots.sort(Comparator.comparing(StorageRoot::rootId));
+        for (int i = 0; i < roots.size(); i++) {
+            StorageRoot root = roots.get(i);
+            json.append("    {\n");
+            json.append("      \"rootId\": ").append(InstanceJson.quote(root.rootId())).append(",\n");
+            json.append("      \"kind\": ").append(InstanceJson.quote(root.kind())).append(",\n");
+            json.append("      \"path\": ").append(InstanceJson.quote(InstanceJson.portable(root.path()))).append(",\n");
+            json.append("      \"quotaBytes\": ").append(root.quotaBytes()).append(",\n");
+            json.append("      \"priority\": ").append(root.priority()).append(",\n");
+            json.append("      \"enabled\": ").append(root.enabled()).append("\n");
+            json.append("    }");
+            if (i < roots.size() - 1) {
+                json.append(",");
             }
-            json.append(quote(canonicalOrigin(manifest.browserAllowedOrigins.get(i))));
+            json.append("\n");
         }
-        json.append("],\n");
-        json.append("  \"paths\": {\n");
-        List<String> pathEntries = new ArrayList<>();
-        for (Map.Entry<String, String> entry : manifest.paths.entrySet()) {
-            pathEntries.add("    " + quote(entry.getKey()) + ": " + quote(entry.getValue()));
+        json.append("  ],\n");
+        json.append("  \"labels\": {\n");
+        List<String> labelEntries = new ArrayList<>();
+        for (String key : new ArrayList<>(manifest.labels.keySet()).stream().sorted().toList()) {
+            labelEntries.add("    " + InstanceJson.quote(key) + ": "
+                    + InstanceJson.quote(manifest.labels.get(key)));
         }
-        json.append(String.join(",\n", pathEntries)).append("\n  }\n");
+        json.append(String.join(",\n", labelEntries));
+        json.append(labelEntries.isEmpty() ? "  },\n" : "\n  },\n");
+        json.append("  \"notes\": [");
+        for (int i = 0; i < manifest.notes.size(); i++) {
+            Note note = manifest.notes.get(i);
+            if (i > 0) {
+                json.append(",");
+            }
+            json.append("\n    {\n");
+            json.append("      \"id\": ").append(InstanceJson.quote(note.id())).append(",\n");
+            if (note.path() != null) {
+                json.append("      \"path\": ").append(InstanceJson.quote(note.path())).append(",\n");
+            }
+            json.append("      \"text\": ").append(InstanceJson.quote(note.text())).append(",\n");
+            json.append("      \"author\": ").append(InstanceJson.quote(note.author())).append(",\n");
+            json.append("      \"createdAt\": ").append(InstanceJson.quote(note.createdAt())).append("\n");
+            json.append("    }");
+        }
+        json.append(manifest.notes.isEmpty() ? "]\n" : "\n  ]\n");
         json.append("}\n");
-        atomicWriteUtf8(dataRoot.resolve(INSTANCE_FILE), json.toString());
+        return json.toString();
+    }
+
+    private static String storageRootsJson(InstanceManifest manifest) {
+        List<StorageRoot> roots = new ArrayList<>(manifest.storageRoots);
+        roots.sort(Comparator.comparing(StorageRoot::rootId));
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < roots.size(); i++) {
+            StorageRoot root = roots.get(i);
+            if (i > 0) {
+                json.append(',');
+            }
+            json.append("{\"rootId\":").append(InstanceJson.quote(root.rootId()))
+                    .append(",\"kind\":").append(InstanceJson.quote(root.kind()))
+                    .append(",\"path\":").append(InstanceJson.quote(InstanceJson.portable(root.path())))
+                    .append(",\"quotaBytes\":").append(root.quotaBytes())
+                    .append(",\"priority\":").append(root.priority())
+                    .append(",\"enabled\":").append(root.enabled()).append('}');
+        }
+        return json.append(']').toString();
     }
 
     private static void installDefaultPaths(InstanceManifest manifest) {
@@ -1735,7 +2255,12 @@ public final class Launcher {
         manifest.paths.put("run", root.resolve("run").toString());
         manifest.paths.put("secrets", root.resolve("secrets").toString());
         manifest.paths.put("config", root.resolve("config").toString());
-        manifest.paths.put("blobs", root.resolve("data").resolve("blobs").toString());
+        Path blobs = manifest.storageRoots.stream()
+                .filter(item -> "default".equals(item.rootId()))
+                .map(StorageRoot::path)
+                .findFirst()
+                .orElse(root.resolve("data").resolve("blobs"));
+        manifest.paths.put("blobs", blobs.toString());
         manifest.paths.put("workspaces", root.resolve("data").resolve("workspaces").toString());
         manifest.paths.put("runtimeState", root.resolve("data").resolve("runtime-state").toString());
         manifest.paths.put("mcpPackages", root.resolve("data").resolve("mcp-packages").toString());
@@ -1768,8 +2293,17 @@ public final class Launcher {
                 path = root.resolve(path);
             }
             path = path.toAbsolutePath().normalize();
+            boolean storageRoot = false;
+            if ("blobs".equals(entry.getKey())) {
+                for (StorageRoot item : manifest.storageRoots) {
+                    if (path.equals(item.path())) {
+                        storageRoot = true;
+                        break;
+                    }
+                }
+            }
             Path expectedRoot = sharedReadOnly.contains(entry.getKey()) ? cache : root;
-            if (!path.startsWith(expectedRoot)) {
+            if (!storageRoot && !path.startsWith(expectedRoot)) {
                 throw new LauncherException("实例路径越界 " + entry.getKey() + "=" + path + "：" + source,
                         sharedReadOnly.contains(entry.getKey())
                                 ? "共享 runtime cache 路径必须位于 runtimeCacheRoot 内"
@@ -1783,6 +2317,9 @@ public final class Launcher {
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp-" + ProcessHandle.current().pid());
         Files.writeString(tmp, content, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        try (FileChannel channel = FileChannel.open(tmp, StandardOpenOption.WRITE)) {
+            channel.force(true);
+        }
         try {
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException unavailable) {
@@ -2639,7 +3176,7 @@ public final class Launcher {
         ProcessResult result = runProcess(
                 List.of(java.toString(), "-cp", classpath, "DbBootstrap",
                         "--host", "127.0.0.1",
-                        "--port", String.valueOf(ports.get("postgres")),
+                        "--port", String.valueOf(ports.get("pg")),
                         "--bootstrap-user", "xihe_bootstrap",
                         "--database", instance.databaseName),
                 dir,
@@ -2674,7 +3211,7 @@ public final class Launcher {
         Path nodeRoot = instance.path("nodeRoot", dataDir.resolve("node"));
         Path plugins = instance.path("plugins", dataDir.resolve("plugins"));
         Path jre = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
-        int pgPort = ports.get("postgres");
+        int pgPort = ports.get("pg");
         int cpPort = ports.get("cp");
         int agentPort = ports.get("agent");
         int runtimePort = ports.get("runtime");
@@ -2737,6 +3274,7 @@ public final class Launcher {
         cpEnv.put("XIHE_RUNTIME_URL", "http://127.0.0.1:" + runtimePort);
         cpEnv.put("XIHE_UI_STATIC_ROOT", appPayloadDir().resolve("ui").toString());
         cpEnv.put("XIHE_FILES_BASE_PATH", blobs.toString());
+        cpEnv.put("XIHE_BLOB_STORAGE_ROOTS", storageRootsJson(instance));
         cpEnv.put("XIHE_WORKSPACE_HOST_ROOT", workspaces.toString());
         cpEnv.put("XIHE_RUNTIME_STATE_DIR", runtimeState.toString());
         cpEnv.put("XIHE_WORKSPACE_MXC_INSTALL_DIR", mxcRoot.toString());
@@ -2836,14 +3374,20 @@ public final class Launcher {
         ensurePostgresPayload();
         ensurePostgresCluster();
         refreshRuntimeVersions(instance, args);
+        int windowsSession = ManagerState.sessionId();
+        if (windowsSession == 0 && knownVersion(instance.mxcVersion)) {
+            throw new LauncherException("当前进程在 Windows Session 0；拒绝创建 MXC 交互式沙箱",
+                    "从登录用户会话启动，或用 per-user session helper 把 start 投递到交互式会话");
+        }
         writeInstanceManifest(instance);
 
         log("start instance=" + instance.id + " purpose=" + instance.purpose
                 + " app=" + instance.appVersion + " pg=" + instance.pgVersion
                 + " node=" + instance.nodeVersion + " mxc=" + instance.mxcVersion
+                + " windowsSession=" + windowsSession
                 + " install=" + installDir + " data=" + dataRoot
                 + " ports ui=" + ports.get("ui") + " cp=" + ports.get("cp") + " agent=" + ports.get("agent")
-                + " runtime=" + ports.get("runtime") + " pg=" + ports.get("postgres"));
+                + " runtime=" + ports.get("runtime") + " pg=" + ports.get("pg"));
         log("order: " + String.join(" -> ", PHASE_ORDER) + " (gated)");
 
         Map<String, ServiceSpec> services = services();
@@ -3298,14 +3842,7 @@ public final class Launcher {
         json.append("{\n");
         json.append("  \"schemaVersion\": ").append(INSTANCE_SCHEMA_VERSION).append(",\n");
         json.append("  \"instanceId\": ").append(quote(instance.id)).append(",\n");
-        json.append("  \"stackId\": ").append(quote(instance.stackId)).append(",\n");
-        json.append("  \"desiredState\": ").append(quote(instance.desiredState)).append(",\n");
         json.append("  \"phase\": ").append(quote(phase)).append(",\n");
-        json.append("  \"runtimeCacheRoot\": ").append(quote(instance.runtimeCacheRoot.toString())).append(",\n");
-        json.append("  \"appPayload\": ").append(quote(appPayloadDir().toString())).append(",\n");
-        json.append("  \"pgPayload\": ").append(quote(pgPayloadDir().toString())).append(",\n");
-        json.append("  \"installDir\": ").append(quote(installDir.toString())).append(",\n");
-        json.append("  \"dataRoot\": ").append(quote(dataRoot.toString())).append(",\n");
         json.append("  \"startedAt\": ").append(quote(startedAt)).append(",\n");
         json.append("  \"updatedAt\": ").append(quote(Instant.now().toString())).append(",\n");
         json.append("  \"failureCount\": ").append(failureCount).append(",\n");
@@ -3370,6 +3907,7 @@ public final class Launcher {
 
     private int stop() throws Exception {
         instance.desiredState = "stopped";
+        instance.lastExit = Instant.now().toString();
         writeInstanceManifest(instance);
         Map<String, ProcessRecord> records = readPidFile();
         if (records.isEmpty()) {
@@ -3482,7 +4020,8 @@ public final class Launcher {
                 + " app=" + instance.appVersion + " pg=" + instance.pgVersion
                 + " node=" + instance.nodeVersion + " mxc=" + instance.mxcVersion
                 + " stack=" + instance.stackId + " desired=" + instance.desiredState
-                + " phase=" + runtime.phase);
+                + " revision=" + instance.revision + " sha256=" + instance.manifestSha256
+                + " phase=" + runtime.phase + " windowsSession=" + ManagerState.sessionId());
         System.out.println("[launcher] install=" + installDir + " data=" + dataRoot);
         Map<String, ServiceSpec> services = services();
         for (String name : PHASE_ORDER) {
@@ -3644,7 +4183,9 @@ public final class Launcher {
     private static final class InstanceManifest {
         int schemaVersion = INSTANCE_SCHEMA_VERSION;
         String id = "";
+        String slug = "default";
         String name = "";
+        String description = "";
         String purpose = "production";
         Path dataRoot;
         Path runtimeCacheRoot;
@@ -3659,10 +4200,16 @@ public final class Launcher {
         String dbSchemaVersion = "unknown";
         boolean autoStart;
         String desiredState = "stopped";
+        String lastExit;
+        long revision;
         String createdAt = "";
         String updatedAt = "";
         List<String> browserAllowedOrigins = new ArrayList<>();
         Map<String, String> paths = new LinkedHashMap<>();
+        List<StorageRoot> storageRoots = new ArrayList<>();
+        Map<String, String> labels = new LinkedHashMap<>();
+        List<Note> notes = new ArrayList<>();
+        String manifestSha256 = "";
         Path source;
 
         Path path(String key, Path fallback) {
@@ -3676,6 +4223,13 @@ public final class Launcher {
             }
             return value.toAbsolutePath().normalize();
         }
+    }
+
+    private record StorageRoot(String rootId, String kind, Path path, long quotaBytes, int priority,
+            boolean enabled) {
+    }
+
+    private record Note(String id, String path, String text, String author, String createdAt) {
     }
 
     private static final class RuntimeSnapshot {

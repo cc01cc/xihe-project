@@ -492,8 +492,8 @@ function buildJre() {
 }
 
 function compileLauncher() {
-  const source = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'Launcher.java');
-  const runtimeCache = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'RuntimeCache.java');
+  const sources = ['Launcher.java', 'RuntimeCache.java', 'InstanceJson.java', 'InstanceSchema.java', 'ManagerState.java']
+    .map((name) => join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', name));
   const classes = join(WORK, 'launcher-classes');
   const jar = join(WORK, 'xihe-launcher.jar');
   rmSync(classes, { recursive: true, force: true });
@@ -501,7 +501,7 @@ function compileLauncher() {
   const javac = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'javac.exe') : 'javac';
   const jarTool = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'jar.exe') : 'jar';
   log('launcher: javac');
-  run(javac, ['-encoding', 'UTF-8', '-d', classes, source, runtimeCache], { timeout: 120_000 });
+  run(javac, ['-encoding', 'UTF-8', '-d', classes, ...sources], { timeout: 120_000 });
   run(jarTool, ['--create', '--file', jar, '--main-class', 'com.cc01cc.xihe.pkg.Launcher', '-C', classes, '.'], {
     timeout: 120_000,
   });
@@ -655,6 +655,7 @@ function stage(inputs, capabilities) {
   // 2. launcher
   const launcherJar = compileLauncher();
   copyTree(launcherJar, join(STAGE, 'app', 'xihe-launcher.jar'));
+  copyTree(join(PKG_DIR, 'launcher', 'instance.schema.json'), join(STAGE, 'app', 'instance.schema.json'));
 
   // 2b. first-run JDBC bootstrap (role/database/vector over a real TCP connection)
   compileBootstrap(inputs.cpJar);

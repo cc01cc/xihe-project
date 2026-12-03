@@ -2,16 +2,36 @@
 
 > 契约状态：`active`；实现状态：`partial`。
 > Owner：launcher/manager；消费者：CP、installer、UI、support bundle。
-> 来源：D-2000；基线：A03 `b8a6e792`；更新：2026-12-04。
+> 来源：D-2000/D-2001；基线：A03 `b8a6e792`；更新：2026-12-04。
 > 本文只冻结实例身份、cache、backup-v1、升级失败和边界；实现细节由各实施卡承担。
 
 ## 1. 实例身份
 
 - launcher 生成 UUID 作为 canonical `instanceId`。
-- launcher 把 `instanceId` 写入 `instance.json`，并注入子进程 `XIHE_INSTANCE_ID`。
+- launcher 把 `instanceId` 写入标准 JSON `instance.json`，并注入子进程 `XIHE_INSTANCE_ID`。
 - CP 只消费 launcher 注入的 `instanceId`，不另造实例身份，不把 `XIHE_INSTANCE_ID` 当安全主体。
 - `stackId`、`databaseName`、`ports` 和 `dataRoot` 与 `instanceId` 绑定；启动时不一致必须拒绝。
 - 单实例默认实例 id 为 `default`；新建实例不得复用已有实例的端口、DB 名或 dataRoot。
+
+## 1.1 Manifest 分层
+
+- `instance.json` 只放部署拓扑：`schemaVersion`、`instanceId`、`purpose`、
+  `description`、`dataRoot`、`versions`、`ports`、`storageRoots`、`labels`、`notes`。
+- `manager` SQLite 保存 `displayName`、`autoStart`、`desiredState`、`lastExit`。
+- `runtime.json` 保存健康、实际端口和进程读数；不写入 manifest。
+- 密码、密钥和 token 保存到 OS secret store；manifest 不存明文。
+- `instance.schema.json` 是字段说明与校验唯一来源；
+  `additionalProperties=false`，未知键报错，未来扩展通过 `schemaVersion` 升级。
+- WebUI 通过 typed API 写入；使用 revision/ETag、临时文件 + fsync + 原子 replace、
+  `.bak`、canonical JSON（2 空格、LF、UTF-8 no BOM、稳定键序、尾随换行）。
+- JSON 路径统一序列化为 `/`，读取时兼容 `\` 并内部规范化。
+
+`storageRoots[]` 只描述静态配置：
+
+- `rootId`、`kind`、`path`、`quotaBytes`、`priority`、`enabled`。
+- 在线/离线、用量和故障是 runtime 读数，不写入 manifest。
+- 文件对象定位为 `storage_root_id + storage_key`，唯一约束为
+  `(storage_root_id, storage_key)`。
 
 ## 2. Runtime cache
 
