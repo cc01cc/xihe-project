@@ -9,7 +9,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { LoaderCircle } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 
 const props = defineProps<{
     busy: boolean;
@@ -141,10 +141,11 @@ defineExpose({ input: classifyInput });
                 :disabled="!canSubmit"
                 @click="emit('submit')"
             >
-                <LoaderCircle
+                <MotionStateIcon
                     v-if="classifySubmitting"
-                    class="mr-1.5 size-4 animate-spin"
-                    aria-hidden="true"
+                    state="running"
+                    size="size-4"
+                    class="mr-1.5"
                 />
                 {{ t("chat.approvalClassifySubmit") }}
             </button>

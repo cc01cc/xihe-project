@@ -9,7 +9,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { LoaderCircle } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 
 defineProps<{
     approval: ApprovalRequest;
@@ -178,7 +178,7 @@ defineExpose({ confirmButton: saveConfirmButton });
                 :disabled="!canSubmit"
                 @click="emit('submit')"
             >
-                <LoaderCircle v-if="busy" class="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+                <MotionStateIcon v-if="busy" state="running" size="size-4" class="mr-1.5" />
                 {{ busy ? t("common.saving") : t("chat.approvalSaveConfirm") }}
             </button>
         </div>

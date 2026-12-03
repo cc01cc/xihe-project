@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookOpenCheck, LoaderCircle, RefreshCw } from "@lucide/vue";
+import { BookOpenCheck, RefreshCw } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { request, workspaceHeaders } from "../../../../composables/api";
 import { presentCauseError } from "../../../../lib/errorMessages";
 import type { EntityRef } from "../../../../lib/entityRoutes";
@@ -156,7 +157,7 @@ onMounted(() => void load());
         </header>
 
         <p v-if="loading" class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <LoaderCircle class="size-3.5 animate-spin" />
+            <MotionStateIcon state="running" />
             {{ t("sessionSettings.relatedDecisionsLoading") }}
         </p>
         <div v-else-if="error" class="mt-3 flex items-center justify-between gap-3 text-xs">

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { FileDiff, LoaderCircle, X } from "@lucide/vue";
+import { FileDiff, X } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
 import { presentCauseError } from "../../../../lib/errorMessages";
 import { logger } from "../../../../lib/logger";
@@ -235,7 +236,7 @@ watch(
                         data-testid="revert-result-diff-loading"
                         class="flex items-center gap-2 text-xs text-muted-foreground"
                     >
-                        <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                        <MotionStateIcon state="running" />
                         {{ t("chat.checkpointResultDiffLoading") }}
                     </p>
                     <p

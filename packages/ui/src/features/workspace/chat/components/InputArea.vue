@@ -11,7 +11,8 @@ import { isWorkspaceLessRoute } from "../workspaceLess";
 import { useChatStore } from "../stores/chat";
 import type { AttachmentFile } from "../../../../types";
 import { toast } from "vue-sonner";
-import { Send, LoaderCircle } from "@lucide/vue";
+import { Send } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import InputToolbar from "./InputToolbar.vue";
 import RecipientRow from "./input-area/RecipientRow.vue";
 import RecipientHints from "./input-area/RecipientHints.vue";
@@ -824,10 +825,12 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                 />
                 <div class="flex min-w-0 items-center gap-2">
                     <InputToolbar :actions="toolbarActions" />
-                    <LoaderCircle
+                    <MotionStateIcon
                         v-if="isUploading"
                         data-testid="attachment-uploading-indicator"
-                        class="size-4 shrink-0 animate-spin text-muted-foreground"
+                        state="running"
+                        size="size-4"
+                        class="shrink-0 text-muted-foreground"
                     />
                     <button
                         v-if="queueMode"
@@ -847,7 +850,7 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
                         "
                         @click="handleSend"
                     >
-                        <LoaderCircle v-if="queueSubmitting" class="size-3.5 animate-spin" />
+                        <MotionStateIcon v-if="queueSubmitting" state="running" />
                         <Send v-else class="size-3.5" />
                         <span>{{
                             queueSubmitting

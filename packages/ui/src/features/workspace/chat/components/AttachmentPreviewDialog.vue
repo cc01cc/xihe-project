@@ -10,8 +10,9 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { Download, FileText, ImageIcon, LoaderCircle, TriangleAlert } from "@lucide/vue";
+import { Download, FileText, ImageIcon, TriangleAlert } from "@lucide/vue";
 import type { AttachmentFile } from "../../../../types";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -359,7 +360,7 @@ onBeforeUnmount(reset);
                 data-testid="attachment-preview-loading"
                 class="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
             >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                <MotionStateIcon state="running" size="size-4" />
                 {{ t("files.previewLoading") }}
             </div>
 
@@ -439,11 +440,7 @@ onBeforeUnmount(reset);
                             data-testid="attachment-preview-load-rest"
                             @click="loadRemainder"
                         >
-                            <LoaderCircle
-                                v-if="loadingMore"
-                                class="size-4 animate-spin"
-                                aria-hidden="true"
-                            />
+                            <MotionStateIcon v-if="loadingMore" state="running" size="size-4" />
                             {{ loadingMore ? t("files.previewLoadingMore") : loadRestLabel }}
                         </Button>
                         <Button

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronUp, LoaderCircle } from "@lucide/vue";
+import { ChevronDown, ChevronUp } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
 import { presentCauseError } from "../../../../lib/errorMessages";
 import { logger } from "../../../../lib/logger";
@@ -183,7 +184,7 @@ function submit() {
                 data-testid="revert-preview-loading"
                 class="flex items-center gap-2 text-sm text-muted-foreground"
             >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                <MotionStateIcon state="running" size="size-4" />
                 {{ t("chat.checkpointPreviewLoading") }}
             </p>
 
@@ -438,11 +439,7 @@ function submit() {
                         :disabled="!canSubmit"
                         @click="submit"
                     >
-                        <LoaderCircle
-                            v-if="busy"
-                            class="mr-1.5 size-4 animate-spin"
-                            aria-hidden="true"
-                        />
+                        <MotionStateIcon v-if="busy" state="running" size="size-4" class="mr-1.5" />
                         {{ t("chat.checkpointPreviewConfirm") }}
                     </button>
                 </div>

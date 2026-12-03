@@ -13,6 +13,7 @@ import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { routerKey } from "vue-router";
 import { RefreshCw } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { useSessionStore } from "../../../../stores/session";
 import { chatSessionRoute } from "../sessionRoute";
 import { api, type DelegationUsageView } from "../../../../composables/api";
@@ -239,11 +240,8 @@ watch(
                 data-testid="delegation-dag-refresh"
                 @click="load"
             >
-                <RefreshCw
-                    class="size-3.5"
-                    :class="loading ? 'animate-spin' : ''"
-                    aria-hidden="true"
-                />
+                <MotionStateIcon v-if="loading" state="running" :icon="RefreshCw" size="size-3.5" />
+                <RefreshCw v-else class="size-3.5" aria-hidden="true" />
             </button>
         </header>
 

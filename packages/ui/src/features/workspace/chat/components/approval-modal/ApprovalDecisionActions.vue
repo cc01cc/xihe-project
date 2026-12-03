@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle, ShieldCheck } from "@lucide/vue";
+import { ShieldCheck } from "@lucide/vue";
 import type { ApprovalRequest } from "../../../../../types";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 
 const props = defineProps<{
     approval: ApprovalRequest;
@@ -118,7 +119,7 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
             :disabled="!canSubmit"
             @click="emit('submit-allow', 'once')"
         >
-            <LoaderCircle v-if="busy" class="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+            <MotionStateIcon v-if="busy" state="running" size="size-4" class="mr-1.5" />
             {{ busy ? t("common.saving") : t("chat.approvalAllowOnce") }}
         </button>
         <button

@@ -24,13 +24,13 @@ import { useRouter } from "vue-router";
 import {
     ChevronRight,
     FolderOpen,
-    Loader2,
     MessageSquare,
     MoreHorizontal,
     Plus,
     Settings2,
     Users,
 } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api, type ApiWorkspace } from "../../../../composables/api";
 import type { Session } from "../../../../types";
 import { useAuthStore } from "../../../../stores/auth";
@@ -426,7 +426,7 @@ defineExpose({
             data-testid="sidebar-groups-loading"
             class="flex items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground"
         >
-            <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+            <MotionStateIcon state="running" />
             {{ t("sidebar.groupsLoading") }}
         </div>
 
@@ -519,7 +519,7 @@ defineExpose({
                         data-testid="sidebar-standalone-loading"
                         class="flex items-center justify-center gap-2 px-3 py-4 text-xs text-muted-foreground"
                     >
-                        <Loader2 class="size-3 animate-spin" aria-hidden="true" />
+                        <MotionStateIcon state="running" size="size-3" />
                         {{ t("sidebar.standaloneLoading") }}
                     </div>
                     <div
@@ -657,7 +657,7 @@ defineExpose({
                         data-testid="sidebar-group-loading"
                         class="flex items-center justify-center gap-2 px-3 py-4 text-xs text-muted-foreground"
                     >
-                        <Loader2 class="size-3 animate-spin" aria-hidden="true" />
+                        <MotionStateIcon state="running" size="size-3" />
                         {{ t("sidebar.groupSessionsLoading") }}
                     </div>
                     <div
