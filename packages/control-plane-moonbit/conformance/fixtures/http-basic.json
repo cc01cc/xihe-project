@@ -103,6 +103,114 @@
           "status": 405
         }
       }
+    },
+    {
+      "id": "auth-wrong-token",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": false,
+      "authHeader": "Bearer wrong-token",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "detail", "requestId"],
+        "equals": {
+          "code": "AUTHORIZATION_REQUIRED",
+          "status": 401
+        }
+      }
+    },
+    {
+      "id": "auth-basic-scheme",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": false,
+      "authHeader": "Basic cmVzZWFyY2g6dG9rZW4=",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "detail", "requestId"],
+        "equals": {
+          "code": "AUTHORIZATION_REQUIRED",
+          "status": 401
+        }
+      }
+    },
+    {
+      "id": "auth-lowercase-bearer",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": false,
+      "authHeader": "bearer research-token",
+      "required": false,
+      "skip": "RFC 6750 auth scheme is case-insensitive; this research slice accepts only the exact 'Bearer ' prefix. Keep as an explicit gap, not parity.",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "required": ["type", "title", "status", "code", "detail", "requestId"],
+        "equals": {
+          "code": "AUTHORIZATION_REQUIRED",
+          "status": 401
+        }
+      }
+    },
+    {
+      "id": "health-query-string",
+      "method": "GET",
+      "path": "/api/v1/health?probe=1",
+      "auth": false,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "service", "timestamp"],
+        "equals": {
+          "status": "ok",
+          "service": "xh-moonbit-cp-research"
+        }
+      }
+    },
+    {
+      "id": "status-query-string",
+      "method": "GET",
+      "path": "/api/v1/status?probe=1",
+      "auth": true,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "timestamp", "research", "services"],
+        "equals": {
+          "status": "degraded",
+          "research": true
+        }
+      }
+    },
+    {
+      "id": "version-query-string",
+      "method": "GET",
+      "path": "/api/v1/version?probe=1",
+      "auth": true,
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": [
+          "stackId",
+          "releaseChannel",
+          "startedAt",
+          "commit",
+          "modules.cp.version",
+          "modules.cp.commit",
+          "modules.agent.framework",
+          "modules.runtime.commit"
+        ],
+        "equals": {
+          "stackId": "stack-8",
+          "releaseChannel": "dev"
+        },
+        "equalsEnv": {
+          "commit": "XH_MOON_CP_COMMIT",
+          "modules.cp.commit": "XH_MOON_CP_COMMIT"
+        }
+      }
     }
   ]
 }

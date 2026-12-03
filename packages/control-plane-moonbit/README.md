@@ -66,6 +66,22 @@ checks the unauthorized envelope, checks missing build metadata, and verifies
 port-conflict failure. Results are written to
 `conformance/results/http-basic.json`.
 
+The fixture separates `PASS`, `SKIP`, and `FAIL`:
+
+- `PASS`: the request was sent and every declared expectation matched.
+- `SKIP`: the request was still sent and the declared current behavior matched,
+  but the case is a known research gap rather than parity. The reason is stored
+  in `skipReason`; a SKIP that stops matching becomes `FAIL`.
+- `FAIL`: the request or expectation did not match; the smoke exits non-zero.
+
+The current HTTP/auth fixture intentionally marks one gap: `auth-lowercase-bearer`.
+RFC 6750 says the auth scheme is case-insensitive; this slice only accepts the
+exact `Bearer ` prefix, so a lowercase `bearer` request is a 401 today. That is
+an explicit gap, not a compatibility claim.
+
+The bearer token is still plain equality, not constant-time comparison. Do not
+reuse this slice as production authentication.
+
 ## Run
 
 ```powershell

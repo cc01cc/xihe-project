@@ -156,11 +156,14 @@ function Invoke-ResearchGet {
     [string]$BaseUri,
     [string]$Path,
     [string]$Method = "GET",
-    [bool]$Auth = $true
+    [bool]$Auth = $true,
+    [AllowNull()][string]$AuthHeader
   )
   $headers = @{}
   if ($Auth) {
     $headers.Authorization = "Bearer $token"
+  } elseif ($null -ne $AuthHeader -and $AuthHeader -ne "") {
+    $headers.Authorization = $AuthHeader
   }
   $response = Invoke-WebRequest -UseBasicParsing -SkipHttpErrorCheck `
     -Uri "$BaseUri$Path" -Method $Method -Headers $headers `
@@ -197,9 +200,12 @@ function Wait-Health {
 
 function Invoke-FixtureCase {
   param([string]$BaseUri, $Case, [string]$Commit)
+  $isSkip = [bool]($Case.skip -and $Case.required -eq $false)
   $headers = @{}
   if ($Case.auth) {
     $headers.Authorization = "Bearer $token"
+  } elseif ($Case.authHeader) {
+    $headers.Authorization = [string]$Case.authHeader
   }
   $response = Invoke-WebRequest -UseBasicParsing -SkipHttpErrorCheck `
     -Uri "$BaseUri$($Case.path)" -Method $Case.method -Headers $headers `
@@ -248,11 +254,18 @@ function Invoke-FixtureCase {
   }
   return [pscustomobject]@{
     id = $Case.id
-    status = if ($failures.Count -eq 0) { "PASS" } else { "FAIL" }
+    status = if ($failures.Count -gt 0) {
+      "FAIL"
+    } elseif ($isSkip) {
+      "SKIP"
+    } else {
+      "PASS"
+    }
     httpStatus = $response.StatusCode
     contentType = $contentType
     body = $json
     failures = @($failures)
+    skipReason = if ($isSkip) { [string]$Case.skip } else { $null }
   }
 }
 
@@ -265,16 +278,18 @@ $results = [ordered]@{
   negatives = @()
 }
 
+$fixtureCases = @($fixture.cases)
+
 $port = Get-FreePort
 $baseUri = "http://127.0.0.1:$port"
-$caseCount = @($fixture.cases).Count
+$caseCount = $fixtureCases.Count
 $server = Start-ResearchServer -Address "127.0.0.1:$port" `
   -MaxRequests (1 + $caseCount) -BuildCommit $commit -Tag "conformance"
 try {
   if (-not (Wait-Health $baseUri)) {
     throw "research server did not become ready"
   }
-  foreach ($case in $fixture.cases) {
+  foreach ($case in $fixtureCases) {
     $results.cases += Invoke-FixtureCase $baseUri $case $commit
   }
   $exited = $server.Process.WaitForExit(5000)
@@ -386,9 +401,16 @@ $results | ConvertTo-Json -Depth 12 |
   Set-Content -LiteralPath $resultPath -Encoding utf8
 
 $all = @($results.cases) + @($results.negatives)
-$failed = @($all | Where-Object { $_.status -ne "PASS" })
+$failed = @($all | Where-Object { $_.status -eq "FAIL" })
+$skipped = @($all | Where-Object { $_.status -eq "SKIP" })
+$passed = @($all | Where-Object { $_.status -eq "PASS" })
 Write-Output "results=$resultPath"
-Write-Output "passed=$($all.Count - $failed.Count) failed=$($failed.Count)"
+Write-Output "passed=$($passed.Count) skipped=$($skipped.Count) failed=$($failed.Count)"
+if ($skipped.Count -gt 0) {
+  $skipped | ForEach-Object {
+    Write-Output "SKIP $($_.id): $($_.skipReason)"
+  }
+}
 if ($failed.Count -gt 0) {
   $failed | ForEach-Object {
     $detail = if ($_.detail) { $_.detail } else { @($_.failures) -join "; " }
