@@ -181,7 +181,9 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("Config") || name.equals("ImportService") || name.equals("ExportService")) {
             return "config";
         }
-        if (name.startsWith("File")) {
+        // task-1819: harness history is a CP-owned file/domain boundary. It reuses files.id
+        // for attachment bytes and has no second storage slice.
+        if (name.startsWith("File") || name.startsWith("Harness")) {
             return "files";
         }
         if (name.startsWith("User")) {

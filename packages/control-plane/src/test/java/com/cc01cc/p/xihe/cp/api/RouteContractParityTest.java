@@ -180,11 +180,16 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         EXEMPT_DOCUMENTED.put("/api/v1/config/model-config", KEPT_BY_DESIGN);
         EXEMPT_DOCUMENTED.put("/api/v1/config/{}/model-config", KEPT_BY_DESIGN);
 
-        // ---- BL-320 冻结清单当前**为空**：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
+        // task-1819: the harness importer is a CP-owned public surface, but the OpenAPI
+        // owner has not merged the delta yet. Keep the route visible as debt instead of
+        // silently documenting it in a parallel contract file.
+        KNOWN_GAPS.put("/api/v1/harness/imports", "task-1819");
+
+        // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path
         //      升级抓到的两条债（setWorkspaceAgentCap 轴错位、files/{fileId} 的 delete 残留）
-        //      已在 task-134 修清并从本表删除。空表是**目标态**，不是"没有机制"：新缺口必须按
-        //      \`BL-320 批 N\` 逐条登记在这里，而不是去放宽断言 ----
+        //      已在 task-134 修清并从本表删除。除 task-1819 的待合并 delta 外，表保持为空；
+        //      新缺口必须按批次逐条登记在这里，而不是去放宽断言 ----
         // KNOWN_GAPS.put("<shape>", "<batch token>");
 
         // ---- 计划内契约面（D-932）：契约先落、实现待建；代码落地即**必须**删条目（与 KNOWN_GAPS 生命周期相反）----

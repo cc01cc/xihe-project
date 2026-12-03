@@ -1,0 +1,170 @@
+package com.cc01cc.p.xihe.cp.harness;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * CP-owned persistence boundary for imported harness history.
+ *
+ * <p>The interface deliberately starts with the minimum five-table slice. A
+ * JDBC implementation must enforce the identity keys documented here; the
+ * importer itself may safely retry an idempotent session or event.</p>
+ */
+public interface HarnessHistoryStore {
+
+    Optional<HarnessSource> findSource(UUID workspaceId, String sourceKind, String sourceId);
+
+    HarnessSource ensureSource(UUID workspaceId, NewSource source);
+
+    Optional<HarnessSession> findSession(
+            UUID workspaceId, UUID sourceId, String sourceSessionId);
+
+    List<HarnessSession> listSessions(UUID workspaceId, UUID sourceId);
+
+    Optional<HarnessEvent> findEvent(
+            UUID workspaceId, UUID sessionId, String sourceEventId);
+
+    List<HarnessEvent> listEvents(UUID workspaceId, UUID sessionId);
+
+    List<HarnessEventChunk> listChunks(UUID workspaceId, UUID eventId);
+
+    List<HarnessAttachmentLink> listAttachmentLinks(UUID workspaceId, UUID eventId);
+
+    /**
+     * Returns whether a CP logical file can be used as a materialized attachment.
+     *
+     * <p>The JDBC store checks that the row exists in the same workspace, is
+     * active, and has committed blob content. The in-memory fixture can
+     * register known IDs.</p>
+     */
+    boolean isMaterializedFileUsable(UUID workspaceId, UUID fileId);
+
+    /**
+     * Writes one source session and all of its events as one transaction.
+     *
+     * <p>The JDBC store must replace the session's event set atomically.
+     * Chunk and attachment rows are replaced per event; bytes are never
+     * copied by this boundary.</p>
+     */
+    void applySession(UUID workspaceId, SessionBatch batch);
+
+    record NewSource(
+            String sourceKind,
+            String sourceId,
+            String label,
+            String ownerPrincipalId) {
+    }
+
+    record HarnessSource(
+            UUID id,
+            String sourceKind,
+            String sourceId,
+            String label,
+            String ownerPrincipalId,
+            Visibility visibility,
+            Instant createdAt,
+            Instant lastImportAt) {
+    }
+
+    record HarnessSession(
+            UUID id,
+            UUID sourceId,
+            String sourceSessionId,
+            String title,
+            String cwdLabel,
+            Instant startedAt,
+            Instant endedAt,
+            String sourceHash,
+            String cursor,
+            String ownerPrincipalId,
+            Visibility visibility,
+            Instant lastImportedAt) {
+
+        public HarnessSession withImportState(
+                String nextSourceHash, String nextCursor, Instant importedAt) {
+            return new HarnessSession(
+                    id, sourceId, sourceSessionId, title, cwdLabel, startedAt, endedAt,
+                    nextSourceHash, nextCursor, ownerPrincipalId, visibility, importedAt);
+        }
+    }
+
+    record HarnessEvent(
+            UUID id,
+            UUID sessionId,
+            String sourceEventId,
+            long sequence,
+            String role,
+            String eventType,
+            String contentText,
+            String toolName,
+            Instant occurredAt,
+            String contentHash) {
+    }
+
+    record HarnessEventChunk(
+            UUID id,
+            UUID eventId,
+            int chunkNo,
+            String text) {
+    }
+
+    record HarnessAttachmentLink(
+            UUID id,
+            UUID eventId,
+            UUID fileId,
+            AttachmentSourceKind sourceKind,
+            String sourceRef,
+            String originalName,
+            String mimeType,
+            long sizeBytes,
+            AttachmentStatus status) {
+
+        public HarnessAttachmentLink {
+            if (status == AttachmentStatus.MATERIALIZED && fileId == null) {
+                throw new IllegalArgumentException(
+                        "A materialized attachment must reference a files.id");
+            }
+            if (status != AttachmentStatus.MATERIALIZED && fileId != null) {
+                throw new IllegalArgumentException(
+                        "A non-materialized attachment must not reference a files.id");
+            }
+            if (sizeBytes < 0) {
+                throw new IllegalArgumentException("Attachment size cannot be negative");
+            }
+        }
+    }
+
+    record SessionBatch(
+            HarnessSession session,
+            List<EventBatch> events) {
+    }
+
+    record EventBatch(
+            HarnessEvent event,
+            List<HarnessEventChunk> chunks,
+            List<HarnessAttachmentLink> attachments) {
+    }
+
+    /** Imported history is private until an explicit sharing action exists. */
+    enum Visibility {
+        PRIVATE,
+        WORKSPACE_SHARED
+    }
+
+    enum AttachmentSourceKind {
+        INLINE_BASE64,
+        FILE_PATH,
+        DB_BLOB,
+        REMOTE_URL,
+        OTHER
+    }
+
+    enum AttachmentStatus {
+        MATERIALIZED,
+        METADATA_ONLY,
+        MISSING,
+        REJECTED
+    }
+}
