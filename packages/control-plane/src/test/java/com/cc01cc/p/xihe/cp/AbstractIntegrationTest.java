@@ -3,20 +3,16 @@ package com.cc01cc.p.xihe.cp;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
-import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -97,13 +93,7 @@ public abstract class AbstractIntegrationTest {
         baseUrl = "http://localhost:" + port;
         restClient = new TestRestClient();
         restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
-        restClient.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
-                return status != null && status.is5xxServerError();
-            }
-        });
+        restClient.setFailOnServerErrorsOnly();
     }
 
     protected String url(String path) {

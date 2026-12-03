@@ -1,17 +1,12 @@
 package com.cc01cc.p.xihe.cp;
 
 import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
-import java.io.IOException;
 
 // task-118 (DSD-1502): this lane is NOT a merge-safety net any more — it is kept only for the
 // 56 classes whose fixtures live entirely inside JPA-created tables. The org_units family (V162–V167)
@@ -72,14 +67,7 @@ public abstract class AbstractH2Test {
         this.baseUrl = "http://localhost:" + port;
         this.restClient = new TestRestClient();
         restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
-        // 不抛出 4xx 错误，让测试断言自行处理
-        this.restClient.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
-                return status != null && status.is5xxServerError();
-            }
-        });
+        this.restClient.setFailOnServerErrorsOnly();
     }
 
     protected String url(String path) {
