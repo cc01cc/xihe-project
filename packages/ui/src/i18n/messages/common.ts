@@ -43,6 +43,12 @@ export const messages = {
             shortIdCopiedShort: "已复制",
             shortIdFullBadge: "UUID",
             shortIdCopyFailed: "复制失败，请手动选取文本",
+            notFound: {
+                title: "页面不存在",
+                body: "这个地址没有对应的页面，可能是链接已失效或输入有误。",
+                backToWorkbench: "回工作台",
+                backToPrevious: "回上一页",
+            },
         },
     },
     en: {
@@ -83,6 +89,12 @@ export const messages = {
             shortIdCopiedShort: "Copied",
             shortIdFullBadge: "UUID",
             shortIdCopyFailed: "Copy failed, please select the text manually",
+            notFound: {
+                title: "Page not found",
+                body: "There is no page at this address. The link may be outdated or mistyped.",
+                backToWorkbench: "Back to Workbench",
+                backToPrevious: "Go back",
+            },
         },
     },
 };

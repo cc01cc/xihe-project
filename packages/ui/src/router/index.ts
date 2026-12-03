@@ -677,11 +677,13 @@ const router = createRouter({
             ],
         },
         {
-            // Legacy bookmarks recover to the Workspace-first landing instead of a
-            // blank unmatched-route view. (`/chat/:sessionId` is a real route again
-            // since task-373 — it now means a workspace-less Session.)
+            // D-02：真正未匹配的路径必须显示 404，不能静默回到上一会话。
+            // 这里不带 workspaceId，因此不会进入下方守卫的 last-location 恢复分支；
+            // 既有 `/workspace`、`/chat/:sessionId` 等显式 legacy 路由仍在上方各自处理。
             path: "/:pathMatch(.*)*",
-            redirect: "/workbench",
+            name: "not-found",
+            component: () => import("../views/NotFoundView.vue"),
+            meta: { requiresAuth: true },
         },
     ],
 });
