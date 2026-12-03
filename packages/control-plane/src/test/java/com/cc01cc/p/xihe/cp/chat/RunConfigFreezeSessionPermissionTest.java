@@ -6,6 +6,7 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -55,11 +56,12 @@ class RunConfigFreezeSessionPermissionTest {
                     captured.set(invocation.getArgument(2));
                     return
                 new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.FrozenRoots(
-                        "workspace", java.util.List.of(), false, null);
+                        "workspace", "windows-mxc", java.util.List.of(), false, null);
                 });
         when(roots.snapshot(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new ObjectMapper().createObjectNode()
                         .put("isolation", "workspace")
+                        .put("executionMode", "windows-mxc")
                         .put("rootsStatus", "frozen"));
         RunConfigFreeze freeze = new RunConfigFreeze(mock(WorkspaceAgentRepository.class),
                 participants, paths,
@@ -68,7 +70,9 @@ class RunConfigFreezeSessionPermissionTest {
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), sessionId.toString(), userId,
                 workspaceId, "idem", "hash", "provider", "model", "none", "accepted");
 
-        freeze.freeze(run, session, "provider", "model", null, null, true);
+        freeze.freeze(run, session, "provider", "model", null, null, true,
+                new SessionParticipantService.Responder(
+                        narrowed.getId(), "AGENT", narrowed.getPrincipalId()));
 
         var members = run.getPermissionSnapshot().path("members");
         assertEquals(2, members.size());
@@ -80,5 +84,6 @@ class RunConfigFreezeSessionPermissionTest {
         assertEquals(userId, captured.get().userId(),
                 "the snapshot subject must be the admitted Run's userId, not the session owner");
         assertEquals(sessionOwnerId, session.getUserId());
+        assertEquals("windows-mxc", run.getPermissionSnapshot().path("executionMode").asText());
     }
 }

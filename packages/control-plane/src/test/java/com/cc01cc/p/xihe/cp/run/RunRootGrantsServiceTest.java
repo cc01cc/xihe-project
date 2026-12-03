@@ -60,6 +60,25 @@ class RunRootGrantsServiceTest {
     }
 
     @Test
+    void aStaleSnapshotCannotWidenACurrentlyDeclaredReadRoot() throws Exception {
+        String runId = UUID.randomUUID().toString();
+        RunWorkspaceRootsReader roots = mock(RunWorkspaceRootsReader.class);
+        RunRootGrants contract = new RunRootGrantsService(snapshots, roots, new ObjectMapper());
+        when(snapshots.workspaceIdForRun(runId)).thenReturn("workspace");
+        when(snapshots.snapshotForRun(runId)).thenReturn(Optional.of(run("""
+                {"isolation":"scoped","roots":[{"rootId":"ws","access":"write"}]}
+                """)));
+        when(roots.declaredRootsForRun("workspace")).thenReturn(List.of(
+                Map.of("rootId", "ws", "hostPath", "C:/ws", "access", "read")));
+
+        assertEquals(List.of(Map.of("rootId", "ws", "access", "read")),
+                contract.forCall(runId, "read_file", run("{\"path\":\"C:/ws/a.txt\"}")).orElseThrow(),
+                "the declaration is a ceiling even when the old snapshot says write");
+        assertTrue(contract.forCall(runId, "write_file", run("{\"path\":\"C:/ws/a.txt\"}"))
+                .orElseThrow().isEmpty());
+    }
+
+    @Test
     void workspaceModeHasNoHeader() throws Exception {
         UUID runId = UUID.randomUUID();
         when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run("""

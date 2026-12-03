@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -66,12 +67,13 @@ public class RunConfigFreeze {
      * the insert, exactly like the existing template/skills/plugin captures.
      */
     public void freeze(ChatRun run, Session session, String provider, String model,
-                       String providerConnectionId, Long connectionRevision, boolean bound) {
+                       String providerConnectionId, Long connectionRevision, boolean bound,
+                       SessionParticipantService.Responder responder) {
         run.setConfigSnapshot(session.getConfigSnapshot());
         run.setTemplateVersion(session.getContextTemplateVersion());
         run.setModelBindingFingerprint(
                 fingerprint(provider, model, providerConnectionId, connectionRevision));
-        run.setPermissionSnapshot(permissionPath(run, session, !bound));
+        run.setPermissionSnapshot(permissionPath(run, session, !bound, responder));
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
     }
 
@@ -161,12 +163,13 @@ public class RunConfigFreeze {
      * "cannot start a run" outage. The marker keeps the failure visible instead of silently storing
      * an empty document that reads like "no permissions".</p>
      */
-    private JsonNode permissionPath(ChatRun run, Session session, boolean unbound) {
+    private JsonNode permissionPath(ChatRun run, Session session, boolean unbound,
+                                    SessionParticipantService.Responder responder) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("capturedAt", java.time.Instant.now().toString());
         root.put("sessionId", session.getId() == null ? "" : session.getId().toString());
         root.put("modelBinding", unbound ? "unbound" : "bound");
-        freezeFileRoots(root, run, session, runPrincipal(session));
+        freezeFileRoots(root, run, session, runPrincipal(responder));
         freezeMembers(root, session);
         try {
             GrantPrincipalPathResolver.AgentPath path = principalPaths.resolveAgent(
@@ -221,6 +224,7 @@ public class RunConfigFreeze {
             ObjectNode marker = objectMapper.createObjectNode();
             marker.put("isolation", session.getIsolationMode() == null
                     ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
+            marker.put("executionMode", "unknown");
             marker.put("rootsStatus", "unavailable");
             marker.put("reason", unavailable.getClass().getSimpleName());
             root.setAll(marker);
@@ -234,18 +238,9 @@ public class RunConfigFreeze {
      * The subject this Run actually answers as. The caller passed the PRIMARY identity already,
      * so this is a bounded read of the same roster — never a second identity resolution.
      */
-    private RunPrincipal runPrincipal(Session session) {
-        if (session == null || session.getId() == null) {
-            return null;
-        }
-        for (SessionParticipant member : sessionParticipants
-                .findBySessionIdOrderByOrderIndexAsc(session.getId())) {
-            if (member.getDisabledAt() == null && SessionParticipant.ROLE_PRIMARY.equals(member.getRole())
-                    && member.getPrincipalId() != null) {
-                return new RunPrincipal(member.getPrincipalKind(), member.getPrincipalId());
-            }
-        }
-        return null;
+    private RunPrincipal runPrincipal(SessionParticipantService.Responder responder) {
+        return responder == null || responder.principalId() == null ? null
+                : new RunPrincipal(responder.principalKind(), responder.principalId());
     }
 
     private record RunPrincipal(String kind, UUID principalId) {}

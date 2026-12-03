@@ -178,7 +178,8 @@ public class ChatSubmissionService {
             Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                     workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                     providerConnectionId, connectionRevision, leaseOwner, requestId, content,
-                    attachmentsJson, attachmentIds, false, Message.VISIBILITY_USER, deliveryJson,
+                    attachmentsJson, attachmentIds, asParticipantId, false,
+                    Message.VISIBILITY_USER, deliveryJson,
                     null, null);
             return narrowToResponder(submission, sessionId, asParticipantId);
         }
@@ -206,7 +207,8 @@ public class ChatSubmissionService {
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
-                        attachmentsJson, attachmentIds, false, Message.VISIBILITY_USER, deliveryJson,
+                        attachmentsJson, attachmentIds, asParticipantId, false,
+                        Message.VISIBILITY_USER, deliveryJson,
                         preflight.branchId(), userMessage);
                 return narrowToResponder(submission, sessionId, asParticipantId);
             });
@@ -272,7 +274,7 @@ public class ChatSubmissionService {
         return persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                true, Message.VISIBILITY_USER, null,
+                null, true, Message.VISIBILITY_USER, null,
                 null, null);
     }
 
@@ -323,7 +325,7 @@ public class ChatSubmissionService {
         Submission submission = persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                false, messageVisibility, null,
+                null, false, messageVisibility, null,
                 null, null);
         if (triggerContext != null) {
             submission.run().setTriggerContext(triggerContext);
@@ -608,14 +610,15 @@ public class ChatSubmissionService {
                                      String requestHash, String provider, String model, String toolMode,
                                      String providerConnectionId, Long connectionRevision, String leaseOwner,
                                      String requestId, String content, String attachmentsJson,
-                                     List<String> attachmentIds, boolean followUpAdmission,
+                                     List<String> attachmentIds, String asParticipantId,
+                                     boolean followUpAdmission,
                                      String messageVisibility, String deliveryJson,
                                      String preResolvedBranchId, Message preexistingUserMessage) {
         com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence.Persisted persisted =
                 persistence.persist(origin, runId, sessionId, userId, workspaceId, requestedBranchId,
                         idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                         connectionRevision, leaseOwner, requestId, content, attachmentsJson,
-                        attachmentIds, followUpAdmission, messageVisibility, deliveryJson,
+                        attachmentIds, asParticipantId, followUpAdmission, messageVisibility, deliveryJson,
                         preResolvedBranchId, preexistingUserMessage);
         // BL-354 (unchanged, moved one frame up): derived runs with a NULL principal stay readable.
         RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());

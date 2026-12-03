@@ -54,6 +54,26 @@ public class RunRootGrantsService implements RunRootGrants {
         return roots.declaredRootsForRun(workspaceId);
     }
 
+    /**
+     * The frozen run grant is a ceiling, not an expansion: a snapshot written under an older
+     * declaration must never turn a declared {@code read} root into {@code write}. The declared
+     * root set is the current workspace declaration, and the snapshot can only remove roots or
+     * reduce access.
+     */
+    private List<Map<String, String>> narrowToDeclaration(List<Map<String, String>> grants,
+                                                          Map<String, RootGrantPath> declared) {
+        List<Map<String, String>> narrowed = new ArrayList<>();
+        for (Map<String, String> grant : grants) {
+            RootGrantPath declaredRoot = declared.get(grant.get("rootId"));
+            if (declaredRoot == null) {
+                continue;
+            }
+            String access = "write".equals(declaredRoot.access()) ? grant.get("access") : "read";
+            narrowed.add(Map.of("rootId", grant.get("rootId"), "access", access));
+        }
+        return List.copyOf(narrowed);
+    }
+
     public Optional<List<Map<String, String>>> forRun(String runId) {
         JsonNode snapshot = snapshots.snapshotForRun(runId).orElse(null);
         if (snapshot == null || !"scoped".equals(snapshot.path("isolation").asText(""))) {
@@ -117,6 +137,7 @@ public class RunRootGrantsService implements RunRootGrants {
         if (declared.isEmpty()) {
             return Optional.of(List.of());
         }
+        grants = narrowToDeclaration(grants, declared);
         List<RootGrantPath> resolved = new ArrayList<>();
         for (Map<String, String> grant : grants) {
             String rootId = grant.get("rootId");

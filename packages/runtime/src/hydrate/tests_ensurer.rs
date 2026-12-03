@@ -355,7 +355,7 @@
         let roots = crate::run_scope::scope_root_grants(
             vec![crate::run_scope::RootGrant {
                 root_id: "root-b".to_string(),
-                access: RootAccess::Write,
+                access: RootAccess::Read,
             }],
             ensurer.declared_roots("ws-1"),
         )
@@ -367,7 +367,7 @@
             roots.paths(),
             vec![("root-b".to_string(), "D:/ws/root-b".to_string())]
         );
-        assert_eq!(roots.roots[0].access, RootAccess::Write);
+        assert_eq!(roots.roots[0].access, RootAccess::Read);
         mock.assert_async().await;
     }
 

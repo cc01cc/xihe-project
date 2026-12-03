@@ -127,12 +127,13 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         List<Root> result = new ArrayList<>();
         String primary = workspace.getHostPath();
         if (primary != null && !primary.isBlank()) {
+            String primaryAccess = accessOf(workspace.getAccess());
             result.add(new Root(workspaceId, PathKey.runtimeHostPath(primary),
-                    accessOf(workspace.getAccess())));
+                    primaryAccess));
             Path git = gitDirectory(primary);
             if (git != null) {
                 result.add(new Root(workspaceId + ":git", PathKey.runtimeHostPath(git.toString()),
-                        ACCESS_WRITE));
+                        primaryAccess));
             }
         }
         for (WorkspaceRoot root : roots.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(
@@ -161,13 +162,14 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
      * and applies the two provable rules:
      *
      * <ul>
-     *   <li>no write/exec/delete file atom ⇒ primary and {@code .git} become read,
+     *   <li>no write/exec/delete file atom ⇒ every surviving root becomes read and
      *       {@code .git} is dropped;</li>
      *   <li>no read file atom ⇒ an empty root set (fail closed).</li>
      * </ul>
      *
-     * <p>Additional roots keep their declared access and are never promoted; per-root membership
-     * is not expressible in the current {@code fs:} vocabulary.</p>
+     * <p>Additional roots keep their declared access only when the subject has the write axis;
+     * otherwise they are narrowed to read as well. Per-root membership is not expressible in the
+     * current {@code fs:} vocabulary.</p>
      */
     @Transactional(readOnly = true)
     public FrozenRoots freeze(String workspaceId, String isolationMode, Subject subject) {
@@ -175,14 +177,16 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
             throw new CpApiException(HttpStatus.BAD_REQUEST, "WORKSPACE_CONTEXT_REQUIRED",
                     "A filesystem permission snapshot requires a workspace");
         }
+        Workspace workspace = requireWorkspace(workspaceId);
         List<Root> declared = declaredRoots(workspaceId);
+        String executionMode = normalizeExecutionMode(workspace.getExecutionMode());
         String isolation = normalizeIsolation(isolationMode);
         if (com.cc01cc.p.xihe.cp.entity.Session.ISOLATION_WORKSPACE.equals(isolation)) {
-            return new FrozenRoots(isolation, declared, false, null);
+            return new FrozenRoots(isolation, executionMode, declared, false, null);
         }
         FileAccess access = resolveFileAccess(workspaceId, subject);
         if (!access.read()) {
-            return new FrozenRoots(isolation, List.of(), true,
+            return new FrozenRoots(isolation, executionMode, List.of(), true,
                     "scoped subject has no read file atom in this workspace");
         }
         if (!access.write()) {
@@ -191,21 +195,17 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
                 if (isGitRoot(root)) {
                     continue;
                 }
-                if (root.rootId() != null && root.rootId().equals(workspaceId)) {
-                    narrowed.add(new Root(root.rootId(), root.hostPath(), ACCESS_READ));
-                } else {
-                    narrowed.add(root);
-                }
+                narrowed.add(new Root(root.rootId(), root.hostPath(), ACCESS_READ));
             }
-            return new FrozenRoots(isolation, List.copyOf(narrowed), true,
+            return new FrozenRoots(isolation, executionMode, List.copyOf(narrowed), true,
                     "scoped subject has no write/exec file atom in this workspace");
         }
-        return new FrozenRoots(isolation, declared, false, null);
+        return new FrozenRoots(isolation, executionMode, declared, false, null);
     }
 
     /** Result of {@link #freeze}; {@code downgraded} says the scoped fallback was applied. */
-    public record FrozenRoots(String isolation, List<Root> roots, boolean downgraded,
-                              String degradedReason) {
+    public record FrozenRoots(String isolation, String executionMode, List<Root> roots,
+                              boolean downgraded, String degradedReason) {
         public List<Map<String, String>> asMaps() {
             return roots.stream().map(Root::asMap).toList();
         }
@@ -336,6 +336,7 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
     public ObjectNode snapshot(FrozenRoots frozen) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("isolation", frozen.isolation());
+        root.put("executionMode", frozen.executionMode());
         root.put("rootsStatus", "frozen");
         root.put("downgraded", frozen.downgraded());
         if (frozen.downgraded()) {
@@ -367,6 +368,10 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
             return com.cc01cc.p.xihe.cp.entity.Session.ISOLATION_SCOPED;
         }
         return com.cc01cc.p.xihe.cp.entity.Session.ISOLATION_WORKSPACE;
+    }
+
+    private static String normalizeExecutionMode(String value) {
+        return value == null || value.isBlank() ? "docker" : value.trim();
     }
 
     private static String accessOf(String value) {

@@ -105,13 +105,15 @@ public class SubmissionPersistence {
                              String toolMode, String providerConnectionId, Long connectionRevision,
                              String leaseOwner, String requestId, String content, String attachmentsJson,
                              List<String> attachmentIds,
+                             String asParticipantId,
                              boolean followUpAdmission, String messageVisibility, String deliveryJson,
                              String preResolvedBranchId, Message preexistingUserMessage) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         // Resolve the admission responder once: it is both the Run principal stamp and the PRIMARY
         // Agent whose declared model intent feeds runtime resolution (D42-03 step 3).
         SessionParticipantService.Responder admissionResponder = sessionParticipantService.responderFor(
-                parseUuidOrNull(sessionId, "run_principal_stamp"), null);
+                parseUuidOrNull(sessionId, "run_principal_stamp"),
+                asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId);
         UUID admissionPrincipalId = admissionResponder != null
                 && SessionParticipant.KIND_AGENT.equals(admissionResponder.principalKind())
                 ? admissionResponder.principalId() : null;
@@ -187,7 +189,8 @@ public class SubmissionPersistence {
         // already the values this Run will actually use (either the validated Session bundle or the
         // runtime resolution), so the fingerprint describes the run, not the Session's current state.
         runConfigFreeze.freeze(chatRun, session, provider, model, providerConnectionId,
-                connectionRevision, ApiRequestTemplateService.isModelBindingComplete(session));
+                connectionRevision, ApiRequestTemplateService.isModelBindingComplete(session),
+                admissionResponder);
         // BL-280: every persisted Run gets its responder stamp here. Before this, only the main
         // submission tried to stamp it (and lost the write to a detached entity); derived paths
         // (follow-up / scheduled / spawn) never did, so chat_runs.agent_principal_id was NULL for

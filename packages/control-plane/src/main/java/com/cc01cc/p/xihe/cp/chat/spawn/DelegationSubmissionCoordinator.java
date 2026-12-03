@@ -202,7 +202,7 @@ public class DelegationSubmissionCoordinator {
                 parentRun.getUserId(), parentRun.getWorkspaceId(), childBranchId, idempotencyKey,
                 requestHash, parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
                 parentRun.getProviderConnectionId(), parentRun.getConnectionRevision(), null, requestId,
-                task, "[]", List.of(), false, Message.VISIBILITY_USER, null,
+                task, "[]", List.of(), null, false, Message.VISIBILITY_USER, null,
                 null, null);
         ChatRun childRun = created.run();
         childRun.setWaitingOnRunId(parentRun.getId().toString());

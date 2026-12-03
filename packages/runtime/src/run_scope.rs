@@ -81,6 +81,8 @@ fn validate(grants: &[RootGrant]) -> Result<(), String> {
 /// A grant whose rootId is not declared by CP is an inconsistency, not a
 /// fallback case: fail closed so a stale snapshot cannot silently widen to the
 /// whole workspace. An empty grant list is a valid scoped result (deny all).
+/// The frozen grant is a ceiling as well as a selection: a run grant must never
+/// widen a root beyond the access declared in the workspace execution spec.
 pub fn apply(grants: &[RootGrant], declared: ResolvedRoots) -> Result<ResolvedRoots, String> {
     validate(grants)?;
     let mut by_id = std::collections::BTreeMap::new();
@@ -95,10 +97,19 @@ pub fn apply(grants: &[RootGrant], declared: ResolvedRoots) -> Result<ResolvedRo
                 grant.root_id
             )
         })?;
+        let access = match (&root.access, &grant.access) {
+            (RootAccess::Read, RootAccess::Write) => {
+                return Err(format!(
+                    "scoped run grant for {} widens declared access read -> write",
+                    grant.root_id
+                ));
+            }
+            (_, requested) => *requested,
+        };
         roots.push(DeclaredRoot {
             root_id: root.root_id.clone(),
             host_path: root.host_path.clone(),
-            access: grant.access,
+            access,
         });
     }
     Ok(ResolvedRoots {
@@ -188,5 +199,26 @@ mod tests {
         .expect("header");
         assert_eq!(grants.len(), 2);
         assert_eq!(grants[1].access, RootAccess::Read);
+    }
+
+    #[test]
+    fn a_grant_cannot_widen_a_declared_read_root_to_write() {
+        let error = apply(
+            &[RootGrant {
+                root_id: "ws".to_string(),
+                access: RootAccess::Write,
+            }],
+            ResolvedRoots {
+                isolation: IsolationMode::Workspace,
+                roots: vec![DeclaredRoot {
+                    root_id: "ws".to_string(),
+                    host_path: "H:/workspace".to_string(),
+                    access: RootAccess::Read,
+                }],
+            },
+        )
+        .expect_err("declared read must be a ceiling");
+
+        assert!(error.contains("widens"), "{error}");
     }
 }

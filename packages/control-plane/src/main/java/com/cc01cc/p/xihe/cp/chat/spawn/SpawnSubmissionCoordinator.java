@@ -117,14 +117,15 @@ public class SpawnSubmissionCoordinator {
                                                    String model, String toolMode, String providerConnectionId,
                                                    Long connectionRevision, String leaseOwner, String requestId,
                                                    String content, String attachmentsJson,
-                                                   List<String> attachmentIds, boolean followUpAdmission,
+                                                   List<String> attachmentIds, String asParticipantId,
+                                                   boolean followUpAdmission,
                                                    String messageVisibility, String deliveryJson,
                                                    String preResolvedBranchId, Message preexistingUserMessage) {
         com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence.Persisted persisted =
                 persistence.persist(origin, runId, sessionId, userId, workspaceId, requestedBranchId,
                         idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                         connectionRevision, leaseOwner, requestId, content, attachmentsJson,
-                        attachmentIds, followUpAdmission, messageVisibility, deliveryJson,
+                        attachmentIds, asParticipantId, followUpAdmission, messageVisibility, deliveryJson,
                         preResolvedBranchId, preexistingUserMessage);
         RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());
         return new ChatSubmissionService.Submission(persisted.run(), persisted.userMessage());
@@ -346,7 +347,7 @@ public class SpawnSubmissionCoordinator {
                 requestHash,
                 parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
                 parentRun.getProviderConnectionId(), parentRun.getConnectionRevision(), null, requestId,
-                content, "[]", List.of(), false, Message.VISIBILITY_USER, null,
+                content, "[]", List.of(), null, false, Message.VISIBILITY_USER, null,
                 null, null);
         // PLAN-0464 T2.1: the waiting link lives on the child run row itself.
         ChatRun childRun = created.run();

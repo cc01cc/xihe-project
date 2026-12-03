@@ -63,7 +63,8 @@ class WorkspacePermissionRootsServiceTest {
                 workspaceId.toString());
         assertEquals(2, withGit.size());
         assertEquals(workspaceId + ":git", withGit.get(1).rootId());
-        assertEquals("write", withGit.get(1).access());
+        assertEquals("read", withGit.get(1).access(),
+                "the .git root follows the primary root access");
     }
 
     @Test
@@ -75,6 +76,7 @@ class WorkspacePermissionRootsServiceTest {
         workspace.setId(workspaceId);
         workspace.setHostPath(workspacePath.toString());
         workspace.setAccess(Workspace.ACCESS_WRITE);
+
         Files.createDirectory(workspacePath.resolve(".git"));
 
         WorkspaceRootRepository rootRepository = mock(WorkspaceRootRepository.class);
@@ -116,6 +118,84 @@ class WorkspacePermissionRootsServiceTest {
         assertEquals("read", frozen.roots().get(0).access());
         assertTrue(frozen.roots().stream().noneMatch(root -> root.rootId().endsWith(":git")));
         assertEquals("scoped", frozen.isolation());
+    }
+
+    @Test
+    void scopedWithoutWriteAtomAlsoDemotesAdditionalRoots() throws Exception {
+        UUID workspaceId = UUID.fromString("00000000-0000-0000-0000-00000000a009");
+        UUID principalId = UUID.randomUUID();
+        Path workspacePath = Files.createTempDirectory("task1723-additional");
+        Workspace workspace = new Workspace("additional");
+        workspace.setId(workspaceId);
+        workspace.setHostPath(workspacePath.toString());
+        workspace.setAccess(Workspace.ACCESS_WRITE);
+        workspace.setExecutionMode("windows-host");
+
+        WorkspaceRoot additional = new WorkspaceRoot(UUID.randomUUID(), workspaceId, 1,
+                workspacePath.resolve("read-write-root").toString(), "system:test");
+        additional.setAccess(WorkspaceRoot.ACCESS_WRITE);
+        WorkspaceRootRepository rootRepository = mock(WorkspaceRootRepository.class);
+        when(rootRepository.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(workspaceId))
+                .thenReturn(List.of(additional));
+        WorkspaceRepository workspaceRepository = mock(WorkspaceRepository.class);
+        when(workspaceRepository.findByIdAndDeletedAtIsNull(workspaceId))
+                .thenReturn(java.util.Optional.of(workspace));
+        AuthorizationGrantRepository grantRepository = mock(AuthorizationGrantRepository.class);
+        when(grantRepository.findScopedGrants(
+                com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver.AGENT_PRINCIPAL,
+                principalId,
+                com.cc01cc.p.xihe.cp.policy.GrantSources.EVALUATION_SOURCES,
+                workspaceId)).thenReturn(List.of(
+                        grant(principalId, "action:read", "fs:" + workspaceId)));
+        WorkspaceAgentRepository agents = mock(WorkspaceAgentRepository.class);
+        when(agents.findById(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(
+                principalId, workspaceId))).thenReturn(java.util.Optional.of(
+                new WorkspaceAgent(principalId.toString(), workspaceId.toString(),
+                        atoms("action:read", "fs:" + workspaceId))));
+        WorkspacePermissionRootsService service = new WorkspacePermissionRootsService(
+                workspaceRepository, rootRepository, grantRepository, agents,
+                com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
+                new GrantIntersectionEvaluator(), new ObjectMapper());
+
+        WorkspacePermissionRootsService.FrozenRoots frozen = service.freeze(
+                workspaceId.toString(), Session.ISOLATION_SCOPED,
+                new WorkspacePermissionRootsService.Subject(UUID.randomUUID().toString(),
+                        UUID.randomUUID().toString(), "AGENT", principalId));
+
+        assertTrue(frozen.downgraded());
+        assertEquals(2, frozen.roots().size());
+        assertEquals("read", frozen.roots().get(0).access());
+        assertEquals("read", frozen.roots().get(1).access(),
+                "a read-only subject must not keep a declared-write additional root");
+        assertEquals("windows-host", frozen.executionMode());
+    }
+
+    @Test
+    void gitRootUsesThePrimaryAccessInsteadOfAlwaysWriting() throws Exception {
+        UUID workspaceId = UUID.fromString("00000000-0000-0000-0000-00000000a010");
+        Path workspacePath = Files.createTempDirectory("task1723-git-access");
+        Files.createDirectory(workspacePath.resolve(".git"));
+        Workspace workspace = new Workspace("git-access");
+        workspace.setId(workspaceId);
+        workspace.setHostPath(workspacePath.toString());
+        workspace.setAccess(Workspace.ACCESS_READ);
+
+        WorkspaceRootRepository rootRepository = mock(WorkspaceRootRepository.class);
+        when(rootRepository.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(workspaceId))
+                .thenReturn(List.of());
+        WorkspaceRepository workspaceRepository = mock(WorkspaceRepository.class);
+        when(workspaceRepository.findByIdAndDeletedAtIsNull(workspaceId))
+                .thenReturn(java.util.Optional.of(workspace));
+        WorkspacePermissionRootsService service = new WorkspacePermissionRootsService(
+                workspaceRepository, rootRepository, mock(AuthorizationGrantRepository.class),
+                mock(WorkspaceAgentRepository.class),
+                com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
+                new GrantIntersectionEvaluator(), new ObjectMapper());
+
+        var roots = service.declaredRoots(workspaceId.toString());
+
+        assertEquals(2, roots.size());
+        assertEquals("read", roots.get(1).access());
     }
 
     @Test
