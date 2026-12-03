@@ -23,6 +23,7 @@ function session(overrides: Partial<Session> & { id: string }): Session {
         title: "父会话",
         createdAt: "2026-11-18T10:00:00.000Z",
         updatedAt: "2026-11-18T10:00:00.000Z",
+        workspaceId: "workspace-1",
         kind: null,
         spawnedFromSessionId: null,
         spawnedAt: null,
@@ -88,6 +89,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
             "child-early",
             "child-late",
         ]);
+        expect(result.anchors.every((anchor) => anchor.workspaceId === "workspace-1")).toBe(true);
         expect(result.anchors.map((anchor) => anchor.startedAt)).toEqual([
             "2026-11-18T10:02:00.000Z",
             "2026-11-18T10:04:00.000Z",

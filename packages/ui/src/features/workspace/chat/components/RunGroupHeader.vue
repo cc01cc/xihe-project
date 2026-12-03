@@ -10,6 +10,8 @@
  */
 import { computed } from "vue";
 import { ChevronRight } from "@lucide/vue";
+import MotionStateIcon, { type MotionState } from "../../../../components/MotionStateIcon.vue";
+import StatusTransition from "../../../../components/StatusTransition.vue";
 import { runStateLabelKey, runStateTier } from "../runStateView";
 import { formatRunDuration, runShortCode } from "../runView";
 import { useI18n } from "vue-i18n";
@@ -44,6 +46,13 @@ const statusLabel = computed(() => {
     return props.status ?? "";
 });
 const tier = computed(() => runStateTier(props.status ?? undefined));
+const statusMotion = computed<MotionState | null>(() => {
+    const currentTier = tier.value;
+    if (currentTier === null) return null;
+    if (currentTier === "active" || currentTier === "needs-human") return "running";
+    if (currentTier === "stopping") return "cancelled";
+    return props.status === "succeeded" || props.status === "partial" ? "completed" : "failed";
+});
 </script>
 
 <template>
@@ -71,6 +80,12 @@ const tier = computed(() => runStateTier(props.status ?? undefined));
             <span class="shrink-0 font-mono" data-testid="run-header-run-id"
                 >run-{{ shortCode }}</span
             >
+            <MotionStateIcon
+                v-if="statusMotion"
+                :state="statusMotion"
+                class="shrink-0"
+                data-testid="run-header-motion"
+            />
             <span
                 v-if="principalName"
                 class="min-w-0 truncate text-foreground/80"
@@ -86,8 +101,9 @@ const tier = computed(() => runStateTier(props.status ?? undefined));
                     class="shrink-0"
                     :class="failed ? 'text-destructive' : ''"
                     data-testid="run-header-status"
-                    >{{ statusLabel }}</span
                 >
+                    <StatusTransition :state="props.status ?? 'unknown'" :label="statusLabel" />
+                </span>
             </span>
         </button>
     </div>

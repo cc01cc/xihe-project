@@ -32,6 +32,8 @@ export interface DerivedRunAnchor {
     runId: string | null;
     /** 该 run 所在会话 = 点击导航目标（`Session.id`）。 */
     sessionId: string;
+    /** 子会话所属工作区；用于统一实体链接与预览的 workspace 上下文。 */
+    workspaceId: string | null;
     /** 父会话（= 当前会话）；同会话 run 为 null（本投影不产出这一类）。 */
     spawnedFromSessionId: string | null;
     /** 时间锚：不可变，排序键。ISO 8601 UTC+Z。 */
@@ -155,6 +157,7 @@ export function buildDerivedRunAnchors(
             key: runId ?? child.id,
             runId,
             sessionId: child.id,
+            workspaceId: child.workspaceId ?? null,
             spawnedFromSessionId: child.spawnedFromSessionId ?? null,
             startedAt,
             agentPrincipalId: principalId,

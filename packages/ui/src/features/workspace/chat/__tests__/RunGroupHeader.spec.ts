@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import RunGroupHeader from "../components/RunGroupHeader.vue";
+import { runShortCode } from "../runView";
 
 /**
  * PLAN-0659 T1.1：run 头（runId 短码 + 主体名 + 状态徽标 + 耗时 + 折叠开关）。
@@ -18,7 +19,9 @@ const i18n = createI18n({
                 followUpStatusFailed: "失败",
                 derivedStateStatus: {
                     running: "运行中",
+                    cancelling: "正在取消",
                 },
+                runState: { awaitingApproval: "等待审批", queued: "排队中" },
             },
         },
     },
@@ -46,7 +49,9 @@ describe("RunGroupHeader", () => {
         const header = wrapper.get('[data-testid="run-header"]');
         expect(header.attributes("data-run-id")).toBe("3f2a9c11-aaaa-bbbb-cccc-dddddddddddd");
         expect(header.attributes("data-run-status")).toBe("succeeded");
-        expect(wrapper.get('[data-testid="run-header-run-id"]').text()).toBe("run-3f2a9c");
+        expect(wrapper.get('[data-testid="run-header-run-id"]').text()).toBe(
+            `run-${runShortCode("3f2a9c11-aaaa-bbbb-cccc-dddddddddddd")}`,
+        );
         expect(wrapper.get('[data-testid="run-header-principal"]').text()).toContain("Atlas");
         expect(wrapper.get('[data-testid="run-header-status"]').text()).toBe("已完成");
         expect(wrapper.get('[data-testid="run-header-duration"]').text()).toBe("3.4s");
@@ -75,5 +80,29 @@ describe("RunGroupHeader", () => {
     it("omits duration while the run is still active (no terminalAt)", () => {
         const wrapper = mountHeader({ status: "running", terminalAt: null });
         expect(wrapper.find('[data-testid="run-header-duration"]').exists()).toBe(false);
+    });
+
+    it("uses the shared motion primitive for live and terminal status transitions", () => {
+        const running = mountHeader({ status: "running", terminalAt: null });
+        expect(
+            running.get('[data-testid="run-header-motion"]').attributes("data-motion-state"),
+        ).toBe("running");
+        expect(running.get('[data-testid="run-header-motion"]').classes()).toContain(
+            "animate-spin",
+        );
+
+        const succeeded = mountHeader();
+        expect(
+            succeeded.get('[data-testid="run-header-motion"]').attributes("data-motion-state"),
+        ).toBe("completed");
+        expect(succeeded.get('[data-testid="run-header-motion"]').classes()).not.toContain(
+            "animate-spin",
+        );
+        expect(
+            succeeded
+                .get('[data-testid="run-header-status"]')
+                .get("[data-status-state]")
+                .attributes("data-status-state"),
+        ).toBe("succeeded");
     });
 });

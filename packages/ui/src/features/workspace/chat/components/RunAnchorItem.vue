@@ -14,6 +14,8 @@ import { useI18n } from "vue-i18n";
 import { ArrowUpRight, CircleAlert, CircleSlash, ShieldAlert } from "@lucide/vue";
 import MotionStateIcon from "../../../../components/MotionStateIcon.vue";
 import NewEntityFlash from "../../../../components/NewEntityFlash.vue";
+import EntityPeekPopover from "../../../../components/EntityPeekPopover.vue";
+import type { EntityPeekProjection } from "../../../../lib/entityPeek";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import {
     runStateIsFailure,
@@ -52,6 +54,21 @@ const tier = computed<RunStateTier | null>(() => runStateTier(props.anchor.statu
 const failed = computed(() => runStateIsFailure(props.anchor.status));
 const duration = computed(() => formatRunDuration(props.anchor.startedAt, props.anchor.terminalAt));
 const openLabel = computed(() => t("chat.anchor.open", { name: label.value }));
+const peekRef = computed(() => ({
+    kind: "session" as const,
+    id: props.anchor.sessionId,
+    workspaceId: props.anchor.workspaceId,
+}));
+const peekProjection = computed<EntityPeekProjection>(() => ({
+    kind: "session",
+    id: props.anchor.sessionId,
+    workspaceId: props.anchor.workspaceId,
+    title: label.value,
+    subtitle: secondary.value || null,
+    status: props.anchor.status,
+    statusLabel: statusLabel.value || null,
+    timeLabel: duration.value || null,
+}));
 
 function open(): void {
     emit("open", props.anchor.sessionId);
@@ -72,55 +89,63 @@ function open(): void {
             testid="run-anchor-flash"
             class="mx-4 my-1"
         >
-            <button
-                type="button"
-                class="flex w-full min-w-0 items-center gap-2 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :aria-label="openLabel"
-                :title="openLabel"
-                data-testid="run-anchor-open"
-                @click="open"
-            >
-                <MotionStateIcon v-if="tier === 'active'" state="running" class="shrink-0" />
-                <CircleAlert
-                    v-else-if="tier === 'needs-human'"
-                    class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-                    aria-hidden="true"
-                />
-                <CircleSlash
-                    v-else-if="tier === 'stopping'"
-                    class="size-3.5 shrink-0"
-                    aria-hidden="true"
-                />
-                <ShieldAlert
-                    v-else-if="failed"
-                    class="size-3.5 shrink-0 text-destructive"
-                    aria-hidden="true"
-                />
-                <span
-                    v-else
-                    class="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
-                    aria-hidden="true"
-                />
-                <span class="min-w-0 truncate text-foreground" data-testid="run-anchor-label">{{
-                    label
-                }}</span>
-                <span v-if="secondary" class="min-w-0 truncate" data-testid="run-anchor-subject">{{
-                    secondary
-                }}</span>
-                <span class="ml-auto flex shrink-0 items-center gap-2">
-                    <span v-if="duration" class="tabular-nums" data-testid="run-anchor-duration">{{
-                        duration
+            <EntityPeekPopover :ref-value="peekRef" :projection="peekProjection">
+                <button
+                    type="button"
+                    class="flex w-full min-w-0 items-center gap-2 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-label="openLabel"
+                    :title="openLabel"
+                    data-testid="run-anchor-open"
+                    @click="open"
+                >
+                    <MotionStateIcon v-if="tier === 'active'" state="running" class="shrink-0" />
+                    <CircleAlert
+                        v-else-if="tier === 'needs-human'"
+                        class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-hidden="true"
+                    />
+                    <CircleSlash
+                        v-else-if="tier === 'stopping'"
+                        class="size-3.5 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <ShieldAlert
+                        v-else-if="failed"
+                        class="size-3.5 shrink-0 text-destructive"
+                        aria-hidden="true"
+                    />
+                    <span
+                        v-else
+                        class="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                        aria-hidden="true"
+                    />
+                    <span class="min-w-0 truncate text-foreground" data-testid="run-anchor-label">{{
+                        label
                     }}</span>
                     <span
-                        v-if="statusLabel"
-                        class="shrink-0"
-                        :class="failed ? 'text-destructive' : ''"
-                        data-testid="run-anchor-status"
-                        >{{ statusLabel }}</span
+                        v-if="secondary"
+                        class="min-w-0 truncate"
+                        data-testid="run-anchor-subject"
+                        >{{ secondary }}</span
                     >
-                    <ArrowUpRight class="size-3 shrink-0" aria-hidden="true" />
-                </span>
-            </button>
+                    <span class="ml-auto flex shrink-0 items-center gap-2">
+                        <span
+                            v-if="duration"
+                            class="tabular-nums"
+                            data-testid="run-anchor-duration"
+                            >{{ duration }}</span
+                        >
+                        <span
+                            v-if="statusLabel"
+                            class="shrink-0"
+                            :class="failed ? 'text-destructive' : ''"
+                            data-testid="run-anchor-status"
+                            >{{ statusLabel }}</span
+                        >
+                        <ArrowUpRight class="size-3 shrink-0" aria-hidden="true" />
+                    </span>
+                </button>
+            </EntityPeekPopover>
         </NewEntityFlash>
     </div>
 </template>

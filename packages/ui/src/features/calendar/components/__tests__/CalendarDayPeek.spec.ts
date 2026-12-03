@@ -89,4 +89,12 @@ describe("CalendarDayPeek", () => {
         const empty = mountPeek([]);
         expect(empty.find('[data-testid="calendar-day-peek-empty"]').exists()).toBe(true);
     });
+
+    it("wraps each event row in the shared hover preview without adding a nested link", () => {
+        const wrapper = mountPeek([event()]);
+        expect(wrapper.findAll('[data-slot="hover-card-trigger"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="calendar-day-peek-event-event-1"] a').exists()).toBe(
+            false,
+        );
+    });
 });

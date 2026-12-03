@@ -51,6 +51,7 @@ function anchor(overrides: Partial<DerivedRunAnchor> = {}): DerivedRunAnchor {
         key: "run-child",
         runId: "cccccccc-1111-2222-3333-444444444444",
         sessionId: "child-a",
+        workspaceId: "workspace-1",
         spawnedFromSessionId: "s-1",
         startedAt: "2026-11-18T10:05:00.000Z",
         agentPrincipalId: "principal-xh",

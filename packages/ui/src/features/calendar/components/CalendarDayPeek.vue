@@ -8,6 +8,9 @@ import {
     type CalendarEventRow,
 } from "./calendarTypes";
 import { calendarDayKey, eventClockLabel } from "./calendarTime";
+import EntityPeekPopover from "../../../components/EntityPeekPopover.vue";
+import type { EntityPeekProjection } from "../../../lib/entityPeek";
+import { wireEntityRef } from "../../../lib/entityRoutes";
 
 const { t, locale } = useI18n();
 
@@ -54,6 +57,33 @@ function participantNames(event: CalendarEventRow): string {
         )
         .join(" · ");
 }
+
+function eventPeek(event: CalendarEventRow): EntityPeekProjection {
+    return {
+        kind: "calendar",
+        id: event.id,
+        workspaceId: event.workspaceId,
+        title: event.title,
+        subtitle: sourceLabel(event),
+        status: event.status,
+        statusLabel: t(STATUS_LABEL_KEYS[event.status]),
+        summary: event.conclusion ?? event.description,
+        timeLabel: `${eventClockLabel(event)} · ${event.timezone}`,
+        participants: event.participants.map(
+            (participant) =>
+                participant.label ?? t("workspaceNav.calendarPage.event.memberFallback"),
+        ),
+        refs: event.refs
+            .map((ref) =>
+                wireEntityRef({
+                    type: ref.type,
+                    id: ref.id,
+                    workspaceId: event.workspaceId,
+                }),
+            )
+            .filter((ref): ref is NonNullable<typeof ref> => ref !== null),
+    };
+}
 </script>
 
 <template>
@@ -79,51 +109,63 @@ function participantNames(event: CalendarEventRow): string {
 
         <ul v-else class="mt-2 grid gap-1.5">
             <li v-for="event in dayEvents" :key="event.id">
-                <button
-                    type="button"
-                    class="flex w-full min-w-0 items-start gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        focusedEventId === event.id
-                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                            : 'border-border/70 hover:bg-muted/40'
-                    "
-                    :data-testid="`calendar-day-peek-event-${event.id}`"
-                    :aria-label="`${event.title} · ${eventClockLabel(event)}`"
-                    @click="emit('open', event.id)"
+                <EntityPeekPopover
+                    :ref-value="{ kind: 'calendar', id: event.id, workspaceId: event.workspaceId }"
+                    :projection="eventPeek(event)"
                 >
-                    <component
-                        :is="sourceIcon(event)"
-                        class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <span class="min-w-0 flex-1">
-                        <span class="flex min-w-0 flex-wrap items-center gap-1">
-                            <span class="min-w-0 truncate font-medium">{{ event.title }}</span>
-                            <span class="shrink-0 text-muted-foreground">
-                                {{ t(STATUS_LABEL_KEYS[event.status]) }}
+                    <button
+                        type="button"
+                        class="flex w-full min-w-0 items-start gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            focusedEventId === event.id
+                                ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                : 'border-border/70 hover:bg-muted/40'
+                        "
+                        :data-testid="`calendar-day-peek-event-${event.id}`"
+                        :aria-label="`${event.title} · ${eventClockLabel(event)}`"
+                        @click="emit('open', event.id)"
+                    >
+                        <component
+                            :is="sourceIcon(event)"
+                            class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 flex-1">
+                            <span class="flex min-w-0 flex-wrap items-center gap-1">
+                                <span class="min-w-0 truncate font-medium">{{ event.title }}</span>
+                                <span class="shrink-0 text-muted-foreground">
+                                    {{ t(STATUS_LABEL_KEYS[event.status]) }}
+                                </span>
+                                <span
+                                    v-if="sourceLabel(event)"
+                                    class="shrink-0 text-muted-foreground"
+                                >
+                                    · {{ sourceLabel(event) }}
+                                </span>
                             </span>
-                            <span v-if="sourceLabel(event)" class="shrink-0 text-muted-foreground">
-                                · {{ sourceLabel(event) }}
+                            <span
+                                class="mt-0.5 flex min-w-0 items-center gap-1 text-muted-foreground"
+                            >
+                                <CalendarClock class="size-3 shrink-0" aria-hidden="true" />
+                                <span class="truncate">
+                                    {{ eventClockLabel(event) }} · {{ event.timezone }}
+                                </span>
+                            </span>
+                            <span
+                                v-if="
+                                    event.participants.length > 0 || event.visibility === 'private'
+                                "
+                                class="mt-0.5 block truncate text-muted-foreground"
+                            >
+                                {{ participantNames(event) }}
+                                <template v-if="event.visibility === 'private'">
+                                    · {{ t("workspaceNav.calendarPage.event.private") }}
+                                </template>
                             </span>
                         </span>
-                        <span class="mt-0.5 flex min-w-0 items-center gap-1 text-muted-foreground">
-                            <CalendarClock class="size-3 shrink-0" aria-hidden="true" />
-                            <span class="truncate">
-                                {{ eventClockLabel(event) }} · {{ event.timezone }}
-                            </span>
-                        </span>
-                        <span
-                            v-if="event.participants.length > 0 || event.visibility === 'private'"
-                            class="mt-0.5 block truncate text-muted-foreground"
-                        >
-                            {{ participantNames(event) }}
-                            <template v-if="event.visibility === 'private'">
-                                · {{ t("workspaceNav.calendarPage.event.private") }}
-                            </template>
-                        </span>
-                    </span>
-                    <ChevronRight class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                </button>
+                        <ChevronRight class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    </button>
+                </EntityPeekPopover>
             </li>
         </ul>
     </section>

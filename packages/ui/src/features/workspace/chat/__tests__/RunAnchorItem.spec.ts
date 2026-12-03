@@ -3,6 +3,7 @@ import { mount } from "@vue/test-utils";
 import { i18n } from "../../../../i18n";
 import RunAnchorItem from "../components/RunAnchorItem.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
+import { runShortCode } from "../runView";
 
 /**
  * task-1 / D-1846：anchor 卡片（呈现层）。三条断言面：
@@ -15,6 +16,7 @@ function anchor(overrides: Partial<DerivedRunAnchor> = {}): DerivedRunAnchor {
         key: "run-1",
         runId: "11111111-2222-3333-4444-555555555555",
         sessionId: "child-session-1",
+        workspaceId: "workspace-1",
         spawnedFromSessionId: "parent",
         startedAt: "2026-11-18T10:00:00.000Z",
         agentPrincipalId: "principal-xh",
@@ -91,7 +93,9 @@ describe("RunAnchorItem (task-1 derived anchor)", () => {
                 runId: "abcdef12-0000-0000-0000-0000",
             }),
         );
-        expect(wrapper.get('[data-testid="run-anchor-label"]').text()).toBe("run-abcdef");
+        expect(wrapper.get('[data-testid="run-anchor-label"]').text()).toBe(
+            `run-${runShortCode("abcdef12-0000-0000-0000-0000")}`,
+        );
     });
 
     it("renders no status label at all when the status is unknown (never guesses)", () => {
@@ -114,5 +118,11 @@ describe("RunAnchorItem (task-1 derived anchor)", () => {
     it("shows a distinct task name next to the principal when it is not an inherited title", () => {
         const wrapper = mountItem(anchor({ subject: "dsd 迁移方案" }));
         expect(wrapper.get('[data-testid="run-anchor-subject"]').text()).toBe("dsd 迁移方案");
+    });
+
+    it("previews the child session through the shared popover without nesting a link in the button", () => {
+        const wrapper = mountItem(anchor());
+        expect(wrapper.find('[data-slot="hover-card-trigger"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="run-anchor-open"] a').exists()).toBe(false);
     });
 });

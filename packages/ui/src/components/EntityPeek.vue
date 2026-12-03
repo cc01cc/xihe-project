@@ -16,10 +16,16 @@ const props = withDefaults(
         projection?: EntityPeekProjection | null;
         /** Optional refs shown as links inside the preview. */
         refs?: EntityRef[];
+        /**
+         * Standalone previews mount inside a trigger that already owns navigation
+         * (a button card). Hiding the footer keeps one interactive target per card.
+         */
+        showOpenLink?: boolean;
     }>(),
     {
         projection: null,
         refs: () => [],
+        showOpenLink: true,
     },
 );
 
@@ -90,6 +96,7 @@ const statusLabel = computed(() => view.value.statusLabel ?? view.value.status ?
         </ul>
 
         <EntityLink
+            v-if="props.showOpenLink"
             :refValue="refValue"
             class="mt-2 inline-flex items-center gap-0.5 rounded text-xs font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
