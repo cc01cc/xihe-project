@@ -134,6 +134,12 @@ assignDomain('automation', [
   'scheduled_tasks',
 ]);
 assignDomain('rag', ['document_chunks']);
+assignDomain('harness', [
+  'harness_sources',
+  'harness_sessions',
+  'harness_events',
+  'harness_event_chunks',
+]);
 assignDomain('config', [
   'config',
   'config_audit',
@@ -159,6 +165,7 @@ assignDomain('mcp', [
 assignDomain('provider', [
   'provider_connection_audit',
   'provider_connection_model_limits',
+  'provider_connection_profiles',
   'provider_connections',
   'provider_credential_leases',
   'credentials',
@@ -176,7 +183,6 @@ assignDomain('plugin', [
 assignDomain('security', [
   'audit_logs',
   'files',
-  'legacy_chat_attachment_files',
   'blob_objects',
   'message_attachments',
   'session_draft_files',
@@ -204,6 +210,11 @@ assignScope(direct(), [
   'context_source_hashes',
   'document_chunks',
   'files',
+  'harness_sources',
+  'harness_sessions',
+  'harness_events',
+  'harness_event_chunks',
+  'harness_attachment_links',
   'human_notifications',
   'mcp_budget_entries',
   'mcp_invocations',
@@ -235,7 +246,6 @@ assignScope(direct(), [
 assignScope({ kind: 'mixed', keys: ['layer', 'user_id', 'workspace_id'] }, ['config']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['calendar_events']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['files']);
-assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['legacy_chat_attachment_files']);
 assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['audit_logs']);
 assignScope({ kind: 'direct', keys: ['id'] }, ['workspaces']);
 assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, [
@@ -299,13 +309,16 @@ assignScope({ kind: 'owner', keys: ['owner_type', 'owner_id'] }, [
   'mcp_instance_servers',
   'skill_bindings',
 ]);
+assignScope(
+  { kind: 'derived', via: 'provider_connections.id' },
+  ['provider_connection_profiles'],
+);
 assignScope({ kind: 'instance' }, [
   'agent_principals',
   'agent_principal_preset_bindings',
   'agent_memories',
   'agent_lineage_invocations',
   'agent_run_tokens',
-  'harness_attachment_links',
   'config_keys',
   'config_locks',
   'grant_presets',
@@ -341,6 +354,11 @@ assignRls('force', [
   'context_source_hashes',
   'document_chunks',
   'files',
+  'harness_sources',
+  'harness_sessions',
+  'harness_events',
+  'harness_event_chunks',
+  'harness_attachment_links',
   'human_notifications',
   'mcp_budget_entries',
   'mcp_invocations',
@@ -416,7 +434,6 @@ assignRls('not-applicable', [
   'audit_logs',
   'calendar_events',
   'blob_objects',
-  'legacy_chat_attachment_files',
   'config',
   'config_audit',
   'config_keys',
@@ -444,12 +461,20 @@ assignRls('not-applicable', [
   'policy_rules',
   'provider_connection_audit',
   'provider_connection_model_limits',
+  'provider_connection_profiles',
   'provider_connections',
   'tool_faces',
   'users',
 ]);
 
 assignTx('rag-workspace-write', ['document_chunks', 'audit_logs']);
+assignTx('harness-session-import', [
+  'harness_sources',
+  'harness_sessions',
+  'harness_events',
+  'harness_event_chunks',
+  'harness_attachment_links',
+]);
 assignTx('trigger-event-fanout', [
   'trigger_events',
   'trigger_subscriptions',
@@ -535,6 +560,18 @@ const TRANSACTION_BOUNDARIES = [
       'packages/control-plane/src/main/resources/db/migration/V213__collab_calendar.sql',
       'packages/control-plane/src/main/resources/db/migration/V230__calendar_starting_soon_reminders.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/calendar/CalendarService.java',
+    ],
+  },
+  {
+    id: 'harness-session-import',
+    scope:
+      'harness_sources + harness_sessions + harness_events + harness_event_chunks + harness_attachment_links',
+    rule:
+      'A source session is replaced atomically after set_config(app.workspace_id, <uuid>, true); the session projection, events, chunks and typed attachment links share one transaction. Existing files.blob bytes are never copied.',
+    sources: [
+      'packages/control-plane/src/main/resources/db/migration/V243__task1819_harness_history.sql',
+      'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/harness/JdbcHarnessHistoryStore.java',
+      'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/harness/HarnessImportService.java',
     ],
   },
 ];
@@ -1065,7 +1102,7 @@ export function buildManifest() {
           'DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.',
         exactPath: 'docs/i18n/zh-Hans/DEV-019-database-schema.md',
         currentFact:
-          '221 Flyway files produce 112 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.',
+          '229 Flyway files produce 122 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.',
         followUp: 'Docs owner must refresh DEV-019; this contract does not edit it.',
       },
       {
@@ -1082,11 +1119,11 @@ export function buildManifest() {
         id: 'rls-not-yet-table-wide',
         status: 'observed-gap',
         observed:
-          'Only document_chunks has ENABLE + FORCE RLS and a policy today; other workspace-scoped tables rely on CP application filters.',
+          'Before task-1819 only document_chunks had ENABLE + FORCE RLS and a policy; V243 adds the same policy shape to the five harness tables.',
         exactPath: 'packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql',
         currentFact:
-          'manifest.rls.target marks the intended force/parent split; it is not a claim that every target policy already exists.',
-        followUp: 'Do not claim table-wide RLS until a later migration adds each policy and a two-workspace probe.',
+          'Other workspace-scoped tables still rely on the intended force/parent split; this is not a claim that every target policy already exists.',
+        followUp: 'Keep the two-workspace probe in the harness PostgreSQL test and add equivalent probes as other tables receive policies.',
       },
     ],
     tables,

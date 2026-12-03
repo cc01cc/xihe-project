@@ -74,7 +74,8 @@ const migrationNames = fs
   .filter(name => /^V\d+__.*\.sql$/.test(name))
   .sort((left, right) => Number(left.slice(1).split('__')[0]) - Number(right.slice(1).split('__')[0]));
 const manifestNames = manifest.migrationInventory.files.map(file => file.name);
-check(manifest.migrationInventory.count === 224, 'migrationInventory.count must be 224');
+check(manifest.migrationInventory.count === migrationNames.length,
+  'migrationInventory.count must match the V*.sql inventory');
 check(manifest.migrationInventory.liveTableCount === manifest.tables.length,
   'migrationInventory.liveTableCount must equal tables.length');
 check(manifest.migrationInventory.latest === migrationNames.at(-1),
@@ -94,6 +95,7 @@ const domains = new Set([
   'collaboration',
   'automation',
   'rag',
+  'harness',
   'config',
   'mcp',
   'provider',
@@ -146,8 +148,8 @@ for (const table of manifest.tables) {
   }
 }
 
-check(manifest.tables.length === 118, 'manifest must cover 118 contract tables');
-check(manifest.migrationInventory.retiredTableCount === 10, 'retiredTableCount must be 10');
+check(manifest.tables.length === 122, 'manifest must cover 122 contract tables');
+check(manifest.migrationInventory.retiredTableCount === 11, 'retiredTableCount must be 11');
 check(manifest.migrationInventory.renameCount === 8, 'renameCount must be 8');
 check(manifest.roles.agent.exists === false, 'agent must have no PostgreSQL role');
 check(manifest.roles.runtime.exists === false, 'runtime must have no PostgreSQL role');
