@@ -820,6 +820,12 @@ router.beforeEach(async (to, from) => {
             // request; WorkspaceView then validates access with CP.
             writeTabWorkspaceId(routeWorkspaceId);
         } else if (to.name === "workbench-home") {
+            // task-111 / H4-c：**显式去 picker 的意图优先于任何 tab 上下文**。
+            // `/workspace` 是旧模块入口 → 路由表 redirect → `workbench-home`；只要这次导航
+            // 来自该入口，用户要的就是选择面。先读 tab 上下文会把它送进 `/workbench/<id>`，
+            // picker 根本不可达 —— 这不是恢复策略的差异，而是判据被消费得太晚。
+            // 判据唯一来源见 `lib/lastLocation.ts#isExplicitPickerEntry`；这里不再写路径字面量。
+            if (isExplicitPickerEntry(to)) return true;
             const tabWorkspaceId = readTabWorkspaceId();
             // task-34 ④（DSD-1472 ②）：tab 上下文负责「本 tab 属于哪个工作区」，上一跳负责
             // 「停在哪一页」。两条同时成立才合成页级落点：
@@ -852,12 +858,6 @@ router.beforeEach(async (to, from) => {
                 }
                 return true;
             }
-            // task-111 / H4-c：冷启那一次也要分辨「用户显式要 picker」—— 冷启直接打开 `/workspace`
-            // （旧模块入口 → 路由表 redirect）时 `to.redirectedFrom` 就是 picker 入口，用户要的是
-            // 选择面；恢复会把他拖回某个会话。释义见 `lib/lastLocation.ts#isExplicitPickerEntry`。
-            // 反面**不许跟着废**：`/workbench` 冷启（无 `redirectedFrom`）仍照旧恢复 —— 本分支是
-            // 函数最后一个判定，`return true` 就是「不恢复」的完整语义。
-            if (isExplicitPickerEntry(to)) return true;
             // task-111 / H1：**tab 上下文（sessionStorage，逐 tab）优先** —— 只有本 tab
             // 没有上下文时才读跨 tab 的上一跳（localStorage）。两个 tab 各停一处时，
             // 本 tab 重载必须回本 tab 的落点，不能被另一 tab 的最后写点拖走。

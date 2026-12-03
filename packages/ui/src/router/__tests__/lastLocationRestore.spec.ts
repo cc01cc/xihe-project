@@ -244,6 +244,31 @@ describe("H2：写点必须是 afterEach —— redirect 目标不得写入上�
 });
 
 describe("H4-c：冷启显式进 picker 不恢复（冷启 /workbench 仍恢复 = 真控制）", () => {
+    it("A3 面：已有 tab 上下文时显式 /workspace 仍必须落到 picker", async () => {
+        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WS_TAB }));
+        seedLastLocation("workspace", WS_TAB, null, "environment");
+        const seeded = localStorage.getItem(LAST_LOCATION_KEY);
+        await navigate(WORKSPACE_PICKER_PATH);
+        const landed = window.location.pathname + window.location.search;
+        process.stdout.write(
+            "[H4-c/A3] tab=" +
+                WS_TAB +
+                " explicit=" +
+                WORKSPACE_PICKER_PATH +
+                " landed=" +
+                landed +
+                " route=" +
+                String(router.currentRoute.value.name) +
+                "\n",
+        );
+        expect(landed, "显式 picker 不得被 tab 上下文遮蔽").toBe("/workbench");
+        expect(router.currentRoute.value.name).toBe("workbench-home");
+        expect(router.currentRoute.value.redirectedFrom?.path).toBe(WORKSPACE_PICKER_PATH);
+        // 只跳过恢复，不抹掉健康落点：picker 本身不是可恢复页面。
+        expect(localStorage.getItem(LAST_LOCATION_KEY)).toBe(seeded);
+        expect(sessionStorage.getItem("xihe-workspace")).toContain(WS_TAB);
+    });
+
     it("A 面：冷启直接打开 /workspace ⇒ 落在 workbench-home（不恢复），且上一跳不被改写", async () => {
         seedLastLocation("workspace", WS_LAST, SESS_LAST);
         const seeded = localStorage.getItem(LAST_LOCATION_KEY);
