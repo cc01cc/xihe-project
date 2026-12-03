@@ -1,11 +1,15 @@
 package com.cc01cc.p.xihe.cp.egress;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestConstructor;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EgressDlpPolicyTest {
@@ -86,5 +90,25 @@ class EgressDlpPolicyTest {
                 EgressDlpPolicy.hostFromUrl("https://api.example.test/v1/chat"));
         assertEquals("", EgressDlpPolicy.hostFromUrl("not-a-url"));
         assertEquals("", EgressDlpPolicy.hostFromUrl(null));
+    }
+
+    /**
+     * The policy is a container bean as well as a pure unit. A second public
+     * constructor without @Autowired made Spring look for a no-arg constructor
+     * and abort the whole CP context while unit tests stayed green.
+     */
+    @SpringBootTest
+    @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+    static class ContainerWiring {
+
+        @Autowired
+        private EgressDlpPolicy policy;
+
+        @Test
+        void springCanConstructTheConfiguredPolicyBean() {
+            assertNotNull(policy);
+            assertEquals(EgressDlpPolicy.Mode.OBSERVE,
+                    policy.evaluate("api.example.test", BOUND, "credential-1", "remote_search").mode());
+        }
     }
 }

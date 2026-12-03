@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.egress;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -63,6 +64,7 @@ public class EgressDlpPolicy {
     private final Mode defaultMode;
     private final List<Binding> bindings;
 
+    @Autowired
     public EgressDlpPolicy(
             @Value("${cp.egress.dlp.mode:observe}") String mode,
             @Value("${cp.egress.dlp.bindings:}") String bindings) {
