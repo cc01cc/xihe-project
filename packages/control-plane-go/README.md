@@ -2,8 +2,9 @@
 
 This package (`A03-xihe/packages/control-plane-go`) is the task-1760 Go CP
 research lane for validating the OpenAPI 3.1 to Go server path. It is not a
-second CP, does not connect to PostgreSQL, and is not wired into the Java, Agent,
-Runtime, UI, installer, or workspace gates.
+second CP, and is not wired into the Java, Agent, Runtime, UI, installer, or
+workspace gates. The only PostgreSQL code is an explicitly isolated research
+probe that creates and drops its own disposable database.
 
 ## What is real
 
@@ -19,7 +20,8 @@ Runtime, UI, installer, or workspace gates.
 
 - No JWT, session, workspace, or policy evaluation. `Authorization: Bearer` is a
   static local research gate read from `XH_GO_CP_RESEARCH_TOKEN`.
-- No database, RAG, Agent, Runtime, MCP, SSE, or business handlers.
+- No database-backed production RAG, Agent, Runtime, MCP, SSE, or business
+  handlers. The RAG probe below is research-only and never targets a stack DB.
 - No claim that `GET /api/v1/status` represents a healthy production CP. The
   response is `degraded` and marks `research: true`.
 - `logs` and `telemetry` answer `501 UNSUPPORTED`; they are not silently dropped.
@@ -56,6 +58,30 @@ go vet ./...
 
 The conformance skeleton reads `conformance/fixtures/http-basic.json` and runs the
 same HTTP/auth cases through `httptest` and the real generated router.
+
+## RAG data-plane probe
+
+`internal/ragprobe` is the GO-CP-003 research probe. It never writes a stack
+database or the production migration directory. With no DSN it returns one
+explicit `SKIP`; with a DSN it creates a uniquely named disposable database,
+applies a probe-local copy of the V235 `document_chunks` shape, creates
+`NOSUPERUSER NOBYPASSRLS` app and audit roles, and drops both database and roles
+afterward.
+
+```powershell
+$env:XH_GO_CP_RAG_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
+go test ./internal/ragprobe -run TestRagDataPlaneProbe -v
+go run ./cmd/xh-go-cp-rag-probe -out conformance/results/rag-data-plane.json
+```
+
+The probe checks 13 cases: isolated database creation, V235-shaped
+`vector(768)` schema with partition and HNSW cosine indexes, fail-closed and
+forced RLS metadata, non-superuser/non-BYPASSRLS app role, workspace-A ingest,
+cosine search, cross-workspace invisibility, partitioned delete, durable
+`rag.ingest`/`rag.search` audit rows, and absence of chunk text in audit details.
+It does not verify Java CP parity, Agent embedding leases, HTTP `/api/v1/rag/*`,
+or production migration ownership; those remain `UNSUPPORTED` or `UNVERIFIED`
+in this research lane.
 
 ## Auth policy conformance
 
