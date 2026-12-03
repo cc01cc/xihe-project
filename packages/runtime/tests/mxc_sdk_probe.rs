@@ -160,9 +160,66 @@ fn isolation_session_pty_round_trip() {
         "resize must be applied before the process exits"
     );
     terminal.write_stdin(b"exit\r\n").expect("write PTY exit");
-    let outcome = xihe_runtime::mxc_sdk::wait_pty(&terminal, 10_000).expect("wait PTY");
+    let outcome = xihe_runtime::mxc_sdk::wait_pty(terminal, 10_000).expect("wait PTY");
     assert!(!outcome.timed_out, "PTY wait timed out: {outcome:?}");
     assert_eq!(outcome.exit_code, Some(0), "unexpected PTY outcome");
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires interactive Windows session with MXC IsolationSession support"]
+fn isolation_session_pty_timeout_kills_and_reaps() {
+    use mxc_sdk::v1::MxcPtySize;
+
+    let live = start_state_aware_terminal(
+        "cmd.exe /Q",
+        MxcPtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        },
+    );
+    let terminal = &live.terminal;
+    terminal
+        .write_stdin(b"echo MXC_PTY_TIMEOUT_READY\r\n")
+        .expect("write PTY stdin before timeout");
+    assert!(
+        read_until_marker(terminal, b"MXC_PTY_TIMEOUT_READY"),
+        "PTY output was not available before the timeout probe"
+    );
+    let resized = MxcPtySize {
+        rows: 32,
+        cols: 120,
+        pixel_width: 0,
+        pixel_height: 0,
+    };
+    terminal.resize(resized).expect("resize PTY before timeout");
+    let current = terminal.current_size().expect("read PTY size");
+    assert_eq!(
+        (current.rows, current.cols),
+        (resized.rows, resized.cols),
+        "resize must be applied before the timeout"
+    );
+
+    let started = std::time::Instant::now();
+    let outcome = xihe_runtime::mxc_sdk::wait_pty(terminal, 200).expect("timed PTY wait");
+    assert!(
+        outcome.timed_out,
+        "wait_pty must report the timeout terminal state: {outcome:?}"
+    );
+    assert_eq!(
+        outcome.exit_code, None,
+        "a timed-out PTY must not report a normal exit code"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "wait_pty must return after the timeout kill, not hang: {outcome:?}"
+    );
+    assert!(
+        terminal.is_reaped().expect("query PTY reap state"),
+        "wait_pty must not return until the timed-out process tree is reaped"
+    );
 }
 
 #[cfg(windows)]

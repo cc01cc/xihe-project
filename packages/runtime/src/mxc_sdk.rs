@@ -510,6 +510,27 @@ struct TerminalOutputState {
 /// than letting an unread terminal grow without limit.
 pub const TERMINAL_PENDING_CAP_BYTES: usize = 1024 * 1024;
 
+#[cfg(windows)]
+const PTY_KILL_REAP_TIMEOUT_MS: u64 = 5_000;
+
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PtyExitState {
+    Running,
+    Exited(i32),
+    TimedOut,
+}
+
+#[cfg(windows)]
+fn pty_exit_state(process: &mxc_sdk::v1::MxcPtyProcess) -> Result<PtyExitState, MxcSdkError> {
+    match process.try_wait() {
+        Ok(Some(code)) => Ok(PtyExitState::Exited(code)),
+        Ok(None) => Ok(PtyExitState::Running),
+        Err(error) if error.kind() == std::io::ErrorKind::TimedOut => Ok(PtyExitState::TimedOut),
+        Err(error) => Err(MxcSdkError::transient(format!("PTY try_wait: {error}"))),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MxcTerminalOutput {
     pub data: Vec<u8>,
@@ -682,6 +703,17 @@ impl MxcTerminal {
     }
 
     #[cfg(windows)]
+    pub fn kill_for_timeout(&self) -> Result<(), MxcSdkError> {
+        let process = self
+            .inner
+            .lock()
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+        process
+            .kill_for_timeout()
+            .map_err(|error| MxcSdkError::transient(format!("PTY timeout kill: {error}")))
+    }
+
+    #[cfg(windows)]
     pub fn try_wait(&self) -> Result<Option<i32>, MxcSdkError> {
         let process = self
             .inner
@@ -690,6 +722,20 @@ impl MxcTerminal {
         process
             .try_wait()
             .map_err(|error| MxcSdkError::transient(format!("PTY try_wait: {error}")))
+    }
+
+    /// True once the SDK waiter has reached a terminal state. A timed-out PTY
+    /// reports `true` after `kill_for_timeout()` reclaims its session.
+    #[cfg(windows)]
+    pub fn is_reaped(&self) -> Result<bool, MxcSdkError> {
+        let process = self
+            .inner
+            .lock()
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+        Ok(matches!(
+            pty_exit_state(&process)?,
+            PtyExitState::Exited(_) | PtyExitState::TimedOut
+        ))
     }
 
     #[cfg(windows)]
@@ -713,46 +759,79 @@ impl MxcTerminal {
     /// dedicated thread on the SDK's synchronous `wait()`.
     #[cfg(windows)]
     pub fn wait_bounded(&self, timeout_ms: u64) -> Result<MxcSdkOutput, MxcSdkError> {
-        use mxc_sdk::v1::WaitResult;
-
         let deadline = (timeout_ms > 0)
             .then(|| std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms));
         loop {
-            let exited = {
+            let state = {
                 let process = self
                     .inner
                     .lock()
                     .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
-                process
-                    .try_wait()
-                    .map_err(|error| MxcSdkError::transient(format!("PTY try_wait: {error}")))?
+                pty_exit_state(&process)?
             };
-            if let Some(code) = exited {
-                let process = self
-                    .inner
-                    .lock()
-                    .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
-                let warnings = process.warnings();
-                let timed_out = matches!(process.wait(), Ok(WaitResult::TimedOut));
-                return Ok(MxcSdkOutput {
-                    exit_code: Some(code),
-                    timed_out,
-                    stdout: Vec::new(),
-                    stderr: Vec::new(),
-                    warnings,
-                });
+            match state {
+                PtyExitState::Exited(code) => return self.exited_output(code),
+                PtyExitState::TimedOut => return self.kill_and_confirm_reaped(),
+                PtyExitState::Running => {}
             }
             if deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline) {
-                return Ok(MxcSdkOutput {
-                    exit_code: None,
-                    timed_out: true,
-                    stdout: Vec::new(),
-                    stderr: Vec::new(),
-                    warnings: Vec::new(),
-                });
+                return self.kill_and_confirm_reaped();
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+    }
+
+    #[cfg(windows)]
+    fn exited_output(&self, code: i32) -> Result<MxcSdkOutput, MxcSdkError> {
+        let process = self
+            .inner
+            .lock()
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+        Ok(MxcSdkOutput {
+            exit_code: Some(code),
+            timed_out: false,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+            warnings: process.warnings(),
+        })
+    }
+
+    #[cfg(windows)]
+    fn kill_and_confirm_reaped(&self) -> Result<MxcSdkOutput, MxcSdkError> {
+        self.kill_for_timeout()?;
+        let reap_deadline =
+            std::time::Instant::now() + std::time::Duration::from_millis(PTY_KILL_REAP_TIMEOUT_MS);
+        loop {
+            let state = {
+                let process = self
+                    .inner
+                    .lock()
+                    .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+                pty_exit_state(&process)?
+            };
+            match state {
+                PtyExitState::Exited(_) | PtyExitState::TimedOut => break,
+                PtyExitState::Running => {
+                    if std::time::Instant::now() >= reap_deadline {
+                        return Err(MxcSdkError::transient(
+                            "PTY timeout kill did not reap the process tree in time",
+                        ));
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+        }
+        let process = self
+            .inner
+            .lock()
+            .map_err(|_| MxcSdkError::transient("PTY process lock poisoned"))?;
+        Ok(MxcSdkOutput {
+            exit_code: None,
+            timed_out: true,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+            warnings: process.warnings(),
+        })
     }
 }
 
