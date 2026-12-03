@@ -175,6 +175,26 @@ class McpSessionStatusControllerTest {
     }
 
     @Test
+    void dockerLaneIsUnavailableAndNeverClaimsHostCarrier() {
+        when(runtimeMcpSessionClient.fetchServers("ws-1")).thenReturn(ok(
+                "{\"servers\":[],\"count\":0,\"executionMode\":\"docker\","
+                        + "\"hostLane\":{\"lane\":\"docker-frozen\",\"processHost\":\"windows-host\","
+                        + "\"hostProcess\":false,\"entersMxcSandbox\":false,"
+                        + "\"pathScopeAdvisoryOnly\":false,\"available\":false,"
+                        + "\"reason\":\"UNSUPPORTED: Docker is frozen for stdio MCP;"
+                        + " no host fallback\"}}"));
+
+        Map<?, ?> body = (Map<?, ?>) controller.mcpServers("ws-1").getBody();
+        assertEquals("docker", body.get("executionMode"));
+        Map<?, ?> hostLane = (Map<?, ?>) body.get("hostLane");
+        assertEquals("docker-frozen", hostLane.get("lane"));
+        assertEquals(false, hostLane.get("hostProcess"));
+        assertEquals(false, hostLane.get("available"));
+        assertEquals("UNSUPPORTED: Docker is frozen for stdio MCP; no host fallback",
+                hostLane.get("reason"));
+    }
+
+    @Test
     void rejectsMissingAuthenticationContext() {
         // PLAN-0615 (BL-182): the guard is an invariant fuse — @PreAuthorize guarantees a principal —
         // so it answers 403 FORBIDDEN (a permission outcome) instead of the 401 clients read as

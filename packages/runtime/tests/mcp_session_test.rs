@@ -53,6 +53,37 @@ process.stdin.on('data', (chunk) => {
   }
 });"#;
 
+const HOST_PROBE: &str = r#"const os = require('os');
+const fs = require('fs');
+process.stdin.setEncoding('utf8');
+let buffer = '';
+process.stdin.on('data', (chunk) => {
+  buffer += chunk;
+  for (;;) {
+    const end = buffer.indexOf('\n');
+    if (end < 0) break;
+    const line = buffer.slice(0, end);
+    buffer = buffer.slice(end + 1);
+    const request = JSON.parse(line);
+    process.stdout.write(JSON.stringify({
+      jsonrpc: '2.0',
+      id: request.id,
+      result: {
+        pid: process.pid,
+        ppid: process.ppid,
+        cwd: process.cwd(),
+        platform: process.platform,
+        osUser: os.userInfo().username,
+        stdinIsTty: Boolean(process.stdin.isTTY),
+        stdoutIsTty: Boolean(process.stdout.isTTY),
+        cwdIsDirectory: fs.statSync(process.cwd()).isDirectory(),
+        cargoManifestDirPresent: process.env.CARGO_MANIFEST_DIR != undefined,
+        userProfilePresent: process.env.USERPROFILE != undefined,
+      }
+    }) + '\n');
+  }
+});"#;
+
 fn spec(server_id: &str) -> StdioServerSpec {
     StdioServerSpec {
         server_id: server_id.to_string(),
@@ -66,6 +97,15 @@ fn spec_with_marker(server_id: &str, marker: &Path) -> StdioServerSpec {
     let mut spec = spec(server_id);
     spec.args.push(marker.to_string_lossy().to_string());
     spec
+}
+
+fn host_probe_spec(server_id: &str) -> StdioServerSpec {
+    StdioServerSpec {
+        server_id: server_id.to_string(),
+        command: "node".to_string(),
+        args: vec!["-e".to_string(), HOST_PROBE.to_string()],
+        spec_hash: format!("host-probe-{server_id}"),
+    }
 }
 
 fn frame(id: u64, method: &str) -> Vec<u8> {
@@ -97,6 +137,69 @@ async fn call(
             timeout,
         )
         .await
+}
+
+#[tokio::test]
+async fn windows_mxc_stdio_child_is_a_host_child_with_os_pipes_and_filtered_env() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let spec = host_probe_spec("host-probe-mxc");
+    let workspace = tempfile::tempdir().expect("workspace");
+    let request_timeout = Duration::from_secs(10);
+
+    let response = manager
+        .request(
+            "ws-host-probe-mxc",
+            &spec,
+            "windows-mxc",
+            workspace.path(),
+            frame(1, "initialize"),
+            request_timeout,
+        )
+        .await
+        .expect("host probe initialize");
+    let result = &response["result"];
+
+    assert_eq!(result["platform"], "win32", "probe must run on Windows");
+    assert_eq!(result["stdinIsTty"], false, "MCP stdio is piped, not a TTY");
+    assert_eq!(
+        result["stdoutIsTty"], false,
+        "MCP stdio is piped, not a TTY"
+    );
+    assert_eq!(
+        result["cwdIsDirectory"], true,
+        "the child cwd must be a real host directory"
+    );
+    let cwd = result["cwd"].as_str().expect("probe cwd");
+    let workspace = workspace
+        .path()
+        .canonicalize()
+        .expect("canonical workspace");
+    let reported = Path::new(cwd)
+        .canonicalize()
+        .expect("canonical reported cwd");
+    assert_eq!(
+        reported, workspace,
+        "MCP child cwd must stay on the host workspace path"
+    );
+    assert_eq!(
+        result["cargoManifestDirPresent"], false,
+        "non-allowlisted Runtime env must not leak into the child"
+    );
+    assert_eq!(
+        result["userProfilePresent"], true,
+        "OS discovery keys must survive"
+    );
+    let host_user = result["osUser"].as_str().expect("host user");
+    assert!(
+        !host_user.is_empty(),
+        "the probe must see a host Windows user"
+    );
+    let ppid = result["ppid"].as_u64().expect("parent pid");
+    assert!(ppid > 0, "the child must have a host parent process");
+    let pid = result["pid"].as_u64().expect("child pid");
+    assert!(pid > 0, "the child must have a host pid");
+
+    manager.shutdown_all().await;
 }
 
 #[tokio::test]
@@ -175,15 +278,20 @@ fn windows_lanes_use_only_the_host_process_carrier() {
         );
     }
     assert_eq!(
-        McpExecutionLane::from_execution_mode("windows-host").capability()
-            ["pathScopeAdvisoryOnly"],
+        McpExecutionLane::from_execution_mode("windows-host").capability()["pathScopeAdvisoryOnly"],
         true
     );
     assert_eq!(
-        McpExecutionLane::from_execution_mode("windows-mxc").capability()
-            ["pathScopeAdvisoryOnly"],
+        McpExecutionLane::from_execution_mode("windows-mxc").capability()["pathScopeAdvisoryOnly"],
         false
     );
+    for mode in ["windows-host", "windows-mxc"] {
+        assert_eq!(
+            McpExecutionLane::from_execution_mode(mode).capability()["hostProcess"],
+            true,
+            "mode={mode} must be declared as a host process"
+        );
+    }
     for mode in ["docker", "unsupported-mode"] {
         let lane = McpExecutionLane::from_execution_mode(mode);
         assert_eq!(lane.process_carrier(), None, "mode={mode}");
@@ -374,7 +482,9 @@ async fn missing_executable_fails_fast_with_a_specific_code() {
 #[tokio::test]
 async fn docker_is_unsupported_and_never_falls_back_to_host() {
     let manager = McpSessionManager::new().expect("session manager");
-    let spec = spec("docker");
+    let marker_dir = tempfile::tempdir().expect("marker dir");
+    let marker = marker_dir.path().join("docker-child-started");
+    let spec = spec_with_marker("docker", &marker);
     let result = call(
         &manager,
         "ws-docker",
@@ -393,6 +503,10 @@ async fn docker_is_unsupported_and_never_falls_back_to_host() {
         }
         other => panic!("expected UNSUPPORTED docker lane, got {other:?}"),
     }
+    assert!(
+        !marker.exists(),
+        "Docker lane must not start a host child or write its marker"
+    );
     assert!(manager.servers("ws-docker").await.is_empty());
     manager.shutdown_all().await;
 }
