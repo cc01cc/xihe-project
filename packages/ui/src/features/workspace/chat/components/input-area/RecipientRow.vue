@@ -40,10 +40,14 @@ const { t } = useI18n();
     >
         {{ t("chat.input.noAgentRecipient") }}
     </p>
-    <div v-else class="flex min-w-0 items-center gap-2" data-testid="composer-recipient-row">
+    <div
+        v-else
+        class="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+        data-testid="composer-recipient-row"
+    >
         <RecipientField
             v-if="showToTargets"
-            class="min-w-0 flex-1"
+            class="min-w-0 w-full sm:w-auto sm:flex-1"
             :label="t('chat.input.toTargetsLabel')"
             :model-value="toTargetIds"
             :candidates="toTargetCandidates"
@@ -70,7 +74,7 @@ const { t } = useI18n();
             :hint="t('chat.input.ccEmptyHint')"
             hint-testid="cc-empty-hint"
         />
-        <div v-else class="flex min-w-0 shrink-0 items-center gap-1">
+        <div v-else class="flex min-w-0 w-full items-center gap-1 sm:w-auto sm:flex-none">
             <button
                 v-if="!ccBarVisible"
                 type="button"
@@ -83,7 +87,7 @@ const { t } = useI18n();
             </button>
             <template v-else>
                 <RecipientField
-                    class="w-56 min-w-0 shrink-0"
+                    class="cc-field w-full max-w-full sm:w-56 sm:min-w-[13.5rem] sm:shrink-0"
                     :label="t('chat.input.ccLabel')"
                     :model-value="ccIds"
                     :candidates="ccCandidates"
@@ -100,7 +104,7 @@ const { t } = useI18n();
                     type="button"
                     data-testid="cc-collapse"
                     :aria-label="t('chat.input.ccCollapse')"
-                    class="shrink-0 rounded-sm px-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                     @click="emit('collapse-cc')"
                 >
                     ×
@@ -109,3 +113,14 @@ const { t } = useI18n();
         </div>
     </div>
 </template>
+
+<style scoped>
+/*
+ * RecipientField 的内层输入自带 `min-w-[9rem]`（task-1814 卡面证据：cc-input 144px
+ * 曾大于 cc-bar 110px，父容器把子元素裁成竖排）。该根因在共享字段组件里；本卡写域只到
+ * input-area，故只在 CC 字段上解除这层最小宽，TO 的原有行为不变。
+ */
+.cc-field :deep(.relative) {
+    min-width: 0;
+}
+</style>

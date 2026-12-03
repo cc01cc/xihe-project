@@ -99,7 +99,7 @@ const TEXT_EXTENSIONS = new Set([
 
 function extensionOf(name: string): string {
     const dot = name.lastIndexOf(".");
-    return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+    return dot >= 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
 function isTextMime(mime: string): boolean {
@@ -143,6 +143,7 @@ const isImage = computed(() => isImageAttachment(mimeType.value, props.attachmen
 const isText = computed(
     () => !isImage.value && isTextAttachment(mimeType.value, props.attachment.name),
 );
+const extensionLabel = computed(() => extensionOf(props.attachment.name).toUpperCase());
 const loadedBytes = computed(() => bytes.value.byteLength);
 const remainingBytes = computed(() =>
     totalBytes.value === null ? null : Math.max(0, totalBytes.value - loadedBytes.value),
@@ -344,10 +345,21 @@ onBeforeUnmount(reset);
     <Dialog :open="props.open" @update:open="emit('update:open', $event)">
         <DialogContent width="workbench" data-testid="attachment-preview-dialog" aria-modal="true">
             <DialogHeader>
-                <DialogTitle class="truncate pr-6" :title="props.attachment.name">
+                <DialogTitle
+                    class="break-all pr-6"
+                    :title="props.attachment.name"
+                    data-testid="attachment-preview-name"
+                >
                     {{ props.attachment.name }}
                 </DialogTitle>
-                <DialogDescription>
+                <DialogDescription class="flex flex-wrap items-center gap-1.5">
+                    <span
+                        v-if="extensionLabel"
+                        class="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                        data-testid="attachment-preview-extension"
+                    >
+                        {{ extensionLabel }}
+                    </span>
                     {{ formatFileSize(props.attachment.size) }}
                     <template v-if="props.attachment.type">
                         · {{ props.attachment.type }}
