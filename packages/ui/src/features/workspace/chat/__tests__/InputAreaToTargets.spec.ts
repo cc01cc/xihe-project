@@ -7,6 +7,8 @@ import RecipientField from "../components/RecipientField.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { useAuthStore } from "../../../../stores/auth";
 import { messages as productMessages } from "../../../../i18n";
+import { api, apiAuthHeaders, type WorkspaceAgentBinding } from "../../../../composables/api";
+import { clearTabWorkspace, writeTabWorkspace } from "../../../../lib/workspaceContext";
 
 /**
  * PLAN-0665 M2 T2.1 + task-88：composer「发送」多选 chips（1..N 个参与者，真人也算）。
@@ -155,7 +157,9 @@ function mountInputArea() {
 }
 
 beforeEach(() => {
+    vi.restoreAllMocks();
     setActivePinia(createPinia());
+    clearTabWorkspace();
     // task-102：把「当前登录用户」显式钉成 SELF_USER_ID（真 store，不 mock）——
     // 否则 currentUserId 恒空、剔除逻辑永远不触发，新用例就等于没测。
     useAuthStore().user = { id: SELF_USER_ID, email: "me@example.com" };
@@ -697,5 +701,75 @@ describe("InputArea · task-124 显式空 TO 与非空 CC 同发", () => {
         // 索引 3 = cc：必须照发 —— 这半句才是 `cp-1` 缺的前提。
         expect(Array.isArray(emitted[3]), "CC 必须存在").toBe(true);
         expect((emitted[3] as string[]).length).toBe(1);
+    });
+});
+
+/**
+ * task-1812：工作区切换时，composer 不能把旧 auth id 交给 config 当请求路径。
+ *
+ * 请求头读的是 tab/已提交路由；路径如果还读滞后的 auth，就会在切换窗口里拼出
+ * `GET /workspaces/A/agents` + `X-Workspace-Id: B`。这里钉住两条：未收敛零请求；
+ * 收敛后路径与头都是 B，且这次配置读取不阻塞发送/换会话。
+ */
+describe("InputArea · task-1812 workspace identity for model source", () => {
+    const WS_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const WS_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+    it("waits for auth/tab convergence, then reads agents with path and header both B", async () => {
+        const fetched: Array<{ workspaceId: string; header: string | undefined }> = [];
+        const getAgents = vi
+            .spyOn(api, "getWorkspaceAgents")
+            .mockImplementation(async (workspaceId): Promise<WorkspaceAgentBinding[]> => {
+                fetched.push({ workspaceId, header: apiAuthHeaders()["X-Workspace-Id"] });
+                return [];
+            });
+        const auth = useAuthStore();
+        storeState.participants = roster();
+        auth.workspace = { id: WS_A } as never;
+        writeTabWorkspace({ id: WS_B });
+
+        const wrapper = mountInputArea();
+        await flushPromises();
+
+        expect(fetched, "auth=A/tab=B is not a settled workspace").toEqual([]);
+        expect(getAgents).not.toHaveBeenCalled();
+
+        auth.workspace = { id: WS_B } as never;
+        await flushPromises();
+
+        expect(fetched).toEqual([{ workspaceId: WS_B, header: WS_B }]);
+        expect(getAgents).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+    });
+
+    it("keeps send and session switching responsive while the agents read is pending", async () => {
+        const auth = useAuthStore();
+        storeState.participants = roster();
+        auth.workspace = { id: WS_B } as never;
+        writeTabWorkspace({ id: WS_B });
+
+        let resolveAgents!: (value: WorkspaceAgentBinding[]) => void;
+        const getAgents = vi.spyOn(api, "getWorkspaceAgents").mockReturnValue(
+            new Promise((resolve) => {
+                resolveAgents = resolve;
+            }),
+        );
+
+        const wrapper = mountInputArea();
+        await flushPromises();
+        expect(getAgents).toHaveBeenCalledWith(WS_B);
+
+        await wrapper.get('[data-testid="chat-input"]').setValue("send while config loading");
+        await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.emitted("send")).toHaveLength(1);
+
+        await wrapper.setProps({ sessionId: "session-2" });
+        await flushPromises();
+        expect(storeState.ensureLoaded).toHaveBeenCalledWith("session-2");
+
+        resolveAgents([]);
+        await flushPromises();
+        wrapper.unmount();
     });
 });

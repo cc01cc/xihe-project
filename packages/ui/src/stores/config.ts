@@ -8,6 +8,7 @@ import { api, request } from "../composables/api";
 import { listProviderConnections } from "../services/providerConnectionService";
 import { parseLlmProfileValue } from "../services/llmProviderProfile";
 import { logger } from "../lib/logger";
+import { readActiveWorkspaceId, readTabWorkspaceId } from "../lib/workspaceContext";
 import {
     primaryAgentPrincipalId,
     resolveChatModelSource,
@@ -773,8 +774,17 @@ export const useConfigStore = defineStore("config", () => {
         if (!sessionId) return;
         const roster = useSessionParticipantsStore();
         await roster.ensureLoaded(sessionId);
-        if (workspaceId && primaryAgentPrincipalId(roster.participants)) {
-            await ensureWorkspaceAgentDefaults(workspaceId);
+        // task-1812：调用方可能在 roster await 前仍持有旧 auth id。请求路径与请求头必须
+        // 指向同一个工作区；tab 和已提交路由任一未收敛到该 id 时，宁可这次不读主体默认，
+        // 也不让 `GET /workspaces/A/agents` 带着 B 的 `X-Workspace-Id` 发出去。
+        const settledWorkspaceId =
+            workspaceId &&
+            workspaceId === readTabWorkspaceId() &&
+            workspaceId === readActiveWorkspaceId()
+                ? workspaceId
+                : null;
+        if (settledWorkspaceId && primaryAgentPrincipalId(roster.participants)) {
+            await ensureWorkspaceAgentDefaults(settledWorkspaceId);
         }
     }
 

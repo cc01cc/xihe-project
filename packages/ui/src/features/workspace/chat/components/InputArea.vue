@@ -4,6 +4,11 @@ import { useI18n } from "vue-i18n";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useAuthStore } from "../../../../stores/auth";
+import {
+    readActiveWorkspaceId,
+    readTabWorkspaceId,
+    tabWorkspaceRevisionRef,
+} from "../../../../lib/workspaceContext";
 import { useAgentStore } from "../../../../stores/agent";
 import { useConfigStore } from "../../../../stores/config";
 import { routeLocationKey } from "vue-router";
@@ -115,6 +120,21 @@ const {
 const chatStore = useChatStore();
 /** task-135 / task-140：模型·路由 chip 的来源判定（`getChatModelSource`，与发送侧同一份）。 */
 const configStore = useConfigStore();
+/**
+ * task-1812：主体默认模型必须用**已收口**的工作区身份读取。
+ *
+ * auth 要等 `/auth/me` 回来才切到 B；tab 与已提交路由在导航时更早写入 B。
+ * 三者不一致的窗口里，拿 auth=A 做路径、请求层再按 tab/路由补 B 头，会形成
+ * `GET /workspaces/A/agents` + `X-Workspace-Id: B`。这里不改请求头，而是等身份
+ * 收敛后才给 config 一个值；三处读取仍复用 `lib/workspaceContext` 的唯一来源。
+ */
+const settledChatWorkspaceId = computed(() => {
+    void tabWorkspaceRevisionRef().value;
+    const authWorkspaceId = authStore.currentWorkspaceId;
+    if (!authWorkspaceId) return null;
+    if (authWorkspaceId !== readTabWorkspaceId()) return null;
+    return authWorkspaceId === readActiveWorkspaceId() ? authWorkspaceId : null;
+});
 /** 无 router 的组件单测里注入结果为空 ⇒ 判定为「非独立会话」（见 workspaceLess.ts 注释）。 */
 const route = inject(routeLocationKey, null);
 /**
@@ -188,18 +208,18 @@ watch(
         void participantsStore.ensureLoaded(id ?? null);
         // task-140：来源判定要"名册 + 工作区主体默认"两块数据；名册上面已经在拉，
         // 这里幂等补齐后面那一块（失败只记日志 ⇒ 回落 profile，不阻塞输入）。
-        void configStore.ensureChatModelSource(id ?? null, authStore.currentWorkspaceId);
+        if (id && settledChatWorkspaceId.value) {
+            void configStore.ensureChatModelSource(id, settledChatWorkspaceId.value);
+        }
     },
     { immediate: true },
 );
 
-// 工作区切换后主体默认模型会变（同一会话在不同工作区里的 To 主体默认不同）⇒ 重新判定。
-watch(
-    () => authStore.currentWorkspaceId,
-    (workspaceId) => {
-        void configStore.ensureChatModelSource(props.sessionId, workspaceId ?? null);
-    },
-);
+// 工作区切换后主体默认模型会变；只有 auth、tab 与已提交路由收敛到同一个 id 才读取。
+watch(settledChatWorkspaceId, (workspaceId) => {
+    if (!workspaceId || !props.sessionId) return;
+    void configStore.ensureChatModelSource(props.sessionId, workspaceId ?? null);
+});
 
 const input = ref(""),
     isComposing = ref(false);

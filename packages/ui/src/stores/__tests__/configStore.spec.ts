@@ -8,13 +8,16 @@ import {
     isDomainReadableWithoutAdmin,
 } from "../config";
 import { api } from "../../composables/api";
+import { clearTabWorkspace, writeTabWorkspace } from "../../lib/workspaceContext";
 import { useSessionParticipantsStore } from "../../features/workspace/stores/sessionParticipants";
 import { useSessionStore } from "../session";
 import type { SessionParticipantView } from "../../types/participant";
 
 beforeEach(() => {
+    vi.restoreAllMocks();
     setActivePinia(createPinia());
     localStorage.clear();
+    clearTabWorkspace();
 });
 
 function seedReadyModel(store: ReturnType<typeof useConfigStore>, provider: string, model: string) {
@@ -428,6 +431,24 @@ describe("useConfigStore", () => {
     });
 
     describe("chat model source (task-140)", () => {
+        it("does not read agent defaults from a stale auth workspace (task-1812)", async () => {
+            const workspaceA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+            const workspaceB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+            const store = useConfigStore();
+            const roster = useSessionParticipantsStore();
+            roster.sessionId = "s1";
+            seedRoster([primaryAgent("agent-1")]);
+            writeTabWorkspace({ id: workspaceB });
+            const getAgents = vi.spyOn(api, "getWorkspaceAgents").mockResolvedValue([]);
+
+            await store.ensureChatModelSource("s1", workspaceA);
+            expect(getAgents).not.toHaveBeenCalled();
+
+            await store.ensureChatModelSource("s1", workspaceB);
+            expect(getAgents).toHaveBeenCalledTimes(1);
+            expect(getAgents).toHaveBeenCalledWith(workspaceB);
+        });
+
         it("reports the session override without waiting for the roster", () => {
             const store = useConfigStore();
             seedRoster(null);
