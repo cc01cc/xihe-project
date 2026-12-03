@@ -19,6 +19,7 @@ import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { statusMetaFor } from "../lib/environmentLabels";
 import { Badge } from "@/components/ui/badge";
 import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
+import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSessionProjection";
 
 /**
  * 工作区根页：只读**概览**（task-1564 / D-1963）。
@@ -111,11 +112,13 @@ async function loadMembers(): Promise<void> {
 const workspaceSessions = computed(() => {
     const id = workspaceId.value;
     const live = sessionStore.sessions.filter((session) => session.workspaceId === id);
-    return live.length > 0 ? live : (sessionStore.sessionsByWorkspace[id] ?? []);
+    return workspaceSessionSource(live, sessionStore.sessionsByWorkspace[id] ?? []);
 });
-const sessionCount = computed(() => workspaceSessions.value.length);
+const sessionProjection = computed(() => projectWorkspaceSessions(workspaceSessions.value));
+const sessionCount = computed(() => sessionProjection.value.mainSessions.length);
+const delegatedSessionCount = computed(() => sessionProjection.value.delegatedSessions.length);
 const lastSessionAt = computed(() =>
-    workspaceSessions.value.reduce<string | null>((latestAt, session) => {
+    sessionProjection.value.mainSessions.reduce<string | null>((latestAt, session) => {
         const at = session.updatedAt || session.createdAt;
         return !latestAt || (at && at > latestAt) ? at : latestAt;
     }, null),
@@ -329,6 +332,15 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                             data-testid="workspace-overview-session-last"
                         >
                             {{ lastSessionText }}
+                        </p>
+                        <p
+                            v-if="delegatedSessionCount > 0"
+                            class="mt-1 text-xs text-muted-foreground"
+                            data-testid="workspace-overview-delegated-session-count"
+                        >
+                            {{
+                                t("workspace.agentDelegatedCount", { count: delegatedSessionCount })
+                            }}
                         </p>
                     </div>
                 </article>

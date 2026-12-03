@@ -462,6 +462,16 @@ watch([workspaceId, activeView, scheduleLayout, actualLayout, anchorDate], () =>
     void loadBusy();
 });
 
+watch(focusedCalendarId, async (focusedId, previousId) => {
+    if (focusedId === previousId) return;
+    selectedGridEventId.value = "";
+    if (!focusedId) {
+        calendarFocus.reset();
+        return;
+    }
+    await calendarFocus.resolve();
+});
+
 onMounted(() => {
     void load();
     void loadBusy();

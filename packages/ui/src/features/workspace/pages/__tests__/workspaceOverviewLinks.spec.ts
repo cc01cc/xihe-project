@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type * as apiModule from "../../../../composables/api";
 import { i18n } from "../../../../i18n";
+import { useAuthStore } from "../../../../stores/auth";
+import { useSessionStore } from "../../../../stores/session";
+import type { Session } from "../../../../types";
 import WorkspaceOverviewView from "../WorkspaceOverviewView.vue";
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
@@ -103,6 +106,51 @@ describe("WorkspaceOverviewView navigation", () => {
             `/workbench/${routeState.params.workspaceId}/environment`,
             `/workbench/${routeState.params.workspaceId}/members`,
         ]);
+        wrapper.unmount();
+    });
+
+    it("counts the same top-level sessions it renders and splits delegated children", async () => {
+        const auth = useAuthStore();
+        auth.workspace = {
+            id: routeState.params.workspaceId,
+            name: "Mock workspace",
+        } as never;
+        const store = useSessionStore();
+        const first = {
+            id: "11111111-1111-4111-8111-111111111112",
+            title: "First",
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: "2026-12-03T00:00:00Z",
+            workspaceId: routeState.params.workspaceId,
+        } satisfies Session;
+        const second = {
+            ...first,
+            id: "11111111-1111-4111-8111-111111111113",
+            title: "Second",
+            updatedAt: "2026-12-02T00:00:00Z",
+        };
+        const spawned = {
+            ...first,
+            id: "11111111-1111-4111-8111-111111111114",
+            title: "Delegated child",
+            kind: "SPAWN",
+            spawnedFromSessionId: first.id,
+            updatedAt: "2026-12-04T00:00:00Z",
+        } satisfies Session;
+        store.sessions = [spawned, first, second];
+
+        const wrapper = mount(WorkspaceOverviewView, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="workspace-overview-session-count"]').text()).toBe("2");
+        expect(
+            wrapper.get('[data-testid="workspace-overview-delegated-session-count"]').text(),
+        ).toContain("1");
+        const rows = wrapper.findAll('[data-testid^="recent-sessions-item-"]');
+        expect(rows).toHaveLength(2);
+        expect(rows.map((row) => row.text()).join("\n")).not.toContain("Delegated child");
         wrapper.unmount();
     });
 });

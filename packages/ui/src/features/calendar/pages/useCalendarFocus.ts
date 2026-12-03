@@ -24,7 +24,8 @@ interface CalendarFocusOptions {
 }
 
 export function useCalendarFocus(options: CalendarFocusOptions) {
-    let applied = false;
+    let appliedFocusId: string | null = null;
+    let resolvingFocusId: string | null = null;
 
     function probeWindow(): CalendarDateWindow {
         const from = new Date(options.anchorDate.value);
@@ -34,9 +35,8 @@ export function useCalendarFocus(options: CalendarFocusOptions) {
         return { from: from.toISOString(), to: to.toISOString() };
     }
 
-    function apply(focused: CalendarEventRow): void {
-        if (applied) return;
-        applied = true;
+    function apply(focused: CalendarEventRow, focusId: string): void {
+        appliedFocusId = focusId;
         const target = startOfLocalDay(new Date(focused.startsAt));
         options.anchorDate.value = target;
         options.actualSelectedDate.value = target;
@@ -55,30 +55,50 @@ export function useCalendarFocus(options: CalendarFocusOptions) {
 
     async function resolve(): Promise<void> {
         const focusedId = options.focusedId.value;
-        if (applied || !focusedId) return;
+        if (!focusedId) {
+            appliedFocusId = null;
+            return;
+        }
+        if (appliedFocusId === focusedId) return;
+        // The previous application belongs to another focus value. Even if the new
+        // target is missing, returning to the old value later must reapply it.
+        appliedFocusId = null;
         const loaded = options.events.value.find((event) => event.id === focusedId);
         if (loaded) {
-            apply(loaded);
+            apply(loaded, focusedId);
             return;
         }
 
+        // A newer focus value wins even if an older probe is still in flight.
+        if (resolvingFocusId === focusedId) return;
+        resolvingFocusId = focusedId;
         const window = probeWindow();
-        const [actualEvents, scheduleEvents] = await Promise.all([
-            options.requestEvents("actual", window),
-            options.requestEvents("schedule", window),
-        ]);
-        const focused = [...actualEvents, ...scheduleEvents].find(
-            (event) => event.id === focusedId,
-        );
-        if (focused) apply(focused);
+        try {
+            const [actualEvents, scheduleEvents] = await Promise.all([
+                options.requestEvents("actual", window),
+                options.requestEvents("schedule", window),
+            ]);
+            if (options.focusedId.value !== focusedId) return;
+            const focused = [...actualEvents, ...scheduleEvents].find(
+                (event) => event.id === focusedId,
+            );
+            if (focused) apply(focused, focusedId);
+        } finally {
+            if (resolvingFocusId === focusedId) resolvingFocusId = null;
+        }
     }
 
     function applyLoaded(events: CalendarEventRow[]): void {
         const focusedId = options.focusedId.value;
-        if (applied || !focusedId) return;
+        if (appliedFocusId === focusedId || !focusedId) return;
         const focused = events.find((event) => event.id === focusedId);
-        if (focused) apply(focused);
+        if (focused) apply(focused, focusedId);
     }
 
-    return { resolve, applyLoaded };
+    /** Drop the keyed application marker when the route leaves the focus contract. */
+    function reset(): void {
+        appliedFocusId = null;
+    }
+
+    return { resolve, applyLoaded, reset };
 }

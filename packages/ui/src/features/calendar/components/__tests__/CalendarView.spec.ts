@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { nextTick, reactive } from "vue";
 import CalendarView from "../../pages/CalendarView.vue";
 import { i18n } from "../../../../i18n";
 import { request } from "../../../../composables/api";
@@ -9,11 +9,21 @@ import type { CalendarEventRow } from "../calendarTypes";
 
 const routeState = vi.hoisted(() => ({
     query: {} as Record<string, string>,
+    proxy: null as null | { query: Record<string, string> },
 }));
 
-vi.mock("vue-router", () => ({
-    useRoute: () => ({ query: routeState.query }),
-}));
+vi.mock("vue-router", () => {
+    const reactiveRoute = reactive(routeState);
+    routeState.proxy = reactiveRoute;
+    return {
+        useRoute: () => reactiveRoute,
+    };
+});
+
+function setRouteQuery(query: Record<string, string>): void {
+    if (!routeState.proxy) throw new Error("calendar route mock is not reactive yet");
+    routeState.proxy.query = query;
+}
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -71,7 +81,7 @@ async function mountView(): Promise<VueWrapper> {
 beforeEach(() => {
     vi.clearAllMocks();
     i18n.global.locale.value = "zh-Hans";
-    routeState.query = { workspaceId: "ws-1" };
+    setRouteQuery({ workspaceId: "ws-1" });
     mockedRequest.mockImplementation((async (path: string) => {
         if (path.startsWith("/calendar/events?")) {
             return { events: [event()] };
@@ -142,7 +152,7 @@ describe("CalendarView", () => {
 
     it("renders calendar chrome, status, and actions in English", async () => {
         i18n.global.locale.value = "en";
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?")) {
                 return {
@@ -192,7 +202,7 @@ describe("CalendarView", () => {
     });
 
     it("keeps the schedule month layout when a date is selected", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         const view = await mountView();
 
         await view.get('[data-testid="calendar-month-day-2026-12-02"]').trigger("click");
@@ -370,7 +380,7 @@ describe("CalendarView", () => {
     });
 
     it("keeps the actual month grid when there are no actual records", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
@@ -392,7 +402,7 @@ describe("CalendarView", () => {
     });
 
     it("keeps the actual week grid usable when there are no actual records", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
@@ -412,7 +422,7 @@ describe("CalendarView", () => {
     });
 
     it("keeps the empty actual state in list layout only", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
@@ -431,7 +441,7 @@ describe("CalendarView", () => {
     });
 
     it("labels Agent-reported, linked-run, and system-observed actual records distinctly", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) {
                 return {
@@ -489,7 +499,7 @@ describe("CalendarView", () => {
     });
 
     it("selects a week-grid event and exposes its actions without leaving the grid", async () => {
-        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?")) {
                 return {
@@ -537,7 +547,7 @@ describe("CalendarView", () => {
     });
 
     it("resolves ?focus=calendar:<id> to the event's day and week view", async () => {
-        routeState.query = { workspaceId: "ws-1", focus: "calendar:evt-1" };
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-1" });
         const view = await mountView();
 
         expect(view.get('[data-testid="calendar-layout-week"]').attributes("aria-pressed")).toBe(
@@ -545,6 +555,53 @@ describe("CalendarView", () => {
         );
         expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("2026");
         expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(true);
+    });
+
+    it("reapplies focus when the same page moves from one calendar entity to another", async () => {
+        const first = event();
+        const second = event({
+            id: "evt-2",
+            title: "架构评审",
+            startsAt: "2026-12-09T01:00:00Z",
+            endsAt: "2026-12-09T02:00:00Z",
+            occurrenceKey: "weekly:2026-12-09",
+        });
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) return { events: [first, second] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return first;
+        }) as never);
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-1" });
+        const view = await mountView();
+        expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain("产品周会");
+
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-2" });
+        await nextTick();
+        await flushPromises();
+        expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain("架构评审");
+        expect(view.find('[data-testid="calendar-week-event-evt-2-2026-12-09"]').exists()).toBe(
+            true,
+        );
+
+        // Browser back: focus returns to the first entity without remounting the page.
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-1" });
+        await nextTick();
+        await flushPromises();
+        expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain("产品周会");
+        expect(view.find('[data-testid="calendar-week-event-evt-1-2026-12-02"]').exists()).toBe(
+            true,
+        );
+
+        // A missing target must not poison the keyed application state for the next return.
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:missing" });
+        await nextTick();
+        await flushPromises();
+        expect(view.find('[data-testid="calendar-grid-selected"]').exists()).toBe(false);
+
+        setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-1" });
+        await nextTick();
+        await flushPromises();
+        expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain("产品周会");
     });
 
     it("keeps one calendar sidebar and filters personal and team sources independently", async () => {

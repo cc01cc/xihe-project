@@ -105,4 +105,15 @@ describe("RunGroupHeader", () => {
                 .attributes("data-status-state"),
         ).toBe("succeeded");
     });
+
+    it("renders awaiting approval as a static warning, not a running spinner", () => {
+        const wrapper = mountHeader({ status: "awaiting_approval", terminalAt: null });
+        const motion = wrapper.get('[data-testid="run-header-motion"]');
+
+        expect(motion.attributes("data-motion-state")).toBe("pending");
+        expect(motion.classes()).not.toContain("animate-spin");
+        expect(motion.classes().join(" ")).toContain("text-amber-600");
+        expect(motion.classes().join(" ")).toContain("circle-alert");
+        expect(wrapper.get('[data-testid="run-header-status"]').text()).toBe("等待审批");
+    });
 });

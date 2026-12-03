@@ -9,7 +9,8 @@
  * 用 muted 文字。`runShortCode` 仅展示，身份一律用 `data-run-id` 全文（见 `runView.ts`）。
  */
 import { computed } from "vue";
-import { ChevronRight } from "@lucide/vue";
+import { ChevronRight, CircleAlert } from "@lucide/vue";
+import type { Component } from "vue";
 import MotionStateIcon, { type MotionState } from "../../../../components/MotionStateIcon.vue";
 import StatusTransition from "../../../../components/StatusTransition.vue";
 import { runStateLabelKey, runStateTier } from "../runStateView";
@@ -46,12 +47,26 @@ const statusLabel = computed(() => {
     return props.status ?? "";
 });
 const tier = computed(() => runStateTier(props.status ?? undefined));
-const statusMotion = computed<MotionState | null>(() => {
+interface StatusMotion {
+    state: MotionState;
+    icon?: Component;
+    class?: string;
+}
+const statusMotion = computed<StatusMotion | null>(() => {
     const currentTier = tier.value;
     if (currentTier === null) return null;
-    if (currentTier === "active" || currentTier === "needs-human") return "running";
-    if (currentTier === "stopping") return "cancelled";
-    return props.status === "succeeded" || props.status === "partial" ? "completed" : "failed";
+    if (currentTier === "needs-human") {
+        return {
+            state: "pending",
+            icon: CircleAlert,
+            class: "text-amber-600 dark:text-amber-400",
+        };
+    }
+    if (currentTier === "active") return { state: "running" };
+    if (currentTier === "stopping") return { state: "cancelled" };
+    return {
+        state: props.status === "succeeded" || props.status === "partial" ? "completed" : "failed",
+    };
 });
 </script>
 
@@ -82,8 +97,9 @@ const statusMotion = computed<MotionState | null>(() => {
             >
             <MotionStateIcon
                 v-if="statusMotion"
-                :state="statusMotion"
-                class="shrink-0"
+                :state="statusMotion.state"
+                :icon="statusMotion.icon"
+                :class="['shrink-0', statusMotion.class]"
                 data-testid="run-header-motion"
             />
             <span

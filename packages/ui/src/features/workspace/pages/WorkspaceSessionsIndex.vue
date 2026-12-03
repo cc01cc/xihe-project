@@ -14,6 +14,7 @@ import { formatDateTime } from "../../../lib/dateFormat";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { useSessionStore } from "../../../stores/session";
 import type { Session } from "../../../types";
+import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSessionProjection";
 
 const props = withDefaults(defineProps<{ workspaceId: string; limit?: number }>(), { limit: 10 });
 const emit = defineEmits<{ open: [sessionId: string] }>();
@@ -27,11 +28,11 @@ const live = computed(() =>
 );
 const cached = computed(() => sessionStore.sessionsByWorkspace[props.workspaceId] ?? []);
 const defaultSessionTitle = computed(() => t("workspace.sessionDefaultTitle"));
+const projection = computed(() =>
+    projectWorkspaceSessions(workspaceSessionSource(live.value, cached.value)),
+);
 const sessions = computed<Session[]>(() => {
-    const source = live.value.length > 0 ? live.value : cached.value;
-    return [...source]
-        .filter((session) => !session.kind || session.kind !== "SPAWN")
-        .sort((left, right) => (right.updatedAt || "").localeCompare(left.updatedAt || ""));
+    return projection.value.mainSessions;
 });
 const visibleSessions = computed(() => sessions.value.slice(0, props.limit));
 /**
