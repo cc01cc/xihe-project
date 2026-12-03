@@ -65,6 +65,13 @@ const active = computed<ResourceLayer>(() =>
     resourceId.value ? resolveResourceLayer(resourceId.value, route.query.layer) : "USER",
 );
 const title = computed(() => (def.value ? t(def.value.labelKey) : ""));
+const isResourceDetail = computed(() => String(route.name ?? "").endsWith("-detail"));
+const childOwnsPageHeading = computed(
+    () =>
+        isResourceDetail.value ||
+        resourceId.value === "scratchpad" ||
+        resourceId.value === "tool-faces",
+);
 /** task-1494：工具组（MCP）的面包屑根是「工具」，其余仍是「资源」。 */
 const rootLabelKey = computed(() =>
     resourceId.value && resourceDef(resourceId.value).navGroup === "tools"
@@ -223,7 +230,7 @@ watch(
                     class="absolute inset-y-0 left-0 flex w-72 flex-col border-r bg-background shadow-lg"
                 >
                     <div class="flex items-center justify-between border-b px-3 py-2">
-                        <span class="text-sm font-medium">{{ t("resources.navGroup") }}</span>
+                        <span class="text-sm font-medium">{{ t("resources.navScopeLabel") }}</span>
                         <button
                             type="button"
                             class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -251,16 +258,24 @@ watch(
                 class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur"
             >
                 <div class="mx-auto w-full max-w-6xl px-6 pt-3 pb-3">
+                    <h1
+                        v-if="!childOwnsPageHeading"
+                        class="sr-only"
+                        data-testid="resources-page-title"
+                    >
+                        {{ t("resources.navGroup") }}
+                    </h1>
                     <div class="flex items-center gap-2 lg:hidden">
                         <button
                             type="button"
                             data-testid="resources-drawer-toggle"
-                            class="inline-flex min-h-[36px] items-center gap-1 rounded-md border px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                            class="inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                             :aria-expanded="drawerOpen"
+                            :aria-label="`${t('common.openNavigation')}: ${t('resources.navGroup')}`"
                             @click="drawerOpen = true"
                         >
-                            <Menu class="size-4" />
-                            {{ t("resources.navGroup") }}
+                            <Menu class="size-4" aria-hidden="true" />
+                            {{ t("resources.navScopeLabel") }}
                         </button>
                     </div>
                     <Breadcrumb

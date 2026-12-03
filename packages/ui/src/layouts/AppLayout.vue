@@ -47,6 +47,12 @@ const mobileMediaQuery =
         ? null
         : window.matchMedia("(max-width: 767px)");
 const isMobile = ref(mobileMediaQuery?.matches ?? false);
+/**
+ * task-1823：移动抽屉不能复用桌面 `navOpen`。桌面 `navOpen` 是
+ * `storedNavOpen && globalRail.open` 的派生值；移动端没有 GlobalRail，
+ * 默认折叠的 rail 会把抽屉永久短路成 `false`，点击按钮只写存储态。
+ */
+const mobileNavOpen = ref(false);
 const workspaceLayout = useWorkspaceLayout({ isMobile });
 const { navOpen, navWidth, effectiveNavWidth, navYielded } = workspaceLayout;
 // S5-W2: the workbench publishes its squeeze demand here (single geometry owner).
@@ -309,13 +315,14 @@ function updateViewport() {
     if (nextIsMobile === isMobile.value) return;
 
     isMobile.value = nextIsMobile;
+    mobileNavOpen.value = false;
     navOpen.value = !nextIsMobile;
 }
 
 watch(
     () => route.fullPath,
     () => {
-        if (isMobile.value) navOpen.value = false;
+        if (isMobile.value) mobileNavOpen.value = false;
         refreshPendingApprovals();
     },
 );
@@ -583,18 +590,18 @@ onUnmounted(() => {
                 v-if="isMobile"
                 data-testid="mobile-sidebar-layer"
                 class="fixed inset-0 z-50"
-                :class="navOpen ? '' : 'pointer-events-none'"
+                :class="mobileNavOpen ? '' : 'pointer-events-none'"
             >
                 <div
-                    v-show="navOpen"
+                    v-show="mobileNavOpen"
                     data-testid="mobile-sidebar-backdrop"
                     class="absolute inset-0 bg-black/50"
-                    @click="navOpen = false"
+                    @click="mobileNavOpen = false"
                 />
                 <Sidebar
-                    v-show="navOpen"
+                    v-show="mobileNavOpen"
                     ref="sidebarRef"
-                    v-model:open="navOpen"
+                    v-model:open="mobileNavOpen"
                     :width="navWidth"
                     :mobile-width="mobileDrawerWidthPx"
                     :is-mobile="true"
@@ -605,13 +612,13 @@ onUnmounted(() => {
             </div>
         </Teleport>
         <button
-            v-if="!navOpen && isMobile"
+            v-if="!mobileNavOpen && isMobile"
             type="button"
             data-testid="mobile-sidebar-toggle"
             :aria-label="t('common.openNavigation')"
             :title="t('nav.open')"
             class="fixed right-3 top-3 z-40 inline-flex size-9 items-center justify-center rounded-md border bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
-            @click="navOpen = true"
+            @click="mobileNavOpen = true"
         >
             <PanelLeftOpen class="size-4" />
         </button>

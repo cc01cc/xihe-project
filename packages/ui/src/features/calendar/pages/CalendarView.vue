@@ -160,7 +160,9 @@ const actualSelectedKey = computed(() => calendarDayKey(actualSelectedDate.value
 const selectedGridKey = computed(() => calendarDayKey(anchorDate.value));
 const actualDayEvents = computed(() => {
     const layout = buildCalendarDayLayout(visibleEvents.value, actualSelectedDate.value);
-    return layout?.segments.map((segment) => segment.event) ?? [];
+    const unique = new Map<string, CalendarEventRow>();
+    for (const segment of layout?.segments ?? []) unique.set(segment.event.id, segment.event);
+    return [...unique.values()];
 });
 const actualDayLabel = computed(() =>
     new Intl.DateTimeFormat(locale.value.startsWith("zh") ? "zh-Hans" : "en", {
@@ -805,12 +807,6 @@ onMounted(() => {
                                 :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
                                 :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
                                 @select="syncMonthSelection"
-                            />
-                            <CalendarDayPeek
-                                :events="visibleEvents"
-                                :date="actualSelectedDate"
-                                :focused-event-id="focusedCalendarId ?? ''"
-                                @open="openPeekEvent"
                             />
                             <section
                                 v-if="actualDayEvents.length > 0"

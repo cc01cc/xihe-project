@@ -96,60 +96,30 @@ interface WorkspaceOption {
     name: string;
 }
 
-/** 公告区文案集中在脚本里，模板只做插值（硬编码文案门只扫静态 text/可见属性）。 */
-const announcementCopy = {
-    title: "公告",
-    description: "持久公告正文来自数据库；页面只消费 announcementId + channelId 级刷新提示。",
-    publish: "发布公告",
-    publishing: "发布中…",
-    subscriptions: "订阅设置",
-    subscriptionsHint: "订阅只决定即时推送；可见性仍由公告自身决定。",
-    loading: "公告加载中…",
-    loadFailed: "公告加载失败",
-    retry: "重试",
-    emptyTitle: "暂无公告",
-    emptyDesc: "当前没有可见公告。发布一条 broadcast 公告后，它会出现在这里。",
-    unread: "未读",
-    markRead: "标记已读",
-    workspace: "工作区",
-    channel: "通道",
-    visibility: "可见性",
-    notify: "通知",
-    titleField: "标题",
-    bodyField: "正文",
-    titlePlaceholder: "一句话说明这条公告",
-    bodyPlaceholder: "公告正文；不要在这里修改任务状态或决策正文。",
-    cancel: "取消",
-    publishFailed: "发布失败",
-    workspaceRequired: "请选择工作区",
-    titleRequired: "请填写标题与正文",
-    noWorkspace: "没有可用工作区",
-} as const;
-
-const CHANNEL_LABELS: Record<AnnouncementChannel, string> = {
-    broadcast: "广播",
-    discussion: "讨论",
-    system: "系统",
-    incident: "事件",
+const CHANNEL_LABEL_KEYS: Record<AnnouncementChannel, string> = {
+    broadcast: "userQuestions.announcements.channelBroadcast",
+    discussion: "userQuestions.announcements.channelDiscussion",
+    system: "userQuestions.announcements.channelSystem",
+    incident: "userQuestions.announcements.channelIncident",
 };
 const CHANNEL_OPTIONS: AnnouncementChannel[] = ["broadcast", "discussion", "incident"];
-const VISIBILITY_LABELS: Record<AnnouncementVisibility, string> = {
-    private: "仅相关人",
-    workspace: "工作区",
-    instance: "全实例",
+const VISIBILITY_LABEL_KEYS: Record<AnnouncementVisibility, string> = {
+    private: "userQuestions.announcements.visibilityPrivate",
+    workspace: "userQuestions.announcements.visibilityWorkspace",
+    instance: "userQuestions.announcements.visibilityInstance",
 };
 const VISIBILITY_OPTIONS: AnnouncementVisibility[] = ["private", "workspace", "instance"];
-const NOTIFY_LABELS: Record<AnnouncementNotify, string> = {
-    none: "不推送",
-    digest: "摘要",
-    immediate: "即时",
+const NOTIFY_LABEL_KEYS: Record<AnnouncementNotify, string> = {
+    none: "userQuestions.announcements.notifyNone",
+    digest: "userQuestions.announcements.notifyDigest",
+    immediate: "userQuestions.announcements.notifyImmediate",
 };
 const NOTIFY_OPTIONS: AnnouncementNotify[] = ["none", "digest", "immediate"];
-const SUBSCRIPTION_LABELS: Record<AnnouncementSubscription, string> = {
-    all: "全部",
-    mentions: "仅提及我",
-    digest: "摘要",
-    none: "不接收",
+const SUBSCRIPTION_LABEL_KEYS: Record<AnnouncementSubscription, string> = {
+    all: "userQuestions.announcements.subscriptionAll",
+    mentions: "userQuestions.announcements.subscriptionMentions",
+    digest: "userQuestions.announcements.subscriptionDigest",
+    none: "userQuestions.announcements.subscriptionNone",
 };
 const SUBSCRIPTION_OPTIONS: AnnouncementSubscription[] = ["all", "mentions", "digest", "none"];
 
@@ -330,13 +300,13 @@ function announcementPayload(): Record<string, unknown> {
 async function publishAnnouncement(): Promise<void> {
     publishError.value = "";
     if (!publishForm.value.title.trim() || !publishForm.value.body.trim()) {
-        publishError.value = announcementCopy.titleRequired;
+        publishError.value = t("userQuestions.announcements.titleRequired");
         return;
     }
     const isInstance = publishForm.value.visibility === "instance";
     const workspaceId = publishForm.value.workspaceId;
     if (!isInstance && !workspaceId) {
-        publishError.value = announcementCopy.workspaceRequired;
+        publishError.value = t("userQuestions.announcements.workspaceRequired");
         return;
     }
     publishBusy.value = true;
@@ -361,26 +331,30 @@ async function publishAnnouncement(): Promise<void> {
         showAnnouncementComposer.value = false;
         await reloadAnnouncements();
     } catch (cause) {
-        publishError.value = presentCauseError(t, cause, announcementCopy.publishFailed).copy;
+        publishError.value = presentCauseError(
+            t,
+            cause,
+            t("userQuestions.announcements.publishFailed"),
+        ).copy;
     } finally {
         publishBusy.value = false;
     }
 }
 
 function channelLabel(channel: AnnouncementChannel): string {
-    return CHANNEL_LABELS[channel];
+    return t(CHANNEL_LABEL_KEYS[channel]);
 }
 
 function visibilityLabel(visibility: AnnouncementVisibility): string {
-    return VISIBILITY_LABELS[visibility];
+    return t(VISIBILITY_LABEL_KEYS[visibility]);
 }
 
 function notifyLabel(notify: AnnouncementNotify): string {
-    return NOTIFY_LABELS[notify];
+    return t(NOTIFY_LABEL_KEYS[notify]);
 }
 
 function subscriptionLabel(subscription: AnnouncementSubscription): string {
-    return SUBSCRIPTION_LABELS[subscription];
+    return t(SUBSCRIPTION_LABEL_KEYS[subscription]);
 }
 
 function retry(): void {
@@ -488,10 +462,10 @@ onMounted(() => {
                 <div class="min-w-0">
                     <h2 class="flex items-center gap-1.5 text-sm font-medium">
                         <Megaphone class="size-4 text-muted-foreground" aria-hidden="true" />
-                        {{ announcementCopy.title }}
+                        {{ t("userQuestions.announcements.title") }}
                     </h2>
                     <p class="mt-0.5 text-xs text-muted-foreground">
-                        {{ announcementCopy.description }}
+                        {{ t("userQuestions.announcements.description") }}
                     </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
@@ -511,7 +485,7 @@ onMounted(() => {
                         @click="openAnnouncementComposer"
                     >
                         <Plus class="size-3.5" aria-hidden="true" />
-                        {{ announcementCopy.publish }}
+                        {{ t("userQuestions.announcements.publish") }}
                     </Button>
                 </div>
             </div>
@@ -522,10 +496,10 @@ onMounted(() => {
                 data-testid="notifications-announcements-subscriptions"
             >
                 <summary class="cursor-pointer text-xs font-medium">
-                    {{ announcementCopy.subscriptions }}
+                    {{ t("userQuestions.announcements.subscriptions") }}
                 </summary>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    {{ announcementCopy.subscriptionsHint }}
+                    {{ t("userQuestions.announcements.subscriptionsHint") }}
                 </p>
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
                     <label
@@ -560,14 +534,14 @@ onMounted(() => {
             >
                 <div class="grid gap-2 sm:grid-cols-2">
                     <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ announcementCopy.workspace }}</span>
+                        <span>{{ t("userQuestions.announcements.workspace") }}</span>
                         <select
                             v-model="publishForm.workspaceId"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                             :disabled="publishForm.visibility === 'instance'"
                         >
                             <option v-if="workspaceOptions.length === 0" value="">
-                                {{ announcementCopy.noWorkspace }}
+                                {{ t("userQuestions.announcements.noWorkspace") }}
                             </option>
                             <option
                                 v-for="workspace in workspaceOptions"
@@ -579,7 +553,7 @@ onMounted(() => {
                         </select>
                     </label>
                     <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ announcementCopy.channel }}</span>
+                        <span>{{ t("userQuestions.announcements.channel") }}</span>
                         <select
                             v-model="publishForm.channel"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
@@ -594,7 +568,7 @@ onMounted(() => {
                         </select>
                     </label>
                     <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ announcementCopy.visibility }}</span>
+                        <span>{{ t("userQuestions.announcements.visibility") }}</span>
                         <select
                             v-model="publishForm.visibility"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
@@ -609,7 +583,7 @@ onMounted(() => {
                         </select>
                     </label>
                     <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ announcementCopy.notify }}</span>
+                        <span>{{ t("userQuestions.announcements.notify") }}</span>
                         <select
                             v-model="publishForm.notify"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
@@ -621,20 +595,20 @@ onMounted(() => {
                     </label>
                 </div>
                 <label class="flex flex-col gap-1 text-xs">
-                    <span>{{ announcementCopy.titleField }}</span>
+                    <span>{{ t("userQuestions.announcements.titleField") }}</span>
                     <input
                         v-model="publishForm.title"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
-                        :placeholder="announcementCopy.titlePlaceholder"
+                        :placeholder="t('userQuestions.announcements.titlePlaceholder')"
                         maxlength="200"
                     />
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
-                    <span>{{ announcementCopy.bodyField }}</span>
+                    <span>{{ t("userQuestions.announcements.bodyField") }}</span>
                     <textarea
                         v-model="publishForm.body"
                         class="min-h-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-                        :placeholder="announcementCopy.bodyPlaceholder"
+                        :placeholder="t('userQuestions.announcements.bodyPlaceholder')"
                         maxlength="20000"
                     />
                 </label>
@@ -643,10 +617,14 @@ onMounted(() => {
                 </p>
                 <div class="flex justify-end gap-2">
                     <Button variant="ghost" size="sm" @click="showAnnouncementComposer = false">
-                        {{ announcementCopy.cancel }}
+                        {{ t("userQuestions.announcements.cancel") }}
                     </Button>
                     <Button size="sm" :disabled="publishBusy" @click="publishAnnouncement">
-                        {{ publishBusy ? announcementCopy.publishing : announcementCopy.publish }}
+                        {{
+                            publishBusy
+                                ? t("userQuestions.announcements.publishing")
+                                : t("userQuestions.announcements.publish")
+                        }}
                     </Button>
                 </div>
             </div>
@@ -657,7 +635,7 @@ onMounted(() => {
                 data-testid="notifications-announcements-loading"
             >
                 <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
-                {{ announcementCopy.loading }}
+                {{ t("userQuestions.announcements.loading") }}
             </div>
             <div
                 v-else-if="announcementError"
@@ -665,10 +643,10 @@ onMounted(() => {
                 role="alert"
                 data-testid="notifications-announcements-error"
             >
-                <span>{{ announcementCopy.loadFailed }}</span>
+                <span>{{ t("userQuestions.announcements.loadFailed") }}</span>
                 <Button variant="outline" size="sm" @click="reloadAnnouncements">
                     <RefreshCw class="size-3.5" aria-hidden="true" />
-                    {{ announcementCopy.retry }}
+                    {{ t("userQuestions.announcements.retry") }}
                 </Button>
             </div>
             <Empty
@@ -676,8 +654,10 @@ onMounted(() => {
                 data-testid="notifications-announcements-empty"
             >
                 <EmptyHeader>
-                    <EmptyTitle>{{ announcementCopy.emptyTitle }}</EmptyTitle>
-                    <EmptyDescription>{{ announcementCopy.emptyDesc }}</EmptyDescription>
+                    <EmptyTitle>{{ t("userQuestions.announcements.emptyTitle") }}</EmptyTitle>
+                    <EmptyDescription>{{
+                        t("userQuestions.announcements.emptyDesc")
+                    }}</EmptyDescription>
                 </EmptyHeader>
             </Empty>
             <div v-else class="flex flex-col gap-2">
@@ -712,7 +692,7 @@ onMounted(() => {
                             v-if="!row.read"
                             class="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground"
                         >
-                            {{ announcementCopy.unread }}
+                            {{ t("userQuestions.announcements.unread") }}
                         </span>
                         <span class="shrink-0 text-xs text-muted-foreground">
                             {{ formatDateTime(row.createdAt) }}

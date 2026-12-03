@@ -237,6 +237,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
             removeListener: () => undefined,
             dispatchEvent: () => false,
         })) as unknown as typeof window.matchMedia);
+        localStorage.setItem("xihe-global-rail", JSON.stringify({ open: false, width: 192 }));
         vi.resetModules();
         const { default: FreshAppLayout } = await import("../AppLayout.vue");
         const { default: FreshSidebar } = await import("../../components/sidebar/Sidebar.vue");

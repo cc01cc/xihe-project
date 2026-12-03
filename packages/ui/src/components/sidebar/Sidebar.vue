@@ -3,19 +3,15 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
-    CalendarDays,
     CircleUser,
     FolderOpen,
-    Inbox,
     LayoutGrid,
-    ListChecks,
     LogOut,
     MessageSquare,
     MoreHorizontal,
     PanelLeftClose,
     Plus,
     Search,
-    Settings,
     X,
 } from "@lucide/vue";
 import {
@@ -48,8 +44,7 @@ import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
 import { standaloneChatPath, WORKSPACE_PICKER_PATH, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
-import { defaultLayerPath } from "../../lib/settingsIa";
-import { CALENDAR_PATH, NOTIFICATIONS_PATH, SCHEDULED_TASKS_PATH } from "../../lib/globalModules";
+import { GLOBAL_MODULES } from "../../lib/globalModules";
 
 const props = defineProps<{
     /**
@@ -91,6 +86,14 @@ const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
  * 展开状态 —— 工作台只写 `storedNavOpen`，从不回写全局 rail。
  */
 const railCollapsed = computed(() => !globalRail.value.open);
+const mobileGlobalModules = computed(() =>
+    GLOBAL_MODULES.map((module) => ({
+        id: module.id,
+        labelKey: module.labelKey,
+        icon: module.icon,
+        href: module.id === "workbench" ? WORKSPACE_PICKER_PATH : module.path,
+    })),
+);
 
 /**
  * task-1469：只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
@@ -238,6 +241,14 @@ function navigateGlobal(path: string) {
     void router.push(path);
 }
 
+function navigateMobileModule(module: { id: string; href: string }) {
+    if (module.id === "workbench") {
+        navigateWorkspacePicker();
+        return;
+    }
+    navigateGlobal(module.href);
+}
+
 /**
  * 导入完成：关对话框，并在**文件树确实已加载**时刷新它（与 `WorkspaceView` 里
  * `@completed` 的 `ws.refreshTree()` 保平）。树从未加载过（例如用户停在二级页）
@@ -248,11 +259,6 @@ function onSourceImportCompleted() {
     if (auth.currentWorkspaceId !== sourceImportWorkspaceId.value) return;
     const ws = useWorkspaceStore();
     if (ws.treeLoadedAt !== null) void ws.refreshTree();
-}
-
-/** task-113：指向最终地址（`lib/settingsIa` 的 SSOT），不再依赖 `/settings/config` 的 redirect。 */
-function navigateSettings() {
-    void router.push(defaultLayerPath("instance"));
 }
 
 /** task-1434：与 GlobalRail 同口径 —— 退出登录先确认，取消则原地不动、不产生登出请求。 */
@@ -484,48 +490,23 @@ function handleLogout() {
 
             <div
                 v-if="isMobile"
-                class="shrink-0 space-y-1 border-t border-sidebar-border px-3 py-3"
+                class="max-h-[55dvh] shrink-0 space-y-1 overflow-y-auto border-t border-sidebar-border px-3 py-3"
             >
                 <!--
-                    移动端没有 GlobalRail。首页 picker 提供同样入口；进入工作区后，
-                    这一组把全局面继续留在现有侧栏抽屉里，不另造移动导航壳。
+                    移动端没有 GlobalRail。这里与首页 picker、桌面 rail 同源投影
+                    `GLOBAL_MODULES`，不再手写第二套模块清单。
                 -->
                 <nav class="space-y-1" :aria-label="t('workspacePicker.linksTitle')">
                     <a
-                        :href="WORKSPACE_PICKER_PATH"
-                        data-testid="sidebar-all-workspaces"
-                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                        @click.prevent="navigateWorkspacePicker"
+                        v-for="item in mobileGlobalModules"
+                        :key="item.id"
+                        :href="item.href"
+                        :data-testid="`sidebar-global-${item.id}`"
+                        class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        @click.prevent="navigateMobileModule(item)"
                     >
-                        <LayoutGrid class="size-4" aria-hidden="true" />
-                        {{ t("sidebar.allWorkspaces") }}
-                    </a>
-                    <a
-                        :href="CALENDAR_PATH"
-                        data-testid="sidebar-global-calendar"
-                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                        @click.prevent="navigateGlobal(CALENDAR_PATH)"
-                    >
-                        <CalendarDays class="size-4" aria-hidden="true" />
-                        {{ t("workspaceNav.calendar") }}
-                    </a>
-                    <a
-                        :href="NOTIFICATIONS_PATH"
-                        data-testid="sidebar-global-messages"
-                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                        @click.prevent="navigateGlobal(NOTIFICATIONS_PATH)"
-                    >
-                        <Inbox class="size-4" aria-hidden="true" />
-                        {{ t("common.messages") }}
-                    </a>
-                    <a
-                        :href="SCHEDULED_TASKS_PATH"
-                        data-testid="sidebar-global-scheduled-tasks"
-                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                        @click.prevent="navigateGlobal(SCHEDULED_TASKS_PATH)"
-                    >
-                        <ListChecks class="size-4" aria-hidden="true" />
-                        {{ t("workspacePicker.linkAutomations") }}
+                        <component :is="item.icon" class="size-4" aria-hidden="true" />
+                        {{ t(item.labelKey) }}
                     </a>
                 </nav>
                 <!-- task-1441：收起/关闭面板从区头移到底栏（桌面版见上方 sidebar-collapse）。 -->
@@ -545,14 +526,6 @@ function handleLogout() {
                     <CircleUser class="size-4" aria-hidden="true" />
                     <span class="truncate">{{ auth.userName }}</span>
                 </div>
-                <button
-                    data-testid="sidebar-settings"
-                    class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-                    @click="navigateSettings"
-                >
-                    <Settings class="size-4" aria-hidden="true" />
-                    {{ t("sidebar.settings") }}
-                </button>
                 <button
                     data-testid="sidebar-logout"
                     class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"

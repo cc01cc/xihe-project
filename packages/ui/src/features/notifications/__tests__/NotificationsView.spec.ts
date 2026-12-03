@@ -5,6 +5,7 @@ import type { Pinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import { i18n } from "../../../i18n";
+import { messages as userQuestionMessages } from "../../../i18n/messages/userQuestions";
 import { request } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import { useAgentStore } from "../../../stores/agent";
@@ -22,6 +23,13 @@ vi.mock("../../../composables/api", async (importOriginal) => {
 
 const requestMock = vi.mocked(request);
 let pinia: Pinia;
+
+function flattenKeys(value: unknown, prefix = ""): string[] {
+    if (!value || typeof value !== "object") return [prefix];
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) =>
+        flattenKeys(child, prefix ? `${prefix}.${key}` : key),
+    );
+}
 
 function question() {
     return {
@@ -94,6 +102,50 @@ beforeEach(() => {
 });
 
 describe("NotificationsView", () => {
+    it("keeps notification-page keys identical in zh-Hans and en", () => {
+        const zh = flattenKeys(userQuestionMessages["zh-Hans"].userQuestions);
+        const en = flattenKeys(userQuestionMessages.en.userQuestions);
+        expect(en.sort()).toEqual(zh.sort());
+    });
+
+    it("does not leak Chinese or bare keys anywhere on the English page", async () => {
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        try {
+            const { wrapper } = await mountPage();
+            const page = wrapper.get('[data-testid="notifications-page"]').text();
+            expect(page).not.toMatch(/[\u3400-\u9fff]/);
+            expect(page).not.toContain("userQuestions.");
+        } finally {
+            i18n.global.locale.value = previousLocale;
+        }
+    });
+
+    it("renders announcement chrome in English without Chinese or bare keys", async () => {
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        try {
+            const { wrapper } = await mountPage();
+            const section = wrapper.get('[data-testid="notifications-announcements"]');
+            expect(section.text()).toContain("Announcements");
+            expect(section.text()).toContain("Publish announcement");
+            expect(section.text()).not.toMatch(/[\u3400-\u9fff]/);
+            expect(section.text()).not.toContain("userQuestions.announcements");
+
+            await wrapper
+                .get('[data-testid="notifications-announcements-publish"]')
+                .trigger("click");
+            await flushPromises();
+            const composer = wrapper.get('[data-testid="notifications-announcements-composer"]');
+            expect(composer.text()).toContain("Workspace");
+            expect(composer.text()).toContain("Channel");
+            expect(composer.text()).toContain("Visibility");
+            expect(composer.text()).not.toMatch(/[\u3400-\u9fff]/);
+        } finally {
+            i18n.global.locale.value = previousLocale;
+        }
+    });
+
     it("keeps a single focusable main landmark for the notifications page", async () => {
         const { wrapper } = await mountPage();
 
@@ -110,6 +162,7 @@ describe("NotificationsView", () => {
         agent.pendingApprovalSummaries = [
             {
                 sessionId: "44444444-4444-4444-8444-444444444444",
+                workspaceId: "55555555-5555-4555-8555-555555555555",
                 count: 2,
                 oldestRequestedAt: "2026-11-06T12:00:00Z",
             },
@@ -144,6 +197,7 @@ describe("NotificationsView", () => {
         agent.pendingApprovalSummaries = [
             {
                 sessionId: "44444444-4444-4444-8444-444444444444",
+                workspaceId: "55555555-5555-4555-8555-555555555555",
                 count: 1,
                 oldestRequestedAt: "2026-11-06T12:00:00Z",
             },

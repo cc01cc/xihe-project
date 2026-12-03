@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle, RefreshCw, TriangleAlert } from "@lucide/vue";
+import { CheckCircle2, LoaderCircle, RefreshCw, TriangleAlert } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { EntityRef } from "../../../lib/entityRoutes";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import { Button } from "../../../components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 
 interface GapDecision {
@@ -95,19 +94,36 @@ onMounted(() => void load());
 
 <template>
     <section
-        class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4"
+        class="rounded-xl border p-4"
+        :class="hasRows ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/60 bg-muted/20'"
         data-testid="decision-gap-alert"
-        aria-live="polite"
+        :data-state="hasRows ? 'warning' : 'healthy'"
+        :aria-live="hasRows ? 'polite' : undefined"
     >
         <header class="flex items-start justify-between gap-3">
             <div class="flex items-start gap-2">
-                <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                <TriangleAlert
+                    v-if="hasRows"
+                    class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300"
+                />
+                <CheckCircle2
+                    v-else
+                    class="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
+                />
                 <div>
                     <h2 class="text-sm font-semibold">
-                        {{ t("userQuestions.decisionGap.title") }}
+                        {{
+                            hasRows
+                                ? t("userQuestions.decisionGap.title")
+                                : t("userQuestions.decisionGap.emptyTitle")
+                        }}
                     </h2>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t("userQuestions.decisionGap.description") }}
+                        {{
+                            hasRows
+                                ? t("userQuestions.decisionGap.description")
+                                : t("userQuestions.decisionGap.emptyDescription")
+                        }}
                     </p>
                 </div>
             </div>
@@ -130,15 +146,7 @@ onMounted(() => void load());
                 {{ t("userQuestions.decisionGap.retry") }}
             </Button>
         </div>
-        <Empty v-else-if="!hasRows" class="py-4">
-            <EmptyHeader>
-                <EmptyTitle>{{ t("userQuestions.decisionGap.emptyTitle") }}</EmptyTitle>
-                <EmptyDescription>{{
-                    t("userQuestions.decisionGap.emptyDescription")
-                }}</EmptyDescription>
-            </EmptyHeader>
-        </Empty>
-        <ul v-else class="mt-3 space-y-2">
+        <ul v-if="!loading && !error && hasRows" class="mt-3 space-y-2">
             <li
                 v-for="row in rows"
                 :key="row.id"

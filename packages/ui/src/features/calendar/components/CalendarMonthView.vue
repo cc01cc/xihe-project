@@ -85,6 +85,49 @@ function eventSummary(key: string): Array<{
     return [...rows.values()];
 }
 
+const SOURCE_ORDER: readonly CalendarActualSource[] = [
+    "human_confirmed",
+    "agent_reported",
+    "linked_run",
+    "system_observed",
+];
+
+function sourceDotClass(source: CalendarActualSource): string {
+    switch (source) {
+        case "human_confirmed":
+            return "bg-emerald-500";
+        case "agent_reported":
+            return "bg-sky-500";
+        case "system_observed":
+            return "bg-teal-500";
+        default:
+            return "bg-violet-500";
+    }
+}
+
+const sourceLegend = computed(() => {
+    const present = new Set(
+        props.events
+            .map((event) => event.actualSource)
+            .filter((source): source is CalendarActualSource => source !== null),
+    );
+    return SOURCE_ORDER.filter((source) => present.has(source)).map((source) => ({
+        source,
+        label: t(ACTUAL_SOURCE_LABEL_KEYS[source]),
+        dotClass: sourceDotClass(source),
+    }));
+});
+
+function dayAriaLabel(cell: { key: string; isToday: boolean }): string {
+    const base = cell.isToday
+        ? t("workspaceNav.calendarPage.month.todayDate", { date: cell.key })
+        : cell.key;
+    const events = eventSummary(cell.key)
+        .map((row) => [row.mobileLabel, row.status, row.source].filter(Boolean).join(" · "))
+        .join("; ");
+    return events ? `${base}: ${events}` : base;
+}
+
 function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSource | null): string {
     if (actualSource) {
         if (actualSource === "human_confirmed") {
@@ -118,6 +161,22 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
             · {{ emptyBody ?? t("workspaceNav.calendarPage.month.emptyBody") }}
         </p>
         <div
+            v-if="showEventSource && sourceLegend.length > 0"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-muted-foreground"
+            data-testid="calendar-source-legend"
+            role="group"
+            :aria-label="t('workspaceNav.calendarPage.actualHint')"
+        >
+            <span
+                v-for="item in sourceLegend"
+                :key="item.source"
+                class="inline-flex items-center gap-1"
+            >
+                <span class="size-1.5 rounded-full" :class="item.dotClass" aria-hidden="true" />
+                <span>{{ item.label }}</span>
+            </span>
+        </div>
+        <div
             class="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
             data-testid="calendar-month-grid"
             :aria-label="t('workspaceNav.calendarPage.month.grid')"
@@ -150,11 +209,7 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
                     :data-testid="`calendar-month-day-${cell.key}`"
                     :data-in-month="cell.inMonth ? 'true' : 'false'"
                     :aria-pressed="selectedKey === cell.key"
-                    :aria-label="
-                        cell.isToday
-                            ? t('workspaceNav.calendarPage.month.todayDate', { date: cell.key })
-                            : cell.key
-                    "
+                    :aria-label="dayAriaLabel(cell)"
                     @click="emit('select', cell.date)"
                 >
                     <span

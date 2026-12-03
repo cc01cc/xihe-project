@@ -66,6 +66,7 @@ function makeRouter(): Router {
         routes: [
             { path: "/", component: { template: "<div />" } },
             { path: "/scheduled-tasks", component: { template: "<div />" } },
+            { path: "/workspace", redirect: "/workbench" },
             { path: "/workbench", component: { template: "<div />" } },
             {
                 path: "/workbench/:workspaceId/scheduled-tasks",
@@ -107,7 +108,7 @@ describe("ScheduledTasksOverviewView", () => {
         expect(wrapper.text()).not.toContain("暂无数据");
 
         const action = wrapper.get('[data-testid="scheduled-tasks-overview-empty-action"]');
-        expect(action.attributes("href")).toBe("/workbench");
+        expect(action.attributes("href")).toBe("/workspace");
         await action.trigger("click");
         await flushPromises();
         expect(router.currentRoute.value.path).toBe("/workbench");

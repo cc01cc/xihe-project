@@ -487,37 +487,33 @@ describe("WorkspacePicker", () => {
         expect(alert.text()).not.toContain("raw backend detail");
     });
 
-    it("全局跳转入口给出 href，并覆盖移动端缺失的日历 / 消息 / 自动化总览", async () => {
+    it("全局导航从 GLOBAL_MODULES 单一投影，并保留 44px 命中区", async () => {
         mocks.listWorkspaces.mockResolvedValue([]);
 
         const wrapper = mountPicker();
         await flushPromises();
 
         const links = wrapper.get('[data-testid="workspace-picker-links"]');
-        expect(links.get('[data-testid="workspace-picker-link-calendar"]').attributes("href")).toBe(
-            "/calendar",
-        );
-        expect(links.get('[data-testid="workspace-picker-link-messages"]').attributes("href")).toBe(
-            "/notifications",
-        );
-        expect(
-            links.get('[data-testid="workspace-picker-link-scheduled-tasks"]').attributes("href"),
-        ).toBe("/scheduled-tasks");
-        expect(links.get('[data-testid="workspace-picker-link-members"]').attributes("href")).toBe(
-            "/members",
-        );
-        expect(
-            links.get('[data-testid="workspace-picker-link-resources"]').attributes("href"),
-        ).toBe("/resources");
-        expect(links.get('[data-testid="workspace-picker-link-settings"]').attributes("href")).toBe(
-            "/settings",
-        );
+        const expected = [
+            ["calendar", "/calendar"],
+            ["notifications", "/notifications"],
+            ["scheduled-tasks", "/scheduled-tasks"],
+            ["org-members", "/members"],
+            ["resources", "/resources/scratchpad"],
+            ["settings", "/settings/instance/model-config"],
+        ] as const;
+        for (const [id, href] of expected) {
+            const link = links.get(`[data-testid="workspace-picker-link-${id}"]`);
+            expect(link.attributes("href")).toBe(href);
+            expect(link.classes()).toContain("min-h-11");
+        }
+        expect(links.findAll("a")).toHaveLength(expected.length);
 
         await links.get('[data-testid="workspace-picker-link-settings"]').trigger("click");
-        expect(mocks.push).toHaveBeenCalledWith("/settings");
+        expect(mocks.push).toHaveBeenCalledWith("/settings/instance/model-config");
         await links.get('[data-testid="workspace-picker-link-calendar"]').trigger("click");
         expect(mocks.push).toHaveBeenCalledWith("/calendar");
-        await links.get('[data-testid="workspace-picker-link-messages"]').trigger("click");
+        await links.get('[data-testid="workspace-picker-link-notifications"]').trigger("click");
         expect(mocks.push).toHaveBeenCalledWith("/notifications");
         await links.get('[data-testid="workspace-picker-link-scheduled-tasks"]').trigger("click");
         expect(mocks.push).toHaveBeenCalledWith("/scheduled-tasks");

@@ -121,6 +121,7 @@ watch(
         将来切 `offcanvas`/`icon` 折叠时只改一个 prop，而不是再去引第二个宽度数字。
     -->
     <div
+        data-testid="settings-layout"
         class="flex min-h-svh w-full bg-background text-foreground"
         :style="{
             '--settings-sidebar-width': '300px',

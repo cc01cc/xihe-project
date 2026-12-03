@@ -234,26 +234,27 @@ describe("Sidebar", () => {
         expect(pushSpy).toHaveBeenCalledWith("/workspace");
     });
 
-    it("keeps calendar, messages, automations, and the picker reachable in the mobile drawer", async () => {
+    it("projects every global module into the mobile drawer with 44px targets", async () => {
         mockAuth();
         const wrapper = await mountSidebar({ isMobile: true });
 
-        expect(wrapper.get('[data-testid="sidebar-all-workspaces"]').attributes("href")).toBe(
-            "/workspace",
-        );
-        expect(wrapper.get('[data-testid="sidebar-global-calendar"]').attributes("href")).toBe(
-            "/calendar",
-        );
-        expect(wrapper.get('[data-testid="sidebar-global-messages"]').attributes("href")).toBe(
-            "/notifications",
-        );
-        expect(
-            wrapper.get('[data-testid="sidebar-global-scheduled-tasks"]').attributes("href"),
-        ).toBe("/scheduled-tasks");
-
+        const expected = [
+            ["workbench", "/workspace"],
+            ["calendar", "/calendar"],
+            ["notifications", "/notifications"],
+            ["org-members", "/members"],
+            ["resources", "/resources/scratchpad"],
+            ["settings", "/settings/instance/model-config"],
+            ["scheduled-tasks", "/scheduled-tasks"],
+        ] as const;
+        for (const [id, href] of expected) {
+            const link = wrapper.get(`[data-testid="sidebar-global-${id}"]`);
+            expect(link.attributes("href")).toBe(href);
+            expect(link.classes()).toContain("min-h-11");
+        }
         await wrapper.get('[data-testid="sidebar-global-calendar"]').trigger("click");
         expect(pushSpy).toHaveBeenLastCalledWith("/calendar");
-        await wrapper.get('[data-testid="sidebar-all-workspaces"]').trigger("click");
+        await wrapper.get('[data-testid="sidebar-global-workbench"]').trigger("click");
         expect(pushSpy).toHaveBeenLastCalledWith("/workspace");
     });
 

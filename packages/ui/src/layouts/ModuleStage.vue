@@ -16,13 +16,18 @@ const route = useRoute();
 const documentScroll = computed(() => moduleForPath(route.path ?? "")?.id === "settings");
 
 /**
- * task-1817：三个实例级全局模块在 390px 下没有工作区侧栏可承接导航。
+ * task-1817 / task-1823：实例级全局模块在 390px 下没有工作区侧栏可承接导航。
  * 出口统一由舞台提供，页面本身不各造一条返回按钮。
+ *
+ * settings 不在这里：它已有自己的移动头（含 BackToChatButton 与设置导航抽屉），
+ * 再叠一层会造成两个返回出口。其余模块由舞台统一给“返回工作台 + 全局菜单”。
  */
 const MOBILE_GLOBAL_EXIT_MODULE_IDS = new Set<GlobalModuleId>([
     "calendar",
     "notifications",
     "org-members",
+    "resources",
+    "scheduled-tasks",
 ]);
 const mobileGlobalModule = computed(() => {
     const module = moduleForPath(route.path ?? "");

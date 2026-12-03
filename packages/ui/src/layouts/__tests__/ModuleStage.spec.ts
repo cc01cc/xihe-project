@@ -23,7 +23,7 @@ describe("ModuleStage (PLAN-0762 T2.2)", () => {
             },
             slots: { default: "<div data-testid='slot-child'>module</div>" },
         });
-        expect(wrapper.get('[data-testid="module-stage"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="module-stage"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="slot-child"]').text()).toBe("module");
         // 舞台的职责只有一条：flex 子项 + min-h-0，让模块拿到剩余高度；不接管模块内部布局。
         const classes = wrapper.get('[data-testid="module-stage"]').classes();
@@ -31,13 +31,15 @@ describe("ModuleStage (PLAN-0762 T2.2)", () => {
         expect(classes).toContain("min-h-0");
     });
 
-    it("adds the mobile global exit header only for calendar, messages, and org members", async () => {
+    it("adds the mobile global exit header for every instance module without its own exit", async () => {
         const router = createRouter({
             history: createMemoryHistory(),
             routes: [
                 { path: "/calendar", component: { template: "<div />" } },
                 { path: "/notifications", component: { template: "<div />" } },
                 { path: "/members", component: { template: "<div />" } },
+                { path: "/resources/credentials", component: { template: "<div />" } },
+                { path: "/scheduled-tasks", component: { template: "<div />" } },
                 { path: "/settings", component: { template: "<div />" } },
             ],
         });
@@ -55,7 +57,18 @@ describe("ModuleStage (PLAN-0762 T2.2)", () => {
         expect(wrapper.get('[data-testid="mobile-module-home"]').attributes("href")).toBe(
             "/workspace",
         );
-        expect(wrapper.get('[data-testid="mobile-module-menu"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="mobile-module-menu"]').exists()).toBe(true);
+
+        for (const path of [
+            "/notifications",
+            "/members",
+            "/resources/credentials",
+            "/scheduled-tasks",
+        ]) {
+            await router.push(path);
+            await wrapper.vm.$nextTick();
+            expect(wrapper.find('[data-testid="mobile-module-exits"]').exists()).toBe(true);
+        }
 
         await router.push("/settings");
         await wrapper.vm.$nextTick();

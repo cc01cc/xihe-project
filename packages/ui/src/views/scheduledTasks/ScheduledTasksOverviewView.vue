@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { CalendarClock, LoaderCircle, RefreshCw } from "@lucide/vue";
 import { Button } from "../../components/ui/button";
 import {
@@ -14,9 +15,12 @@ import {
     useScheduledTasksStore,
     type ScheduledTaskOverviewRow,
 } from "../../features/workspace/stores/scheduledTasks";
+import { WORKSPACE_PICKER_PATH } from "../../lib/routes";
+import { navigateToWorkspacePicker } from "../../lib/workspacePickerNavigation";
 import type { ScheduledTask, ScheduledTaskStatus } from "../../types";
 
 const { t } = useI18n();
+const router = useRouter();
 const store = useScheduledTasksStore();
 
 const rows = computed(() => store.overviewRows);
@@ -108,6 +112,10 @@ function taskLabel(task: ScheduledTask): string {
 
 function load(force = false) {
     void store.fetchScheduledTaskOverview({ force });
+}
+
+function openWorkspacePicker(): void {
+    navigateToWorkspacePicker(router);
 }
 
 onMounted(() => load());
@@ -221,12 +229,13 @@ onMounted(() => load());
                     {{ t("workspace.scheduledTasks.emptyDescription") }}
                 </p>
                 <Button as-child variant="outline" size="sm" class="mt-4">
-                    <router-link
-                        to="/workbench"
+                    <a
+                        :href="WORKSPACE_PICKER_PATH"
                         data-testid="scheduled-tasks-overview-empty-action"
+                        @click.prevent="openWorkspacePicker"
                     >
                         {{ t("resources.workspaceMissing.action") }}
-                    </router-link>
+                    </a>
                 </Button>
             </div>
 

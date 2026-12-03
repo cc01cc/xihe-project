@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe("collaboration refs UI", () => {
     it("loads decision gaps and derives their routes from structured refs", async () => {
-        requestMock.mockImplementation(async (url) => {
+        requestMock.mockImplementation(async () => {
             return [
                 {
                     id: DECISION,
@@ -52,6 +52,21 @@ describe("collaboration refs UI", () => {
         expect(wrapper.get("a").attributes("href")).toBe(
             `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
         );
+    });
+
+    it("renders zero decision gaps as a neutral healthy state, not a warning", async () => {
+        const wrapper = mount(DecisionGapAlert, {
+            props: { workspaceId: WORKSPACE, decisions: [] },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const alert = wrapper.get('[data-testid="decision-gap-alert"]');
+        expect(alert.attributes("data-state")).toBe("healthy");
+        expect(alert.attributes("aria-live")).toBeUndefined();
+        expect(alert.classes()).not.toContain("bg-amber-500/10");
+        expect(alert.text()).toContain("没有落空决策");
+        expect(alert.text()).not.toContain("生效未落实");
     });
 
     it("renders effective decision context and does not issue one get per decision", async () => {

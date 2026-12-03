@@ -276,13 +276,16 @@ describe("CalendarView", () => {
         expect(
             view.get('[data-testid="calendar-actual-layout-month"]').attributes("aria-pressed"),
         ).toBe("true");
-        expect(view.get('[data-testid="calendar-actual-layout-week"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-actual-layout-week"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain("实际活动");
+        expect(view.find('[data-testid="calendar-day-peek"]').exists()).toBe(false);
+        expect(view.get('[data-testid="calendar-source-legend"]').text()).toContain("关联运行记录");
         expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("关联运行记录");
         expect(view.get('[data-testid="calendar-event-actual-1"]').text()).toContain(
             "确认方案边界并留下跟进项",
         );
+        expect(view.findAll('[data-testid="calendar-event-actual-1"]')).toHaveLength(1);
 
         await view.get('[data-testid="calendar-sidebar-new"]').trigger("click");
         expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
@@ -350,9 +353,9 @@ describe("CalendarView", () => {
         await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
         await flushPromises();
 
-        expect(view.get('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
-        expect(view.get('[data-testid="calendar-month-view"]').exists()).toBe(true);
-        expect(view.get('[data-testid="calendar-month-grid"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-month-view"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-month-grid"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(false);
         expect(view.get('[data-testid="calendar-month-view"]').text()).toContain(
             "这个月还没有实际记录",
@@ -374,8 +377,8 @@ describe("CalendarView", () => {
         await view.get('[data-testid="calendar-actual-layout-week"]').trigger("click");
         await flushPromises();
 
-        expect(view.get('[data-testid="calendar-actual-week-layout"]').exists()).toBe(true);
-        expect(view.get('[data-testid="calendar-week-view"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-actual-week-layout"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-week-view"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(false);
     });
 
@@ -512,7 +515,7 @@ describe("CalendarView", () => {
             "true",
         );
         expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("2026");
-        expect(view.get('[data-testid="calendar-event-evt-1"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(true);
     });
 
     it("keeps one calendar sidebar and filters personal and team sources independently", async () => {

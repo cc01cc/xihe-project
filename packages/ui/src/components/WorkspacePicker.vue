@@ -30,20 +30,11 @@ import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
 import { presentCauseError } from "../lib/errorMessages";
-import {
-    Boxes,
-    CalendarDays,
-    FolderPlus,
-    Inbox,
-    ListChecks,
-    MessageSquarePlus,
-    Settings,
-    Users,
-} from "@lucide/vue";
+import { FolderPlus, MessageSquarePlus } from "@lucide/vue";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 import WorkspaceCreateDialog from "../features/workspace/components/WorkspaceCreateDialog.vue";
 import StandaloneSessionDialog from "./sidebar/StandaloneSessionDialog.vue";
-import { CALENDAR_PATH, NOTIFICATIONS_PATH, SCHEDULED_TASKS_PATH } from "../lib/globalModules";
+import { GLOBAL_MODULES } from "../lib/globalModules";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -209,6 +200,12 @@ function workspaceRoleLabel(role: string | undefined): string {
 function goGlobal(path: string): void {
     void router.push(path);
 }
+
+/**
+ * task-1823：首页、移动抽屉与桌面 rail 必须从 `GLOBAL_MODULES` 单一投影。
+ * 工作台本身是当前页，不再重复列一条“回到工作台”的链接。
+ */
+const homeModules = GLOBAL_MODULES.filter((module) => module.id !== "workbench");
 
 onMounted(async () => {
     // BL-172: this view must never be able to sit on the loading state forever.
@@ -454,63 +451,20 @@ onMounted(async () => {
 
         <!-- ④ 全局跳转索引：href 是可直接断言的事实；移动端首页依赖这一组入口。 -->
         <nav
-            class="flex flex-wrap items-center gap-4 border-t pt-4 text-sm"
+            class="flex flex-wrap items-center gap-2 border-t pt-4 text-sm"
             data-testid="workspace-picker-links"
             :aria-label="t('workspacePicker.linksTitle')"
         >
             <a
-                :href="CALENDAR_PATH"
-                data-testid="workspace-picker-link-calendar"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal(CALENDAR_PATH)"
+                v-for="module in homeModules"
+                :key="module.id"
+                :href="module.path"
+                :data-testid="`workspace-picker-link-${module.id}`"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                @click.prevent="goGlobal(module.path)"
             >
-                <CalendarDays class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkCalendar") }}
-            </a>
-            <a
-                :href="NOTIFICATIONS_PATH"
-                data-testid="workspace-picker-link-messages"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal(NOTIFICATIONS_PATH)"
-            >
-                <Inbox class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkMessages") }}
-            </a>
-            <a
-                :href="SCHEDULED_TASKS_PATH"
-                data-testid="workspace-picker-link-scheduled-tasks"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal(SCHEDULED_TASKS_PATH)"
-            >
-                <ListChecks class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkAutomations") }}
-            </a>
-            <a
-                href="/members"
-                data-testid="workspace-picker-link-members"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal('/members')"
-            >
-                <Users class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkMembers") }}
-            </a>
-            <a
-                href="/resources"
-                data-testid="workspace-picker-link-resources"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal('/resources')"
-            >
-                <Boxes class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkResources") }}
-            </a>
-            <a
-                href="/settings"
-                data-testid="workspace-picker-link-settings"
-                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                @click.prevent="goGlobal('/settings')"
-            >
-                <Settings class="size-4" aria-hidden="true" />
-                {{ t("workspacePicker.linkSettings") }}
+                <component :is="module.icon" class="size-4" aria-hidden="true" />
+                {{ t(module.labelKey) }}
             </a>
         </nav>
 

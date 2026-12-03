@@ -84,21 +84,21 @@ test.describe("workbench detail page (task-38)", () => {
         await expect(page.getByTestId("workspace-picker-item-" + WS_B)).toBeVisible();
     });
 
-    test("全局跳转三入口指向 /members、/resources、/settings", async ({ page }) => {
+    test("全局导航从模块投影生成 href", async ({ page }) => {
         await openWorkbench(page, { sessions: [] });
 
         const links = page.getByTestId("workspace-picker-links");
-        await expect(links.getByTestId("workspace-picker-link-members")).toHaveAttribute(
+        await expect(links.getByTestId("workspace-picker-link-org-members")).toHaveAttribute(
             "href",
             "/members",
         );
         await expect(links.getByTestId("workspace-picker-link-resources")).toHaveAttribute(
             "href",
-            "/resources",
+            "/resources/scratchpad",
         );
         await expect(links.getByTestId("workspace-picker-link-settings")).toHaveAttribute(
             "href",
-            "/settings",
+            "/settings/instance/model-config",
         );
     });
 

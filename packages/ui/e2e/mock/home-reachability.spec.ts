@@ -28,7 +28,7 @@ const DESTINATIONS: readonly ReachableDestination[] = [
     },
     {
         name: "messages",
-        linkTestId: "workspace-picker-link-messages",
+        linkTestId: "workspace-picker-link-notifications",
         path: "/notifications",
         surfaceTestId: "notifications-page",
     },
@@ -40,9 +40,21 @@ const DESTINATIONS: readonly ReachableDestination[] = [
     },
     {
         name: "members",
-        linkTestId: "workspace-picker-link-members",
+        linkTestId: "workspace-picker-link-org-members",
         path: "/members",
         surfaceTestId: "org-members-page",
+    },
+    {
+        name: "resources",
+        linkTestId: "workspace-picker-link-resources",
+        path: "/resources/scratchpad",
+        surfaceTestId: "resources-header",
+    },
+    {
+        name: "settings",
+        linkTestId: "workspace-picker-link-settings",
+        path: "/settings/instance/model-config",
+        surfaceTestId: "settings-layout",
     },
 ] as const;
 
@@ -50,7 +62,9 @@ const MOBILE_MODULE_EXIT_DESTINATIONS = DESTINATIONS.filter(
     (destination) =>
         destination.path === "/calendar" ||
         destination.path === "/notifications" ||
-        destination.path === "/members",
+        destination.path === "/members" ||
+        destination.path === "/resources/scratchpad" ||
+        destination.path === "/scheduled-tasks",
 );
 
 const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
@@ -62,7 +76,7 @@ const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
     },
     {
         name: "messages",
-        linkTestId: "sidebar-global-messages",
+        linkTestId: "sidebar-global-notifications",
         path: "/notifications",
         surfaceTestId: "notifications-page",
     },
@@ -74,10 +88,28 @@ const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
     },
     {
         name: "workspace-picker",
-        linkTestId: "sidebar-all-workspaces",
+        linkTestId: "sidebar-global-workbench",
         href: "/workspace",
         path: "/workbench",
         surfaceTestId: "workspace-picker",
+    },
+    {
+        name: "members",
+        linkTestId: "sidebar-global-org-members",
+        path: "/members",
+        surfaceTestId: "org-members-page",
+    },
+    {
+        name: "resources",
+        linkTestId: "sidebar-global-resources",
+        path: "/resources/scratchpad",
+        surfaceTestId: "resources-header",
+    },
+    {
+        name: "settings",
+        linkTestId: "sidebar-global-settings",
+        path: "/settings/instance/model-config",
+        surfaceTestId: "settings-layout",
     },
 ] as const;
 
@@ -104,6 +136,27 @@ async function installShellStubs(page: Page): Promise<void> {
             status: 200,
             contentType: "application/json",
             body: JSON.stringify([]),
+        });
+    });
+    await page.route(/\/api\/v1\/scheduled-tasks(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                size: 200,
+                hasMore: false,
+                nextCursor: null,
+                tasks: [],
+            }),
+        });
+    });
+    await page.route(/\/api\/v1\/scratchpad\/notes(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ notes: [] }),
         });
     });
     await page.route(
@@ -212,7 +265,27 @@ test.describe("首页点击可达性", () => {
             await clickEveryDestinationFromHome(page);
         });
 
-        test("三个全局模块都有可点击返回出口，且 390px 无横向溢出", async ({ page }) => {
+        test("首页全局入口的移动命中区均不小于 44px", async ({ page }) => {
+            await openHome(page);
+            const boxes = await page
+                .getByTestId("workspace-picker-links")
+                .locator("a")
+                .evaluateAll((links) =>
+                    links.map((link) => {
+                        const rect = link.getBoundingClientRect();
+                        return {
+                            id: link.getAttribute("data-testid"),
+                            height: rect.height,
+                        };
+                    }),
+                );
+            expect(boxes.length).toBeGreaterThanOrEqual(6);
+            for (const box of boxes) {
+                expect(box.height, String(box.id)).toBeGreaterThanOrEqual(44);
+            }
+        });
+
+        test("实例级全局模块都有可点击返回出口，且 390px 无横向溢出", async ({ page }) => {
             for (const destination of MOBILE_MODULE_EXIT_DESTINATIONS) {
                 await openHome(page);
                 await page.getByTestId(destination.linkTestId).click();
@@ -241,6 +314,45 @@ test.describe("首页点击可达性", () => {
             }
         });
 
+        test("工作区移动抽屉在视口内且可被指针命中", async ({ page }) => {
+            await setupMockAuth(page, {
+                workspaceEvents: "off",
+                workspaceList: [
+                    {
+                        id: MOCK_DEFAULT_WORKSPACE_ID,
+                        name: "Reachability",
+                        workspaceRole: "OWNER",
+                    },
+                ],
+            });
+            await setupMockSessions(page, {
+                workspaceId: MOCK_DEFAULT_WORKSPACE_ID,
+                sessions: [{ id: SESSION_ID, title: "Reachability session" }],
+            });
+            await page.goto(`/workbench/${MOCK_DEFAULT_WORKSPACE_ID}`, {
+                waitUntil: "domcontentloaded",
+            });
+            await page.getByTestId("mobile-sidebar-toggle").click();
+
+            const drawer = page.getByTestId("sidebar");
+            await expect(drawer).toBeVisible();
+            const box = await drawer.boundingBox();
+            expect(box).not.toBeNull();
+            if (!box) return;
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.y).toBeGreaterThanOrEqual(0);
+            expect(box.width).toBeGreaterThanOrEqual(240);
+            expect(box.x + box.width).toBeLessThanOrEqual(391);
+            expect(box.y + box.height).toBeLessThanOrEqual(845);
+
+            const hit = await page.evaluate(
+                ({ x, y }) =>
+                    Boolean(document.elementFromPoint(x, y)?.closest('[data-testid="sidebar"]')),
+                { x: box.x + 24, y: box.y + 56 },
+            );
+            expect(hit).toBe(true);
+        });
+
         test("键盘可返回、打开全局菜单并跳到另一个全局模块", async ({ page }) => {
             await openHome(page);
 
@@ -256,7 +368,7 @@ test.describe("首页点击可达性", () => {
                 timeout: 8_000,
             });
 
-            const messagesLink = page.getByTestId("workspace-picker-link-messages");
+            const messagesLink = page.getByTestId("workspace-picker-link-notifications");
             await messagesLink.focus();
             await page.keyboard.press("Enter");
             await expect(page.getByTestId("notifications-page")).toBeVisible({ timeout: 8_000 });
@@ -273,7 +385,27 @@ test.describe("首页点击可达性", () => {
             await expectNoHorizontalOverflow(page);
         });
 
-        test("工作区根页移动抽屉四项用普通 click 可达", async ({ page }) => {
+        test("资源页只有一个页面级 h1，移动入口语义指向资源导航", async ({ page }) => {
+            await openHome(page);
+            await page.getByTestId("workspace-picker-link-resources").click();
+            await expect(page.getByTestId("resources-header")).toBeVisible({
+                timeout: 8_000,
+            });
+            await page.getByTestId("resources-drawer-toggle").click();
+            await page
+                .getByTestId("resources-drawer")
+                .getByTestId("settings-nav-resource-credentials")
+                .click();
+            await expect(page).toHaveURL((url) => url.pathname === "/resources/credentials");
+            await expect(page.locator("h1")).toHaveCount(1);
+            await expect(page.getByTestId("resources-page-title")).toHaveText("资源");
+            await expect(page.getByTestId("resources-drawer-toggle")).toHaveAttribute(
+                "aria-label",
+                "打开导航: 资源",
+            );
+        });
+
+        test("工作区根页移动抽屉各全局模块用普通 click 可达", async ({ page }) => {
             await setupMockAuth(page, {
                 workspaceEvents: "off",
                 workspaceList: [
@@ -294,7 +426,7 @@ test.describe("首页点击可达性", () => {
                 await page.goto(`/workbench/${MOCK_DEFAULT_WORKSPACE_ID}`, {
                     waitUntil: "domcontentloaded",
                 });
-                await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+                await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
                     timeout: 8_000,
                 });
 
@@ -341,7 +473,7 @@ test.describe("首页点击可达性", () => {
                 timeout: 8_000,
             });
             await page.getByTestId("mobile-sidebar-toggle").click();
-            const switchWorkspace = page.getByTestId("sidebar-all-workspaces");
+            const switchWorkspace = page.getByTestId("sidebar-global-workbench");
             await expect(switchWorkspace).toHaveAttribute("href", "/workspace");
             await switchWorkspace.click();
 
