@@ -6,8 +6,10 @@ import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import WorkspaceView from "../pages/WorkspaceView.vue";
 import WorkspaceAgentManagementDialog from "../components/WorkspaceAgentManagementDialog.vue";
+import MobileChatSheet from "../components/MobileChatSheet.vue";
 import { useSessionStore } from "../../../stores/session";
 import { useChatStore } from "../chat/stores/chat";
+import { useWorkspaceStore } from "../stores/workspace";
 import { api, ApiError } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import { openSelect, selectItemValues, setSelectValue } from "../../../test-utils/select";
@@ -453,6 +455,45 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-sessions-index"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(true);
+    });
+
+    it("mobile editor drill-down exposes the FAB that returns to chat", async () => {
+        useSessionStore().currentSessionId = SESSION_A;
+        const originalMatchMedia = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            onchange: null,
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        })) as unknown as typeof window.matchMedia;
+        try {
+            const wrapper = mountView();
+            await settle();
+            await flushPromises();
+
+            const ws = useWorkspaceStore();
+            ws.activeDirPath = "src";
+            await settle();
+            expect(wrapper.find('[data-testid="workspace-file-editor-mobile"]').exists()).toBe(
+                true,
+            );
+
+            const sheet = wrapper.findComponent(MobileChatSheet);
+            expect(sheet.props("hideChatPanel")).toBe(false);
+
+            ws.activeDirPath = null;
+            await settle();
+            expect(wrapper.find('[data-testid="workspace-file-editor-mobile"]').exists()).toBe(
+                false,
+            );
+            expect(wrapper.find('[data-testid="workspace-conversation"]').exists()).toBe(true);
+        } finally {
+            window.matchMedia = originalMatchMedia;
+        }
     });
 
     /**
