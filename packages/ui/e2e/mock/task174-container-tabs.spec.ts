@@ -109,8 +109,9 @@ test.describe("task-174 S2b 容器页签行", () => {
                 container + " 行内 aria-current ≤1",
             ).toBeLessThanOrEqual(1);
         }
-        // 会话页没有独立页名，面包屑只有「工作区 › 工作区名」两段 ⇒ 状态栏不应伪造当前页。
-        expect(statusBarAriaCurrent, "判据3：会话页面包屑不得有 aria-current").toBe(0);
+        // task-1796：会话页按「工作台 › 工作区名 › 会话」三段展示，末段 BreadcrumbPage
+        // 是唯一的当前页；根段与中间段不得再挂 aria-current。
+        expect(statusBarAriaCurrent, "判据3：会话页面包屑只保留一个当前项").toBe(1);
     });
 
     test("判据 5：刷新后布局还原（键不变）+ 旧键载荷可读", async ({ page }) => {

@@ -80,8 +80,8 @@ const showSandboxReading = computed(() => auth.workspace?.executionMode === "win
 /**
  * 面包屑（task-160 从 `WorkspaceSecondaryNav` **整段搬来**，不是重写）：
  * 三段 `工作区（可点）→ 工作区名（不可点）→ 当前页（aria-current="page"）`。
- * 末段的 `aria-current` 由 vendor 的 `BreadcrumbPage` 自带（`BreadcrumbPage.vue:16`），
- * 所以导航行那边**必须**去掉 `aria-current`，否则一页里有两个「当前页」。
+ * 末段的 `aria-current="page"` 由 vendor 的 `BreadcrumbPage` 自带（`BreadcrumbPage.vue:16`），
+ * 根段与中间段都不写 `aria-current`，否则属性计数会出现两个。
  */
 const { trail } = useWorkspaceNav();
 const route = useRoute();
@@ -261,16 +261,13 @@ const usageCostTitle = computed(() =>
                 <BreadcrumbItem>
                     <BreadcrumbLink as-child class="hover:text-foreground">
                         <!--
-                            根段在「会话」页时**恰好就是当前页**（`/workspace/:id`），vue-router 的
-                            `RouterLink` 会自动加 `aria-current="page"` ⇒ 状态栏里出现两个「当前页」
-                            （根链接 + 末段 `BreadcrumbPage`）。一页只能有一个：这里显式降级成
-                            `aria-current="false"`（ARIA 规范里「明确不是当前项」），末段保留唯一的 page。
+                            根段不是当前页：不挂 `aria-current`。这里是 button，不是 RouterLink，
+                            不会再由 vue-router 自动注入；末段 `BreadcrumbPage` 保留唯一的 page。
                         -->
                         <button
                             type="button"
                             data-testid="workspace-breadcrumb-workbench"
                             class="cursor-pointer"
-                            aria-current="false"
                             @click="openWorkbenchPicker"
                         >
                             {{ moduleLabel }}

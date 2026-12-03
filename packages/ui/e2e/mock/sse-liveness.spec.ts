@@ -39,32 +39,13 @@ async function installLivenessSSE(page: Page) {
                     headers: { "Content-Type": "text/event-stream" },
                 });
             }
-            if (
-                requestUrl.includes("/api/v1/chat") &&
-                !requestUrl.includes("/api/v1/chat/") &&
-                (init?.method ?? "GET") === "POST"
-            ) {
-                const payload =
-                    typeof init?.body === "string"
-                        ? (JSON.parse(init.body) as { branchId?: string })
-                        : {};
-                if (!payload.branchId) {
-                    return new Response(
-                        JSON.stringify({ code: "INVALID_REQUEST", detail: "branchId is required" }),
-                        {
-                            status: 400,
-                            headers: { "Content-Type": "application/problem+json" },
-                        },
-                    );
-                }
-                return new Response(JSON.stringify({ status: "accepted" }), {
-                    status: 202,
-                    headers: { "Content-Type": "application/json" },
-                });
-            }
             return originalFetch(input, init);
         };
     });
+    // `POST /chat` is answered by the shared registerWritingMocks fixture, which returns
+    // the contract-required runId and registers the run for terminal reconciliation.
+    // A local `{status:"accepted"}` stub here used to omit runId and manufacture
+    // `/chat/runs/undefined` 404s.
 }
 
 async function push(page: Page, name: string, data: unknown) {

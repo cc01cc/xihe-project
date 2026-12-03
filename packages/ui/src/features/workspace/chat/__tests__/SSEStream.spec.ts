@@ -103,6 +103,76 @@ describe("SSEStream session ownership", () => {
         expect(refreshRunRecovery).toHaveBeenCalledWith("session-a", "run-a");
         wrapper.unmount();
     });
+
+    it("does not schedule a run recovery request when the 202 body carries no runId", async () => {
+        vi.useFakeTimers();
+        try {
+            vi.stubGlobal(
+                "fetch",
+                vi.fn<typeof fetch>().mockResolvedValue({
+                    ok: true,
+                    status: 202,
+                    json: async () => ({ status: "message_only", sessionId: "session-a" }),
+                } as Response),
+            );
+            const chatStore = useChatStore();
+            const refreshRunRecovery = vi
+                .spyOn(chatStore, "refreshRunRecovery")
+                .mockResolvedValue(undefined);
+            const wrapper = mount(SSEStream, {
+                props: { sessionId: "session-a", active: true },
+                global: { plugins: [i18n] },
+            });
+
+            const result = await (
+                wrapper.vm as unknown as {
+                    sendMessage: (
+                        content: string,
+                        options: { branchId: string },
+                    ) => Promise<unknown>;
+                }
+            ).sendMessage("hello", { branchId: "branch-a" });
+            await vi.advanceTimersByTimeAsync(3100);
+
+            expect(result).toMatchObject({ status: "succeeded" });
+            expect(refreshRunRecovery).not.toHaveBeenCalled();
+            expect(chatStore.getSessionRunState("session-a").status).toBe("idle");
+            wrapper.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("rejects a non-message-only 202 body that violates the runId contract", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn<typeof fetch>().mockResolvedValue({
+                ok: true,
+                status: 202,
+                json: async () => ({ status: "accepted", sessionId: "session-a" }),
+            } as Response),
+        );
+        const chatStore = useChatStore();
+        const refreshRunRecovery = vi
+            .spyOn(chatStore, "refreshRunRecovery")
+            .mockResolvedValue(undefined);
+        const wrapper = mount(SSEStream, {
+            props: { sessionId: "session-a", active: true },
+            global: { plugins: [i18n] },
+        });
+
+        const result = await (
+            wrapper.vm as unknown as {
+                sendMessage: (content: string, options: { branchId: string }) => Promise<unknown>;
+            }
+        ).sendMessage("hello", { branchId: "branch-a" });
+        await flushPromises();
+
+        expect(result).toBeNull();
+        expect(refreshRunRecovery).not.toHaveBeenCalled();
+        expect(chatStore.getSessionRunState("session-a").status).toBe("idle");
+        wrapper.unmount();
+    });
 });
 
 describe("SSEStream terminal error scoping", () => {

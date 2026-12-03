@@ -398,18 +398,30 @@ async function handleSend(
     });
     if (props.sessionId !== sessionId) return null;
     if (result) {
-        if ((result as { status?: string }).status === "message_only") {
+        const runId = result.runId;
+        if (!runId) {
             activeBranchId = undefined;
             activeRunId = undefined;
             chatStore.setSessionRunState(sessionId, "idle");
-            agentStore.setStatus("idle");
-            disconnect();
-            connectSession(sessionId);
-            return {
-                ...result,
-                status: "succeeded",
-                runId: undefined,
-            } as unknown as ChatRunResponse;
+            if ((result as { status?: string }).status === "message_only") {
+                // CP's explicit no-Run contract: persist the message, then refresh the
+                // stream so the durable projection can replace the optimistic row.
+                agentStore.setStatus("idle");
+                disconnect();
+                connectSession(sessionId);
+                return {
+                    ...result,
+                    status: "succeeded",
+                    runId: undefined,
+                } as unknown as ChatRunResponse;
+            }
+            // Every other 202 status must carry runId. Do not invent a run or request
+            // `/chat/runs/undefined`; surface the contract failure instead of swallowing it.
+            logger.error("Chat submission returned a run status without runId", {
+                sessionId,
+                status: result.status,
+            });
+            return null;
         }
         if (terminalEpoch !== epochBeforeSend) {
             // This run's terminal event (success, error, timeout) already reached the client
@@ -421,11 +433,11 @@ async function handleSend(
             activeBranchId = undefined;
             return result;
         }
-        activeRunId = result.runId;
+        activeRunId = runId;
         // The run exists and keeps the composer in stop/queue mode — that part is true.
-        chatStore.setSessionRunState(sessionId, "thinking", result.runId);
+        chatStore.setSessionRunState(sessionId, "thinking", runId);
         agentStore.setStatus("thinking");
-        scheduleTerminalReconcile(sessionId, result.runId);
+        scheduleTerminalReconcile(sessionId, runId);
         // PLAN-0631 D31-04 (P0): CP parks the Run instead of dispatching it when the
         // Agent is down but the LLM is ready — `202 {status:"queued", reason:"agent_down"}`
         // (ChatController persistRunStatus("queued")). Nothing executes and no SSE will
@@ -433,7 +445,7 @@ async function handleSend(
         // with no explanation. Record the parked view so the chat explains itself;
         // `createStreamingMessage` clears it the moment real work starts.
         if (result.status === "queued") {
-            chatStore.setRunQueued(sessionId, { runId: result.runId, reason: result.reason });
+            chatStore.setRunQueued(sessionId, { runId, reason: result.reason });
         } else {
             chatStore.clearRunQueued(sessionId);
         }
