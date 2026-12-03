@@ -32,6 +32,7 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.occurrenceKey;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.optionalText;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.readList;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireEnum;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireStoredActualSource;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireTime;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireUser;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requiredText;
@@ -306,6 +307,7 @@ public class CalendarService {
         return linkedRunId;
     }
     private EventView view(CalendarEvent row) {
+        requireStoredActualSource(row.getActualSource());
         return row.toView(
                 readList(objectMapper, row.getParticipants(),
                         new TypeReference<List<ParticipantRef>>() { }),

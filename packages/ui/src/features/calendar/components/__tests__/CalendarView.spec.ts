@@ -398,7 +398,7 @@ describe("CalendarView", () => {
         expect(view.find('[data-testid="calendar-actual-week-layout"]').exists()).toBe(false);
     });
 
-    it("labels Agent-reported and linked-run actual records distinctly", async () => {
+    it("labels Agent-reported, linked-run, and system-observed actual records distinctly", async () => {
         routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.includes("view=actual")) {
@@ -421,6 +421,14 @@ describe("CalendarView", () => {
                             linkedRunId: "run-2",
                             actualSource: "linked_run",
                         }),
+                        event({
+                            id: "actual-system",
+                            view: "actual",
+                            status: "confirmed",
+                            title: "System observed deployment",
+                            conclusion: "Deployment completed and was observed by the system.",
+                            actualSource: "system_observed",
+                        }),
                     ],
                 };
             }
@@ -435,13 +443,16 @@ describe("CalendarView", () => {
 
         const sources = view.findAll('[data-testid="calendar-actual-source"]');
         expect(sources.map((source) => source.text())).toEqual(
-            expect.arrayContaining(["智能体上报", "关联运行记录"]),
+            expect.arrayContaining(["智能体上报", "关联运行记录", "系统观测"]),
         );
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
             "Agent regression report",
         );
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
             "Linked run review",
+        );
+        expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
+            "System observed deployment",
         );
     });
 

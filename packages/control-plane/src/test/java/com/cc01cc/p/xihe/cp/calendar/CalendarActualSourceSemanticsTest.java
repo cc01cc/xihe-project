@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.calendar;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderCommands;
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskReferenceLookup;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -30,7 +32,8 @@ import static org.mockito.Mockito.when;
  * task-1782: actual provenance is an admission-free trust label.
  *
  * <p>Calendar actuals must remain readable regardless of whether they were human-confirmed,
- * Agent-reported, or linked to a run. Only {@code human_confirmed} carries the human-presence
+ * Agent-reported, linked to a run, or system-observed. Only {@code human_confirmed} carries the
+ * human-presence
  * metadata {@code confirmedByUserId}/{@code confirmedAt}.</p>
  */
 class CalendarActualSourceSemanticsTest {
@@ -180,13 +183,14 @@ class CalendarActualSourceSemanticsTest {
     }
 
     @Test
-    void actualListReturnsAllThreeSourcesWithoutUsingSourceAsAdmission() {
+    void actualListReturnsAllFourSourcesWithoutUsingSourceAsAdmission() {
         Instant from = Instant.now().minusSeconds(60);
         Instant to = Instant.now().plusSeconds(3600);
         List<CalendarEvent> rows = List.of(
                 actualRow(CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED, null),
                 actualRow(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, null),
-                actualRow(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, RUN));
+                actualRow(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, RUN),
+                actualRow(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED, null));
         when(events
                 .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
                         eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
@@ -195,12 +199,41 @@ class CalendarActualSourceSemanticsTest {
         List<EventView> views = service.listMine(OWNER.toString(), null,
                 CalendarEvent.VIEW_ACTUAL, from, to);
 
-        assertEquals(3, views.size(), "actual reads must not filter by provenance");
+        assertEquals(4, views.size(), "actual reads must not filter by provenance");
         assertEquals(List.of(
                 CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED,
                 CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED,
-                CalendarEvent.ACTUAL_SOURCE_LINKED_RUN),
+                CalendarEvent.ACTUAL_SOURCE_LINKED_RUN,
+                CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED),
                 views.stream().map(EventView::actualSource).toList());
+    }
+
+    @Test
+    void systemObservedActualIsReadableWithoutHumanConfirmation() {
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(3600);
+        CalendarEvent row = actualRow(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED, null);
+        when(events
+                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                        eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
+                .thenReturn(List.of(row));
+
+        List<EventView> views = service.listMine(OWNER.toString(), null,
+                CalendarEvent.VIEW_ACTUAL, from, to);
+
+        assertEquals(1, views.size());
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED, views.get(0).actualSource());
+        assertNull(views.get(0).confirmedByUserId());
+        assertNull(views.get(0).confirmedAt());
+    }
+
+    @Test
+    void unknownStoredActualSourceFailsClosed() {
+        assertThrows(CpApiException.class,
+                () -> CalendarInputs.requireStoredActualSource("human_guess"));
+        assertEquals(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED,
+                CalendarInputs.requireStoredActualSource(
+                        CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED));
     }
 
     @Test

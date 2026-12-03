@@ -26,8 +26,9 @@ import java.util.UUID;
  * <p>An actual row is never inferred from a run, job, file event, or acceptance. Once an actual
  * exists, its {@code actualSource} records provenance rather than admission: a human-authored row
  * without a {@code linkedRunId} stays {@code human_confirmed}, a linked actual stays
- * {@code linked_run}, and an Agent observation without a {@code linkedRunId} stays
- * {@code agent_reported}. All three are readable actuals; only {@code human_confirmed} carries
+ * {@code linked_run}, an Agent observation without a {@code linkedRunId} stays
+ * {@code agent_reported}, and a CP-owned system fact stays {@code system_observed}. All four are
+ * readable actuals; only {@code human_confirmed} carries
  * {@code confirmedByUserId}/{@code confirmedAt}, because only that source asserts human presence.</p>
  *
  * <p>This entity intentionally does not publish reminders or trigger automation. A stable
@@ -92,6 +93,7 @@ public class CalendarEvent {
     public static final String ACTUAL_SOURCE_HUMAN_CONFIRMED = "human_confirmed";
     public static final String ACTUAL_SOURCE_AGENT_REPORTED = "agent_reported";
     public static final String ACTUAL_SOURCE_LINKED_RUN = "linked_run";
+    public static final String ACTUAL_SOURCE_SYSTEM_OBSERVED = "system_observed";
 
     @Id
     @Column(name = "id", columnDefinition = "uuid")

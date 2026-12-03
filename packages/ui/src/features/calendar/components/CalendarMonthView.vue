@@ -87,11 +87,16 @@ function eventSummary(key: string): Array<{
 
 function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSource | null): string {
     if (actualSource) {
-        return actualSource === "human_confirmed"
-            ? "bg-emerald-500/15 text-emerald-950 ring-emerald-500/30"
-            : actualSource === "agent_reported"
-              ? "bg-sky-500/15 text-sky-950 ring-sky-500/30"
-              : "bg-violet-500/15 text-violet-950 ring-violet-500/30";
+        if (actualSource === "human_confirmed") {
+            return "bg-emerald-500/15 text-emerald-950 ring-emerald-500/30";
+        }
+        if (actualSource === "agent_reported") {
+            return "bg-sky-500/15 text-sky-950 ring-sky-500/30";
+        }
+        if (actualSource === "system_observed") {
+            return "bg-teal-500/15 text-teal-950 ring-teal-500/30";
+        }
+        return "bg-violet-500/15 text-violet-950 ring-violet-500/30";
     }
     if (eventStatus === "proposed") return "bg-amber-500/15 text-amber-950 ring-amber-500/30";
     if (eventStatus === "declined" || eventStatus === "cancelled") {

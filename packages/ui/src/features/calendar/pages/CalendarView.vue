@@ -176,10 +176,10 @@ const actualMonthAnchor = computed(() => {
         const day = calendarDayKey(new Date(event.startsAt));
         counts.set(day, (counts.get(day) ?? 0) + 1);
         const current = grouped.get(day);
-        if (
-            !current ||
-            (current.actualSource === "human_confirmed" && event.actualSource !== "human_confirmed")
-        ) {
+        const eventTime = new Date(event.startsAt).getTime();
+        if (!Number.isFinite(eventTime)) continue;
+        const currentTime = current ? new Date(current.startsAt).getTime() : null;
+        if (!current || currentTime === null || eventTime < currentTime) {
             grouped.set(day, event);
         }
     }

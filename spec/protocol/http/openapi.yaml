@@ -13647,15 +13647,16 @@ components:
           nullable: true
         actualSource:
           type: string
-          enum: [human_confirmed, agent_reported, linked_run]
+          enum: [human_confirmed, agent_reported, linked_run, system_observed]
           nullable: true
           description: |
-            Provenance of an actual occurrence, never its admission rule. All three values are
+            Provenance of an actual occurrence, never its admission rule. All four values are
             readable in the actual view. A `linkedRunId` always yields `linked_run`, regardless
             of who authored the row. `human_confirmed` means the owner authored an unlinked
             record and is the only source with `confirmedByUserId`/`confirmedAt`;
             `agent_reported` means an Agent observed an unlinked record; `linked_run` is
-            materialized from a Run and never claims human presence.
+            materialized from a Run; `system_observed` is recorded by a CP-owned system path.
+            None of the non-human sources claims human presence.
         confirmedByUserId:
           type: string
           format: uuid

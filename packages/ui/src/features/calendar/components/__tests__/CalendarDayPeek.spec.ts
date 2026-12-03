@@ -73,10 +73,17 @@ describe("CalendarDayPeek", () => {
                     actualSource: "agent_reported",
                     title: "Agent report",
                 }),
+                event({
+                    id: "actual-system",
+                    view: "actual",
+                    actualSource: "system_observed",
+                    title: "System observation",
+                }),
             ],
             "actual-agent",
         );
         expect(wrapper.text()).toContain("智能体上报");
+        expect(wrapper.text()).toContain("系统观测");
         expect(
             wrapper.get('[data-testid="calendar-day-peek-event-actual-agent"]').classes(),
         ).toContain("border-selected-indicator");

@@ -42,6 +42,11 @@ public final class CalendarInputs {
             CalendarEvent.AGENT_QUESTIONS_BLOCKED);
     static final Set<String> VISIBILITIES = Set.of(
             CalendarEvent.VISIBILITY_PRIVATE, CalendarEvent.VISIBILITY_WORKSPACE);
+    static final Set<String> ACTUAL_SOURCES = Set.of(
+            CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED,
+            CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED,
+            CalendarEvent.ACTUAL_SOURCE_LINKED_RUN,
+            CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED);
     private static final Set<String> REF_TYPES = Set.of(
             "task", "session", "run", "calendar", "announcement", "decision",
             "commit", "file", "scheduled_task");
@@ -227,5 +232,12 @@ public final class CalendarInputs {
 
     static boolean isHumanConfirmed(String actualSource) {
         return CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED.equals(actualSource);
+    }
+
+    static String requireStoredActualSource(String actualSource) {
+        if (actualSource == null || ACTUAL_SOURCES.contains(actualSource)) {
+            return actualSource;
+        }
+        throw dataInvalid(new IllegalArgumentException("unknown actualSource " + actualSource));
     }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { CalendarClock, CheckCircle2, ChevronRight, CircleDot, Link2 } from "@lucide/vue";
+import { Activity, CalendarClock, CheckCircle2, ChevronRight, CircleDot, Link2 } from "@lucide/vue";
 import {
     ACTUAL_SOURCE_LABEL_KEYS,
     STATUS_LABEL_KEYS,
@@ -42,6 +42,7 @@ function sourceLabel(event: CalendarEventRow): string | null {
 function sourceIcon(event: CalendarEventRow) {
     if (event.actualSource === "linked_run") return Link2;
     if (event.actualSource === "agent_reported") return CircleDot;
+    if (event.actualSource === "system_observed") return Activity;
     if (event.actualSource === "human_confirmed") return CheckCircle2;
     return CalendarClock;
 }

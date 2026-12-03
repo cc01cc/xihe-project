@@ -96,17 +96,17 @@ export const messages = {
                 busyThisMonth: "本月",
                 busyNext30Days: "未来 30 天",
                 actualHint:
-                    "实际视图展示已发生的活动，并按来源标注：本人确认、智能体上报或关联运行。",
+                    "实际视图展示已发生的活动，并按来源标注：本人确认、智能体上报、关联运行或系统观测。",
                 emptyScheduleTitle: "还没有安排",
                 emptyScheduleBody: "新建一个日程，或接受智能体或他人提出的时间。",
                 emptyActualTitle: "还没有实际活动",
                 emptyActualBody:
-                    "实际视图展示已发生的活动；记录会标注本人确认、智能体上报或关联运行。",
+                    "实际视图展示已发生的活动；记录会标注本人确认、智能体上报、关联运行或系统观测。",
                 form: {
                     scheduleTitle: "安排一次日程",
                     actualTitle: "记录实际活动",
                     actualHint:
-                        "保存后立即进入实际视图；带关联运行的记录标为关联运行，否则标为本人确认。",
+                        "保存后立即进入实际视图；带关联运行标为关联运行，本人自建标为本人确认，智能体与系统记录按来源展示。",
                     title: "标题",
                     description: "说明",
                     startsAt: "开始",
@@ -146,6 +146,7 @@ export const messages = {
                     actualConfirmed: "本人确认",
                     actualAgentReported: "智能体上报",
                     actualLinkedRun: "关联运行记录",
+                    actualSystemObserved: "系统观测",
                     actualNotHuman: "来源未标注",
                     private: "私有",
                     workspace: "工作区可见",
@@ -310,18 +311,18 @@ export const messages = {
                 busyThisMonth: "This month",
                 busyNext30Days: "Next 30 days",
                 actualHint:
-                    "Actual shows what happened, labeled as confirmed by you, reported by an Agent, or linked to a run.",
+                    "Actual shows what happened, labeled as confirmed by you, reported by an Agent, linked to a run, or observed by the system.",
                 emptyScheduleTitle: "No scheduled events",
                 emptyScheduleBody:
                     "Create an event, or accept a time proposed by an Agent or teammate.",
                 emptyActualTitle: "No actual activity",
                 emptyActualBody:
-                    "Actual shows what happened; each record is labeled as confirmed by you, reported by an Agent, or linked to a run.",
+                    "Actual shows what happened; each record is labeled as confirmed by you, reported by an Agent, linked to a run, or observed by the system.",
                 form: {
                     scheduleTitle: "Schedule an event",
                     actualTitle: "Record actual activity",
                     actualHint:
-                        "Saving adds it to Actual immediately: a linked-run record is labeled linked run, otherwise confirmed by you.",
+                        "Saving adds it to Actual immediately: linked runs stay linked, your own records are confirmed by you, and Agent or system records keep their own source label.",
                     title: "Title",
                     description: "Description",
                     startsAt: "Starts",
@@ -362,6 +363,7 @@ export const messages = {
                     actualConfirmed: "Confirmed by you",
                     actualAgentReported: "Reported by Agent",
                     actualLinkedRun: "Linked run record",
+                    actualSystemObserved: "Observed by system",
                     actualNotHuman: "Source not labeled",
                     private: "Private",
                     workspace: "Workspace visible",
