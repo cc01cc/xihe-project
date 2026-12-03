@@ -15,8 +15,8 @@ import {
  * <p><b>地址由谁生成</b>：`router.resolve({ name, params })` —— 这样导航路径与路由表**同源**，
  * 改路由段只改路由表一处；手拼字符串是「清单分叉」的第一步，这里不做。</p>
  *
- * <p><b>激活态判什么</b>：判 `route.name`（不判路径前缀）。判路径前缀会让 `/workbench/:id`
- * 把 `settings` 也点亮成「工作台」（前缀包含），而 name 是路由表自己的稳定标识。</p>
+ * <p><b>激活态判什么</b>：判 `route.name`（不判路径前缀）。判路径前缀会让细节页被父级
+ * 前缀一并点亮，而 name 是路由表自己的稳定标识。</p>
  */
 export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     const route = useRoute();
@@ -96,7 +96,7 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
 
     /**
      * 面包屑三段：`工作区`（根，可点）→ `<工作区名或 id>`（不可点，是当前容器）→ `<页>`（当前页）。
-     * 无独立页名的路由（如聊天页）只有两段，不出现「工作台 › 工作台」这种同义重复。
+     * 无独立页名的路由（如聊天页）不追加同义段，不出现「工作区 › 工作区」这种重复。
      *
      * <p><b>task-297 修的是「三段只渲染两段」</b>：本函数一直算 `container`，但
      * `WorkspaceSecondaryNav.vue` 的模板只渲染常量「工作区」+ 当前页 ⇒ `container`

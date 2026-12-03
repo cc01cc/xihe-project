@@ -29,7 +29,7 @@ import { Badge } from "@/components/ui/badge";
  * <p><b>三条边界（卡面要求 3/4）</b>：</p>
  * <p>① **只读**：名称/描述不放编辑表单，编辑入口跳「设置」。概览不该是第二个可写面。</p>
  * <p>② **摘要即止**：环境只给状态徽标 + 一句话；成员只给人类/智能体两个计数（明细归「成员」页）；
- * 会话只给数量 + 最近一条时间（列表归工作台）。三处明细页保持各自权威，本页只做指针 ——
+ * 会话只给数量 + 最近一条时间（列表归会话索引）。三处明细页保持各自权威，本页只做指针 ——
  * 这是「不得引入第三处重复」的落地。</p>
  * <p>③ **不新增聚合端点**：四个摘要位各打一个**既有**端点（环境 / 成员 / 智能体 / 会话），
  * 名称与描述直接读 `auth.workspace` 投影（进入工作区时已拉过）。前端不拼聚合、CP 不加新面。</p>
@@ -204,7 +204,7 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                     <button
                         type="button"
-                        data-testid="workspace-overview-open-workbench"
+                        data-testid="workspace-overview-open-sessions"
                         class="inline-flex shrink-0 items-center gap-1.5 rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         @click="router.push(ctaPath)"
                     >
@@ -310,7 +310,7 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                     </p>
                 </article>
 
-                <!-- 摘要三：最近会话（只给数量 + 最近一条时间，列表归工作台） -->
+                <!-- 摘要三：最近会话（只给数量 + 最近一条时间，列表归会话索引） -->
                 <article class="rounded-lg border p-5" data-testid="workspace-overview-sessions">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-sm font-medium">

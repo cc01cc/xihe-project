@@ -10,8 +10,8 @@ import type { Component } from "vue";
  * `lib/globalModules.ts` 立的同一条判据，那边管全局模块，这边管工作区内页，互不 import）。</p>
  *
  * <p><b>为什么不在 `lib/globalModules.ts` 里加</b>（`task-189` / ui-2 已确认）：全局条是**跨模块**的
- * 导航（工作台 / 资源 / 设置），工作区二级页是**容器内部**的导航（工作台 / 环境 / 定时任务 / 设置）——
- * 两层导航不是同一份清单，硬并成一个数组会让「工作台」在两处各出现一次而语义不同。</p>
+ * 导航（工作台 / 资源 / 设置），工作区二级页是**工作区容器内部**的导航（概览 / 环境 / 任务 /
+ * 决策 / 设置等）—— 两层导航不是同一份清单，硬并成一个数组会让全局模块与工作区页面混为一谈。</p>
  */
 
 export const WORKSPACE_PAGE_META_KEY = "workspacePage";
@@ -49,7 +49,7 @@ export interface WorkspacePageMeta {
      *
      * <p>`sessions-index`（工作区根地址）是工作区层级的会话索引页：它保留页 id 供面包屑与
      * 上一跳使用，但不出现在工作区页签里。具体会话页仍只由 `/session/:sessionId` 承载，
-     * 根页不会冒充具体会话，也不会冒充全局工作台。</p>
+     * 根页不会冒充具体会话，也不会冒充全局入口。</p>
      */
     nav?: boolean;
 }
