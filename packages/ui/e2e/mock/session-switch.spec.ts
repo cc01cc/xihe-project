@@ -69,7 +69,7 @@ test.describe("Session switch between chat and workspace", () => {
         });
         await page.getByTestId(`workspace-picker-item-${workspaceId}`).click();
         await page.waitForURL(`**/workbench/${workspaceId}`);
-        await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+        await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);

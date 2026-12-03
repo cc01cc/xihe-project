@@ -47,12 +47,14 @@ const DESTINATIONS: readonly ReachableDestination[] = [
     {
         name: "resources",
         linkTestId: "workspace-picker-link-resources",
-        path: "/resources/scratchpad",
+        href: "/resources",
+        path: "/resources/credentials",
         surfaceTestId: "resources-header",
     },
     {
         name: "settings",
         linkTestId: "workspace-picker-link-settings",
+        href: "/settings",
         path: "/settings/instance/model-config",
         surfaceTestId: "settings-layout",
     },
@@ -60,11 +62,11 @@ const DESTINATIONS: readonly ReachableDestination[] = [
 
 const MOBILE_MODULE_EXIT_DESTINATIONS = DESTINATIONS.filter(
     (destination) =>
-        destination.path === "/calendar" ||
-        destination.path === "/notifications" ||
-        destination.path === "/members" ||
-        destination.path === "/resources/scratchpad" ||
-        destination.path === "/scheduled-tasks",
+        destination.name === "calendar" ||
+        destination.name === "notifications" ||
+        destination.name === "members" ||
+        destination.name === "resources" ||
+        destination.name === "automations",
 );
 
 const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
@@ -102,12 +104,14 @@ const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
     {
         name: "resources",
         linkTestId: "sidebar-global-resources",
-        path: "/resources/scratchpad",
+        href: "/resources",
+        path: "/resources/credentials",
         surfaceTestId: "resources-header",
     },
     {
         name: "settings",
         linkTestId: "sidebar-global-settings",
+        href: "/settings",
         path: "/settings/instance/model-config",
         surfaceTestId: "settings-layout",
     },

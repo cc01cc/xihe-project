@@ -181,7 +181,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111",
-                marker: page.getByTestId("workspace-sessions-index"),
+                marker: page.getByTestId("workspace-overview-page"),
             },
             {
                 path: "/workbench/11111111-1111-4111-8111-111111111111/environment",
@@ -206,18 +206,21 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         // D-1229：栏头不再是工作区名按钮 ⇒ 导航走 rail 的「工作台」模块（激活态也钉在它上面）。
+        // 全局「工作台」的现行语义是回到 picker；选中工作区后才进入该工作区根页（概览）。
         await page.getByTestId("global-rail-module-workbench").click();
+        await expect(page).toHaveURL(/\/workbench$/);
+        await page
+            .getByTestId("workspace-picker-item-11111111-1111-4111-8111-111111111111")
+            .click();
         await expect(page).toHaveURL(/\/workbench\/11111111-1111-4111-8111-111111111111$/);
         await expect(page.getByTestId("global-rail-module-workbench")).toHaveAttribute(
             "aria-current",
             "page",
         );
-        // 工作台只是全局模块；工作区内没有同名页签，根页是当前工作区的会话索引。
+        // 工作台只是全局模块；工作区内没有同名页签，根页是当前工作区的概览。
         await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
-        await expect(page.getByTestId("workspace-sessions-index")).toBeVisible();
-        // The scratchpad tab was added to the workspace-level nav; this assertion follows
-        // the current IA rather than pinning the previous 8-tab count.
-        await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(9);
+        await expect(page.getByTestId("workspace-overview-page")).toBeVisible();
+        await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(8);
 
         // 选择器用 testid 而不是 `getByRole(name)`。
         // **这段注释在 task-30 后已过期并改写**（改前：折叠态下模块标签的 `<span>` 被

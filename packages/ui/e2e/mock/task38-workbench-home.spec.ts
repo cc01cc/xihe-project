@@ -94,11 +94,11 @@ test.describe("workbench detail page (task-38)", () => {
         );
         await expect(links.getByTestId("workspace-picker-link-resources")).toHaveAttribute(
             "href",
-            "/resources/scratchpad",
+            "/resources",
         );
         await expect(links.getByTestId("workspace-picker-link-settings")).toHaveAttribute(
             "href",
-            "/settings/instance/model-config",
+            "/settings",
         );
     });
 

@@ -208,10 +208,13 @@ test.describe("PLAN-0659 T1.1 — run 分组渲染", () => {
         await expect(page.getByTestId("run-header-duration").nth(0)).toHaveText("3.4s");
         await expect(page.getByTestId("run-header-duration").nth(1)).toHaveText("12s");
 
-        // 失败 run 默认折叠：第二组的两条消息都不渲染，只剩 run 头（红色）。
+        // 失败 run 默认折叠：第二组的回答不渲染，但用户 prompt 留在折叠块外，
+        // 避免冷加载看起来像空会话。A 组 2 条 + B 组用户 prompt = 3 条。
         await expect(headers.nth(1)).toHaveAttribute("data-failed", "true");
-        await expect(page.getByTestId("message-item"), "A 组 2 条可见，B 组折叠").toHaveCount(2);
-        await expect(page.getByTestId("run-group-body")).toHaveCount(2);
+        await expect(page.getByTestId("message-item"), "A 组 2 条 + B 组用户 prompt").toHaveCount(
+            3,
+        );
+        await expect(page.getByTestId("run-group-body")).toHaveCount(3);
         await expect(
             page.getByTestId("run-group-body").first(),
             "分组态消息带缩进左边框",
@@ -219,12 +222,13 @@ test.describe("PLAN-0659 T1.1 — run 分组渲染", () => {
         // 行归属：可见消息都来自 run A，且顺序保持（用户消息在回答之前）。
         await expect(page.getByTestId("message-item").nth(0)).toContainText("把登录页的错误提示");
         await expect(page.getByTestId("message-item").nth(1)).toContainText("已统一 3 处错误提示");
+        await expect(page.getByTestId("message-item").nth(2)).toContainText("再跑一遍 lint");
 
         await captureEvidence(page, "t1.1-run-grouping-collapsed");
 
         // 点击失败 run 头展开：该 run 的消息回来。
         await headers.nth(1).getByTestId("run-header-toggle").click();
-        await expect(page.getByTestId("message-item"), "展开后 B 组 2 条回来").toHaveCount(4);
+        await expect(page.getByTestId("message-item"), "展开后 B 组回答回来").toHaveCount(4);
         await expect(page.getByTestId("message-item").nth(2)).toContainText("再跑一遍 lint");
         await expect(headers.nth(1)).toHaveAttribute("data-failed", "true");
 

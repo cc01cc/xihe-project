@@ -10,6 +10,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
  * 事件按本地墙上日历日裁切，跨日事件必须在两天各出现一段，且带延续标记。
  */
 const ANCHOR = "2026-12-02";
+const anchorNoon = (dayOffset = 0): Date => new Date(2026, 11, 2 + dayOffset, 12, 0, 0);
 const todayNoon = (dayOffset = 0): Date => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0);
@@ -95,8 +96,8 @@ async function stubCalendar(
                 await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
                 return;
             }
-            const from = new Date(todayNoon(-1)).toISOString();
-            const to = new Date(todayNoon(2)).toISOString();
+            const from = new Date(anchorNoon(-1)).toISOString();
+            const to = new Date(anchorNoon(2)).toISOString();
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",

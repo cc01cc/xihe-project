@@ -26,7 +26,7 @@ const SESSIONS = [SESSION_ID, OTHER_SESSION_ID] as const;
 /** 合法主区页签：会话聊天 + 6 个静态面板 + 会话配置迁移页签 = 上限 8。 */
 const SEEDED_MAIN_TABS = [
     `session:${SESSION_ID}:chat`,
-    ...DOCK_TAB_IDS.map((view) => `pane:main:${view}`),
+    ...DOCK_TAB_IDS.slice(0, MAIN_MAX_TABS - 2).map((view) => `pane:main:${view}`),
     `pane:main:${SESSION_CONFIG_VIEW}:${SESSION_ID}`,
 ];
 

@@ -97,13 +97,12 @@ for (const width of [1440, 1920]) {
         await expect(globalWorkbench).toContainText("工作台");
         await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
         const tabs = navBand(page).getByRole("tab");
-        await expect(tabs).toHaveCount(9);
+        await expect(tabs).toHaveCount(8);
         await expect(tabs).toHaveText([
             "概览",
             "任务",
             "决策",
             "成员",
-            "个人记事本",
             "资源",
             "自动化任务",
             "环境",
@@ -111,8 +110,8 @@ for (const width of [1440, 1920]) {
         ]);
         await expect(navBand(page).getByRole("tab", { name: "工作台" })).toHaveCount(0);
 
-        // ② 面包屑三段：工作台 › Alpha 工作区 › 会话索引。
-        await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话索引");
+        // ② 面包屑三段：工作台 › Alpha 工作区 › 概览。
+        await expectBreadcrumb(page, "工作台", WS_A_NAME, "概览");
 
         // ③ 容器内导航行不溢出（1440 / 1920 两档都要过）。
         const overflow = await navBand(page).evaluate((el) => ({
@@ -138,7 +137,7 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
     );
 
     await page.goto(`/workbench/${WS_A}`);
-    await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话索引");
+    await expectBreadcrumb(page, "工作台", WS_A_NAME, "概览");
 
     const sidebar = page.getByTestId("sidebar");
     const groupB = sidebar.getByTestId(`sidebar-workspace-group-${WS_B}`);
@@ -158,7 +157,7 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
     await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(WS_B_NAME, {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expectBreadcrumb(page, "工作台", WS_B_NAME, "会话索引");
+    await expectBreadcrumb(page, "工作台", WS_B_NAME, "概览");
     await page.getByRole("dialog").getByRole("button", { name: "取消" }).click();
     await page.getByTestId("workspace-nav-overview").click();
     await expectBreadcrumb(page, "工作台", WS_B_NAME, "概览");
@@ -178,12 +177,12 @@ test("task-1753：缺少工作区名称时区头与面包屑均显示短标识",
     await setupMockSessions(page, { sessions: [] });
     await stubWorkspaceDetail(page, WS_A, "");
 
-    await page.goto(`/workbench/${WS_A}/overview`);
+    await page.goto(`/workbench/${WS_A}`);
     await expectBreadcrumb(page, "工作台", shortId(WS_A), "概览");
     await expect(page.getByTestId("workspace-overview-title")).toHaveText(shortId(WS_A));
 });
 
-test("task-1786：工作区根页只显示会话索引，点击条目才进入会话正文", async ({ page }) => {
+test("task-1786：工作区根页显示概览与最近会话，点击条目才进入会话正文", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await bootstrap(
         page,
@@ -195,18 +194,18 @@ test("task-1786：工作区根页只显示会话索引，点击条目才进入�
     );
 
     await page.goto(`/workbench/${WS_A}`);
-    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+    await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
     await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);
 
-    const sessionItem = page.getByTestId("sessions-index-item-s-a1");
+    const sessionItem = page.getByTestId("recent-sessions-item-s-a1");
     await expect(sessionItem).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await sessionItem.click({ timeout: ACTION_TIMEOUT_MS });
     await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/session/s-a1(?:[/?]|$)`), {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expect(page.getByTestId("workspace-sessions-index")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-overview-page")).toHaveCount(0);
     await expect(page.getByTestId("workspace-conversation")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
@@ -264,7 +263,7 @@ test("task-1753：从工作区点击全局「工作台」回到 picker，不弹�
     await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
 });
 
-test("task-1753：面包屑工作区段从具体会话返回会话索引", async ({ page }) => {
+test("task-1753：面包屑工作区段从具体会话返回工作区概览", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await bootstrap(
         page,
@@ -276,7 +275,7 @@ test("task-1753：面包屑工作区段从具体会话返回会话索引", async
     );
 
     await page.goto(`/workbench/${WS_A}`);
-    await page.getByTestId("sessions-index-item-s-a1").click({ timeout: ACTION_TIMEOUT_MS });
+    await page.getByTestId("recent-sessions-item-s-a1").click({ timeout: ACTION_TIMEOUT_MS });
     await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/session/s-a1(?:[/?]|$)`), {
         timeout: EXPECT_TIMEOUT_MS,
     });
@@ -288,13 +287,13 @@ test("task-1753：面包屑工作区段从具体会话返回会话索引", async
     await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}(?:[/?]|$)`), {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+    await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
     await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);
 });
 
-test("task-1753：移动端只读成员可从具体会话返回工作区会话索引", async ({ page }) => {
+test("task-1753：移动端只读成员可从具体会话返回工作区概览", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setupMockAuth(page, {
         workspace: { id: WS_A, name: WS_A_NAME },
@@ -317,7 +316,7 @@ test("task-1753：移动端只读成员可从具体会话返回工作区会话�
     await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}(?:[/?]|$)`), {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+    await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
         timeout: EXPECT_TIMEOUT_MS,
     });
     await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);

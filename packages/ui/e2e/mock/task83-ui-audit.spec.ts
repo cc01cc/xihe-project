@@ -36,7 +36,7 @@ const THEME_KEY = "xihe-theme";
 
 /** 批次 01 拍过的那批页面（同组 URL，便于逐张对照）。 */
 const PAGES = [
-    { name: "sessions-index", path: "/workbench/" + WS, ready: "workspace-sessions-index" },
+    { name: "overview", path: "/workbench/" + WS, ready: "workspace-overview-page" },
     {
         name: "environment",
         path: "/workbench/" + WS + "/environment",
@@ -504,8 +504,8 @@ test.describe("task-83 ① 深色模式", () => {
 
     test("dark 下不得出现纯黑背景（避免极端对比眩光）", async ({ page }) => {
         // The workbench container only exists on a concrete session route; the workspace root
-        // is the sessions index. The dark-theme check needs the shell, not the old container.
-        await gotoDark(page, "/workbench/" + WS, "workspace-sessions-index");
+        // is the overview. The dark-theme check needs the shell, not the old container.
+        await gotoDark(page, "/workbench/" + WS, "workspace-overview-page");
         // 不用 probe() 读 body：其可见性判据是 offsetParent !== null，而 body 恒为 null
         // ⇒ probe 对 body 一律抛 no visible element。这是探针限制，不是页面缺陷。
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -650,7 +650,7 @@ test.describe("task-83 ② 移动端 390×844", () => {
         // 判据原文：「折起时的文字必须完全移除，文字残留 = 溢出裁切的根源」。
         // 实测姿势：窄视口（390）下导航/侧栏通常已折叠；找出**被隐藏**但仍有文本的元素，
         // 若其文本仍占布局或被读出，即残留。
-        await gotoPage(page, "/workbench/" + WS, "workspace-sessions-index");
+        await gotoPage(page, "/workbench/" + WS, "workspace-overview-page");
         const residual = await page.evaluate(() => {
             const out: string[] = [];
             const root =
@@ -683,7 +683,7 @@ test.describe("task-83 ② 移动端 390×844", () => {
 
 test.describe("task-83 ③ 对比度扫描", () => {
     test("状态栏最近成功与知识库缺口标签达到正文 4.5:1", async ({ page }) => {
-        await gotoPage(page, "/workbench/" + WS, "workspace-sessions-index");
+        await gotoPage(page, "/workbench/" + WS, "workspace-overview-page");
         const statusRatio = await textContrast(
             page,
             '[data-testid="workspace-status-cp-last-success"]',
