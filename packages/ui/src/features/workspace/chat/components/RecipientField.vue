@@ -354,7 +354,7 @@ function focusInput(): void {
             >{{ t("chat.input.recipientUnknown") }}</span
         >
         <button
-            v-else-if="!query && !selected.length"
+            v-if="!query && !selected.length && !emptySearchHint"
             type="button"
             class="shrink-0 text-xs text-muted-foreground hover:text-foreground"
             :data-testid="`${testid}-hint`"
