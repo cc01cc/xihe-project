@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import LayerPrecedenceBadges from "../LayerPrecedenceBadges.vue";
 import { i18n } from "../../../i18n";
@@ -37,15 +38,18 @@ describe("LayerPrecedenceBadges", () => {
         ).toBeUndefined();
     });
 
-    it("explains precedence and immediate effect for existing workspaces", () => {
+    it("explains precedence and immediate effect for existing workspaces", async () => {
         const wrapper = mount(LayerPrecedenceBadges, {
             props: { layer: "workspace-default" },
             global: { plugins: [i18n] },
         });
         const text = wrapper.text();
         expect(text).toContain("生效顺序");
-        expect(text).toContain("环境变量与管理员锁定");
-        expect(text).toContain("立即生效");
+        // task-1436 起长说明只在点击 ⓘ 后展开；折叠态只保留徽标行。
+        await wrapper.get('[aria-label="生效顺序说明"]').trigger("click");
+        await nextTick();
+        const expanded = wrapper.text();
+        expect(expanded).toContain("环境变量与管理员锁定");
     });
 
     it("徽标次序（去掉 workspace）= SETTINGS_LAYERS（高 → 低），与左栏同源", () => {

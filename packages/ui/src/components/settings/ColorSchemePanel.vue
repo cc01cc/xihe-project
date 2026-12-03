@@ -160,14 +160,14 @@ function commitCodeFont(value: unknown): void {
     >
         <RadioGroup
             :model-value="colorScheme"
-            class="grid gap-2 sm:grid-cols-3"
+            class="grid min-w-0 gap-2 sm:grid-cols-3"
             data-testid="settings-color-scheme-options"
             @update:model-value="(value) => setColorScheme(value as ColorScheme)"
         >
             <div
                 v-for="option in options"
                 :key="option.value"
-                class="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2"
+                class="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2"
                 :class="colorScheme === option.value ? 'bg-muted' : ''"
                 :data-testid="'settings-color-scheme-' + option.value"
                 @click="setColorScheme(option.value)"
@@ -175,7 +175,7 @@ function commitCodeFont(value: unknown): void {
                 <RadioGroupItem :id="'color-scheme-' + option.value" :value="option.value" />
                 <Label
                     :for="'color-scheme-' + option.value"
-                    class="cursor-pointer text-sm font-normal"
+                    class="min-w-0 cursor-pointer text-sm font-normal"
                 >
                     {{ option.label }}
                 </Label>
@@ -189,7 +189,7 @@ function commitCodeFont(value: unknown): void {
                 <span
                     v-if="colorScheme === option.value && isDefault"
                     data-testid="settings-color-scheme-default-badge"
-                    class="ml-auto text-xs text-foreground/60"
+                    class="ml-auto shrink-0 text-xs text-foreground/60"
                 >
                     {{ t("settings.colorScheme.defaultBadge") }}
                 </span>
@@ -250,7 +250,7 @@ function commitCodeFont(value: unknown): void {
             >
                 <SelectTrigger
                     id="settings-code-theme"
-                    class="mt-2 w-56"
+                    class="mt-2 w-full max-w-56"
                     data-testid="settings-code-theme"
                 >
                     <SelectValue />
@@ -289,7 +289,7 @@ function commitCodeFont(value: unknown): void {
             </p>
             <pre
                 data-testid="settings-code-theme-sample"
-                class="mt-2 overflow-x-auto rounded-md border border-border p-3 text-xs leading-relaxed"
+                class="mt-2 max-w-full overflow-x-auto rounded-md border border-border p-3 text-xs leading-relaxed"
                 :style="{
                     backgroundColor: activeCodeThemePreview.background,
                     color: activeCodeThemePreview.foreground,
@@ -309,7 +309,7 @@ function commitCodeFont(value: unknown): void {
                 >
                     <SelectTrigger
                         id="settings-code-font"
-                        class="mt-2 w-56"
+                        class="mt-2 w-full max-w-56"
                         data-testid="settings-code-font"
                     >
                         <SelectValue />

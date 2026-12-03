@@ -230,7 +230,15 @@ watch(
             <!-- task-1451：滚动所有权回到文档 —— 内容列不再自己滚动，页头随整页滚出视口。 -->
             <!-- task-1456：内容列回页面底色，层次由卡片（bg-card + border/shadow）承担；
                  task-34 的 bg-card 是卡片层次回归前的补丁，现在会让白纸盖灰页。 -->
-            <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl px-6 py-6">
+            <!--
+                窄屏内容列必须能收进 390：`min-w-0` 让 main 不再被后代的最小内容宽度反向撑开，
+                内距随视口从 16px 起步到桌面 24px；这是布局约束，不是用 overflow 裁掉溢出。
+            -->
+            <main
+                id="main-content"
+                tabindex="-1"
+                class="mx-auto min-w-0 w-full max-w-6xl px-4 py-6 sm:px-6"
+            >
                 <router-view />
             </main>
         </div>

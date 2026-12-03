@@ -39,12 +39,14 @@ const badges = computed(() =>
 
 <template>
     <div data-testid="layer-precedence" class="rounded-md border bg-muted/20 px-3 py-1.5">
-        <div class="flex items-center gap-1.5">
+        <!-- 390 下四个层名加箭头约 380px：窄屏把标题、徽标组拆行，徽标组自身可换行。 -->
+        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span class="mr-1 text-xs leading-none text-muted-foreground">
                 {{ t("settings.ia.fourLayerOrderLabel") }}
             </span>
-            <template v-for="(badge, index) in badges" :key="badge.id">
-                <!--
+            <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                <template v-for="(badge, index) in badges" :key="badge.id">
+                    <!--
                     task-138：层序箭头原为 `text-muted-foreground/60` —— 单层 color alpha .6 叠在
                     `bg-muted/20` 的合成底上，实测浅 2.36 / 深 3.314（need 4.5，**两侧都不达**）。
                     修法 = **撤掉那一层 alpha**（不是换 token）：实色 `text-muted-foreground` 实测
@@ -53,25 +55,26 @@ const badges = computed(() =>
                     即便按 `aria-hidden` 论成装饰（1.4.11 3:1 已过），也不拿装饰口径当 1.4.3 的逃生门
                     （contrast-probe 第 28-32 行明令），故按 4.5 判。
                 -->
-                <span
-                    v-if="index > 0"
-                    class="text-xs leading-none text-muted-foreground"
-                    aria-hidden="true"
-                    >→</span
-                >
-                <span
-                    :data-testid="'layer-badge-' + badge.id"
-                    :data-active="badge.active ? 'true' : undefined"
-                    class="rounded px-1.5 py-0.5 text-xs leading-none ring-1 ring-border ring-inset"
-                    :class="
-                        badge.active
-                            ? 'bg-background font-medium text-foreground'
-                            : 'text-muted-foreground'
-                    "
-                >
-                    {{ badge.label }}
-                </span>
-            </template>
+                    <span
+                        v-if="index > 0"
+                        class="text-xs leading-none text-muted-foreground"
+                        aria-hidden="true"
+                        >→</span
+                    >
+                    <span
+                        :data-testid="'layer-badge-' + badge.id"
+                        :data-active="badge.active ? 'true' : undefined"
+                        class="rounded px-1.5 py-0.5 text-xs leading-none ring-1 ring-border ring-inset"
+                        :class="
+                            badge.active
+                                ? 'bg-background font-medium text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                    >
+                        {{ badge.label }}
+                    </span>
+                </template>
+            </div>
             <!--
                 task-1436：「查看详情」是假展开（说明本来就常显）。改成 ⓘ：
                 默认态只占一行徽标，悬停看 aria/title，点击才展开长说明（绝对定位，不撑高）。
