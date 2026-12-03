@@ -40,6 +40,7 @@ import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
+import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService;
 
 /** task-1264：CP-owned 工具派发与结果封装（spawn / team_task / credential / skill / git）。 */
 public class McpProxyDispatch {
@@ -54,6 +55,7 @@ public class McpProxyDispatch {
     private final com.cc01cc.p.xihe.cp.skill.SkillReadService skillReadService;
     private final RuntimeCheckpointClient runtimeCheckpointClient;
     private final com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService;
+    private final ScratchpadService scratchpadService;
     private final McpProxySupport support;
 
     private McpProxyTransport transport;
@@ -68,6 +70,7 @@ public class McpProxyDispatch {
             com.cc01cc.p.xihe.cp.skill.SkillReadService skillReadService,
             RuntimeCheckpointClient runtimeCheckpointClient,
             com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService,
+            ScratchpadService scratchpadService,
             McpProxySupport support) {
         this.audit = audit;
         this.objectMapper = objectMapper;
@@ -77,6 +80,7 @@ public class McpProxyDispatch {
         this.skillReadService = skillReadService;
         this.runtimeCheckpointClient = runtimeCheckpointClient;
         this.teamTaskService = teamTaskService;
+        this.scratchpadService = scratchpadService;
         this.support = support;
 
     }
@@ -175,6 +179,47 @@ public class McpProxyDispatch {
         return mcpJsonResponse(responseBody);
     }
 
+    public ResponseEntity<String> dispatchCpOwnedScratchpad(
+            String body, HttpHeaders headers, String sessionId, AccessContext access, String workspaceId,
+            String toolName, Map<String, Object> arguments, String policySummary,
+            LineageInvocationService.Reservation lineageReservation) {
+        McpDispatch dispatch = attempt.startMcpDispatch(body, headers, sessionId, access, lineageReservation);
+        attempt.attachPolicySummary(dispatch, policySummary);
+        String responseBody;
+        try {
+            String runId = headers.getFirst("X-Chat-Run-Id");
+            if (runId == null || runId.isBlank()) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "RUN_CONTEXT_REQUIRED",
+                        "Scratchpad tools require a chat run context");
+            }
+            if (support.uuidOrNull(runId) == null) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_RUN_CONTEXT",
+                        "Chat run id must be a UUID");
+            }
+            UUID principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
+                    .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                            "Chat run has no Agent principal bound"));
+            UUID workspace = support.uuidOrNull(workspaceId);
+            if (workspace == null) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_WORKSPACE_ID",
+                        "Workspace id must be a UUID");
+            }
+            Map<String, Object> output = scratchpadService.runAgentTool(toolName, principalId, workspace, arguments);
+            responseBody = McpProxyArgs.cpToolResult(objectMapper, body, output, null);
+            audit.record(sessionId, toolName, "allow", "ownerPrincipalId=" + principalId);
+        } catch (CpApiException error) {
+            responseBody = McpProxyArgs.cpToolResult(objectMapper, body, null, error.getCode());
+            audit.record(sessionId, toolName, "tool_error", error.getCode());
+        } catch (RuntimeException error) {
+            logger.error("[LIFECYCLE] service=cp event=scratchpad_dispatch_failed sessionId={} tool={} failureType={}",
+                    sessionId, toolName, error.getClass().getSimpleName(), error);
+            responseBody = McpProxyArgs.cpToolResult(objectMapper, body, null, "SCRATCHPAD_DISPATCH_FAILED");
+            audit.record(sessionId, toolName, "tool_error", "SCRATCHPAD_DISPATCH_FAILED");
+        }
+        attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
+        return mcpJsonResponse(responseBody);
+    }
+
     public TeamTaskToolArguments extractTeamTaskArguments(String body, String toolName) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -210,9 +255,6 @@ public class McpProxyDispatch {
                     "Tool arguments must be valid JSON", e);
         }
     }
-
-
-
 
     public ResponseEntity<String> dispatchCpOwnedAcquire(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String policySummary,
@@ -394,9 +436,6 @@ public class McpProxyDispatch {
         return response.toString();
     }
 
-
-
-
     public GitToolArguments extractGitToolArguments(String body, String toolName) {
         JsonNode arguments;
         try {
@@ -416,9 +455,6 @@ public class McpProxyDispatch {
         }
         return new GitToolArguments(paths, McpProxyArgs.extractGitLimit(arguments), McpProxyArgs.extractGitRange(arguments));
     }
-
-
-
 
 
     public String extractSkillArgument(String body) {
@@ -453,8 +489,6 @@ public class McpProxyDispatch {
         text.put("text", failure.getMessage());
         return response.toString();
     }
-
-
 
     public ResponseEntity<String> mcpJsonResponse(String body) {
         return ResponseEntity.ok()

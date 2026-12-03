@@ -19,6 +19,9 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_LIST_TO
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_GET_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS;
+import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_WRITE_TOOL;
+import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_READ_TOOL;
+import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_SEARCH_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TOOLS_LIST_PROBE_BODY;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -316,24 +319,21 @@ public class McpProxyCatalog {
             // PLAN-0628 M2b: skill body reader shares the same CP-owned surface.
             mapping.put(SKILL_READ_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.skillRead());
-            // PLAN-0686 G8: the three read-only Git tools share it too; their Runtime endpoints
-            // are `/internal/v1` reads, so the model can only reach them through this face.
+            // PLAN-0686 G8: these read-only Git tools share the CP-owned surface.
             mapping.put(GIT_STATUS_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitStatus());
             mapping.put(GIT_DIFF_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitDiff());
             mapping.put(GIT_LOG_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitLog());
-            // task-188 MVP5: the four team-task board tools share the CP-owned surface; the board
-            // lives in CP (team_tasks table), so there is no Runtime endpoint behind them at all.
-            mapping.put(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID);
-            result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.teamTaskCreate());
-            mapping.put(TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID);
-            result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.teamTaskList());
-            mapping.put(TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID);
-            result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.teamTaskGet());
-            mapping.put(TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID);
-            result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.teamTaskUpdate());
+            // task-188 MVP5: team-task tools use the CP-owned board without a Runtime endpoint.
+            mapping.putAll(Map.of(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID));
+            result.addAll(List.of(ToolDefinitions.teamTaskCreate(), ToolDefinitions.teamTaskList(),
+                    ToolDefinitions.teamTaskGet(), ToolDefinitions.teamTaskUpdate()));
+            mapping.putAll(Map.of(SCRATCHPAD_WRITE_TOOL, CP_MCP_SERVER_ID,
+                    SCRATCHPAD_READ_TOOL, CP_MCP_SERVER_ID, SCRATCHPAD_SEARCH_TOOL, CP_MCP_SERVER_ID));
+            result.addAll(List.of(ToolDefinitions.scratchpadWrite(), ToolDefinitions.scratchpadRead(),
+                    ToolDefinitions.scratchpadSearch()));
         }
         String listBody = TOOLS_LIST_PROBE_BODY;
         ResponseEntity<String> sysResp = transport.forwardToRuntime(

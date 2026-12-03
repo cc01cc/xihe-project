@@ -205,6 +205,7 @@ public class McpProxyController extends McpProxyControllerRules {
     private final RuntimeCheckpointClient runtimeCheckpointClient;
     /** task-188 MVP⑤: the team-task board the four CP-owned team_task_* tools dispatch through. */
     private final com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService;
+    private final com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService scratchpadService;
     private final BuildVersion buildVersion;
 
     /**
@@ -236,13 +237,14 @@ public class McpProxyController extends McpProxyControllerRules {
             com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService,
             RuntimeCheckpointClient runtimeCheckpointClient,
             com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService,
+            com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService scratchpadService,
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter) {
         this(rewriter, policy, audit, approvalService, objectMapper, sse, catalogService,
                 workspaceService, sessionService, jobStateService, configService, toolTimeoutPolicy,
                 environment, agentSpawnExecutionService, mcpInvocationService, lineageInvocationService,
                 McpBudgetChargeService.noOp(), toolTimeoutService, credentialLeaseService,
                 skillReadService, buildVersion, delegationBudgetService, chatRunStatusReadService,
-                runtimeCheckpointClient, teamTaskService, pluginToolCatalogFilter);
+                runtimeCheckpointClient, teamTaskService, scratchpadService, pluginToolCatalogFilter);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -272,6 +274,7 @@ public class McpProxyController extends McpProxyControllerRules {
             com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService,
             RuntimeCheckpointClient runtimeCheckpointClient,
             com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService,
+            com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService scratchpadService,
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter) {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
@@ -300,6 +303,7 @@ public class McpProxyController extends McpProxyControllerRules {
         this.delegationBudgetService = delegationBudgetService;
         this.runtimeCheckpointClient = runtimeCheckpointClient;
         this.teamTaskService = teamTaskService;
+        this.scratchpadService = scratchpadService;
         this.pluginToolCatalogFilter = pluginToolCatalogFilter;
         this.support = new McpProxySupport(objectMapper, configService, toolTimeoutPolicy, environment);
         this.protocol = new McpProxyProtocol(objectMapper);
@@ -330,6 +334,7 @@ public class McpProxyController extends McpProxyControllerRules {
                 skillReadService,
                 runtimeCheckpointClient,
                 teamTaskService,
+                scratchpadService,
                 this.support);
         this.catalog = new McpProxyCatalog(toolTimeoutService, pluginToolCatalogFilter, policy, audit, objectMapper, catalogService, this.support, this.auth, this);
         this.attempt = new McpProxyAttempt(objectMapper, mcpInvocationService, lineageInvocationService, this.support, this.auth);

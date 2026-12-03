@@ -37,6 +37,15 @@ public final class McpProxyConstants {
     public static final Set<String> CP_OWNED_TEAM_TASK_TOOLS = Set.of(
             TEAM_TASK_CREATE_TOOL, TEAM_TASK_LIST_TOOL, TEAM_TASK_GET_TOOL, TEAM_TASK_UPDATE_TOOL);
 
+    public static final String SCRATCHPAD_WRITE_TOOL = "scratchpad_write";
+
+    public static final String SCRATCHPAD_READ_TOOL = "scratchpad_read";
+
+    public static final String SCRATCHPAD_SEARCH_TOOL = "scratchpad_search";
+
+    public static final Set<String> CP_OWNED_SCRATCHPAD_TOOLS = Set.of(
+            SCRATCHPAD_WRITE_TOOL, SCRATCHPAD_READ_TOOL, SCRATCHPAD_SEARCH_TOOL);
+
     public static final String TOOLS_LIST_PROBE_BODY =
             "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1,\"params\":{}}";
 

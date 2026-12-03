@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.TeamTaskToolArguments;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadMcpArguments;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -103,6 +104,19 @@ public final class McpProxyDispatchOwned {
             }
             return invoke.dispatch.dispatchCpOwnedTeamTask(body, headers, sessionId, access, wsId, toolName,
                     teamTaskArguments, policySummary, lineageReservation);
+        }
+
+        boolean cpOwnedScratchpad = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)
+                && McpProxyConstants.CP_OWNED_SCRATCHPAD_TOOLS.contains(toolName);
+        if (cpOwnedScratchpad) {
+            try {
+                return invoke.dispatch.dispatchCpOwnedScratchpad(body, headers, sessionId, access, wsId,
+                        toolName, ScratchpadMcpArguments.parse(invoke.objectMapper, body, toolName),
+                        policySummary, lineageReservation);
+            } catch (CpApiException error) {
+                invoke.audit.record(sessionId, toolName, "tool_error", error.getCode());
+                return invoke.dispatch.cpToolErrorResponse(body, error.getCode());
+            }
         }
 
         return null;

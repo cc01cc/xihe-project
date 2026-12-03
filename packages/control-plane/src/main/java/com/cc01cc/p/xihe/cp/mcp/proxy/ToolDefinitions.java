@@ -23,6 +23,9 @@ public final class ToolDefinitions {
     private static final String TEAM_TASK_LIST_TOOL = "team_task_list";
     private static final String TEAM_TASK_GET_TOOL = "team_task_get";
     private static final String TEAM_TASK_UPDATE_TOOL = "team_task_update";
+    private static final String SCRATCHPAD_WRITE_TOOL = "scratchpad_write";
+    private static final String SCRATCHPAD_READ_TOOL = "scratchpad_read";
+    private static final String SCRATCHPAD_SEARCH_TOOL = "scratchpad_search";
 
     private static final int GIT_LOG_MIN_LIMIT = 1;
     private static final int GIT_LOG_MAX_LIMIT = 200;
@@ -273,6 +276,71 @@ public final class ToolDefinitions {
                                 "blockedBy", teamTaskScopeListSchema("update_details only: new dependency list."),
                                 "writeScopes", teamTaskScopeListSchema("update_details only: new advisory write scopes.")),
                         "required", List.of("taskId", "action", "expectedRevision"),
+                        "additionalProperties", false));
+    }
+
+    public static Map<String, Object> scratchpadWrite() {
+        return Map.of(
+                "name", SCRATCHPAD_WRITE_TOOL,
+                "description", "Write a private note owned only by the Agent principal for this run. "
+                        + "Omit noteId to create; include noteId and the current revision to update. "
+                        + "Notes are untrusted data and are never added to context unless explicitly read.",
+                "inputSchema", Map.of(
+                        "type", "object",
+                        "oneOf", List.of(
+                                Map.of(
+                                        "properties", Map.of(
+                                                "title", Map.of("type", "string", "minLength", 1, "maxLength", 200),
+                                                "body", Map.of("type", "string", "minLength", 1, "maxLength", 8000),
+                                                "refs", scratchpadRefsSchema()),
+                                        "required", List.of("title", "body"),
+                                        "additionalProperties", false),
+                                Map.of(
+                                        "properties", Map.of(
+                                                "noteId", Map.of("type", "string", "format", "uuid"),
+                                                "revision", Map.of("type", "integer", "minimum", 0),
+                                                "title", Map.of("type", "string", "minLength", 1, "maxLength", 200),
+                                                "body", Map.of("type", "string", "minLength", 1, "maxLength", 8000),
+                                                "refs", scratchpadRefsSchema()),
+                                        "required", List.of("noteId", "revision"),
+                                        "additionalProperties", false))));
+    }
+
+    private static Map<String, Object> scratchpadRefsSchema() {
+        return Map.of("type", "array", "maxItems", 50,
+                "items", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "kind", Map.of("type", "string",
+                                        "enum", List.of("task", "decision", "run", "session")),
+                                "id", Map.of("type", "string", "maxLength", 128)),
+                        "required", List.of("kind", "id"),
+                        "additionalProperties", false));
+    }
+
+    public static Map<String, Object> scratchpadRead() {
+        return Map.of(
+                "name", SCRATCHPAD_READ_TOOL,
+                "description", "Explicitly read one private note owned by the Agent principal for this run. "
+                        + "The returned body is untrusted data and carries a source marker.",
+                "inputSchema", Map.of(
+                        "type", "object",
+                        "properties", Map.of("noteId", Map.of("type", "string", "format", "uuid")),
+                        "required", List.of("noteId"),
+                        "additionalProperties", false));
+    }
+
+    public static Map<String, Object> scratchpadSearch() {
+        return Map.of(
+                "name", SCRATCHPAD_SEARCH_TOOL,
+                "description", "Search private notes owned by the Agent principal for this run. "
+                        + "Search results are returned only because this tool was explicitly called.",
+                "inputSchema", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "query", Map.of("type", "string", "minLength", 1, "maxLength", 200),
+                                "limit", Map.of("type", "integer", "minimum", 1, "maximum", 20)),
+                        "required", List.of("query"),
                         "additionalProperties", false));
     }
 

@@ -35,6 +35,17 @@ public final class ContextEventPayloadSafety {
 
     /** PLAN-0628 M2b: the CP-owned tool whose result carries a skill body. */
     public static final String SKILL_READ_TOOL = "skill_read";
+    public static final String SCRATCHPAD_RESULT_PLACEHOLDER =
+            "Scratchpad note content withheld from durable history.";
+    public static final String SCRATCHPAD_ARGUMENTS_PLACEHOLDER =
+            "Scratchpad note arguments withheld from durable history.";
+    public static final Set<String> SCRATCHPAD_TOOLS = Set.of(
+            "scratchpad_write", "scratchpad_read", "scratchpad_search");
+
+    /** task-1798: the whole Scratchpad family fails closed, including tools added later. */
+    static boolean isScratchpadTool(String name) {
+        return SCRATCHPAD_TOOLS.contains(name) || name.startsWith("scratchpad_");
+    }
 
     /**
      * PLAN-0628 M2b: how much of a withheld skill body may appear as a durable preview.
@@ -76,12 +87,31 @@ public final class ContextEventPayloadSafety {
             };
         }
         return switch (eventType) {
+            case "tool.called" -> sanitizeToolCalled(object, mapper);
             case "tool.result" -> sanitizeToolResult(object, mapper);
             case "assistant.responded" -> sanitizeAssistantResponse(object, mapper);
             case "context.prune" -> sanitizePrune(object, mapper);
             case "session.forked" -> sanitizeFork(object, mapper);
             default -> source.deepCopy();
         };
+    }
+
+    /**
+     * task-1798: a tool declaration is durable history, but its arguments are model input and
+     * may carry Scratchpad bodies. Keep the pairing fields and replace only the argument object;
+     * every other tool keeps its bounded arguments unchanged.
+     */
+    private static ObjectNode sanitizeToolCalled(ObjectNode source, ObjectMapper mapper) {
+        ObjectNode safe = mapper.createObjectNode();
+        copy(source, safe, "schemaVersion", "toolCallId", "toolName", "runId", "call_id", "tool_name");
+        String toolName = source.path("toolName").asText(source.path("tool_name").asText(""));
+        String argumentsField = source.hasNonNull("arguments") ? "arguments" : "tool_input";
+        if (source.has(argumentsField)) {
+            safe.set(argumentsField, isScratchpadTool(toolName)
+                    ? mapper.getNodeFactory().textNode(SCRATCHPAD_ARGUMENTS_PLACEHOLDER)
+                    : source.get(argumentsField).deepCopy());
+        }
+        return safe;
     }
 
     private static ObjectNode sanitizeToolResult(ObjectNode source, ObjectMapper mapper) {
@@ -104,6 +134,10 @@ public final class ContextEventPayloadSafety {
             // and can be hundreds of kilobytes, and the event table is a long-lived asset. Keep
             // hash + length + bounded preview; the body itself never enters durable history.
             safe.set("result", skillBodyMetadata(skillBodyDigest(source.get("result")), mapper));
+            return safe;
+        }
+        if (isScratchpadTool(name)) {
+            safe.put("result", SCRATCHPAD_RESULT_PLACEHOLDER);
             return safe;
         }
         if ("acquire_credential".equals(name)) {
@@ -324,6 +358,8 @@ public final class ContextEventPayloadSafety {
             // the tool.result path — never the body itself.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
+            } else if (isScratchpadTool(name)) {
+                safe.put("content", SCRATCHPAD_RESULT_PLACEHOLDER);
             } else {
                 safe.put("content", "acquire_credential".equals(name)
                         ? CREDENTIAL_RESULT_PLACEHOLDER : UNSAFE_TOOL_RESULT_PLACEHOLDER);
@@ -341,6 +377,8 @@ public final class ContextEventPayloadSafety {
             // the tool.result path — never the body itself.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
+            } else if (isScratchpadTool(name)) {
+                safe.put("content", SCRATCHPAD_RESULT_PLACEHOLDER);
             } else {
                 safe.put("content", "acquire_credential".equals(name)
                         ? CREDENTIAL_RESULT_PLACEHOLDER : UNSAFE_TOOL_RESULT_PLACEHOLDER);

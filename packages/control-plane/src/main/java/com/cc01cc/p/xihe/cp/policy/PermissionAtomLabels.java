@@ -123,6 +123,10 @@ public final class PermissionAtomLabels {
                 "管理自己的自动化订阅", "Manage own automation subscriptions");
         put(labels, ToolFaceRegistry.ACTION_AUTOMATION_MANAGE,
                 "管理工作区自动化订阅", "Manage workspace automation subscriptions");
+        put(labels, ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE,
+                "管理自己的临时便签", "Manage own Scratchpad notes");
+        put(labels, ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
+                "紧急读取私有便签", "Break-glass read of private Scratchpad notes");
         // PLAN-0673 M2 (D-166, 2026-11-05): the subset-bypass atom — SUPER_ADMIN-only by default.
         put(labels, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM,
                 "授予任意原子（旁路）", "Grant any atom (bypass)");

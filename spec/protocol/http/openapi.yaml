@@ -263,6 +263,100 @@ paths:
         '403': { $ref: '#/components/responses/Problem', description: 'NOT_INSTANCE_OWNER — the caller is not the first-run instance owner' }
         '405': { $ref: '#/components/responses/Problem', description: 'Only POST is served; every other method is refused' }
         '409': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_AGENT_BINDING_FAILED — the seeded subjects do not have a resolvable model intent and are not all already bound' }
+  /api/v1/scratchpad:
+    get:
+      tags: [scratchpad]
+      operationId: listScratchpadNotes
+      summary: List the caller's private Scratchpad notes
+      description: The result is restricted to the authenticated User owner and current workspace. It never lists notes owned by other principals.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Owner's unexpired notes, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteList' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [scratchpad]
+      operationId: createScratchpadNote
+      summary: Create a private Scratchpad note
+      description: Notes are private to the authenticated User and current workspace. Expiration is set by CP to 30 days.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteCreate' } } }
+      responses:
+        '201': { description: Created note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem', description: SCRATCHPAD_QUOTA_EXCEEDED }
+  /api/v1/scratchpad/search:
+    get:
+      tags: [scratchpad]
+      operationId: searchScratchpadNotes
+      summary: Search the caller's private Scratchpad notes
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 20, default: 20 } }
+      responses:
+        '200': { description: Matching owner notes, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteList' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/{noteId}:
+    parameters:
+      - { in: path, name: noteId, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [scratchpad]
+      operationId: getScratchpadNote
+      summary: Read one of the caller's private Scratchpad notes
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [scratchpad]
+      operationId: updateScratchpadNote
+      summary: Update a private note with revision concurrency control
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotePatch' } } }
+      responses:
+        '200': { description: Updated note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem', description: SCRATCHPAD_CONFLICT }
+    delete:
+      tags: [scratchpad]
+      operationId: deleteScratchpadNote
+      summary: Delete one of the caller's private Scratchpad notes
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/{noteId}/admin-read:
+    get:
+      tags: [scratchpad]
+      operationId: adminReadScratchpadNote
+      summary: Break-glass read of a private note
+      description: Requires action:scratchpad.admin_read and a reason. Writes durable audit without note content.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: noteId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: reason, required: true, schema: { type: string, minLength: 1, maxLength: 500 } }
+      responses:
+        '200': { description: Audited break-glass note read, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/workspaces/current:
     get: { tags: [workspace], operationId: getCurrentWorkspace, summary: Get the caller's current workspace, security: [{ bearerAuth: [] }], responses: { '200': { description: Current workspace, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces:
@@ -6755,7 +6849,7 @@ paths:
       tags: [admin]
       operationId: getRoleCatalog
       summary: Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
-      description: 'The permission vocabulary of the access-role model: 55 atoms = 52 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695 adds the five collaboration faces; task-1708 adds AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
+      description: 'The permission vocabulary of the access-role model: 57 atoms = 54 action atoms + 3 capability atoms (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695 adds the five collaboration faces; task-1708 adds AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE; task-1783 adds SCRATCHPAD_SELF_MANAGE and SCRATCHPAD_ADMIN_READ). scope_class (instance|both) is the SSOT of PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37). Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well.'
       parameters:
         - name: locale
           in: query
@@ -8727,6 +8821,69 @@ components:
         that endpoint exists.
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   schemas:
+    ScratchpadNote:
+      type: object
+      additionalProperties: false
+      required: [id, ownerPrincipalId, workspaceId, scope, title, body, refs, revision, expiresAt, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        ownerPrincipalId: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        scope: { type: string, enum: [private] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 8000 }
+        refs:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, id]
+            properties:
+              kind: { type: string, enum: [task, decision, run, session] }
+              id: { type: string, maxLength: 128 }
+        revision: { type: integer, format: int64, minimum: 0 }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ScratchpadNoteList:
+      type: object
+      additionalProperties: false
+      required: [notes]
+      properties:
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/ScratchpadNote' }
+    ScratchpadNoteRef:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [task, decision, run, session] }
+        id: { type: string, maxLength: 128 }
+    ScratchpadNoteCreate:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 8000 }
+        refs:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ScratchpadNoteRef' }
+    ScratchpadNotePatch:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: integer, format: int64, minimum: 0 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 8000 }
+        refs:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ScratchpadNoteRef' }
     McpBudgetCapInput:
       type: object
       required: [scopeKind, scopeId, serverName]

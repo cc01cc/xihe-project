@@ -34,6 +34,7 @@ export interface WorkspacePageMeta {
         | "scheduled-tasks"
         | "tasks"
         | "decisions"
+        | "scratchpad"
         | "settings"
         | "resources"
         | "members";

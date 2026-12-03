@@ -50,6 +50,7 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_MANAGE_PERSONAL_SKILLS,
             ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
             ToolFaceRegistry.ACTION_AUTOMATION_MANAGE,
+            ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
             ToolFaceRegistry.ACTION_MANAGE_ORG_UNITS,
             ToolFaceRegistry.ACTION_MANAGE_ORG_UNIT_MEMBERS,
             ToolFaceRegistry.ACTION_READ_ORG_UNIT_MEMBERS);
@@ -107,7 +108,9 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
             ToolFaceRegistry.ACTION_CALENDAR_WRITE,
             ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE,
-            ToolFaceRegistry.ACTION_AUTOMATION_MANAGE);
+            ToolFaceRegistry.ACTION_AUTOMATION_MANAGE,
+            ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE,
+            ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ);
 
     static final List<String> CAPABILITY_ATOM_NAMES = List.of(
             PermissionAtomCatalog.CAP_INSTANCE_SUPER,
@@ -135,6 +138,7 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_PLUGIN_DATA,
             ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG,
             ToolFaceRegistry.ACTION_MANAGE_PERSONAL_SKILLS,
+            ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
             PermissionAtomCatalog.CAP_INSTANCE_SUPER,
             PermissionAtomCatalog.CAP_INSTANCE_ADMIN);
 
@@ -193,7 +197,8 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
-                wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE));
+                wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
+                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
 
         /** Agent default: the human base minus exec; execution is an explicit WS_RUNNER grant. */
         private static final List<SystemGrantPresetCatalog.AtomRef> AGENT_BASE_ATOMS = List.of(
@@ -206,6 +211,7 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
+                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_CLONE));
 
         /** Registration defaults; ADMIN and SUPER_ADMIN inherit these through their seed concat. */

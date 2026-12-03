@@ -86,6 +86,7 @@ export const WORKSPACE_PAGE_IDS = [
     "scheduled-tasks",
     "tasks",
     "decisions",
+    "scratchpad",
     "resources",
     "members",
     "settings",
@@ -112,6 +113,8 @@ export function workspacePagePath(workspaceId: string, page: WorkspacePageId): s
             return workspaceTasksPath(workspaceId);
         case "decisions":
             return workspaceDecisionsPath(workspaceId);
+        case "scratchpad":
+            return `${workspacePath(workspaceId)}/scratchpad`;
         case "resources":
             return workspaceResourcesPath(workspaceId);
         case "members":

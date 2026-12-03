@@ -11,6 +11,7 @@ import {
     LayoutDashboard,
     LayoutGrid,
     ListChecks,
+    NotebookPen,
     Server,
     Settings,
     Users,
@@ -205,6 +206,20 @@ const router = createRouter({
                                     labelKey: "workspaceNav.decisions",
                                     order: 27,
                                     icon: Gavel,
+                                },
+                            },
+                        },
+                        {
+                            path: "scratchpad",
+                            name: "workspace-scratchpad",
+                            component: () =>
+                                import("../features/scratchpad/pages/ScratchpadView.vue"),
+                            meta: {
+                                workspacePage: {
+                                    id: "scratchpad",
+                                    labelKey: "workspaceNav.scratchpad",
+                                    order: 35,
+                                    icon: NotebookPen,
                                 },
                             },
                         },

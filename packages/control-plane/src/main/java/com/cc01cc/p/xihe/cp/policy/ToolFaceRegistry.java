@@ -135,6 +135,8 @@ public class ToolFaceRegistry {
     public static final String ACTION_WORKSPACE_TASK_MANAGE = "WORKSPACE_TASK_MANAGE";
     /** task-1695: may create or change calendar occurrences for the caller/workspace. */
     public static final String ACTION_CALENDAR_WRITE = "CALENDAR_WRITE";
+    public static final String ACTION_SCRATCHPAD_SELF_MANAGE = "scratchpad.self_manage";
+    public static final String ACTION_SCRATCHPAD_ADMIN_READ = "scratchpad.admin_read";
     /**
      * task-1708: manage the caller's own automation subscriptions. Default-granted to every human
      * account and to the default agent principal; it never authorizes another owner's rows.
@@ -375,6 +377,9 @@ public class ToolFaceRegistry {
         builder.put("team_task_list", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_get", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_update", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_write", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_read", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_search", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         // PLAN-0497 M0 冻结：CP-owned credential delivery tool — face=credential_use,
         // STRUCTURED; authorization runs the credential_use evaluation on the
         // credential:<id> resource extracted from the tool arguments.
@@ -506,6 +511,7 @@ public class ToolFaceRegistry {
                 // every other control-plane permission; the evaluator validates grants against
                 // this set.
                 ACTION_AUTOMATION_SELF_MANAGE, ACTION_AUTOMATION_MANAGE,
+                ACTION_SCRATCHPAD_SELF_MANAGE, ACTION_SCRATCHPAD_ADMIN_READ,
                 // task-835 (approval contract §2.3): approval authority is an atom, so the
                 // vocabulary must know it before any evaluator can ask (action:approve, resource).
                 ACTION_APPROVE,
