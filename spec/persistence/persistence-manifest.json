@@ -57,11 +57,11 @@
     }
   },
   "migrationInventory": {
-    "count": 221,
-    "latest": "V236__task1731_chat_run_rag_context.sql",
-    "liveTableCount": 112,
+    "count": 224,
+    "latest": "V239__cp_file_blob_store.sql",
+    "liveTableCount": 118,
     "retiredTableCount": 10,
-    "renameCount": 7,
+    "renameCount": 8,
     "files": [
       {
         "name": "V1__init_schema.sql",
@@ -946,6 +946,18 @@
       {
         "name": "V236__task1731_chat_run_rag_context.sql",
         "sha256": "71e51495bfcb59a749c02e90e97593d39c9c2301d5f86436cc357b478409d152"
+      },
+      {
+        "name": "V237__scratchpad_notes.sql",
+        "sha256": "846a5e7126581ea84ccb1b6ee4de707391c0d29ebf82ccf894de2a3297f30b56"
+      },
+      {
+        "name": "V238__calendar_actual_source_system_observed.sql",
+        "sha256": "eb80af407c1015ee5dd44cb2311585f475bf2a938f657fa3422949f2da3d2680"
+      },
+      {
+        "name": "V239__cp_file_blob_store.sql",
+        "sha256": "ecacbb3450de4752ea2e05f0435f7da71cda40228595438cc35dd77ae72016c6"
       }
     ]
   },
@@ -1819,6 +1831,58 @@
         "rag-workspace-write",
         "workspace-task-completion"
       ]
+    },
+    {
+      "name": "blob_objects",
+      "domain": "security",
+      "createdIn": "V239__cp_file_blob_store.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_blob_objects_status_created",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "status",
+            "created_at"
+          ],
+          "predicate": null,
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_blob_objects_backend_key",
+          "columns": [
+            "storage_backend",
+            "storage_key"
+          ],
+          "source": "V239__cp_file_blob_store.sql"
+        },
+        {
+          "name": "uq_blob_objects_sha256",
+          "columns": [
+            "sha256"
+          ],
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
+      "transactionBoundaries": []
     },
     {
       "name": "calendar_events",
@@ -3027,15 +3091,16 @@
     {
       "name": "files",
       "domain": "security",
-      "createdIn": "V1__init_schema.sql",
+      "createdIn": "V239__cp_file_blob_store.sql",
       "renamedFrom": [],
       "renamedIn": [],
       "ownerRole": "xihe_migrator",
       "runtimeRole": "xihe_cp_app",
       "dataPlane": "cp",
       "workspaceScope": {
-        "kind": "direct",
+        "kind": "mixed",
         "keys": [
+          "owner_user_id",
           "workspace_id"
         ]
       },
@@ -3049,44 +3114,36 @@
       },
       "indexes": [
         {
-          "name": "idx_files_message_id",
+          "name": "idx_files_blob_active",
           "unique": false,
           "method": "btree",
           "columns": [
-            "message_id"
+            "blob_id"
           ],
-          "predicate": null,
-          "source": "V1__init_schema.sql"
+          "predicate": "status = 'active'",
+          "source": "V239__cp_file_blob_store.sql"
         },
         {
-          "name": "idx_files_session_id",
+          "name": "idx_files_owner_created",
           "unique": false,
           "method": "btree",
           "columns": [
-            "session_id"
+            "owner_user_id",
+            "created_at DESC"
           ],
           "predicate": null,
-          "source": "V1__init_schema.sql"
+          "source": "V239__cp_file_blob_store.sql"
         },
         {
-          "name": "idx_files_user_id",
+          "name": "idx_files_workspace_active",
           "unique": false,
           "method": "btree",
           "columns": [
-            "user_id"
+            "workspace_id",
+            "created_at DESC"
           ],
-          "predicate": null,
-          "source": "V1__init_schema.sql"
-        },
-        {
-          "name": "idx_files_workspace_id",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            "workspace_id"
-          ],
-          "predicate": null,
-          "source": "V1__init_schema.sql"
+          "predicate": "status = 'active'",
+          "source": "V239__cp_file_blob_store.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -3294,6 +3351,51 @@
       "transactionBoundaries": []
     },
     {
+      "name": "harness_attachment_links",
+      "domain": "security",
+      "createdIn": "V239__cp_file_blob_store.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_harness_attachment_links_event",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "harness_event_id"
+          ],
+          "predicate": null,
+          "source": "V239__cp_file_blob_store.sql"
+        },
+        {
+          "name": "idx_harness_attachment_links_file",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "file_id"
+          ],
+          "predicate": null,
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
       "name": "human_notifications",
       "domain": "automation",
       "createdIn": "V224__trigger_foundation.sql",
@@ -3487,6 +3589,79 @@
           ],
           "predicate": null,
           "source": "V93__wake_and_judge_audit.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "legacy_chat_attachment_files",
+      "domain": "security",
+      "createdIn": "V1__init_schema.sql",
+      "renamedFrom": [
+        "files"
+      ],
+      "renamedIn": [
+        "V239__cp_file_blob_store.sql"
+      ],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "user_id",
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_files_message_id",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "message_id"
+          ],
+          "predicate": null,
+          "source": "V1__init_schema.sql"
+        },
+        {
+          "name": "idx_files_session_id",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "session_id"
+          ],
+          "predicate": null,
+          "source": "V1__init_schema.sql"
+        },
+        {
+          "name": "idx_files_user_id",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "user_id"
+          ],
+          "predicate": null,
+          "source": "V1__init_schema.sql"
+        },
+        {
+          "name": "idx_files_workspace_id",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id"
+          ],
+          "predicate": null,
+          "source": "V1__init_schema.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -4083,6 +4258,51 @@
         }
       ],
       "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "message_attachments",
+      "domain": "security",
+      "createdIn": "V239__cp_file_blob_store.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "sessions.workspace_id"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "parent"
+      },
+      "indexes": [
+        {
+          "name": "idx_message_attachments_file",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "file_id"
+          ],
+          "predicate": null,
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_message_attachments_position",
+          "columns": [
+            "message_id",
+            "position"
+          ],
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {
@@ -5029,6 +5249,62 @@
       ]
     },
     {
+      "name": "scratchpad_notes",
+      "domain": "collaboration",
+      "createdIn": "V237__scratchpad_notes.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "scratchpad_notes_workspace_isolation",
+              "source": "V237__scratchpad_notes.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_scratchpad_expiry",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "expires_at"
+          ],
+          "predicate": null,
+          "source": "V237__scratchpad_notes.sql"
+        },
+        {
+          "name": "idx_scratchpad_owner_workspace_updated",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "owner_principal_type",
+            "owner_principal_id",
+            "workspace_id",
+            "updated_at DESC"
+          ],
+          "predicate": null,
+          "source": "V237__scratchpad_notes.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
       "name": "session_allowed_config",
       "domain": "session",
       "createdIn": "V211__task1522_subagent_allowed_snapshot.sql",
@@ -5105,6 +5381,51 @@
             "id"
           ],
           "source": "V43__session_branches.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "session_draft_files",
+      "domain": "security",
+      "createdIn": "V239__cp_file_blob_store.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "sessions.workspace_id"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "parent"
+      },
+      "indexes": [
+        {
+          "name": "idx_session_draft_files_file",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "file_id"
+          ],
+          "predicate": null,
+          "source": "V239__cp_file_blob_store.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_session_draft_files_position",
+          "columns": [
+            "session_id",
+            "position"
+          ],
+          "source": "V239__cp_file_blob_store.sql"
         }
       ],
       "transactionBoundaries": []

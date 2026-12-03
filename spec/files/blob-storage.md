@@ -1,0 +1,188 @@
+# CP File Blob Storage
+
+> 契约状态：`active`  
+> 实现状态：`partial`  
+> Profile：`files`  
+> Owner：CP files owner  
+> 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面  
+> 来源：FILE-001 文件托管基础  
+> 更新：2026-12-03
+
+## 1. 范围
+
+本契约只覆盖 CP-owned 的**不可变文件内容**与逻辑文件元数据。
+它不覆盖 Runtime 工作区工作树、checkpoint、日志、构建产物、备份或宿主文件浏览。
+
+三类消费共用同一套 Blob + File：
+
+- 聊天附件；
+- 外部 harness 历史导入附件；
+- CP 生成的证据、图片与其他下载物。
+
+Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名空间。
+`/files/{fileId}` 只解析 CP 托管逻辑文件，不解析 Runtime 工作区路径。
+
+## 2. 身份
+
+- `files.id` 是稳定外部 `fileId`。
+- `blob_objects.sha256` 只用于物理内容去重，MUST NOT 作为公开文件 ID。
+- 同一 SHA-256 内容可以绑定多个逻辑文件；物理字节只有一份。
+- 文件名、所有者、workspace、kind 和业务绑定属于逻辑文件，不属于物理 blob。
+- 文件大小与 MIME 的 canonical 值在 `blob_objects`；客户端声明不作为权威。
+
+## 3. 数据模型
+
+### 3.1 blob_objects
+
+| 字段 | 语义 |
+| --- | --- |
+| `id` | 物理对象内部 ID |
+| `sha256` | 64 位小写十六进制，全局唯一 |
+| `size_bytes` | 已提交字节数 |
+| `mime_type` | canonical MIME，可为空 |
+| `storage_backend` | `local`；后续允许 `s3` / `r2` |
+| `storage_key` | backend 相对 key，不含绝对路径 |
+| `storage_format` | 内容格式版本，首版为 `1` |
+| `status` | `pending` / `committed` / `missing` / `quarantined` / `deleted` |
+| `verified_at` | 最近一次物理存在性校验时间 |
+| `created_at` | 首次登记时间 |
+
+`storage_key` MUST 为相对 key，MUST NOT 含 `..`、反斜杠或绝对路径前缀。
+
+### 3.2 files
+
+| 字段 | 语义 |
+| --- | --- |
+| `id` | 稳定 `fileId` |
+| `blob_id` | 指向 `blob_objects.id` |
+| `owner_user_id` | 人类或 Agent 所属用户主体 |
+| `workspace_id` | 可选上下文；不作为跨 workspace 放大依据 |
+| `filename` | 逻辑文件名，不含路径分隔符 |
+| `kind` | `chat_attachment` / `harness_attachment` / `generated` |
+| `status` | `active` / `deleted` |
+| `metadata` | JSON object；不得替代业务绑定 |
+| `created_at` / `deleted_at` | 生命周期时间 |
+
+canonical `files` 表 MUST NOT 包含 `storage_path`。
+首版迁移把旧聊天附件物理表隔离为 `legacy_chat_attachment_files`；
+该表不属于本契约，不做回填、双读、双写或兼容。
+
+### 3.3 typed bindings
+
+业务绑定 MUST 使用强类型表，禁止无外键 polymorphic `resource_type/resource_id`：
+
+- `message_attachments(message_id, file_id, position)`；
+- `session_draft_files(session_id, file_id, position)`；
+- `harness_attachment_links(...)`。
+
+`harness_attachment_links` 当前没有 `workspace_id`，也没有已落地的 harness event 父表。
+其 manifest scope MUST 保持 `instance`，不能从可空的 `file_id` 伪造 workspace 关系。
+harness event 域落地后，再通过事件所有者/导入者补足授权链。
+
+Session fork MUST 复制 binding，不复制 blob 字节。
+同一 file 的重复字节只在物理层去重；逻辑绑定各自保留来源与顺序。
+
+## 4. Local backend
+
+### 4.1 根目录
+
+```text
+<dataRoot>/data/blobs/
+  staging/<uuid>.part
+  objects/ab/cd/<sha256>
+  derived/thumbnails/ab/cd/<sha256>.webp
+  derived/ocr/ab/cd/<sha256>.txt
+  quarantine/<uuid>
+```
+
+部署环境变量为 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`。
+packaged Windows 的默认值应为 `%LOCALAPPDATA%\Xihe\data\blobs`，由安装器或启动器注入。
+数据库只存 `storage_backend + storage_key`，API、日志和前端不暴露绝对路径。
+
+`staging` 与 `objects` MUST 位于同一文件系统。
+根目录 MUST 为绝对路径、持久、可写，且不得位于安装目录、Runtime 工作区或临时目录。
+
+### 4.2 写入协议
+
+写入 MUST 按以下顺序执行：
+
+1. 流式写入 `staging/<uuid>.part`，同步计算 SHA-256 与字节数；
+2. 校验单文件上限与总配额；
+3. `fsync` staging 文件；
+4. 原子移动到 `objects/ab/cd/<sha256>`；
+5. 在同一数据库事务登记 blob、file 与 typed binding；
+6. 数据库提交后清理 staging 残留。
+
+单文件上限、MIME 与扩展名策略由调用域在写入前执行，并再次在字节流边界执行。
+失败 MUST 表现为稳定错误码；不得静默截断或回退到宿主路径。
+
+### 4.3 去重与并发
+
+- 目标对象已存在时，只有大小一致才可复用。
+- 大小不一致视为内容损坏，MUST 拒绝。
+- 并发写同一 SHA-256 只允许一个原子 move 成功；其余写者校验后复用。
+- 不得使用易失真的引用计数；删除使用 mark-and-sweep。
+
+### 4.4 GC 与失败孤儿
+
+逻辑文件软删除后，blob 只有在满足以下条件时才可进入 GC：
+
+- 没有 `active` files 引用；
+- 最近一次 file 删除时间超过宽限期；
+- 当前消费者持有数据库行锁或等价 claim。
+
+GC 先在受行锁保护的 claim 内提交 `deleted`，事务提交成功后才能删除物理对象。
+数据库事务失败时不得删除物理对象；物理删除失败时行保持 `deleted`，残留字节由 orphan sweep 回收。
+任何数据库失败 MUST 只留下可 GC 的物理孤儿，MUST NOT 留下指向不存在字节的 committed 行。
+staging 残留按修改时间清理。
+
+### 4.5 读取
+
+- 读取前 MUST 校验 `storage_key`、root containment 与 regular-file 属性。
+- 符号链接、目录、越界路径 MUST 拒绝。
+- ETag 使用 SHA-256；下载保留 Range、MIME 与 Content-Disposition。
+- SVG 等主动内容不得同源内联执行。
+
+## 5. 权限与审计
+
+- 人类访问按 owner 与 session/workspace membership 求值。
+- Agent 访问按 runId、credential lease 与工具面求值。
+- Harness 导入按 harness 授权求值。
+- 公共上传入口 MUST 在 domain service 内创建绑定，不创建无业务绑定的孤儿文件。
+- 所有文件写入、下载、删除与 GC 必须可审计；审计不记录正文或绝对路径。
+
+本阶段只在 CP service 层声明权限边界。
+`files` 与 binding 表的 RLS 尚未启用；不得把本阶段实现声明为表级隔离完成。
+
+## 6. 当前实现与后续
+
+已实现：
+
+- `blob_objects`、`files` 与三张 typed binding 的 PostgreSQL schema；
+- local backend 的 streaming、SHA-256、fsync、原子 move、去重、配额、路径约束与 GC sweep；
+- 数据库失败孤儿、软删除与 GC 的定向 PostgreSQL 用例。
+
+尚未实现：
+
+- 聊天附件从 `storage_path` 切到 `file_id/blob_id`；
+- Session fork 从物理复制切到 binding 复制；
+- `/files/upload` 的 Runtime 工作区语义拆分；
+- Range/ETag/MIME 下载面与业务授权接线；
+- harness importer 与文件浏览 UI；
+- `files` / binding 表的 workspace RLS。
+
+## 决策
+
+### Stable external identity
+
+- 裁定：`files.id` 是稳定外部身份，SHA-256 只做物理去重。
+- 边界：适用于所有 CP 托管文件；Runtime 工作区路径和 checkpoint 不在此模型。
+- 反例：把 SHA-256 作为下载 URL 主键，或让客户端用 digest 枚举内容，即判违规。
+- 被否掉的替代方案：直接以内容哈希作为 fileId。否，因为逻辑文件、权限与删除生命周期会随内容绑定而失真。
+
+### Staged cutover
+
+- 裁定：文件基础先建 canonical schema 与 local backend，聊天附件服务在下一阶段一次性切换。
+- 边界：迁移期只用独立 legacy 表承载旧聊天附件，不进入新服务读路径。
+- 反例：新服务回填旧 `storage_path`、双写两套表，或让 `/files/{fileId}` 同时解析 Runtime 路径，即判违规。
+- 被否掉的替代方案：在同一个 `files` 表上保留两种行形态。否，因为字段必填性与权限语义会长期分叉。

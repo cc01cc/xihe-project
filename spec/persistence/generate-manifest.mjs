@@ -121,6 +121,7 @@ assignDomain('collaboration', [
   'calendar_events',
   'calendar_reminder_configs',
   'collab_decisions',
+  'scratchpad_notes',
 ]);
 assignDomain('automation', [
   'trigger_events',
@@ -175,6 +176,11 @@ assignDomain('plugin', [
 assignDomain('security', [
   'audit_logs',
   'files',
+  'legacy_chat_attachment_files',
+  'blob_objects',
+  'message_attachments',
+  'session_draft_files',
+  'harness_attachment_links',
   'policy_rules',
   'tool_faces',
   'agent_principals',
@@ -228,6 +234,8 @@ assignScope(direct(), [
 ]);
 assignScope({ kind: 'mixed', keys: ['layer', 'user_id', 'workspace_id'] }, ['config']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['calendar_events']);
+assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['files']);
+assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['legacy_chat_attachment_files']);
 assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['audit_logs']);
 assignScope({ kind: 'direct', keys: ['id'] }, ['workspaces']);
 assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, [
@@ -251,6 +259,8 @@ assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, [
   'session_participants',
   'session_plugin_bindings',
   'session_temporary_grants',
+  'message_attachments',
+  'session_draft_files',
   'conversation_threads',
   'user_questions',
 ]);
@@ -295,6 +305,7 @@ assignScope({ kind: 'instance' }, [
   'agent_memories',
   'agent_lineage_invocations',
   'agent_run_tokens',
+  'harness_attachment_links',
   'config_keys',
   'config_locks',
   'grant_presets',
@@ -339,6 +350,7 @@ assignRls('force', [
   'mcp_workspace_materialization_state',
   'mcp_workspace_materializations',
   'plugin_bindings',
+  'scratchpad_notes',
   'provider_credential_leases',
   'sessions',
   'task_execution_links',
@@ -387,6 +399,8 @@ assignRls('parent', [
   'task_items',
   'agent_graph_checkpoints',
   'agent_graph_checkpoint_writes',
+  'message_attachments',
+  'session_draft_files',
   'mcp_attempts',
   'mcp_dispatch_history',
   'plugin_index_declarations',
@@ -401,6 +415,8 @@ assignRls('not-applicable', [
   'agent_run_tokens',
   'audit_logs',
   'calendar_events',
+  'blob_objects',
+  'legacy_chat_attachment_files',
   'config',
   'config_audit',
   'config_keys',

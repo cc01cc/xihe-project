@@ -74,7 +74,7 @@ const migrationNames = fs
   .filter(name => /^V\d+__.*\.sql$/.test(name))
   .sort((left, right) => Number(left.slice(1).split('__')[0]) - Number(right.slice(1).split('__')[0]));
 const manifestNames = manifest.migrationInventory.files.map(file => file.name);
-check(manifest.migrationInventory.count === 221, 'migrationInventory.count must be 221');
+check(manifest.migrationInventory.count === 224, 'migrationInventory.count must be 224');
 check(manifest.migrationInventory.liveTableCount === manifest.tables.length,
   'migrationInventory.liveTableCount must equal tables.length');
 check(manifest.migrationInventory.latest === migrationNames.at(-1),
@@ -146,9 +146,9 @@ for (const table of manifest.tables) {
   }
 }
 
-check(manifest.tables.length === 112, 'manifest must cover 112 contract tables');
+check(manifest.tables.length === 118, 'manifest must cover 118 contract tables');
 check(manifest.migrationInventory.retiredTableCount === 10, 'retiredTableCount must be 10');
-check(manifest.migrationInventory.renameCount === 7, 'renameCount must be 7');
+check(manifest.migrationInventory.renameCount === 8, 'renameCount must be 8');
 check(manifest.roles.agent.exists === false, 'agent must have no PostgreSQL role');
 check(manifest.roles.runtime.exists === false, 'runtime must have no PostgreSQL role');
 check(manifest.roles.xihe_cp_app.superuser === false, 'xihe_cp_app must not be superuser');

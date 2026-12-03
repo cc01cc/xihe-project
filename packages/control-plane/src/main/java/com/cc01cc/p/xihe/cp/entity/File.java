@@ -11,8 +11,15 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Pre-FILE-002 chat attachment entity.
+ *
+ * <p>{@code V239} moves the canonical {@code files} name to CP-managed immutable
+ * content. This entity deliberately stays on the isolated legacy table until
+ * FILE-002 switches chat attachments to fileId/blobId bindings.</p>
+ */
 @Entity
-@Table(name = "files")
+@Table(name = "legacy_chat_attachment_files")
 public class File {
 
     @Id

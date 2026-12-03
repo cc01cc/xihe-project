@@ -13,14 +13,14 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 | 文件 | 内容 |
 | --- | --- |
-| `persistence-manifest.json` | 112 张契约表、221 个迁移哈希、角色、索引、唯一约束、RLS 与事务边界 |
+| `persistence-manifest.json` | 118 张契约表、224 个迁移哈希、角色、索引、唯一约束、RLS 与事务边界 |
 | `persistence-manifest.schema.json` | manifest 的 JSON Schema |
 | `generate-manifest.mjs` | 从 `V*.sql` 静态派生 manifest；不连接数据库 |
 | `verify.mjs` | 无第三方依赖的 freshness、引用、枚举、哈希与 fixture 自检 |
 | `../fixtures/rag/` | RAG canonical IDs、seed SQL、正反例与 fixture schema |
 
-`liveTableCount=112` 是 `V*.sql` 中最终存活的业务表数。
-`flyway_schema_history` 由 Flyway 自建，不计入该数；因此隔离库总表数通常是 113。
+`liveTableCount=118` 是 `V*.sql` 中最终存活的业务表数。
+`flyway_schema_history` 由 Flyway 自建，不计入该数；因此隔离库总表数通常是 119。
 
 ## 2. 读取约定
 
@@ -122,7 +122,7 @@ node spec/persistence/verify.mjs
 
 `persistence-manifest.json#knownGaps` 是机器可读的差集清单。
 
-- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实是 112 张契约表、
+- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实是 118 张契约表、
   CP 建表与 768 维。
 - `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
   但本轮 fixture 固定使用 user 层，不把未落地层写成事实。

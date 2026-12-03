@@ -22,6 +22,7 @@
 
 - 只有启动期由 loader 注入进程的键，运行期代码才能读到；未注入的键对进程不可见。
 - 运行期配置（ConfigService 域键）与启动 env 是两条独立通道，互不隐式兜底。
+- CP 文件托管根使用 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`；packaged Windows 由启动器注入数据根。
 
 ### 1.4 禁止入 env 的键
 
