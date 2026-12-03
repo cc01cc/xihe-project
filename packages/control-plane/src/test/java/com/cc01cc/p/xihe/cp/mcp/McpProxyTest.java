@@ -39,6 +39,8 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +64,10 @@ import static org.mockito.Mockito.when;
 class McpProxyTest {
 
     static final String TEST_WS_UUID = "66666666-6666-6666-6666-666666666666";
+    private static final String TEST_SESSION_UUID = "77777777-7777-7777-7777-777777777777";
+    private static final String TOKEN = "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
+    private static final String SECRET = "test-secret-value";
+    private static final String CREDENTIAL_ID = "0d7d34ac-48ff-4a37-9fd7-4d1c9c8e74f0";
 
     private RequestRewriter requestRewriter;
     private PolicyEngine policyEngine;
@@ -77,6 +83,7 @@ class McpProxyTest {
     private McpProxyCatalogService catalogService;
     private McpInvocationService mcpInvocationService;
     private LineageInvocationService lineageInvocationService;
+    private com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService credentialLeaseService;
     private AgentSpawnExecutionService agentSpawnExecutionService;
     /** PLAN-0663: pre-approval budget precheck collaborator. */
     private com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService;
@@ -271,6 +278,7 @@ class McpProxyTest {
                 stdioServerRepository, mcpServerRepository, aliasRepository);
         mcpInvocationService = mock(McpInvocationService.class);
         lineageInvocationService = mock(LineageInvocationService.class);
+        credentialLeaseService = mock(com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService.class);
         // PLAN-0510：handleToolsCall 现在总会调用 reserve；legacy（非 lineage）Run 的正常语义
         // 是 NOT_LINEAGED，本类多数用例与该语义无关，故给一个 lenient 默认桩，专项用例可覆盖。
         org.mockito.Mockito.lenient()
@@ -298,7 +306,7 @@ class McpProxyTest {
                 mcpInvocationService,
                 lineageInvocationService,
                 toolTimeoutService,
-                mock(com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService.class),
+                credentialLeaseService,
                 mock(com.cc01cc.p.xihe.cp.skill.SkillReadService.class),
                 new com.cc01cc.p.xihe.cp.status.BuildVersion(),
                 delegationBudgetService,
@@ -391,6 +399,136 @@ class McpProxyTest {
         assertNotNull(response.getBody());
         verify(substitution).substitute(eq("write_file"), eq(body),
                 any(CredentialTokenSubstitutionService.Context.class));
+    }
+
+    @Test
+    void proxy_enforceUnboundCredentialTargetStopsBeforeRuntimeHttp() throws Exception {
+        AtomicInteger runtimeHits = new AtomicInteger();
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        com.sun.net.httpserver.HttpServer stub = stubRuntimeCapturing(runtimeHits, forwarded);
+        try {
+            ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
+                    "http://127.0.0.1:" + stub.getAddress().getPort());
+            Fixture fixture = installDlpService(
+                    com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode.ENFORCE,
+                    com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.BindingResolver.EMPTY);
+
+            ResponseEntity<String> response = callCredentialTool(
+                    fixture, credentialRemoteSearchBody("unbound.example.test", 91));
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            JsonNode result = objectMapper.readTree(response.getBody()).path("result");
+            assertTrue(result.path("isError").asBoolean());
+            assertEquals("EGRESS_CREDENTIAL_TARGET_UNBOUND",
+                    result.path("structuredContent").path("code").asText());
+            assertEquals(0, runtimeHits.get(),
+                    "an unbound credential target must never reach the Runtime HTTP transport");
+            assertNull(forwarded.get(), "the original tokenized body must not be dispatched");
+            assertFalse(response.getBody().contains(SECRET));
+            assertFalse(response.getBody().contains(TOKEN));
+        } finally {
+            stub.stop(0);
+        }
+    }
+
+    @Test
+    void proxy_enforceBoundCredentialTargetReachesRuntimeHttp() throws Exception {
+        AtomicInteger runtimeHits = new AtomicInteger();
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        com.sun.net.httpserver.HttpServer stub = stubRuntimeCapturing(runtimeHits, forwarded);
+        try {
+            ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
+                    "http://127.0.0.1:" + stub.getAddress().getPort());
+            Fixture fixture = installDlpService(
+                    com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode.ENFORCE,
+                    credentialId -> java.util.Optional.of(
+                            new com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.BindingFacts(
+                                    CREDENTIAL_ID, "api.example.test")));
+            seedMcpDispatchMocks();
+
+            ResponseEntity<String> response = callCredentialTool(
+                    fixture, credentialRemoteSearchBody("api.example.test", 92));
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(1, runtimeHits.get());
+            assertNotNull(forwarded.get());
+            assertTrue(forwarded.get().contains(SECRET));
+            assertFalse(forwarded.get().contains(TOKEN));
+        } finally {
+            stub.stop(0);
+        }
+    }
+
+    @Test
+    void proxy_observeAndWarnStillForwardUnboundCredentialTargets() throws Exception {
+        AtomicInteger runtimeHits = new AtomicInteger();
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        com.sun.net.httpserver.HttpServer stub = stubRuntimeCapturing(runtimeHits, forwarded);
+        try {
+            ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
+                    "http://127.0.0.1:" + stub.getAddress().getPort());
+            int expectedHits = 0;
+            seedMcpDispatchMocks();
+            for (com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode mode : java.util.List.of(
+                    com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode.OBSERVE,
+                    com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode.WARN)) {
+                Fixture fixture = installDlpService(
+                        mode, com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.BindingResolver.EMPTY);
+
+                ResponseEntity<String> response = callCredentialTool(
+                        fixture, credentialRemoteSearchBody("unbound.example.test", 93 + expectedHits));
+
+                assertEquals(HttpStatus.OK, response.getStatusCode());
+                expectedHits++;
+                assertEquals(expectedHits, runtimeHits.get(),
+                        mode + " must not suppress a credential-bearing request");
+                assertTrue(forwarded.get().contains(SECRET));
+                assertFalse(forwarded.get().contains(TOKEN));
+            }
+        } finally {
+            stub.stop(0);
+        }
+    }
+
+    @Test
+    void proxy_credentialSubstitutionFailureFailsClosedAndAudits() throws Exception {
+        AtomicInteger runtimeHits = new AtomicInteger();
+        AtomicReference<String> forwarded = new AtomicReference<>();
+        com.sun.net.httpserver.HttpServer stub = stubRuntimeCapturing(runtimeHits, forwarded);
+        try {
+            ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
+                    "http://127.0.0.1:" + stub.getAddress().getPort());
+            String runId = UUID.randomUUID().toString();
+            String principalId = UUID.randomUUID().toString();
+            when(chatRunStatusReadService.agentPrincipalIdByRunId(runId))
+                    .thenReturn(java.util.Optional.of(UUID.fromString(principalId)));
+            stubInternalProxyAuthorization();
+            when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
+                    .thenAnswer(invocation -> invocation.getArgument(1));
+            seedToolCache("remote_search", "__system__");
+            CredentialTokenSubstitutionService unavailable =
+                    mock(CredentialTokenSubstitutionService.class);
+            when(unavailable.substitute(eq("remote_search"), anyString(),
+                    any(CredentialTokenSubstitutionService.Context.class)))
+                    .thenThrow(new IllegalStateException("substitution unavailable"));
+            controller.setCredentialTokenSubstitutionService(unavailable);
+
+            ResponseEntity<String> response = callCredentialTool(
+                    new Fixture(runId, principalId),
+                    credentialRemoteSearchBody("unbound.example.test", 95));
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            JsonNode result = objectMapper.readTree(response.getBody()).path("result");
+            assertTrue(result.path("isError").asBoolean());
+            assertEquals("CREDENTIAL_SUBSTITUTION_UNAVAILABLE",
+                    result.path("structuredContent").path("code").asText());
+            assertEquals(0, runtimeHits.get());
+            assertNull(forwarded.get());
+            verify(auditLogger).record(eq(TEST_SESSION_UUID), eq("remote_search"),
+                    eq("tool_error"), eq("CREDENTIAL_SUBSTITUTION_UNAVAILABLE"));
+        } finally {
+            stub.stop(0);
+        }
     }
 
     @Test
@@ -805,6 +943,9 @@ class McpProxyTest {
         } finally {
             stub.stop(0);
         }
+    }
+
+    private record Fixture(String runId, String principalId) {
     }
 
     private static Object accessContext(String wsId, String userId) throws Exception {
@@ -2084,6 +2225,98 @@ class McpProxyTest {
     }
 
     // ── PLAN-0346 gap A: mcp 行成功路径的三段终态判定 ────────────────────
+
+    private Fixture installDlpService(
+            com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode mode,
+            com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.BindingResolver bindings) {
+        String runId = UUID.randomUUID().toString();
+        String principalId = UUID.randomUUID().toString();
+        UUID runUuid = UUID.fromString(runId);
+        when(credentialLeaseService.resolveVariableToken(
+                TOKEN, principalId, TEST_SESSION_UUID, runId, TEST_WS_UUID))
+                .thenReturn(java.util.Optional.of(
+                        new com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService.ResolvedVariable(
+                                CREDENTIAL_ID, 1, SECRET)));
+        when(policyEngine.allowsResourceForRun(
+                any(PolicyContext.class),
+                eq(ToolFaceRegistry.ACTION_CREDENTIAL_USE),
+                eq(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX + CREDENTIAL_ID),
+                eq(TEST_SESSION_UUID), eq("u-1"), eq(TEST_WS_UUID),
+                eq(runId), eq(principalId)))
+                .thenReturn(true);
+        com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort runs =
+                mock(com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort.class);
+        when(runs.findRunStatus(runUuid)).thenReturn(java.util.Optional.of(
+                new com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort.RunLeaseStatus(
+                        runUuid, "running", TEST_SESSION_UUID, "u-1", TEST_WS_UUID,
+                        Instant.now(), Instant.now())));
+        when(runs.isActiveStatus("running")).thenReturn(true);
+        when(chatRunStatusReadService.agentPrincipalIdByRunId(runId))
+                .thenReturn(java.util.Optional.of(UUID.fromString(principalId)));
+        stubInternalProxyAuthorization();
+        when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+        seedToolCache("remote_search", "__system__");
+
+        CredentialTokenSubstitutionService service = new CredentialTokenSubstitutionService(
+                credentialLeaseService, policyEngine, runs, auditLogger, objectMapper,
+                new com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy(mode, java.util.List.of()),
+                bindings, true);
+        controller.setCredentialTokenSubstitutionService(service);
+        return new Fixture(runId, principalId);
+    }
+
+    private void stubInternalProxyAuthorization() {
+        com.cc01cc.p.xihe.cp.entity.Workspace workspace =
+                mock(com.cc01cc.p.xihe.cp.entity.Workspace.class);
+        when(workspace.getId()).thenReturn(UUID.fromString(TEST_WS_UUID));
+        when(workspaceService.requireActiveWorkspace(TEST_WS_UUID)).thenReturn(workspace);
+        when(sessionService.findMcpSessionOwner(
+                UUID.fromString(TEST_SESSION_UUID), TEST_WS_UUID, null))
+                .thenReturn(java.util.Optional.of("u-1"));
+        when(workspaceService.isWorkspaceMember(TEST_WS_UUID, "u-1")).thenReturn(true);
+    }
+
+    private ResponseEntity<String> callCredentialTool(Fixture fixture, String body) throws Exception {
+        var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "service", null, java.util.List.of(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                                com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities.CAP_INTERNAL_SERVICE)));
+        org.springframework.security.core.context.SecurityContextHolder.getContext()
+                .setAuthentication(authentication);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Workspace-Id", TEST_WS_UUID);
+        headers.set("X-User-Id", "u-1");
+        headers.set("X-Session-Id", TEST_SESSION_UUID);
+        headers.set("X-Chat-Run-Id", fixture.runId());
+        headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
+        try {
+            return controller.proxy(body, headers);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    private static String credentialRemoteSearchBody(String host, int id) {
+        return "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"remote_search\",\"arguments\":{"
+                + "\"url\":\"https://" + host + "/v1/search\","
+                + "\"query\":\"" + TOKEN + "\"}}}";
+    }
+
+    private com.sun.net.httpserver.HttpServer stubRuntimeCapturing(
+            AtomicInteger hits, AtomicReference<String> requestBody) throws java.io.IOException {
+        com.sun.net.httpserver.HttpServer stub = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        stub.createContext("/internal/v1/runtime/workspaces/" + TEST_WS_UUID + "/mcp", exchange -> {
+            hits.incrementAndGet();
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            respond(exchange, "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[]},\"id\":1}");
+        });
+        stub.start();
+        return stub;
+    }
 
     private UUID[] seedMcpDispatchMocks() {
         UUID invocationId = UUID.randomUUID();

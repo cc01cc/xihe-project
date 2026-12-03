@@ -1,11 +1,13 @@
 package com.cc01cc.p.xihe.cp.mcp.proxy;
 
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.RequestRewriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 
 /** Keeps the tokenized request and the substituted dispatch body at one explicit boundary. */
 final class McpProxyCredentialBridge {
@@ -36,10 +38,16 @@ final class McpProxyCredentialBridge {
             }
             return new DispatchPayload(result.body(),
                     rewriter.rewrite(policyToolName, result.body(), sessionId));
+        } catch (CpApiException e) {
+            logger.warn("[CREDENTIAL] event=token_substitution_denied tool={} runId={} code={}",
+                    toolName, runId, e.getCode());
+            throw e;
         } catch (RuntimeException e) {
             logger.warn("[CREDENTIAL] event=token_substitution_unavailable tool={} runId={} "
                     + "failureType={}", toolName, runId, e.getClass().getSimpleName());
-            return new DispatchPayload(body, rewritten);
+            throw new CpApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "CREDENTIAL_SUBSTITUTION_UNAVAILABLE",
+                    "Credential substitution failed closed");
         }
     }
 
