@@ -36,6 +36,22 @@ describe("ProcessRow", () => {
         expect(wrapper.find('[data-testid="process-row-chevron"]').exists()).toBe(true);
     });
 
+    it("renders status through the shared transition keyed by motion state", () => {
+        const wrapper = mount(ProcessRow, {
+            props: {
+                kind: "tool",
+                label: "read_file",
+                meta: "12ms",
+                status: "进行中",
+                motionState: "running",
+                icon: Wrench,
+            },
+        });
+        const status = wrapper.get("[data-status-state]");
+        expect(status.attributes("data-status-state")).toBe("running");
+        expect(status.text()).toBe("进行中");
+    });
+
     it("toggles on click and reflects aria-expanded", async () => {
         const wrapper = mount(ProcessRow, {
             props: { kind: "reasoning", label: "思考" },

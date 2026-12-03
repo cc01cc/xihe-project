@@ -13,6 +13,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { ArrowUpRight, CircleAlert, CircleSlash, ShieldAlert } from "@lucide/vue";
 import MotionStateIcon from "../../../../components/MotionStateIcon.vue";
+import NewEntityFlash from "../../../../components/NewEntityFlash.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import {
     runStateIsFailure,
@@ -66,54 +67,60 @@ function open(): void {
         :data-anchor-tier="tier ?? undefined"
         :data-anchor-started-at="anchor.startedAt"
     >
-        <button
-            type="button"
-            class="mx-4 my-1 flex w-[calc(100%-2rem)] min-w-0 items-center gap-2 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :aria-label="openLabel"
-            :title="openLabel"
-            data-testid="run-anchor-open"
-            @click="open"
+        <NewEntityFlash
+            :entity-key="`${anchor.key}:${anchor.status ?? 'unknown'}`"
+            testid="run-anchor-flash"
+            class="mx-4 my-1"
         >
-            <MotionStateIcon v-if="tier === 'active'" state="running" class="shrink-0" />
-            <CircleAlert
-                v-else-if="tier === 'needs-human'"
-                class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-                aria-hidden="true"
-            />
-            <CircleSlash
-                v-else-if="tier === 'stopping'"
-                class="size-3.5 shrink-0"
-                aria-hidden="true"
-            />
-            <ShieldAlert
-                v-else-if="failed"
-                class="size-3.5 shrink-0 text-destructive"
-                aria-hidden="true"
-            />
-            <span
-                v-else
-                class="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
-                aria-hidden="true"
-            />
-            <span class="min-w-0 truncate text-foreground" data-testid="run-anchor-label">{{
-                label
-            }}</span>
-            <span v-if="secondary" class="min-w-0 truncate" data-testid="run-anchor-subject">{{
-                secondary
-            }}</span>
-            <span class="ml-auto flex shrink-0 items-center gap-2">
-                <span v-if="duration" class="tabular-nums" data-testid="run-anchor-duration">{{
-                    duration
-                }}</span>
+            <button
+                type="button"
+                class="flex w-full min-w-0 items-center gap-2 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="openLabel"
+                :title="openLabel"
+                data-testid="run-anchor-open"
+                @click="open"
+            >
+                <MotionStateIcon v-if="tier === 'active'" state="running" class="shrink-0" />
+                <CircleAlert
+                    v-else-if="tier === 'needs-human'"
+                    class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                />
+                <CircleSlash
+                    v-else-if="tier === 'stopping'"
+                    class="size-3.5 shrink-0"
+                    aria-hidden="true"
+                />
+                <ShieldAlert
+                    v-else-if="failed"
+                    class="size-3.5 shrink-0 text-destructive"
+                    aria-hidden="true"
+                />
                 <span
-                    v-if="statusLabel"
-                    class="shrink-0"
-                    :class="failed ? 'text-destructive' : ''"
-                    data-testid="run-anchor-status"
-                    >{{ statusLabel }}</span
-                >
-                <ArrowUpRight class="size-3 shrink-0" aria-hidden="true" />
-            </span>
-        </button>
+                    v-else
+                    class="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                    aria-hidden="true"
+                />
+                <span class="min-w-0 truncate text-foreground" data-testid="run-anchor-label">{{
+                    label
+                }}</span>
+                <span v-if="secondary" class="min-w-0 truncate" data-testid="run-anchor-subject">{{
+                    secondary
+                }}</span>
+                <span class="ml-auto flex shrink-0 items-center gap-2">
+                    <span v-if="duration" class="tabular-nums" data-testid="run-anchor-duration">{{
+                        duration
+                    }}</span>
+                    <span
+                        v-if="statusLabel"
+                        class="shrink-0"
+                        :class="failed ? 'text-destructive' : ''"
+                        data-testid="run-anchor-status"
+                        >{{ statusLabel }}</span
+                    >
+                    <ArrowUpRight class="size-3 shrink-0" aria-hidden="true" />
+                </span>
+            </button>
+        </NewEntityFlash>
     </div>
 </template>

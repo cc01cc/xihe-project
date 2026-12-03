@@ -298,6 +298,17 @@
     }
 }
 
+@keyframes motion-status-swap {
+    from {
+        opacity: 0;
+        transform: translateY(1px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     .motion-state-thinking {
         animation: motion-thinking-breathe 1.8s ease-in-out infinite;
@@ -308,12 +319,18 @@
     .motion-state-completed {
         animation: motion-completed-settle 180ms ease-out;
     }
+    .motion-status-swap {
+        animation: motion-status-swap 150ms ease-out;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .motion-state-thinking,
     .motion-state-running,
     .motion-state-completed {
+        animation: none;
+    }
+    .motion-status-swap {
         animation: none;
     }
 }

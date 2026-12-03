@@ -36,4 +36,9 @@ describe("ResourcePaneLoading", () => {
         expect(skeleton).toHaveLength(1);
         expect(skeleton[0]?.text()).toBe("");
     });
+
+    it("uses the shared loading surface and running motion primitive", () => {
+        const wrapper = mountLoading();
+        expect(wrapper.get('[data-motion-state="running"]').classes()).toContain("animate-spin");
+    });
 });

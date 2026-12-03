@@ -16,6 +16,7 @@ import { computed, useSlots } from "vue";
 import { ChevronDown } from "@lucide/vue";
 import type { Component } from "vue";
 import MotionStateIcon, { type MotionState } from "../../../../components/MotionStateIcon.vue";
+import StatusTransition from "../../../../components/StatusTransition.vue";
 
 export interface ProcessRowActor {
     name: string;
@@ -149,7 +150,9 @@ function toggle(): void {
                 data-testid="process-row-meta"
                 >{{ meta }}</span
             >
-            <span v-if="status" class="shrink-0 text-xs" :class="tone">{{ status }}</span>
+            <span v-if="status" class="shrink-0 text-xs" :class="tone">
+                <StatusTransition :state="motionState ?? status" :label="status" :live="false" />
+            </span>
             <ChevronDown
                 v-if="canExpand"
                 class="size-3.5 shrink-0 text-muted-foreground transition-transform"

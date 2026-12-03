@@ -11,22 +11,17 @@
  * 骨架用两行条状块示意「面板标题 + 表格」，是同一屏里的布局提示。骨架带 `aria-hidden`
  * —— 读屏用户不需要它，只要 `role="status"` 那一句。</p>
  */
-import { LoaderCircle } from "@lucide/vue";
+import LoadingSurface from "../../../components/LoadingSurface.vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 </script>
 
 <template>
-    <div data-testid="resource-pane-loading" role="status" aria-live="polite" class="p-4">
-        <p class="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-            {{ t("common.loading") }}
-        </p>
-        <div class="mt-3 space-y-2" aria-hidden="true">
-            <div class="h-8 w-1/3 rounded bg-muted/60"></div>
-            <div class="h-4 w-2/3 rounded bg-muted/40"></div>
-            <div class="h-4 w-1/2 rounded bg-muted/40"></div>
-        </div>
-    </div>
+    <LoadingSurface
+        testid="resource-pane-loading"
+        :label="t('common.loading')"
+        :rows="2"
+        class="p-4"
+    />
 </template>
