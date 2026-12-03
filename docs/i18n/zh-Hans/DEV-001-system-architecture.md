@@ -12,12 +12,14 @@ doc_type: architecture
 
 # DEV-001: 羲和系统架构
 
-> 定位：5 分钟建立全系统心智模型（四模块分工 + 两流 + 协议边界）。
+> 定位：5 分钟建立全系统心智模型（四类模块角色 + 两流 + 协议边界）。
 > 读者：第一次接触 xh 的开发、测试与审查者。
 > 不负责：模块端点、字段、错误码与排障步骤；这些归 DEV-010/013/014/015/016/017。
-> 主权威：跨模块契约在 `spec/architecture/` 与 `spec/protocol/`，冲突时以专篇与 `spec/` 为准。
+> 主权威：跨模块契约在 `spec/architecture/`、`spec/protocol/` 与一致性夹具，冲突时以专篇与 `spec/` 为准。
+> 本文中的语言与框架名称描述当前参考装配，不是架构强制要求。
+> 语言可替换不等于数据库可替换：本阶段持久化契约仍是 PostgreSQL + pgvector。
 
-## 1. 四模块详解
+## 1. 四类模块角色详解
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
@@ -31,7 +33,7 @@ flowchart LR
 
 分层与调用主线见上方流程图；结构图与 Mermaid 的选型口径见 DEV-030 §6.1。
 
-### 1.1. UI 模块 — Vue/TypeScript
+### 1.1. UI 模块 — 参考实现：Vue/TypeScript
 
 职责：人类交互入口。
 
@@ -49,7 +51,7 @@ flowchart LR
 - 只与 CP 对话（`fetch POST` + 持久 `EventSource` SSE），不直接调用 Agent 或 Runtime。
 - 零系统调用：纯展示 + 输入采集。
 
-### 1.2. Agent 模块 — Python / LangChain
+### 1.2. Agent 模块 — 参考实现：Python / LangChain
 
 职责：LLM 调用、多 Agent 编排、工具选择、规划决策。
 chat 请求由 `ApiChatModel` 按模板渲染请求体，`ApiSender` 以 httpx 单次转发到 CP `/internal/v1/llm/dispatch`；
@@ -82,7 +84,7 @@ uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 
 详见 DEV-013。
 
-### 1.3. Runtime 模块 — Rust
+### 1.3. Runtime 模块 — 参考实现：Rust
 
 职责：Agent 的本地执行面，包括文件系统、Shell、命令、后台 Job、stdio MCP 会话、
 checkpoint 与远程 MCP 出网。Rust 加 cargo。
@@ -144,13 +146,19 @@ MCP 工具（rmcp `#[tool]`，`main.rs` 共 23 个）：
 | 命令 | execute_command、read_command_output、watch_directory |
 | 后台 | start_background_process、list_background_processes、get_background_process、cancel_background_process |
 
-### 1.4. Control Plane 模块 — 系统核心
+### 1.4. Control Plane 模块 — 系统核心（参考实现）
 
 职责：路由 + 权限控制 + 数据加工 + 状态广播 + 会话管理 + 统一配置管理。
 
+Control Plane 契约是语言无关的，正文位于 `spec/`。
+Java + Spring Boot 是当前主线与安装器使用的参考实现；
+Go 与 MoonBit 实现是消费同一套 HTTP、认证、事件与持久化夹具的部分研究轨，
+尚未达到生产等价替代。下表中的技术选型描述当前参考装配，不是架构强制的语言要求。
+
 | 方面 | 选型 |
 |------|------|
-| 语言 / 构建 | Java + Spring Boot、Maven |
+| 参考实现 | Java 25 + Spring Boot（当前主线）；GraalVM native 仍为实验产物 |
+| 构建 | Maven |
 | 能力 | 聊天中转 + MCP 反向代理 + 权限裁决 + 审计 |
 | 协议 | HTTP/SSE + MCP Streamable HTTP 三通道 |
 | 配置 | ConfigService 三层作用域 instance / workspace / user（详见 DEV-003） |

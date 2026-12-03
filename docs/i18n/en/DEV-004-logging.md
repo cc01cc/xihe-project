@@ -99,7 +99,7 @@ logger.add("agent.log", rotation="100 MB", retention=7, level=AGENT_LOG_LEVEL.up
 
 Third-party library stdlib logs are routed to loguru via `InterceptHandler`. LiteLLM library loggers are pinned at WARNING after import: its `token_counter` DEBUG record formats the full `messages`/`text` payload, which may contain ask_user question/answer bodies; the loguru boundary additionally redacts `token_counter` payloads and `content` values as a fallback.
 
-### 3.2. Control Plane (Java) — Logback + JSONL
+### 3.2. Control Plane Reference Implementation (Java) — Logback + JSONL
 
 Uses SLF4J + Logback (`logback-spring.xml`), LogstashEncoder outputs JSONL:
 

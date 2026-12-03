@@ -17,6 +17,10 @@ Related documents:
 
 ## 1. Project Structure
 
+The tree below shows the current reference assembly. Module boundaries are defined
+by `spec/`, not by these implementation directories. The Go and MoonBit control-plane
+directories are alternate CP research tracks, not extra system modules.
+
 ```text
 xihe/
 ├── packages/
@@ -33,7 +37,7 @@ xihe/
 │   │   │   └── types/         # TypeScript type definitions
 │   │   ├── e2e/               # Playwright E2E tests
 │   │   └── vitest.config.ts
-│   ├── control-plane/         # Java + Spring Boot 4 + GraalVM
+│   ├── control-plane/         # CP reference implementation: Java + Spring Boot
 │   │   └── src/
 │   │       ├── main/java/.../cp/
 │   │       │   ├── auth/      # JWT authentication (login/register/refresh)
@@ -45,6 +49,8 @@ xihe/
 │   │       │   └── audit/     # Audit logging
 │   │       └── resources/
 │   │           └── db/migration/  # Flyway migrations
+│   ├── control-plane-go/      # Go CP research track (partial HTTP/auth/event/trigger)
+│   ├── control-plane-moonbit/ # MoonBit CP research track (partial HTTP/JWT/conformance)
 │   ├── agent/                 # Python + LangChain + LangGraph
 │   │   └── src/xihe_agent/
 │   │       ├── adapters/      # SSE adapter / MCP client / approval tools
@@ -1044,8 +1050,10 @@ cargo metadata --format-version 1 --no-deps | node -e "let s='';process.stdin.on
 
 ## 7. Module version bump (PLAN-0534)
 
-The four modules version **independently**. Each manifest is the only authority;
-business code must not contain a version literal.
+The four core reference modules version **independently**. Each manifest is the only
+authority; business code must not contain a version literal.
+The Go and MoonBit research tracks use their own manifests and do not participate in
+the mainline release version.
 
 | Module | Single authority | Runtime projection |
 |---|---|---|

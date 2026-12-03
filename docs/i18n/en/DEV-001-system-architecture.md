@@ -10,13 +10,16 @@ status: active
 
 # DEV-001: xihe Agent System Architecture
 
-> Newcomer-oriented: 5 minutes to build a mental model of the whole system (four-module split + two flows + protocol table). Module details live in DEV-010/013/014/015/016/017.
+> Newcomer-oriented: 5 minutes to build a mental model of the whole system (four module roles + two flows + protocol table). Module details live in DEV-010/013/014/015/016/017.
 >
-> xihe is a general-purpose Agent runtime platform providing multi-Agent orchestration, tool invocation, sandbox execution, permission control, and other capabilities. Four-module Hub-Module architecture: each module evolves, deploys, and uses its own technology stack independently; the core design philosophy is **decoupling**. Module deep-dives: UI in DEV-010, Agent in DEV-013, CP in DEV-014, Runtime in DEV-015, MCP in DEV-016, Session in DEV-017. This document keeps the overview and the implementation navigation; frozen cross-module contracts live in the root `spec/architecture/` and `spec/protocol/`.
+> xihe is a general-purpose Agent runtime platform providing multi-Agent orchestration, tool invocation, sandbox execution, permission control, and other capabilities. Four module roles form a Hub-Module architecture: each role can evolve and deploy independently, and its implementation stack can be replaced without changing the external contract; the core design philosophy is **decoupling**. Module deep-dives: UI in DEV-010, Agent in DEV-013, CP in DEV-014, Runtime in DEV-015, MCP in DEV-016, Session in DEV-017. This document keeps the overview and the implementation navigation; frozen cross-module contracts live under `spec/architecture/`, `spec/protocol/`, and the conformance fixtures.
+>
+> Language and framework names in this document describe the current reference assembly, not a requirement of the architecture.
+> Language portability does not make persistence database-agnostic: PostgreSQL + pgvector remain the persistence contract for this milestone.
 >
 > The project uses exam preparation (postgraduate entrance exam) as its initial entry point, but the architectural design is not limited to this — any scenario requiring Agent capabilities can use xihe.
 
-## 1. Four modules in detail
+## 1. Four module roles in detail
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
@@ -30,7 +33,7 @@ flowchart LR
 
 See the flowchart above for layering and the main call path; diagram selection follows DEV-030 §6.1.
 
-### 1.1. UI Module — Vue/TypeScript
+### 1.1. UI Module — Reference: Vue/TypeScript
 
 **Responsibility**: The entry point for human user interaction, covering Web, TUI, and potential future IDE Extension across multiple terminals.
 
@@ -57,7 +60,7 @@ See the flowchart above for layering and the main call path; diagram selection f
 - Control Plane → UI (status updates, execution results, approval requests)
 - Control Plane → UI (Agent's intermediate thinking/decision streams)
 
-### 1.2. Agent Module — Python / LangChain
+### 1.2. Agent Module — Reference: Python / LangChain
 
 **Responsibility**: LLM invocation, multi-Agent orchestration, tool selection, planning decisions.
 Chat requests are rendered by `ApiChatModel` from the request template and sent by `ApiSender` over httpx
@@ -92,7 +95,7 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
   the body read-only. See DEV-013 §2.3.
 - **Internal Freedom**: LangChain ecosystem, custom Agents, new framework replacements — none affect other modules
 
-### 1.3. Runtime Module — Rust
+### 1.3. Runtime Module — Reference: Rust
 
 **Responsibility**: Agent-side local execution surface — file system, Shell, commands, background jobs, stdio MCP sessions, checkpoints, and remote MCP egress.
 
@@ -173,13 +176,20 @@ The MCP tool set is fixed at 23 tools in `main.rs`; the public surface is frozen
 
 **State Flow Maintains MCP**: Runtime state changes (file events, etc.) are sent via MCP notifications, not REST. CP transparently forwards notifications to Agent (MCP) and UI (SSE). See §3.2.
 
-### 1.4. Control Plane Module — System Core
+### 1.4. Control Plane Module — System Core (Reference Implementation)
 
 **Responsibility**: Control Plane (abbreviated CP) is the heart of the system, responsible for routing + permission control + data processing + state broadcasting + session management + **unified configuration management**. Abbreviated as CP in the chain diagrams and protocol examples below.
 
+The Control Plane contract is language-neutral and lives under `spec/`.
+Java + Spring Boot is the current reference implementation used by the main runtime
+and installer. The Go and MoonBit implementations are partial research tracks that
+consume the same HTTP, auth, event, and persistence fixtures; they are not yet
+production-equivalent replacements. The row below describes the reference assembly,
+not a requirement imposed by the architecture.
+
 | Aspect | Decision |
 |--------|----------|
-| Tech Stack | Java + Spring Boot + GraalVM |
+| Reference stack | Java 25 + Spring Boot (current primary implementation); GraalVM native remains experimental |
 | Build Tool | Maven (mvn) |
 | Core | Chat message relay + MCP HTTP reverse proxy + permission arbitration + state broadcasting + audit logging, HTTP/SSE + MCP Streamable HTTP three channels |
 | Data | Session state, routing tables, tool registry, permission policies, processing rules |
@@ -334,7 +344,12 @@ State flow: Runtime/Workspace storage watcher → CP `POST /internal/v1/runtime/
 ## 3. Architectural advantages
 
 1. **Multi-process Decoupling** — Compared to the single-process monoliths of Codex/OpenCode/PI/Kimi, xihe's modules can be independently deployed, scaled, and isolated. Agent crashes don't affect UI; Runtime OOM doesn't affect Agent.
-2. **Multi-language Best-of-Breed** — Vue for UI (most mature web ecosystem), LangChain/Python for Agent (richest AI ecosystem), Java + Spring Boot for Control Plane (most mature server ecosystem, GraalVM native startup). Codex is locked to all-Rust (changing LLM requires modifying two crate layers), OpenCode/PI are locked to all-TS (no performance-sensitive layer).
+2. **Contract-first module assembly** — The HTTP/event/persistence contracts are language-neutral.
+   The current reference stack uses Vue for UI, LangChain/Python for Agent,
+   Java + Spring Boot for Control Plane, and Rust for Runtime.
+   Go and MoonBit Control Plane slices demonstrate that a module can be implemented
+   in another ecosystem without changing the external contract; they remain research
+   tracks until they pass the same production gates.
 3. **Explicit Message Routing** — Control Plane is the sole communication hub, naturally providing observability (audit logging, traffic monitoring). Compared to Codex/OpenCode's in-process implicit calls, xihe's message paths are fully traceable, interceptable, and replayable.
 4. **Multi-tenancy and graded isolation** — Multi-process boundaries plus a per-backend declared isolation level (docker namespaces, MXC policy, host path guards); isolation strength comes from capability declaration, not convention.
 5. **Execution backend seam** — `SandboxBackend` + `WorkspaceExecutionRouter` abstract the execution surface into capability declarations, so backends are replaceable (docker / windows-mxc / windows-host); a missing capability fails explicitly, giving graded defense against LLM "hallucination execution".
@@ -356,7 +371,9 @@ State flow: Runtime/Workspace storage watcher → CP `POST /internal/v1/runtime/
 **Key Design Decisions**:
 
 1. **Text truncation goes through REST, not MCP** — Runtime REST read endpoint supports `max_bytes` parameter; MCP `runtime__read_file` maintains full read (Agent needs complete content).
-2. **PDF splitting belongs to CP** — CP (Java + PDFBox) splits during upload or lazily, then writes chunk files through Runtime REST API. Runtime is not coupled with PDF naming conventions.
+2. **PDF splitting belongs to CP** — The current CP reference implementation (Java + PDFBox)
+   splits during upload or lazily, then writes chunk files through Runtime REST API.
+   Runtime is not coupled with PDF naming conventions.
 3. **File deletion cascades cleanup** — CP side looks up and cleans up same-name chunks (`{name}.p*.pdf`) when deleting files.
 4. **Chunk naming convention**: `{name}.p{start}-{end}.pdf`, e.g., `report.p1-10.pdf`.
 

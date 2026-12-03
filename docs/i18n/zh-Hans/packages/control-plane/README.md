@@ -9,11 +9,16 @@ lang: zh-Hans
 
 # xihe-control-plane
 
-羲和控制平面 — 基于 Spring Boot 的管理服务，负责配置管理、用户认证和 Agent 编排。
+羲和控制平面 — 语言无关 CP 契约的当前参考实现，负责配置管理、用户认证、
+权限裁决、审计、LLM 代发和 Agent 编排。
 
-## 技术栈
+外部行为以 `A03-xihe/spec/` 为准，不由这个 Java 包定义。
+Go 与 MoonBit 的 control-plane 目录是消费同一契约的部分研究轨，
+不是生产等价替代。
 
-- **Java 25** + **Spring Boot 4.1.3**
+## 参考实现
+
+- **Java 25** + **Spring Boot**（版本以 `pom.xml` 为准）
 - **PostgreSQL** — 数据存储
 - **Maven** — 构建工具
 

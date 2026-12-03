@@ -18,13 +18,17 @@ doc_type: runbook
 
 ## 1. 仓库结构
 
-羲和是四个模块组成的一套系统，模块之间只通过 Control Plane（下称 CP）通信：
+羲和的核心系统由四类模块组成，模块之间只通过 Control Plane（下称 CP）通信。
+下图展示当前参考装配；模块边界以 `spec/` 契约为准，不以目录或语言划分。
+Go 与 MoonBit 的 control-plane 目录是 CP 的替代实现研究轨，不是额外业务模块：
 
 ```text
 xihe/
 ├── packages/
 │   ├── ui/                    # Vue 3 + Vite + Tailwind + reka-ui
-│   ├── control-plane/         # Java 25 + Spring Boot 4 + Maven
+│   ├── control-plane/         # CP 参考实现：Java + Spring Boot + Maven
+│   ├── control-plane-go/      # Go CP 研究轨（HTTP/auth/event/trigger 部分实现）
+│   ├── control-plane-moonbit/ # MoonBit CP 研究轨（HTTP/JWT/conformance 部分实现）
 │   ├── agent/                 # Python 3.12 + LangChain/LangGraph + uv
 │   └── runtime/               # Rust 1.97.1 edition 2024 + cargo
 ├── docs/i18n/{zh-Hans,en}/    # 公开文档；编号规则见 DEV-030
@@ -384,7 +388,8 @@ node --test ../scripts/__tests__/cp-mvn.test.mjs
 
 ## 7. 版本 bump
 
-四个模块独立版本，权威来源只有各自 manifest；业务代码不出现版本字面量。
+核心参考模块独立版本，权威来源只有各自 manifest；业务代码不出现版本字面量。
+Go/MoonBit 研究实现使用各自 manifest，不进入主线 release version。
 
 | 模块 | 权威来源 | 派生方式 |
 |---|---|---|

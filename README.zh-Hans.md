@@ -50,16 +50,16 @@ Runtime 提供工作区的进程与文件执行能力，隔离程度取决于具
 %%{init: {'theme': 'neutral'}}%%
 flowchart LR
   subgraph Actors["操作主体"]
-    UI["UI<br/>Vue 3 · TypeScript"]
-    AGENT["Agent<br/>Python · LangChain"]
+    UI["UI<br/>参考实现：Vue 3 · TypeScript"]
+    AGENT["Agent<br/>参考实现：Python · LangChain"]
   end
 
-  subgraph Management["Control Plane<br/>Java · Spring Boot"]
+  subgraph Management["Control Plane<br/>参考实现：Java · Spring Boot"]
     CP["身份·权限·审计<br/>MCP 反向代理<br/>LLM 代发"]
   end
 
   subgraph Infra["基础设施"]
-    RUNTIME["Runtime<br/>Rust · Sandbox"]
+    RUNTIME["Runtime<br/>参考实现：Rust · Sandbox"]
     DB[("PostgreSQL<br/>17 + pgvector")]
   end
 
@@ -91,6 +91,14 @@ flowchart LR
 LLM Providers 是外部服务，经 CP 代发。
 聊天请求与 SSE 事件是两个方向的独立 HTTP 通道；工具调用经 CP 的 MCP 反向代理。
 
+图中展示的是当前参考装配，不是语言约束。
+语言无关契约位于 `spec/`（HTTP、事件、持久化与夹具）；任何满足契约的实现都可以装配到对应模块位。
+Java + Spring Boot 是当前 Control Plane 的参考实现；
+Go 与 MoonBit 的 Control Plane 实现是仍在推进中的部分研究轨，不是生产等价替代。
+下表中 UI、Agent、Runtime 的技术栈同样描述当前参考实现。
+这里的可替换性只指实现语言；本阶段持久化契约仍是 PostgreSQL + pgvector，
+不表示数据库可以无成本替换。
+
 **LLM 出口已收敛为 CP 代发**：Agent 负责按 apiType 渲染请求体，经 CP 的 `/internal/v1/llm/dispatch`
 转发到 provider；provider 凭据与 base URL 不下发到 Agent。CP 对转发 body 只读，不注入字段。
 
@@ -98,19 +106,20 @@ LLM Providers 是外部服务，经 CP 代发。
 [DEV-001](docs/i18n/zh-Hans/DEV-001-system-architecture.md) 与
 [DEV-014](docs/i18n/zh-Hans/DEV-014-control-plane-architecture.md)。
 
-## 3. 模块与技术栈
+## 3. 模块与参考技术栈
 
-| 模块 | 职责 | 主要技术 |
+| 模块 | 职责 | 当前参考技术 |
 |---|---|---|
 | UI | 人类交互入口 | Vue 3、TypeScript、Vite、Pinia、Tailwind CSS |
 | Agent | LLM 编排与工具选择 | Python、FastAPI、LangChain、LangGraph |
-| Control Plane | 认证、路由、权限、审计 | Java、Spring Boot |
+| Control Plane | 认证、路由、权限、审计 | Java、Spring Boot（参考实现）；Go、MoonBit 为部分研究轨 |
 | Runtime | 隔离工作区与进程执行 | Rust、rmcp、Axum |
 | 数据层 | 持久化与向量检索 | PostgreSQL、pgvector |
 | 开发工具 | 构建与本地编排 | Node.js、pnpm、Maven、uv、mise、Docker |
 
 具体版本只以各包 manifest 为准：`packages/ui/package.json`、`packages/agent/pyproject.toml`、
-`packages/control-plane/pom.xml`、`packages/runtime/Cargo.toml`；本文件不抄版本号（历史多次漂在这里）。
+`packages/control-plane/pom.xml`、`packages/control-plane-go/go.mod`、
+`packages/control-plane-moonbit/moon.mod`、`packages/runtime/Cargo.toml`；本文件不抄版本号（历史多次漂在这里）。
 固定工具链见 `mise.toml` 与 `packages/runtime/rust-toolchain.toml`。
 
 ## 4. 功能状态

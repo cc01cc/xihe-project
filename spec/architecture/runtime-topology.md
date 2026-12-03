@@ -30,9 +30,9 @@ flowchart LR
     end
     subgraph Host["宿主机"]
         subgraph NativeProc["宿主原生进程"]
-            CP["Control Plane (Java)"]
-            AG["Agent (Python)"]
-            RT["xihe-runtime (Rust)"]
+            CP["Control Plane (reference: Java)"]
+            AG["Agent (reference: Python)"]
+            RT["xihe-runtime (reference: Rust)"]
         end
         subgraph Engine["Docker Engine"]
             PG[("PostgreSQL")]
@@ -59,6 +59,8 @@ flowchart LR
 读图结论与适用边界：
 
 - 控制面（CP）与执行面（Runtime）均为宿主机原生进程，UI 只连 CP；PostgreSQL 经 Docker 运行且只由 CP 访问，Runtime 不触达数据库。
+- 图中的 CP/Agent/Runtime 语言标注描述当前参考实现；协议边界仍以 `spec/` 为准，
+  Go/MoonBit CP 是部分研究轨，不改变本拓扑的通信契约。
 - 每个 Workspace 对应一个由 `executionMode` 选定的 Sandbox 执行实体：
   `docker` 是容器，`windows-mxc` 是宿主侧 MXC `ProcessContainer`，`windows-host` 是宿主裸进程。
   图中容器与 bind mount 只表示 `dev:host` 的 Docker 基线；非 Docker 模式不经过容器。

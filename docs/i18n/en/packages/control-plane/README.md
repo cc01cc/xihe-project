@@ -9,11 +9,17 @@ lang: en
 
 # xihe-control-plane
 
-Xihe Control Plane — Spring Boot-based management service responsible for configuration management, user authentication, and Agent orchestration.
+Xihe Control Plane — the current reference implementation of the language-neutral
+Control Plane contract. It owns configuration management, user authentication,
+permission decisions, audit, LLM dispatch, and Agent orchestration.
 
-## Tech Stack
+The external behavior is defined under `A03-xihe/spec/`, not by this Java package.
+The Go and MoonBit control-plane directories are partial research tracks sharing
+those contracts; they are not production-equivalent replacements.
 
-- **Java 25** + **Spring Boot 4.1.3**
+## Reference Implementation
+
+- **Java 25** + **Spring Boot** (version authoritative in `pom.xml`)
 - **PostgreSQL** — Data storage
 - **Maven** — Build tool
 

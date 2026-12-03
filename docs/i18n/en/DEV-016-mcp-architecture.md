@@ -37,13 +37,17 @@ MCP (Model Context Protocol) requests from Agent to tool execution pass through 
 
 ## 2. Architecture Diagram
 
+The diagram names classes from the current Java reference implementation.
+The proxy, authentication, routing, and sticky-name contract is language-neutral;
+another CP implementation must preserve the same MCP-facing behavior.
+
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
 flowchart TD
     subgraph AG["Agent (Python)"]
         A1["StreamableHTTPConnection (Bearer headers)<br/>POST /api/v1/mcp {jsonrpc, method, params}"]
     end
-    subgraph CP["CP McpProxyController (Java)"]
+    subgraph CP["CP McpProxyController (reference Java)"]
         C1["1. Verify Bearer identity + resolve workspace claim<br/>any mcp-session-id is 403"]
         C2["2. tools/list: merge system tools + each STDIO server + each remote server<br/>tool_name to server_id mapping (5min TTL) + sticky alias table<br/>written by tools/list; a tools/call miss rebuilds once per ws (single-flight)"]
         C3["3. tools/call: route by tool name (stdio / remote / system)"]

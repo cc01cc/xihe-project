@@ -60,16 +60,16 @@ on the execution backend.
 %%{init: {'theme': 'neutral'}}%%
 flowchart LR
   subgraph Actors["Operating entities"]
-    UI["UI<br/>Vue 3 · TypeScript"]
-    AGENT["Agent<br/>Python · LangChain"]
+    UI["UI<br/>reference: Vue 3 · TypeScript"]
+    AGENT["Agent<br/>reference: Python · LangChain"]
   end
 
-  subgraph Management["Control Plane<br/>Java · Spring Boot"]
+  subgraph Management["Control Plane<br/>reference: Java · Spring Boot"]
     CP["Identity · permissions · audit<br/>MCP reverse proxy<br/>LLM dispatch"]
   end
 
   subgraph Infra["Infrastructure"]
-    RUNTIME["Runtime<br/>Rust · Sandbox"]
+    RUNTIME["Runtime<br/>reference: Rust · Sandbox"]
     DB[("PostgreSQL<br/>17 + pgvector")]
   end
 
@@ -102,6 +102,16 @@ infrastructure. LLM Providers is an external service reached through CP dispatch
 Chat requests and SSE events use independent HTTP channels in opposite directions;
 tool calls go through CP's MCP reverse proxy.
 
+The diagram shows the current reference assembly, not a language requirement.
+The language-neutral contract lives under `spec/` (HTTP, events, persistence,
+and fixtures); any implementation that satisfies that contract can fill a module slot.
+Java + Spring Boot is the current Control Plane reference implementation.
+The Go and MoonBit Control Plane implementations are partial research tracks,
+not production-equivalent replacements. UI, Agent, and Runtime labels below
+likewise describe the current reference implementations.
+This portability is about implementation language; PostgreSQL + pgvector remain
+the persistence contract for this milestone and are not implied to be swappable.
+
 **LLM egress is consolidated behind CP**: the Agent renders the request body for the
 selected apiType and sends it to CP's `/internal/v1/llm/dispatch`; CP forwards it to the
 provider. Provider credentials and base URLs are never sent to the Agent. CP reads the
@@ -111,20 +121,21 @@ For protocol and module boundaries, see
 [DEV-001](docs/i18n/en/DEV-001-system-architecture.md) and
 [DEV-014](docs/i18n/zh-Hans/DEV-014-control-plane-architecture.md) (zh).
 
-## 3. Modules and Stack
+## 3. Modules and Reference Stack
 
-| Module | Responsibility | Main stack |
+| Module | Responsibility | Current reference stack |
 |---|---|---|
 | UI | Human interaction surface | Vue 3, TypeScript, Vite, Pinia, Tailwind CSS |
 | Agent | LLM orchestration and tool selection | Python, FastAPI, LangChain, LangGraph |
-| Control Plane | Authentication, routing, permissions, audit | Java, Spring Boot |
+| Control Plane | Authentication, routing, permissions, audit | Java, Spring Boot (reference); Go and MoonBit research tracks are partial |
 | Runtime | Isolated workspace and process execution | Rust, rmcp, Axum |
 | Data layer | Persistence and vector retrieval | PostgreSQL, pgvector |
 | Development tools | Build and local orchestration | Node.js, pnpm, Maven, uv, mise, Docker |
 
 Versions are authoritative only in each package manifest:
 `packages/ui/package.json`, `packages/agent/pyproject.toml`,
-`packages/control-plane/pom.xml`, and `packages/runtime/Cargo.toml`.
+`packages/control-plane/pom.xml`, `packages/control-plane-go/go.mod`,
+`packages/control-plane-moonbit/moon.mod`, and `packages/runtime/Cargo.toml`.
 This file does not copy version numbers; they have drifted here before.
 The toolchain pin is in `mise.toml` and `packages/runtime/rust-toolchain.toml`.
 
