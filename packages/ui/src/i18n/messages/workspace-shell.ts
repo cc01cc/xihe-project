@@ -159,6 +159,7 @@ export const shardMessages = {
         // 语义上与 CP 的空标题兜底 `"Untitled"`（`SessionService.normalizeTitle`）对齐，
         // 中文侧沿用既有「未命名」口径（`singleChat.untitled` / `standaloneChat.untitled`）。
         sessionDefaultTitle: "未命名会话",
+        recipientSearchHint: "输入成员名搜索；当前会话可通知 {count} 位成员",
     },
     en: {
         panelCode: "Code",
@@ -307,5 +308,7 @@ export const shardMessages = {
         // the nav landmark gets an aria-only key carrying the "navigation" root.
         tabBarAriaLabel: "Workbench navigation",
         sessionDefaultTitle: "Untitled session",
+        recipientSearchHint:
+            "Type a member name to search; {count} member(s) can be notified in this session",
     },
 };

@@ -62,6 +62,11 @@ const displayNameOf = (participantId: string) =>
     t("workspace.participantUnknownName");
 
 const selected = computed(() => props.modelValue.map((id) => ({ id, name: displayNameOf(id) })));
+const emptySearchHint = computed(() =>
+    selected.value.length === 0 && !query.value.trim()
+        ? t("workspace.recipientSearchHint", { count: props.candidates.length })
+        : "",
+);
 
 /** Candidates for the popover: enabled, named, not already selected. */
 const filtered = computed(() => {
@@ -263,6 +268,12 @@ function focusInput(): void {
             </button>
         </span>
         <div class="relative min-w-[9rem] flex-1">
+            <span
+                v-if="emptySearchHint"
+                class="pointer-events-none absolute inset-x-0 bottom-3 truncate text-xs text-muted-foreground"
+                :data-testid="`${testid}-search-hint`"
+                >{{ emptySearchHint }}</span
+            >
             <!--
                 task-38 C4（DEV-011 §13.3）：内层**不再自绘**焦点环（原 ring-1 / ring-ring/60 已删），
                 只保留 outline-none 压掉 UA 与全局规则 ⇒ 一套焦点视觉由外层行容器承担。
@@ -279,6 +290,7 @@ function focusInput(): void {
                 :aria-label="label"
                 :placeholder="placeholder"
                 class="w-full min-w-0 rounded-sm bg-transparent py-0.5 text-xs outline-none placeholder:text-muted-foreground"
+                :class="emptySearchHint ? 'pt-3' : ''"
                 :data-testid="`${testid}-input`"
                 @keydown="onKeydown"
                 @focus="open = query.trim().length > 0"

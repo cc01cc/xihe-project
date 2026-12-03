@@ -25,12 +25,15 @@ const live = computed(() =>
     sessionStore.sessions.filter((session) => session.workspaceId === props.workspaceId),
 );
 const cached = computed(() => sessionStore.sessionsByWorkspace[props.workspaceId] ?? []);
+const defaultSessionTitle = computed(() => t("workspace.sessionDefaultTitle"));
 const sessions = computed<Session[]>(() => {
     const source = live.value.length > 0 ? live.value : cached.value;
     return [...source]
         .filter((session) => !session.kind || session.kind !== "SPAWN")
         .sort((left, right) => (right.updatedAt || "").localeCompare(left.updatedAt || ""));
 });
+const sessionTitle = (session: Session): string =>
+    session.title?.trim() || defaultSessionTitle.value;
 
 async function load(): Promise<void> {
     if (!props.workspaceId) return;
@@ -122,7 +125,7 @@ watch(() => props.workspaceId, load);
                     type="button"
                     class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                     :data-testid="`sessions-index-item-${session.id}`"
-                    :aria-label="session.title"
+                    :aria-label="sessionTitle(session)"
                     @click="emit('open', session.id)"
                 >
                     <span
@@ -134,7 +137,9 @@ watch(() => props.workspaceId, load);
                         />
                     </span>
                     <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-medium">{{ session.title }}</span>
+                        <span class="block truncate text-sm font-medium">{{
+                            sessionTitle(session)
+                        }}</span>
                         <span class="mt-0.5 block text-xs text-muted-foreground">
                             {{
                                 t("workspace.sessionsIndexUpdated", {

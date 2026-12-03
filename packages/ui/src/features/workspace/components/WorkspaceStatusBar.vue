@@ -49,6 +49,7 @@ import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection
 import { useCpConnectionStore } from "../../../stores/cpConnection";
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
+import { WORKSPACE_PICKER_PATH } from "../../../lib/routes";
 
 const { t } = useI18n();
 const agentStore = useAgentStore();
@@ -92,6 +93,8 @@ const { trail } = useWorkspaceNav();
  * 共用一处来源就不会出现「rail 叫工作台、面包屑叫别的」漂移。</p>
  */
 const moduleLabel = computed(() => t("sidebar.workbench"));
+/** First breadcrumb segment is the global workbench picker, not a workspace-root pseudo-link. */
+const workbenchPickerPath = WORKSPACE_PICKER_PATH;
 
 /** 待审批总数：全局 store，**本组件直接读**（壳层也拿得到，不需要 props 透传）。 */
 const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
@@ -239,7 +242,7 @@ const usageCostTitle = computed(() =>
                             （根链接 + 末段 `BreadcrumbPage`）。一页只能有一个：这里显式降级成
                             `aria-current="false"`（ARIA 规范里「明确不是当前项」），末段保留唯一的 page。
                         -->
-                        <RouterLink :to="trail.rootPath" aria-current-value="false">{{
+                        <RouterLink :to="workbenchPickerPath" aria-current-value="false">{{
                             moduleLabel
                         }}</RouterLink>
                     </BreadcrumbLink>
