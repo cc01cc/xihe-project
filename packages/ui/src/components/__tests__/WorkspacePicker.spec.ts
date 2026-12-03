@@ -15,7 +15,7 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import WorkspacePicker from "../WorkspacePicker.vue";
 import type * as apiModule from "../../composables/api";
-import { standaloneChatPath } from "../../lib/routes";
+import { WORKSPACE_PICKER_PATH, standaloneChatPath } from "../../lib/routes";
 import { shortId } from "../../lib/shortId";
 
 const mocks = vi.hoisted(() => ({
@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
     // task-147：`?create=1` 深链的读取点在本页，用例需要按场景换 query
     // （固定成 `{}` 就只能测「没有深链」那一半）。
     routeQuery: {} as Record<string, unknown>,
+    redirectedFrom: null as { path: string } | null,
 }));
 
 vi.mock("vue-router", () => ({
@@ -37,7 +38,7 @@ vi.mock("vue-router", () => ({
     // 组件开始读 `useRoute()`，而本 mock 只给了 useRouter ⇒ 9 条用例在 setup 处就红
     // （No "useRoute" export is defined on the "vue-router" mock）。本文件的用例都由
     // **按钮**驱动创建对话框，不走 query 深链，所以空 query 是忠实的最小 stub。
-    useRoute: () => ({ query: mocks.routeQuery }),
+    useRoute: () => ({ query: mocks.routeQuery, redirectedFrom: mocks.redirectedFrom }),
     // 选择面静态 import 了创建对话框 → 其依赖链会加载 `stores/auth` → `router/index.ts`，
     // 那里在模块求值时调用 `createRouter`/`createWebHistory`，所以 mock 必须提供最小实现。
     createRouter: () => ({
@@ -130,6 +131,7 @@ describe("WorkspacePicker", () => {
         mocks.writeTabWorkspace.mockReset();
         mocks.clearTabWorkspace.mockReset();
         mocks.tabWorkspaceId.value = null;
+        mocks.redirectedFrom = null;
         for (const key of Object.keys(mocks.routeQuery)) delete mocks.routeQuery[key];
     });
 
@@ -160,6 +162,34 @@ describe("WorkspacePicker", () => {
             "workspacePicker.loading",
         );
         expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(true);
+    });
+
+    it("显式 picker 入口不读 tab 上下文：保留选择面并真实渲染列表", async () => {
+        mocks.tabWorkspaceId.value = "11111111-1111-1111-1111-111111111111";
+        mocks.redirectedFrom = { path: WORKSPACE_PICKER_PATH };
+        mocks.listWorkspaces.mockResolvedValue([
+            { id: NEW_ID, name: "Explicit picker target" },
+        ]);
+
+        const wrapper = mountPicker();
+        await flushPromises();
+
+        expect(mocks.clearTabWorkspace).not.toHaveBeenCalled();
+        expect(mocks.replace).not.toHaveBeenCalled();
+        expect(mocks.listWorkspaces).toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="workspace-picker"]').exists()).toBe(true);
+        expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(
+            true,
+        );
+        expect(mocks.writeTabWorkspace).not.toHaveBeenCalled();
+
+        await wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`).trigger("click");
+        await flushPromises();
+
+        expect(mocks.writeTabWorkspace).toHaveBeenCalledWith(
+            expect.objectContaining({ id: NEW_ID, name: "Explicit picker target" }),
+        );
+        expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}`);
     });
 
     // ── BL-540：副标题只在「真的多于一个工作区」时出现 ────────────────────────

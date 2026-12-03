@@ -25,6 +25,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { api, type ApiWorkspace, type SessionResponse } from "../composables/api";
 import { standaloneChatPath, workspacePath } from "../lib/routes";
+import { isExplicitPickerEntry } from "../lib/lastLocation";
 import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
@@ -207,7 +208,10 @@ onMounted(async () => {
     // perfectly healthy `GET /workspaces`. Clearing the context before redirecting also
     // matters: `readTabWorkspaceId()` would still be set, so the next mount would take
     // the same branch again (bounce loop).
-    const existing = readTabWorkspaceId();
+    // H4-c: an explicit picker entry is the user's intent to see the list. The
+    // router guard already skips restoration for it; this component must not
+    // re-introduce the same restore via its mount-time tab-context redirect.
+    const existing = isExplicitPickerEntry(route) ? null : readTabWorkspaceId();
     if (existing) {
         clearTabWorkspace();
         try {
