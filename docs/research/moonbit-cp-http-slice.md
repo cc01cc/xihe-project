@@ -101,6 +101,34 @@
 - 不承诺生产 JWT 解析：没有 issuer/audience 校验、没有 clock skew、没有
   constant-time 比较，也没有密钥轮换。
 
+### 拒绝原因码对齐（2026-12-03 追加）
+
+- 旧 runner 只比较 `accept`/`reject`，因此 26/26 全绿掩盖了拒绝原因码偏差。
+- 现按共享 fixture 的 `reason` 字段比对拒绝原因；accepted 用例的描述性 `reason`
+  不参与判定。
+- 已按 Java `AccessTokenAuthenticator` 的顺序修正：签名 → payload → subject UUID →
+  用户存在 → 账号可用 → token/session epoch。
+- 关键原因码现状：`invalid-signature`、`invalid-refresh-signature`、
+  `algorithm-mismatch`、`algorithm-none`、`non-uuid-subject`、`unknown-subject`、
+  `account-not-active`、`token-version-mismatch`、
+  `token-version-missing`、`session-version-mismatch`、
+  `session-version-missing` 与 fixture 一致。
+- 结果记录新增 `expectedReason`，便于 Java/Go/MoonBit 后续统一读取。
+
+复现命令与读数：
+
+```powershell
+./scripts/build.ps1
+./scripts/jwt-conformance.ps1
+./scripts/smoke.ps1 -SkipBuild
+```
+
+- `build.ps1`：`moon check --deny-warn` PASS，12/12 单测 PASS，release build PASS。
+- `jwt-conformance.ps1`：26/26 PASS，0 FAIL。
+- `smoke.ps1`：11 PASS + 1 SKIP（`auth-lowercase-bearer`）+ 3 negatives PASS。
+- 仍未支持：JWT issuer/audience、clock skew、密钥轮换、constant-time Bearer 比较。
+- 本切片不接入生产认证，不新增阻断门，不阻塞 MVP。
+
 ## 不承诺项
 
 - 不实现 JWT、workspace、policy、数据库、RAG、Agent、Runtime、MCP、SSE 或业务 handler。

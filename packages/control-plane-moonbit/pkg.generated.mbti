@@ -55,6 +55,7 @@ pub(all) struct JwtCaseResult {
   id : String
   expected : String
   actual : String
+  expected_reason : String
   reason : String
 }
 

@@ -25,6 +25,7 @@ pub(all) struct JwtCaseResult {
   id : String
   expected : String
   actual : String
+  expected_reason : String
   reason : String
 }
 
@@ -222,7 +223,9 @@ pub fn evaluate_token(
     _ => return Reject("malformed-header")
   }
   if algorithm != "HS256" {
-    return Reject("algorithm-not-hs256")
+    return Reject(
+      if algorithm == "none" { "algorithm-none" } else { "algorithm-mismatch" },
+    )
   }
   let key = match kind {
     Access => access_key
@@ -237,14 +240,17 @@ pub fn evaluate_token(
   }
   match expected_signature {
     Some(expected) if equal_bytes(expected, actual_signature) => ()
-    _ => return Reject("signature-mismatch")
+    _ =>
+      return Reject(
+        match kind {
+          Access => "invalid-signature"
+          Refresh => "invalid-refresh-signature"
+        },
+      )
   }
   let payload = match decode_json_part(payload_part) {
     Some(value) => value
     None => return Reject("malformed-payload")
-  }
-  if !user.exists || user.status != "ACTIVE" || user.deleted {
-    return Reject("user-not-active")
   }
   let exp = number_claim(payload, "exp")
   if has_claim(payload, "exp") && exp is None {
@@ -271,8 +277,14 @@ pub fn evaluate_token(
     _ => None
   }
   match subject {
-    Some(value) => if !uuid_like(value) { return Reject("subject-not-uuid") }
-    None => return Reject("subject-not-uuid")
+    Some(value) => if !uuid_like(value) { return Reject("non-uuid-subject") }
+    None => return Reject("non-uuid-subject")
+  }
+  if !user.exists {
+    return Reject("unknown-subject")
+  }
+  if user.status != "ACTIVE" || user.deleted {
+    return Reject("account-not-active")
   }
   match kind {
     Access =>
@@ -487,6 +499,9 @@ pub fn run_fixture(fixture_text : String) -> Array[JwtCaseResult] {
     let expected = json_string(
       case.get_or_default("expect", @json.Json::string("")),
     ).unwrap_or("")
+    let expected_reason = json_string(
+      case.get_or_default("reason", @json.Json::string("")),
+    ).unwrap_or("")
     let algorithm = json_string(
       case.get_or_default("algorithm", @json.Json::string("HS256")),
     ).unwrap_or("HS256")
@@ -527,7 +542,7 @@ pub fn run_fixture(fixture_text : String) -> Array[JwtCaseResult] {
       Accept => "accept"
       Reject(value) => value
     }
-    results.push({ id, expected, actual, reason, })
+    results.push({ id, expected, actual, expected_reason, reason, })
   }
   results
 }
@@ -537,17 +552,22 @@ pub fn results_json(results : Array[JwtCaseResult]) -> String {
   let total = results.length()
   let pass = results
     .iter()
-    .filter(fn(result) { result.expected == result.actual })
+    .filter(fn(result) {
+      result.expected == result.actual &&
+      (result.expected == "accept" || result.expected_reason == result.reason)
+    })
     .count()
   let fail = total - pass
   let cases : Array[@json.Json] = []
   for result in results {
-    let matched = result.expected == result.actual
+    let matched = result.expected == result.actual &&
+      (result.expected == "accept" || result.expected_reason == result.reason)
     cases.push({
       "id": @json.Json::string(result.id),
       "expected": @json.Json::string(result.expected),
       "actual": @json.Json::string(result.actual),
       "reason": @json.Json::string(result.reason),
+      "expectedReason": @json.Json::string(result.expected_reason),
       "status": @json.Json::string(if matched { "PASS" } else { "FAIL" }),
     })
   }

@@ -14,7 +14,10 @@ async fn main {
   @fs.write_file(output, json, create_mode=CreateOrTruncate)
   let fail = results
     .iter()
-    .filter(fn(result) { result.expected != result.actual })
+    .filter(fn(result) {
+      result.expected != result.actual ||
+      (result.expected == "reject" && result.expected_reason != result.reason)
+    })
     .count()
   println(
     "jwt fixtures total=\{results.length()} fail=\{fail} result=\{output}",

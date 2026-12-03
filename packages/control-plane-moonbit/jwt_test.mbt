@@ -63,7 +63,7 @@ test "wrong key rejects" {
       1796169600L,
     ) {
     Accept => abort("wrong key must not accept")
-    Reject(reason) => assert_eq(reason, "signature-mismatch")
+    Reject(reason) => assert_eq(reason, "invalid-signature")
   }
 }
 
@@ -86,8 +86,36 @@ test "alg none rejects" {
       1796169600L,
     ) {
     Accept => abort("alg none must not accept")
-    Reject(reason) => assert_eq(reason, "algorithm-not-hs256")
+    Reject(reason) => assert_eq(reason, "algorithm-none")
   }
+}
+
+///|
+async test "rejection reasons follow the shared auth-policy fixture" {
+  let results = @app.run_fixture(
+    @fs.read_file("../../spec/fixtures/auth-policy/jwt-vectors.json").text(),
+  )
+  assert_eq(results.length(), 26)
+  let mismatches = results
+    .iter()
+    .filter(fn(result) {
+      result.expected != result.actual ||
+      (result.expected == "reject" && result.expected_reason != result.reason)
+    })
+    .count()
+  assert_eq(mismatches, 0)
+}
+
+///|
+test "a declared rejection reason mismatch is a failure" {
+  let fixture =
+    "{\"testKeys\":{\"access_hmac_sha256\":\"k\"},\"evaluationClock\":{\"epochSecond\":0},\"cases\":[{\"id\":\"reason-mismatch\",\"kind\":\"access\",\"expect\":\"reject\",\"reason\":\"expired\",\"tokenLiteral\":\"not-a-jwt\",\"timeMode\":\"relative\"}]}"
+  let results = @app.run_fixture(fixture)
+  assert_eq(results.length(), 1)
+  assert_eq(results[0].actual, "reject")
+  assert_eq(results[0].reason, "malformed")
+  assert_eq(results[0].expected_reason, "expired")
+  assert_true(@app.results_json(results).contains("\"fail\":1"))
 }
 
 ///|
@@ -98,7 +126,10 @@ async test "shared auth-policy fixture matches all 26 cases" {
   assert_eq(results.length(), 26)
   let failures = results
     .iter()
-    .filter(fn(result) { result.expected != result.actual })
+    .filter(fn(result) {
+      result.expected != result.actual ||
+      (result.expected == "reject" && result.expected_reason != result.reason)
+    })
     .to_array()
   assert_eq(failures.length(), 0)
 }
