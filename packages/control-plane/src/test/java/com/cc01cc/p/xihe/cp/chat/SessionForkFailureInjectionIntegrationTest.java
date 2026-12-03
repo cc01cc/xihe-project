@@ -30,7 +30,6 @@ import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -42,17 +41,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.HttpServerErrorException;
 
 import java.io.IOException;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -65,14 +56,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest {
-
-    private static final Path ATTACHMENT_ROOT = Paths.get(
-            System.getProperty("java.io.tmpdir"), "xihe-session-fork-failure-it-" + UUID.randomUUID());
-
-    @DynamicPropertySource
-    static void registerAttachmentRoot(DynamicPropertyRegistry registry) {
-        registry.add("cp.attachments-base-path", () -> ATTACHMENT_ROOT.toString());
-    }
 
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
@@ -116,29 +99,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
         }
         principalId = createBoundPrincipal();
-    }
-
-    @AfterAll
-    static void cleanupTemporaryAttachmentRoot() throws IOException {
-        if (!Files.exists(ATTACHMENT_ROOT)) {
-            return;
-        }
-        Files.walkFileTree(ATTACHMENT_ROOT, new SimpleFileVisitor<>() {
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                Files.delete(file);
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult postVisitDirectory(Path directory, IOException error) throws IOException {
-                if (error != null) {
-                    throw error;
-                }
-                Files.delete(directory);
-                return FileVisitResult.CONTINUE;
-            }
-        });
     }
 
     @Test
@@ -200,7 +160,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             assertTrue(sessionRepository.findById(reservedChildId).isEmpty(),
                     "the child Session must stay invisible until the final commit");
             assertEquals(0, forkChildCount(source));
-            assertFalse(Files.exists(ATTACHMENT_ROOT.resolve(reservedChildId.toString())));
         } finally {
             dropTrigger(trigger, table);
         }
@@ -263,7 +222,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             assertNull(request.getLastErrorCode());
             assertTrue(sessionRepository.findById(request.getChildSessionId()).isEmpty());
             assertEquals(0, forkChildCount(source));
-            assertFalse(Files.exists(ATTACHMENT_ROOT.resolve(request.getChildSessionId().toString())));
         } finally {
             dropTrigger(trigger, table);
         }
@@ -289,7 +247,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             assertNull(request.getLastErrorCode());
             assertTrue(sessionRepository.findById(request.getChildSessionId()).isEmpty());
             assertEquals(0, forkChildCount(source));
-            assertFalse(Files.exists(ATTACHMENT_ROOT.resolve(request.getChildSessionId().toString())));
         } finally {
             dropTrigger(trigger, table);
         }

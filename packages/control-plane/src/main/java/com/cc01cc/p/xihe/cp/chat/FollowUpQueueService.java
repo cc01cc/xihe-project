@@ -4,12 +4,12 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
@@ -63,7 +63,8 @@ public class FollowUpQueueService {
     private final SessionRepository sessions;
     private final SessionFollowUpItemRepository items;
     private final ChatRunRepository runs;
-    private final FileRepository files;
+    private final FileStorageService files;
+    private final FileBindingService fileBindings;
     private final BranchPathService branches;
     private final DbLockTimeout lockTimeout;
     private final ObjectMapper mapper;
@@ -74,7 +75,8 @@ public class FollowUpQueueService {
     public FollowUpQueueService(SessionRepository sessions,
                                 SessionFollowUpItemRepository items,
                                 ChatRunRepository runs,
-                                FileRepository files,
+                                FileStorageService files,
+                                FileBindingService fileBindings,
                                 BranchPathService branches,
                                  DbLockTimeout lockTimeout,
                                  ObjectMapper mapper,
@@ -85,6 +87,7 @@ public class FollowUpQueueService {
         this.items = items;
         this.runs = runs;
         this.files = files;
+        this.fileBindings = fileBindings;
         this.branches = branches;
         this.lockTimeout = lockTimeout;
         this.mapper = mapper;
@@ -165,7 +168,7 @@ public class FollowUpQueueService {
         }
 
         String branchId = canonicalBranchId(sessionId, request.branchId());
-        List<File> attachments = validateAttachmentOwnership(
+        List<FileStorageService.ChatAttachment> attachments = validateAttachmentOwnership(
                 session, request.attachments(), false);
         SessionFollowUpItem item = SessionFollowUpItem.create();
         item.setId(UUID.randomUUID());
@@ -371,7 +374,8 @@ public class FollowUpQueueService {
 
     private AdmissionAttachments revalidateAttachmentsForAdmission(Session session, SessionFollowUpItem item) {
         List<String> ids = attachmentIds(item.getAttachmentRefs());
-        List<File> attached = validateAttachmentOwnership(session, ids, true);
+        List<FileStorageService.ChatAttachment> attached =
+                validateAttachmentOwnership(session, ids, true);
         return new AdmissionAttachments(List.copyOf(ids), List.copyOf(attached), attachmentInfos(item.getAttachmentRefs()));
     }
 
@@ -495,21 +499,24 @@ public class FollowUpQueueService {
         return new FollowUpQueueSnapshot(sessionId, state, count, CAPACITY_LIMIT, pauseReason, List.copyOf(views));
     }
 
-    private List<File> validateAttachmentOwnership(Session session, List<String> ids, boolean admission) {
-        List<File> result = new ArrayList<>();
+    private List<FileStorageService.ChatAttachment> validateAttachmentOwnership(
+            Session session, List<String> ids, boolean admission) {
+        List<FileStorageService.ChatAttachment> result = new ArrayList<>();
         Set<UUID> seen = new java.util.HashSet<>();
         for (String id : ids == null ? List.<String>of() : ids) {
             UUID uuid = parseUuid(id, "attachmentId");
             if (!seen.add(uuid)) {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Duplicate attachment id");
             }
-            File file = files.findById(uuid)
+            FileStorageService.ChatAttachment file = fileBindings.findChatAttachment(uuid)
                     .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "ATTACHMENT_NOT_FOUND",
                             "Follow-up attachment is no longer available"));
-            if (!session.getId().toString().equals(file.getSessionId())
-                    || !session.getWorkspaceId().equals(file.getWorkspaceId())
-                    || !session.getUserId().equals(file.getUserId())
-                    || (admission && file.getMessageId() != null)) {
+            if (!session.getId().equals(file.sessionId())
+                    || !session.getWorkspaceId().equals(
+                            file.content().file().workspaceId().toString())
+                    || !session.getUserId().equals(
+                            file.content().file().ownerUserId().toString())
+                    || (admission && file.messageId() != null)) {
                 throw new CpApiException(HttpStatus.CONFLICT, "ATTACHMENT_NOT_AVAILABLE",
                         "Follow-up attachment is no longer available to this Session");
             }
@@ -518,10 +525,11 @@ public class FollowUpQueueService {
         return result;
     }
 
-    private ArrayNode attachmentRefs(List<File> attachments) {
+    private ArrayNode attachmentRefs(
+            List<FileStorageService.ChatAttachment> attachments) {
         ArrayNode refs = mapper.createArrayNode();
-        for (File file : attachments) {
-            refs.add(file.getId().toString());
+        for (FileStorageService.ChatAttachment file : attachments) {
+            refs.add(file.fileId().toString());
         }
         return refs;
     }
@@ -531,15 +539,17 @@ public class FollowUpQueueService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        Map<UUID, File> filesById = new LinkedHashMap<>();
-        files.findAllById(ids.stream().map(id -> UUID.fromString(id)).toList())
-                .forEach(file -> filesById.put(file.getId(), file));
+        Map<UUID, FileStorageService.FileContent> filesById = new LinkedHashMap<>();
+        files.findContents(ids.stream().map(id -> UUID.fromString(id)).toList())
+                .forEach(file -> filesById.put(file.file().id(), file));
         List<AttachmentInfo> result = new ArrayList<>(ids.size());
         for (String id : ids) {
-            File file = filesById.get(UUID.fromString(id));
+            FileStorageService.FileContent file = filesById.get(UUID.fromString(id));
             if (file != null) {
-                result.add(new AttachmentInfo(file.getId().toString(), file.getFilename(),
-                        file.getMimeType(), file.getSizeBytes(), "/api/v1/files/" + file.getId()));
+                result.add(new AttachmentInfo(
+                        file.file().id().toString(), file.file().filename(),
+                        file.mimeType(), file.sizeBytes(),
+                        "/api/v1/files/" + file.file().id()));
             }
         }
         return List.copyOf(result);
@@ -739,7 +749,10 @@ public class FollowUpQueueService {
         }
     }
 
-    public record AdmissionAttachments(List<String> fileIds, List<File> files, List<AttachmentInfo> references) {}
+    public record AdmissionAttachments(
+            List<String> fileIds,
+            List<FileStorageService.ChatAttachment> files,
+            List<AttachmentInfo> references) {}
     public record AdmissionContext(Session session, SessionFollowUpItem item, AdmissionAttachments attachments) {}
     public record ChildAdmission(UUID runId, UUID messageId) {}
     public record AdmissionResult(boolean admitted, UUID childRunId, String blockedReason,

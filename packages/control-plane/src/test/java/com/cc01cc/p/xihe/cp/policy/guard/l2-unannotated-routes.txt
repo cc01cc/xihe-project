@@ -197,7 +197,6 @@ POST /api/v1/credentials/{id}/bindings | task-863 | 2026-12-15 | pending @Policy
 POST /api/v1/credentials/{id}/replace | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 POST /api/v1/credentials/{id}/reveal | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 POST /api/v1/credentials/precheck | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-POST /api/v1/files/upload | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 POST /api/v1/instance/agent-principals | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 POST /api/v1/instance/credentials | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 POST /api/v1/instance/credentials/{id}/reveal | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed

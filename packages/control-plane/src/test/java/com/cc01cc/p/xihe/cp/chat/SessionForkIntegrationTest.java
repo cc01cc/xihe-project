@@ -11,7 +11,6 @@ import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
@@ -21,12 +20,14 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
+import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionBranchRepository;
@@ -93,12 +94,12 @@ import static org.mockito.Mockito.verify;
 
 class SessionForkIntegrationTest extends AbstractIntegrationTest {
 
-    private static final Path ATTACHMENT_ROOT = Paths.get(
+    private static final Path BLOB_ROOT = Paths.get(
             System.getProperty("java.io.tmpdir"), "xihe-session-fork-it-" + UUID.randomUUID());
 
     @DynamicPropertySource
     static void registerAttachmentRoot(DynamicPropertyRegistry registry) {
-        registry.add("cp.attachments-base-path", () -> ATTACHMENT_ROOT.toString());
+        registry.add("XIHE_FILES_BASE_PATH", () -> BLOB_ROOT.toString());
     }
 
     @Autowired private ObjectMapper objectMapper;
@@ -117,7 +118,8 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private MessageRepository messageRepository;
     @Autowired private McpInvocationRepository mcpInvocationRepository;
-    @Autowired private FileRepository fileRepository;
+    @Autowired private FileStorageService fileStorageService;
+    @Autowired private FileBindingService fileBindingService;
     @Autowired private SessionForkRequestRepository forkRequestRepository;
     @Autowired private SessionBranchRepository sessionBranchRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -156,10 +158,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
 
     @AfterAll
     static void cleanupTemporaryAttachmentRoot() throws IOException {
-        if (!Files.exists(ATTACHMENT_ROOT)) {
+        if (!Files.exists(BLOB_ROOT)) {
             return;
         }
-        Files.walkFileTree(ATTACHMENT_ROOT, new SimpleFileVisitor<>() {
+        Files.walkFileTree(BLOB_ROOT, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                 Files.delete(file);
@@ -215,12 +217,17 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                         .path("calls").get(0).path("id").asText(),
                 "PLAN-0572: the tool-call snapshot is copied with the message");
 
-        File childFile = fileRepository.findByMessageIdOrderByIdAsc(
-                childMessages.stream().filter(message -> "parent prompt".equals(message.getContent()))
-                        .findFirst().orElseThrow().getId().toString()).stream().findFirst().orElseThrow();
-        assertNotEquals(source.file().getId(), childFile.getId());
-        assertEquals(childId, childFile.getSessionId());
-        assertArrayEquals(bytes, Files.readAllBytes(Paths.get(childFile.getStoragePath())));
+        String childPromptId = childMessages.stream()
+                .filter(message -> "parent prompt".equals(message.getContent()))
+                .findFirst().orElseThrow().getId().toString();
+        FileStorageService.ChatAttachment childFile = fileBindingService
+                .findMessageAttachments(UUID.fromString(childPromptId)).stream()
+                .findFirst().orElseThrow();
+        assertNotEquals(source.file().fileId(), childFile.fileId());
+        assertEquals(childId, childFile.sessionId().toString());
+        try (var content = fileStorageService.open(childFile.content())) {
+            assertArrayEquals(bytes, content.readAllBytes());
+        }
 
         var forkEvent = eventStoreService.read(childId, 0L, branchPathService.rootVisibility(childId)).stream()
                 .filter(event -> "session.forked".equals(event.getEventType())).findFirst().orElseThrow();
@@ -267,7 +274,9 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(Session.KIND_FORK, survivingChild.getKind());
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(childId).stream()
                 .allMatch(message -> message.getRunId() == null));
-        assertArrayEquals(bytes, Files.readAllBytes(Paths.get(childFile.getStoragePath())));
+        try (var content = fileStorageService.open(childFile.content())) {
+            assertArrayEquals(bytes, content.readAllBytes());
+        }
         assertEquals(List.of(UUID.fromString(childId)), sessionIds(
                 principalPathResolver.resolveAgent(userId, workspaceId, childId)));
 
@@ -278,7 +287,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(created.getBody(), replayAfterParentDelete.getBody());
         assertEquals(created.getHeaders().getLocation(), replayAfterParentDelete.getHeaders().getLocation());
         assertEquals(2, messageRepository.findBySessionIdOrderByCreatedAtAsc(childId).size());
-        assertEquals(1, fileRepository.findBySessionIdOrderByIdAsc(childId).size());
+        assertEquals(1, countRows(
+                "select count(*) from files f join message_attachments ma on ma.file_id = f.id"
+                        + " join messages m on m.id = ma.message_id where m.session_id = ?",
+                UUID.fromString(childId)));
     }
 
     @Test
@@ -391,9 +403,17 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
             assertEquals(HttpStatus.OK, deleted.getStatusCode());
 
             String childId = (String) forked.getBody().get("id");
-            assertTrue(fileRepository.findById(source.file().getId()).isEmpty());
-            File childFile = fileRepository.findBySessionIdOrderByIdAsc(childId).stream().findFirst().orElseThrow();
-            assertArrayEquals(bytes, Files.readAllBytes(Paths.get(childFile.getStoragePath())));
+            assertTrue(fileBindingService.findChatAttachment(source.file().fileId()).isEmpty());
+            String childPromptId = messageRepository
+                    .findBySessionIdOrderByCreatedAtAsc(childId).stream()
+                    .filter(message -> "parent prompt".equals(message.getContent()))
+                    .findFirst().orElseThrow().getId().toString();
+            FileStorageService.ChatAttachment childFile = fileBindingService
+                    .findMessageAttachments(UUID.fromString(childPromptId)).stream()
+                    .findFirst().orElseThrow();
+            try (var content = fileStorageService.open(childFile.content())) {
+                assertArrayEquals(bytes, content.readAllBytes());
+            }
         } finally {
             releaseCopy.countDown();
             executor.shutdownNow();
@@ -414,7 +434,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 .orElseThrow();
         assertEquals(SessionForkRequest.RETRYABLE, request.getState());
         assertTrue(sessionRepository.findById(request.getChildSessionId()).isEmpty());
-        assertFalse(Files.exists(ATTACHMENT_ROOT.resolve(request.getChildSessionId().toString())));
+        assertEquals(0, countRows(
+                "select count(*) from files f join message_attachments ma on ma.file_id = f.id"
+                        + " join messages m on m.id = ma.message_id where m.session_id = ?",
+                request.getChildSessionId()));
     }
 
     @Test
@@ -857,20 +880,24 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         UUID reservedChildId = request.getChildSessionId();
         assertEquals(SessionForkRequest.CLEANUP_PENDING, request.getState());
         assertTrue(sessionRepository.findById(reservedChildId).isEmpty());
-        assertTrue(Files.exists(ATTACHMENT_ROOT.resolve(reservedChildId.toString())),
-                "the injected failure leaves copied bytes for the recovery retry");
+        assertEquals("active", fileStorageService.find(source.file().fileId())
+                .orElseThrow().status(), "the injected failure leaves the source retryable");
 
         doCallRealMethod().when(attachmentSpy).deleteForkNamespaceStrict(ArgumentMatchers.anyString());
-        File corruptedSource = fileRepository.findById(source.file().getId()).orElseThrow();
-        corruptedSource.setSizeBytes(bytes.length);
-        fileRepository.saveAndFlush(corruptedSource);
+        jdbcTemplate.update(
+                "UPDATE blob_objects SET size_bytes = ? WHERE id ="
+                        + " (SELECT blob_id FROM files WHERE id = ?)",
+                bytes.length, source.file().fileId());
 
         ResponseEntity<Map> retried = postFork(source, key, source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, retried.getStatusCode());
         assertEquals(reservedChildId.toString(), retried.getBody().get("id"));
         assertEquals(SessionForkRequest.COMPLETED,
                 forkRequestRepository.findById(reservedChildId).orElseThrow().getState());
-        assertTrue(Files.exists(ATTACHMENT_ROOT.resolve(reservedChildId.toString())));
+        assertEquals(1, countRows(
+                "select count(*) from files f join message_attachments ma on ma.file_id = f.id"
+                        + " join messages m on m.id = ma.message_id where m.session_id = ?",
+                reservedChildId));
     }
 
     private String sourceToolCalls() {
@@ -915,7 +942,8 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         eventStoreService.append(source.getId().toString(), workspaceId, userId,
                 "assistant.responded", Map.of("message", Map.of("role", "ai", "content", "parent answer")),
                 runId, branchId);
-        File sourceFile = createSourceFile(source, userMessage, bytes, corruptFileSize);
+        FileStorageService.ChatAttachment sourceFile =
+                createSourceFile(source, userMessage, bytes, corruptFileSize);
         return new Source(source, branchId, runId, assistantMessage.getId().toString(), sourceFile, bytes);
     }
 
@@ -944,27 +972,27 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         return principal.getId();
     }
 
-    private File createSourceFile(Session session, Message message, byte[] bytes, boolean corruptSize)
+    private FileStorageService.ChatAttachment createSourceFile(
+            Session session, Message message, byte[] bytes, boolean corruptSize)
             throws IOException {
-        Path directory = ATTACHMENT_ROOT.resolve(session.getId().toString());
-        Files.createDirectories(directory);
-        File source = new File();
-        source.setUserId(userId);
-        source.setWorkspaceId(workspaceId);
-        source.setSessionId(session.getId().toString());
-        source.setMessageId(message.getId().toString());
-        source.setFilename("source.txt");
-        source.setMimeType("text/plain");
-        source.setSizeBytes(corruptSize ? bytes.length + 1L : bytes.length);
-        source.setStoragePath(directory.resolve("pending").toString());
-        source = fileRepository.saveAndFlush(source);
-        Path filePath = directory.resolve(source.getId().toString());
-        Files.write(filePath, bytes);
-        source.setStoragePath(filePath.toString());
-        source = fileRepository.saveAndFlush(source);
+        FileStorageService.ChatAttachment source = ChatAttachmentTestData.draft(
+                fileStorageService, fileBindingService, UUID.fromString(userId),
+                UUID.fromString(workspaceId), session.getId(), "source.txt",
+                "text/plain", bytes);
+        fileBindingService.deleteDraftBindings(List.of(source.fileId()));
+        fileBindingService.bindMessage(message.getId(), source.fileId(), 0);
+        source = fileBindingService.findChatAttachment(source.fileId()).orElseThrow();
+        if (corruptSize) {
+            jdbcTemplate.update(
+                    "UPDATE blob_objects SET size_bytes = ? WHERE id = ?",
+                    bytes.length + 1L, source.content().file().blobId());
+        }
         message.setAttachments(objectMapper.writeValueAsString(List.of(new AttachmentInfo(
-                source.getId().toString(), source.getFilename(), source.getMimeType(),
-                source.getSizeBytes(), "/api/v1/files/" + source.getId()))));
+                source.fileId().toString(),
+                source.content().file().filename(),
+                source.content().mimeType(),
+                source.content().sizeBytes(),
+                "/api/v1/files/" + source.fileId()))));
         messageRepository.saveAndFlush(message);
         return source;
     }
@@ -1040,7 +1068,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/sessions/" + source.session().getId()
-                        + "/attachments/" + source.file().getId()),
+                        + "/attachments/" + source.file().fileId()),
                 HttpMethod.DELETE, new HttpEntity<>(headers), Map.class);
     }
 
@@ -1068,5 +1096,5 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     }
 
     private record Source(Session session, String branchId, String runId, String anchorMessageId,
-                         File file, byte[] bytes) { }
+                         FileStorageService.ChatAttachment file, byte[] bytes) { }
 }

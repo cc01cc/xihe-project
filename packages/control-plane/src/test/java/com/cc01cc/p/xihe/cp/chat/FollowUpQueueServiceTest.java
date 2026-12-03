@@ -5,8 +5,9 @@ import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
@@ -50,13 +51,14 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
 
         UUID sessionUuid = UUID.randomUUID();
@@ -109,13 +111,14 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
 
         String sessionId = UUID.randomUUID().toString();
@@ -152,13 +155,14 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
 
         String sessionId = UUID.randomUUID().toString();
@@ -191,13 +195,14 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
 
         String sessionId = UUID.randomUUID().toString();
@@ -217,14 +222,15 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         ObjectMapper mapper = new ObjectMapper();
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
 
         UUID sessionUuid = UUID.randomUUID();
@@ -256,7 +262,7 @@ class FollowUpQueueServiceTest {
         when(runs.findById(runUuid)).thenReturn(Optional.of(parent));
         when(branches.resolveVisibility(sessionId, branchId))
                 .thenReturn(new BranchPathService.BranchVisibility(branchId, Map.of()));
-        when(files.findAllById(any())).thenReturn(List.of());
+        when(fileBindings.findChatAttachment(any())).thenReturn(Optional.empty());
 
         FollowUpQueueService.AdmissionResult result = service.admitHead(sessionId, ignored -> {
             admissionCalled.set(true);
@@ -274,14 +280,15 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         ObjectMapper mapper = new ObjectMapper();
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
 
         UUID sessionUuid = UUID.randomUUID();
@@ -327,14 +334,15 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         ObjectMapper mapper = new ObjectMapper();
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
 
         UUID sessionUuid = UUID.randomUUID();
@@ -382,14 +390,15 @@ class FollowUpQueueServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionFollowUpItemRepository items = mock(SessionFollowUpItemRepository.class);
         ChatRunRepository runs = mock(ChatRunRepository.class);
-        FileRepository files = mock(FileRepository.class);
+        FileStorageService files = mock(FileStorageService.class);
+        FileBindingService fileBindings = mock(FileBindingService.class);
         BranchPathService branches = mock(BranchPathService.class);
         DbLockTimeout lockTimeout = mock(DbLockTimeout.class);
         EntityManager entityManager = mock(EntityManager.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         ObjectMapper mapper = new ObjectMapper();
-        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, branches,
+        FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
 
         UUID sessionUuid = UUID.randomUUID();

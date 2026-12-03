@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -91,9 +92,9 @@ class FileStorageServicePostgresTest {
         assertEquals(1, tableCount("message_attachments"));
         assertEquals(1, tableCount("session_draft_files"));
         assertEquals(1, tableCount("harness_attachment_links"));
-        assertEquals(1, tableCount("legacy_chat_attachment_files"));
+        assertEquals(0, tableCount("legacy_chat_attachment_files"));
         assertEquals(0, columnCount("files", "storage_path"));
-        assertEquals(1, columnCount("legacy_chat_attachment_files", "storage_path"));
+        assertEquals(0, columnCount("legacy_chat_attachment_files", "storage_path"));
     }
 
     @Test
@@ -158,6 +159,28 @@ class FileStorageServicePostgresTest {
         assertEquals("deleted", jdbc.queryForObject(
                 "SELECT status FROM blob_objects", String.class));
         assertFalse(blobs.listObjectKeys().iterator().hasNext());
+    }
+
+    @Test
+    void reupload_after_gc_reactivates_the_deleted_blob_row() throws Exception {
+        UUID owner = owner();
+        byte[] payload = "reuse after gc".getBytes(StandardCharsets.UTF_8);
+        FileRecord first = service.store(
+                new ByteArrayInputStream(payload), request(owner, "first.txt"), 1024);
+
+        assertTrue(service.softDelete(first.id(), owner));
+        assertEquals(1, service.collectGarbage(Instant.now().plusSeconds(1)).markedBlobs());
+        assertFalse(service.findContent(first.id()).isPresent());
+
+        FileRecord second = service.store(
+                new ByteArrayInputStream(payload), request(owner, "second.txt"), 1024);
+
+        assertEquals(first.blobId(), second.blobId());
+        assertEquals("committed", jdbc.queryForObject(
+                "SELECT status FROM blob_objects WHERE id = ?", String.class, first.blobId()));
+        try (var content = service.open(service.findContent(second.id()).orElseThrow())) {
+            assertArrayEquals(payload, content.readAllBytes());
+        }
     }
 
     private static FileStorageService.NewFile request(UUID owner, String filename) {

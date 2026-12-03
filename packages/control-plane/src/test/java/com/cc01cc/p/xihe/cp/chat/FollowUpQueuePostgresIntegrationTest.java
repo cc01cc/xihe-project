@@ -8,16 +8,17 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -128,7 +129,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
     private ConfigurableApplicationContext applicationContext;
 
     @Autowired
-    private FileRepository fileRepository;
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private FileBindingService fileBindingService;
 
     @Test
     void concurrentEnqueuesSerializeSequenceAndCapacity() throws Exception {
@@ -791,25 +795,23 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
     void staleAttachmentOwnershipFailsClosedAndPausesQueue() {
         Fixture fixture = boundFixture();
         User otherOwner = userRepository.saveAndFlush(new User("stale-owner-" + UUID.randomUUID() + "@test.com", "hash", "Stale owner"));
-        File file = new File(fixture.userId(), "stale.txt", "unused-test-path");
-        file.setWorkspaceId(fixture.workspaceId());
-        file.setSessionId(fixture.sessionId());
-        file.setMimeType("text/plain");
-        file.setSizeBytes(1L);
-        File savedFile = fileRepository.saveAndFlush(file);
+        FileStorageService.ChatAttachment savedFile = ChatAttachmentTestData.textDraft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(fixture.userId()), UUID.fromString(fixture.workspaceId()),
+                UUID.fromString(fixture.sessionId()), "stale.txt");
 
         String parentRunId = activeRun(fixture);
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "stale-attach", new FollowUpCreateRequest(
-                        "with attachment", List.of(savedFile.getId().toString()),
+                        "with attachment", List.of(savedFile.fileId().toString()),
                         branchId, "none", null, null, null)));
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
 
-        savedFile.setUserId(otherOwner.getId().toString());
-        fileRepository.saveAndFlush(savedFile);
+        jdbcTemplate.update("UPDATE files SET owner_user_id = ? WHERE id = ?",
+                otherOwner.getId(), savedFile.fileId());
 
         UUID rejectedChildId = UUID.randomUUID();
         var result = queueService.admitHead(fixture.sessionId(),

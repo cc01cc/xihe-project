@@ -94,10 +94,10 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
     @AfterEach
     void tearDown() throws IOException {
         // Keep the same expression as `application-test.properties`
-        // (`cp.attachments-base-path=...attachments-${surefire.forkNumber:0}`); a hardcoded
+        // (`XIHE_FILES_BASE_PATH=...blobs-${surefire.forkNumber:0}`); a hardcoded
         // `/xihe-test/attachments` would leave this fork's files behind and target a
         // directory another shard may own.
-        Path root = Path.of(System.getProperty("java.io.tmpdir") + "/xihe-test/attachments-"
+        Path root = Path.of(System.getProperty("java.io.tmpdir") + "/xihe-test/blobs-"
                 + System.getProperty("surefire.forkNumber", "0"));
         if (Files.exists(root)) {
             try (var walk = Files.walk(root)) {

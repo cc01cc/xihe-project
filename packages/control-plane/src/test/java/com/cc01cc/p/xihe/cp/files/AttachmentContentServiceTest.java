@@ -1,31 +1,22 @@
 package com.cc01cc.p.xihe.cp.files;
 
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * PLAN-0605: five negative classes + positive for the run-bound attachment byte channel.
- */
 class AttachmentContentServiceTest {
 
     private static final String RUN_ID = "11111111-1111-4111-8111-111111111111";
@@ -34,9 +25,12 @@ class AttachmentContentServiceTest {
     private static final String SESSION_ID = "44444444-4444-4444-8444-444444444444";
 
     private final ChatRunRepository chatRuns = mock(ChatRunRepository.class);
-    private final ProviderCredentialLeaseRepository leases = mock(ProviderCredentialLeaseRepository.class);
-    private final FileRepository files = mock(FileRepository.class);
-    private final AttachmentContentService service = new AttachmentContentService(chatRuns, leases, files);
+    private final ProviderCredentialLeaseRepository leases =
+            mock(ProviderCredentialLeaseRepository.class);
+    private final FileStorageService storage = mock(FileStorageService.class);
+    private final FileBindingService bindings = mock(FileBindingService.class);
+    private final AttachmentContentService service =
+            new AttachmentContentService(chatRuns, leases, storage, bindings);
 
     private ChatRun run() {
         ChatRun run = new ChatRun();
@@ -54,44 +48,44 @@ class AttachmentContentServiceTest {
         return lease;
     }
 
-    private File attachment(String mime, long size, String workspaceId, String sessionId, Path path) {
-        File file = new File();
-        file.setId(UUID.fromString(ATTACHMENT_ID));
-        file.setMimeType(mime);
-        file.setSizeBytes(size);
-        file.setWorkspaceId(workspaceId);
-        file.setSessionId(sessionId);
-        file.setStoragePath(path.toString());
-        return file;
+    private FileStorageService.ChatAttachment attachment(
+            String mime, long size, String workspaceId, String sessionId) {
+        FileRecord file = new FileRecord(
+                UUID.fromString(ATTACHMENT_ID), UUID.randomUUID(),
+                UUID.fromString(WORKSPACE_ID), UUID.fromString(workspaceId),
+                "fixture.png", "chat_attachment", "active", "{}", Instant.now(), null);
+        FileStorageService.FileContent content = new FileStorageService.FileContent(
+                file, "a".repeat(64), size, mime, "aa/bb/" + "a".repeat(64), "local");
+        return new FileStorageService.ChatAttachment(
+                content, new FileStorageService.AttachmentBinding(
+                        UUID.fromString(sessionId), UUID.randomUUID(), 0));
     }
 
-    private Path writeTempPng(Path dir) throws Exception {
-        Path png = dir.resolve("fixture.png");
-        Files.write(png, new byte[] {(byte) 0x89, 'P', 'N', 'G'});
-        return png;
+    private void activeRunAndLease() {
+        when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
+        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(
+                RUN_ID)).thenReturn(Optional.of(lease(Instant.now().plusSeconds(600))));
     }
 
     @Test
-    void positiveServesBytesForLeaseRedeemedRun(@TempDir Path dir) throws Exception {
-        Path png = writeTempPng(dir);
-        when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.of(lease(Instant.now().plusSeconds(600))));
-        when(files.findById(any())).thenReturn(Optional.of(
-                attachment("image/png", 4, WORKSPACE_ID, SESSION_ID, png)));
+    void positiveServesBytesForLeaseRedeemedRun() {
+        activeRunAndLease();
+        when(bindings.findChatAttachment(any())).thenReturn(Optional.of(
+                attachment("image/png", 4, WORKSPACE_ID, SESSION_ID)));
 
         AttachmentContentService.ResolvedContent resolved =
                 service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID);
+
         assertEquals("image/png", resolved.mimeType());
         assertEquals(4, resolved.sizeBytes());
-        assertTrue(Files.isReadable(resolved.path()));
+        assertEquals("fixture.png", resolved.content().file().filename());
     }
 
     @Test
     void rejectsWhenRunHasNoRedeemedLease() {
         when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.empty());
+        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(
+                RUN_ID)).thenReturn(Optional.empty());
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID));
@@ -101,8 +95,8 @@ class AttachmentContentServiceTest {
     @Test
     void rejectsWhenLeaseExpired() {
         when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.of(lease(Instant.now().minusSeconds(1))));
+        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(
+                RUN_ID)).thenReturn(Optional.of(lease(Instant.now().minusSeconds(1))));
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID));
@@ -123,18 +117,17 @@ class AttachmentContentServiceTest {
         when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
 
         CpApiException error = assertThrows(CpApiException.class,
-                () -> service.resolve(ATTACHMENT_ID, RUN_ID, "99999999-9999-4999-8999-999999999999"));
+                () -> service.resolve(
+                        ATTACHMENT_ID, RUN_ID, "99999999-9999-4999-8999-999999999999"));
         assertEquals("ATTACHMENT_FORBIDDEN", error.getCode());
     }
 
     @Test
-    void rejectsAttachmentFromAnotherSession(@TempDir Path dir) throws Exception {
-        Path png = writeTempPng(dir);
-        when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.of(lease(Instant.now().plusSeconds(600))));
-        when(files.findById(any())).thenReturn(Optional.of(
-                attachment("image/png", 4, WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", png)));
+    void rejectsAttachmentFromAnotherSession() {
+        activeRunAndLease();
+        when(bindings.findChatAttachment(any())).thenReturn(Optional.of(
+                attachment("image/png", 4, WORKSPACE_ID,
+                        "55555555-5555-4555-8555-555555555555")));
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID));
@@ -142,13 +135,10 @@ class AttachmentContentServiceTest {
     }
 
     @Test
-    void rejectsUnsupportedImageType(@TempDir Path dir) throws Exception {
-        Path file = writeTempPng(dir);
-        when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.of(lease(Instant.now().plusSeconds(600))));
-        when(files.findById(any())).thenReturn(Optional.of(
-                attachment("image/gif", 4, WORKSPACE_ID, SESSION_ID, file)));
+    void rejectsUnsupportedImageType() {
+        activeRunAndLease();
+        when(bindings.findChatAttachment(any())).thenReturn(Optional.of(
+                attachment("image/gif", 4, WORKSPACE_ID, SESSION_ID)));
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID));
@@ -156,14 +146,11 @@ class AttachmentContentServiceTest {
     }
 
     @Test
-    void rejectsOversizedImage(@TempDir Path dir) throws Exception {
-        Path png = writeTempPng(dir);
-        when(chatRuns.findById(any())).thenReturn(Optional.of(run()));
-        when(leases.findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(RUN_ID))
-                .thenReturn(Optional.of(lease(Instant.now().plusSeconds(600))));
-        when(files.findById(any())).thenReturn(Optional.of(
+    void rejectsOversizedImage() {
+        activeRunAndLease();
+        when(bindings.findChatAttachment(any())).thenReturn(Optional.of(
                 attachment("image/png", AttachmentContentService.MAX_IMAGE_BYTES + 1,
-                        WORKSPACE_ID, SESSION_ID, png)));
+                        WORKSPACE_ID, SESSION_ID)));
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.resolve(ATTACHMENT_ID, RUN_ID, WORKSPACE_ID));

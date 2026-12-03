@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
@@ -9,8 +10,8 @@ import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRange;
 import org.springframework.http.HttpStatus;
@@ -21,14 +22,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -39,7 +40,6 @@ import java.util.regex.Pattern;
  * Runtime directly with the workspace-scoped bearer token.
  */
 @RestController
-@RequestMapping("/api/v1/files")
 public class WorkspaceFileController {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceFileController.class);
@@ -64,26 +64,31 @@ public class WorkspaceFileController {
             Pattern.compile("^(?:bytes=\\d+-\\d*|bytes=-\\d+)$");
 
     private final ChatAttachmentService chatAttachmentService;
+    private final FileStorageService fileStorageService;
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final RuntimeWorkspaceFileClient runtimeFileClient;
 
     public WorkspaceFileController(
             ChatAttachmentService chatAttachmentService,
+            FileStorageService fileStorageService,
             WorkspaceService workspaceService,
             WorkspaceBackendPolicy backendPolicy,
             RuntimeWorkspaceFileClient runtimeFileClient) {
         this.chatAttachmentService = chatAttachmentService;
+        this.fileStorageService = fileStorageService;
         this.workspaceService = workspaceService;
         this.backendPolicy = backendPolicy;
         this.runtimeFileClient = runtimeFileClient;
     }
 
-    @GetMapping("/{fileId:[a-fA-F0-9\\\\-]{36}}")
+    @GetMapping("/api/v1/files/{fileId:[a-fA-F0-9\\\\-]{36}}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> serveAttachment(
             @PathVariable String fileId,
-            @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader) {
+            @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+            String ifNoneMatch) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
         if (userId == null || workspaceId == null) {
@@ -97,26 +102,33 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "FILE_NOT_FOUND", "File not found");
             }
-            // Chat attachments live in CP session storage (cp.attachments-base-path),
+            // Chat attachments live in the CP blob store (XIHE_FILES_BASE_PATH),
             // not in workspace storage; serving them does not cross the Runtime boundary.
             var download = attachment.orElseThrow();
-            java.io.File physical = download.storagePath().toFile();
-            if (!physical.exists() || !physical.isFile()) {
-                logger.warn("Attachment physical file missing: fileId={}", fileId);
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.NOT_FOUND, "FILE_NOT_FOUND", "File not found");
-            }
-            String contentType = download.mimeType() != null ? download.mimeType() : "application/octet-stream";
+            FileStorageService.FileContent content = download.content();
+            String contentType = content.mimeType() != null
+                    ? content.mimeType() : "application/octet-stream";
             MediaType mediaType = MediaType.parseMediaType(contentType);
+            String etag = "\"" + content.sha256() + "\"";
+            if (etag.equals(ifNoneMatch)) {
+                return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                        .eTag(content.sha256())
+                        .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+                        .build();
+            }
             if (rangeHeader == null || rangeHeader.isBlank()) {
-                // No Range header: keep the historical 200 full-body behaviour byte for byte.
-                Resource resource = new FileSystemResource(physical);
                 return ResponseEntity.ok()
+                        .eTag(content.sha256())
                         .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                         .contentType(mediaType)
-                        .body(resource);
+                        .contentLength(content.sizeBytes())
+                        .header(HttpHeaders.CONTENT_DISPOSITION,
+                                contentDisposition(content, mediaType))
+                        .header("X-Content-Type-Options", "nosniff")
+                        .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                        .body(new InputStreamResource(fileStorageService.open(content)));
             }
-            return serveAttachmentRange(physical, mediaType, rangeHeader);
+            return serveAttachmentRange(content, mediaType, rangeHeader);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         } catch (Exception e) {
@@ -137,8 +149,9 @@ public class WorkspaceFileController {
      * an acceptable wire contract.</p>
      */
     private ResponseEntity<?> serveAttachmentRange(
-            java.io.File physical, MediaType mediaType, String rangeHeader) throws IOException {
-        long total = physical.length();
+            FileStorageService.FileContent content, MediaType mediaType, String rangeHeader)
+            throws IOException {
+        long total = content.sizeBytes();
         String header = rangeHeader.trim();
         if (!SINGLE_BYTES_RANGE.matcher(header).matches()) {
             // Reject before `HttpRange.parseRanges` can normalize the input into a valid range.
@@ -173,21 +186,19 @@ public class WorkspaceFileController {
                     "RANGE_NOT_SATISFIABLE", "Requested range is not satisfiable", total);
         }
         long clampedEnd = Math.min(end, start + ATTACHMENT_PREVIEW_BUDGET_BYTES - 1);
-        byte[] slice = readRange(physical, start, clampedEnd - start + 1);
+        byte[] slice = fileStorageService.readRange(
+                content, start, Math.toIntExact(clampedEnd - start + 1));
         return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+                .eTag(content.sha256())
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .header(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + clampedEnd + "/" + total)
                 .contentType(mediaType)
+                .contentLength(slice.length)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        contentDisposition(content, mediaType))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .body(slice);
-    }
-
-    private static byte[] readRange(java.io.File physical, long start, long length) throws IOException {
-        byte[] buffer = new byte[(int) length];
-        try (RandomAccessFile file = new RandomAccessFile(physical, "r")) {
-            file.seek(start);
-            file.readFully(buffer);
-        }
-        return buffer;
     }
 
     private static ResponseEntity<Map<String, Object>> rangeProblem(
@@ -200,23 +211,29 @@ public class WorkspaceFileController {
                 .body(body);
     }
 
-    @PostMapping("/upload")
+    @PostMapping("/api/v1/workspaces/{workspaceId}/files/upload")
     @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
     public ResponseEntity<?> uploadFile(
+            @PathVariable String workspaceId,
             @RequestParam("file") MultipartFile file) {
         try {
             String userId = TenantContext.getUserId();
-            String wsId = TenantContext.getWorkspaceId();
-            if (userId == null || wsId == null) {
+            String tenantWorkspaceId = TenantContext.getWorkspaceId();
+            if (userId == null || tenantWorkspaceId == null) {
                 return ProblemDetailsHandler.workspaceContextRequired();
             }
-            if (!workspaceService.isWorkspaceMember(wsId, userId)) {
+            if (!workspaceId.equals(tenantWorkspaceId)) {
+                return ProblemDetailsHandler.problemResponse(
+                        HttpStatus.FORBIDDEN, "FORBIDDEN", "Workspace context mismatch");
+            }
+            if (!workspaceService.isWorkspaceMember(workspaceId, userId)) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
             }
             // PLAN-0612 M4: an existing docker workspace's file operations fail closed (503)
             // while the backend is frozen; direct_attach workspaces are unaffected.
-            Workspace workspace = workspaceService.requireAccessibleWorkspace(wsId, userId);
+            Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             backendPolicy.requireOperationAllowed(workspace);
             if (file.getSize() > MAX_UPLOAD_SIZE) {
                 return ProblemDetailsHandler.problemResponse(
@@ -228,7 +245,7 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Filename is required");
             }
-            if (!runtimeFileClient.writeBinary(wsId, originalName, file.getBytes())) {
+            if (!runtimeFileClient.writeBinary(workspaceId, originalName, file.getBytes())) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE", "Runtime rejected the upload");
             }
@@ -240,5 +257,15 @@ public class WorkspaceFileController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.INTERNAL_SERVER_ERROR, "UPLOAD_FAILED", "File upload failed");
         }
+    }
+
+    private static String contentDisposition(
+            FileStorageService.FileContent content, MediaType mediaType) {
+        boolean activeContent = mediaType.getType().equalsIgnoreCase("image")
+                && mediaType.getSubtype().toLowerCase(Locale.ROOT).startsWith("svg");
+        ContentDisposition.Builder builder = activeContent
+                ? ContentDisposition.attachment() : ContentDisposition.inline();
+        return builder.filename(content.file().filename(), StandardCharsets.UTF_8)
+                .build().toString();
     }
 }

@@ -53,7 +53,7 @@ public class ChatSubmissionService {
     private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
     private final EventStoreService eventStoreService;
     // PLAN-0470 (decision #23): the attachment->Message link write is owned
-    // by Files (ChatAttachmentService); this service no longer holds FileRepository.
+    // by Files (ChatAttachmentService); this service holds no file persistence directly.
     private final com.cc01cc.p.xihe.cp.files.ChatAttachmentService chatAttachmentService;
     private final ObjectProvider<WakeChainService> wakeChainService;
     private final ToolCallSnapshotService toolCallSnapshotService;

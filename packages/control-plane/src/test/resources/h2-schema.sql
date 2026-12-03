@@ -149,3 +149,53 @@ CREATE TABLE IF NOT EXISTS agent_run_tokens (
     CONSTRAINT uq_agent_run_tokens_run UNIQUE (run_id),
     CONSTRAINT uq_agent_run_tokens_hash UNIQUE (token_hash)
 );
+
+-- FILE-002: these canonical tables are raw JDBC (FileStorageService) rather than
+-- JPA entities, so the H2 lifecycle lane needs their shapes here.
+CREATE TABLE IF NOT EXISTS blob_objects (
+    id UUID NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    mime_type VARCHAR(127),
+    storage_backend VARCHAR(32) NOT NULL,
+    storage_key VARCHAR(512) NOT NULL,
+    storage_format SMALLINT NOT NULL DEFAULT 1,
+    status VARCHAR(16) NOT NULL,
+    verified_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_blob_objects PRIMARY KEY (id),
+    CONSTRAINT uq_blob_objects_sha256 UNIQUE (sha256),
+    CONSTRAINT uq_blob_objects_backend_key UNIQUE (storage_backend, storage_key)
+);
+
+CREATE TABLE IF NOT EXISTS files (
+    id UUID NOT NULL,
+    blob_id UUID NOT NULL,
+    owner_user_id UUID NOT NULL,
+    workspace_id UUID,
+    filename VARCHAR(255) NOT NULL,
+    kind VARCHAR(32) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'active',
+    metadata JSON NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMP,
+    CONSTRAINT pk_files PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS message_attachments (
+    message_id UUID NOT NULL,
+    file_id UUID NOT NULL,
+    position INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_message_attachments PRIMARY KEY (message_id, file_id),
+    CONSTRAINT uq_message_attachments_position UNIQUE (message_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS session_draft_files (
+    session_id UUID NOT NULL,
+    file_id UUID NOT NULL,
+    position INT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_session_draft_files PRIMARY KEY (session_id, file_id),
+    CONSTRAINT uq_session_draft_files_position UNIQUE (session_id, position)
+);

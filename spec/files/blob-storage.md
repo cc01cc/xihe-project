@@ -64,8 +64,8 @@ Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名
 | `created_at` / `deleted_at` | 生命周期时间 |
 
 canonical `files` 表 MUST NOT 包含 `storage_path`。
-首版迁移把旧聊天附件物理表隔离为 `legacy_chat_attachment_files`；
-该表不属于本契约，不做回填、双读、双写或兼容。
+`V239` 建立本契约的 canonical `files` shape；`V241` 删除旧聊天附件表
+`legacy_chat_attachment_files`。该表不属于本契约，不做回填、双读、双写或兼容。
 
 ### 3.3 typed bindings
 
@@ -96,11 +96,15 @@ Session fork MUST 复制 binding，不复制 blob 字节。
 ```
 
 部署环境变量为 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`。
-packaged Windows 的默认值应为 `%LOCALAPPDATA%\Xihe\data\blobs`，由安装器或启动器注入。
+packaged Windows 的实例根为 `%LOCALAPPDATA%\Xihe\instances\<instanceId>`，
+blob root 为其下 `data/blobs`，由启动器注入 `XIHE_FILES_BASE_PATH`。
 数据库只存 `storage_backend + storage_key`，API、日志和前端不暴露绝对路径。
 
 `staging` 与 `objects` MUST 位于同一文件系统。
 根目录 MUST 为绝对路径、持久、可写，且不得位于安装目录、Runtime 工作区或临时目录。
+
+每个实例 MUST 拥有独立 blob root 与独立 `staging` / `objects` / `derived` / `quarantine`。
+禁止跨实例硬链接、junction 或 symlink，不做跨实例内容去重。
 
 ### 4.2 写入协议
 
@@ -143,6 +147,15 @@ staging 残留按修改时间清理。
 - ETag 使用 SHA-256；下载保留 Range、MIME 与 Content-Disposition。
 - SVG 等主动内容不得同源内联执行。
 
+### 4.6 实例边界
+
+每个 XH 实例使用独立 PostgreSQL cluster 与独立物理 blob root，不共享可写 blob store。
+本契约不增加 `instance_id` schema 列；实例边界由实例数据库与 dataRoot 共同承载。
+
+`LocalBlobStore` 的 50 GiB 默认配额是每实例配额。
+GC、orphan sweep 与 quarantine 只扫描当前实例 root。
+备份、恢复与卸载 MUST 按实例执行，不得把两个实例的 blob root 合并成一份备份。
+
 ## 5. 权限与审计
 
 - 人类访问按 owner 与 session/workspace membership 求值。
@@ -160,14 +173,15 @@ staging 残留按修改时间清理。
 
 - `blob_objects`、`files` 与三张 typed binding 的 PostgreSQL schema；
 - local backend 的 streaming、SHA-256、fsync、原子 move、去重、配额、路径约束与 GC sweep；
-- 数据库失败孤儿、软删除与 GC 的定向 PostgreSQL 用例。
+- 聊天附件上传改走 `session_draft_files`，消息提交改走 `message_attachments`；
+- Session fork 复制逻辑文件与 binding，共享同一个物理 blob；
+- `/api/v1/files/{fileId}` 从 blob 流式提供，保留 Range、ETag、MIME 与 Content-Disposition；
+- `/api/v1/workspaces/{workspaceId}/files/upload` 承载 Runtime 工作区上传语义；
+- `V241` 删除 `legacy_chat_attachment_files`；
+- 数据库失败孤儿、软删除、GC、实例 root 隔离的定向用例。
 
 尚未实现：
 
-- 聊天附件从 `storage_path` 切到 `file_id/blob_id`；
-- Session fork 从物理复制切到 binding 复制；
-- `/files/upload` 的 Runtime 工作区语义拆分；
-- Range/ETag/MIME 下载面与业务授权接线；
 - harness importer 与文件浏览 UI；
 - `files` / binding 表的 workspace RLS。
 
@@ -180,9 +194,9 @@ staging 残留按修改时间清理。
 - 反例：把 SHA-256 作为下载 URL 主键，或让客户端用 digest 枚举内容，即判违规。
 - 被否掉的替代方案：直接以内容哈希作为 fileId。否，因为逻辑文件、权限与删除生命周期会随内容绑定而失真。
 
-### Staged cutover
+### One-shot cutover
 
-- 裁定：文件基础先建 canonical schema 与 local backend，聊天附件服务在下一阶段一次性切换。
-- 边界：迁移期只用独立 legacy 表承载旧聊天附件，不进入新服务读路径。
+- 裁定：文件基础先建 canonical schema 与 local backend，聊天附件服务随后一次性切换。
+- 边界：旧聊天附件只留在 `legacy_chat_attachment_files` 一个迁移窗口内；`V241` 删除该表。
 - 反例：新服务回填旧 `storage_path`、双写两套表，或让 `/files/{fileId}` 同时解析 Runtime 路径，即判违规。
 - 被否掉的替代方案：在同一个 `files` 表上保留两种行形态。否，因为字段必填性与权限语义会长期分叉。

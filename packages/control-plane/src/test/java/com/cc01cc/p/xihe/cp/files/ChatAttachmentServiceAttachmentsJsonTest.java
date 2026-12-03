@@ -1,13 +1,10 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import com.cc01cc.p.xihe.cp.entity.File;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,9 +23,9 @@ import static org.mockito.Mockito.mock;
 class ChatAttachmentServiceAttachmentsJsonTest {
 
     private final ChatAttachmentService service = new ChatAttachmentService(
-            Path.of(".").toAbsolutePath().toString(),
             "png,jpg,jpeg,webp",
-            mock(FileRepository.class),
+            mock(FileStorageService.class),
+            mock(FileBindingService.class),
             mock(com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService.class),
             mock(WorkspaceRepository.class),
             mock(WorkspaceMembershipService.class),
@@ -100,10 +97,6 @@ class ChatAttachmentServiceAttachmentsJsonTest {
     @Test
     void unreferencedFilesDoNotLeakIn() {
         // the JSON is the only source: repository lookups (message linkage) are irrelevant here
-        File unused = new File();
-        unused.setId(UUID.randomUUID());
-        unused.setMimeType("image/png");
-        unused.setSizeBytes(10);
         assertTrue(service.imageReferencesFromAttachmentsJson("[]").isEmpty());
     }
 }

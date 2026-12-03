@@ -24,13 +24,11 @@ import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
@@ -44,7 +42,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -66,7 +63,10 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
     private SessionRepository sessionRepository;
 
     @Autowired
-    private FileRepository fileRepository;
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private FileBindingService fileBindingService;
 
     @Autowired
     private ChatAttachmentService chatAttachmentService;
@@ -115,7 +115,8 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
     @AfterEach
     void tearDown() throws IOException {
-        String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/attachments";
+        String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/blobs-"
+                + System.getProperty("surefire.forkNumber", "0");
         Path root = Path.of(basePath);
         if (Files.exists(root)) {
             Files.walk(root).sorted((a, b) -> -a.compareTo(b)).forEach(p -> {
@@ -157,27 +158,26 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         assertEquals("/api/v1/files/" + file.get("id"), file.get("url"));
         assertEquals(0, ((List<?>) result.get("failed")).size());
 
-        assertFalse(fileRepository.findBySessionId(sessionId).isEmpty());
+        assertTrue(fileStorageService.find(UUID.fromString(String.valueOf(file.get("id"))))
+                .isPresent());
     }
 
     @Test
     void admittedMessageAttachmentReferencesResolveToMetadataOnly() throws IOException {
-        File file = new File(userId, "admitted.txt", "unused-path");
-        file.setWorkspaceId(workspaceId);
-        file.setSessionId(sessionId);
-        file.setMimeType("text/plain");
-        file.setSizeBytes(17);
-        file = fileRepository.save(file);
+        FileStorageService.ChatAttachment file = ChatAttachmentTestData.textDraft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId),
+                UUID.fromString(sessionId), "admitted.txt");
 
         List<AttachmentInfo> resolved = chatAttachmentService.resolveAdmittedMessageAttachments(
-                "[{\"fileId\":\"" + file.getId() + "\",\"name\":\"admitted.txt\"}]");
+                "[{\"fileId\":\"" + file.fileId() + "\",\"name\":\"admitted.txt\"}]");
 
         assertEquals(1, resolved.size());
-        assertEquals(file.getId().toString(), resolved.get(0).getId());
+        assertEquals(file.fileId().toString(), resolved.get(0).getId());
         assertEquals("admitted.txt", resolved.get(0).getName());
         assertEquals("text/plain", resolved.get(0).getType());
-        assertEquals(17, resolved.get(0).getSize());
-        assertEquals("/api/v1/files/" + file.getId(), resolved.get(0).getUrl());
+        assertEquals("admitted.txt".length(), resolved.get(0).getSize());
+        assertEquals("/api/v1/files/" + file.fileId(), resolved.get(0).getUrl());
         assertThrows(IllegalStateException.class, () -> chatAttachmentService.resolveAdmittedMessageAttachments("{}"));
         assertThrows(IllegalStateException.class,
                 () -> chatAttachmentService.resolveAdmittedMessageAttachments(
@@ -291,7 +291,8 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
                 HttpMethod.POST, uploadRequest, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
         String fileId = (String) file.get("id");
-        assertTrue(fileRepository.findById(UUID.fromString(fileId)).isPresent());
+        assertEquals("active", fileStorageService.find(UUID.fromString(fileId))
+                .orElseThrow().status());
 
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + fileId,
@@ -299,17 +300,16 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(fileId, response.getBody().get("deleted"));
-        assertFalse(fileRepository.findById(UUID.fromString(fileId)).isPresent());
+        assertEquals("deleted", fileStorageService.find(UUID.fromString(fileId))
+                .orElseThrow().status());
     }
 
     @Test
     void attachmentMetadata_rejectsDifferentSessionOwner() {
-        com.cc01cc.p.xihe.cp.entity.File owned = new com.cc01cc.p.xihe.cp.entity.File(
-                userId, "owned.txt", "/tmp/owned-attachment.txt");
-        owned.setWorkspaceId(workspaceId);
-        owned.setSessionId(sessionId);
-        owned.setMimeType("text/plain");
-        fileRepository.save(owned);
+        FileStorageService.ChatAttachment owned = ChatAttachmentTestData.textDraft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId),
+                UUID.fromString(sessionId), "owned.txt");
 
         String otherEmail = "attach-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         restClient.postForEntity(baseUrl + "/api/v1/auth/register",
@@ -319,7 +319,7 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         String otherToken = jwtTokenProvider.createAccessToken(other.getId().toString(), otherEmail, "USER", workspaceId, 0);
 
         ResponseEntity<Map> response = restClient.exchange(
-                baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + owned.getId().toString(),
+                baseUrl + "/api/v1/sessions/" + sessionId + "/attachments/" + owned.fileId(),
                 HttpMethod.GET, new HttpEntity<>(authHeaders(otherToken)), Map.class);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());

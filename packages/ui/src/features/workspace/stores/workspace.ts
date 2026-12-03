@@ -1301,7 +1301,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                     const formData = new FormData();
                     formData.append("file", item.file);
                     formData.append("splitPreference", "true");
-                    await apiPost("/api/v1/files/upload", formData);
+                    await apiPost(
+                        `/api/v1/workspaces/${requireWorkspaceId()}/files/upload`,
+                        formData,
+                    );
                 } else if (isTextualFile(item.file)) {
                     const text = await item.file.text(),
                         fullPath = targetDir ? `${targetDir}/${item.name}` : item.name;
@@ -1310,11 +1313,15 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                         : api.writeFile(fullPath, text, requireWorkspaceId()));
                 } else {
                     // Binary files must preserve raw bytes: route through the CP upload
-                    // proxy (POST /api/v1/files/upload), which forwards the body to the
+                    // proxy (POST /api/v1/workspaces/{workspaceId}/files/upload), which
+                    // forwards the body to the
                     // Runtime binary write endpoint. UTF-8 text() decode would corrupt them.
                     const formData = new FormData();
                     formData.append("file", item.file);
-                    await apiPost("/api/v1/files/upload", formData);
+                    await apiPost(
+                        `/api/v1/workspaces/${requireWorkspaceId()}/files/upload`,
+                        formData,
+                    );
                 }
                 item.status = "done";
             } catch (e) {

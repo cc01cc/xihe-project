@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -39,7 +39,7 @@ public class InternalAttachmentContentController {
                 .contentLength(resolved.sizeBytes())
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
-                .body(new FileSystemResource(resolved.path()));
+                .body(new InputStreamResource(service.open(resolved)));
     }
 
 }

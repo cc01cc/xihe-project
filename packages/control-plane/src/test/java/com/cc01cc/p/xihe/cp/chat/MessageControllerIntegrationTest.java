@@ -21,8 +21,10 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
@@ -36,7 +38,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
@@ -54,7 +56,10 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
     private MessageRepository messageRepository;
 
     @Autowired
-    private FileRepository fileRepository;
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private FileBindingService fileBindingService;
 
     @Autowired
     private WorkspaceFixture workspaceFixture;
@@ -114,13 +119,13 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
 
     @Test
     void deleteMessage_hardDeletesAndLeavesOrphanAttachment() {
-        com.cc01cc.p.xihe.cp.entity.File file = new com.cc01cc.p.xihe.cp.entity.File(userId, "msg.txt", "/tmp/msg.txt");
-        file.setWorkspaceId(workspaceId);
-        file.setSessionId(sessionId);
-        file.setMessageId(message.getId().toString());
-        file.setMimeType("text/plain");
-        file.setSizeBytes(0);
-        fileRepository.saveAndFlush(file);
+        FileStorageService.ChatAttachment file = ChatAttachmentTestData.textDraft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId),
+                UUID.fromString(sessionId), "msg.txt");
+        fileBindingService.clearMessageBindings(message.getId());
+        fileBindingService.deleteDraftBindings(List.of(file.fileId()));
+        fileBindingService.bindMessage(message.getId(), file.fileId(), 0);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -131,6 +136,7 @@ class MessageControllerIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(message.getId().toString(), response.getBody().get("deleted"));
         assertFalse(messageRepository.findById(message.getId()).isPresent());
-        assertNull(fileRepository.findById(file.getId()).orElseThrow().getMessageId());
+        assertTrue(fileBindingService.findChatAttachment(file.fileId()).isEmpty());
+        assertEquals("deleted", fileStorageService.find(file.fileId()).orElseThrow().status());
     }
 }

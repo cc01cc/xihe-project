@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.files.dto.BatchUploadResult;
 
@@ -94,13 +93,14 @@ public class ChatAttachmentController {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
         try {
-            File file = chatAttachmentService.getMetadata(sessionId, fileId, userId, workspaceId);
+            FileStorageService.ChatAttachment file =
+                    chatAttachmentService.getMetadata(sessionId, fileId, userId, workspaceId);
             AttachmentInfo info = new AttachmentInfo(
-                    file.getId().toString(),
-                    file.getFilename(),
-                    file.getMimeType(),
-                    file.getSizeBytes(),
-                    "/files/" + file.getId()
+                    file.fileId().toString(),
+                    file.content().file().filename(),
+                    file.content().mimeType(),
+                    file.content().sizeBytes(),
+                    "/api/v1/files/" + file.fileId()
             );
             return ResponseEntity.ok(info);
         } catch (IllegalArgumentException e) {

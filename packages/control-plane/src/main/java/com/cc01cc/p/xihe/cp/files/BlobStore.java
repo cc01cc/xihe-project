@@ -16,6 +16,8 @@ public interface BlobStore {
 
     InputStream open(String storageKey) throws IOException;
 
+    byte[] readRange(String storageKey, long offset, int length) throws IOException;
+
     boolean delete(String storageKey) throws IOException;
 
     List<String> listObjectKeys();

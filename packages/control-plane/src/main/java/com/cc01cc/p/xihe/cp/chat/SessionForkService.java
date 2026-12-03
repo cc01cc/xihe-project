@@ -6,11 +6,11 @@ import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.files.SessionForkRecoveryService;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
@@ -326,13 +326,16 @@ public class SessionForkService {
         String childSessionId = child.getId().toString();
         String childRootBranchId = branchPathService.ensureRootBranchId(childSessionId);
 
-        Map<UUID, List<File>> sourceFilesByMessage = new HashMap<>();
+        Map<UUID, List<FileStorageService.ChatAttachment>> sourceFilesByMessage =
+                new HashMap<>();
         if (!sourceMessages.isEmpty()) {
             List<String> sourceMessageIds = sourceMessages.stream()
                     .map(message -> message.getId().toString())
                     .toList();
-            for (File sourceFile : attachmentService.lockForForkCopy(sourceMessageIds)) {
-                sourceFilesByMessage.computeIfAbsent(UUID.fromString(sourceFile.getMessageId()), ignored -> new ArrayList<>())
+            for (FileStorageService.ChatAttachment sourceFile
+                    : attachmentService.lockForForkCopy(sourceMessageIds)) {
+                sourceFilesByMessage.computeIfAbsent(
+                                sourceFile.messageId(), ignored -> new ArrayList<>())
                         .add(sourceFile);
             }
         }
@@ -473,7 +476,7 @@ public class SessionForkService {
     }
 
     private String copyAttachments(Message sourceMessage, Message childMessage, RequestClaim claim,
-                                   List<File> sourceFiles) {
+                                   List<FileStorageService.ChatAttachment> sourceFiles) {
         if (sourceFiles.isEmpty()) {
             if (sourceMessage.getAttachments() != null && !sourceMessage.getAttachments().isBlank()) {
                 try {
@@ -492,13 +495,18 @@ public class SessionForkService {
         }
 
         List<AttachmentInfo> childAttachments = new ArrayList<>();
-        for (File sourceFile : sourceFiles) {
-            File childFile = attachmentService.copyForFork(
-                    sourceFile.getId(), claim.sourceSessionId().toString(), sourceMessage.getId().toString(),
+        for (FileStorageService.ChatAttachment sourceFile : sourceFiles) {
+            FileStorageService.ChatAttachment childFile = attachmentService.copyForFork(
+                    sourceFile.fileId(), claim.sourceSessionId().toString(),
+                    sourceMessage.getId().toString(),
                     claim.childSessionId().toString(), childMessage.getId().toString(),
                     claim.userId(), claim.workspaceId());
-            childAttachments.add(new AttachmentInfo(childFile.getId().toString(), childFile.getFilename(),
-                    childFile.getMimeType(), childFile.getSizeBytes(), "/api/v1/files/" + childFile.getId()));
+            childAttachments.add(new AttachmentInfo(
+                    childFile.fileId().toString(),
+                    childFile.content().file().filename(),
+                    childFile.content().mimeType(),
+                    childFile.content().sizeBytes(),
+                    "/api/v1/files/" + childFile.fileId()));
         }
         try {
             return objectMapper.writeValueAsString(childAttachments);

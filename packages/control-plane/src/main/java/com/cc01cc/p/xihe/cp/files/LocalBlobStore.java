@@ -123,6 +123,37 @@ public final class LocalBlobStore implements BlobStore {
     }
 
     @Override
+    public byte[] readRange(String storageKey, long offset, int length) throws IOException {
+        if (offset < 0 || length < 0) {
+            throw new BlobStoreException(BlobStoreException.Code.INVALID_KEY,
+                    "Blob range is invalid");
+        }
+        Path path = objectPath(storageKey);
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new BlobStoreException(BlobStoreException.Code.MISSING,
+                    "Blob content is missing");
+        }
+        requireRegularFile(path);
+        long size = Files.size(path);
+        if (offset > size || length > size - offset) {
+            throw new BlobStoreException(BlobStoreException.Code.CORRUPT,
+                    "Blob range is outside the object");
+        }
+        byte[] result = new byte[length];
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+            channel.position(offset);
+            ByteBuffer bytes = ByteBuffer.wrap(result);
+            while (bytes.hasRemaining()) {
+                if (channel.read(bytes) < 0) {
+                    throw new BlobStoreException(BlobStoreException.Code.CORRUPT,
+                            "Blob ended before the requested range");
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
     public boolean delete(String storageKey) throws IOException {
         Path path = objectPath(storageKey);
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {

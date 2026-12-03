@@ -41,8 +41,10 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
+import com.cc01cc.p.xihe.cp.files.FileBindingService;
+import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
@@ -138,7 +140,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
     private MessageRepository messageRepository;
 
     @Autowired
-    private FileRepository fileRepository;
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private FileBindingService fileBindingService;
 
     @Autowired
     private ChatRunRepository chatRunRepository;
@@ -304,9 +309,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @AfterEach
     void tearDown() throws IOException {
         // PLAN-eff/task-13 M1: 与 application-test.properties 的
-        // `cp.attachments-base-path=...attachments-${surefire.forkNumber:0}` 保持同一表达式，
+        // `XIHE_FILES_BASE_PATH=...blobs-${surefire.forkNumber:0}` 保持同一表达式，
         // 否则 2-shard 时会去清一个不存在的目录（并漏清本 fork 的现场）。
-        String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/attachments-"
+        String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/blobs-"
                 + System.getProperty("surefire.forkNumber", "0");
         Path root = Path.of(basePath);
         if (Files.exists(root)) {
@@ -529,14 +534,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_withAttachments_persistsMessageAndUpdatesFiles() throws IOException {
-        java.io.File tempFile = java.io.File.createTempFile("chat", ".txt");
-        Files.write(tempFile.toPath(), "attachment content".getBytes());
-        com.cc01cc.p.xihe.cp.entity.File file = new com.cc01cc.p.xihe.cp.entity.File(userId, "chat.txt", tempFile.getAbsolutePath());
-        file.setWorkspaceId(workspaceId);
-        file.setSessionId(sessionId);
-        file.setMimeType("text/plain");
-        file.setSizeBytes(tempFile.length());
-        file = fileRepository.save(file);
+        FileStorageService.ChatAttachment file = ChatAttachmentTestData.draft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId),
+                UUID.fromString(sessionId), "chat.txt", "text/plain",
+                "attachment content".getBytes());
 
         String sseBody = "event: token\ndata: {\"content\":\"hello\"}\n\n"
                 + "event: done\ndata: {\"type\":\"done\",\"outcome\":\"success\"}\n\n";
@@ -559,7 +561,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "workspaceId", workspaceId,
                 "userId", userId,
                 "origin", ChatRun.ORIGIN_SPAWN,
-                "attachments", List.of(file.getId())
+                "attachments", List.of(file.fileId())
         );
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -579,10 +581,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Message userMsg = messages.stream().filter(m -> m.getRole() == MessageRole.USER).findFirst().orElseThrow();
         assertEquals("Message with attachment", userMsg.getContent());
         assertNotNull(userMsg.getAttachments());
-        assertTrue(userMsg.getAttachments().contains(file.getId().toString()));
+        assertTrue(userMsg.getAttachments().contains(file.fileId().toString()));
 
-        com.cc01cc.p.xihe.cp.entity.File updated = fileRepository.findById(file.getId()).orElseThrow();
-        assertEquals(userMsg.getId().toString(), updated.getMessageId());
+        FileStorageService.ChatAttachment updated = fileBindingService
+                .findChatAttachment(file.fileId()).orElseThrow();
+        assertEquals(userMsg.getId(), updated.messageId());
 
         Message assistantMsg = messages.stream().filter(m -> m.getRole() == MessageRole.ASSISTANT).findFirst().orElse(null);
         assertNotNull(assistantMsg, "Assistant reply should be persisted");
@@ -1733,14 +1736,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_forwardsAttachmentsToAgent() throws IOException, InterruptedException {
-        java.io.File tempFile = java.io.File.createTempFile("agent", ".png");
-        Files.write(tempFile.toPath(), "img".getBytes());
-        com.cc01cc.p.xihe.cp.entity.File file = new com.cc01cc.p.xihe.cp.entity.File(userId, "agent.png", tempFile.getAbsolutePath());
-        file.setWorkspaceId(workspaceId);
-        file.setSessionId(sessionId);
-        file.setMimeType("image/png");
-        file.setSizeBytes(tempFile.length());
-        file = fileRepository.save(file);
+        FileStorageService.ChatAttachment file = ChatAttachmentTestData.draft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId),
+                UUID.fromString(sessionId), "agent.png", "image/png",
+                "img".getBytes());
 
         final String[] capturedBody = new String[1];
         final String[] capturedUserId = new String[1];
@@ -1768,7 +1768,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId,
-                "attachments", List.of(file.getId())
+                "attachments", List.of(file.fileId())
         );
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -1787,8 +1787,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertTrue(agentRequest.containsKey("attachments"));
         List<Map<String, Object>> attachments = (List<Map<String, Object>>) agentRequest.get("attachments");
         assertEquals(1, attachments.size());
-        assertEquals(file.getId().toString(), attachments.get(0).get("fileId"));
-        assertEquals("/api/v1/files/" + file.getId(), attachments.get(0).get("url"));
+        assertEquals(file.fileId().toString(), attachments.get(0).get("fileId"));
+        assertEquals("/api/v1/files/" + file.fileId(), attachments.get(0).get("url"));
         assertEquals(userId, agentRequest.get("userId"));
         assertEquals(userId, capturedUserId[0]);
         assertEquals(workspaceId, agentRequest.get("workspaceId"));
@@ -1822,14 +1822,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
         otherSession.setId(UUID.randomUUID());
         otherSession.setConfigSnapshot(objectMapper.createObjectNode());
         UUID otherSessionId = sessionRepository.saveAndFlush(otherSession).getId();
-        com.cc01cc.p.xihe.cp.entity.File otherSessionFile =
-                new com.cc01cc.p.xihe.cp.entity.File(userId, "other-session.txt", "unused-path");
-        otherSessionFile.setWorkspaceId(workspaceId);
-        otherSessionFile.setSessionId(otherSessionId.toString());
-        otherSessionFile.setMimeType("text/plain");
-        otherSessionFile.setSizeBytes(1);
-        otherSessionFile = fileRepository.save(otherSessionFile);
-        request.put("attachments", List.of(otherSessionFile.getId().toString()));
+        FileStorageService.ChatAttachment otherSessionFile = ChatAttachmentTestData.textDraft(
+                fileStorageService, fileBindingService,
+                UUID.fromString(userId), UUID.fromString(workspaceId), otherSessionId,
+                "other-session.txt");
+        request.put("attachments", List.of(otherSessionFile.fileId().toString()));
 
         ResponseEntity<Map> forbidden = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,

@@ -27,7 +27,6 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -61,7 +60,10 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
     private SessionParticipantRepository sessionParticipantRepository;
 
     @Autowired
-    private FileRepository fileRepository;
+    private FileStorageService fileStorageService;
+
+    @Autowired
+    private FileBindingService fileBindingService;
 
     @Autowired
     private AuthorizationGrantRepository authorizationGrantRepository;
@@ -106,7 +108,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        registry.add("cp.attachments-base-path", attachmentsRoot::toString);
+        registry.add("XIHE_FILES_BASE_PATH", attachmentsRoot::toString);
     }
 
     @AfterEach
@@ -178,7 +180,8 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.POST, request, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
         String fileId = (String) file.get("id");
-        assertTrue(fileRepository.findById(UUID.fromString(fileId)).isPresent());
+        assertEquals("active", fileStorageService.find(UUID.fromString(fileId))
+                .orElseThrow().status());
 
         // deleteSessionAttachments takes the per-File pessimistic lock (same lock/order as an in-flight
         // fork copy). Since BL-180 the service owns that transaction boundary itself; this wrapper is
@@ -187,7 +190,10 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         new org.springframework.transaction.support.TransactionTemplate(transactionManager)
                 .executeWithoutResult(status -> chatAttachmentService.deleteSessionAttachments(sessionId));
 
-        assertFalse(fileRepository.findById(UUID.fromString(fileId)).isPresent());
+        assertEquals("deleted", fileStorageService.find(UUID.fromString(fileId))
+                .orElseThrow().status());
+        assertFalse(fileBindingService.findChatAttachment(
+                UUID.fromString(fileId)).isPresent());
     }
 
     /**
@@ -216,13 +222,15 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.POST, request, Map.class);
         Map<String, Object> file = (Map<String, Object>) ((List<?>) uploadResponse.getBody().get("success")).get(0);
         String fileId = (String) file.get("id");
-        assertTrue(fileRepository.findById(UUID.fromString(fileId)).isPresent());
+        assertEquals("active", fileStorageService.find(UUID.fromString(fileId))
+                .orElseThrow().status());
 
         // Deliberately no TransactionTemplate here: the service must supply the boundary.
         chatAttachmentService.deleteSessionAttachments(sessionId);
 
-        assertFalse(fileRepository.findById(UUID.fromString(fileId)).isPresent(),
-                "the attachment row must be gone when the service owns the transaction");
+        assertEquals("deleted", fileStorageService.find(UUID.fromString(fileId))
+                        .orElseThrow().status(),
+                "the attachment row must be retired when the service owns the transaction");
     }
 
     @Autowired

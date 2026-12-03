@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,8 @@ class LocalBlobStoreTest {
         assertEquals(first, second);
         assertEquals(1, store.listObjectKeys().size());
         assertArrayEquals(content, store.open(first.storageKey()).readAllBytes());
+        assertArrayEquals("same".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                store.readRange(first.storageKey(), 0, 4));
         assertEquals(0, countFiles(tempDir.resolve("blobs").resolve("staging")));
     }
 
@@ -102,6 +105,65 @@ class LocalBlobStoreTest {
         assertEquals(1, removed);
         assertFalse(Files.exists(oldPart));
         assertTrue(Files.exists(freshPart));
+    }
+
+    @Test
+    void instance_roots_keep_upload_download_gc_and_backup_isolated() throws Exception {
+        Path instances = tempDir.resolve("instances");
+        Path firstRoot = instances.resolve("first").resolve("data").resolve("blobs");
+        Path secondRoot = instances.resolve("second").resolve("data").resolve("blobs");
+        LocalBlobStore first = new LocalBlobStore(firstRoot, 1024);
+        LocalBlobStore second = new LocalBlobStore(secondRoot, 1024);
+
+        StoredBlob firstBlob = first.put(
+                new ByteArrayInputStream("first-instance".getBytes()), 1024);
+        StoredBlob secondBlob = second.put(
+                new ByteArrayInputStream("second-instance".getBytes()), 1024);
+
+        assertArrayEquals("first-instance".getBytes(),
+                first.open(firstBlob.storageKey()).readAllBytes());
+        assertArrayEquals("second-instance".getBytes(),
+                second.open(secondBlob.storageKey()).readAllBytes());
+        assertThrows(BlobStoreException.class,
+                () -> first.open(secondBlob.storageKey()));
+        assertTrue(first.stat(secondBlob.storageKey()).isEmpty());
+
+        Path firstBackup = tempDir.resolve("backup-first");
+        copyTree(firstRoot, firstBackup);
+        assertTrue(Files.exists(firstBackup.resolve("objects").resolve(firstBlob.storageKey())));
+        assertFalse(Files.exists(firstBackup.resolve("objects").resolve(secondBlob.storageKey())));
+
+        Path firstObject = firstRoot.resolve("objects").resolve(firstBlob.storageKey());
+        Files.setLastModifiedTime(firstObject, java.nio.file.attribute.FileTime.from(
+                Instant.now().minusSeconds(3600)));
+        assertEquals(1, first.sweepOrphans(Set.of(), Instant.now()));
+        assertFalse(Files.exists(firstObject));
+        assertTrue(Files.exists(secondRoot.resolve("objects").resolve(secondBlob.storageKey())));
+        assertTrue(Files.exists(firstBackup.resolve("objects").resolve(firstBlob.storageKey())));
+
+        LocalBlobStore smallFirst = new LocalBlobStore(
+                instances.resolve("small-first").resolve("data").resolve("blobs"), 6);
+        LocalBlobStore smallSecond = new LocalBlobStore(
+                instances.resolve("small-second").resolve("data").resolve("blobs"), 6);
+        smallFirst.put(new ByteArrayInputStream("123456".getBytes()), 6);
+        smallSecond.put(new ByteArrayInputStream("abcdef".getBytes()), 6);
+        assertThrows(BlobStoreException.class,
+                () -> smallFirst.put(new ByteArrayInputStream("x".getBytes()), 6));
+        assertEquals(1, smallSecond.listObjectKeys().size());
+    }
+
+    private static void copyTree(Path source, Path target) throws Exception {
+        try (var paths = Files.walk(source)) {
+            for (Path path : paths.toList()) {
+                Path relative = source.relativize(path);
+                Path destination = target.resolve(relative);
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(destination);
+                } else {
+                    Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
     }
 
     private static long countFiles(Path directory) throws Exception {

@@ -2,19 +2,15 @@ package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.File;
 import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.FileRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -42,18 +38,22 @@ public class AttachmentContentService {
 
     private final ChatRunRepository chatRuns;
     private final ProviderCredentialLeaseRepository leases;
-    private final FileRepository files;
+    private final FileStorageService storage;
+    private final FileBindingService bindings;
 
     public AttachmentContentService(
             ChatRunRepository chatRuns,
             ProviderCredentialLeaseRepository leases,
-            FileRepository files) {
+            FileStorageService storage,
+            FileBindingService bindings) {
         this.chatRuns = chatRuns;
         this.leases = leases;
-        this.files = files;
+        this.storage = storage;
+        this.bindings = bindings;
     }
 
-    public record ResolvedContent(Path path, String mimeType, long sizeBytes) {
+    public record ResolvedContent(FileStorageService.FileContent content, String mimeType,
+                                  long sizeBytes) {
     }
 
     /**
@@ -88,36 +88,37 @@ public class AttachmentContentService {
                     "Run credential lease has expired");
         }
 
-        File attachment = files.findById(parseUuid(attachmentId, "ATTACHMENT_NOT_FOUND"))
+        FileStorageService.ChatAttachment attachment = bindings
+                .findChatAttachment(parseUuid(attachmentId, "ATTACHMENT_NOT_FOUND"))
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "ATTACHMENT_NOT_FOUND",
                         "Attachment not found"));
-        if (!run.getWorkspaceId().equals(attachment.getWorkspaceId())
-                || !run.getSessionId().equals(attachment.getSessionId())) {
+        if (!run.getWorkspaceId().equals(
+                        attachment.content().file().workspaceId().toString())
+                || !run.getSessionId().equals(attachment.sessionId().toString())) {
             // covers "attachment does not belong to this run" and foreign sessions alike
             throw new CpApiException(HttpStatus.FORBIDDEN, "ATTACHMENT_FORBIDDEN",
                     "Attachment does not belong to this run");
         }
 
-        String mime = attachment.getMimeType() == null
-                ? "" : attachment.getMimeType().toLowerCase(Locale.ROOT);
+        String mime = attachment.content().mimeType() == null
+                ? "" : attachment.content().mimeType().toLowerCase(Locale.ROOT);
         if (!SUPPORTED_IMAGE_MIMES.contains(mime)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "LLM_VISION_ATTACHMENT_UNSUPPORTED",
                     "Attachment type is not supported for image input");
         }
-        if (attachment.getSizeBytes() > MAX_IMAGE_BYTES) {
+        if (attachment.content().sizeBytes() > MAX_IMAGE_BYTES) {
             throw new CpApiException(HttpStatus.PAYLOAD_TOO_LARGE, "LLM_VISION_ATTACHMENT_TOO_LARGE",
                     "Attachment exceeds the per-image limit");
         }
 
-        Path path = Paths.get(attachment.getStoragePath());
-        if (!Files.isReadable(path)) {
-            throw new CpApiException(HttpStatus.NOT_FOUND, "ATTACHMENT_NOT_FOUND",
-                    "Attachment content is unavailable");
-        }
         // structured log: ids/metadata only, never bytes or storage paths
         logger.info("[LIFECYCLE] service=cp event=attachment_content_served runId={} attachmentId={} mime={} size={}",
-                runId, attachmentId, mime, attachment.getSizeBytes());
-        return new ResolvedContent(path, mime, attachment.getSizeBytes());
+                runId, attachmentId, mime, attachment.content().sizeBytes());
+        return new ResolvedContent(attachment.content(), mime, attachment.content().sizeBytes());
+    }
+
+    public InputStream open(ResolvedContent resolved) {
+        return storage.open(resolved.content());
     }
 
     private UUID parseUuid(String value, String errorCode) {

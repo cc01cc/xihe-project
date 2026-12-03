@@ -11,8 +11,10 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +70,27 @@ public class FileStorageService {
         return transactions.execute(status -> persist(stored, request));
     }
 
+    public FileRecord storeSessionDraft(InputStream input, NewFile request, UUID sessionId,
+                                        long maxBytes) {
+        validateNewFile(request);
+        if (sessionId == null) {
+            throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
+                    "Session is required for a draft file");
+        }
+        if (maxBytes <= 0) {
+            throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
+                    "File size limit must be positive");
+        }
+        StoredBlob stored = blobs.put(input, maxBytes);
+        ensurePhysicalContent(stored);
+        return transactions.execute(status -> {
+            lockSession(sessionId);
+            FileRecord file = persist(stored, request);
+            insertDraft(sessionId, file.id(), nextDraftPosition(sessionId));
+            return file;
+        });
+    }
+
     public Optional<FileRecord> find(UUID fileId) {
         if (fileId == null) {
             return Optional.empty();
@@ -90,6 +113,76 @@ public class FileStorageService {
                                 ? null : rs.getTimestamp("deleted_at").toInstant()),
                 fileId);
         return rows.stream().findFirst();
+    }
+
+    public Optional<FileContent> findContent(UUID fileId) {
+        if (fileId == null) {
+            return Optional.empty();
+        }
+        List<FileContent> rows = jdbc.query(
+                contentSql() + " WHERE f.id = ? AND f.status = 'active'"
+                        + " AND b.status = 'committed'",
+                (rs, rowNum) -> mapContent(rs),
+                fileId);
+        return rows.stream().findFirst();
+    }
+
+    public List<FileContent> findContents(Collection<UUID> fileIds) {
+        if (fileIds == null || fileIds.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = List.copyOf(fileIds);
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbc.query(
+                contentSql() + " WHERE f.id IN (" + placeholders + ")"
+                        + " AND f.status = 'active' AND b.status = 'committed'",
+                (rs, rowNum) -> mapContent(rs),
+                ids.toArray());
+    }
+
+    public FileRecord copyLogicalFile(FileRecord source, NewFile request) {
+        if (source == null || source.blobId() == null) {
+            throw new FileStorageException(FileStorageException.Code.FILE_NOT_FOUND,
+                    "Source file is required");
+        }
+        FileContent content = findContent(source.id())
+                .orElseThrow(() -> new FileStorageException(
+                        FileStorageException.Code.FILE_NOT_FOUND,
+                        "Source file content is unavailable"));
+        Optional<BlobStat> physical = blobs.stat(content.storageKey());
+        if (physical.isEmpty() || physical.get().sizeBytes() != content.sizeBytes()) {
+            throw new FileStorageException(FileStorageException.Code.BLOB_SIZE_MISMATCH,
+                    "Source file content does not match its metadata");
+        }
+        validateNewFile(request);
+        UUID fileId = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO files"
+                        + " (id, blob_id, owner_user_id, workspace_id, filename, kind, status,"
+                        + " metadata, created_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, 'active', CAST(? AS jsonb), NOW())",
+                fileId, source.blobId(), request.ownerUserId(), request.workspaceId(),
+                request.filename(), request.kind(), json(request.metadata()));
+        return find(fileId).orElseThrow(() -> new IllegalStateException(
+                "Copied file row disappeared"));
+    }
+
+    public InputStream open(FileContent content) {
+        try {
+            return blobs.open(content.storageKey());
+        } catch (IOException e) {
+            throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
+                    "Could not open blob content", e);
+        }
+    }
+
+    public byte[] readRange(FileContent content, long offset, int length) {
+        try {
+            return blobs.readRange(content.storageKey(), offset, length);
+        } catch (IOException e) {
+            throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
+                    "Could not read blob content", e);
+        }
     }
 
     public boolean softDelete(UUID fileId, UUID ownerUserId) {
@@ -234,10 +327,6 @@ public class FileStorageService {
             throw new FileStorageException(FileStorageException.Code.BLOB_QUARANTINED,
                     "Blob content is quarantined");
         }
-        if ("deleted".equals(row.status())) {
-            throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
-                    "Blob content was already collected");
-        }
         Optional<BlobStat> physical = blobs.stat(stored.storageKey());
         if (physical.isEmpty() || physical.get().sizeBytes() != stored.sizeBytes()) {
             throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
@@ -306,6 +395,36 @@ public class FileStorageService {
     public record GcResult(int markedBlobs, int removedObjects, int removedStaging) {
     }
 
+    public record FileContent(
+            FileRecord file,
+            String sha256,
+            long sizeBytes,
+            String mimeType,
+            String storageKey,
+            String storageBackend) {
+    }
+
+    public record AttachmentBinding(UUID sessionId, UUID messageId, int position) {
+    }
+
+    public record ChatAttachment(FileContent content, AttachmentBinding binding) {
+        public UUID fileId() {
+            return content.file().id();
+        }
+
+        public UUID sessionId() {
+            return binding.sessionId();
+        }
+
+        public UUID messageId() {
+            return binding.messageId();
+        }
+
+        public int position() {
+            return binding.position();
+        }
+    }
+
     private record GcCandidate(UUID id, String storageBackend, String storageKey) {
     }
 
@@ -315,5 +434,57 @@ public class FileStorageService {
             String storageBackend,
             String storageKey,
             String status) {
+    }
+
+    private void lockSession(UUID sessionId) {
+        List<UUID> rows = jdbc.queryForList(
+                "SELECT id FROM sessions WHERE id = ? FOR UPDATE", UUID.class, sessionId);
+        if (rows.isEmpty()) {
+            throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
+                    "Session not found");
+        }
+    }
+
+    private int nextDraftPosition(UUID sessionId) {
+        Integer next = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(position), -1) + 1 FROM session_draft_files"
+                        + " WHERE session_id = ?",
+                Integer.class, sessionId);
+        return next == null ? 0 : next;
+    }
+
+    private void insertDraft(UUID sessionId, UUID fileId, int position) {
+        jdbc.update(
+                "INSERT INTO session_draft_files (session_id, file_id, position)"
+                        + " VALUES (?, ?, ?)",
+                sessionId, fileId, position);
+    }
+
+    private static String contentSql() {
+        return "SELECT f.id, f.blob_id, f.owner_user_id, f.workspace_id, f.filename, f.kind,"
+                + " f.status, f.metadata::text AS metadata_json, f.created_at, f.deleted_at,"
+                + " b.sha256, b.size_bytes, b.mime_type, b.storage_key, b.storage_backend"
+                + " FROM files f JOIN blob_objects b ON b.id = f.blob_id";
+    }
+
+    private static FileContent mapContent(ResultSet rs) throws java.sql.SQLException {
+        return new FileContent(
+                new FileRecord(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("blob_id", UUID.class),
+                        rs.getObject("owner_user_id", UUID.class),
+                        rs.getObject("workspace_id", UUID.class),
+                        rs.getString("filename"),
+                        rs.getString("kind"),
+                        rs.getString("status"),
+                        rs.getString("metadata_json"),
+                        rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("deleted_at") == null
+                                ? null : rs.getTimestamp("deleted_at").toInstant()),
+                rs.getString("sha256"),
+                rs.getLong("size_bytes"),
+                rs.getString("mime_type"),
+                rs.getString("storage_key"),
+                rs.getString("storage_backend"));
     }
 }
