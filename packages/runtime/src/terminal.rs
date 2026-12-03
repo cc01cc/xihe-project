@@ -10,11 +10,9 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
-use crate::mxc_sdk::{
-    IsolationSessionExecution, MxcSdkError, MxcSdkOutput, MxcTerminalOutput,
-};
 #[cfg(windows)]
 use crate::mxc_sdk::MxcTerminal;
+use crate::mxc_sdk::{IsolationSessionExecution, MxcSdkError, MxcSdkOutput, MxcTerminalOutput};
 
 pub const DEFAULT_TERMINAL_ROWS: u16 = 24;
 pub const DEFAULT_TERMINAL_COLS: u16 = 80;
@@ -913,6 +911,10 @@ mod tests {
         kills: AtomicUsize,
         stops: AtomicUsize,
         deprovisions: AtomicUsize,
+        writes: Mutex<Vec<Vec<u8>>>,
+        reads: Mutex<Vec<(usize, u64)>>,
+        resizes: Mutex<Vec<TerminalSize>>,
+        waits: Mutex<Vec<u64>>,
     }
 
     struct FakeBackend {
@@ -920,30 +922,50 @@ mod tests {
     }
 
     impl TerminalBackend for FakeBackend {
-        fn write_stdin(&self, _bytes: &[u8]) -> Result<(), MxcSdkError> {
+        fn write_stdin(&self, bytes: &[u8]) -> Result<(), MxcSdkError> {
+            self.state
+                .writes
+                .lock()
+                .expect("write recorder")
+                .push(bytes.to_vec());
             Ok(())
         }
 
         fn read_output(
             &self,
-            _limit: usize,
-            _wait_ms: u64,
+            limit: usize,
+            wait_ms: u64,
         ) -> Result<MxcTerminalOutput, MxcSdkError> {
+            self.state
+                .reads
+                .lock()
+                .expect("read recorder")
+                .push((limit, wait_ms));
             Ok(MxcTerminalOutput {
-                data: Vec::new(),
+                data: b"pty-read".to_vec(),
                 eof: false,
                 dropped_bytes: 0,
                 pending_bytes: 0,
             })
         }
 
-        fn resize(&self, _size: TerminalSize) -> Result<(), MxcSdkError> {
+        fn resize(&self, size: TerminalSize) -> Result<(), MxcSdkError> {
+            self.state
+                .resizes
+                .lock()
+                .expect("resize recorder")
+                .push(size);
             Ok(())
         }
 
-        fn wait_bounded(&self, _timeout_ms: u64) -> Result<MxcSdkOutput, MxcSdkError> {
+        fn wait_bounded(&self, timeout_ms: u64) -> Result<MxcSdkOutput, MxcSdkError> {
+            self.state
+                .waits
+                .lock()
+                .expect("wait recorder")
+                .push(timeout_ms);
             Ok(MxcSdkOutput {
-                exit_code: Some(0),
+                exit_code: Some(23),
                 timed_out: false,
                 stdout: Vec::new(),
                 stderr: Vec::new(),
@@ -1256,6 +1278,60 @@ mod tests {
         ] {
             assert_eq!(error.code(), "TERMINAL_RUN_MISMATCH");
         }
+    }
+
+    #[test]
+    fn terminal_operations_forward_stdin_read_resize_and_wait() {
+        let manager = TerminalManager::with_workspace_limit(2);
+        let fake_state = Arc::new(FakeBackendState::default());
+        let fake = Arc::new(FakeBackend {
+            state: Arc::clone(&fake_state),
+        });
+        insert_entry(&manager, "term-1", "ws-a", "run-1", fake);
+
+        manager
+            .write("ws-a", "run-1", "term-1", b"echo hi\r\n")
+            .expect("write stdin");
+        let output = manager
+            .read("ws-a", "run-1", "term-1", 4096, 250)
+            .expect("read pending output");
+        assert_eq!(output.data, b"pty-read");
+        let size = TerminalSize {
+            rows: 40,
+            cols: 120,
+            ..Default::default()
+        };
+        let resized = manager
+            .resize("ws-a", "run-1", "term-1", size)
+            .expect("resize terminal");
+        assert_eq!(resized.size, size);
+        let waited = manager
+            .wait("ws-a", "run-1", "term-1", 2_500)
+            .expect("wait terminal");
+        assert_eq!(waited.exit_code, Some(23));
+        assert!(!waited.timed_out);
+        assert!(!waited.eof);
+
+        assert_eq!(
+            fake_state.writes.lock().expect("write recorder").as_slice(),
+            &[b"echo hi\r\n".to_vec()]
+        );
+        assert_eq!(
+            fake_state.reads.lock().expect("read recorder").as_slice(),
+            &[(4096, 250)]
+        );
+        assert_eq!(
+            fake_state
+                .resizes
+                .lock()
+                .expect("resize recorder")
+                .as_slice(),
+            &[size]
+        );
+        assert_eq!(
+            fake_state.waits.lock().expect("wait recorder").as_slice(),
+            &[2_500]
+        );
     }
 
     #[test]

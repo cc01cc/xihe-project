@@ -1,35 +1,81 @@
 //! task-1726: opt-in real MXC SDK probe.
 //!
-//! `cargo test --locked --features mxc-sdk-isolation-session --test mxc_sdk_probe -- --ignored --nocapture`
+//! `cargo test --locked --features mxc-sdk-isolation-session --test mxc_sdk_probe -- --ignored --nocapture --test-threads=1`
 //!
 //! The test is ignored by default because creating a Windows IsolationSession
 //! requires an interactive login session and host support. It never silently
-//! falls back to `wxc-exec.exe`.
+//! falls back to `wxc-exec.exe`. The real probes run serially at the harness
+//! level: each test owns one or more Windows isolation sessions, and starting
+//! unrelated sandboxes concurrently returns an environment-specific
+//! `0x8007042a` service error. Concurrency is still exercised inside the
+//! dedicated two-sandbox test.
 //!
 //! Every probe exercises the same state-aware lifecycle the Runtime uses:
 //! `provision_container` -> `start_container` -> `spawn_in_container_with_pty`
 //! -> `stop_container` -> `deprovision_container`.
 
 #[cfg(windows)]
-fn start_state_aware_terminal(
-    command_line: &str,
-    size: mxc_sdk::v1::MxcPtySize,
-) -> (
-    xihe_runtime::mxc_sdk::IsolationSessionProvision,
-    xihe_runtime::mxc_sdk::MxcTerminal,
-) {
+struct LiveTerminal {
+    provision: xihe_runtime::mxc_sdk::IsolationSessionProvision,
+    terminal: xihe_runtime::mxc_sdk::MxcTerminal,
+}
+
+#[cfg(windows)]
+struct ProvisionCleanup {
+    sandbox_id: String,
+    started: bool,
+    armed: bool,
+}
+
+#[cfg(windows)]
+impl ProvisionCleanup {
+    fn new(sandbox_id: &str) -> Self {
+        Self {
+            sandbox_id: sandbox_id.to_string(),
+            started: false,
+            armed: true,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for ProvisionCleanup {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        if self.started {
+            let _ = xihe_runtime::mxc_sdk::stop_isolation_session(&self.sandbox_id);
+        }
+        let _ = xihe_runtime::mxc_sdk::deprovision_isolation_session(&self.sandbox_id);
+    }
+}
+
+#[cfg(windows)]
+impl Drop for LiveTerminal {
+    fn drop(&mut self) {
+        let _ = self.terminal.kill();
+        let _ = xihe_runtime::mxc_sdk::stop_isolation_session(&self.provision.sandbox_id);
+        let _ = xihe_runtime::mxc_sdk::deprovision_isolation_session(&self.provision.sandbox_id);
+    }
+}
+
+#[cfg(windows)]
+fn start_state_aware_terminal(command_line: &str, size: mxc_sdk::v1::MxcPtySize) -> LiveTerminal {
     let provision = xihe_runtime::mxc_sdk::provision_isolation_session().unwrap_or_else(|error| {
         panic!(
             "UNSUPPORTED_OR_FAILED: provision IsolationSession: {}",
             classify_mxc_probe_error(error)
         )
     });
+    let mut cleanup = ProvisionCleanup::new(&provision.sandbox_id);
     xihe_runtime::mxc_sdk::start_isolation_session(&provision.sandbox_id).unwrap_or_else(|error| {
         panic!(
             "UNSUPPORTED_OR_FAILED: start IsolationSession: {}",
             classify_mxc_probe_error(error)
         )
     });
+    cleanup.started = true;
     let execution = xihe_runtime::mxc_sdk::IsolationSessionExecution {
         command_line: command_line.to_string(),
         cwd: None,
@@ -38,7 +84,11 @@ fn start_state_aware_terminal(
     let terminal =
         xihe_runtime::mxc_sdk::spawn_pty_terminal(&provision.sandbox_id, &execution, size)
             .expect("spawn PTY in IsolationSession");
-    (provision, terminal)
+    cleanup.armed = false;
+    LiveTerminal {
+        provision,
+        terminal,
+    }
 }
 
 #[cfg(windows)]
@@ -56,22 +106,12 @@ fn classify_mxc_probe_error(error: xihe_runtime::mxc_sdk::MxcSdkError) -> String
 }
 
 #[cfg(windows)]
-fn close_state_aware_terminal(
-    provision: &xihe_runtime::mxc_sdk::IsolationSessionProvision,
-    terminal: &xihe_runtime::mxc_sdk::MxcTerminal,
-) {
-    let _ = terminal.kill();
-    let _ = xihe_runtime::mxc_sdk::stop_isolation_session(&provision.sandbox_id);
-    let _ = xihe_runtime::mxc_sdk::deprovision_isolation_session(&provision.sandbox_id);
-}
-
-#[cfg(windows)]
 #[test]
 #[ignore = "requires interactive Windows session with MXC IsolationSession support"]
 fn isolation_session_pty_round_trip() {
     use mxc_sdk::v1::MxcPtySize;
 
-    let (provision, terminal) = start_state_aware_terminal(
+    let live = start_state_aware_terminal(
         "cmd.exe /Q",
         MxcPtySize {
             rows: 24,
@@ -80,12 +120,14 @@ fn isolation_session_pty_round_trip() {
             pixel_height: 0,
         },
     );
+    let provision = &live.provision;
+    let terminal = &live.terminal;
     assert!(
         !provision.agent_user_name.is_empty() && !provision.ephemeral_workspace_path.is_empty(),
         "provision must expose its OS agent user and staging path without mapping it to XH: {provision:?}"
     );
     terminal
-        .write_stdin(b"echo MXC_PTY_OK\r\nexit\r\n")
+        .write_stdin(b"echo MXC_PTY_OK\r\n")
         .expect("write PTY stdin");
     let mut merged = Vec::new();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -104,20 +146,23 @@ fn isolation_session_pty_round_trip() {
         merged.windows(10).any(|window| window == b"MXC_PTY_OK"),
         "PTY output missing marker: {merged:?}"
     );
-    terminal
-        .resize(MxcPtySize {
-            rows: 30,
-            cols: 100,
-            pixel_width: 0,
-            pixel_height: 0,
-        })
-        .expect("resize PTY");
-    let outcome = xihe_runtime::mxc_sdk::wait_pty(&terminal, 10_000).expect("wait PTY");
-    assert!(
-        matches!(outcome.exit_code, Some(0)) || outcome.timed_out,
-        "unexpected PTY outcome: {outcome:?}"
+    let resized = MxcPtySize {
+        rows: 30,
+        cols: 100,
+        pixel_width: 0,
+        pixel_height: 0,
+    };
+    terminal.resize(resized).expect("resize PTY");
+    let current = terminal.current_size().expect("read PTY size");
+    assert_eq!(
+        (current.rows, current.cols),
+        (resized.rows, resized.cols),
+        "resize must be applied before the process exits"
     );
-    close_state_aware_terminal(&provision, &terminal);
+    terminal.write_stdin(b"exit\r\n").expect("write PTY exit");
+    let outcome = xihe_runtime::mxc_sdk::wait_pty(&terminal, 10_000).expect("wait PTY");
+    assert!(!outcome.timed_out, "PTY wait timed out: {outcome:?}");
+    assert_eq!(outcome.exit_code, Some(0), "unexpected PTY outcome");
 }
 
 #[cfg(windows)]
@@ -171,46 +216,48 @@ fn isolation_session_concurrent_sandboxes_are_independent() {
         pixel_width: 0,
         pixel_height: 0,
     };
-    let (first_provision, first_terminal) = start_state_aware_terminal("cmd.exe /Q", size);
-    let (second_provision, second_terminal) = start_state_aware_terminal("cmd.exe /Q", size);
+    let first = start_state_aware_terminal("cmd.exe /Q", size);
+    let second = start_state_aware_terminal("cmd.exe /Q", size);
     assert_ne!(
-        first_provision.sandbox_id, second_provision.sandbox_id,
+        first.provision.sandbox_id, second.provision.sandbox_id,
         "each concurrent IsolationSession must own a distinct sandbox"
     );
     assert_ne!(
-        first_provision.agent_user_sid, second_provision.agent_user_sid,
+        first.provision.agent_user_sid, second.provision.agent_user_sid,
         "each concurrent IsolationSession must own a distinct Windows agent user"
     );
     assert!(
-        first_terminal
+        first
+            .terminal
             .try_wait()
             .expect("first sandbox remains live")
             .is_none(),
         "the first sandbox exited before concurrency could be observed"
     );
     assert!(
-        second_terminal
+        second
+            .terminal
             .try_wait()
             .expect("second sandbox remains live")
             .is_none(),
         "the second sandbox exited before concurrency could be observed"
     );
-    first_terminal
+    first
+        .terminal
         .write_stdin(b"echo MXC_FIRST_OK\r\nexit\r\n")
         .expect("write first PTY");
-    second_terminal
+    second
+        .terminal
         .write_stdin(b"echo MXC_SECOND_OK\r\nexit\r\n")
         .expect("write second PTY");
     assert!(
-        read_until_marker(&first_terminal, b"MXC_FIRST_OK"),
+        read_until_marker(&first.terminal, b"MXC_FIRST_OK"),
         "the first sandbox did not produce its own output"
     );
     assert!(
-        read_until_marker(&second_terminal, b"MXC_SECOND_OK"),
+        read_until_marker(&second.terminal, b"MXC_SECOND_OK"),
         "the second sandbox did not produce its own output"
     );
-    close_state_aware_terminal(&first_provision, &first_terminal);
-    close_state_aware_terminal(&second_provision, &second_terminal);
 }
 
 #[cfg(windows)]

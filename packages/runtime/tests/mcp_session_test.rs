@@ -195,7 +195,11 @@ async fn windows_mxc_stdio_child_is_a_host_child_with_os_pipes_and_filtered_env(
         "the probe must see a host Windows user"
     );
     let ppid = result["ppid"].as_u64().expect("parent pid");
-    assert!(ppid > 0, "the child must have a host parent process");
+    assert_eq!(
+        ppid,
+        u64::from(std::process::id()),
+        "the stdio MCP child must be spawned directly by the host Runtime process"
+    );
     let pid = result["pid"].as_u64().expect("child pid");
     assert!(pid > 0, "the child must have a host pid");
 
