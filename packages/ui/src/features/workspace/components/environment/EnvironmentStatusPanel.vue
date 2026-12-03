@@ -92,6 +92,10 @@ const environmentSummary = computed(() => {
         "pending",
     ]);
     const unavailableStatuses = new Set(["blocked", "destroying"]);
+    const healthyRuntimeStatuses = new Set([
+        "ready",
+        "up",
+    ]);
     const degradedStatuses = new Set([
         "materializing",
         "paused",
@@ -116,7 +120,7 @@ const environmentSummary = computed(() => {
     }
     if (
         degradedStatuses.has(status) ||
-        (runtimeStatus.length > 0 && runtimeStatus !== "ready") ||
+        (runtimeStatus.length > 0 && !healthyRuntimeStatuses.has(runtimeStatus)) ||
         props.environment.capability?.available === false ||
         props.environment.jobCapability?.available === false
     ) {

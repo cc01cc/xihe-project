@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Switch } from "../../../components/ui/switch";
+import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { resourcePath } from "../../../lib/settingsIa";
 import {
@@ -40,9 +41,26 @@ interface Row extends WorkspaceMcpTool {
     error: string;
 }
 
+interface McpHostLane {
+    lane: "host" | "mxc" | "docker-frozen" | "unsupported";
+    hostProcess: boolean;
+    entersMxcSandbox: boolean;
+    pathScopeAdvisoryOnly: boolean;
+    available: boolean;
+    reason?: string | null;
+}
+
+interface McpCapabilityStatus {
+    executionMode?: "docker" | "windows-mxc" | "windows-host";
+    hostLane?: McpHostLane;
+}
+
+type McpCapabilityLane = "host" | "mxc" | "docker-frozen" | "unknown";
+
 const rows = ref<Row[]>([]);
 const loading = ref(true);
 const loadError = ref("");
+const capability = ref<McpCapabilityStatus | null>(null);
 /** `null` = 关闭清单尚未读成功；此时禁止写，避免 PUT 覆盖掉没读到的条目。 */
 const disabledNames = ref<Set<string> | null>(null);
 const settingsError = ref("");
@@ -55,6 +73,36 @@ const readOnlyReason = computed(() => {
     }
     if (props.readonly) return t("workspace.mcpWorkspaceReadonly");
     return t("workspace.mcpWorkspaceOwnerOnly");
+});
+const capabilityLane = computed<McpCapabilityLane>(() => {
+    const lane = capability.value?.hostLane?.lane;
+    if (lane === "docker-frozen" || capability.value?.executionMode === "docker") {
+        return "docker-frozen";
+    }
+    if (lane === "host" || capability.value?.executionMode === "windows-host") return "host";
+    if (lane === "mxc" || capability.value?.executionMode === "windows-mxc") return "mxc";
+    return "unknown";
+});
+const capabilityLines = computed<string[]>(() => {
+    switch (capabilityLane.value) {
+        case "docker-frozen":
+            return [
+                t("workspace.mcpCapabilityDockerFrozen"),
+                t("workspace.mcpCapabilityDockerNoFallback"),
+            ];
+        case "host":
+            return [
+                t("workspace.mcpCapabilityHostProcess"),
+                t("workspace.mcpCapabilityHostAdvisory"),
+            ];
+        case "mxc":
+            return [
+                t("workspace.mcpCapabilityMxcHostProcess"),
+                t("workspace.mcpCapabilityMxcBoundary"),
+            ];
+        default:
+            return [t("workspace.mcpCapabilityUnknown")];
+    }
 });
 
 function transportLabel(value: string): string {
@@ -92,8 +140,17 @@ async function load(): Promise<void> {
     loading.value = true;
     loadError.value = "";
     settingsError.value = "";
+    capability.value = null;
     try {
-        const tools = await fetchWorkspaceMcpEffective(props.workspaceId);
+        const [toolsResult, capabilityResult] = await Promise.allSettled([
+            fetchWorkspaceMcpEffective(props.workspaceId),
+            api.getMcpServerStatus(props.workspaceId),
+        ]);
+        if (toolsResult.status === "rejected") throw toolsResult.reason;
+        const tools = toolsResult.value;
+        if (capabilityResult.status === "fulfilled") {
+            capability.value = capabilityResult.value as McpCapabilityStatus;
+        }
         let disabled = new Set<string>();
         if (writable.value) {
             try {
@@ -172,6 +229,23 @@ watch(() => props.workspaceId, load);
             >
                 {{ t("common.retry") }}
             </button>
+        </div>
+
+        <div
+            class="border-t px-4 py-3 text-xs"
+            data-testid="workspace-mcp-capability"
+            :data-lane="capabilityLane"
+        >
+            <p class="font-medium">{{ t("workspace.mcpCapabilityTitle") }}</p>
+            <ul class="mt-1 space-y-1 text-muted-foreground">
+                <li
+                    v-for="(line, index) in capabilityLines"
+                    :key="`${capabilityLane}-${index}`"
+                    data-testid="workspace-mcp-capability-line"
+                >
+                    {{ line }}
+                </li>
+            </ul>
         </div>
 
         <div class="px-4 pb-3">

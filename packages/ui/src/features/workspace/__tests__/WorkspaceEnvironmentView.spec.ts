@@ -327,6 +327,71 @@ describe("WorkspaceEnvironmentView job-start capability (PLAN-0396)", () => {
     });
 });
 
+describe("WorkspaceEnvironmentView MCP capability declaration (task-1793)", () => {
+    function capabilityText(wrapper: VueWrapper): string {
+        return wrapper.get('[data-testid="workspace-mcp-capability"]').text();
+    }
+
+    it("MXC: stdio MCP stays a host process and does not enter the sandbox", async () => {
+        applyLocale("zh-CN");
+        mockedApi.getWorkspaceEnvironment.mockResolvedValue({
+            ...environment("windows-mxc"),
+            storageMode: "direct_attach",
+        } as never);
+
+        const wrapper = await mountView(),
+            block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("mxc");
+        expect(capabilityText(wrapper)).toContain("Windows 宿主进程");
+        expect(capabilityText(wrapper)).toContain("不进入 MXC 沙盒");
+        expect(capabilityText(wrapper)).toContain("Job / 命令执行");
+    });
+
+    it("host: declares unrestricted execution and advisory-only path scope", async () => {
+        applyLocale("zh-CN");
+        mockedApi.getWorkspaceEnvironment.mockResolvedValue({
+            ...environment("windows-host"),
+            storageMode: "direct_attach",
+        } as never);
+
+        const wrapper = await mountView(),
+            block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("host");
+        expect(capabilityText(wrapper)).toContain("Windows 宿主进程");
+        expect(capabilityText(wrapper)).toContain("不受限制");
+        expect(capabilityText(wrapper)).toContain("只是提示");
+        expect(capabilityText(wrapper)).toContain("不是操作系统强制边界");
+    });
+
+    it("docker: says frozen / unavailable and never claims a host fallback", async () => {
+        applyLocale("zh-CN");
+        mockedApi.getWorkspaceEnvironment.mockResolvedValue(environment("docker") as never);
+
+        const wrapper = await mountView(),
+            block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("docker-frozen");
+        expect(capabilityText(wrapper)).toContain("已冻结");
+        expect(capabilityText(wrapper)).toContain("不可用");
+        expect(capabilityText(wrapper)).toContain("不会静默回退到 host");
+        expect(capabilityText(wrapper)).not.toContain("作为 Windows 宿主进程运行");
+    });
+
+    it("en: uses English capability copy on the same branches", async () => {
+        applyLocale("en-US");
+        mockedApi.getWorkspaceEnvironment.mockResolvedValue({
+            ...environment("windows-mxc"),
+            storageMode: "direct_attach",
+        } as never);
+
+        const wrapper = await mountView(),
+            block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.text()).toContain("Windows host process");
+        expect(block.text()).not.toMatch(/\p{Script=Han}/u);
+
+        applyLocale("zh-CN");
+    });
+});
+
 describe("WorkspaceEnvironmentView frozen execution backend (PLAN-0612 M4.3)", () => {
     it("shows the freeze banner for a docker-execution workspace", async () => {
         const wrapper = await mountView();
@@ -695,7 +760,11 @@ const CLEANUP_STATUS_VALUES: WorkspaceJobCleanupStatus[] = [
 
 /** 从指定 locale 的 message 树取原串（不经全局 locale，避免断言依赖"当前语言"）。 */
 function messageIn(locale: string, key: string): string {
-    const messages = i18n.global.getLocaleMessage(locale) as Record<string, unknown>;
+    // task-1440：UI 的规范 locale 是 `zh-Hans` / `en`；旧别名 `zh-CN` / `en-US`
+    // 只是输入侧兼容值，`getLocaleMessage` 不解析别名。这里把断言口径归一到规范值，
+    // 否则读到的是一棵空树，测试会把产品正常译文误判成缺键。
+    const canonical = locale === "zh-CN" ? "zh-Hans" : locale === "en-US" ? "en" : locale;
+    const messages = i18n.global.getLocaleMessage(canonical) as Record<string, unknown>;
     const value = key
         .split(".")
         .reduce<unknown>(
@@ -905,8 +974,15 @@ describe("WorkspaceEnvironmentView full-page i18n (task-52)", () => {
         const heading = wrapper.get('[data-testid="workspace-environment-heading"]').text();
         expect(heading).toBe(messageIn("en-US", "workspace.environmentState"));
 
-        const recovery = wrapper.get('[data-testid="workspace-environment-recovery"]').text();
-        expect(recovery).toBe(messageIn("en-US", "workspace.environmentRecovery.ready"));
+        // The summary is ready: there is no recovery hint to show. The status
+        // label is the user-visible assertion here; a recovery element would
+        // mean the page is telling the user to repair a healthy workspace.
+        expect(wrapper.find('[data-testid="workspace-environment-recovery"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.get('[data-testid="workspace-environment-status"]').text()).toBe(
+            messageIn("en-US", "workspace.environmentStatus.ready"),
+        );
 
         const startHint = wrapper.get('[data-testid="workspace-job-start-hint"]').text();
         expect(startHint).toBe(
@@ -1481,16 +1557,20 @@ describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
 
         // 「运行时」那张卡是 grid 布局（dt/dd 上下叠），形态不同、不在本卡范围。
         // 只取**行容器本身**是 flex 的那些 div（「执行模式」外面还有个 space-y-1 包装层，
-        // 它含 dt 但不是 flex 行 —— 不按 flex 过滤会误报成缺护栏）。
+        // 它含 dt 但不是 flex 行 —— 不按 flex 过滤会误报成缺护栏）。`sm:grid-cols-2`
+        // 只改 display 类，不是 flex 行；这里必须看 `classList.contains("flex")`。
         const dtsIn = (el: Element) =>
             [...el.querySelectorAll("div")].filter(
                 (row) => row.classList.contains("flex") && row.querySelector("dt") !== null,
             );
         const rows = [...dtsIn(storageCard!.element), ...dtsIn(execCard!.element)];
 
-        // 下限判据：存储卡 4 行（后端/存储方式/引用/宿主目录）、执行配置卡 5 行
-        // （状态/执行模式/能力探测/代号/配置摘要）—— 删掉任何一行都会先红在这里。
-        expect(rows.length).toBeGreaterThanOrEqual(9);
+        // 存储卡已迁到 grid 布局（`sm:grid-cols-2`），不再有 flex 行；执行配置卡
+        // 仍有 5 个 flex 行（状态/执行模式/能力探测/代号/配置摘要）。下限按当前真实
+        // 结构算，删掉任一 flex 行都会红；存储卡的 grid 行由 `min-w-0` 约束。
+        const executionRows = dtsIn(execCard!.element);
+        expect(executionRows.length).toBeGreaterThanOrEqual(5);
+        expect(rows.length).toBeGreaterThanOrEqual(5);
 
         const offenders = rows
             .filter((row) => {

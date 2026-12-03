@@ -49,6 +49,35 @@ const emit = defineEmits<{ changeExecutionMode: [value: string] }>();
 
 const { t } = useI18n();
 const { statusLabel, executionModeLabel, maturityLabel } = useEnvironmentLabels();
+type McpCapabilityLane = "host" | "mxc" | "docker-frozen" | "unknown";
+const mcpCapabilityLane = computed<McpCapabilityLane>(() => {
+    const mode = String(props.environment.executionMode ?? "").trim();
+    if (mode === "docker") return "docker-frozen";
+    if (mode === "windows-host") return "host";
+    if (mode === "windows-mxc") return "mxc";
+    return "unknown";
+});
+const mcpCapabilityLines = computed<string[]>(() => {
+    switch (mcpCapabilityLane.value) {
+        case "docker-frozen":
+            return [
+                t("workspace.mcpCapabilityDockerFrozen"),
+                t("workspace.mcpCapabilityDockerNoFallback"),
+            ];
+        case "host":
+            return [
+                t("workspace.mcpCapabilityHostProcess"),
+                t("workspace.mcpCapabilityHostAdvisory"),
+            ];
+        case "mxc":
+            return [
+                t("workspace.mcpCapabilityMxcHostProcess"),
+                t("workspace.mcpCapabilityMxcBoundary"),
+            ];
+        default:
+            return [t("workspace.mcpCapabilityUnknown")];
+    }
+});
 const executionStatusIcon = computed(() =>
     executionSpecSnapshot.value?.status === "assigned" ? CircleCheck : CircleHelp,
 );
@@ -116,6 +145,22 @@ function handleExecutionModeChange(value: string): void {
 <template>
     <article class="rounded-lg border bg-card/50 p-5">
         <h2 class="font-medium">{{ t("workspace.environmentExecutionTitle") }}</h2>
+        <div
+            class="mt-3 rounded-md border bg-muted/20 p-3 text-xs"
+            data-testid="workspace-mcp-capability"
+            :data-lane="mcpCapabilityLane"
+        >
+            <p class="font-medium">{{ t("workspace.mcpCapabilityTitle") }}</p>
+            <ul class="mt-1 space-y-1 text-muted-foreground">
+                <li
+                    v-for="(line, index) in mcpCapabilityLines"
+                    :key="`${mcpCapabilityLane}-${index}`"
+                    data-testid="workspace-mcp-capability-line"
+                >
+                    {{ line }}
+                </li>
+            </ul>
+        </div>
         <dl class="mt-4 grid gap-x-6 gap-y-4 text-sm xl:grid-cols-2">
             <div class="flex items-start justify-between gap-4">
                 <dt class="shrink-0 text-muted-foreground">

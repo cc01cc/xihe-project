@@ -4,15 +4,8 @@ import { createI18n } from "vue-i18n";
 import WorkspaceMcpPanel from "../WorkspaceMcpPanel.vue";
 import type * as apiModule from "../../../../composables/api";
 
-// PLAN-0759 / BL-548: the OAuth block must survive the CP round-trip so the
-// authorize entry renders. Before the fix PUT dropped oauth and GET rebuilt
-// {url,type} only, so getRemoteServers() always returned [] and the entry was
-// unreachable. These tests pin the UI-side contract (field names + rendering).
-const { getMcpConfig, saveMcpConfig, startOAuthSession, completeOAuthSession } = vi.hoisted(() => ({
-    getMcpConfig: vi.fn<typeof apiModule.api.getMcpConfig>(),
-    saveMcpConfig: vi.fn<typeof apiModule.api.saveMcpConfig>(),
-    startOAuthSession: vi.fn<typeof apiModule.api.startOAuthSession>(),
-    completeOAuthSession: vi.fn<typeof apiModule.api.completeOAuthSession>(),
+const { getMcpServerStatus } = vi.hoisted(() => ({
+    getMcpServerStatus: vi.fn<typeof apiModule.api.getMcpServerStatus>(),
 }));
 vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -20,48 +13,69 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
         ...actual,
         api: {
             ...actual.api,
-            getMcpConfig,
-            saveMcpConfig,
-            startOAuthSession,
-            completeOAuthSession,
+            getMcpServerStatus,
         },
     };
 });
 
+// `WorkspaceMcpPanel` reads the effective tools through `services/workspaceMcp`,
+// which calls the shared `request()` directly. Stub that module so the panel's
+// switch list resolves without MSW and the capability block is the only variable.
+vi.mock("../../../../services/workspaceMcp", () => ({
+    fetchWorkspaceMcpEffective: vi.fn(async () => []),
+    fetchWorkspaceMcpDisabled: vi.fn(async () => []),
+    saveWorkspaceMcpDisabled: vi.fn(async () => undefined),
+}));
+
 const i18n = createI18n({
     legacy: false,
-    locale: "zh",
+    locale: "zh-Hans",
     messages: {
-        zh: {
-            common: { loading: "加载中", save: "保存", saved: "已保存", cancel: "取消" },
-            settings: {
-                domainMcp: "MCP",
-                mcpJsonPlaceholder: "MCP 配置 JSON",
-                invalidJson: "JSON 格式无效",
-                saveFailed: "保存失败",
-                authorizationFailed: "授权失败",
-                authorize: "授权",
-                authorized: "已授权",
-                mcpOAuthHint: "配置 OAuth 后可在此授权",
+        "zh-Hans": {
+            common: { loading: "加载中", retry: "重试" },
+            settings: { domainMcp: "MCP" },
+            workspace: {
+                mcpWorkspaceSubtitle: "实例注册的服务默认继承；这里只维护开关。",
+                mcpWorkspaceEnabled: "启用",
+                mcpWorkspaceDisabled: "已关闭",
+                mcpWorkspaceOwnerOnly: "只有工作区所有者可以开关 MCP 工具",
+                mcpWorkspaceEmptyTitle: "实例尚未提供 MCP 工具",
+                mcpWorkspaceEmptyHint: "MCP 由实例管理员统一注册；工作区只维护开关。",
+                mcpWorkspaceEmptyAction: "前往设置 → 工具 → MCP",
+                mcpWorkspaceLoadFailed: "MCP 工具清单加载失败",
+                mcpCapabilityTitle: "MCP 运行位置与隔离边界",
+                mcpCapabilityHostProcess:
+                    "stdio MCP 作为 Windows 宿主进程运行，不在 MXC 沙盒内。",
+                mcpCapabilityHostAdvisory:
+                    "host 执行不受限制：这里的路径范围只是提示，不是操作系统强制边界。",
+                mcpCapabilityMxcHostProcess:
+                    "stdio MCP 作为 Windows 宿主进程运行，不进入 MXC 沙盒。",
+                mcpCapabilityMxcBoundary:
+                    "MXC 只隔离 Runtime 的 Job / 命令执行面，不隔离 MCP 宿主进程。",
+                mcpCapabilityDockerFrozen: "Docker 执行后端已冻结：MCP 不可用。",
+                mcpCapabilityDockerNoFallback: "不会静默回退到 host。",
+                mcpCapabilityUnknown: "暂时无法读取 MCP 运行位置；可刷新后重试。",
             },
         },
     },
 });
 
-function remoteConfig() {
+function mcpStatus(
+    lane: "host" | "mxc" | "docker-frozen" | "unsupported",
+    executionMode?: "docker" | "windows-mxc" | "windows-host",
+) {
     return {
-        mcpServers: {
-            "remote-demo": {
-                url: "https://example.com/mcp",
-                type: "http",
-                oauth: {
-                    clientId: "client-123",
-                    authorizationEndpoint: "https://auth.example.com/authorize",
-                    tokenEndpoint: "https://auth.example.com/token",
-                    redirectUri: "http://localhost:5173/oauth/callback",
-                    scope: "mcp:read",
-                },
-            },
+        servers: [],
+        count: 0,
+        executionMode,
+        hostLane: {
+            lane,
+            processHost: "windows-host",
+            hostProcess: true,
+            entersMxcSandbox: false,
+            pathScopeAdvisoryOnly: lane === "host",
+            available: lane !== "docker-frozen" && lane !== "unsupported",
+            reason: lane === "docker-frozen" ? "docker-frozen" : null,
         },
     };
 }
@@ -73,41 +87,59 @@ function mountPanel() {
     });
 }
 
-describe("WorkspaceMcpPanel remote OAuth (PLAN-0759)", () => {
+describe("WorkspaceMcpPanel MCP capability declaration (task-1793)", () => {
     beforeEach(() => {
-        getMcpConfig.mockReset();
-        saveMcpConfig.mockReset();
-        startOAuthSession.mockReset();
-        completeOAuthSession.mockReset();
+        getMcpServerStatus.mockReset();
         window.history.replaceState({}, "", "/workspace/ws-1");
     });
 
-    it("renders the authorize entry for a remote server with a complete oauth block", async () => {
-        getMcpConfig.mockResolvedValue(remoteConfig());
+    it("MXC: shows the host-process statement and the MXC boundary", async () => {
+        getMcpServerStatus.mockResolvedValue(mcpStatus("mxc", "windows-mxc"));
         const wrapper = mountPanel();
         await flushPromises();
-        const entry = wrapper.find('[data-testid="remote-mcp-remote-demo"]');
-        expect(entry.exists()).toBe(true);
-        expect(entry.text()).toContain("remote-demo");
-        // The authorize button sits inside the entry row (no dedicated testid); assert
-        // its presence via the row's button element.
-        expect(entry.find("button").exists()).toBe(true);
+
+        const block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("mxc");
+        expect(block.text()).toContain("Windows 宿主进程");
+        expect(block.text()).toContain("不进入 MXC 沙盒");
+        expect(block.text()).toContain("Job / 命令执行");
     });
 
-    it("keeps the oauth block when saving the edited JSON", async () => {
-        getMcpConfig.mockResolvedValue(remoteConfig());
-        saveMcpConfig.mockResolvedValue({ status: "ok" });
+    it("host: shows unrestricted execution and advisory-only path scope", async () => {
+        getMcpServerStatus.mockResolvedValue(mcpStatus("host", "windows-host"));
         const wrapper = mountPanel();
         await flushPromises();
-        const textarea = wrapper.find('[data-testid="mcp-config-textarea"]');
-        await textarea.setValue(JSON.stringify(remoteConfig().mcpServers));
-        await wrapper.find('[data-testid="mcp-config-save"]').trigger("click");
+
+        const block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("host");
+        expect(block.text()).toContain("不受限制");
+        expect(block.text()).toContain("只是提示");
+        expect(block.text()).toContain("不是操作系统强制边界");
+    });
+
+    it("docker: marks frozen / unavailable without claiming a host fallback", async () => {
+        getMcpServerStatus.mockResolvedValue(mcpStatus("docker-frozen", "docker"));
+        const wrapper = mountPanel();
         await flushPromises();
-        expect(saveMcpConfig).toHaveBeenCalled();
-        // saveMcpConfig(wsId, mcpServersJsonString) — the panel must serialize the
-        // parsed object itself; api.ts wraps it in { mcpServers }.
-        const sent = saveMcpConfig.mock.calls[0][1] as string;
-        expect(typeof sent).toBe("string");
-        expect(JSON.parse(sent)).toEqual(remoteConfig().mcpServers);
+
+        const block = wrapper.get('[data-testid="workspace-mcp-capability"]');
+        expect(block.attributes("data-lane")).toBe("docker-frozen");
+        expect(block.text()).toContain("已冻结");
+        expect(block.text()).toContain("不可用");
+        expect(block.text()).toContain("不会静默回退到 host");
+        expect(block.text()).not.toContain("作为 Windows 宿主进程运行");
+    });
+
+    it("status read failure degrades only the declaration; the switch list still loads", async () => {
+        getMcpServerStatus.mockRejectedValue(new Error("runtime down"));
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-testid="workspace-mcp-capability"]').attributes("data-lane"),
+        ).toBe("unknown");
+        expect(wrapper.get('[data-testid="workspace-mcp-capability"]').text()).toContain(
+            "暂时无法读取 MCP 运行位置",
+        );
     });
 });
