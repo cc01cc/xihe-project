@@ -36,6 +36,8 @@ does not consume JSON manifests.
 - `GET /api/v1/health` is public.
 - `GET /api/v1/status` and `GET /api/v1/version` require a static local bearer
   token from `XH_MOON_CP_RESEARCH_TOKEN`.
+- Bearer auth schemes are ASCII case-insensitive per RFC 6750; the token value
+  itself remains case-sensitive.
 - `version.commit` comes from `XH_MOON_CP_COMMIT`; a missing value is reported
   as JSON `null`, not invented.
 - Errors use the OpenAPI `ProblemDetails` envelope and carry `X-Request-ID`.
@@ -101,12 +103,12 @@ The fixture separates `PASS`, `SKIP`, and `FAIL`:
   in `skipReason`; a SKIP that stops matching becomes `FAIL`.
 - `FAIL`: the request or expectation did not match; the smoke exits non-zero.
 
-The current HTTP/auth fixture intentionally marks one gap: `auth-lowercase-bearer`.
-RFC 6750 says the auth scheme is case-insensitive; this slice only accepts the
-exact `Bearer ` prefix, so a lowercase `bearer` request is a 401 today. That is
-an explicit gap, not a compatibility claim.
+The HTTP/auth fixture covers lowercase and mixed-case bearer schemes. RFC 6750
+says the auth scheme is case-insensitive, and both variants now match the Go
+research surface. No HTTP fixture case remains a `SKIP`: 13 fixture requests and
+3 negative scenarios pass against a real listener.
 
-`moon test --target native` currently runs 16 tests. It includes the 26-case
+`moon test --target native` currently runs 21 tests. It includes the 26-case
 JWT fixture, the 22-case atom structure guard and the 21 non-canonical atom
 semantics cases; the canonical atom case and BCrypt remain unsupported.
 

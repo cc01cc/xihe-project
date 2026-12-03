@@ -142,15 +142,29 @@
       "path": "/api/v1/status",
       "auth": false,
       "authHeader": "bearer research-token",
-      "required": false,
-      "skip": "RFC 6750 auth scheme is case-insensitive; this research slice accepts only the exact 'Bearer ' prefix. Keep as an explicit gap, not parity.",
       "expect": {
-        "status": 401,
-        "contentType": "application/problem+json",
-        "required": ["type", "title", "status", "code", "detail", "requestId"],
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "timestamp", "research", "services"],
         "equals": {
-          "code": "AUTHORIZATION_REQUIRED",
-          "status": 401
+          "status": "degraded",
+          "research": true
+        }
+      }
+    },
+    {
+      "id": "auth-mixed-case-bearer",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "auth": false,
+      "authHeader": "bEaReR research-token",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "required": ["status", "timestamp", "research", "services"],
+        "equals": {
+          "status": "degraded",
+          "research": true
         }
       }
     },

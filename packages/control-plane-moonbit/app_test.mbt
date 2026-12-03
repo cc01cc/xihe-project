@@ -38,6 +38,51 @@ test "status requires bearer token" {
   assert_true(response.body.contains("\"code\":\"AUTHORIZATION_REQUIRED\""))
 }
 
+test "bearer auth scheme is case-insensitive" {
+  let headers : @http.Headers = Map([
+    (@http.CaseInsensitiveString("Authorization"), "bearer research-token"),
+  ])
+  let request : @http.Request = {
+    meth: @http.Get,
+    path: "/api/v1/status",
+    headers,
+  }
+  let response = @app.handle_request(test_config(Some("1c2a06d95")), request)
+  assert_eq(response.status, 200)
+
+  let mixed_headers : @http.Headers = Map([
+    (@http.CaseInsensitiveString("Authorization"), "bEaReR research-token"),
+  ])
+  let mixed_request : @http.Request = {
+    meth: @http.Get,
+    path: "/api/v1/status",
+    headers: mixed_headers,
+  }
+  let mixed_response = @app.handle_request(test_config(Some("1c2a06d95")), mixed_request)
+  assert_eq(mixed_response.status, 200)
+}
+
+test "bearer auth still rejects malformed prefixes" {
+  let headers = [
+    "Bearer",
+    "Bearer ",
+    "Bearer  research-token",
+    "Basic research-token",
+  ]
+  for header in headers {
+    let request_headers : @http.Headers = Map([
+      (@http.CaseInsensitiveString("Authorization"), header),
+    ])
+    let request : @http.Request = {
+      meth: @http.Get,
+      path: "/api/v1/status",
+      headers: request_headers,
+    }
+    let response = @app.handle_request(test_config(Some("1c2a06d95")), request)
+    assert_eq(response.status, 401)
+  }
+}
+
 test "version is shaped and reports missing metadata" {
   let headers : @http.Headers = Map([
     (@http.CaseInsensitiveString("Authorization"), "Bearer research-token"),

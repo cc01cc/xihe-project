@@ -96,15 +96,30 @@ fn path_only(path : String) -> String {
   }
 }
 
+fn is_bearer_prefix(value : String) -> Bool {
+  let chars = value.to_array()
+  if chars.length() < 7 {
+    return false
+  }
+  chars[0].to_ascii_lowercase() == 'b' &&
+  chars[1].to_ascii_lowercase() == 'e' &&
+  chars[2].to_ascii_lowercase() == 'a' &&
+  chars[3].to_ascii_lowercase() == 'r' &&
+  chars[4].to_ascii_lowercase() == 'e' &&
+  chars[5].to_ascii_lowercase() == 'r' &&
+  chars[6] == ' '
+}
+
 fn authorized(config : Config, request : @http.Request) -> Bool {
   if config.token == "" {
     return false
   }
   match request.headers.get("Authorization") {
     Some(value) =>
-      match value.strip_prefix("Bearer ") {
-        Some(token) => token.to_owned() == config.token
-        None => false
+      if is_bearer_prefix(value) {
+        value[7:].to_owned() == config.token
+      } else {
+        false
       }
     None => false
   }

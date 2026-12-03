@@ -397,8 +397,12 @@ try {
   $listener.Stop()
 }
 
-$results | ConvertTo-Json -Depth 12 |
-  Set-Content -LiteralPath $resultPath -Encoding utf8
+$json = ($results | ConvertTo-Json -Depth 12).Replace("`r`n", "`n")
+[System.IO.File]::WriteAllText(
+  $resultPath,
+  "$json`n",
+  [System.Text.UTF8Encoding]::new($false)
+)
 
 $all = @($results.cases) + @($results.negatives)
 $failed = @($all | Where-Object { $_.status -eq "FAIL" })
