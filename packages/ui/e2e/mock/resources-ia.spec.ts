@@ -478,17 +478,17 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         }
     });
 
-    test("知识库是后端缺口（G3）：资源区给缺口说明页，左栏那一行不可点", async ({ page }) => {
+    test("知识库是后端缺口（G3）：资源区给缺口说明页，左栏那一行可进入解释页", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         await page.goto("/resources/knowledge");
         await expect(page.getByTestId("resources-knowledge-gap")).toBeVisible();
         // 缺口资源没有层 tab（一层都不存在，画 tab 就是编造能力）。
         await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
 
-        const gapRow = page.getByTestId("settings-nav-resource-gap-knowledge");
+        const gapRow = page.getByTestId("settings-nav-resource-knowledge");
         await expect(gapRow).toBeVisible();
-        await expect(gapRow).toHaveAttribute("aria-disabled", "true");
-        await expect(page.getByTestId("settings-nav-resource-knowledge")).toHaveCount(0);
+        await expect(gapRow).toHaveAttribute("href", "/resources/knowledge");
+        await expect(page.getByTestId("settings-nav-resource-gap-knowledge")).toHaveCount(0);
     });
 });
 

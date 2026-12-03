@@ -694,7 +694,7 @@ test.describe("task-83 ③ 对比度扫描", () => {
         await gotoPage(page, "/resources/knowledge", "resources-knowledge-gap");
         const knowledgeRatio = await textContrast(
             page,
-            '[data-testid="settings-nav-resource-gap-label-knowledge"]',
+            '[data-testid="settings-nav-resource-knowledge"]',
         );
         console.log("[contrast] knowledge-gap-label => " + knowledgeRatio + ":1");
         expect(knowledgeRatio).toBeGreaterThanOrEqual(AA_BODY);
