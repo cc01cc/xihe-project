@@ -15,6 +15,7 @@ import (
 
 	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/buildinfo"
 	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/conformance"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/triggerruntime"
 )
 
 const fixtureToken = "fixture-token-1760"
@@ -72,6 +73,59 @@ func TestVersionUsesProvidedBuildIdentity(t *testing.T) {
 	if body.Modules.Agent.Version != nil || body.Modules.Runtime.Version != nil {
 		t.Fatal("agent/runtime must remain null in the research slice")
 	}
+}
+
+func TestServiceStatusReportsOptionalTriggerDatabase(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(mustHandler(t, testConfig()))
+	defer server.Close()
+
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/status", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+fixtureToken)
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var body statusResponse
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	postgres := findService(body.Services, "postgres")
+	if postgres == nil || postgres.Status != "not_configured" ||
+		!strings.Contains(postgres.Detail, "RAG data plane is not wired") {
+		t.Fatalf("postgres status = %+v", postgres)
+	}
+
+	configured := testConfig()
+	configured.SubscriptionService = &triggerruntime.SubscriptionService{}
+	configuredHandler, err := NewHandler(configured)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	request = httptest.NewRequest(http.MethodGet, "/api/v1/status", nil)
+	request.Header.Set("Authorization", "Bearer "+fixtureToken)
+	configuredHandler.ServeHTTP(recorder, request)
+	if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	postgres = findService(body.Services, "postgres")
+	if postgres == nil || postgres.Status != "configured" {
+		t.Fatalf("configured postgres status = %+v", postgres)
+	}
+}
+
+func findService(services []serviceHealth, key string) *serviceHealth {
+	for index := range services {
+		if services[index].Key == key {
+			return &services[index]
+		}
+	}
+	return nil
 }
 
 func TestRequestIDAndProblemEnvelope(t *testing.T) {

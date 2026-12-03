@@ -80,6 +80,12 @@ func (handler *api) ServiceStatus(w http.ResponseWriter, r *http.Request) {
 	if !handler.authorize(w, r) {
 		return
 	}
+	postgresStatus := "not_configured"
+	postgresDetail := "trigger subscription database is optional; RAG data plane is not wired"
+	if handler.subscriptions != nil {
+		postgresStatus = "configured"
+		postgresDetail = "trigger subscription database connected; RAG data plane is not wired"
+	}
 	writeJSON(w, http.StatusOK, statusResponse{
 		Status:    "degraded",
 		Timestamp: nowMillis(),
@@ -92,7 +98,7 @@ func (handler *api) ServiceStatus(w http.ResponseWriter, r *http.Request) {
 				ResponseMs: int64Ptr(0),
 				Detail:     "system HTTP surface only; no business services loaded",
 			},
-			{Name: "PostgreSQL", Key: "postgres", Status: "not_configured"},
+			{Name: "PostgreSQL", Key: "postgres", Status: postgresStatus, Detail: postgresDetail},
 			{Name: "Agent", Key: "agent", Status: "not_configured"},
 			{Name: "Runtime", Key: "runtime", Status: "not_configured"},
 		},
