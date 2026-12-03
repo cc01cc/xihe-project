@@ -193,7 +193,7 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 		EventType:          EventCalendarStartingSoon,
 		HandlerKind:        HandlerAutomation,
 		ActionKind:         ActionNotifyHuman,
-		ActionSpec:         mustJSON(map[string]any{"kind": "notify_human", "selector": "participants", "title": "Trigger runtime probe"}),
+		ActionSpec:         mustJSON(map[string]any{"selector": "participants", "title": "Trigger runtime probe"}),
 		Enabled:            true,
 	}
 	producer := NewProducer(app)
@@ -333,7 +333,7 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 	failureSubscription.ID = newUUID()
 	failureSubscription.WorkspaceID = failureWorkspaceID
 	failureSubscription.ActionSpec = mustJSON(map[string]any{
-		"kind": "notify_human", "selector": "participants", "title": "Trigger retry probe",
+		"selector": "participants", "title": "Trigger retry probe",
 	})
 	if _, err := producer.Publish(ctx, failureEvent, failureSubscription); err != nil {
 		return cases, fmt.Errorf("publish retry event: %w", err)

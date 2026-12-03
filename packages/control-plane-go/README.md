@@ -203,3 +203,35 @@ directory. Last recorded result before the filter slice: 13/13 PASS. The probe
 still does not prove Java worker parity, active-human reauthorization, filter
 evaluation, webhook ingress, or file-event production; those remain
 `UNVERIFIED`.
+
+## Automation subscription HTTP slice
+
+`cmd/xh-go-cp` can expose the generated OpenAPI automation-subscription routes
+when an isolated trigger database is supplied:
+
+```powershell
+$env:XH_GO_CP_RESEARCH_TOKEN = '<local-test-token>'
+$env:XH_GO_CP_TRIGGER_DSN = 'postgres://<role>@127.0.0.1:<port>/<database>?sslmode=disable'
+go run ./cmd/xh-go-cp
+```
+
+The implemented routes are:
+
+- `GET /api/v1/workspaces/{workspaceId}/automation/subscriptions`
+- `POST /api/v1/workspaces/{workspaceId}/automation/subscriptions`
+- `PATCH /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}`
+- `DELETE /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}`
+
+The slice reuses the closed event/filter/action vocabulary, derives
+`handler_kind` from `actionKind`, requires `expectedRevision` for PATCH/DELETE,
+soft-disables on DELETE, and cancels pending deliveries when disabling. Advice
+subscriptions are not writable through this automation face.
+
+Without `XH_GO_CP_TRIGGER_DSN`, these four routes answer `501 UNSUPPORTED`
+instead of fabricating an in-memory success. The static research bearer token
+still represents one configured user principal
+(`XH_GO_CP_RESEARCH_PRINCIPAL_ID`); production JWT validation, workspace
+membership checks, and the `AUTOMATION_SELF_MANAGE`/`AUTOMATION_MANAGE` atom
+evaluation remain outside this slice. The HTTP tests use a fake repository and
+authority to verify self/manage visibility, revision conflicts, and delivery
+cancellation without a database.

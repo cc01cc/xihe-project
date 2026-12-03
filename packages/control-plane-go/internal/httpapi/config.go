@@ -6,9 +6,15 @@ import (
 	"time"
 
 	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/buildinfo"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/triggerruntime"
 )
 
 var stackIDPattern = regexp.MustCompile(`^stack-[1-8]$`)
+var principalIDPattern = regexp.MustCompile(
+	`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`,
+)
+
+const defaultResearchPrincipalID = "00000000-0000-4000-8000-000000000001"
 
 // Config describes the research slice. Token is a static local test gate, not
 // a replacement for CP JWT validation.
@@ -18,6 +24,11 @@ type Config struct {
 	ReleaseChannel string
 	StartedAt      time.Time
 	Build          buildinfo.Info
+
+	// ResearchPrincipalID is the single authenticated caller represented by the
+	// static research token. Production JWT/workspace authority replaces it.
+	ResearchPrincipalID string
+	SubscriptionService *triggerruntime.SubscriptionService
 }
 
 func (config Config) normalized() (Config, error) {
@@ -29,6 +40,12 @@ func (config Config) normalized() (Config, error) {
 	}
 	if !stackIDPattern.MatchString(config.StackID) {
 		return Config{}, fmt.Errorf("stack id must match %s", stackIDPattern.String())
+	}
+	if config.ResearchPrincipalID == "" {
+		config.ResearchPrincipalID = defaultResearchPrincipalID
+	}
+	if !principalIDPattern.MatchString(config.ResearchPrincipalID) {
+		return Config{}, fmt.Errorf("research principal id must be a UUID")
 	}
 	if config.ReleaseChannel == "" {
 		config.ReleaseChannel = "dev"

@@ -78,6 +78,8 @@ type Subscription struct {
 	ActionKind             ActionKind
 	ActionSpec             json.RawMessage
 	Enabled                bool
+	EnabledSince           time.Time
+	Revision               int
 	CreatedByPrincipalKind string
 	CreatedByPrincipalID   string
 }
@@ -190,6 +192,13 @@ func validateSubscription(subscription *Subscription) ([]byte, []byte, error) {
 	if _, ok := actionKinds[subscription.ActionKind]; !ok {
 		return nil, nil, fmt.Errorf("unsupported action kind %q", subscription.ActionKind)
 	}
+	if subscription.HandlerKind != requiredHandler(subscription.ActionKind) {
+		return nil, nil, errors.New("handler kind does not match action kind")
+	}
+	if !actionAllowed(subscription.ActionKind, subscription.EventType) {
+		return nil, nil, fmt.Errorf("action %q is not allowed for event type %q",
+			subscription.ActionKind, subscription.EventType)
+	}
 	filter, err := normalizeJSONObject(subscription.FilterJSON, "subscription filter")
 	if err != nil {
 		return nil, nil, err
@@ -199,6 +208,9 @@ func validateSubscription(subscription *Subscription) ([]byte, []byte, error) {
 	}
 	action, err := normalizeJSONObject(subscription.ActionSpec, "subscription action spec")
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := validateActionSpec(subscription.ActionKind, action); err != nil {
 		return nil, nil, err
 	}
 	if subscription.CreatedByPrincipalKind == "" {

@@ -7,13 +7,16 @@ import (
 	"strings"
 
 	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/openapi"
+	"github.com/cc01cc/xihe-agent-private/packages/control-plane-go/internal/triggerruntime"
 	"github.com/go-chi/chi/v5"
 )
 
 type api struct {
 	openapi.Unimplemented
-	config    Config
-	tokenHash [sha256.Size]byte
+	config        Config
+	tokenHash     [sha256.Size]byte
+	subscriptions *triggerruntime.SubscriptionService
+	caller        triggerruntime.Principal
 }
 
 // NewHandler builds the generated chi router. Only the system handlers are
@@ -24,8 +27,13 @@ func NewHandler(config Config) (http.Handler, error) {
 		return nil, err
 	}
 	handler := &api{
-		config:    normalized,
-		tokenHash: sha256.Sum256([]byte(normalized.Token)),
+		config:        normalized,
+		tokenHash:     sha256.Sum256([]byte(normalized.Token)),
+		subscriptions: normalized.SubscriptionService,
+		caller: triggerruntime.Principal{
+			Kind: "user",
+			ID:   normalized.ResearchPrincipalID,
+		},
 	}
 
 	router := chi.NewRouter()
