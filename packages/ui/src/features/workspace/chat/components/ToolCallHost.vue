@@ -24,7 +24,12 @@ import ReadToolCard, { type ReadCardView } from "./ReadToolCard.vue";
 import BrowserToolCard, { type BrowserCardView } from "./BrowserToolCard.vue";
 import ToolCallCard from "./ToolCallCard.vue";
 
-const props = defineProps<{ toolCall: ToolCall; actor?: ProcessRowActor }>();
+const props = defineProps<{
+    toolCall: ToolCall;
+    actor?: ProcessRowActor;
+    /** Parent session context is required to address a run entity. */
+    sessionId?: string;
+}>();
 const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
 
 const JOB_TOOL_NAMES = [
@@ -401,6 +406,7 @@ const EMPTY_READ_VIEW: ReadCardView = {
         v-else
         :tool-call="toolCall"
         :actor="actor"
+        :session-id="sessionId"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
     />

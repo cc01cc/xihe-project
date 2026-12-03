@@ -771,6 +771,7 @@ onUnmounted(() => {
                     :key="tc.id"
                     :tool-call="tc"
                     :actor="actorForRows"
+                    :session-id="message.sessionId"
                     @approve="emit('approve', $event)"
                     @reject="emit('reject', $event)"
                 />

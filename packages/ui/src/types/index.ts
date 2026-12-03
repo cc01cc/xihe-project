@@ -1,4 +1,5 @@
 import type { ProviderConnectionStatus } from "./providerConnection";
+import type { ToolCallEntityRef } from "../lib/toolEntityRefs";
 import type { InjectionKey, Ref } from "vue";
 
 export interface SessionContext {
@@ -511,6 +512,8 @@ export interface ToolCall {
     waitingOn?: ToolCallWaitingOn | null;
     /** PLAN-0344: durable job archival summary restored from the messages DTO after refresh. */
     jobSummary?: JobSummary;
+    /** task-1806: bounded navigation metadata attached to the tool result. */
+    entityRefs?: ToolCallEntityRef[];
     /**
      * PLAN-0649: CP's refusal/short-circuit code (`DELEGATION_LIMIT_EXCEEDED`, …).
      *

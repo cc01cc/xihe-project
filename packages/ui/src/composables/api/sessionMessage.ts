@@ -3,6 +3,7 @@ import { readActiveWorkspaceId } from "../../lib/workspaceContext";
 import { request, apiRaw, apiDelete } from "./_core";
 import { asRecord, normalizeSession } from "./_normalize";
 import type { SessionResponse, ApiFollowUpQueueSnapshot } from "./_types";
+import type { WireToolEntityRef } from "../../lib/toolEntityRefs";
 
 export interface ApiFollowUpCreateRequest {
     content: string;
@@ -131,6 +132,8 @@ export type ApiSessionMessage = {
         truncated?: boolean;
         /** PLAN-0649: CP refusal code; the durable body stays a placeholder. */
         refusalCode?: string;
+        /** task-1806: bounded navigation metadata copied from the durable result. */
+        entityRefs?: WireToolEntityRef[];
     }>;
     toolCallsTruncated?: boolean;
     toolCallsTotal?: number;

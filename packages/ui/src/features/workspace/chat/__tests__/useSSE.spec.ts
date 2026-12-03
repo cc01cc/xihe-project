@@ -681,6 +681,61 @@ describe("tool events → live message toolCalls (PLAN-0342 T1.5)", () => {
         expect(chatStore.isStreaming(SESSION_ID)).toBe(false);
     });
 
+    it("carries normalized entity refs from tool_result into the live card", async () => {
+        const transport = createTransportController(),
+            { connect } = useSSE(SESSION_ID);
+        connect();
+        await flushPromises();
+        const chatStore = useChatStore();
+
+        await transport.simulateMessage(
+            "tool_call",
+            JSON.stringify({
+                type: "tool_call",
+                tool: "team_task_create",
+                arguments: {},
+                run_id: "lc-task-1",
+                runId: RUN_ID,
+                toolCallId: "tc-task-1",
+            }),
+        );
+        await transport.simulateMessage(
+            "tool_result",
+            JSON.stringify({
+                type: "tool_result",
+                tool: "team_task_create",
+                result: "created",
+                run_id: "lc-task-1",
+                runId: RUN_ID,
+                toolCallId: "tc-task-1",
+                entityRefs: [
+                    {
+                        kind: "task",
+                        id: "task-1",
+                        workspaceId: WORKSPACE_ID,
+                        label: "Fix login",
+                    },
+                    {
+                        kind: "task",
+                        id: "task-1",
+                        workspaceId: WORKSPACE_ID,
+                        label: "duplicate",
+                    },
+                    { kind: "task", id: "../../etc/passwd" },
+                ],
+            }),
+        );
+
+        expect(chatStore.getMessages(SESSION_ID)[0].toolCalls?.[0].entityRefs).toEqual([
+            {
+                kind: "task",
+                id: "task-1",
+                workspaceId: WORKSPACE_ID,
+                label: "Fix login",
+            },
+        ]);
+    });
+
     it("merges tool_result by run_id when the wire ids differ", async () => {
         // Real wire shape: `tool_call` carries the tool-run id in both
         // `toolCallId` and `run_id`, while `tool_result` carries the model's

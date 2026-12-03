@@ -14,11 +14,15 @@ import type { ProcessRowActor } from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
 import { formatToolDuration, toolStatusIcon, toolStatusTone } from "./toolCallStatus";
 import ShortIdText from "../../../../components/ShortIdText.vue";
+import EntityPeekTrigger from "../../../../components/EntityPeekTrigger.vue";
+import { toolCallEntityRefViews } from "../../../../lib/toolEntityRefs";
 
 const props = defineProps<{
     toolCall: ToolCall;
     /** PLAN-0659 T1.2：产出主体徽标；由消息按「线程是否混主体」决定传不传。 */
     actor?: ProcessRowActor;
+    /** Parent session context; used only to address a run entity. */
+    sessionId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -103,6 +107,7 @@ const argumentsSummary = computed(() => {
 const duration = computed(() =>
     formatToolDuration(props.toolCall.startedAt, props.toolCall.completedAt),
 );
+const entityRefs = computed(() => toolCallEntityRefViews(props.toolCall, props.sessionId));
 
 /** task-988: the projected result is a bounded preview; the local cut is 2000 chars. */
 const resultLength = computed(() =>
@@ -285,6 +290,30 @@ async function loadJobOutput(reset: boolean) {
         v-model:expanded="expanded"
     >
         <template #extra>
+            <div
+                v-if="entityRefs.length"
+                class="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/60 px-2 py-1"
+                data-testid="tool-entity-refs"
+            >
+                <template v-for="entity in entityRefs" :key="entity.key">
+                    <EntityPeekTrigger
+                        v-if="entity.refValue"
+                        :ref-value="entity.refValue"
+                        :label="entity.label"
+                        trigger-class="max-w-full truncate rounded bg-background px-1.5 py-0.5 text-xs text-foreground hover:bg-accent"
+                        data-testid="tool-entity-ref-link"
+                        :data-entity-kind="entity.kind"
+                        >{{ entity.label }}</EntityPeekTrigger
+                    >
+                    <span
+                        v-else
+                        class="max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+                        data-testid="tool-entity-ref-text"
+                        :data-entity-kind="entity.kind"
+                        >{{ entity.label }}</span
+                    >
+                </template>
+            </div>
             <div
                 v-if="toolCall.waitingOn"
                 class="flex min-w-0 items-center justify-between gap-3 border-t border-border/60 px-2 py-1 text-xs text-muted-foreground"

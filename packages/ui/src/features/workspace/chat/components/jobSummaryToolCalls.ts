@@ -1,4 +1,5 @@
 import type { JobSummary, MessagePart, ToolCall } from "../../../../types";
+import { normalizeToolEntityRefs, type WireToolEntityRef } from "../../../../lib/toolEntityRefs";
 
 /**
  * PLAN-0344 T1.4 / PLAN-0465 T2.2：messages DTO 的 `jobSummary` → tool 卡片。
@@ -46,6 +47,8 @@ export interface HistoryToolCall {
      * can still be `completed`.
      */
     refusalCode?: string;
+    /** task-1806: navigation metadata persisted with the bounded result snapshot. */
+    entityRefs?: WireToolEntityRef[];
 }
 
 /**
@@ -62,14 +65,19 @@ export function mergeHistoryToolCalls(
     const jobsById = new Map(jobCards.map((card) => [card.id, card]));
     const merged: ToolCall[] = [];
     for (const call of toolCalls) {
-        const job = jobsById.get(call.id);
+        const job = jobsById.get(call.id),
+            entityRefs = normalizeToolEntityRefs(call.entityRefs),
+            normalized = {
+                ...call,
+                ...(entityRefs.length ? { entityRefs } : { entityRefs: undefined }),
+            };
         if (!job) {
-            merged.push({ ...call });
+            merged.push(normalized);
             continue;
         }
         jobsById.delete(call.id);
         merged.push({
-            ...call,
+            ...normalized,
             status: job.status,
             startedAt: call.startedAt ?? job.startedAt,
             completedAt: call.completedAt ?? job.completedAt,

@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 9500,
-    "unique": 4750,
+    "total": 9502,
+    "unique": 4751,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -751,6 +751,7 @@
         "common.entityPeek.kind.announcement",
         "common.entityPeek.kind.calendar",
         "common.entityPeek.kind.decision",
+        "common.entityPeek.kind.run",
         "common.entityPeek.kind.session",
         "common.entityPeek.kind.task",
         "common.entityPeek.maskedTitle",

@@ -96,6 +96,33 @@ describe("mergeHistoryToolCalls", () => {
             refusalCode: "DELEGATION_LIMIT_EXCEEDED",
         });
     });
+
+    it("carries task-1806 entityRefs through the history mapping", () => {
+        const cards = mergeHistoryToolCalls(
+            [
+                {
+                    id: "call-10",
+                    name: "team_task_create",
+                    arguments: "{}",
+                    status: "completed",
+                    startedAt: "2026-12-04T10:00:00Z",
+                    entityRefs: [
+                        {
+                            kind: "task",
+                            id: "task-1",
+                            workspaceId: "ws-1",
+                            label: "Fix login",
+                        },
+                    ],
+                },
+            ],
+            undefined,
+        );
+
+        expect(cards?.[0].entityRefs).toEqual([
+            { kind: "task", id: "task-1", workspaceId: "ws-1", label: "Fix login" },
+        ]);
+    });
 });
 
 /**

@@ -6,6 +6,7 @@ import { useCheckpointStore } from "../../../../stores/checkpoint";
 import { useChatStore } from "../stores/chat.ts";
 import { logger } from "../../../../lib/logger";
 import { normalizeRefusalCode, presentError } from "../../../../lib/errorMessages";
+import { normalizeToolEntityRefs } from "../../../../lib/toolEntityRefs";
 import { chatTransport } from "../../../../services/chatTransport";
 import { notifySessionConnection, notifySessionEvent } from "../sessionEvents";
 import { applyTransportAttempt, applyTransportProgress } from "../transportLive";
@@ -320,7 +321,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                             args =
                                 typeof data.arguments === "string"
                                     ? data.arguments
-                                    : JSON.stringify(data.arguments ?? {});
+                                    : JSON.stringify(data.arguments ?? {}),
+                            entityRefs = normalizeToolEntityRefs(data.entityRefs);
                         agentStore?.addToolCall({
                             id,
                             name,
@@ -336,6 +338,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                 status: "running",
                                 startedAt: new Date().toISOString(),
                                 ...(runId ? { runId } : {}),
+                                ...(entityRefs.length ? { entityRefs } : {}),
                             },
                             scopeRunId,
                         );
@@ -366,6 +369,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                             // never render as "the reason".
                             refusalCode = normalizeRefusalCode(data.refusalCode),
                             diagnostics = normalizeDiagnostics(data.diagnostics),
+                            entityRefs = normalizeToolEntityRefs(data.entityRefs),
                             // BL-229: same rule as `tool_call` — the bubble scope is CP's camel
                             // `runId`, while the snake `run_id` stays the merge key.
                             scopeRunId =
@@ -386,6 +390,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                     : {}),
                                 ...(diagnostics ? { diagnostics } : {}),
                                 ...(refusalCode ? { refusalCode } : {}),
+                                ...(entityRefs.length ? { entityRefs } : {}),
                                 ...(typeof data.tool === "string" ? { name: data.tool } : {}),
                                 ...(typeof data.run_id === "string" ? { runId: data.run_id } : {}),
                             };
