@@ -77,6 +77,11 @@ from xihe_agent.interfaces.tool import (
     project_tool_result_for_presentation,
     strict_json_loads,
 )
+from xihe_agent.interfaces.tool_entity_refs import (
+    TOOL_RESULT_ENTITY_REFS_KEY,
+    attach_entity_refs_to_text,
+    normalize_entity_refs,
+)
 
 
 # PLAN-0410 T2.3: per-run ledger of required EventStore append failures kept on
@@ -252,6 +257,14 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             content = result.get("content", result)
             if not isinstance(content, str):
                 content = str(content)
+            entity_source = result if isinstance(result, dict) else content
+            entity_refs = normalize_entity_refs(
+                entity_source,
+                tool_name=tool_spec.name,
+                workspace_id=self._context.metadata.get("workspaceId"),
+            )
+            if credential_tool or tool_spec.name.startswith("scratchpad_"):
+                entity_refs = []
             # PLAN-0649 M1 (spec §1/§2): the tool reports the protocol `is_error`
             # flag and CP's shape-checked `refusal_code`. Neither is derived from
             # the result text, and neither widens the body channel. `is True`
@@ -295,6 +308,9 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             safe_output_rejected_text = (
                 "Tool result withheld: checkpoint-safe output validation failed."
             )
+            projected_content = content
+            if safe_schema is None and entity_refs:
+                projected_content = attach_entity_refs_to_text(content, entity_refs)
             # Only versioned, allowlisted outputs may cross a Run boundary.
             # The current Run still receives the existing bounded result below,
             # while the durable tool.result carries the bounded presentation
@@ -304,7 +320,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 if safe_schema is not None and safe_output_content is not None
                 else safe_output_rejected_text
                 if safe_output_rejected
-                else content
+                else projected_content
             )
             preview, _preview_meta = bound_tool_preview(
                 preview_source,
@@ -361,6 +377,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 # it is not `completed`, which is exactly this case).
                 status="failed" if (safe_output_rejected or tool_error or refusal_code) else "completed",
                 refusal_code=refusal_code,
+                entity_refs=entity_refs,
             )
             if isinstance(window, LoopObservationWindow):
                 # Keep sensitive acquisition results out of even in-memory
@@ -402,7 +419,14 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                         ),
                         tool_call_id=originating_tool_call_id,
                         name=tool_spec.name,
-                        additional_kwargs={CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY: safe_schema.version},
+                        additional_kwargs={
+                            CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY: safe_schema.version,
+                            **(
+                                {TOOL_RESULT_ENTITY_REFS_KEY: entity_refs}
+                                if entity_refs
+                                else {}
+                            ),
+                        },
                         status="success",
                     ),
                     None,
@@ -418,6 +442,8 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 }
                 if refusal_code:
                     tool_metadata[TOOL_RESULT_REFUSAL_CODE_KEY] = refusal_code
+                if entity_refs:
+                    tool_metadata[TOOL_RESULT_ENTITY_REFS_KEY] = entity_refs
                 return (
                     ToolMessage(
                         content=text,

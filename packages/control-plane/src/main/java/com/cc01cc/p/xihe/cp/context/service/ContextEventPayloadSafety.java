@@ -1,16 +1,15 @@
 package com.cc01cc.p.xihe.cp.context.service;
 
 import com.cc01cc.p.xihe.cp.provider.ApiTypeShapes;
+import com.cc01cc.p.xihe.cp.tool.SkillBodyDigest;
+import com.cc01cc.p.xihe.cp.tool.ToolEntityRefsJson;
+import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
@@ -32,7 +31,6 @@ public final class ContextEventPayloadSafety {
     public static final int TOOL_RESULT_PREVIEW_CHARS = 4096;
     private static final String TOOL_RESULT_TRUNCATION_TEMPLATE =
             "\n[truncated: first %d of %d chars]";
-
     /** PLAN-0628 M2b: the CP-owned tool whose result carries a skill body. */
     public static final String SKILL_READ_TOOL = "skill_read";
     public static final String SCRATCHPAD_RESULT_PLACEHOLDER =
@@ -41,12 +39,10 @@ public final class ContextEventPayloadSafety {
             "Scratchpad note arguments withheld from durable history.";
     public static final Set<String> SCRATCHPAD_TOOLS = Set.of(
             "scratchpad_write", "scratchpad_read", "scratchpad_search");
-
     /** task-1798: the whole Scratchpad family fails closed, including tools added later. */
     static boolean isScratchpadTool(String name) {
         return SCRATCHPAD_TOOLS.contains(name) || name.startsWith("scratchpad_");
     }
-
     /**
      * PLAN-0628 M2b: how much of a withheld skill body may appear as a durable preview.
      *
@@ -58,10 +54,8 @@ public final class ContextEventPayloadSafety {
      * sane" while staying a record rather than a second copy of workspace-private content.</p>
      */
     public static final int SKILL_BODY_PREVIEW_CHARS = 256;
-
     private static final Set<String> TOOL_STATUSES = Set.of(
             "completed", "failed", "interrupted", "expired", "denied", "timeout", "cancelled", "unknown", "pending");
-
     /**
      * PLAN-0649 M2 (spec §1/§3 I2/I3): the only refusal-code shape durable history and the read
      * projection may keep. Shape-only — the value vocabulary belongs to CP (`DelegationRefused*`,
@@ -70,10 +64,8 @@ public final class ContextEventPayloadSafety {
      */
     public static final java.util.regex.Pattern REFUSAL_CODE_PATTERN =
             java.util.regex.Pattern.compile("^[A-Z][A-Z0-9_]{0,63}$");
-
     private ContextEventPayloadSafety() {
     }
-
     public static JsonNode sanitize(String eventType, Object payload, ObjectMapper mapper) {
         JsonNode source = payload instanceof JsonNode node ? node.deepCopy() : mapper.valueToTree(payload);
         if (!(source instanceof ObjectNode object)) {
@@ -129,11 +121,17 @@ public final class ContextEventPayloadSafety {
             safe.put("refusalCode", refusalCode);
         }
         String name = source.path("toolName").asText(source.path("tool_name").asText(""));
+        if (!SKILL_READ_TOOL.equals(name) && !isScratchpadTool(name)
+                && !"acquire_credential".equals(name)) {
+            ToolEntityRefsJson.copySafe(source.get(ToolResultEntityRefs.KEY), safe,
+                    source.path("workspaceId").asText(null), mapper);
+        }
         if (SKILL_READ_TOOL.equals(name)) {
             // PLAN-0628 M2b (design §2, "payload 安全"): a skill body is workspace-private content
             // and can be hundreds of kilobytes, and the event table is a long-lived asset. Keep
             // hash + length + bounded preview; the body itself never enters durable history.
-            safe.set("result", skillBodyMetadata(skillBodyDigest(source.get("result")), mapper));
+            safe.set("result", skillBodyMetadata(
+                    SkillBodyDigest.from(source.get("result"), SKILL_BODY_PREVIEW_CHARS), mapper));
             return safe;
         }
         if (isScratchpadTool(name)) {
@@ -208,7 +206,7 @@ public final class ContextEventPayloadSafety {
      * different notions of "how much of a body may survive".</p>
      */
     private static String skillBodyContent(JsonNode rawContent) {
-        SkillBodyDigest digest = skillBodyDigest(rawContent);
+        SkillBodyDigest digest = SkillBodyDigest.from(rawContent, SKILL_BODY_PREVIEW_CHARS);
         return "[skill_read] body withheld from durable history; contentHash=" + digest.contentHash()
                 + " sizeBytes=" + digest.sizeBytes()
                 + " preview=" + digest.preview();
@@ -221,57 +219,6 @@ public final class ContextEventPayloadSafety {
         metadata.put("preview", digest.preview());
         metadata.put("truncated", digest.truncated());
         return metadata;
-    }
-
-    /**
-     * The body text a raw result carries, whatever shape it arrives in: the CP-owned tool's
-     * {@code structuredContent} object, a plain string, or the current Agent presentation form
-     * (which already withholds the body — hashing the placeholder is the honest answer there).
-     */
-    private static String rawSkillBody(JsonNode result) {
-        if (result == null || result.isNull()) {
-            return "";
-        }
-        if (result.isTextual()) {
-            return result.asText();
-        }
-        if (result.isObject()) {
-            for (String field : List.of("body", "content", "preview", "text")) {
-                JsonNode value = result.get(field);
-                if (value != null && value.isTextual()) {
-                    return value.asText();
-                }
-            }
-        }
-        return result.toString();
-    }
-
-    private static SkillBodyDigest skillBodyDigest(JsonNode result) {
-        String text = rawSkillBody(result);
-        boolean wireTruncated = result != null && result.isObject()
-                && result.path("truncated").asBoolean(false);
-        int codePoints = text.codePointCount(0, text.length());
-        boolean truncated = wireTruncated || codePoints > SKILL_BODY_PREVIEW_CHARS;
-        String preview = codePoints <= SKILL_BODY_PREVIEW_CHARS
-                ? text
-                // Cut on a code-point boundary: half an emoji is not a preview of anything.
-                : text.substring(0, text.offsetByCodePoints(0, SKILL_BODY_PREVIEW_CHARS));
-        return new SkillBodyDigest(sha256Hex(text),
-                text.getBytes(StandardCharsets.UTF_8).length, preview, truncated);
-    }
-
-    private static String sha256Hex(String data) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(data.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException impossible) {
-            // SHA-256 is mandatory for every JRE; a missing one is a broken runtime, not a data case.
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
-        }
-    }
-
-    /** A body reduced to the four facts durable history is allowed to keep. */
-    private record SkillBodyDigest(String contentHash, int sizeBytes, String preview, boolean truncated) {
     }
 
     private static ObjectNode sanitizePrune(ObjectNode source, ObjectMapper mapper) {

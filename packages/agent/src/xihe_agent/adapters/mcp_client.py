@@ -47,6 +47,11 @@ from xihe_agent.interfaces.tool import (
     BaseAgentTool,
     ToolSpec,
 )
+from xihe_agent.interfaces.tool_entity_refs import (
+    TOOL_RESULT_ENTITY_REFS_KEY,
+    merge_entity_refs,
+    normalize_entity_refs,
+)
 
 # PLAN-0308 M1: the effective default is resolved in the module that owns the
 # wait policy (`mcp_wait`); the name is re-materialised here because
@@ -136,6 +141,19 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
             content = _result_text(result)
             refusal_code = _result_refusal_code(result)
             is_error = bool(getattr(result, "is_error", False))
+            structured = getattr(result, "structured_content", None)
+            entity_refs = merge_entity_refs(
+                normalize_entity_refs(
+                    structured,
+                    tool_name=self._tool.name,
+                    workspace_id=context.metadata.get("workspaceId"),
+                ),
+                normalize_entity_refs(
+                    content,
+                    tool_name=self._tool.name,
+                    workspace_id=context.metadata.get("workspaceId"),
+                ),
+            )
             wait = _resolve_tool_wait(self._tool.name, context)
             # 下游（CP/Runtime）返回的错误以 "Tool error:" 前缀透传（与 CP 台账同一约定）：
             # 该跳未到界，只转发下游结论 → origin=downstream（spec S5.1 规则 2）。
@@ -158,6 +176,8 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
                 outcome["is_error"] = True
             if refusal_code is not None:
                 outcome["refusal_code"] = refusal_code
+            if entity_refs:
+                outcome[TOOL_RESULT_ENTITY_REFS_KEY] = entity_refs
             return outcome
         except ApprovalTerminalError:
             raise

@@ -205,6 +205,34 @@ class ToolCallSnapshotServiceTest {
     }
 
     @Test
+    void carriesOnlySafeEntityRefsIntoTheCard() throws Exception {
+        stub(
+                event("tool.called", start, """
+                        {"schemaVersion":2,"toolCallId":"c-entity","toolName":"team_task_get",
+                         "runId":"%s","arguments":{}}""".formatted(RUN_ID)),
+                event("tool.result", start.plusSeconds(1), """
+                        {"schemaVersion":2,"toolCallId":"c-entity","toolName":"team_task_get",
+                         "runId":"%s","status":"completed",
+                         "entityRefs":[
+                           {"kind":"task","id":"22222222-2222-2222-2222-222222222222",
+                            "workspaceId":"11111111-1111-1111-1111-111111111111","label":"Fix login"},
+                           {"kind":"file","id":"src/secret.ts"},
+                           {"kind":"run","id":"33333333-3333-3333-3333-333333333333",
+                            "label":"Bearer abcdefghijklmnop"}],
+                         "result":"{\\"refs\\":4}"}""".formatted(RUN_ID)));
+
+        JsonNode call = objectMapper.readTree(service.snapshotJson(SESSION_ID, RUN_ID)).path("calls").get(0);
+
+        assertEquals("{\"refs\":4}", call.path("result").asText());
+        assertEquals(2, call.path("entityRefs").size());
+        assertEquals("task", call.path("entityRefs").get(0).path("kind").asText());
+        assertEquals("run", call.path("entityRefs").get(1).path("kind").asText());
+        assertFalse(call.path("entityRefs").get(1).has("label"));
+        assertFalse(call.toString().contains("src/secret.ts"));
+        assertFalse(call.toString().contains("Bearer"));
+    }
+
+    @Test
     void dropsMalformedRefusalCodeInsteadOfStoringIt() throws Exception {
         for (String malformed : List.of("DELEGATION LIMIT", "DELEGATION:LIMIT", "delegation_limit",
                 "DELEGATION_LIMIT_中", "A".repeat(65))) {

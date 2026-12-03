@@ -702,7 +702,11 @@ class TestRefusalCodeExtraction:
 
         result = await asyncio.wait_for(tool.execute({}, self._context()), timeout=5)
 
-        assert result == {"content": '{"sessionId":"s-1"}'}
+        assert result["content"] == '{"sessionId":"s-1"}'
+        assert "refusal_code" not in result
+        assert result["entityRefs"] == [
+            {"kind": "session", "id": "s-1", "workspaceId": "workspace-1"}
+        ]
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("structured", [None, "code=DELEGATION_LIMIT_EXCEEDED", ["DELEGATION_LIMIT_EXCEEDED"]])

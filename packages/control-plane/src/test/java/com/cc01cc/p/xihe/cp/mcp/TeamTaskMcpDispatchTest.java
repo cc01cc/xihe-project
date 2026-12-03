@@ -322,8 +322,11 @@ class TeamTaskMcpDispatchTest {
 
         assertEquals(TASK_ID, structured.path("taskId").asText());
         assertEquals("write tests", structured.path("subject").asText());
-        assertEquals(15, structured.size(), "the canonical TeamTaskView wire row, nothing more");
+        assertEquals(16, structured.size(), "the canonical TeamTaskView row plus entityRefs");
         assertEquals(SESSION_ID, structured.path("teamRootSessionId").asText());
+        assertEquals(2, structured.path("entityRefs").size());
+        assertEquals("task", structured.path("entityRefs").get(0).path("kind").asText());
+        assertEquals("session", structured.path("entityRefs").get(1).path("kind").asText());
         verify(teamTaskService).create(eq("team_task_create"), eq(USER_ID), eq(WS), eq(SESSION_ID),
                 eq("write tests"), isNull(), eq(List.of("a")), isNull());
     }

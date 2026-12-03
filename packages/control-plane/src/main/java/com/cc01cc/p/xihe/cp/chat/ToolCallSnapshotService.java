@@ -2,6 +2,8 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
+import com.cc01cc.p.xihe.cp.tool.ToolEntityRefsJson;
+import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -112,6 +114,7 @@ public class ToolCallSnapshotService {
             card.completedAt = event.getCreatedAt();
             card.status = status(text(payload, "status"), true);
             card.refusalCode = refusalCode(text(payload, "refusalCode"));
+            card.entityRefs = entityRefs(payload);
             String resultText = bound(extractResult(payload.get("result")), RESULT_LIMIT, false).text();
             card.result = resultText == null || resultText.isBlank() ? null : resultText;
         }
@@ -162,6 +165,9 @@ public class ToolCallSnapshotService {
                     ? status(null, false) : status(card.status, true));
             if (card.refusalCode != null) {
                 call.put("refusalCode", card.refusalCode);
+            }
+            if (!card.entityRefs.isEmpty()) {
+                call.set("entityRefs", objectMapper.valueToTree(card.entityRefs));
             }
             call.put("startedAt", card.startedAt.toString());
             if (card.completedAt != null) {
@@ -226,6 +232,15 @@ public class ToolCallSnapshotService {
                     e.getClass().getSimpleName(), e);
             return null;
         }
+    }
+
+    private List<Map<String, Object>> entityRefs(JsonNode payload) {
+        JsonNode raw = payload.get(ToolResultEntityRefs.KEY);
+        if (raw == null || !raw.isArray()) {
+            return List.of();
+        }
+        return ToolEntityRefsJson.normalize(
+                raw, payload.path("workspaceId").asText(null), objectMapper);
     }
 
     private static String firstText(JsonNode payload, String primary, String legacy) {
@@ -311,6 +326,7 @@ public class ToolCallSnapshotService {
         private String status;
         private String refusalCode;
         private String result;
+        private List<Map<String, Object>> entityRefs = List.of();
 
         private Card(String id, String name, Instant startedAt, String arguments) {
             this.id = id;

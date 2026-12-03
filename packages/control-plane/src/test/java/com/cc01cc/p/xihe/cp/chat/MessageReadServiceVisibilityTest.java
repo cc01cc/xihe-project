@@ -136,4 +136,38 @@ class MessageReadServiceVisibilityTest {
         assertEquals("head\n[truncated: first 4 of 5000 chars]", calls.get(1).get("result"));
         assertEquals(5000, calls.get(1).get("resultBytes"));
     }
+
+    @Test
+    void tool_calls_revalidate_entity_refs_and_keep_numeric_refs() {
+        Message current = message(MessageRole.ASSISTANT, "answer", Message.VISIBILITY_USER);
+        current.setToolCalls("""
+                {"version":1,"truncated":false,"total":1,"calls":[
+                  {"id":"c1","name":"team_task_get","arguments":"{}","status":"completed",
+                   "result":"{\\"refs\\":4}","startedAt":"2026-11-24T00:00:00Z",
+                   "entityRefs":[
+                     {"kind":"task","id":"22222222-2222-2222-2222-222222222222",
+                      "workspaceId":"11111111-1111-1111-1111-111111111111","label":"Fix login"},
+                     {"kind":"file","id":"src/secret.ts"},
+                     {"kind":"run","id":"https://example.invalid"}]}
+                ]}
+                """);
+        when(messageRepository.findBySessionIdOrderByCreatedAtAsc(SESSION_ID))
+                .thenReturn(List.of(current));
+
+        BranchPathService.BranchVisibility visibility =
+                new BranchPathService.BranchVisibility(BRANCH_ID, Map.of());
+
+        List<Map<String, Object>> listed =
+                service.listVisibleMessages(SESSION_ID, WORKSPACE_ID, BRANCH_ID, visibility);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> calls = (List<Map<String, Object>>) listed.get(0).get("toolCalls");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> refs = (List<Map<String, Object>>) calls.get(0).get("entityRefs");
+        assertEquals(1, refs.size());
+        assertEquals("task", refs.get(0).get("kind"));
+        assertEquals("{\"refs\":4}", calls.get(0).get("result"));
+        assertTrue(!calls.get(0).toString().contains("src/secret.ts"));
+        assertTrue(!calls.get(0).toString().contains("example.invalid"));
+    }
 }

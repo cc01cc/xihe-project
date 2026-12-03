@@ -17,6 +17,11 @@ from xihe_agent.interfaces.tool import (
     project_tool_result_for_presentation,
     unwrap_checkpoint_safe_tool_output,
 )
+from xihe_agent.interfaces.tool_entity_refs import (
+    TOOL_RESULT_ENTITY_REFS_KEY,
+    merge_entity_refs,
+    normalize_entity_refs,
+)
 
 FINAL_CHAIN_NAME = "LangGraph"
 # Control-flow primitives that publish a canonical event of their own and therefore must not
@@ -146,6 +151,7 @@ class LangGraphEventAdapter(EventAdapter):
             # (fail-closed) and publish it verbatim, so a withheld result no longer
             # implies "completed".
             tool_metadata: dict[str, Any] = {}
+            entity_refs: list[dict[str, str]] = []
             if isinstance(tool_output, ToolMessage):
                 # Provider ToolMessage IDs only pair LangGraph messages; CP
                 # MCP headers use the callback lifecycle run ID.
@@ -160,6 +166,10 @@ class LangGraphEventAdapter(EventAdapter):
                         tool_metadata["status"] = status
                     if refusal_code is not None:
                         tool_metadata["refusalCode"] = refusal_code
+                    entity_refs = normalize_entity_refs(
+                        raw_metadata.get(TOOL_RESULT_ENTITY_REFS_KEY),
+                        tool_name=name,
+                    )
                     body = tool_output.content
                 else:
                     body = tool_output.content
@@ -173,6 +183,12 @@ class LangGraphEventAdapter(EventAdapter):
             unwrapped = unwrap_checkpoint_safe_tool_output(body)
             if unwrapped is not None:
                 body = unwrapped
+            entity_refs = merge_entity_refs(
+                entity_refs,
+                []
+                if name == ACQUIRE_CREDENTIAL_TOOL_NAME
+                else normalize_entity_refs(body, tool_name=name),
+            )
 
             # task-988: the public presentation surface carries a bounded, redacted
             # preview. The raw value never rides the SSE frame, and credentials keep
@@ -196,6 +212,8 @@ class LangGraphEventAdapter(EventAdapter):
                 **tool_metadata,
                 **presentation,
             }
+            if entity_refs:
+                tool_event_data[TOOL_RESULT_ENTITY_REFS_KEY] = entity_refs
             return AgentEvent(type=event_key.TOOL_RESULT.key, data=tool_event_data)
 
         if event_type == "on_llm_error":

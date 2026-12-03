@@ -187,6 +187,11 @@ class McpProxyTest {
         assertEquals("complete", result.path("resultType").asText());
         JsonNode structured = result.path("structuredContent");
         assertEquals(child.runId(), structured.path("runId").asText());
+        assertEquals(2, structured.path("entityRefs").size());
+        assertEquals("session", structured.path("entityRefs").get(0).path("kind").asText());
+        assertEquals(child.sessionId(), structured.path("entityRefs").get(0).path("id").asText());
+        assertEquals("run", structured.path("entityRefs").get(1).path("kind").asText());
+        assertEquals(child.runId(), structured.path("entityRefs").get(1).path("id").asText());
         ArgumentCaptor<ChatSubmissionService.SpawnAuthorization> authorization =
                 ArgumentCaptor.forClass(ChatSubmissionService.SpawnAuthorization.class);
         verify(agentSpawnExecutionService).execute(eq(invocation), authorization.capture());

@@ -19,6 +19,7 @@ from xihe_agent.adapters.approval_tool import ApprovalTerminalError
 from xihe_agent.interfaces.context import AgentContext, bound_tool_arguments
 from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.tool import ToolSpec
+from xihe_agent.interfaces.tool_entity_refs import TOOL_RESULT_ENTITY_REFS_KEY
 
 _JSON_SCHEMA_TYPES = {
     "string": str,
@@ -203,6 +204,7 @@ def _tool_event_payload(
     include_status: bool,
     status: str = "completed",
     refusal_code: str | None = None,
+    entity_refs: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Contract §2: dual payload shapes behind the writer gate.
 
@@ -223,6 +225,7 @@ def _tool_event_payload(
                 legacy["status"] = status
         if refusal_code:
             legacy["refusalCode"] = refusal_code
+        _put_entity_refs(legacy, entity_refs)
         return legacy
     payload: dict[str, Any] = {
         "schemaVersion": 2,
@@ -240,7 +243,15 @@ def _tool_event_payload(
         payload["result"] = result
     if refusal_code:
         payload["refusalCode"] = refusal_code
+    _put_entity_refs(payload, entity_refs)
     return payload
+
+
+def _put_entity_refs(
+    payload: dict[str, Any], entity_refs: list[dict[str, str]] | None
+) -> None:
+    if entity_refs:
+        payload[TOOL_RESULT_ENTITY_REFS_KEY] = entity_refs
 
 
 def build_tool_event_result(preview: str, meta: dict[str, Any]) -> Any:
@@ -356,6 +367,7 @@ class LCToolAdapterSupport:
         status: str = "completed",
         # PLAN-0649 M1：CP 裁决码（形状已校验），仅拒绝时出现。
         refusal_code: str | None = None,
+        entity_refs: list[dict[str, str]] | None = None,
     ) -> None:
         if self._event_store is None:
             return
@@ -368,6 +380,7 @@ class LCToolAdapterSupport:
             include_status=True,
             status=status,
             refusal_code=refusal_code,
+            entity_refs=entity_refs,
         )
         # PLAN-0342 T1.2: only a real bundle widens the durable payload.
         if diagnostics is not None:

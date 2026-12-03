@@ -44,9 +44,7 @@ import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService;
 
 /** task-1264：CP-owned 工具派发与结果封装（spawn / team_task / credential / skill / git）。 */
 public class McpProxyDispatch {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyDispatch.class);
-
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
     private final com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService;
@@ -57,7 +55,6 @@ public class McpProxyDispatch {
     private final com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService;
     private final ScratchpadService scratchpadService;
     private final McpProxySupport support;
-
     private McpProxyTransport transport;
     private McpProxyAttempt attempt;
 
@@ -110,6 +107,8 @@ public class McpProxyDispatch {
                     "runId", child.runId(),
                     "principalId", child.principalId(),
                     "workspaceId", child.workspaceId());
+            output = com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs.enrich(SPAWN_AGENT_TOOL, output,
+                    child.workspaceId());
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, output, null);
             audit.record(sessionId, SPAWN_AGENT_TOOL, "allow",
                     "childRunId=" + child.runId() + " childSessionId=" + child.sessionId());
@@ -163,6 +162,7 @@ public class McpProxyDispatch {
                 default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "unreachable: " + toolName);
             }
+            output = com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs.enrich(toolName, output, wsId);
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, output, null);
             audit.record(sessionId, toolName, "allow",
                     "sessionId=" + callerSessionId + " taskId=" + arguments.taskId());
@@ -221,39 +221,7 @@ public class McpProxyDispatch {
     }
 
     public TeamTaskToolArguments extractTeamTaskArguments(String body, String toolName) {
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            JsonNode args = root.path("params").path("arguments");
-            if (!args.isObject() && !args.isMissingNode()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                        toolName + " arguments must be a JSON object");
-            }
-            TeamTaskToolArguments extracted = new TeamTaskToolArguments(
-                    McpProxyArgs.optionalText(args, "taskId", toolName),
-                    McpProxyArgs.optionalText(args, "action", toolName),
-                    McpProxyArgs.requiredRevision(args, toolName),
-                    McpProxyArgs.optionalText(args, "ownerSessionId", toolName),
-                    McpProxyArgs.optionalText(args, "subject", toolName),
-                    McpProxyArgs.optionalText(args, "description", toolName),
-                    McpProxyArgs.optionalText(args, "status", toolName),
-                    McpProxyArgs.optionalStringList(args, "blockedBy", toolName),
-                    McpProxyArgs.optionalStringList(args, "writeScopes", toolName));
-            boolean needsTask = TEAM_TASK_GET_TOOL.equals(toolName)
-                    || TEAM_TASK_UPDATE_TOOL.equals(toolName);
-            if (needsTask && (extracted.taskId() == null || extracted.taskId().isBlank())) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                        toolName + " requires a taskId argument");
-            }
-            if (TEAM_TASK_UPDATE_TOOL.equals(toolName)
-                    && (extracted.action() == null || extracted.action().isBlank())) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                        "team_task_update requires an action argument");
-            }
-            return extracted;
-        } catch (JsonProcessingException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                    "Tool arguments must be valid JSON", e);
-        }
+        return McpProxyTeamTaskArguments.parse(objectMapper, body, toolName);
     }
 
     public ResponseEntity<String> dispatchCpOwnedAcquire(
@@ -496,4 +464,5 @@ public class McpProxyDispatch {
                 .header("MCP-Protocol-Version", STATELESS_PROTOCOL_VERSION)
                 .body(body);
     }
+
 }

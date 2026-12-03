@@ -27,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.mockito.Mockito;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -177,6 +178,44 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
                 HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
         assertEquals(events.size(), objectMapper.readTree(eventsAgain.getBody()).size(),
                 "history read must never append events");
+    }
+
+    @Test
+    void safeEntityRefsSurviveDurableIngressAndKeepNumericResultRefs() throws Exception {
+        String sessionId = newSession();
+        String taskId = "22222222-2222-2222-2222-222222222222";
+        String runId = "33333333-3333-3333-3333-333333333333";
+
+        postEvent(sessionId, "tool.called", Map.of(
+                "schemaVersion", 2,
+                "toolCallId", "tc-entity-1",
+                "toolName", "team_task_get",
+                "arguments", Map.of()));
+        postEvent(sessionId, "tool.result", Map.of(
+                "schemaVersion", 2,
+                "toolCallId", "tc-entity-1",
+                "toolName", "team_task_get",
+                "status", "completed",
+                "entityRefs", List.of(
+                        Map.of("kind", "task", "id", taskId, "workspaceId", workspaceId,
+                                "label", "Fix login"),
+                        Map.of("kind", "file", "id", "src/secret.ts"),
+                        Map.of("kind", "run", "id", runId, "label", "Bearer abcdefghijklmnop")),
+                "result", Map.of(
+                        "preview", "{\"refs\":4}", "truncated", false,
+                        "xiheToolResultPresentation", 1)));
+
+        ResponseEntity<String> eventsResponse = restClient.exchange(
+                url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
+                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+        JsonNode stored = objectMapper.readTree(eventsResponse.getBody()).get(1).path("payload");
+
+        assertEquals(2, stored.path("entityRefs").size());
+        assertEquals(taskId, stored.path("entityRefs").get(0).path("id").asText());
+        assertEquals(runId, stored.path("entityRefs").get(1).path("id").asText());
+        assertFalse(stored.toString().contains("src/secret.ts"));
+        assertFalse(stored.toString().contains("Bearer"));
+        assertEquals("{\"refs\":4}", stored.path("result").path("preview").asText());
     }
 
     @Test

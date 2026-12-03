@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -416,6 +417,7 @@ public class MessageReadService {
             // fact travels as an explicit marker. Expose it as a flag instead of making every
             // client re-parse a marker, and normalize the older CP JSON marker into readable text.
             for (Map<String, Object> call : projected) {
+                putSafeEntityRefs(call);
                 Object result = call.get("result");
                 if (!(result instanceof String text) || text.isBlank()) {
                     continue;
@@ -442,6 +444,24 @@ public class MessageReadService {
         } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_calls_projection_failed messageId={} errorType={}",
                     message.getId(), e.getClass().getSimpleName(), e);
+        }
+    }
+
+    private static void putSafeEntityRefs(Map<String, Object> call) {
+        Object raw = call.remove(ToolResultEntityRefs.KEY);
+        if (raw == null) {
+            return;
+        }
+        try {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> values = (List<Map<String, Object>>) raw;
+            List<Map<String, Object>> safe = ToolResultEntityRefs.toWire(
+                    ToolResultEntityRefs.normalizeExplicit(values, null));
+            if (!safe.isEmpty()) {
+                call.put(ToolResultEntityRefs.KEY, safe);
+            }
+        } catch (ClassCastException ignored) {
+            // Fail closed: malformed navigation metadata is dropped with the projection.
         }
     }
 
