@@ -47,6 +47,7 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
     @Autowired private ConfigService configService;
     @Autowired private FirstRunContentSeeder firstRunContentSeeder;
     @Autowired private AgentPrincipalRepository agentPrincipals;
+    @Autowired private ApiInputTypeService apiInputTypes;
     @Autowired private ObjectMapper json;
     @Autowired private BranchPathService branchPaths;
     @Autowired private ChatRunRepository chatRuns;
@@ -63,6 +64,9 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
         String leadId = createLead(fixture);
         ProviderConnection connection = readyChatFixture(
                 fixture, "deepseek", "deepseek-flash", "finalizer-ready");
+        ProviderConnection opencode = unverifiedChatFixture(
+                fixture, "opencode-go", "opencode-default", "finalizer-opencode");
+        assertEquals(ProviderConnection.STATUS_UNVERIFIED, opencode.getStatus());
 
         Reply verified = send(fixture, "POST",
                 "/api/v1/provider-connections/" + connection.getId() + "/verify", null);
@@ -81,6 +85,11 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
         AgentPrincipal lead = agentPrincipals.findById(UUID.fromString(leadId)).orElseThrow();
         assertEquals("deepseek", lead.getDefaultModelProvider());
         assertEquals("deepseek-flash", lead.getDefaultModelName());
+        assertEquals(List.of("deepseek"), readyChatProviders(fixture),
+                "after the DeepSeek verify, DeepSeek is the only READY chat provider in this owner scope");
+        assertEquals(ProviderConnection.STATUS_UNVERIFIED,
+                providerConnections.findById(opencode.getId()).orElseThrow().getStatus(),
+                "an unconfigured OpenCode default must stay UNVERIFIED and must not block chat");
 
         Reply created = send(fixture, "POST", "/api/v1/sessions",
                 "{\"agentPrincipalId\":\"" + leadId + "\",\"title\":\"ready session\"}");
@@ -301,6 +310,40 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
         connection.setManualModels("[\"" + model + "\"]");
         connection.setEnabled(true);
         connection.setStatus(ProviderConnection.STATUS_READY);
+        connection.setRevision(1L);
+        return providerConnections.saveAndFlush(connection);
+    }
+
+    /** The verified-scope READY chat set: enabled rows whose operation is chat. */
+    private List<String> readyChatProviders(Fixture fixture) {
+        return providerConnections
+                .findByOwnerTypeAndOwnerId(ProviderConnection.OWNER_USER, fixture.ownerId())
+                .stream()
+                .filter(ProviderConnection::isEnabled)
+                .filter(connection -> ProviderConnection.STATUS_READY.equals(connection.getStatus()))
+                .filter(connection -> "chat".equals(
+                        apiInputTypes.operation(connection.getApiTypeId(), connection.getApiTypeVersion())))
+                .map(ProviderConnection::getProviderId)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    private ProviderConnection unverifiedChatFixture(
+            Fixture fixture, String providerId, String model, String keyPrefix) {
+        ProviderConnection connection = new ProviderConnection();
+        connection.setId(UUID.randomUUID());
+        connection.setOwnerType(ProviderConnection.OWNER_USER);
+        connection.setOwnerId(fixture.ownerId());
+        connection.setProviderId(providerId);
+        connection.setConnectionKey(keyPrefix + "-" + UUID.randomUUID().toString().substring(0, 8));
+        connection.setApiTypeId("openai-chat-completions");
+        connection.setApiTypeVersion(1);
+        connection.setLabel(keyPrefix + "-" + UUID.randomUUID().toString().substring(0, 8));
+        connection.setModelDiscovery("manual");
+        connection.setManualModels("[\"" + model + "\"]");
+        connection.setEnabled(true);
+        connection.setStatus(ProviderConnection.STATUS_UNVERIFIED);
         connection.setRevision(1L);
         return providerConnections.saveAndFlush(connection);
     }

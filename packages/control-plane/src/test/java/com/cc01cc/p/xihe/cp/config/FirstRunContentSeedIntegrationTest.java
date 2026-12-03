@@ -160,6 +160,10 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "the first run creates exactly the declared instance-layer default set");
         assertEquals(seedProviderIds(), instanceProviderIds(),
                 "the instance-layer connection set equals the declared first-run default set");
+        assertEquals(Set.of("deepseek", "opencode-go"), seedProviderIds(),
+                "the shipped first-run set is DeepSeek plus OpenCode Go, both under the default key");
+        assertEquals(0, countWhere("provider_connections", "connection_key <> 'default'"),
+                "every seeded instance connection uses the default connection key");
         assertTrue(providerCatalog.providerIds().containsAll(seedProviderIds()),
                 "the seed set may only name providers the catalog declares; seed=" + seedProviderIds());
         assertEquals(0, countWhere("provider_connections", "provider_id = 'ollama'"),

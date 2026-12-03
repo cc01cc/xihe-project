@@ -12,6 +12,7 @@
  *
  *   - users=1; workspaces=1 (`Default workspace`, direct attach, idempotency key present);
  *   - provider_connections=2 (deepseek + opencode-go), both INSTANCE/default/UNVERIFIED;
+ *     DeepSeek verify later promotes only that row to READY/chat; OpenCode Go stays UNVERIFIED;
  *   - agent_principals=3 (Lead/WorkerA/WorkerB), all deepseek/deepseek-flash;
  *   - `agent-config.defaultAgentPrincipalId` points at Lead;
  *   - the DeepSeek catalog declares `defaultModel=deepseek-flash` and the seed log says
@@ -250,7 +251,8 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
         const opencode = connectionFacts.find((row) => row.provider === "opencode-go");
         record(
             "two instance provider connections",
-            "deepseek + opencode-go, both default/UNVERIFIED, owner=INSTANCE/identity",
+            "the seed set contains deepseek + opencode-go, both default/UNVERIFIED, owner=INSTANCE/identity;"
+                + " DeepSeek verify later leaves it as the only READY chat connection",
             `identity=${identity} rows=${JSON.stringify(connectionFacts)}`,
             seeded.value.connections === 2 &&
                 identity !== "" &&

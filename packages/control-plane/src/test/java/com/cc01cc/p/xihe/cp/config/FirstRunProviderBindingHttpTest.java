@@ -19,7 +19,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +28,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -158,10 +156,9 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
         }).when(agentPrincipalService).applyPrincipalSettings(anyString(), any(UUID.class),
                 any(AgentPrincipalService.PrincipalSettingsPatch.class));
 
-        RestClientResponseException failure = assertThrows(RestClientResponseException.class,
-                () -> bind(ownerToken, PROVIDER));
+        ResponseEntity<Map> failure = bind(ownerToken, PROVIDER);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), failure.getStatusCode().value());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.getStatusCode());
         assertEquals(2, calls.get(), "the first subject was written, then the second call failed");
         assertUnbound();
     }

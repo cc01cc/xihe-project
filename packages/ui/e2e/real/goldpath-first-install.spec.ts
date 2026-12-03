@@ -54,6 +54,7 @@ interface ProviderConnectionRow {
     providerId?: string;
     connectionKey?: string;
     scope?: string;
+    operation?: string;
     status?: string;
     hasKey?: boolean;
 }
@@ -208,10 +209,54 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                 account,
             );
             const connections = connectionsBody.connections ?? [];
+            const differentScopeCopies = connections.filter(
+                (connection) =>
+                    connection.providerId === "deepseek" &&
+                    connection.connectionKey === "default" &&
+                    connection.scope !== "INSTANCE",
+            );
+            expect(
+                differentScopeCopies,
+                "the only deepseek/default row may be the seeded INSTANCE row; no USER copy",
+            ).toHaveLength(0);
             const deepseekDefaults = connections.filter(
                 (connection) =>
-                    connection.providerId === "deepseek" && connection.connectionKey === "default",
+                    connection.providerId === "deepseek" &&
+                    connection.connectionKey === "default" &&
+                    connection.scope === "INSTANCE",
             );
+            expect(
+                connections.filter(
+                    (connection) =>
+                        connection.connectionKey === "default" && connection.scope === "INSTANCE",
+                ),
+                "the seed set must still contain both instance default connections after verify",
+            ).toHaveLength(2);
+            expect(
+                connections
+                    .filter(
+                        (connection) =>
+                            connection.status === "READY" && connection.operation === "chat",
+                    )
+                    .map((connection) => connection.providerId),
+                "DeepSeek verify must leave exactly one READY chat connection",
+            ).toEqual(["deepseek"]);
+            expect(
+                connections.filter(
+                    (connection) =>
+                        connection.providerId === "opencode-go" &&
+                        connection.connectionKey === "default",
+                ),
+                "the unconfigured OpenCode default must still exist without blocking chat",
+            ).toHaveLength(1);
+            expect(
+                connections.filter(
+                    (connection) =>
+                        connection.providerId === "opencode-go" &&
+                        connection.connectionKey === "default",
+                )[0]?.status,
+                "OpenCode stays UNVERIFIED after the DeepSeek verify",
+            ).toBe("UNVERIFIED");
             expect(deepseekDefaults, "exactly one deepseek/default connection").toHaveLength(1);
             expect(deepseekDefaults[0]?.scope).toBe("INSTANCE");
             expect(deepseekDefaults[0]?.status).toBe("READY");
