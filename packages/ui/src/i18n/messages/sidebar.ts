@@ -78,6 +78,7 @@ export const messages = {
             // PLAN-0772 M2：第三个顶层入口。资源面已搬出 /settings（层 tab 在页内）。
             resources: "资源",
             workspace: "工作区",
+            allWorkspaces: "切换工作区",
             logout: "退出登录",
             // task-1434：退出登录二次确认（GlobalRail 与侧栏移动端底部共用）。
             logoutConfirmTitle: "退出登录？",
@@ -170,6 +171,7 @@ export const messages = {
             // PLAN-0772 M2: third top-level entry; resources moved out of /settings.
             resources: "Resources",
             workspace: "Workspace",
+            allWorkspaces: "Switch workspace",
             logout: "Logout",
             logoutConfirmTitle: "Log out?",
             logoutConfirmBody: "Unsaved drafts will be lost.",

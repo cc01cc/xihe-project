@@ -28,6 +28,7 @@ const GAP_ITEM: ResourceNavItem = {
     id: "knowledge",
     labelKey: "settings.ia.resourceKnowledge",
     navGroup: "resources",
+    path: "/resources/knowledge",
     gaps: ["G3"],
     gapNoteKey: "settings.ia.gapNoteKnowledge",
 };
@@ -72,14 +73,14 @@ function mountNav(items: ResourceNavItem[]) {
 
 /** 用户真正读到的字符集合：可见文本 + title（title 是悬停才出现，仍属"用户可见"）。 */
 function visibleStrings(root: ReturnType<typeof mountNav>): string[] {
-    const entry = root.find('[data-testid="settings-nav-resource-gap-knowledge"]');
+    const entry = root.find('[data-testid="settings-nav-resource-knowledge"]');
     return [entry.text(), entry.attributes("title") ?? ""];
 }
 
 describe("SettingsResourceNav 缺口条目：用户可见文本不含内部编号/实现标识（task-509）", () => {
     it("缺口条目留在列表里且保留 data-gap-codes（D7 留位不隐藏）", () => {
         const wrapper = mountNav([GAP_ITEM, LINK_ITEM]);
-        const entry = wrapper.find('[data-testid="settings-nav-resource-gap-knowledge"]');
+        const entry = wrapper.find('[data-testid="settings-nav-resource-knowledge"]');
         expect(entry.exists()).toBe(true);
         expect(entry.attributes("data-gap-codes")).toBe("G3");
     });

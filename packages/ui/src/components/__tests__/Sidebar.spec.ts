@@ -24,6 +24,9 @@ type LocaleBranch = {
     sidebar: Record<string, string>;
     settings: Record<string, string>;
     workspace: Record<string, string>;
+    workspacePicker: Record<string, string>;
+    workspaceNav: Record<string, unknown>;
+    common: Record<string, unknown>;
 };
 const zhSource = appI18n.global.getLocaleMessage("zh-Hans") as unknown as LocaleBranch;
 
@@ -32,6 +35,9 @@ const messages = {
         sidebar: zhSource.sidebar,
         settings: zhSource.settings,
         workspace: zhSource.workspace,
+        workspacePicker: zhSource.workspacePicker,
+        workspaceNav: zhSource.workspaceNav,
+        common: zhSource.common,
     },
 };
 
@@ -212,6 +218,43 @@ describe("Sidebar", () => {
         // 独立会话不经过工作区路由，也不偷偷建会话（弹窗里选智能体后才建）。
         expect(pushSpy).not.toHaveBeenCalled();
         expect(wrapper.find('[data-testid="standalone-dialog"]').exists()).toBe(true);
+    });
+
+    it("offers an explicit in-app workspace picker entry from the header menu", async () => {
+        mockAuth();
+        const wrapper = await mountSidebar();
+        await wrapper.get('[data-testid="sidebar-workspace-actions"]').trigger("click");
+        await flushPromises();
+
+        const switchWorkspace = wrapper.get('[data-testid="sidebar-all-workspaces"]');
+        expect(switchWorkspace.text()).toContain(zhSource.sidebar.allWorkspaces);
+        await switchWorkspace.trigger("click");
+        await flushPromises();
+
+        expect(pushSpy).toHaveBeenCalledWith("/workspace");
+    });
+
+    it("keeps calendar, messages, automations, and the picker reachable in the mobile drawer", async () => {
+        mockAuth();
+        const wrapper = await mountSidebar({ isMobile: true });
+
+        expect(wrapper.get('[data-testid="sidebar-all-workspaces"]').attributes("href")).toBe(
+            "/workspace",
+        );
+        expect(wrapper.get('[data-testid="sidebar-global-calendar"]').attributes("href")).toBe(
+            "/calendar",
+        );
+        expect(wrapper.get('[data-testid="sidebar-global-messages"]').attributes("href")).toBe(
+            "/notifications",
+        );
+        expect(
+            wrapper.get('[data-testid="sidebar-global-scheduled-tasks"]').attributes("href"),
+        ).toBe("/scheduled-tasks");
+
+        await wrapper.get('[data-testid="sidebar-global-calendar"]').trigger("click");
+        expect(pushSpy).toHaveBeenLastCalledWith("/calendar");
+        await wrapper.get('[data-testid="sidebar-all-workspaces"]').trigger("click");
+        expect(pushSpy).toHaveBeenLastCalledWith("/workspace");
     });
 
     it("does not render a workspace-group new-session entry without workspace context", async () => {

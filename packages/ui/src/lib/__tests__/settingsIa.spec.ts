@@ -17,6 +17,7 @@ import {
     resolveLayerRoute,
     resolveResourceLayer,
     RESOURCE_DEFS,
+    resourceDef,
     resourceGroups,
     resourceLayerPath,
     resourcePath,
@@ -242,7 +243,7 @@ const routeState = vi.hoisted(() => ({
 // 只替换 useRoute / useRouter：router/index.ts 仍要真的 createRouter / createWebHistory 与
 // resolve（meta 必须来自产品路由表）。骨架同 `layouts/__tests__/SettingsLayout.backToChat.spec.ts:52-70`。
 vi.mock("vue-router", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("vue-router")>();
+    const actual = await importOriginal<Record<string, unknown>>();
     return {
         ...actual,
         useRoute: () => ({
@@ -422,7 +423,7 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(layersForResource("knowledge")).toEqual([]);
     });
 
-    it("resourceGroups() = 4 条目，且只有 knowledge 是缺口（无 path）", () => {
+    it("resourceGroups() = 4 条目，且 knowledge 缺口也指向可读解释页", () => {
         const items = resourceGroups();
         expect(items.map((item) => item.id)).toEqual(["credentials", "mcp", "skills", "knowledge"]);
         // 硬编码路径：搬家后一律 `/resources/<id>`（层在 ?layer，不进路径段）。
@@ -430,7 +431,7 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
             "/resources/credentials",
             "/resources/mcp",
             "/resources/skills",
-            undefined,
+            "/resources/knowledge",
         ]);
         const gapped = items.filter((item) => (item.gaps ?? []).length > 0);
         expect(gapped.map((item) => item.id)).toEqual(["knowledge"]);
@@ -468,35 +469,37 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
     });
 
     it("层门槛只来自 CP 守卫原文（能力位或原子），不出现角色名特判", () => {
-        const requires = RESOURCE_DEFS.flatMap((def) =>
-            def.layerRules.map((rule) => rule.requires),
-        ).filter((value): value is { capability: "instance:admin" } | { atom: string } => !!value);
-        // task-447（D-1286）：**只剩凭据实例层**挂能力位 —— CP `InstanceCredentialController`
-        // 的 list/detail/create/delete/reveal 全部 `@PreAuthorize(holdsCapabilityAtom('instance:admin'))`
-        // （`:61/80/98/120/152`）⇒ 读面本身就是能力位守卫，tab 置灰是**照实**不是收窄。
-        // MCP / 智能体 / 技能实例层的**读面**对任何已认证调用者开放，所以都不挂门槛：
-        // - MCP：`openapi.yaml:5079`「Read face is open to every authenticated caller」，写面才是
-        //   能力位（`:5102`）⇒ 由 `InstanceMcpPanel` 守；该端点 CP 尚未实现（PLANNED_APIS，
-        //   `RouteContractParityTest:216-217`）⇒ 缺口由错误面照实显示，不用 403 卡片打扮。
-        // - 智能体：CP `InstanceAgentPrincipalController:75` 是 `isAuthenticated()`，写面才是双门
-        //   （`:61-62` 能力位 AND `MANAGE_AGENT_PRINCIPALS`）⇒ 由 `InstanceAgentsPanel.canWrite` 守。
-        // 挂门槛会让非管理员**连读都读不到**（比看不到按钮严重得多，与 skills 个人层同一裁定）。
-        expect(requires).toEqual([{ capability: "instance:admin" }]);
-        // 逐条钉「读面开放」不是漏写：这两条实例层规则**必须**只有 layer 字段。
-        for (const id of ["mcp", "skills"] as const) {
-            expect(
-                RESOURCE_DEFS.find((def) => def.id === id)!.layerRules.find(
-                    (rule) => rule.layer === "INSTANCE",
-                ),
-                id,
-            ).toEqual({ layer: "INSTANCE" });
-        }
-        // 凭据实例层仍挂能力位（不许顺手一起放开）。
-        expect(
-            RESOURCE_DEFS.find((def) => def.id === "credentials")!.layerRules.find(
-                (rule) => rule.layer === "INSTANCE",
-            ),
-        ).toEqual({ layer: "INSTANCE", requires: { capability: "instance:admin" } });
+        const instanceRule = (id: "credentials" | "mcp" | "skills" | "tool-faces") =>
+            resourceDef(id).layerRules.find((rule) => rule.layer === "INSTANCE");
+
+        // 凭据与 MCP 的实例层读面本身由 CP 的能力位守卫：前者覆盖
+        // `InstanceCredentialController` 的列表/详情/创建/删除/查看明文；后者的实例 MCP
+        // 注册表携带出口地址与凭据引用，五个端点（含 GET）都要求 `instance:admin`。
+        // 因此这两层的 tab 置灰是照实反映读面，不是 UI 收窄。
+        expect(instanceRule("credentials")).toEqual({
+            layer: "INSTANCE",
+            requires: { capability: "instance:admin" },
+        });
+        expect(instanceRule("mcp")).toEqual({
+            layer: "INSTANCE",
+            requires: { capability: "instance:admin" },
+        });
+
+        // 技能与内置工具的实例层**读面开放**，门槛只落在写控件上；在这里重复挂能力位会让
+        // 非管理员连自己能读的内容都看不到，比单纯隐藏按钮更严重。
+        expect(instanceRule("skills")).toEqual({ layer: "INSTANCE" });
+        expect(instanceRule("tool-faces")).toEqual({ layer: "INSTANCE" });
+
+        // 反向锁定资源实体里的能力位门槛集合，防止将来新增资源时静默漏掉或误挂门槛。
+        const gatedResources = RESOURCE_DEFS.filter((def) =>
+            def.layerRules.some((rule) => {
+                if (rule.layer !== "INSTANCE" || !rule.requires) return false;
+                return (
+                    "capability" in rule.requires && rule.requires.capability === "instance:admin"
+                );
+            }),
+        ).map((def) => def.id);
+        expect(gatedResources).toEqual(["credentials", "mcp"]);
         // 资源面不进配置矩阵（D-1006 B6）：资源 id 不得出现在任何层的域名单里。
         const domains = domainsForLayer("instance") as readonly string[];
         for (const def of RESOURCE_DEFS) expect(domains).not.toContain(def.id);

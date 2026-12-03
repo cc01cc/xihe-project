@@ -30,10 +30,20 @@ import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
 import { presentCauseError } from "../lib/errorMessages";
-import { Boxes, FolderPlus, MessageSquarePlus, Settings, Users } from "@lucide/vue";
+import {
+    Boxes,
+    CalendarDays,
+    FolderPlus,
+    Inbox,
+    ListChecks,
+    MessageSquarePlus,
+    Settings,
+    Users,
+} from "@lucide/vue";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 import WorkspaceCreateDialog from "../features/workspace/components/WorkspaceCreateDialog.vue";
 import StandaloneSessionDialog from "./sidebar/StandaloneSessionDialog.vue";
+import { CALENDAR_PATH, NOTIFICATIONS_PATH, SCHEDULED_TASKS_PATH } from "../lib/globalModules";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -192,8 +202,9 @@ function workspaceRoleLabel(role: string | undefined): string {
 }
 
 /**
- * task-38 ④：全局跳转。三条都是**不需要工作区上下文**的全局路由（刻意不拼 workspaceId）：
- * `/members`、`/resources`、`/settings`。
+ * 全局跳转都是**不需要工作区上下文**的全局路由（刻意不拼 workspaceId）。
+ * 移动端没有 GlobalRail，本页是未选工作区时的首页，因此日历 / 消息 / 自动化任务总览
+ * 必须和成员 / 资源 / 设置一样从这里可点到达。
  */
 function goGlobal(path: string): void {
     void router.push(path);
@@ -441,12 +452,39 @@ onMounted(async () => {
             </template>
         </section>
 
-        <!-- ④ 全局跳转索引：三条全局路由（不需要工作区上下文），href 是可直接断言的事实。 -->
+        <!-- ④ 全局跳转索引：href 是可直接断言的事实；移动端首页依赖这一组入口。 -->
         <nav
             class="flex flex-wrap items-center gap-4 border-t pt-4 text-sm"
             data-testid="workspace-picker-links"
             :aria-label="t('workspacePicker.linksTitle')"
         >
+            <a
+                :href="CALENDAR_PATH"
+                data-testid="workspace-picker-link-calendar"
+                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                @click.prevent="goGlobal(CALENDAR_PATH)"
+            >
+                <CalendarDays class="size-4" aria-hidden="true" />
+                {{ t("workspacePicker.linkCalendar") }}
+            </a>
+            <a
+                :href="NOTIFICATIONS_PATH"
+                data-testid="workspace-picker-link-messages"
+                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                @click.prevent="goGlobal(NOTIFICATIONS_PATH)"
+            >
+                <Inbox class="size-4" aria-hidden="true" />
+                {{ t("workspacePicker.linkMessages") }}
+            </a>
+            <a
+                :href="SCHEDULED_TASKS_PATH"
+                data-testid="workspace-picker-link-scheduled-tasks"
+                class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                @click.prevent="goGlobal(SCHEDULED_TASKS_PATH)"
+            >
+                <ListChecks class="size-4" aria-hidden="true" />
+                {{ t("workspacePicker.linkAutomations") }}
+            </a>
             <a
                 href="/members"
                 data-testid="workspace-picker-link-members"

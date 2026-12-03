@@ -529,7 +529,7 @@ export interface ResourceNavItem {
     labelKey: string;
     /** 左栏分组 id；`resourceGroups()` 从 `ResourceDef.navGroup` 透传。 */
     navGroup: ResourceNavGroupId;
-    /** 该层有后端承载时给真实入口路径。 */
+    /** 真实入口路径；缺口资源也指向可读的解释页，不留下可访问但无入口的死页。 */
     path?: string;
     /** 缺口代码（空数组 = 通用缺口，audit §F 未单列，说明文字里写清缺什么）。 */
     gaps?: BackendGap[];
@@ -546,15 +546,15 @@ export interface ResourceNavItem {
  * 而是**同一资源的两个 tab**（凭据 3 层 / MCP 2 层 / 技能 3 层 / 智能体 2 层）。留着两份分组
  * 会让「凭据」在左栏出现两次（task-88 修掉的重名病会以另一种形式回来）。</p>
  *
- * <p>缺口资源（knowledge）**没有 path**：左栏渲染成「不可点的一行 + 虚线徽标 + title 说明」
- * （D7：留位不隐藏，由 SettingsResourceNav 负责形态）。</p>
+ * <p>缺口资源（knowledge）也有 path：左栏可进入缺口说明页，但仍带「暂不可用」标记，
+ * 避免把解释页伪装成可管理资源。</p>
  */
 export function resourceGroups(): ResourceNavItem[] {
     return RESOURCE_DEFS.map((def) => ({
         id: def.id,
         labelKey: def.labelKey,
         navGroup: def.navGroup ?? "resources",
-        path: def.gaps?.length ? undefined : resourcePath(def.id),
+        path: resourcePath(def.id),
         gaps: def.gaps,
         gapNoteKey: def.gapNoteKey,
     }));
@@ -572,7 +572,7 @@ export function resourceNavGroups(): ResourceNavItem[] {
         id: def.id,
         labelKey: def.labelKey,
         navGroup: def.navGroup ?? "resources",
-        path: def.gaps?.length ? undefined : resourcePath(def.id),
+        path: resourcePath(def.id),
         gaps: def.gaps,
         gapNoteKey: def.gapNoteKey,
     }));

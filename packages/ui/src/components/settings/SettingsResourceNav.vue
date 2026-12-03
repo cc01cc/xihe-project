@@ -36,7 +36,7 @@ const groups = computed(() =>
             id: group.id,
             labelKey: group.id === "resources" ? props.groupLabelKey : group.labelKey,
             items: groupItems,
-            gaps: groupItems.filter((item) => !item.path),
+            gaps: groupItems.filter((item) => (item.gaps ?? []).length > 0),
         };
     }).filter((group) => group.items.length > 0),
 );
@@ -45,10 +45,9 @@ const groups = computed(() =>
  * D7（PLAN-0752，用户 2026-11-10）：后端没实现的资源**留位、不隐藏**；
  * P0-N-09（settings-ui-issue-inventory）：缺口项**不得与真链接同形**。
  *
- * <p>task-156 把两者合起来的形态定为「不可点的一行 + 说明」：缺口项不再是
- * button（D7 早期「点击弹说明」会让它看起来可点），说明改为**组级可见 hint** +
- * 条目 title 携带缺口细节；真入口才渲染 router-link。外观用「无 hover + 禁用光标 +
- * 虚线徽标」与真链接区分（灰度截图下也能分辨，N-09 判据）。</p>
+ * <p>缺口资源现在也有可读解释页，因此缺口项必须是 router-link，而不是不可点的死行；
+ * 「暂不可用」仍由虚线徽标、组级 hint 与 title 表达。这样左栏每条登记过的资源面
+ * 都能点击到达，不再留下只能手输 URL 的死页。</p>
  *
  * <p>task-175：视觉层级与 SettingsSidebar 对齐 —— 组标签 12px / 条目 pl-6 三级缩进 /
  * 选中指示条 / 条目图标（skill A13）；缺口徽标与组级 hint 提至 12px（DEV-011 辅助字阶）。</p>
@@ -121,16 +120,25 @@ function gapTitle(item: ResourceNavItem): string {
                         <router-link
                             :to="item.path"
                             :data-testid="'settings-nav-resource-' + item.id"
+                            :data-gap-codes="(item.gaps ?? []).join(',') || undefined"
+                            :title="(item.gaps ?? []).length > 0 ? gapTitle(item) : undefined"
                         >
                             <component
                                 :is="iconFor(item.id)"
                                 class="size-4 shrink-0"
                                 aria-hidden="true"
                             />
-                            <span class="min-w-0 truncate">{{ t(item.labelKey) }}</span>
+                            <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+                            <Badge
+                                v-if="(item.gaps ?? []).length > 0"
+                                variant="outline"
+                                class="shrink-0 border-dashed text-xs text-muted-foreground"
+                            >
+                                {{ t("settings.ia.backendGapBadgeGeneric") }}
+                            </Badge>
                         </router-link>
                     </SidebarMenuButton>
-                    <!-- 缺口项：不可点（无 click、aria-disabled），说明分别在组级 hint 与 title。
+                    <!-- 没有 path 的条目才走不可点分支；当前资源清单不应命中。
                          N-09 要求「禁用光标 + title 可达」⇒ 必须把 vendor 的
                          `aria-disabled:pointer-events-none` 顶回 `auto`（twMerge 同一 variant 组后写者胜），
                          否则 title 提示在缺口项上永远弹不出来。

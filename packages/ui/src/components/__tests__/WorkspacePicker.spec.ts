@@ -167,9 +167,7 @@ describe("WorkspacePicker", () => {
     it("显式 picker 入口不读 tab 上下文：保留选择面并真实渲染列表", async () => {
         mocks.tabWorkspaceId.value = "11111111-1111-1111-1111-111111111111";
         mocks.redirectedFrom = { path: WORKSPACE_PICKER_PATH };
-        mocks.listWorkspaces.mockResolvedValue([
-            { id: NEW_ID, name: "Explicit picker target" },
-        ]);
+        mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Explicit picker target" }]);
 
         const wrapper = mountPicker();
         await flushPromises();
@@ -178,9 +176,7 @@ describe("WorkspacePicker", () => {
         expect(mocks.replace).not.toHaveBeenCalled();
         expect(mocks.listWorkspaces).toHaveBeenCalled();
         expect(wrapper.find('[data-testid="workspace-picker"]').exists()).toBe(true);
-        expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(
-            true,
-        );
+        expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(true);
         expect(mocks.writeTabWorkspace).not.toHaveBeenCalled();
 
         await wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`).trigger("click");
@@ -491,13 +487,22 @@ describe("WorkspacePicker", () => {
         expect(alert.text()).not.toContain("raw backend detail");
     });
 
-    it("task-38: 全局跳转三入口给出 href 且点击走 SPA 路由", async () => {
+    it("全局跳转入口给出 href，并覆盖移动端缺失的日历 / 消息 / 自动化总览", async () => {
         mocks.listWorkspaces.mockResolvedValue([]);
 
         const wrapper = mountPicker();
         await flushPromises();
 
         const links = wrapper.get('[data-testid="workspace-picker-links"]');
+        expect(links.get('[data-testid="workspace-picker-link-calendar"]').attributes("href")).toBe(
+            "/calendar",
+        );
+        expect(links.get('[data-testid="workspace-picker-link-messages"]').attributes("href")).toBe(
+            "/notifications",
+        );
+        expect(
+            links.get('[data-testid="workspace-picker-link-scheduled-tasks"]').attributes("href"),
+        ).toBe("/scheduled-tasks");
         expect(links.get('[data-testid="workspace-picker-link-members"]').attributes("href")).toBe(
             "/members",
         );
@@ -510,6 +515,12 @@ describe("WorkspacePicker", () => {
 
         await links.get('[data-testid="workspace-picker-link-settings"]').trigger("click");
         expect(mocks.push).toHaveBeenCalledWith("/settings");
+        await links.get('[data-testid="workspace-picker-link-calendar"]').trigger("click");
+        expect(mocks.push).toHaveBeenCalledWith("/calendar");
+        await links.get('[data-testid="workspace-picker-link-messages"]').trigger("click");
+        expect(mocks.push).toHaveBeenCalledWith("/notifications");
+        await links.get('[data-testid="workspace-picker-link-scheduled-tasks"]').trigger("click");
+        expect(mocks.push).toHaveBeenCalledWith("/scheduled-tasks");
     });
 
     /**

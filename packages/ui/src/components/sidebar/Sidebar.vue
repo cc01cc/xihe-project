@@ -3,8 +3,12 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
+    CalendarDays,
     CircleUser,
     FolderOpen,
+    Inbox,
+    LayoutGrid,
+    ListChecks,
     LogOut,
     MessageSquare,
     MoreHorizontal,
@@ -42,9 +46,15 @@ import WorkspaceSourceImportDialog from "../../features/workspace/components/Wor
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
-import { standaloneChatPath, workspacePath, workspaceSessionsPath } from "../../lib/routes";
+import {
+    standaloneChatPath,
+    WORKSPACE_PICKER_PATH,
+    workspacePath,
+    workspaceSessionsPath,
+} from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { defaultLayerPath } from "../../lib/settingsIa";
+import { CALENDAR_PATH, NOTIFICATIONS_PATH, SCHEDULED_TASKS_PATH } from "../../lib/globalModules";
 
 const props = defineProps<{
     /**
@@ -209,6 +219,19 @@ function onWorkspaceCreated(workspaceId: string) {
 }
 
 /**
+ * 选中工作区后，GlobalRail 的「工作台」仍会按 tab 上下文回到当前工作区。
+ * 选择面必须另有一条显式站内入口：走 `/workspace` 这个路由锚点，
+ * 守卫与 `WorkspacePicker` 才会把它识别为「用户明确要看工作区列表」。
+ */
+function navigateWorkspacePicker() {
+    void router.push(WORKSPACE_PICKER_PATH);
+}
+
+function navigateGlobal(path: string) {
+    void router.push(path);
+}
+
+/**
  * 导入完成：关对话框，并在**文件树确实已加载**时刷新它（与 `WorkspaceView` 里
  * `@completed` 的 `ws.refreshTree()` 保平）。树从未加载过（例如用户停在二级页）
  * 就不凭空拉一次 —— 那也是原来的行为。
@@ -330,6 +353,14 @@ function handleLogout() {
                     <!-- task-1446：与工作区行 ⋯ 菜单同口径（p-1.5 / 32px 行 / rounded-lg / gap-2）。 -->
                     <DropdownMenuContent align="end" class="w-56 p-1.5">
                         <DropdownMenuItem
+                            data-testid="sidebar-all-workspaces"
+                            class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
+                            @select="navigateWorkspacePicker"
+                        >
+                            <LayoutGrid class="size-4" aria-hidden="true" />
+                            {{ t("sidebar.allWorkspaces") }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
                             data-testid="sidebar-import-source"
                             class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
                             @select="openImportSource"
@@ -447,6 +478,48 @@ function handleLogout() {
                 v-if="isMobile"
                 class="shrink-0 space-y-1 border-t border-sidebar-border px-3 py-3"
             >
+                <!--
+                    移动端没有 GlobalRail。首页 picker 提供同样入口；进入工作区后，
+                    这一组把全局面继续留在现有侧栏抽屉里，不另造移动导航壳。
+                -->
+                <nav class="space-y-1" :aria-label="t('workspacePicker.linksTitle')">
+                    <a
+                        :href="WORKSPACE_PICKER_PATH"
+                        data-testid="sidebar-all-workspaces"
+                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                        @click.prevent="navigateWorkspacePicker"
+                    >
+                        <LayoutGrid class="size-4" aria-hidden="true" />
+                        {{ t("sidebar.allWorkspaces") }}
+                    </a>
+                    <a
+                        :href="CALENDAR_PATH"
+                        data-testid="sidebar-global-calendar"
+                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                        @click.prevent="navigateGlobal(CALENDAR_PATH)"
+                    >
+                        <CalendarDays class="size-4" aria-hidden="true" />
+                        {{ t("workspaceNav.calendar") }}
+                    </a>
+                    <a
+                        :href="NOTIFICATIONS_PATH"
+                        data-testid="sidebar-global-messages"
+                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                        @click.prevent="navigateGlobal(NOTIFICATIONS_PATH)"
+                    >
+                        <Inbox class="size-4" aria-hidden="true" />
+                        {{ t("common.messages") }}
+                    </a>
+                    <a
+                        :href="SCHEDULED_TASKS_PATH"
+                        data-testid="sidebar-global-scheduled-tasks"
+                        class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                        @click.prevent="navigateGlobal(SCHEDULED_TASKS_PATH)"
+                    >
+                        <ListChecks class="size-4" aria-hidden="true" />
+                        {{ t("workspacePicker.linkAutomations") }}
+                    </a>
+                </nav>
                 <!-- task-1441：收起/关闭面板从区头移到底栏（桌面版见上方 sidebar-collapse）。 -->
                 <button
                     data-testid="sidebar-close"

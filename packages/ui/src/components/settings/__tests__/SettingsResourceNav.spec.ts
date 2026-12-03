@@ -73,78 +73,75 @@ function mountNav() {
         },
     });
     return mount(Host, {
-        global: { plugins: [i18n] },
+        global: {
+            plugins: [i18n],
+            stubs: {
+                RouterLink: {
+                    props: { to: { type: [String, Object], required: false, default: "" } },
+                    template: '<a :data-to="String(to)"><slot /></a>',
+                },
+            },
+        },
         attachTo: document.body,
     });
 }
 
 describe("SettingsResourceNav（资源模块左栏）", () => {
-    it("keeps the surviving gap entry visible and badges it (D7: no hiding)", () => {
+    it("keeps the gap entry visible, badges it, and links to its explanation", () => {
         const wrapper = mountNav();
-        const gap = wrapper.find('[data-testid="settings-nav-resource-gap-knowledge"]');
+        const gap = wrapper.find('[data-testid="settings-nav-resource-knowledge"]');
         expect(gap.exists()).toBe(true);
+        expect(gap.element.tagName).toBe("A");
         expect(gap.attributes("data-gap-codes")).toBe("G3");
+        expect(gap.attributes("data-to")).toBe("/resources/knowledge");
         expect(gap.text()).toContain("知识库");
         // task-509（T-02）：徽标文案不再带缺口编号 —— 编号只留在 `data-gap-codes`（上行已钉）。
         expect(gap.text()).toContain("暂不可用");
         expect(gap.text()).not.toMatch(/\bG\d\b/);
-        // 缺口项**不渲染**成真链接（`settings-nav-resource-knowledge` 必须不存在）。
-        expect(wrapper.find('[data-testid="settings-nav-resource-knowledge"]').exists()).toBe(
-            false,
-        );
         wrapper.unmount();
     });
 
     // task-96：资源由 5 → 4（智能体撤出资源区）⇒ 真链接由 4 → 3，计数徽标由 5 → 4。
-    it("routes the three real resources and never links the gap", () => {
+    it("routes all four registered resources, including the gap explanation", () => {
         const wrapper = mountNav();
         const real = wrapper.findAll('[data-testid^="settings-nav-resource-"]').filter((node) => {
             const id = node.attributes("data-testid") ?? "";
-            return (
-                id !== "settings-nav-resource-group" && !id.startsWith("settings-nav-resource-gap-")
-            );
+            return id !== "settings-nav-resource-group";
         });
         expect(real.map((node) => node.attributes("data-testid"))).toEqual([
             "settings-nav-resource-mcp",
             "settings-nav-resource-credentials",
             "settings-nav-resource-skills",
+            "settings-nav-resource-knowledge",
         ]);
         // 路径形态的判据在 `settingsIa.spec` 里（`resourceGroups()` 的 path 与 `resourcePath()` 同源）：
         // 这里只锁「哪几条是真链接」，不复制第二份路径字面量（复制就会漂）。
-        expect(real.map((node) => node.text())).toEqual(["MCP 服务器", "凭据", "技能"]);
+        expect(real.map((node) => node.text())).toEqual([
+            "MCP 服务器",
+            "凭据",
+            "技能",
+            "知识库暂不可用",
+        ]);
         // task-293：组标签的条目计数与 `resourceGroups()` 实际条数一致
-        // （工具 1 + 资源 3 = 4；资源组内包含 2 个真链接与 1 个缺口）。
+        // （工具 1 + 资源 3 = 4；资源组内四条都能点，其中知识库带缺口标记）。
         const counts = wrapper.findAll('[data-testid^="resources-nav-count-"]');
         expect(counts.map((node) => node.text())).toEqual(["1", "3"]);
         expect(counts.reduce((sum, node) => sum + Number(node.text()), 0)).toBe(4);
         wrapper.unmount();
     });
 
-    it("does not navigate or open anything for a gap entry; explains via title + group hint", async () => {
+    it("makes the gap explanation reachable and keeps its explanation visible", async () => {
         const wrapper = mountNav();
         pushed.mockClear();
-        const gap = wrapper.find('[data-testid="settings-nav-resource-gap-knowledge"]');
+        const gap = wrapper.find('[data-testid="settings-nav-resource-knowledge"]');
         await gap.trigger("click");
 
-        // task-156 / P0-N-09：不可点 —— 既没有弹窗，也没有 push，更没有链接。
         expect(document.querySelector('[data-testid="settings-gap-dialog-knowledge"]')).toBeNull();
         expect(pushed).not.toHaveBeenCalled();
-        expect(gap.element.tagName).toBe("DIV");
-        expect(gap.attributes("aria-disabled")).toBe("true");
-        // task-106 / DEV-011:165：禁用行要「降对比但仍 ≥3:1」。vendor 的 `aria-disabled:opacity-50`
-        // 会与文字自身的半透明 alpha 叠成两层 ⇒ 有效 alpha 0.3，实测远低于 3:1（读数见
-        // internal/A03-xihe/evidence/2026-11-17-ui-contrast-probe/，此处不复制读数 D-1767）。
-        // jsdom 不算 Tailwind，故这里钉的是「结构契约」：整行透明度和前景 alpha 都必须撤掉；
-        // 且 hover 必须被中和（否则 opacity 撤掉后缺口项比可点条目更亮）。 */
-        const gapClass = gap.attributes("class") ?? "";
-        expect(gapClass).toContain("aria-disabled:opacity-100");
-        expect(gapClass).not.toContain("aria-disabled:opacity-50");
-        expect(gapClass).toContain("text-muted-foreground");
-        expect(gapClass).not.toContain("text-muted-foreground/85");
-        expect(gapClass).not.toContain("text-muted-foreground/60");
-        expect(gapClass).toContain("hover:bg-transparent");
-        expect(gapClass).toContain("cursor-not-allowed");
-        // 说明不再依赖点击：组级可见 hint + 条目 title 带缺口细节。
+        expect(gap.element.tagName).toBe("A");
+        expect(gap.attributes("data-to")).toBe("/resources/knowledge");
+        expect(gap.attributes("aria-disabled")).toBeUndefined();
+        // 仍保留组级可见 hint 与 title：可点进解释页不等于把缺口伪装成可用。
         expect(wrapper.find('[data-testid="settings-nav-gap-hint"]').text()).toContain(
             "灰显条目暂不可用",
         );
