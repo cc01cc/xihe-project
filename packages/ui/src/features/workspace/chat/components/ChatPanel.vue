@@ -22,7 +22,7 @@ import ChatSteerBanner from "./ChatSteerBanner.vue";
 import ChatDispatchQueueNotice from "./ChatDispatchQueueNotice.vue";
 import ChatEmptyState from "./ChatEmptyState.vue";
 import { useSessionBranches } from "../composables/useSessionBranches";
-import { useChatMessages } from "../composables/useChatMessages";
+import { revealPromptsForCollapsedRuns, useChatMessages } from "../composables/useChatMessages";
 import { useChatDerivedState } from "../composables/useChatDerivedState";
 import { useChatFollowUpQueue } from "../composables/useChatFollowUpQueue";
 import { useChatApprovals } from "../composables/useChatApprovals";
@@ -240,6 +240,13 @@ const {
     stopRunCatchup,
     stopAllCatchups,
 } = derivedApi;
+/**
+ * task-1813: keep the prompt visible when its run collapses to the header. The
+ * projection reads the same run summaries that drive MessageList's default collapse.
+ */
+const messageListMessages = computed(() =>
+    revealPromptsForCollapsedRuns(renderedMessages.value, sessionRuns.value),
+);
 const {
     followUpQueue,
     followUpQueueError,
@@ -346,6 +353,7 @@ watch(selectedBranchId, (branchId, previousBranchId) => {
         // task-158：首屏自己解析出来的分支变化交给那次请求，不再发第二条同参数请求。
         if (messagesApi.isBranchesResolving(props.sessionId)) return;
         if (messagesApi.isMessageLoadInFlight(props.sessionId, branchId)) return;
+        if (messagesApi.isMessageHistoryCurrent(props.sessionId, branchId)) return;
         void loadSessionMessages(props.sessionId);
     }
 });
@@ -405,7 +413,7 @@ watch(isStreaming, (streaming, previous) => {
         />
         <MessageList
             v-if="messages.length > 0"
-            :messages="renderedMessages"
+            :messages="messageListMessages"
             :runs="sessionRuns"
             :anchors="derivedAnchors"
             :anchors-hidden-count="derivedAnchorsHiddenCount"
@@ -562,29 +570,19 @@ watch(isStreaming, (streaming, previous) => {
  *
  * DOM seams are the stable testids already used by the composer specs. This is a layout
  * repair only; no new state or second styling system.
+ *
+ * task-1814: the attachment slot owns its own truncation and the recipient row stacks
+ * below `sm`. Composition-level `overflow-x: clip` / `45%` caps were the cause of the
+ * clipped CC column, not a protection; only the desktop row keeps a width cap.
  */
-:deep([data-testid="selected-attachment"]) {
-    max-width: min(100%, 10rem);
-}
-
-:deep([data-testid="selected-attachment"] > div:first-child > span) {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-:deep([data-testid="composer-recipient-row"]) {
-    overflow-x: clip;
-}
-
 :deep([data-testid="composer-recipient-row"] > [data-testid="to-targets-bar"]) {
     flex: 1 1 0;
 }
 
-:deep([data-testid="composer-recipient-row"] [data-testid="cc-bar"]) {
-    flex: 0 1 14rem;
-    max-width: min(14rem, 45%);
+@media (min-width: 640px) {
+    :deep([data-testid="composer-recipient-row"] [data-testid="cc-bar"]) {
+        flex: 0 1 14rem;
+        max-width: min(14rem, 45%);
+    }
 }
 </style>

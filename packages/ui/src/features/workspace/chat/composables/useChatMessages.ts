@@ -8,7 +8,12 @@ import { ApiError, api, type ApiSessionMessage } from "../../../../composables/a
 import { parseRawToParts } from "./useStreamParser.ts";
 import { mergeHistoryReasoning, mergeHistoryToolCalls } from "../components/jobSummaryToolCalls.ts";
 import { logger } from "../../../../lib/logger";
-import type { Message, SessionDerivedStateResponse, ToolCallWaitingOn } from "../../../../types";
+import type {
+    Message,
+    SessionDerivedStateResponse,
+    SessionRunSummary,
+    ToolCallWaitingOn,
+} from "../../../../types";
 import {
     causeErrorToastText,
     presentCauseError,
@@ -24,6 +29,53 @@ const MAX_LOADED_MESSAGES = 500;
  * 已实测过的量级，不引入未知内存风险。
  */
 const MAX_EXPANDED_MESSAGES = 1_500;
+
+/**
+ * task-1813: failed/cancelled runs stay collapsed, but their prompt is the user's own
+ * utterance, not process noise. Keep that prompt outside the collapsed run block so a
+ * cold load cannot look like an empty session. The run header + toggle still own the
+ * assistant process, and successful runs keep their existing grouping unchanged.
+ */
+export function revealPromptsForCollapsedRuns(
+    messages: readonly Message[],
+    runs: readonly SessionRunSummary[],
+): Message[] {
+    const runState = new Map<
+        string,
+        { status?: string | null; outcome?: string | null; hasBody: boolean }
+    >();
+    for (const message of messages) {
+        if (!message.runId) continue;
+        const state = runState.get(message.runId) ?? { hasBody: false };
+        state.hasBody ||= message.role !== "user";
+        state.status ??= message.runStatus;
+        state.outcome ??= message.terminalOutcome;
+        runState.set(message.runId, state);
+    }
+    for (const run of runs) {
+        const state = runState.get(run.runId) ?? { hasBody: false };
+        state.status = run.status ?? state.status;
+        if (run.terminalOutcome) state.outcome = run.terminalOutcome;
+        runState.set(run.runId, state);
+    }
+    const collapsedRunIds = new Set(
+        [...runState].flatMap(([runId, state]) =>
+            state.hasBody &&
+            (state.status === "failed" ||
+                state.status === "cancelled" ||
+                state.outcome === "error" ||
+                state.outcome === "cancelled")
+                ? [runId]
+                : [],
+        ),
+    );
+    if (collapsedRunIds.size === 0) return [...messages];
+    return messages.map((message) =>
+        message.role === "user" && message.runId && collapsedRunIds.has(message.runId)
+            ? { ...message, runId: undefined }
+            : message,
+    );
+}
 
 /**
  * 历史消息分页 / 失败发送提示（task-1098 从 `ChatPanel.vue` 逐字外移）。
@@ -131,8 +183,22 @@ export function useChatMessages(opts: {
     let messageLoadRequestId = 0;
     /** task-158：「正在途的首屏拉取」对应的 `sessionId:branchId`。 */
     let inFlightMessageLoadKey: string | null = null;
+    /** task-1813：最近一次成功落到当前视图的 branch；分支 watcher 不得把首屏重放一次。 */
+    let currentMessageHistoryKey: string | null = null;
+    /** task-1813：同会话任何在途历史请求都必须让分支 watcher 让路，而不只认已拿到 branch 的那一段。 */
+    const messageLoadsBySession = new Map<string, number>();
     /** task-158：`loadSessionBranches` 在途的会话 id —— 分支解析窗内分支 watcher 必须让路。 */
     let branchesResolvingForSession: string | null = null;
+
+    function beginMessageLoad(sessionId: string): void {
+        messageLoadsBySession.set(sessionId, (messageLoadsBySession.get(sessionId) ?? 0) + 1);
+    }
+
+    function endMessageLoad(sessionId: string): void {
+        const remaining = (messageLoadsBySession.get(sessionId) ?? 1) - 1;
+        if (remaining > 0) messageLoadsBySession.set(sessionId, remaining);
+        else messageLoadsBySession.delete(sessionId);
+    }
 
     // PLAN-0670 M2d.3：超过 500 条时从最旧端丢弃并累计"已折叠"计数（显式呈现，不静默丢）。
     // 丢弃造成的 scrollHeight 变化由 MessageList 的 captureAnchor/restoreAnchor 补偿。
@@ -207,29 +273,55 @@ export function useChatMessages(opts: {
         }));
     }
 
+    /**
+     * task-1813: branch fetch has two independent outcomes — the returned rows and the
+     * store write. A cache invalidation while the request is in flight deliberately drops
+     * the store write (version guard), but the rows are still valid for this session.
+     * Rebuild that projection here instead of silently returning without a branch id.
+     */
+    async function resolveSelectedBranchForHistory(sessionId: string): Promise<string | null> {
+        let branchId = chatStore.getSelectedBranchId(sessionId);
+        if (branchId) return branchId;
+        branchesResolvingForSession = sessionId;
+        try {
+            const fetched = await chatStore.loadSessionBranches(sessionId);
+            if (opts.sessionId() !== sessionId) return null;
+            let branches = chatStore.getSessionBranches(sessionId);
+            if (branches.length === 0 && fetched.length > 0) {
+                chatStore.setSessionBranches(sessionId, fetched);
+                branches = chatStore.getSessionBranches(sessionId);
+            }
+            branchId = chatStore.getSelectedBranchId(sessionId);
+            if (!branchId) {
+                const fallback =
+                    branches.find((branch) => branch.parentBranchId === null) ?? branches[0];
+                if (fallback && chatStore.selectBranch(sessionId, fallback.branchId)) {
+                    branchId = chatStore.getSelectedBranchId(sessionId);
+                }
+            }
+            return branchId ?? null;
+        } finally {
+            if (branchesResolvingForSession === sessionId) {
+                branchesResolvingForSession = null;
+            }
+        }
+    }
+
     async function loadSessionMessages(
         sessionId: string,
         requiredMessageIds?: ReadonlySet<string>,
     ) {
         const requestId = ++messageLoadRequestId;
+        beginMessageLoad(sessionId);
         let loadKey: string | null = null;
         try {
-            let branchId = chatStore.getSelectedBranchId(sessionId);
-            if (!branchId) {
-                // task-158：这一段是竞态窗。解析分支会把 selectedBranchId 写回 store，而该写入触发的
-                // `watch(selectedBranchId)` 早于本函数恢复执行 ⇒ 分支 watcher 在键被设上之前就再发一条
-                // 同参数请求。整段标成「本会话正在解析分支」，让分支 watcher 让路。
-                branchesResolvingForSession = sessionId;
-                try {
-                    await chatStore.loadSessionBranches(sessionId);
-                } finally {
-                    if (branchesResolvingForSession === sessionId) {
-                        branchesResolvingForSession = null;
-                    }
-                }
-                branchId = chatStore.getSelectedBranchId(sessionId);
+            // task-158 / task-1813：解析分支会把 selectedBranchId 写回 store，而该写入触发的
+            // `watch(selectedBranchId)` 可能早于本函数恢复执行。整个历史请求都标记为在途，
+            // 让分支 watcher 让路；这同时覆盖「分支已解析但 messages 尚未发出」的窄窗。
+            const branchId = await resolveSelectedBranchForHistory(sessionId);
+            if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId || !branchId) {
+                return;
             }
-            if (!branchId) return;
             loadKey = `${sessionId}:${branchId}`;
             inFlightMessageLoadKey = loadKey;
             const rawPage = await api.getMessages(sessionId, branchId, {
@@ -264,6 +356,7 @@ export function useChatMessages(opts: {
                 }
             }
             chatStore.loadMessages(sessionId, loadedMessages);
+            currentMessageHistoryKey = `${sessionId}:${branchId}`;
             // PLAN-0760：首屏是唯一真正的「超限」来源 —— 立即内联裁剪到 N（最近段）。
             const dropped = chatStore.trimMessages(sessionId, MAX_LOADED_MESSAGES);
             if (dropped > 0) foldedMessageCount.value += dropped;
@@ -281,6 +374,7 @@ export function useChatMessages(opts: {
             if (loadKey !== null && inFlightMessageLoadKey === loadKey) {
                 inFlightMessageLoadKey = null;
             }
+            endMessageLoad(sessionId);
         }
     }
 
@@ -344,7 +438,14 @@ export function useChatMessages(opts: {
     }
 
     function isMessageLoadInFlight(sessionId: string, branchId: string): boolean {
-        return inFlightMessageLoadKey === `${sessionId}:${branchId}`;
+        return (
+            (messageLoadsBySession.get(sessionId) ?? 0) > 0 ||
+            inFlightMessageLoadKey === `${sessionId}:${branchId}`
+        );
+    }
+
+    function isMessageHistoryCurrent(sessionId: string, branchId: string): boolean {
+        return currentMessageHistoryKey === `${sessionId}:${branchId}`;
     }
 
     return {
@@ -365,5 +466,6 @@ export function useChatMessages(opts: {
         resetPaging,
         isBranchesResolving,
         isMessageLoadInFlight,
+        isMessageHistoryCurrent,
     };
 }

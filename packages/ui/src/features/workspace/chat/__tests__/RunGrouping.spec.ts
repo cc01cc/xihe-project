@@ -4,6 +4,7 @@ import { createI18n } from "vue-i18n";
 import { createPinia, setActivePinia } from "pinia";
 import MessageList from "../components/MessageList.vue";
 import type { Message, SessionRunSummary } from "../../../../types";
+import { revealPromptsForCollapsedRuns } from "../composables/useChatMessages";
 
 /**
  * PLAN-0659 T1.1：run 分组渲染（两 run 各自分组 + 行归属 + 失败 run 默认折叠 + 单 run 不分）。
@@ -135,6 +136,32 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(
             wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text()),
         ).toContain("b-assistant");
+    });
+
+    it("keeps the failed run prompt visible when the history projection detaches it", () => {
+        const messages = [
+            message("a-user", RUN_A, "user"),
+            message("a-assistant", RUN_A, "assistant"),
+            message("b-user", RUN_B, "user"),
+            message("b-assistant", RUN_B, "assistant"),
+        ];
+        const runs = [
+            runSummary(RUN_A, "succeeded", "success"),
+            runSummary(RUN_B, "failed", "error"),
+        ];
+        const wrapper = mountList(revealPromptsForCollapsedRuns(messages, runs), runs);
+
+        expect(wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text())).toEqual([
+            "a-user",
+            "a-assistant",
+            "b-user",
+        ]);
+        expect(
+            wrapper
+                .findAll('[data-testid="run-header"]')
+                .find((header) => header.attributes("data-run-id") === RUN_B)
+                ?.attributes("data-failed"),
+        ).toBe("true");
     });
 
     it("keeps two fan-out runs apart even though their origin values differ (scheduled wake)", () => {
