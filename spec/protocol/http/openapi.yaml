@@ -12762,7 +12762,15 @@ components:
         count: { type: integer }
     McpServerStatusList:
       type: object
-      description: PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, `sinceMs` is Unix milliseconds.
+      description: >-
+        PLAN-0366 stdio MCP session status list.
+        Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire
+        (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, and
+        `sinceMs` is Unix milliseconds.
+        `executionMode` and `hostLane` are the additive task-1793 capability declaration.
+        On `windows-host` / `windows-mxc` the stdio MCP process is a Windows host child and
+        does not enter the MXC sandbox; `windows-host` path scope is advisory only.
+        Docker stays frozen (`docker-frozen`, available false).
       required: [servers, count]
       properties:
         servers:
@@ -12778,6 +12786,19 @@ components:
               sinceMs: { type: integer, description: Unix milliseconds when the current state was entered }
               epoch: { type: integer, description: Session generation counter }
         count: { type: integer }
+        executionMode: { type: string, enum: [docker, windows-mxc, windows-host], description: Workspace execution mode that owns this MCP session registry. }
+        hostLane:
+          type: object
+          description: Read-only process-location declaration for the stdio MCP lane. `hostProcess=true` means the MCP server is a Windows host child; `entersMxcSandbox` must stay false even on `windows-mxc`. `pathScopeAdvisoryOnly` is true only for the unrestricted `windows-host` mode. Docker and unknown lanes report `available=false` with a reason.
+          required: [lane, processHost, hostProcess, entersMxcSandbox, pathScopeAdvisoryOnly, available]
+          properties:
+            lane: { type: string, enum: [host, mxc, docker-frozen, unsupported] }
+            processHost: { type: string, example: windows-host }
+            hostProcess: { type: boolean }
+            entersMxcSandbox: { type: boolean }
+            pathScopeAdvisoryOnly: { type: boolean }
+            available: { type: boolean }
+            reason: { type: [string, 'null'] }
     WorkspaceJobCancelResult:
       type: object
       description: Canonical single-job cancel outcome; `jobId` is the Workspace Job domain identity.
