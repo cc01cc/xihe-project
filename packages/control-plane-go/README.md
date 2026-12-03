@@ -58,6 +58,20 @@ go vet ./...
 
 The conformance skeleton reads `conformance/fixtures/http-basic.json` and runs the
 same HTTP/auth cases through `httptest` and the real generated router.
+The loader rejects duplicate JSON keys, trailing values, unknown fields,
+duplicate case names, non-slash paths, unknown HTTP methods and out-of-range
+statuses before any request runs.
+
+```powershell
+go test ./internal/conformance ./internal/httpapi -count=1
+go run ./cmd/xh-go-cp-http-conformance `
+  -manifest conformance/fixtures/http-basic.json `
+  -out conformance/results/http-basic.json
+```
+
+Current HTTP result: 12/12 PASS. The fixture covers public health, missing/invalid
+Bearer tokens, case-insensitive Bearer scheme, 405, invalid request-id
+replacement, research-only status, explicit 501 and unknown-route 404.
 
 ## RAG data-plane probe
 

@@ -48,6 +48,86 @@
       }
     },
     {
+      "name": "invalid bearer is rejected",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "headers": {
+        "Authorization": "Bearer wrong-token"
+      },
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "headerPresent": ["X-Request-ID", "WWW-Authenticate"],
+        "jsonFields": {
+          "status": 401,
+          "code": "AUTHORIZATION_REQUIRED"
+        }
+      }
+    },
+    {
+      "name": "bearer scheme is case-insensitive",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "headers": {
+        "Authorization": "bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "jsonFields": {
+          "stackId": "stack-1"
+        }
+      }
+    },
+    {
+      "name": "disallowed method uses the JSON error envelope",
+      "method": "DELETE",
+      "path": "/api/v1/health",
+      "expect": {
+        "status": 405,
+        "contentType": "application/problem+json",
+        "headerPresent": ["X-Request-ID"],
+        "jsonFields": {
+          "status": 405,
+          "code": "METHOD_NOT_ALLOWED"
+        }
+      }
+    },
+    {
+      "name": "invalid request id is replaced",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "headers": {
+        "X-Request-ID": "invalid id with spaces"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "headerPresent": ["X-Request-ID"],
+        "headerNotEqual": {
+          "X-Request-ID": "invalid id with spaces"
+        },
+        "jsonFields": {
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "name": "public health ignores malformed authorization",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "headers": {
+        "Authorization": "Basic not-a-bearer"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "jsonFields": {
+          "status": "ok"
+        }
+      }
+    },
+    {
       "name": "status is explicitly research-only",
       "method": "GET",
       "path": "/api/v1/status",

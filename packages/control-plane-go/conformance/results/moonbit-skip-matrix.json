@@ -1,0 +1,28 @@
+{
+  "contract": "cross-language-domain-status",
+  "version": 1,
+  "generatedBy": "go-cp-research-lane",
+  "note": "Research-only projection. Java remains canonical; a SKIP is not a pass.",
+  "implementations": [
+    {
+      "name": "go",
+      "domains": [
+        {"domain": "http", "status": "PASS", "reference": "conformance/results/http-basic.json"},
+        {"domain": "auth-policy", "status": "PASS", "reference": "conformance/results/auth-policy.json"},
+        {"domain": "event", "status": "PASS", "reference": "conformance/results/event-catalog.json"},
+        {"domain": "rag", "status": "SKIP", "reference": "conformance/results/rag-data-plane.json", "reason": "XH_GO_CP_RAG_TEST_DSN absent in this run"}
+      ]
+    },
+    {
+      "name": "moonbit",
+      "domains": [
+        {"domain": "http", "status": "PASS", "reference": "packages/control-plane-moonbit/conformance/results/http-basic.json", "note": "11 PASS, 1 SKIP; auth-lowercase-bearer is not parity"},
+        {"domain": "auth-policy/jwt", "status": "PASS", "reference": "packages/control-plane-moonbit/conformance/results/jwt-fixtures.json", "note": "JWT/HS256 only"},
+        {"domain": "auth-policy/bcrypt", "status": "SKIP", "reason": "no BCrypt fixture executor"},
+        {"domain": "auth-policy/atoms", "status": "SKIP", "reason": "no atom decision executor"},
+        {"domain": "event", "status": "SKIP", "reason": "event schema/dedupe executor not implemented"},
+        {"domain": "rag", "status": "SKIP", "reason": "no PostgreSQL adapter"}
+      ]
+    }
+  ]
+}

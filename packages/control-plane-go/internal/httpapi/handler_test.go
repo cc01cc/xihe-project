@@ -116,6 +116,9 @@ func TestConformanceFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(manifest.Cases) < 10 {
+		t.Fatalf("fixture coverage is too small: %d cases", len(manifest.Cases))
+	}
 	server := httptest.NewServer(mustHandler(t, testConfig()))
 	defer server.Close()
 
