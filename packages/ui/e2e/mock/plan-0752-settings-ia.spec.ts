@@ -130,7 +130,7 @@ async function mockSettingsAPIs(page: any, configRequests: string[] = []): Promi
     // 要验会话内容的 spec 必须给真行，空集会让断言变成空断言（D-1281 同族）⇒ 不许照抄到需要内容的场景。
     // 本 spec 的 page 形参是 any（沿用文件既有写法）⇒ 这里显式给 Route 类型，
     // 否则 TS7006 隐式 any（typecheck:e2e 门只拦新增，实测本条曾红）。
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route: Route) => {
+    await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: Route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill({
             status: 200,

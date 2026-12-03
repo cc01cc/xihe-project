@@ -92,7 +92,7 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
     );
 
     // 工作区外壳会拉会话列表；兜底的 `{}` 会让它整页加载失败。
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route) => {
+    await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill({
             status: 200,

@@ -682,12 +682,10 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                                 : sessionsOfWorkspace(MOCK_WORKSPACE.id),
                     });
                 }
-                // 工作区地址的会话列表（PLAN-0608 C′：UI 走 `/workspaces/{id}/sessions`）。
-                const workspaceSessionsMatch = path.match(/^\/workspaces\/([^/]+)\/sessions$/);
-                if (workspaceSessionsMatch && methodIsGet) {
-                    return respond(200, {
-                        sessions: sessionsOfWorkspace(workspaceSessionsMatch[1]),
-                    });
+                // `GET /workspaces/{id}/sessions` 不是 CP 契约（该路径只有 POST）。若被误打，
+                // 必须显式失败而不是返回本工作区的假列表，避免 mock 替产品掩盖读面漂移。
+                if (path.match(/^\/workspaces\/([^/]+)\/sessions$/) && methodIsGet) {
+                    return respond(405, { code: "METHOD_NOT_ALLOWED" });
                 }
                 const sessionIsolationMatch = path.match(/^\/sessions\/([^/]+)\/isolation$/);
                 if (sessionIsolationMatch) {

@@ -104,7 +104,7 @@ async function bootFreshTab(
     );
 
     // 工作区外壳会拉会话列表；兜底的 `{}` 会让它报 "missing sessions" 并整页加载失败。
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route) => {
+    await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill({
             status: 200,
@@ -168,7 +168,12 @@ async function bootFreshTab(
             contentType: "application/json",
             body: JSON.stringify({
                 servers: [
-                    { name: "task63-demo", transport: "stdio", label: "task63-demo", enabled: true },
+                    {
+                        name: "task63-demo",
+                        transport: "stdio",
+                        label: "task63-demo",
+                        enabled: true,
+                    },
                 ],
                 count: 1,
             }),

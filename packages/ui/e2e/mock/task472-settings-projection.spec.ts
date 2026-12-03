@@ -34,7 +34,7 @@ async function stubBase(page: Page) {
     await page.route("**/api/v1/**", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
     );
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route) => {
+    await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill({
             status: 200,

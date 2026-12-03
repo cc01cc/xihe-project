@@ -51,14 +51,14 @@ function mountApiHandler(): ApiHandler {
 function call(
     handler: ApiHandler,
     url: string,
-    init: { method?: string; body?: string } = {},
+    init: { method?: string; body?: string; headers?: Record<string, string> } = {},
 ): Promise<Captured> {
     return new Promise((resolve, reject) => {
         const req = Readable.from(init.body ? [Buffer.from(init.body)] : []);
         const reqAny = req as unknown as Record<string, unknown>;
         reqAny.method = init.method ?? "GET";
         reqAny.url = url;
-        reqAny.headers = {};
+        reqAny.headers = init.headers ?? {};
         const res = {
             statusCode: 200,
             headers: {} as Record<string, string>,
@@ -111,10 +111,19 @@ describe("mock 会话夹具被路由消费（task-25 D）", () => {
         expect((answer.body as { code: string }).code).toBe("INVALID_REQUEST");
     });
 
-    it("GET /workspaces/{id}/sessions 与 /sessions 同源（工作区地址读面）", async () => {
-        const answer = await call(handler, `/workspaces/${MOCK_SESSION_WORKSPACE_ID}/sessions`);
+    it("工作区会话列表走 GET /sessions + X-Workspace-Id（不是自造的工作区地址 GET）", async () => {
+        const answer = await call(handler, "/sessions", {
+            headers: { "X-Workspace-Id": MOCK_SESSION_WORKSPACE_ID },
+        });
         expect(answer.status).toBe(200);
         expect(rows(answer.body)).toEqual(sessionsOfWorkspace(MOCK_SESSION_WORKSPACE_ID));
+    });
+
+    it("反证：GET /workspaces/{id}/sessions 不返回 200（CP 该路径只有 POST）", async () => {
+        const answer = await call(handler, `/workspaces/${MOCK_SESSION_WORKSPACE_ID}/sessions`);
+        expect(answer.status).not.toBe(200);
+        expect(answer.status).toBe(405);
+        expect((answer.body as { code: string }).code).toBe("METHOD_NOT_ALLOWED");
     });
 
     it("GET /sessions/{id} 回单条会话；未知 id 404", async () => {

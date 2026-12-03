@@ -151,7 +151,7 @@ test.describe("Config Settings (three layers)", () => {
         //        // **边界（runtime-1 复核意见，别照抄到别处）**：`{sessions: []}` 是**合法空集**，在这里成立
         // 只因为本 spec 不断言会话内容。要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言
         // （D-1281 同族）。**不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿，D-1303）。
-        await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route: any) => {
+        await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
             if (route.request().method() !== "GET") return route.fallback();
             return route.fulfill({
                 status: 200,
@@ -889,7 +889,7 @@ test.describe("Config Settings (three layers)", () => {
         //        // **边界（runtime-1 复核意见，别照抄到别处）**：`{sessions: []}` 是**合法空集**，在这里成立
         // 只因为本 spec 不断言会话内容。要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言
         // （D-1281 同族）。**不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿，D-1303）。
-        await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route: any) => {
+        await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
             if (route.request().method() !== "GET") return route.fallback();
             return route.fulfill({
                 status: 200,

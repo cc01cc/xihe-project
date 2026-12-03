@@ -2291,12 +2291,29 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
     // (`POST /api/v1/workspaces/{workspaceId}/sessions`). Registering only the
     // legacy glob made every `createSession: true` stub silently fall through to
     // the `**/api/v1/**` catch-all, which answers `200 {}` — a *silent* failure
-    // that reads as success to the spec. Match both surfaces by regex instead.
-    const matchesSessionCreate = (url: string) =>
-        /\/(?:api\/v1\/sessions|api\/v1\/workspaces\/[^/]+\/sessions)$/.test(new URL(url).pathname);
+    // that reads as success to the spec. Match both write surfaces by regex instead,
+    // but never answer a workspace-addressed GET with the list.
+    const matchesSessionCreate = (url: string) => {
+        const pathname = new URL(url).pathname;
+        return (
+            pathname === "/api/v1/sessions" ||
+            /^\/api\/v1\/workspaces\/[^/]+\/sessions$/.test(pathname)
+        );
+    };
 
     await page.route(matchesSessionCreate, async (route) => {
+        const pathname = new URL(route.request().url()).pathname;
         if (route.request().method() === "GET") {
+            // CP 的 `/workspaces/{id}/sessions` 只有 POST；GET 列表是 `/api/v1/sessions`
+            // + `X-Workspace-Id`。若误打工作区地址读面，必须显式失败，不能拿假列表喂绿。
+            if (pathname !== "/api/v1/sessions") {
+                await route.fulfill({
+                    status: 405,
+                    contentType: "application/problem+json",
+                    body: JSON.stringify({ code: "METHOD_NOT_ALLOWED" }),
+                });
+                return;
+            }
             // task-373 / `D-1236` 甲案：不带 scope 逐字节不变；带 workspaceless 回独立会话；
             // 未知值 fail-closed 400（与 CP 同口径，夹具不替契约放宽）。
             const scope = new URL(route.request().url()).searchParams.get("scope");
@@ -2323,7 +2340,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 agentPrincipalId?: string;
             } | null;
             // task-373：`POST /sessions`（无工作区段）= 独立会话；工作区路径仍落工作区。
-            const isWorkspaceless = new URL(route.request().url()).pathname === "/api/v1/sessions";
+            const isWorkspaceless = pathname === "/api/v1/sessions";
             const created = {
                 id: `mock-session-${Date.now()}`,
                 // task-52 / batch-02 ②：默认标题已本地化（`workspace.sessionDefaultTitle`）。

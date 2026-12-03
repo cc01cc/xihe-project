@@ -248,7 +248,7 @@ async function stubBoundSession(page: Page): Promise<void> {
         updatedAt: now,
         archived: false,
     };
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(\?.*)?$/, async (route) => {
+    await page.route(/\/api\/v1\/sessions(\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") {
             await route.fallback();
             return;
@@ -373,7 +373,7 @@ async function stubDelegation(page: Page): Promise<void> {
         spawnedAt,
         archived: false,
     });
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(\?.*)?$/, async (route) => {
+    await page.route(/\/api\/v1\/sessions(\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") {
             await route.fallback();
             return;

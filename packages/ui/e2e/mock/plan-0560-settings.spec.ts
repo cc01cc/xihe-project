@@ -33,7 +33,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         // BL-318：上面的兜底把 `/sessions` 也答成 `{}`，会话列表解析报
         // `Invalid sessions response: missing sessions`（真产品错误日志）并让工作区加载失败。
         // 这条桩必须**注册在兜底之后**（后注册优先），给列表一个合法信封。
-        await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, (route) => {
+        await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
             if (route.request().method() !== "GET") return route.fallback();
             return route.fulfill({
                 status: 200,

@@ -30,8 +30,8 @@ const CHILD_B = "bbbbbbbb-1111-4222-8333-444444444444";
 /** `setupMockSessions` 不透传 kind/spawnedFromSessionId，委派 lineage 需要自己的 sessions 桩。 */
 async function stubDelegationSessions(page: Page): Promise<void> {
     const now = "2026-11-04T10:00:00.000Z";
-    // 会话列表有两条等价入口（旧 `/sessions` 与 PLAN-0608 的 workspace 寻址路径），都要拦。
-    await page.route(/\/api\/v1\/(?:workspaces\/[^/]+\/)?sessions(?:\?.*)?$/, async (route) => {
+    // 会话列表只有 `/sessions` 读面；`/workspaces/{id}/sessions` 是 POST-only 写面。
+    await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") {
             await route.fallback();
             return;
