@@ -101,14 +101,15 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
             "base64",
         );
         const imageName = `journey-c-image-${Date.now()}.png`;
-        const up = await page.request.post(`${CP_URL}/api/v1/files/upload`, {
-            // multipart boundary must set its own Content-Type — no JSON header here.
-            headers: { Authorization: `Bearer ${authToken}`, "X-Workspace-Id": wsId },
-            multipart: { file: { name: imageName, mimeType: "image/png", buffer: png } },
-        });
-        expect([200, 201], `upload failed: ${up.status()} ${await up.text()}`).toContain(
-            up.status(),
+        const up = await page.request.post(
+            `${CP_URL}/api/v1/workspaces/${encodeURIComponent(wsId)}/files/upload`,
+            {
+                // multipart boundary must set its own Content-Type — no JSON header here.
+                headers: { Authorization: `Bearer ${authToken}`, "X-Workspace-Id": wsId },
+                multipart: { file: { name: imageName, mimeType: "image/png", buffer: png } },
+            },
         );
+        expect(up.status(), `upload failed: ${up.status()} ${await up.text()}`).toBe(200);
 
         seedPage(page, authToken, wsId);
         await page.goto("/workspace/" + wsId, { waitUntil: "load" });

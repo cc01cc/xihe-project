@@ -2,6 +2,7 @@
 import { apiRaw } from "../../../composables/api";
 import { Copy, Download, FileQuestion } from "@lucide/vue";
 const props = defineProps<{
+    fileId?: string;
     fileName: string;
     filePath: string;
 }>();
@@ -11,8 +12,10 @@ function copyPath() {
 }
 
 async function download() {
-    // Downloads through CP proxy
-    const url = `/api/v1/files/${encodeURIComponent(props.filePath)}`;
+    // A workspace path is not a CP-hosted fileId; only download when the caller
+    // supplies the logical fileId from the files table.
+    if (!props.fileId) return;
+    const url = `/api/v1/files/${encodeURIComponent(props.fileId)}`;
     const response = await apiRaw(url),
         blobUrl = URL.createObjectURL(await response.blob());
     const a = document.createElement("a");
@@ -34,6 +37,7 @@ async function download() {
         </p>
         <div class="flex gap-2 mt-2">
             <button
+                v-if="fileId"
                 class="px-3 py-1.5 text-xs rounded bg-primary text-primary-foreground hover:opacity-90 flex items-center gap-1"
                 @click="download"
             >

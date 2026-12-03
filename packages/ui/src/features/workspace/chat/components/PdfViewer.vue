@@ -17,6 +17,7 @@ const props = defineProps<{
     src: string | ArrayBuffer | null;
     chunks?: string[] | null;
     chunkIndex?: number;
+    fileId?: string;
     fileName?: string;
     fileSize?: number;
 }>();
@@ -32,6 +33,9 @@ const pageNum = ref(1),
     chunkError = ref<string | null>(null);
 const chunkContent = ref<string | ArrayBuffer | null>(null),
     authStore = useAuthStore();
+const downloadHref = computed(() =>
+    props.fileId ? `/api/v1/files/${encodeURIComponent(props.fileId)}` : null,
+);
 
 function base64ToUint8Array(base64: string): Uint8Array {
     const binary = atob(base64),
@@ -150,8 +154,8 @@ function nextChunk() {
                     {{ t("files.split") }}
                 </button>
                 <a
-                    v-if="fileName"
-                    :href="`/api/v1/files/${fileName}`"
+                    v-if="downloadHref"
+                    :href="downloadHref"
                     class="px-3 py-1 text-xs rounded border border-amber-300 hover:bg-amber-100"
                     download
                 >

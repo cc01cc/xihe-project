@@ -5,9 +5,9 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**449** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 351 · 服务间 98
+- 规模：**456** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 358 · 服务间 98
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（445 / 449 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（452 / 456 个操作带 tag）。
 
 ## public（345 operations · 公开 · 17 tags）
 
@@ -407,11 +407,11 @@
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
-| `POST /api/v1/files/upload` | `uploadFile` | `bearerAuth` | Upload a workspace file | 公开 |
-| `GET /api/v1/files/{fileId}` | `getFile` | `bearerAuth` | Get one workspace file | 公开 |
+| `GET /api/v1/files/{fileId}` | `getFile` | `bearerAuth` | Get one CP-hosted file | 公开 |
 | `POST /api/v1/sessions/{sessionId}/attachments` | `uploadAttachments` | `bearerAuth` | Upload attachments to one session | 公开 |
 | `GET /api/v1/sessions/{sessionId}/attachments/{fileId}` | `getAttachment` | `bearerAuth` | Get one session attachment | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/attachments/{fileId}` | `deleteAttachment` | `bearerAuth` | Delete one session attachment | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/files/upload` | `uploadWorkspaceFile` | `bearerAuth` | Upload a file to a workspace | 公开 |
 
 ### job（13）
 
@@ -556,14 +556,14 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（6 operations · 未归组，按 path 前缀兜底）
+## 其它（13 operations · 未归组，按 path 前缀兜底）
 
 ### /api/v1（4）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
-| `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or confirm a human actual | 公开 |
+| `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
 
@@ -573,3 +573,15 @@
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/browser-tools/allowlist` | `getBrowserToolsAllowlist` | `bearerAuth` | Read the effective browser origin allowlist | 公开 |
 | `PUT /api/v1/browser-tools/allowlist` | `putBrowserToolsAllowlist` | `bearerAuth` | Replace the browser origin allowlist | 公开 |
+
+### scratchpad（7）
+
+| METHOD path | operationId | security | summary | 面 |
+| --- | --- | --- | --- | --- |
+| `GET /api/v1/scratchpad/notes` | `listScratchpadNotes` | `bearerAuth` | List the caller's private Scratchpad notes | 公开 |
+| `POST /api/v1/scratchpad/notes` | `createScratchpadNote` | `bearerAuth` | Create a private Scratchpad note | 公开 |
+| `GET /api/v1/scratchpad/notes/{noteId}` | `getScratchpadNote` | `bearerAuth` | Read one of the caller's private Scratchpad notes | 公开 |
+| `PATCH /api/v1/scratchpad/notes/{noteId}` | `updateScratchpadNote` | `bearerAuth` | Update a private note with revision concurrency control | 公开 |
+| `DELETE /api/v1/scratchpad/notes/{noteId}` | `deleteScratchpadNote` | `bearerAuth` | Delete one of the caller's private Scratchpad notes | 公开 |
+| `GET /api/v1/scratchpad/notes/{noteId}/admin-read` | `adminReadScratchpadNote` | `bearerAuth` | Break-glass read of a private note | 公开 |
+| `POST /api/v1/scratchpad/notes/{noteId}/recover` | `recoverScratchpadNote` | `bearerAuth` | Recover an expired private note inside its seven-day recovery window | 公开 |

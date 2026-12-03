@@ -125,7 +125,7 @@ one turn span several runs.
 | Workspace scheduled task 详情 | `GET /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}` | full-prompt 读 DTO；外属/不存在归并… | Workspace access Bearer | UI 任务详情 |
 | Workspace scheduled task 处置 | — | 处置权（0486 #10）= 创建者对自己的任务… | Workspace access Bearer + creator 或 action grant | UI 处置交互（补跑/推迟/移除） |
 | — | `GET /api/v1/scheduled-tasks` | user Bearer（无 Workspace 路径参数，凭… | UI 全局页 automation 标签（多工作区一屏） | — |
-| `/api/v1/files/{fileId}`, `/api/v1/files/upload` | `/api/v1/...`, `GET /files/{fileId}` | user Bearer | UI | — |
+| `/api/v1/files/{fileId}`, `/api/v1/workspaces/{workspaceId}/files/upload` | `/api/v1/...`, `GET /files/{fileId}` | user Bearer | UI；`fileId` = CP-hosted `files.id`，工作区上传走路径作用域 | — |
 | `/api/v1/rag/stats`, `/api/v1/rag/ingest`, `/api/v1/rag/search`, `/api/v1/rag/documents/{docId}` | `/api/v1/...` | user Bearer | UI；CP 在 RLS 事务内读写 `document_chunks`… | — |
 | `POST /api/v1/mcp` | — | 用户 Bearer + workspace MCP 门禁… | Agent（MCP 工具面）。数据面复用上两行 Runtime 内… | 失败面：Runtime 不可达/超时 →… |
 | `/workspaces/{workspaceId}/environment` | `/api/v1/workspaces/{workspaceId}/environment` | user Bearer | UI environment status view；`hostPath` 仅… | — |
@@ -504,9 +504,15 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
     `workspaceId`+`origin`）。列表 `prompt` 摘要 80 字符（workspace 面 120、detail 全文）、17 字段读 DTO 不变。`size`≤200（默认 100）+ 不透明 `cursor`；跨面或篡改游标 `400 INVALID_CURSOR`
   - 权限：user Bearer（无 Workspace 路径参数，凭 membership 定可见集）
 
-- `/api/v1/...`, `GET /files/{fileId}`
-  - 说明：unchanged ; Workspace upload max 64 MiB (Chat attachments use separate route/cap). **PLAN-0612 M4**：`upload` 到既有 docker 工作区（后端冻结）→ `503 BACKEND_DISABLED`；附件下载（CP 本地存
-储）不受影响。**PLAN-0683 / 该缺陷**： 支持单段 `Range: bytes=…` → 206（body ≤ 8 MiB 预览预算，`Content-Range` total 为真实文件长度）；多段/非 bytes/畸形 → `400 INVALID_RANGE`；不可满足 →
+- `/api/v1/files/{fileId}`, `/api/v1/workspaces/{workspaceId}/files/upload`
+  - 说明：`fileId` 是 CP-hosted `files.id` UUID，绝不是 Runtime 工作区路径或文件名。
+    工作区上传只走 `/api/v1/workspaces/{workspaceId}/files/upload`（最大 64 MiB）；
+    Chat 附件走 `/api/v1/sessions/{sessionId}/attachments` 的独立路由/限额。
+    **PLAN-0612 M4**：`upload` 到既有 docker 工作区（后端冻结）→ `503 BACKEND_DISABLED`；
+    附件下载（CP 本地存储）不受影响。
+    **PLAN-0683 / 该缺陷**： 支持单段 `Range: bytes=…` → 206
+    （body ≤ 8 MiB 预览预算，`Content-Range` total 为真实文件长度）；
+    多段/非 bytes/畸形 → `400 INVALID_RANGE`；不可满足 →
     <!-- BL-381 -->
     `416 RANGE_NOT_SATISFIABLE`（两者都带 `Content-Range: bytes */total`）；无 Range 保持 200 全文
 
