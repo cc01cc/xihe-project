@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 9402,
-    "unique": 4701,
+    "total": 9406,
+    "unique": 4703,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -4156,6 +4156,7 @@
         "workspace.preflightInvalidHostPath",
         "workspace.preflightInvalidMode",
         "workspace.readDirectory",
+        "workspace.recipientSearchHint",
         "workspace.refreshAgents",
         "workspace.refreshFiles",
         "workspace.releaseAction",
@@ -4640,6 +4641,7 @@
         "workspaceNav.scratchpadPage.title",
         "workspaceNav.scratchpadPage.unsavedChanges",
         "workspaceNav.scratchpadPage.updated",
+        "workspaceNav.session",
         "workspaceNav.sessionsIndex",
         "workspaceNav.settings",
         "workspaceNav.tasks",
