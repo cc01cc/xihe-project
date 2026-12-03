@@ -16,6 +16,9 @@ interface MotionReading {
     animationDuration: string;
     animationIterationCount: string;
     transitionProperty: string;
+    display: string;
+    visibility: string;
+    opacity: string;
 }
 
 type MotionReadings = Record<
@@ -49,6 +52,9 @@ async function readMotion(page: Page): Promise<MotionReadings> {
                 animationDuration: style.animationDuration,
                 animationIterationCount: style.animationIterationCount,
                 transitionProperty: style.transitionProperty,
+                display: style.display,
+                visibility: style.visibility,
+                opacity: style.opacity,
             };
         }
 
@@ -109,6 +115,9 @@ test.describe("Accessibility — prefers-reduced-motion", () => {
         for (const key of ["running", "thinking", "completed", "swap", "skeleton"] as const) {
             expect(readings[key].animationName, `${key} must not animate`).toBe("none");
         }
+        expect(readings.completed.display, "terminal icon stays in layout").not.toBe("none");
+        expect(readings.completed.visibility, "terminal icon stays visible").not.toBe("hidden");
+        expect(Number(readings.completed.opacity), "terminal icon stays opaque").toBeGreaterThan(0);
         expect(readings.flash.transitionProperty, "new entity flash must not transition").toBe(
             "none",
         );

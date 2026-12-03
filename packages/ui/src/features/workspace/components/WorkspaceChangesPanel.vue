@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { CircleAlert, FileDiff, LoaderCircle, RefreshCw, X } from "@lucide/vue";
+import { CircleAlert, FileDiff, RefreshCw, X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { api } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
@@ -223,11 +224,13 @@ watch(
                 :disabled="pendingLoading"
                 @click="loadGitStatus"
             >
-                <RefreshCw
+                <LoaderCircle
+                    v-if="pendingLoading"
+                    :icon="RefreshCw"
                     class="size-3.5"
-                    :class="pendingLoading ? 'animate-spin' : ''"
                     aria-hidden="true"
                 />
+                <RefreshCw v-else class="size-3.5" aria-hidden="true" />
             </button>
             <button
                 type="button"
@@ -248,7 +251,7 @@ watch(
                     data-testid="workspace-checkpoint-timeline-loading"
                     class="flex items-center gap-2 text-xs text-muted-foreground"
                 >
-                    <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                    <LoaderCircle class="size-3.5" aria-hidden="true" />
                     {{ t("workspace.checkpointTimelineLoading") }}
                 </p>
                 <div
@@ -440,7 +443,7 @@ watch(
                     data-testid="workspace-diff-pending-loading"
                     class="flex items-center gap-2 text-xs text-muted-foreground"
                 >
-                    <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                    <LoaderCircle class="size-3.5" aria-hidden="true" />
                     {{ t("workspace.diffPendingLoading") }}
                 </p>
                 <div

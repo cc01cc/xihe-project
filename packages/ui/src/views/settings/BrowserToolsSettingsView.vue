@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Plus, RefreshCw, Save, Trash2 } from "@lucide/vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { request } from "../../composables/api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -178,7 +179,8 @@ onMounted(async () => {
                     data-testid="settings-browser-tools-refresh"
                     @click="load"
                 >
-                    <RefreshCw :class="loading ? 'animate-spin' : ''" />
+                    <MotionStateIcon v-if="loading" :icon="RefreshCw" size="size-4" />
+                    <RefreshCw v-else class="size-4" />
                     {{ copy.refresh }}
                 </Button>
             </template>

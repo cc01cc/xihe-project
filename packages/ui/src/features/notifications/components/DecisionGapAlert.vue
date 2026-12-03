@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { CheckCircle2, LoaderCircle, RefreshCw, TriangleAlert } from "@lucide/vue";
+import { CheckCircle2, RefreshCw, TriangleAlert } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { EntityRef } from "../../../lib/entityRoutes";
@@ -136,7 +137,7 @@ onMounted(() => void load());
         </header>
 
         <p v-if="loading" class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <LoaderCircle class="size-3.5 animate-spin" />
+            <LoaderCircle class="size-3.5" />
             {{ t("userQuestions.decisionGap.loading") }}
         </p>
         <div v-else-if="error" class="mt-3 flex items-center justify-between gap-3 text-xs">

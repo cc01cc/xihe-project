@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../../stores/auth";
 import {
     api,
@@ -817,10 +817,7 @@ function openPermissionDefaults(row: MemberRow): void {
                         data-testid="ws-members-remove-btn"
                         @click="() => void handleRemove()"
                     >
-                        <LoaderCircle
-                            v-if="removing"
-                            class="mr-1 inline-block size-3 animate-spin"
-                        />
+                        <LoaderCircle v-if="removing" class="mr-1 inline-block size-3" />
                         {{ t("workspace.membersRemoveConfirmBtn") }}
                     </Button>
                 </AlertDialogFooter>

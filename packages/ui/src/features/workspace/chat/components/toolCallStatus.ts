@@ -4,19 +4,8 @@
  * fallback consumes it directly, so a wire-status/tone change is one edit, not
  * one copy per card.
  */
-import { Bot, CheckCircle, Clock, LoaderCircle, XCircle } from "@lucide/vue";
-import type { Component } from "vue";
 import type { MotionState } from "../../../../components/MotionStateIcon.vue";
-
-const statusIcons: Record<string, Component> = {
-    pending: Clock,
-    running: LoaderCircle,
-    completed: CheckCircle,
-    failed: XCircle,
-    cancelled: XCircle,
-    approved: CheckCircle,
-    rejected: XCircle,
-};
+import { computed, onBeforeUnmount, ref, watch, type ComputedRef } from "vue";
 
 /**
  * task-86（2026-11-17）：色阶按「本行卡片真实最差底面」取值，不是按名义美观。
@@ -43,10 +32,6 @@ const statusTones: Record<string, string> = {
     approved: "text-green-800 dark:text-green-300",
     rejected: "text-red-700 dark:text-red-300",
 };
-
-export function toolStatusIcon(status: string): Component {
-    return statusIcons[status] ?? Bot;
-}
 
 export function toolStatusTone(status: string): string {
     return statusTones[status] ?? "text-muted-foreground";
@@ -79,4 +64,43 @@ export function formatToolDuration(startedAt?: string, completedAt?: string): st
     const ms = new Date(completedAt).getTime() - new Date(startedAt).getTime();
     if (ms < 1000) return `${ms}ms`;
     return `${(ms / 1000).toFixed(1)}s`;
+}
+
+/**
+ * A running tool keeps its own one-second clock. Completed rows use the durable
+ * terminal timestamp and never keep a timer alive.
+ */
+export function useToolElapsed(toolCall: {
+    status: string;
+    startedAt?: string;
+    completedAt?: string;
+}): ComputedRef<string | null> {
+    const now = ref(Date.now());
+    let timer: (ReturnType<typeof setInterval> & { unref?: () => void }) | null = null;
+
+    function stop(): void {
+        if (timer) clearInterval(timer);
+        timer = null;
+    }
+
+    function sync(): void {
+        stop();
+        if (toolCall.status !== "running" || toolCall.completedAt) return;
+        now.value = Date.now();
+        timer = setInterval(() => {
+            now.value = Date.now();
+        }, 1000);
+        timer.unref?.();
+    }
+
+    watch(() => [toolCall.status, toolCall.completedAt], sync, { immediate: true });
+    onBeforeUnmount(stop);
+
+    return computed(() =>
+        formatToolDuration(
+            toolCall.startedAt,
+            toolCall.completedAt ??
+                (toolCall.status === "running" ? new Date(now.value).toISOString() : undefined),
+        ),
+    );
 }

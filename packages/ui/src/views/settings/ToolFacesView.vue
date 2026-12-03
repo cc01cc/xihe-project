@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle, Lock, RefreshCw, TriangleAlert, Wrench } from "@lucide/vue";
+import { Lock, RefreshCw, TriangleAlert, Wrench } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../stores/auth";
 import {
     presentCauseError,
@@ -243,11 +244,13 @@ onMounted(async () => {
                     :disabled="policyAdmin.toolFacesLoading"
                     @click="policyAdmin.loadToolFaces(activeScope)"
                 >
-                    <RefreshCw
+                    <LoaderCircle
+                        v-if="policyAdmin.toolFacesLoading"
+                        :icon="RefreshCw"
                         class="size-4"
-                        :class="policyAdmin.toolFacesLoading ? 'animate-spin' : ''"
                         aria-hidden="true"
                     />
+                    <RefreshCw v-else class="size-4" aria-hidden="true" />
                     {{ t("settings.policyRefresh") }}
                 </button>
             </div>
@@ -520,7 +523,7 @@ onMounted(async () => {
                                 >
                                     <LoaderCircle
                                         v-if="policyAdmin.classifyingTool"
-                                        class="mr-1.5 size-4 animate-spin"
+                                        class="mr-1.5 size-4"
                                         aria-hidden="true"
                                     />
                                     {{ t("settings.toolFacesClassifySubmit") }}

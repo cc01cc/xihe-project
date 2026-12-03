@@ -2,7 +2,7 @@
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { api, ApiError, type MemberAssignableRole } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { withErrorCode } from "../../../lib/errorMessages";
@@ -168,7 +168,7 @@ async function handleAdd() {
                     data-testid="ws-members-add-btn"
                     @click="() => void handleAdd()"
                 >
-                    <LoaderCircle v-if="adding" class="mr-1 inline-block size-3 animate-spin" />
+                    <LoaderCircle v-if="adding" class="mr-1 inline-block size-3" />
                     {{ adding ? t("workspace.membersAdding") : t("workspace.membersAddSubmit") }}
                 </Button>
             </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useAttrs } from "vue";
 import { Brain, CheckCircle2, CircleSlash, Clock3, LoaderCircle, XCircle } from "@lucide/vue";
 import type { Component } from "vue";
 
@@ -7,15 +7,18 @@ export type MotionState = "thinking" | "running" | "pending" | "completed" | "fa
 
 const props = withDefaults(
     defineProps<{
-        state: MotionState;
+        state?: MotionState;
         /** Optional override for a non-standard terminal icon. */
         icon?: Component;
         size?: string;
     }>(),
     {
+        state: "running",
         size: "size-3.5",
     },
 );
+
+const attrs = useAttrs();
 
 const defaultIcon = computed<Component>(() => {
     switch (props.state) {
@@ -50,12 +53,17 @@ const motionClass = computed(() => {
             return "motion-state-cancelled";
     }
 });
+
+const sizeClass = computed(() => {
+    const callerClass = String(attrs.class ?? "");
+    return /\b(?:size|h|w)-/.test(callerClass) ? "" : props.size;
+});
 </script>
 
 <template>
     <component
         :is="props.icon ?? defaultIcon"
-        :class="[props.size, motionClass]"
+        :class="[sizeClass, motionClass]"
         aria-hidden="true"
         :data-motion-state="props.state"
     />

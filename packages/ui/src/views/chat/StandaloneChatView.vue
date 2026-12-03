@@ -22,7 +22,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { Loader2, MessageSquare } from "@lucide/vue";
+import { MessageSquare } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 import ChatPanel from "../../features/workspace/chat/components/ChatPanel.vue";
 import { api, ApiError } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
@@ -99,7 +100,7 @@ watch(sessionId, (id) => void load(id));
             data-testid="standalone-chat-loading"
             class="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
         >
-            <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+            <Loader2 class="size-3.5" aria-hidden="true" />
             {{ t("standaloneChat.loading") }}
         </div>
 

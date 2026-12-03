@@ -12,7 +12,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { Loader2 } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 import { toast } from "vue-sonner";
 import BaseModal from "../shared/BaseModal.vue";
 import { api, ApiError, type AgentPrincipalSummary } from "../../composables/api";
@@ -123,7 +123,7 @@ watch(
                 data-testid="standalone-dialog-loading"
                 class="flex items-center gap-2 py-4 text-sm text-muted-foreground"
             >
-                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+                <Loader2 class="size-3.5" aria-hidden="true" />
                 {{ t("standaloneDialog.loading") }}
             </div>
 

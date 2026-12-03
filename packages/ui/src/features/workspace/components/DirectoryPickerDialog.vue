@@ -11,7 +11,8 @@ import DialogDescription from "../../../components/ui/dialog/DialogDescription.v
 import DialogFooter from "../../../components/ui/dialog/DialogFooter.vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
-import { FileText, FolderOpen, LoaderCircle } from "@lucide/vue";
+import { FileText, FolderOpen } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
  * task-1442：独立目录选择弹窗。主弹窗只保留已选路径，目录交互收敛到这一棵树。
@@ -193,7 +194,7 @@ watch(
                     </Button>
                     <LoaderCircle
                         v-if="loading || rootsLoading"
-                        class="size-3.5 shrink-0 animate-spin"
+                        class="size-3.5 shrink-0"
                         aria-hidden="true"
                     />
                 </div>

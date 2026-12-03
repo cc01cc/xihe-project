@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../../stores/auth";
 import { useSessionStore } from "../../../stores/session";
 import { api, ApiError } from "../../../composables/api";
@@ -417,10 +417,7 @@ onMounted(async () => {
                         :disabled="loading"
                         @click="() => void retryLoad()"
                     >
-                        <LoaderCircle
-                            v-if="loading"
-                            class="mr-1 inline-block size-3 animate-spin"
-                        />
+                        <LoaderCircle v-if="loading" class="mr-1 inline-block size-3" />
                         {{ t("workspace.settingsRetry") }}
                     </Button>
                 </div>
@@ -594,7 +591,7 @@ onMounted(async () => {
                                     >
                                         <LoaderCircle
                                             v-if="saving"
-                                            class="mr-1 inline-block size-3 animate-spin"
+                                            class="mr-1 inline-block size-3"
                                         />
                                         {{ saving ? t("common.saving") : t("common.save") }}
                                     </Button>
@@ -698,10 +695,7 @@ onMounted(async () => {
                         data-testid="ws-delete-confirm-btn"
                         @click="() => void handleDelete()"
                     >
-                        <LoaderCircle
-                            v-if="deleting"
-                            class="mr-1 inline-block size-3 animate-spin"
-                        />
+                        <LoaderCircle v-if="deleting" class="mr-1 inline-block size-3" />
                         {{ t("workspace.settingsDeleteConfirmBtn") }}
                     </Button>
                 </AlertDialogFooter>

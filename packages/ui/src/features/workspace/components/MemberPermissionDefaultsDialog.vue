@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     api,
     ApiError,
@@ -173,7 +173,7 @@ async function save(): Promise<void> {
                 class="flex items-center gap-2 text-sm text-muted-foreground"
                 data-testid="member-permission-defaults-loading"
             >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="size-4" aria-hidden="true" />
                 {{ t("workspace.memberPermissionDefaultLoading") }}
             </div>
 
@@ -326,7 +326,7 @@ async function save(): Promise<void> {
                     data-testid="member-permission-defaults-save"
                     @click="save"
                 >
-                    <LoaderCircle v-if="saving" class="size-3.5 animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="saving" class="size-3.5" aria-hidden="true" />
                     {{ t("workspace.memberPermissionDefaultSave") }}
                 </Button>
             </DialogFooter>

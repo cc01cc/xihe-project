@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle, RefreshCw } from "@lucide/vue";
+import { RefreshCw } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
@@ -232,19 +234,18 @@ watch(
             :aria-label="t('agentBindings.workspacesAriaLabel')"
             data-testid="agent-bindings-workspaces"
         >
-            <p
+            <LoadingSurface
                 v-if="
                     bindings.capabilityState.value === 'loading' ||
                     (bindings.capabilityState.value === 'ready' &&
                         bindings.workspacesState.value === 'loading') ||
                     bindings.readState.value === 'loading'
                 "
-                class="flex items-center gap-2 text-sm text-muted-foreground"
-                data-testid="agent-bindings-loading"
-            >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-                {{ t("agentBindings.loading") }}
-            </p>
+                compact
+                :rows="2"
+                :label="t('agentBindings.loading')"
+                testid="agent-bindings-loading"
+            />
 
             <!-- fail-closed：读不到 ⇒ 只说"读不到"，不说"你没权限"（读失败证明不了权限）。
                  能力投影与工作区清单各有自己的失败文案，且都带重试入口（task-41）。 -->
@@ -441,7 +442,7 @@ watch(
                 data-testid="agent-bindings-save"
                 @click="save"
             >
-                <LoaderCircle v-if="saving" class="size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle v-if="saving" class="size-4" aria-hidden="true" />
                 {{ saving ? t("agentBindings.saving") : t("agentBindings.save") }}
             </Button>
             <Button

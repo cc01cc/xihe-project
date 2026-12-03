@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import {
@@ -860,7 +860,7 @@ defineExpose({ open, openForMember });
                         :disabled="busy || !name.trim() || (mode === 'create' && !unit)"
                         @click="submitName(mode)"
                     >
-                        <LoaderCircle v-if="busy" class="mr-1 h-3 w-3 animate-spin" />
+                        <LoaderCircle v-if="busy" class="mr-1 h-3 w-3" />
                         {{ busy ? t("orgMembers.writeBusy") : t("orgMembers.writeSubmit") }}
                     </Button>
                     <Button

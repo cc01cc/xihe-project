@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { Check, LoaderCircle, Upload, X } from "@lucide/vue";
+import { Check, Upload, X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
 import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
@@ -107,7 +108,7 @@ function handleCancel() {
                     />
                     <LoaderCircle
                         v-else-if="item.status === 'uploading'"
-                        class="size-3 animate-spin"
+                        class="size-3"
                         aria-hidden="true"
                     />
                     <button

@@ -7,7 +7,8 @@ import { completeFirstRunProviderSetup } from "../../components/settings/provide
 import { ApiError, request } from "../../composables/api";
 import { formatFileSize } from "../../lib/fileSize";
 import { logger } from "../../lib/logger";
-import { Download, Loader2, Sun } from "@lucide/vue";
+import { Download, Sun } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
 import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
 import { Button } from "../../components/ui/button";
@@ -373,7 +374,7 @@ async function installMcpRuntime(): Promise<void> {
                                 data-testid="onboarding-mcp-runtime-loading"
                                 class="flex items-center gap-2 text-xs text-muted-foreground"
                             >
-                                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+                                <Loader2 class="size-3.5" aria-hidden="true" />
                                 {{ t("onboarding.providerWizardMcpRuntimeChecking") }}
                             </p>
                             <p
@@ -382,7 +383,7 @@ async function installMcpRuntime(): Promise<void> {
                                 data-testid="onboarding-mcp-runtime-installing"
                                 class="flex items-center gap-2 text-xs text-muted-foreground"
                             >
-                                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+                                <Loader2 class="size-3.5" aria-hidden="true" />
                                 {{ t("onboarding.providerWizardMcpRuntimeInstalling") }}
                             </p>
                             <div
@@ -688,11 +689,7 @@ async function installMcpRuntime(): Promise<void> {
                         :disabled="mcpRuntimeInstalling"
                         @click="installMcpRuntime"
                     >
-                        <Loader2
-                            v-if="mcpRuntimeInstalling"
-                            class="size-3.5 animate-spin"
-                            aria-hidden="true"
-                        />
+                        <Loader2 v-if="mcpRuntimeInstalling" class="size-3.5" aria-hidden="true" />
                         <Download v-else class="size-3.5" aria-hidden="true" />
                         {{
                             mcpRuntimeInstalling

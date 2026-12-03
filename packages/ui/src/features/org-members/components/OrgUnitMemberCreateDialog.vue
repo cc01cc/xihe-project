@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { Check, Copy, LoaderCircle } from "@lucide/vue";
+import { Check, Copy } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../../components/ui/button";
 import {
     Dialog,
@@ -337,7 +338,7 @@ watch(
                         :disabled="submitDisabled"
                         @click="void submit()"
                     >
-                        <LoaderCircle v-if="busy" class="mr-1 size-3 animate-spin" />
+                        <LoaderCircle v-if="busy" class="mr-1 size-3" />
                         {{ busy ? t("orgMembers.writeBusy") : t("orgMembers.createSubmit") }}
                     </Button>
                 </template>

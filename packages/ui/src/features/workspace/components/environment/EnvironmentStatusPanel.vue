@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { CircleCheck, CircleHelp, CircleX, LoaderCircle, TriangleAlert } from "@lucide/vue";
+import { CircleCheck, CircleHelp, CircleX, TriangleAlert } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { computed } from "vue";
 import { Button } from "../../../../components/ui/button";
 // task-31：确认层用 vendor AlertDialog（与同页「删除工作区」、成员移除、任务移除同族）。
@@ -92,10 +93,7 @@ const environmentSummary = computed(() => {
         "pending",
     ]);
     const unavailableStatuses = new Set(["blocked", "destroying"]);
-    const healthyRuntimeStatuses = new Set([
-        "ready",
-        "up",
-    ]);
+    const healthyRuntimeStatuses = new Set(["ready", "up"]);
     const degradedStatuses = new Set([
         "materializing",
         "paused",
@@ -257,11 +255,7 @@ function handleRelease(): void {
             data-testid="workspace-prepare-button"
             @click="handlePrepare"
         >
-            <LoaderCircle
-                v-if="preparing"
-                class="mr-1 inline-block size-3 animate-spin"
-                aria-hidden="true"
-            />
+            <LoaderCircle v-if="preparing" class="mr-1 inline-block size-3" aria-hidden="true" />
             {{
                 preparing
                     ? t("workspace.environmentPreparePreparing")
@@ -308,11 +302,7 @@ function handleRelease(): void {
             data-testid="workspace-runtime-release"
             @click="releaseConfirmOpen = true"
         >
-            <LoaderCircle
-                v-if="releasing"
-                class="mr-1 inline-block size-3 animate-spin"
-                aria-hidden="true"
-            />
+            <LoaderCircle v-if="releasing" class="mr-1 inline-block size-3" aria-hidden="true" />
             {{ releasing ? t("workspace.releaseReleasing") : t("workspace.releaseAction") }}
         </button>
     </div>

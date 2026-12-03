@@ -74,7 +74,7 @@ function toggleRecording() {
             class="p-1.5 rounded-md transition-colors"
             :class="
                 isRecording
-                    ? 'bg-destructive/10 text-destructive animate-pulse'
+                    ? 'bg-destructive/10 text-destructive animate-pulse motion-reduce:animate-none'
                     : 'hover:bg-accent text-muted-foreground'
             "
             :title="t('chat.voice')"

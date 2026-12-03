@@ -14,7 +14,7 @@ import ProcessRow from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
 import ToolCardError from "./ToolCardError.vue";
 import ToolRawOutput from "./ToolRawOutput.vue";
-import { formatToolDuration, toolStatusIcon, toolStatusTone } from "./toolCallStatus";
+import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStatus";
 
 export type BrowserViewKind = "navigate" | "snapshot" | "click" | "screenshot";
 
@@ -40,12 +40,10 @@ const props = defineProps<{
 const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
 const { t } = useI18n();
 
-const statusIcon = computed(() => toolStatusIcon(props.toolCall.status));
+const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));
 const statusTone = computed(() => toolStatusTone(props.toolCall.status));
 const statusLabel = computed(() => t(`chat.toolStatus.${props.toolCall.status}`));
-const duration = computed(() =>
-    formatToolDuration(props.toolCall.startedAt, props.toolCall.completedAt),
-);
+const duration = useToolElapsed(props.toolCall);
 const summary = computed(() => {
     const view = props.view;
     if (view.kind === "navigate" || view.kind === "snapshot") {
@@ -62,7 +60,7 @@ const rawResult = computed(() =>
 <template>
     <ProcessRow
         kind="tool"
-        :icon="statusIcon"
+        :motion-state="statusMotion"
         :tone="statusTone"
         :label="toolCall.name"
         :summary="summary"

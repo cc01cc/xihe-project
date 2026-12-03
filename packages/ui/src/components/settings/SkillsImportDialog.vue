@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, CheckCircle2, LoaderCircle } from "@lucide/vue";
+import { AlertCircle, CheckCircle2 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import type { SkillImportRequestPayload, SkillImportResultPayload } from "../../composables/api";
 import { logger } from "../../lib/logger";
@@ -415,11 +416,7 @@ const rejectedRows = computed(() =>
                     :disabled="!canSubmit"
                     @click="submitBatch"
                 >
-                    <LoaderCircle
-                        v-if="submitting"
-                        class="size-3.5 animate-spin"
-                        aria-hidden="true"
-                    />
+                    <LoaderCircle v-if="submitting" class="size-3.5" aria-hidden="true" />
                     {{
                         submitting
                             ? t("settings.skills.import.submitting")

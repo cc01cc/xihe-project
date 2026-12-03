@@ -2,7 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle, Eye, Pencil, Trash2 } from "@lucide/vue";
+import { Eye, Pencil, Trash2 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogHeader from "../../ui/dialog/DialogHeader.vue";
@@ -307,11 +308,7 @@ function formatTime(value?: string | null): string {
                                 :disabled="deleting || referencesLoading"
                                 @click="confirmDelete"
                             >
-                                <LoaderCircle
-                                    v-if="deleting"
-                                    class="animate-spin"
-                                    aria-hidden="true"
-                                />
+                                <LoaderCircle v-if="deleting" aria-hidden="true" />
                                 {{
                                     deleting
                                         ? t("credentials.deleting")

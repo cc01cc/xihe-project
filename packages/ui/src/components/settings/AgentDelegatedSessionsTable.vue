@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { api, ApiError, type DelegateSpawnSessions } from "../../composables/api";
 import { presentCauseError } from "../../lib/errorMessages";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -154,7 +154,7 @@ function toggleArchived(): void {
                 class="flex items-center gap-2 text-sm text-muted-foreground"
                 data-testid="agent-bindings-sessions-loading"
             >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="size-4" aria-hidden="true" />
                 {{ t("workspace.agentDelegatedLoading") }}
             </p>
 

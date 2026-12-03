@@ -12,7 +12,7 @@ import { ChevronDown } from "@lucide/vue";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
-import { formatToolDuration, toolStatusIcon, toolStatusTone } from "./toolCallStatus";
+import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStatus";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import EntityPeekTrigger from "../../../../components/EntityPeekTrigger.vue";
 import { toolCallEntityRefViews } from "../../../../lib/toolEntityRefs";
@@ -104,9 +104,7 @@ const argumentsSummary = computed(() => {
     return raw.trim().split("\n")[0]!.slice(0, 60);
 });
 
-const duration = computed(() =>
-    formatToolDuration(props.toolCall.startedAt, props.toolCall.completedAt),
-);
+const duration = useToolElapsed(props.toolCall);
 const entityRefs = computed(() => toolCallEntityRefViews(props.toolCall, props.sessionId));
 
 /** task-988: the projected result is a bounded preview; the local cut is 2000 chars. */
@@ -150,8 +148,8 @@ const statusLabel = computed(() => {
 });
 // A refusal reads as a failure even when the wire status is still `completed`
 // (older Agent, or a durable snapshot written before M2 lands).
-const statusIcon = computed(() =>
-    refusalCode.value ? toolStatusIcon("failed") : toolStatusIcon(props.toolCall.status),
+const statusMotion = computed(() =>
+    toolStatusMotion(refusalCode.value ? "failed" : props.toolCall.status),
 );
 const statusTone = computed(() =>
     refusalCode.value ? toolStatusTone("failed") : toolStatusTone(props.toolCall.status),
@@ -276,7 +274,7 @@ async function loadJobOutput(reset: boolean) {
     -->
     <ProcessRow
         kind="tool"
-        :icon="statusIcon"
+        :motion-state="statusMotion"
         :tone="statusTone"
         :label="toolCall.name"
         :summary="argumentsSummary"

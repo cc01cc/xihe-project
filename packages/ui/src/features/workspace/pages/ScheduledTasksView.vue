@@ -25,7 +25,8 @@ import {
     AlertDialogFooter,
     AlertDialogCancel,
 } from "../../../components/ui/alert-dialog";
-import { LoaderCircle, Plus, RefreshCw } from "@lucide/vue";
+import { Plus, RefreshCw } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     Collapsible,
     CollapsibleContent,
@@ -372,7 +373,7 @@ function openCreate() {
                 class="rounded-lg border p-6 text-sm text-muted-foreground"
                 data-testid="scheduled-tasks-loading"
             >
-                <LoaderCircle class="mr-1 inline-block size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="mr-1 inline-block size-4" aria-hidden="true" />
                 {{ t("workspace.scheduledTasks.loading") }}
             </div>
 
@@ -814,7 +815,7 @@ function openCreate() {
                     >
                         <LoaderCircle
                             v-if="store.mutatingTaskId"
-                            class="mr-1 inline-block size-3 animate-spin"
+                            class="mr-1 inline-block size-3"
                             aria-hidden="true"
                         />
                         {{ t("workspace.scheduledTasks.removeConfirm") }}
@@ -848,7 +849,7 @@ function openCreate() {
                     >
                         <LoaderCircle
                             v-if="store.mutatingTaskId"
-                            class="mr-1 inline-block size-3 animate-spin"
+                            class="mr-1 inline-block size-3"
                             aria-hidden="true"
                         />
                         {{ t("workspace.scheduledTasks.cancelConfirm") }}

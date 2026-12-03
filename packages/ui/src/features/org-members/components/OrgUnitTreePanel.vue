@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronRight, LoaderCircle, Pencil, Plus, Search } from "@lucide/vue";
+import { ChevronDown, ChevronRight, Pencil, Plus, Search } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Tree, TreeItem } from "../../../components/ui/tree";
 import { useOrgUnitTree, type OrgTreeItem } from "../composables/useOrgUnitTree";
 import { api, type ApiOrgUnitNode } from "../../../composables/api";
@@ -532,7 +533,7 @@ function retryChildren(item: OrgTreeItem) {
                             v-if="fi.value.key.endsWith(LOADING_SUFFIX)"
                             class="flex items-center gap-2 text-muted-foreground"
                         >
-                            <LoaderCircle class="size-4 animate-spin" />
+                            <LoaderCircle class="size-4" />
                             {{ t("orgMembers.treeLoading") }}
                         </span>
                         <span

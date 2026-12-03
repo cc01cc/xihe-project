@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     api,
     ApiError,
@@ -120,7 +120,7 @@ function titleLabel(row: AgentPrincipalSessionRow): string {
                 class="flex items-center gap-2 text-sm text-muted-foreground"
                 data-testid="agent-principal-sessions-loading"
             >
-                <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="size-4" aria-hidden="true" />
                 {{ t("agentBindings.principalSessionsLoading") }}
             </p>
 

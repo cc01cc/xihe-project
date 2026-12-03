@@ -19,13 +19,13 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import {
     ChevronDown,
-    LoaderCircle,
     Megaphone,
     Plus,
     RefreshCw,
     MessageCircleQuestion,
     ShieldCheck,
 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
 import { useAgentStore } from "../../../stores/agent";
@@ -444,7 +444,7 @@ onMounted(() => {
             class="flex items-center gap-2 text-sm text-muted-foreground"
             data-testid="notifications-loading"
         >
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="size-4" aria-hidden="true" />
             {{ t("userQuestions.loadingPage") }}
         </div>
 
@@ -634,7 +634,7 @@ onMounted(() => {
                 class="flex items-center gap-2 text-xs text-muted-foreground"
                 data-testid="notifications-announcements-loading"
             >
-                <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="size-3.5" aria-hidden="true" />
                 {{ t("userQuestions.announcements.loading") }}
             </div>
             <div

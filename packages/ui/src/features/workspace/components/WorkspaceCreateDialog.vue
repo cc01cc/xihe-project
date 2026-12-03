@@ -23,7 +23,8 @@ import DirectoryPickerDialog from "./DirectoryPickerDialog.vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Checkbox } from "../../../components/ui/checkbox";
-import { FolderOpen, LoaderCircle, ShieldAlert, X } from "@lucide/vue";
+import { FolderOpen, ShieldAlert, X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /** task-957：单页配置；R48 打开即列目录，目录由 Runtime 解析。 */
 interface RootDraft {
@@ -948,7 +949,7 @@ watch(
                     "
                     @click="handleCreate"
                 >
-                    <LoaderCircle v-if="saving" class="animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="saving" aria-hidden="true" />
                     {{ t("workspace.create") }}
                 </Button>
             </DialogFooter>

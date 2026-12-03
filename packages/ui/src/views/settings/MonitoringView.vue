@@ -207,7 +207,7 @@ onUnmounted(() => {
                     overallStatus === 'healthy'
                         ? 'bg-green-500'
                         : overallStatus === 'loading'
-                          ? 'bg-muted animate-pulse'
+                          ? 'bg-muted animate-pulse motion-reduce:animate-none'
                           : 'bg-red-500'
                 "
             />

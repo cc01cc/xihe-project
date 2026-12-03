@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, CheckCircle2, LoaderCircle } from "@lucide/vue";
+import { AlertCircle, CheckCircle2 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import type { SkillImportRequestPayload, SkillImportResultPayload } from "../../composables/api";
 import { logger } from "../../lib/logger";
@@ -412,11 +413,7 @@ const draftErrorReason = computed(() =>
                     :disabled="!canSubmit"
                     @click="onSubmit"
                 >
-                    <LoaderCircle
-                        v-if="submitting"
-                        class="size-3.5 animate-spin"
-                        aria-hidden="true"
-                    />
+                    <LoaderCircle v-if="submitting" class="size-3.5" aria-hidden="true" />
                     {{
                         submitting
                             ? t("resources.skills.create.submitting")

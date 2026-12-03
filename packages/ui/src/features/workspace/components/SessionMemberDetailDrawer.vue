@@ -2,7 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle, Settings2 } from "@lucide/vue";
+import { Settings2 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { ApiError, api, type ApiWorkspaceMemberPermissionView } from "../../../composables/api";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
 import { logger } from "../../../lib/logger";
@@ -484,7 +485,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                     data-testid="session-member-detail-save"
                     @click="save"
                 >
-                    <LoaderCircle v-if="saving" class="size-3.5 animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="saving" class="size-3.5" aria-hidden="true" />
                     {{ t("common.save") }}
                 </Button>
             </SheetFooter>

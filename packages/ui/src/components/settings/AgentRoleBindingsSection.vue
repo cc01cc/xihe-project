@@ -15,7 +15,8 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Empty, EmptyDescription, EmptyHeader } from "../ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { LoaderCircle, X } from "@lucide/vue";
+import { X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 /** T5.2: agent preset bindings live here so RoleBindingsPanel stays small. CP owns the gate;
  * errors render localized copy + code via presetErrorMessage (task-855), never CP detail. */
@@ -383,7 +384,7 @@ watch(selectedPrincipalId, (next, previous) => {
                 :disabled="saving || loading || !isDirty"
                 @click="save"
             >
-                <LoaderCircle v-if="saving" class="animate-spin" aria-hidden="true" />
+                <LoaderCircle v-if="saving" aria-hidden="true" />
                 {{ t("settings.presetsBindingsAgentSave") }}
             </Button>
         </div>

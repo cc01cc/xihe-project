@@ -19,4 +19,18 @@ describe("MotionStateIcon", () => {
         const failed = mount(MotionStateIcon, { props: { state: "failed" } });
         expect(failed.attributes("data-motion-state")).toBe("failed");
     });
+
+    it("defaults migrated aliases to the running state", () => {
+        const running = mount(MotionStateIcon);
+        expect(running.attributes("data-motion-state")).toBe("running");
+        expect(running.classes()).toContain("animate-spin");
+    });
+
+    it("does not append the default size when the caller already supplies one", () => {
+        const running = mount(MotionStateIcon, {
+            attrs: { class: "size-4 text-muted-foreground" },
+        });
+        expect(running.classes()).toContain("size-4");
+        expect(running.classes()).not.toContain("size-3.5");
+    });
 });

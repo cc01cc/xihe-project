@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle, Search } from "@lucide/vue";
+import { Search } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -383,7 +384,7 @@ async function confirmMove(): Promise<void> {
                         :disabled="selected.length === 0 || writes.busy.value"
                         @click="submit"
                     >
-                        <LoaderCircle v-if="writes.busy.value" class="mr-1 size-3 animate-spin" />
+                        <LoaderCircle v-if="writes.busy.value" class="mr-1 size-3" />
                         {{
                             writes.busy.value
                                 ? t("orgMembers.writeBusy")

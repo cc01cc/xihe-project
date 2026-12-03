@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { nextTick } from "vue";
 import CalendarView from "../../pages/CalendarView.vue";
 import { i18n } from "../../../../i18n";
 import { request } from "../../../../composables/api";
@@ -103,6 +104,34 @@ afterEach(() => {
 });
 
 describe("CalendarView", () => {
+    it("日历读面 pending 时使用共享 LoadingSurface，完成后恢复事件内容", async () => {
+        let resolveEvents!: (value: { events: CalendarEventRow[] }) => void;
+        mockedRequest.mockImplementation(((path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return new Promise<{ events: CalendarEventRow[] }>((resolve) => {
+                    resolveEvents = resolve;
+                });
+            }
+            if (path.includes("/calendar/availability?")) {
+                return Promise.resolve({ blocks: [] });
+            }
+            return Promise.resolve(event());
+        }) as never);
+
+        wrapper = mount(CalendarView, { global: { plugins: [i18n] } });
+        await nextTick();
+        await nextTick();
+
+        const loading = wrapper.get('[data-testid="calendar-loading"]');
+        expect(loading.attributes("role")).toBe("status");
+        expect(loading.find('[data-motion-state="running"]').exists()).toBe(true);
+
+        resolveEvents({ events: [event()] });
+        await flushPromises();
+        expect(wrapper.find('[data-testid="calendar-loading"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="calendar-month-view"]').exists()).toBe(true);
+    });
+
     it("keeps a single focusable main landmark for the calendar page", async () => {
         const view = await mountView();
 

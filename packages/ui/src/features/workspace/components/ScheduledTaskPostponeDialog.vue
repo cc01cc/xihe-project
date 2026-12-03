@@ -20,7 +20,7 @@ import {
     FieldRoot,
     FormRoot,
 } from "reka-ui";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import type { ScheduledTask } from "../../../types";
 
 const props = withDefaults(
@@ -166,7 +166,7 @@ function handleOpenChange(open: boolean) {
                     <Button type="submit" :disabled="submitting" data-testid="st-postpone-submit">
                         <LoaderCircle
                             v-if="submitting"
-                            class="mr-1 inline-block size-3 animate-spin"
+                            class="mr-1 inline-block size-3"
                             aria-hidden="true"
                         />
                         {{ t("workspace.scheduledTasks.postponeSubmit") }}

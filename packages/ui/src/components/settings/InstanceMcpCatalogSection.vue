@@ -2,16 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import {
-    BookOpen,
-    Globe2,
-    KeyRound,
-    Loader2,
-    Plus,
-    RefreshCw,
-    ShieldAlert,
-    Terminal,
-} from "@lucide/vue";
+import { BookOpen, Globe2, KeyRound, Plus, RefreshCw, ShieldAlert, Terminal } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 
 import { ApiError, request } from "../../composables/api";
 import { formatFileSize } from "../../lib/fileSize";
@@ -470,7 +462,7 @@ onMounted(() => {
                                 >
                                     <Loader2
                                         v-if="runtimeBusy"
-                                        class="size-3.5 animate-spin"
+                                        class="size-3.5"
                                         aria-hidden="true"
                                     />
                                     <Plus v-else class="size-3.5" aria-hidden="true" />

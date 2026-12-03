@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../ui/button";
 import { Badge } from "../../ui/badge";
 import ShortIdText from "../../ShortIdText.vue";
@@ -224,7 +224,7 @@ void loadWorkspaces();
                     :disabled="busy || selectedIds.length === 0"
                     @click="apply(true)"
                 >
-                    <LoaderCircle v-if="busy" class="animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="busy" aria-hidden="true" />
                     {{ busy ? t("credentials.bindBusy") : t("credentials.bindApply") }}
                 </Button>
                 <Button

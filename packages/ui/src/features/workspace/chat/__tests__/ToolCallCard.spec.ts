@@ -156,6 +156,16 @@ describe("ToolCallCard", () => {
         expect(wrapper.text()).toMatch(/\d+\.?\d*s/);
     });
 
+    it("renders running tools through the motion primitive with live elapsed time", () => {
+        const startedAt = new Date(Date.now() - 1500).toISOString();
+        const wrapper = mountCard({
+            toolCall: makeToolCall({ status: "running", startedAt }),
+        });
+
+        expect(wrapper.find('[data-motion-state="running"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="process-row-meta"]').text()).toMatch(/\d+\.?\d*s/);
+    });
+
     it("renders a cancelled tool call as terminal rather than running", () => {
         const wrapper = mountCard({ toolCall: makeToolCall({ status: "cancelled" }) });
 
@@ -725,7 +735,7 @@ describe("ToolCallCard entity refs (task-1806)", () => {
             }),
         });
 
-        expect(wrapper.get('[data-testid="tool-card"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="tool-card"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="tool-entity-ref-link"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="tool-entity-ref-text"]').text()).toBe(
             "Missing workspace",

@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { LoaderCircle, Plus, RotateCcw, X } from "@lucide/vue";
+import { Plus, RotateCcw, X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     api,
     ApiError,
@@ -1243,7 +1244,7 @@ function discardAndClose() {
                         v-if="rolesLoading"
                         class="flex items-center gap-2 text-sm text-muted-foreground"
                     >
-                        <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+                        <LoaderCircle class="size-3.5" aria-hidden="true" />
                         {{ t(K + "rolesLoading") }}
                     </p>
                     <template v-else-if="rolesError">

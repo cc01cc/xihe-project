@@ -2,7 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { Eye, EyeOff, LoaderCircle } from "@lucide/vue";
+import { Eye, EyeOff } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogHeader from "../../ui/dialog/DialogHeader.vue";
@@ -470,7 +471,7 @@ async function submit() {
                         data-testid="credentials-create-submit"
                         :disabled="submitting"
                     >
-                        <LoaderCircle v-if="submitting" class="animate-spin" aria-hidden="true" />
+                        <LoaderCircle v-if="submitting" aria-hidden="true" />
                         {{ submitting ? t("credentials.creating") : t("credentials.createSubmit") }}
                     </Button>
                 </DialogFooter>

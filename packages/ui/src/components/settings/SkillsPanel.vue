@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, ChevronDown, LoaderCircle, Plus, Upload } from "@lucide/vue";
+import { AlertCircle, ChevronDown, Plus, Upload } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import { api, type SkillDefinitionSummary } from "../../composables/api";
 import { logger } from "../../lib/logger";
@@ -186,7 +187,7 @@ onMounted(() => {
             data-testid="settings-skills-loading"
             class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
         >
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="size-4" aria-hidden="true" />
             {{ t("settings.skills.loading") }}
         </div>
 

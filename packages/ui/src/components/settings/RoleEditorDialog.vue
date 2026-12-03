@@ -18,7 +18,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Checkbox } from "../ui/checkbox";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
  * PLAN-0610 W5b: create / edit one grant preset.
@@ -422,7 +422,7 @@ defineExpose({ error });
                     :title="!catalog ? t('settings.presetsCreateDisabledNoCatalog') : undefined"
                     @click="submit"
                 >
-                    <LoaderCircle v-if="saving" class="animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="saving" aria-hidden="true" />
                     {{ t("settings.presetsSave") }}
                 </Button>
             </DialogFooter>

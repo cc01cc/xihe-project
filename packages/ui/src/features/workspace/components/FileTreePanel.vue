@@ -7,13 +7,13 @@ import {
     Folder,
     FolderOpen,
     FolderPlus,
-    LoaderCircle,
     PanelLeftClose,
     RefreshCw,
     Search,
     Upload,
     X,
 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useWorkspaceStore } from "../stores/workspace";
 // task-59：判据与文案键从 lib 直接取 —— 它们不依赖 store 实例，
 // 这样整块替身 store 的单测（nestedRepos.spec.ts 等）也能正常渲染。
@@ -477,7 +477,7 @@ function upload() {
             data-testid="workspace-tree-loading"
             class="flex flex-1 items-center justify-center"
         >
-            <LoaderCircle class="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+            <LoaderCircle class="size-5 text-muted-foreground" aria-hidden="true" />
         </div>
 
         <!-- One inline error style for the screen (P0-4): i18n copy, max 2 lines, retry. -->
@@ -579,10 +579,7 @@ function upload() {
                         data-testid="workspace-tree-root-loading"
                         class="flex items-center justify-center py-2"
                     >
-                        <LoaderCircle
-                            class="size-4 animate-spin text-muted-foreground"
-                            aria-hidden="true"
-                        />
+                        <LoaderCircle class="size-4 text-muted-foreground" aria-hidden="true" />
                     </div>
                     <div
                         v-else-if="!group.isPrimary && group.state.error"

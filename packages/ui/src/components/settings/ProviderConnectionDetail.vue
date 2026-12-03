@@ -2,7 +2,8 @@
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { AlertTriangle, Loader2, MoreHorizontal } from "@lucide/vue";
+import { AlertTriangle, MoreHorizontal } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 import { api } from "../../composables/api";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { logger } from "../../lib/logger";
@@ -504,11 +505,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                         :disabled="readonly || modelsLoading"
                         @click="emit('pull-models')"
                     >
-                        <Loader2
-                            v-if="modelsLoading"
-                            class="size-3.5 animate-spin"
-                            aria-hidden="true"
-                        />
+                        <Loader2 v-if="modelsLoading" class="size-3.5" aria-hidden="true" />
                         {{
                             modelsLoading
                                 ? t("settings.providerHub.modelsFetching")

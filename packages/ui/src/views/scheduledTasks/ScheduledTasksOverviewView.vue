@@ -2,7 +2,8 @@
 import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { CalendarClock, LoaderCircle, RefreshCw } from "@lucide/vue";
+import { CalendarClock, RefreshCw } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../components/ui/button";
 import {
     Collapsible,
@@ -149,7 +150,7 @@ onMounted(() => load());
                 >
                     <LoaderCircle
                         v-if="store.overviewLoading"
-                        class="mr-1 size-3.5 animate-spin"
+                        class="mr-1 size-3.5"
                         aria-hidden="true"
                     />
                     <RefreshCw v-else class="mr-1 size-3.5" aria-hidden="true" />
@@ -212,7 +213,7 @@ onMounted(() => load());
                 class="rounded-lg border p-6 text-sm text-muted-foreground"
                 data-testid="scheduled-tasks-overview-loading"
             >
-                <LoaderCircle class="mr-1 inline-block size-4 animate-spin" aria-hidden="true" />
+                <LoaderCircle class="mr-1 inline-block size-4" aria-hidden="true" />
                 {{ t("workspace.scheduledTasks.loading") }}
             </div>
 

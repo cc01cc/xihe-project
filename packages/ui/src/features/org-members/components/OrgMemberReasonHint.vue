@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { CircleAlert, Info, LockKeyhole, LoaderCircle } from "@lucide/vue";
+import { CircleAlert, Info, LockKeyhole } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     Tooltip,
     TooltipContent,
@@ -48,7 +49,7 @@ const colorClass = computed(() =>
                     <CircleAlert v-if="icon === 'alert'" class="size-3.5" aria-hidden="true" />
                     <LoaderCircle
                         v-else-if="icon === 'loading'"
-                        class="size-3.5 animate-spin"
+                        class="size-3.5"
                         aria-hidden="true"
                     />
                     <Info v-else-if="icon === 'info'" class="size-3.5" aria-hidden="true" />

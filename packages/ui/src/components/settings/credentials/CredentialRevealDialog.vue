@@ -2,7 +2,8 @@
 import { onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { Copy, Eye, EyeOff, LoaderCircle } from "@lucide/vue";
+import { Copy, Eye, EyeOff } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogHeader from "../../ui/dialog/DialogHeader.vue";
@@ -168,7 +169,7 @@ onBeforeUnmount(() => {
                         data-testid="credentials-reveal-submit"
                         :disabled="submitting"
                     >
-                        <LoaderCircle v-if="submitting" class="animate-spin" aria-hidden="true" />
+                        <LoaderCircle v-if="submitting" aria-hidden="true" />
                         {{
                             submitting ? t("credentials.revealBusy") : t("credentials.revealSubmit")
                         }}

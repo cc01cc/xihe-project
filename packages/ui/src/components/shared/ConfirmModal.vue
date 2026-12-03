@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { AlertCircle, CheckCircle, LoaderCircle } from "@lucide/vue";
+import { AlertCircle, CheckCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import BaseModal from "./BaseModal.vue";
 import type { DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
 
@@ -194,7 +195,7 @@ watch(
             >
                 <LoaderCircle
                     v-if="loading || busy"
-                    class="mr-1 inline-block size-3 animate-spin"
+                    class="mr-1 inline-block size-3"
                     aria-hidden="true"
                 />
                 {{ confirmLabel || "Confirm" }}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, LoaderCircle, Plus, Upload } from "@lucide/vue";
+import { AlertCircle, Plus, Upload } from "@lucide/vue";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 
 import {
     api,
@@ -13,11 +14,7 @@ import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessag
 import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
 import ShortIdText from "../ShortIdText.vue";
 import PersonalSkillCreateDialog from "../settings/PersonalSkillCreateDialog.vue";
@@ -218,14 +215,13 @@ onMounted(() => {
             {{ t("resources.skills.foreignIgnored", { count: foreignCount }) }}
         </p>
 
-        <div
+        <LoadingSurface
             v-if="loading"
-            data-testid="personal-skills-loading"
-            class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
-        >
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-            {{ t("resources.skills.loading") }}
-        </div>
+            compact
+            :rows="2"
+            :label="t('resources.skills.loading')"
+            testid="personal-skills-loading"
+        />
 
         <div
             v-else-if="loadError"
@@ -255,8 +251,7 @@ onMounted(() => {
                     <pre
                         v-if="loadError.technicalDetail"
                         class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                        >{{ loadError.technicalDetail }}</pre
-                    >
+                        >{{ loadError.technicalDetail }}</pre>
                 </CollapsibleContent>
             </Collapsible>
             <p class="text-xs text-balance text-muted-foreground">

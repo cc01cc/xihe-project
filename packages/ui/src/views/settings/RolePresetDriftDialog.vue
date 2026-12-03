@@ -20,7 +20,7 @@ import DialogDescription from "../../components/ui/dialog/DialogDescription.vue"
 import DialogFooter from "../../components/ui/dialog/DialogFooter.vue";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
  * task-948 R39：一个主体的「与模板对比」面。
@@ -320,7 +320,7 @@ async function confirmRealign() {
                     :disabled="loading"
                     @click="loadComparison"
                 >
-                    <LoaderCircle v-if="loading" class="animate-spin" aria-hidden="true" />
+                    <LoaderCircle v-if="loading" aria-hidden="true" />
                     {{ t("settings.presetsDriftRefresh") }}
                 </Button>
                 <Button
@@ -360,7 +360,7 @@ async function confirmRealign() {
                         :disabled="realigning"
                         @click="confirmRealign"
                     >
-                        <LoaderCircle v-if="realigning" class="animate-spin" aria-hidden="true" />
+                        <LoaderCircle v-if="realigning" aria-hidden="true" />
                         {{ t("settings.presetsDriftRealignConfirm") }}
                     </Button>
                 </div>

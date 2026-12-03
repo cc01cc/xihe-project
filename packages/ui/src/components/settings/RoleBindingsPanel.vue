@@ -19,7 +19,8 @@ import { Input } from "../ui/input";
 import { Badge } from "../ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { SearchableCombobox, type SearchableComboboxOption } from "../ui/combobox";
-import { LoaderCircle, X } from "@lucide/vue";
+import { X } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
  * PLAN-0610 W5b: `GET/PUT /api/v1/bindings?scope=&scopeId=`.
@@ -366,7 +367,7 @@ defineExpose({ load });
                 :disabled="loading"
                 @click="load"
             >
-                <LoaderCircle v-if="loading" class="animate-spin" aria-hidden="true" />
+                <LoaderCircle v-if="loading" aria-hidden="true" />
                 {{ t("settings.presetsBindingsReload") }}
             </Button>
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -564,7 +565,7 @@ defineExpose({ load });
             :disabled="saving"
             @click="save"
         >
-            <LoaderCircle v-if="saving" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="saving" aria-hidden="true" />
             {{ t("settings.presetsBindingsSave") }}
         </Button>
 

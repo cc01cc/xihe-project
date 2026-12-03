@@ -158,6 +158,31 @@ beforeEach(() => {
 });
 
 describe("我的技能面板（T2b.3）", () => {
+    it("读技能期间显示共享 LoadingSurface，而不是面板私有 spinner", async () => {
+        let resolveSkills!: (value: SkillDefinitionSummary[]) => void;
+        listPersonalSkills.mockReturnValue(
+            new Promise<SkillDefinitionSummary[]>((resolve) => {
+                resolveSkills = resolve;
+            }),
+        );
+
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        const loading = wrapper.get("[data-testid='personal-skills-loading']");
+        expect(loading.attributes("role")).toBe("status");
+        expect(loading.find('[data-motion-state="running"]').exists()).toBe(true);
+
+        resolveSkills([skill()]);
+        await flushPromises();
+        expect(wrapper.find("[data-testid='personal-skills-loading']").exists()).toBe(false);
+        expect(wrapper.find("[data-testid='personal-skill-item-skill-personal-a']").exists()).toBe(
+            true,
+        );
+        wrapper.unmount();
+    });
+
     it("没有 MANAGE_PERSONAL_SKILLS 也照常列数据（读面不挂原子，P-189-3）", async () => {
         const wrapper = mountPanel();
         await nextTick();

@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { Download, LoaderCircle, Plus, RefreshCw } from "@lucide/vue";
+import { Download, Plus, RefreshCw } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
@@ -550,7 +551,7 @@ onMounted(() => {
         </div>
 
         <div v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="size-4" aria-hidden="true" />
             {{ copy.loading }}
         </div>
         <div v-else-if="error" class="flex flex-col gap-2 text-sm text-destructive" role="alert">

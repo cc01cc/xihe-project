@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronRight, LoaderCircle, MessageSquarePlus } from "@lucide/vue";
+import { ChevronRight, MessageSquarePlus } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../../components/ui/button";
 import {
     Collapsible,
@@ -75,7 +76,7 @@ watch(() => props.workspaceId, load);
         </header>
 
         <div v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="size-4" aria-hidden="true" />
             {{ t("sidebar.groupSessionsLoading") }}
         </div>
         <div v-else-if="error" class="flex flex-col gap-2 text-sm text-destructive" role="alert">

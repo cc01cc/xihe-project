@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import type * as apiModule from "../../../composables/api";
 import { ApiError, api } from "../../../composables/api";
 import { i18n } from "../../../i18n";
@@ -101,6 +102,28 @@ beforeEach(() => {
 });
 
 describe("AgentWorkspaceBindingsPanel（task-153 S1）", () => {
+    it("能力读面 pending 时使用共享 LoadingSurface，完成态立即替换", async () => {
+        let resolvePermissions!: (value: apiModule.SelfPermissionsView) => void;
+        mockedApi.getSelfPermissions.mockReturnValue(
+            new Promise<apiModule.SelfPermissionsView>((resolve) => {
+                resolvePermissions = resolve;
+            }),
+        );
+
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        const loading = wrapper.get('[data-testid="agent-bindings-loading"]');
+        expect(loading.attributes("role")).toBe("status");
+        expect(loading.find('[data-motion-state="running"]').exists()).toBe(true);
+
+        resolvePermissions(permissions([MANAGE]));
+        await flushPromises();
+        expect(wrapper.find('[data-testid="agent-bindings-loading"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-bindings-workspaces"]').exists()).toBe(true);
+    });
+
     it("单工作区读面 403 ⇒ 该行禁用并标「读面失败」，绝不显示成「未绑定」", async () => {
         mockedApi.getWorkspaceAgents.mockImplementation(async (workspaceId: string) => {
             if (workspaceId === "w-2") {

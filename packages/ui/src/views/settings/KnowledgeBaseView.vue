@@ -3,7 +3,8 @@ import { ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { logger } from "../../lib/logger";
 import { apiDelete, apiGet, apiPost } from "../../composables/api";
-import { AlertCircle, LoaderCircle } from "@lucide/vue";
+import { AlertCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
 import ConfirmModal from "../../components/shared/ConfirmModal.vue";
@@ -112,7 +113,7 @@ async function confirmRemoveDoc() {
             v-if="loading"
             class="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center"
         >
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="size-4" aria-hidden="true" />
             Loading documents...
         </div>
 

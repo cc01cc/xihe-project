@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { LoaderCircle } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 import ConfigLayerPanels from "../../../components/settings/ConfigLayerPanels.vue";
 import { useAuthStore } from "../../../stores/auth";
 import { useConfigStore } from "../../../stores/config";
@@ -57,7 +57,7 @@ onMounted(async () => {
 <template>
     <div data-testid="ws-settings-config">
         <div v-if="loading" class="flex items-center gap-2 px-1 py-6 text-sm text-muted-foreground">
-            <LoaderCircle class="size-4 animate-spin" />
+            <LoaderCircle class="size-4" />
             {{ t("workspace.settingsConfigLoading") }}
         </div>
 

@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, LoaderCircle } from "@lucide/vue";
+import { AlertCircle } from "@lucide/vue";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import ShortIdText from "../ShortIdText.vue";
 import { api, type AgentSkillSummary } from "../../composables/api";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
@@ -147,14 +144,13 @@ watch(
             {{ t("resources.workspaceSkillsWriteUnavailable") }}
         </p>
 
-        <div
+        <LoadingSurface
             v-if="loading"
-            data-testid="workspace-skills-loading"
-            class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
-        >
-            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-            {{ t("resources.workspaceSkillsLoading") }}
-        </div>
+            compact
+            :rows="2"
+            :label="t('resources.workspaceSkillsLoading')"
+            testid="workspace-skills-loading"
+        />
 
         <div
             v-else-if="loadError"
@@ -184,8 +180,7 @@ watch(
                     <pre
                         v-if="loadError.technicalDetail"
                         class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                        >{{ loadError.technicalDetail }}</pre
-                    >
+                        >{{ loadError.technicalDetail }}</pre>
                 </CollapsibleContent>
             </Collapsible>
             <Button variant="outline" size="sm" data-testid="workspace-skills-retry" @click="load">

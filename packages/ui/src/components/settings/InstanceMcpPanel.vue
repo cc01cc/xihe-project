@@ -6,7 +6,6 @@ import {
     Download,
     HardDrive,
     Info,
-    Loader2,
     Pencil,
     Plug,
     Plus,
@@ -14,6 +13,7 @@ import {
     RefreshCw,
     Trash2,
 } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
 
 import { useAuthStore } from "../../stores/auth";
 import { request } from "../../composables/api";
@@ -466,7 +466,7 @@ async function confirmDelete(): Promise<void> {
                                     </Badge>
                                     <Loader2
                                         v-if="nodeRuntimeBusy || nodeRuntimeSubmitting"
-                                        class="size-3.5 animate-spin text-muted-foreground"
+                                        class="size-3.5 text-muted-foreground"
                                         aria-hidden="true"
                                     />
                                 </div>
@@ -487,7 +487,7 @@ async function confirmDelete(): Promise<void> {
                                 >
                                     <Loader2
                                         v-if="nodeRuntimeLoading"
-                                        class="size-3.5 animate-spin"
+                                        class="size-3.5"
                                         aria-hidden="true"
                                     />
                                     <RefreshCw v-else class="size-3.5" aria-hidden="true" />
@@ -710,7 +710,7 @@ async function confirmDelete(): Promise<void> {
                                                 >
                                                     <Loader2
                                                         v-if="probingId === server.id"
-                                                        class="size-3.5 animate-spin"
+                                                        class="size-3.5"
                                                         aria-hidden="true"
                                                     />
                                                     <Radar

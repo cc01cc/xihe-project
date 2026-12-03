@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { CalendarDays, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from "@lucide/vue";
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from "@lucide/vue";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import {
@@ -648,14 +649,13 @@ onMounted(() => {
                             </div>
                         </div>
 
-                        <div
+                        <LoadingSurface
                             v-if="loading"
-                            class="flex items-center gap-2 text-sm text-muted-foreground"
-                            data-testid="calendar-loading"
-                        >
-                            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-                            {{ loadingLabel }}
-                        </div>
+                            compact
+                            :rows="2"
+                            :label="loadingLabel"
+                            testid="calendar-loading"
+                        />
                         <Empty
                             v-else-if="visibleEvents.length === 0 && scheduleLayout === 'list'"
                             data-testid="calendar-empty-schedule"
@@ -784,14 +784,13 @@ onMounted(() => {
                                 </Button>
                             </div>
                         </div>
-                        <div
+                        <LoadingSurface
                             v-if="loading"
-                            class="flex items-center gap-2 text-sm text-muted-foreground"
-                            data-testid="calendar-actual-loading"
-                        >
-                            <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-                            {{ loadingLabel }}
-                        </div>
+                            compact
+                            :rows="2"
+                            :label="loadingLabel"
+                            testid="calendar-actual-loading"
+                        />
                         <div
                             v-if="actualLayout === 'month'"
                             class="flex min-w-0 flex-col gap-3"

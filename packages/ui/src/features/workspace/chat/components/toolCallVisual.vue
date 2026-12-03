@@ -12,7 +12,7 @@ import { useI18n } from "vue-i18n";
 import type { ToolCall } from "../../../../types";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
-import { formatToolDuration, toolStatusMotion, toolStatusTone } from "./toolCallStatus";
+import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStatus";
 
 const props = defineProps<{
     toolCall: ToolCall;
@@ -28,9 +28,7 @@ const statusTone = computed(() => toolStatusTone(props.toolCall.status));
 const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));
 const statusLabel = computed(() => t(`chat.toolStatus.${props.toolCall.status}`));
 
-const duration = computed(() =>
-    formatToolDuration(props.toolCall.startedAt, props.toolCall.completedAt),
-);
+const duration = useToolElapsed(props.toolCall);
 </script>
 
 <template>

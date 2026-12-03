@@ -26,7 +26,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
-import { LoaderCircle, Pencil, Plus, ShieldCheck, Trash2 } from "@lucide/vue";
+import { Pencil, Plus, ShieldCheck, Trash2 } from "@lucide/vue";
+import LoaderCircle from "@/components/MotionStateIcon.vue";
 // task-92（缺口二）：两段绑定草稿的整页离开守卫，复用域页/组页同一套 composable 与确认框形态。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 import {
@@ -505,11 +506,7 @@ watch(
                                 :disabled="deleting"
                                 @click="confirmDelete"
                             >
-                                <LoaderCircle
-                                    v-if="deleting"
-                                    class="animate-spin"
-                                    aria-hidden="true"
-                                />
+                                <LoaderCircle v-if="deleting" aria-hidden="true" />
                                 {{ t("settings.presetsDelete") }}
                             </Button>
                         </AlertDialogFooter>
