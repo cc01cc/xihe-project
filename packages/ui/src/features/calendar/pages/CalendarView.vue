@@ -33,7 +33,7 @@ import {
 } from "../components/calendarTypes";
 import {
     addCalendarDays,
-    buildCalendarDayLayouts,
+    buildCalendarDayLayout,
     calendarDayKey,
     calendarRangeLabel,
     monthLoadWindow,
@@ -49,8 +49,8 @@ const route = useRoute();
 const { t, locale } = useI18n();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
 const activeView = ref<CalendarViewKind>("schedule");
-const scheduleLayout = ref<CalendarScheduleLayout>("list");
-const actualLayout = ref<"list" | "month">("month");
+const scheduleLayout = ref<CalendarScheduleLayout>("month");
+const actualLayout = ref<CalendarScheduleLayout>("month");
 const anchorDate = ref(initialAnchorDate());
 const actualSelectedDate = ref(startOfLocalDay(new Date()));
 const events = ref<CalendarEventRow[]>([]);
@@ -84,6 +84,7 @@ function windowFor(view: CalendarViewKind): CalendarDateWindow {
     const now = new Date();
     if (view === "actual") {
         if (actualLayout.value === "month") return monthLoadWindow(anchorDate.value);
+        if (actualLayout.value === "week") return weekLoadWindow(anchorDate.value);
         return {
             from: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString(),
             to: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
@@ -104,7 +105,12 @@ function windowForBusy(): CalendarDateWindow {
 
 const layoutLabel = computed(() => {
     if (activeView.value === "actual") {
-        return actualLayout.value === "month" ? monthLabel(anchorDate.value, locale.value) : "";
+        if (actualLayout.value === "month") return monthLabel(anchorDate.value, locale.value);
+        if (actualLayout.value === "week") {
+            const start = startOfCalendarWeek(anchorDate.value);
+            return calendarRangeLabel(start, addCalendarDays(start, 6), locale.value);
+        }
+        return "";
     }
     if (scheduleLayout.value === "week") {
         const start = startOfCalendarWeek(anchorDate.value);
@@ -123,9 +129,9 @@ const loadingLabel = computed(() => {
 
 const busyWindowLabel = computed(() => {
     if (activeView.value === "actual") {
-        return actualLayout.value === "month"
-            ? t("workspaceNav.calendarPage.busyThisMonth")
-            : t("workspaceNav.calendarPage.busyPast30Days");
+        if (actualLayout.value === "month") return t("workspaceNav.calendarPage.busyThisMonth");
+        if (actualLayout.value === "week") return t("workspaceNav.calendarPage.busyThisWeek");
+        return t("workspaceNav.calendarPage.busyPast30Days");
     }
     if (scheduleLayout.value === "week") return t("workspaceNav.calendarPage.busyThisWeek");
     if (scheduleLayout.value === "month") return t("workspaceNav.calendarPage.busyThisMonth");
@@ -137,13 +143,13 @@ const layoutOptions = computed((): Array<{ key: CalendarScheduleLayout; label: s
     { key: "week", label: t("workspaceNav.calendarPage.layoutWeek") },
     { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
 ]);
-const actualLayoutOptions = computed((): Array<{ key: "list" | "month"; label: string }> => [
-    { key: "list", label: t("workspaceNav.calendarPage.layoutList") },
-    { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
-]);
+const actualLayoutOptions = computed(
+    (): Array<{ key: CalendarScheduleLayout; label: string }> => layoutOptions.value,
+);
 const actualSelectedKey = computed(() => calendarDayKey(actualSelectedDate.value));
+const selectedGridKey = computed(() => calendarDayKey(anchorDate.value));
 const actualDayEvents = computed(() => {
-    const layout = buildCalendarDayLayouts(visibleEvents.value, [actualSelectedDate.value])[0];
+    const layout = buildCalendarDayLayout(visibleEvents.value, actualSelectedDate.value);
     return layout?.segments.map((segment) => segment.event) ?? [];
 });
 const actualDayLabel = computed(() =>
@@ -158,6 +164,33 @@ const selectedGridEvent = computed(
     () => visibleEvents.value.find((event) => event.id === selectedGridEventId.value) ?? null,
 );
 
+const actualMonthAnchor = computed(() => {
+    const month = calendarDayKey(anchorDate.value).slice(0, 7);
+    const grouped = new Map<string, CalendarEventRow>();
+    const counts = new Map<string, number>();
+    for (const event of visibleEvents.value) {
+        if (event.view !== "actual") continue;
+        const key = calendarDayKey(new Date(event.startsAt)).slice(0, 7);
+        if (key !== month) continue;
+        const day = calendarDayKey(new Date(event.startsAt));
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+        const current = grouped.get(day);
+        if (
+            !current ||
+            (current.actualSource === "human_confirmed" && event.actualSource !== "human_confirmed")
+        ) {
+            grouped.set(day, event);
+        }
+    }
+    return [...grouped.entries()]
+        .sort(
+            ([leftDay], [rightDay]) =>
+                (counts.get(rightDay) ?? 0) - (counts.get(leftDay) ?? 0) ||
+                leftDay.localeCompare(rightDay),
+        )
+        .map(([, event]) => event)[0];
+});
+
 const scheduleLayoutOptions: CalendarScheduleLayout[] = ["list", "week", "month"];
 
 function shiftPeriod(amount: number): void {
@@ -168,6 +201,8 @@ function shiftPeriod(amount: number): void {
                 anchorDate.value.getMonth() + amount,
                 1,
             );
+        } else if (actualLayout.value === "week") {
+            anchorDate.value = addCalendarDays(anchorDate.value, amount * 7);
         }
         return;
     }
@@ -190,38 +225,51 @@ function jumpToToday(): void {
 
 function selectDate(date: Date): void {
     anchorDate.value = date;
-    if (scheduleLayout.value !== "week") {
-        scheduleLayout.value = "week";
-    }
 }
 
 function selectLayout(layout: CalendarScheduleLayout): void {
     scheduleLayout.value = layout;
+    if (layout === "month") {
+        actualSelectedDate.value = startOfLocalDay(anchorDate.value);
+    }
 }
 
-function selectActualLayout(layout: "list" | "month"): void {
+function selectActualLayout(layout: CalendarScheduleLayout): void {
     actualLayout.value = layout;
+    if (layout === "month") {
+        actualSelectedDate.value = startOfLocalDay(anchorDate.value);
+    }
 }
 
-function selectActualDate(date: Date): void {
-    actualSelectedDate.value = startOfLocalDay(date);
+function selectGridEventAt(eventId: string): void {
+    selectedGridEventId.value = eventId;
+    const selected = visibleEvents.value.find((event) => event.id === eventId);
+    if (selected) anchorDate.value = startOfLocalDay(new Date(selected.startsAt));
+}
+
+function syncMonthSelection(date: Date): void {
+    const target = startOfLocalDay(date);
+    actualSelectedDate.value = target;
+    const layout = buildCalendarDayLayout(visibleEvents.value, target);
+    if (layout.segments.length > 0) return;
+    const nearest = [...visibleEvents.value]
+        .map((row) => ({ row, time: new Date(row.startsAt).getTime() }))
+        .filter((entry) => Number.isFinite(entry.time))
+        .sort(
+            (left, right) =>
+                Math.abs(left.time - target.getTime()) - Math.abs(right.time - target.getTime()),
+        )[0];
+    if (nearest) actualSelectedDate.value = startOfLocalDay(new Date(nearest.row.startsAt));
 }
 
 function syncActualSelection(): void {
     if (activeView.value !== "actual" || actualLayout.value !== "month") return;
     const anchorMonth = calendarDayKey(anchorDate.value).slice(0, 7);
-    const inMonth = events.value.filter(
-        (event) =>
-            event.view === "actual" &&
-            calendarDayKey(new Date(event.startsAt)).slice(0, 7) === anchorMonth,
-    );
     const selectedMonth = calendarDayKey(actualSelectedDate.value).slice(0, 7);
-    if (selectedMonth !== anchorMonth || actualDayEvents.value.length === 0) {
-        const first = inMonth[0];
-        actualSelectedDate.value = first
-            ? startOfLocalDay(new Date(first.startsAt))
-            : new Date(anchorDate.value.getFullYear(), anchorDate.value.getMonth(), 1);
-    }
+    if (selectedMonth === anchorMonth && actualDayEvents.value.length > 0) return;
+    actualSelectedDate.value = actualMonthAnchor.value
+        ? startOfLocalDay(new Date(actualMonthAnchor.value.startsAt))
+        : startOfLocalDay(anchorDate.value);
 }
 
 function handleLayoutKeydown(event: KeyboardEvent): void {
@@ -243,6 +291,29 @@ function handleLayoutKeydown(event: KeyboardEvent): void {
     selectLayout(layout);
     const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
         '[data-testid^="calendar-layout-"]',
+    );
+    buttons[next]?.focus();
+}
+
+function handleActualLayoutKeydown(event: KeyboardEvent): void {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+        return;
+    }
+    const current = scheduleLayoutOptions.indexOf(actualLayout.value);
+    let next = current;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = scheduleLayoutOptions.length - 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        next = (current - 1 + scheduleLayoutOptions.length) % scheduleLayoutOptions.length;
+    } else {
+        next = (current + 1) % scheduleLayoutOptions.length;
+    }
+    const layout = scheduleLayoutOptions[next];
+    if (!layout) return;
+    event.preventDefault();
+    selectActualLayout(layout);
+    const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[data-testid^="calendar-actual-layout-"]',
     );
     buttons[next]?.focus();
 }
@@ -389,10 +460,6 @@ function reschedule(
 
 function eventBusy(event: CalendarEventRow): boolean {
     return actionBusy.value.startsWith(`${event.id}:`);
-}
-
-function selectGridEvent(eventId: string): void {
-    selectedGridEventId.value = eventId;
 }
 
 watch([workspaceId, activeView, scheduleLayout, actualLayout, anchorDate], () => {
@@ -638,13 +705,14 @@ onMounted(() => {
                                 :events="visibleEvents"
                                 :busy-blocks="visibleBusyBlocks"
                                 :anchor="anchorDate"
-                                @select="selectGridEvent"
+                                @select="selectGridEventAt"
                             />
                         </div>
                         <CalendarMonthView
                             v-else-if="scheduleLayout === 'month'"
                             :events="visibleEvents"
                             :anchor="anchorDate"
+                            :selected-key="selectedGridKey"
                             @select="selectDate"
                         />
                         <div v-else class="flex flex-col gap-2">
@@ -692,6 +760,7 @@ onMounted(() => {
                                 role="group"
                                 :aria-label="t('workspaceNav.calendarPage.actualLayoutLabel')"
                                 data-testid="calendar-actual-layout-switcher"
+                                @keydown="handleActualLayoutKeydown"
                             >
                                 <button
                                     v-for="option in actualLayoutOptions"
@@ -782,9 +851,11 @@ onMounted(() => {
                                 :anchor="anchorDate"
                                 :selected-key="actualSelectedKey"
                                 :show-event-time="true"
+                                :show-event-status="true"
+                                :show-event-source="true"
                                 :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
                                 :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
-                                @select="selectActualDate"
+                                @select="syncMonthSelection"
                             />
                             <section
                                 v-if="actualDayEvents.length > 0"
@@ -814,6 +885,28 @@ onMounted(() => {
                                     />
                                 </div>
                             </section>
+                        </div>
+                        <div
+                            v-else-if="actualLayout === 'week'"
+                            class="min-w-0"
+                            data-testid="calendar-actual-week-layout"
+                        >
+                            <CalendarWeekView
+                                :events="visibleEvents"
+                                :busy-blocks="visibleBusyBlocks"
+                                :anchor="anchorDate"
+                                @select="selectGridEventAt"
+                            />
+                            <div
+                                v-if="selectedGridEvent"
+                                class="mt-3"
+                                data-testid="calendar-actual-grid-selected"
+                            >
+                                <CalendarEventCard
+                                    :event="selectedGridEvent"
+                                    :busy="eventBusy(selectedGridEvent)"
+                                />
+                            </div>
                         </div>
                         <div v-else class="flex flex-col gap-2">
                             <CalendarEventCard

@@ -137,12 +137,18 @@ describe("CalendarView", () => {
 
         const view = await mountView();
         const page = view.get('[data-testid="calendar-page"]');
-        const card = view.get('[data-testid="calendar-event-evt-1"]');
 
         expect(page.get("h1").text()).toContain("Calendar");
         expect(view.get('[data-testid="calendar-layout-list"]').text()).toBe("List");
         expect(view.get('[data-testid="calendar-layout-week"]').text()).toBe("Week");
         expect(view.get('[data-testid="calendar-layout-month"]').text()).toBe("Month");
+        expect(view.get('[data-testid="calendar-layout-month"]').attributes("aria-pressed")).toBe(
+            "true",
+        );
+        expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("December 2026");
+        await view.get('[data-testid="calendar-layout-list"]').trigger("click");
+        await flushPromises();
+        const card = view.get('[data-testid="calendar-event-evt-1"]');
         expect(card.text()).toContain("Proposed");
         expect(card.text()).toContain("Busy");
         expect(card.text()).toContain("Async");
@@ -152,11 +158,25 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-mini-month"] h3').text()).toContain(
             "December 2026",
         );
-        await view.get('[data-testid="calendar-layout-month"]').trigger("click");
-        await flushPromises();
-        expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("December 2026");
         expect(page.text()).not.toContain("workspaceNav.calendarPage");
         expect(page.text()).not.toMatch(/\p{Script=Han}/u);
+    });
+
+    it("keeps the schedule month layout when a date is selected", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        const view = await mountView();
+
+        await view.get('[data-testid="calendar-month-day-2026-12-02"]').trigger("click");
+        await flushPromises();
+
+        expect(view.get('[data-testid="calendar-layout-month"]').attributes("aria-pressed")).toBe(
+            "true",
+        );
+        expect(view.find('[data-testid="calendar-month-view"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-week-layout"]').exists()).toBe(false);
+        expect(
+            view.get('[data-testid="calendar-month-day-2026-12-02"]').attributes("aria-pressed"),
+        ).toBe("true");
     });
 
     it("accepts a proposed occurrence and keeps the team view detail-masked", async () => {
@@ -190,6 +210,8 @@ describe("CalendarView", () => {
         }) as never);
 
         const view = await mountView();
+        await view.get('[data-testid="calendar-layout-list"]').trigger("click");
+        await flushPromises();
         expect(view.get('[data-testid="calendar-event-evt-1"]').text()).toContain(
             "Agent 提议的评审",
         );
@@ -254,6 +276,7 @@ describe("CalendarView", () => {
         expect(
             view.get('[data-testid="calendar-actual-layout-month"]').attributes("aria-pressed"),
         ).toBe("true");
+        expect(view.get('[data-testid="calendar-actual-layout-week"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
         expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain("实际活动");
         expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("本人确认");
@@ -303,10 +326,16 @@ describe("CalendarView", () => {
         await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
         await flushPromises();
 
-        const agent = view.get('[data-testid="calendar-event-actual-agent"]');
-        const linkedRun = view.get('[data-testid="calendar-event-actual-run"]');
-        expect(agent.get('[data-testid="calendar-actual-source"]').text()).toBe("Agent 上报");
-        expect(linkedRun.get('[data-testid="calendar-actual-source"]').text()).toBe("关联会话记录");
+        const sources = view.findAll('[data-testid="calendar-actual-source"]');
+        expect(sources.map((source) => source.text())).toEqual(
+            expect.arrayContaining(["Agent 上报", "关联会话记录"]),
+        );
+        expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
+            "Agent regression report",
+        );
+        expect(view.get('[data-testid="calendar-actual-day-detail"]').text()).toContain(
+            "Linked run review",
+        );
     });
 
     it("selects a week-grid event and exposes its actions without leaving the grid", async () => {
@@ -375,5 +404,16 @@ describe("CalendarView", () => {
 
         await team.trigger("click");
         expect(team.attributes("aria-pressed")).toBe("false");
+    });
+
+    it("keeps the mobile sidebar compact while preserving desktop calendars", async () => {
+        const view = await mountView();
+
+        expect(view.find('[data-testid="calendar-sidebar-today-mobile"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-sidebar-new-mobile"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-sidebar-new"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-mini-month"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-source-personal"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-source-team"]').exists()).toBe(true);
     });
 });

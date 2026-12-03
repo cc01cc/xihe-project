@@ -1,5 +1,6 @@
 export type CalendarViewKind = "schedule" | "actual";
 export type CalendarStatus = "proposed" | "accepted" | "declined" | "cancelled" | "confirmed";
+export type CalendarActualSource = "human_confirmed" | "agent_reported" | "linked_run";
 export type CalendarAvailability = "free" | "busy" | "tentative";
 export type CalendarDisturbance = "silent" | "async" | "urgent" | "live";
 export type CalendarAgentQuestionPolicy = "allowed" | "async_only" | "blocked";
@@ -40,7 +41,7 @@ export interface CalendarEventRow {
     scheduledTaskId: string | null;
     linkedRunId: string | null;
     conclusion: string | null;
-    actualSource: "human_confirmed" | "agent_reported" | "linked_run" | null;
+    actualSource: CalendarActualSource | null;
     confirmedByUserId: string | null;
     confirmedAt: string | null;
     preparationEnabled: boolean;
@@ -102,4 +103,10 @@ export const STATUS_LABEL_KEYS: Record<CalendarStatus, string> = {
     declined: "workspaceNav.calendarPage.status.declined",
     cancelled: "workspaceNav.calendarPage.status.cancelled",
     confirmed: "workspaceNav.calendarPage.status.confirmed",
+};
+
+export const ACTUAL_SOURCE_LABEL_KEYS: Record<CalendarActualSource, string> = {
+    human_confirmed: "workspaceNav.calendarPage.event.actualConfirmed",
+    agent_reported: "workspaceNav.calendarPage.event.actualAgentReported",
+    linked_run: "workspaceNav.calendarPage.event.actualLinkedRun",
 };

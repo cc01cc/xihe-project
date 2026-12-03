@@ -25,9 +25,29 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <aside class="flex min-w-0 flex-col gap-4" data-testid="calendar-sidebar">
+    <aside class="flex min-w-0 flex-col gap-2 lg:gap-4" data-testid="calendar-sidebar">
+        <div class="flex min-w-0 items-center gap-1.5 lg:hidden">
+            <Button
+                class="flex-1 justify-center"
+                size="sm"
+                variant="outline"
+                data-testid="calendar-sidebar-today-mobile"
+                @click="emit('selectDate', new Date())"
+            >
+                {{ t("workspaceNav.calendarSidebar.today") }}
+            </Button>
+            <Button
+                class="flex-1 justify-center"
+                size="sm"
+                data-testid="calendar-sidebar-new-mobile"
+                @click="emit('newEvent')"
+            >
+                <CalendarPlus class="size-4" aria-hidden="true" />
+                {{ t("workspaceNav.calendarSidebar.newEvent") }}
+            </Button>
+        </div>
         <Button
-            class="w-full justify-start"
+            class="hidden w-full justify-start lg:inline-flex"
             size="sm"
             data-testid="calendar-sidebar-new"
             @click="emit('newEvent')"
@@ -36,14 +56,16 @@ const emit = defineEmits<{
             {{ t("workspaceNav.calendarSidebar.newEvent") }}
         </Button>
 
-        <CalendarMiniMonth
-            :anchor="anchor"
-            :busy-blocks="showTeam ? busyBlocks : []"
-            @select="emit('selectDate', $event)"
-        />
+        <div class="hidden lg:block">
+            <CalendarMiniMonth
+                :anchor="anchor"
+                :busy-blocks="showTeam ? busyBlocks : []"
+                @select="emit('selectDate', $event)"
+            />
+        </div>
 
         <section
-            class="rounded-lg border border-border bg-card p-3"
+            class="hidden rounded-lg border border-border bg-card p-3 lg:block"
             aria-labelledby="calendar-sources-title"
         >
             <h2 id="calendar-sources-title" class="text-xs font-medium text-muted-foreground">

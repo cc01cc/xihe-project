@@ -5,6 +5,7 @@ import { CalendarClock, Check, Clock3, Link2, X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { formatDateTime } from "../../../lib/dateFormat";
 import {
+    ACTUAL_SOURCE_LABEL_KEYS,
     AVAILABILITY_LABEL_KEYS,
     DISTURBANCE_LABEL_KEYS,
     QUESTION_POLICY_LABEL_KEYS,
@@ -41,18 +42,11 @@ const canReschedule = computed(
         props.event.view === "schedule" &&
         (props.event.status === "proposed" || props.event.status === "accepted"),
 );
-const actualSource = computed(() => {
-    if (props.event.actualSource === "human_confirmed") {
-        return t("workspaceNav.calendarPage.event.actualConfirmed");
-    }
-    if (props.event.actualSource === "agent_reported") {
-        return t("workspaceNav.calendarPage.event.actualAgentReported");
-    }
-    if (props.event.actualSource === "linked_run") {
-        return t("workspaceNav.calendarPage.event.actualLinkedRun");
-    }
-    return t("workspaceNav.calendarPage.event.actualNotHuman");
-});
+const actualSource = computed(() =>
+    props.event.actualSource
+        ? t(ACTUAL_SOURCE_LABEL_KEYS[props.event.actualSource])
+        : t("workspaceNav.calendarPage.event.actualNotHuman"),
+);
 
 function toInputValue(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, "0");

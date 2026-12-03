@@ -7,7 +7,13 @@ import {
     eventClockLabel,
     weekdayLabels,
 } from "./calendarTime";
-import type { CalendarEventRow } from "./calendarTypes";
+import {
+    ACTUAL_SOURCE_LABEL_KEYS,
+    STATUS_LABEL_KEYS,
+    type CalendarActualSource,
+    type CalendarEventRow,
+    type CalendarStatus,
+} from "./calendarTypes";
 
 const { t, locale } = useI18n();
 
@@ -18,6 +24,8 @@ const props = defineProps<{
     showEventTime?: boolean;
     emptyTitle?: string;
     emptyBody?: string;
+    showEventStatus?: boolean;
+    showEventSource?: boolean;
 }>();
 const emit = defineEmits<{
     select: [date: Date];
@@ -36,18 +44,60 @@ function segmentsFor(key: string) {
     return layouts.value.find((layout) => layout.key === key)?.segments ?? [];
 }
 
-function eventSummary(key: string): Array<{ id: string; label: string }> {
-    const rows = new Map<string, { id: string; label: string }>();
+function eventSummary(key: string): Array<{
+    id: string;
+    label: string;
+    mobileLabel: string;
+    status: string;
+    source: string;
+    statusCode: CalendarStatus;
+    sourceCode: CalendarActualSource | null;
+}> {
+    const rows = new Map<
+        string,
+        {
+            id: string;
+            label: string;
+            mobileLabel: string;
+            status: string;
+            source: string;
+            statusCode: CalendarStatus;
+            sourceCode: CalendarActualSource | null;
+        }
+    >();
     for (const segment of segmentsFor(key)) {
         if (rows.has(segment.event.id)) continue;
+        const label = props.showEventTime
+            ? `${eventClockLabel(segment.event)} · ${segment.event.title}`
+            : segment.event.title;
         rows.set(segment.event.id, {
             id: segment.event.id,
-            label: props.showEventTime
-                ? `${eventClockLabel(segment.event)} · ${segment.event.title}`
-                : segment.event.title,
+            label,
+            mobileLabel: segment.event.title,
+            status: t(STATUS_LABEL_KEYS[segment.event.status]),
+            source: segment.event.actualSource
+                ? t(ACTUAL_SOURCE_LABEL_KEYS[segment.event.actualSource])
+                : "",
+            statusCode: segment.event.status,
+            sourceCode: segment.event.actualSource,
         });
     }
     return [...rows.values()];
+}
+
+function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSource | null): string {
+    if (actualSource) {
+        return actualSource === "human_confirmed"
+            ? "bg-emerald-500/15 text-emerald-950 ring-emerald-500/30"
+            : actualSource === "agent_reported"
+              ? "bg-sky-500/15 text-sky-950 ring-sky-500/30"
+              : "bg-violet-500/15 text-violet-950 ring-violet-500/30";
+    }
+    if (eventStatus === "proposed") return "bg-amber-500/15 text-amber-950 ring-amber-500/30";
+    if (eventStatus === "declined" || eventStatus === "cancelled") {
+        return "bg-muted text-muted-foreground ring-border line-through";
+    }
+    return "bg-primary/10 text-foreground ring-primary/25";
 }
 </script>
 
@@ -111,11 +161,24 @@ function eventSummary(key: string): Array<{ id: string; label: string }> {
                     <span
                         v-for="row in eventSummary(cell.key).slice(0, 2)"
                         :key="row.id"
-                        class="block w-full truncate rounded bg-selected-bg px-1 py-0.5 text-[10px] text-selected-fg"
+                        class="block w-full min-w-0 rounded px-1 py-0.5 text-[10px] ring-1 ring-inset"
+                        :class="chipClass(row.statusCode, row.sourceCode)"
                         :data-testid="`calendar-month-event-${cell.key}-${row.id}`"
-                        :title="row.label"
+                        :aria-label="
+                            [row.label, row.status, row.source].filter(Boolean).join(' · ')
+                        "
+                        :title="[row.label, row.status, row.source].filter(Boolean).join(' · ')"
                     >
-                        {{ row.label }}
+                        <span class="block truncate sm:hidden">{{ row.mobileLabel }}</span>
+                        <span class="hidden truncate sm:block">
+                            {{ row.label }}
+                            <span v-if="showEventStatus" class="ml-1 font-medium opacity-80">{{
+                                row.status
+                            }}</span>
+                            <span v-if="showEventSource && row.source" class="ml-1 opacity-80"
+                                >· {{ row.source }}</span
+                            >
+                        </span>
                     </span>
                     <span
                         v-if="eventSummary(cell.key).length > 2"

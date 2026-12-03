@@ -228,6 +228,16 @@ export function buildCalendarDayLayouts(
     });
 }
 
+export function buildCalendarDayLayout(events: CalendarEventRow[], date: Date): CalendarDayLayout {
+    return (
+        buildCalendarDayLayouts(events, [date])[0] ?? {
+            date: startOfLocalDay(date),
+            key: calendarDayKey(startOfLocalDay(date)),
+            segments: [],
+        }
+    );
+}
+
 export function calendarDayDurationMs(date: Date): number {
     const start = startOfLocalDay(date);
     const end = addCalendarDays(start, 1);
