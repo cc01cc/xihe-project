@@ -26,22 +26,12 @@ import {
 const NODE_RUNTIME_PATH = "/instance/mcp/runtimes/node";
 
 interface ManagedNodeRuntimeStatus {
-    kind: string;
     version: string;
-    platform: string;
     state: string;
-    installDir: string;
-    executablePath: string | null;
-    sourceKind: string;
-    source: string;
     downloadBytes: number;
     downloadedBytes: number;
     installedBytes: number;
     probedVersion: string | null;
-    pathIsolated: boolean;
-    errorCode: string | null;
-    errorDetail: string | null;
-    checkedAt: string;
 }
 
 interface McpCatalogHandle {
@@ -66,6 +56,7 @@ const email = ref(""),
     providerKey = ref(""),
     providerBusy = ref(false),
     providerError = ref(""),
+    providerDiagnostic = ref(""),
     providerModel = ref(""),
     showMcpRecommendations = ref(false),
     mcpCatalog = ref<McpCatalogHandle | null>(null),
@@ -74,7 +65,9 @@ const email = ref(""),
     mcpRuntimeInstalling = ref(false),
     mcpRuntimeLoaded = ref(false),
     mcpRuntimeLoadError = ref(""),
+    mcpRuntimeLoadDiagnostic = ref(""),
     mcpRuntimeInstallError = ref(""),
+    mcpRuntimeInstallDiagnostic = ref(""),
     mcpRuntimeActionError = ref(""),
     mcpRuntimeSuccess = ref(""),
     mcpRuntimeConfirmOpen = ref(false),
@@ -180,6 +173,7 @@ async function saveProviderKey() {
     if (providerBusy.value || !providerKey.value.trim()) return;
     providerBusy.value = true;
     providerError.value = "";
+    providerDiagnostic.value = "";
     try {
         const { useConfigStore } = await import("../../stores/config");
         const result = await completeFirstRunProviderSetup({
@@ -189,23 +183,21 @@ async function saveProviderKey() {
         });
         if (result.errorCode === "FIRST_RUN_AGENT_BINDING_FAILED") {
             providerError.value = t("onboarding.providerWizardAgentBindingFailed");
+            providerDiagnostic.value = result.errorCode;
             return;
         }
         if (result.errorCode) {
-            providerError.value = `${t("onboarding.providerWizardFailed")} (${result.errorCode})`;
+            providerError.value = t("onboarding.providerWizardFailed");
+            providerDiagnostic.value = result.errorCode;
             return;
         }
         providerKey.value = "";
         providerModel.value = result.model ?? "";
         sessionStorage.removeItem("xihe:first-run-provider-setup");
     } catch (cause) {
-        const code =
-            cause instanceof ApiError
-                ? cause.problem.code
-                : cause instanceof Error && cause.message
-                  ? cause.message
-                  : "PROVIDER_SETUP_FAILED";
-        providerError.value = `${t("onboarding.providerWizardFailed")} (${code})`;
+        providerError.value = t("onboarding.providerWizardFailed");
+        providerDiagnostic.value = diagnosticText(cause);
+        logger.warn("Provider setup failed during onboarding", cause);
     } finally {
         providerBusy.value = false;
     }
@@ -222,22 +214,25 @@ function finishProviderSetup() {
     void router.push((route.query.redirect as string) || "/workbench");
 }
 
-function errorCode(cause: unknown, fallback: string): string {
-    return cause instanceof ApiError ? cause.problem.code : fallback;
+function diagnosticText(cause: unknown): string {
+    if (cause instanceof ApiError) {
+        const detail = cause.problem.detail?.trim();
+        return detail ? `${cause.problem.code}: ${detail}` : cause.problem.code;
+    }
+    return cause instanceof Error ? cause.message.trim() : "";
 }
 
 async function loadMcpRuntime(): Promise<void> {
     if (mcpRuntimeLoading.value || mcpRuntimeInstalling.value) return;
     mcpRuntimeLoading.value = true;
     mcpRuntimeLoadError.value = "";
+    mcpRuntimeLoadDiagnostic.value = "";
     try {
         mcpRuntime.value = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH);
         mcpRuntimeLoaded.value = true;
     } catch (cause) {
-        mcpRuntimeLoadError.value = `${t("onboarding.providerWizardMcpRuntimeLoadFailed")} (${errorCode(
-            cause,
-            "NODE_RUNTIME_STATUS_FAILED",
-        )})`;
+        mcpRuntimeLoadError.value = t("onboarding.providerWizardMcpRuntimeLoadFailed");
+        mcpRuntimeLoadDiagnostic.value = diagnosticText(cause);
         logger.warn("Failed to load the managed Node runtime during onboarding", cause);
     } finally {
         mcpRuntimeLoading.value = false;
@@ -253,6 +248,7 @@ function openMcpRuntimeConfirm(entryId: string): void {
     mcpPendingEntryId.value = entryId;
     mcpPendingEntryEnabled.value = entryId === "playwright";
     mcpRuntimeInstallError.value = "";
+    mcpRuntimeInstallDiagnostic.value = "";
     mcpRuntimeActionError.value = "";
     mcpRuntimeSuccess.value = "";
     mcpRuntimeConfirmOpen.value = true;
@@ -264,6 +260,7 @@ function closeMcpRuntimeConfirm(open: boolean): void {
         mcpPendingEntryId.value = null;
         mcpPendingEntryEnabled.value = false;
         mcpRuntimeInstallError.value = "";
+        mcpRuntimeInstallDiagnostic.value = "";
     }
 }
 
@@ -273,6 +270,7 @@ async function installMcpRuntime(): Promise<void> {
     mcpRuntimeInstalling.value = true;
     runtimeProgressTimer = setInterval(() => void refreshRuntimeProgress(), 1000);
     mcpRuntimeInstallError.value = "";
+    mcpRuntimeInstallDiagnostic.value = "";
     mcpRuntimeActionError.value = "";
     mcpRuntimeSuccess.value = "";
     try {
@@ -308,9 +306,8 @@ async function installMcpRuntime(): Promise<void> {
             mcpRuntimeActionError.value = t("onboarding.providerWizardMcpRuntimeAddFailed");
         }
     } catch (cause) {
-        mcpRuntimeInstallError.value = `${t(
-            "onboarding.providerWizardMcpRuntimeInstallFailed",
-        )} (${errorCode(cause, "NODE_RUNTIME_INSTALL_FAILED")})`;
+        mcpRuntimeInstallError.value = t("onboarding.providerWizardMcpRuntimeInstallFailed");
+        mcpRuntimeInstallDiagnostic.value = diagnosticText(cause);
         logger.warn("Failed to install the managed Node runtime during onboarding", cause);
     } finally {
         mcpRuntimeInstalling.value = false;
@@ -392,7 +389,21 @@ async function installMcpRuntime(): Promise<void> {
                                 data-testid="onboarding-mcp-runtime-load-error"
                                 class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
                             >
-                                <span>{{ mcpRuntimeLoadError }}</span>
+                                <div class="min-w-0">
+                                    <p>{{ mcpRuntimeLoadError }}</p>
+                                    <details
+                                        v-if="auth.isAdmin && mcpRuntimeLoadDiagnostic"
+                                        data-testid="onboarding-mcp-runtime-load-diagnostic"
+                                        class="mt-1 text-left text-muted-foreground"
+                                    >
+                                        <summary class="cursor-pointer">
+                                            {{ t("authErrors.technicalDetails") }}
+                                        </summary>
+                                        <pre class="mt-1 whitespace-pre-wrap break-all">{{
+                                            mcpRuntimeLoadDiagnostic
+                                        }}</pre>
+                                    </details>
+                                </div>
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -484,9 +495,24 @@ async function installMcpRuntime(): Promise<void> {
                         }}
                     </button>
                 </form>
-                <p v-if="providerError" role="alert" class="text-sm text-destructive">
+                <p
+                    v-if="providerError"
+                    role="alert"
+                    data-testid="onboarding-provider-error"
+                    class="text-sm text-destructive"
+                >
                     {{ providerError }}
                 </p>
+                <details
+                    v-if="auth.isAdmin && providerDiagnostic"
+                    data-testid="onboarding-provider-diagnostic"
+                    class="text-xs text-muted-foreground"
+                >
+                    <summary class="cursor-pointer">
+                        {{ t("authErrors.technicalDetails") }}
+                    </summary>
+                    <pre class="mt-1 whitespace-pre-wrap break-all">{{ providerDiagnostic }}</pre>
+                </details>
                 <button
                     type="button"
                     class="w-full text-center text-sm text-primary hover:underline"
@@ -632,14 +658,6 @@ async function installMcpRuntime(): Promise<void> {
                         {{ t("onboarding.providerWizardMcpRuntimeSize") }}
                     </dt>
                     <dd>{{ formatFileSize(mcpRuntime?.downloadBytes ?? 0) }}</dd>
-                    <dt class="text-muted-foreground">PATH</dt>
-                    <dd>
-                        <code>{{ mcpRuntime?.pathIsolated ?? "—" }}</code>
-                    </dd>
-                    <dt class="text-muted-foreground">installDir</dt>
-                    <dd class="break-all font-mono">
-                        {{ mcpRuntime?.installDir ?? "—" }}
-                    </dd>
                 </dl>
                 <div
                     v-if="mcpRuntimeInstalling && mcpRuntime?.state === 'downloading'"
@@ -669,14 +687,26 @@ async function installMcpRuntime(): Promise<void> {
                 <p class="text-xs text-muted-foreground">
                     {{ t("settings.mcpCatalog.enableHint") }}
                 </p>
-                <p
+                <div
                     v-if="mcpRuntimeInstallError"
                     role="alert"
                     data-testid="onboarding-mcp-runtime-install-error"
                     class="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
                 >
-                    {{ mcpRuntimeInstallError }}
-                </p>
+                    <p>{{ mcpRuntimeInstallError }}</p>
+                    <details
+                        v-if="auth.isAdmin && mcpRuntimeInstallDiagnostic"
+                        data-testid="onboarding-mcp-runtime-install-diagnostic"
+                        class="mt-1 text-left text-muted-foreground"
+                    >
+                        <summary class="cursor-pointer">
+                            {{ t("authErrors.technicalDetails") }}
+                        </summary>
+                        <pre class="mt-1 whitespace-pre-wrap break-all">{{
+                            mcpRuntimeInstallDiagnostic
+                        }}</pre>
+                    </details>
+                </div>
                 <AlertDialogFooter>
                     <AlertDialogCancel
                         data-testid="onboarding-mcp-runtime-cancel"

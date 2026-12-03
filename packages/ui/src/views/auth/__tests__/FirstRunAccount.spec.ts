@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import FirstRunAccount from "../FirstRunAccount.vue";
 import { i18n } from "../../../i18n";
 import { ApiError } from "../../../composables/api";
+import { messages as onboardingMessages } from "../../../i18n/messages/onboarding";
 
 const mocks = vi.hoisted(() => ({
     disclose: vi.fn<typeof import("../../../composables/api").api.discloseFirstRunAccount>(),
@@ -70,6 +71,33 @@ describe("first-run account", () => {
         await flushPromises();
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunOperator"));
         expect(wrapper.text()).not.toContain(i18n.global.t("onboarding.firstRunSecret"));
+    });
+
+    it("distinguishes a clipboard denial from an uncertain disclosure", async () => {
+        mocks.disclose.mockResolvedValue({
+            state: "generated-secret",
+            account: { email: "admin@example.invalid", username: "admin" },
+            secret: { value: "example-generated-value" },
+        });
+        const writeText = vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"));
+        Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: { writeText },
+        });
+        const wrapper = mountView();
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        await wrapper.get('[data-testid="first-run-copy-secret"]').trigger("click");
+        await flushPromises();
+
+        expect(writeText).toHaveBeenCalledWith("example-generated-value");
+        expect(wrapper.get('[role="alert"]').text()).toBe(
+            i18n.global.t("credentials.revealCopyFailed"),
+        );
+        expect(wrapper.get('[role="alert"]').text()).not.toBe(
+            i18n.global.t("onboarding.firstRunRevealFailed"),
+        );
     });
 
     it("selects the prefilled username on focus so typing replaces it (task-1013)", async () => {
@@ -145,10 +173,14 @@ describe("first-run account", () => {
         const wrapper = mountView();
         await wrapper.get("button").trigger("click");
         await flushPromises();
-        expect(wrapper.find("button").exists()).toBe(false);
+        expect(wrapper.findAll("button")).toHaveLength(1);
+        expect(wrapper.get("button").text()).toBe(i18n.global.t("onboarding.firstRunLogin"));
         expect(wrapper.get('[role="alert"]').text()).toBe(
             i18n.global.t("onboarding.firstRunUnavailable"),
         );
+        expect(wrapper.text()).not.toMatch(/mise run|reset-admin|seeding off/i);
+        expect(wrapper.text()).not.toMatch(/Settings\s*>\s*Members|设置\s*>\s*成员/i);
+        expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunLogin"));
     });
 
     it("keeps the rewrite form usable after a consumed disclosure (task-1398)", async () => {
@@ -169,7 +201,7 @@ describe("first-run account", () => {
 
         // 口令取不回来，但改写入口必须在：410 之后页面不得只剩错误与链接。
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunConsumed"));
-        expect(wrapper.text()).toContain("mise run reset-admin");
+        expect(wrapper.text()).not.toMatch(/mise run|reset-admin|seeding off/i);
         expect(wrapper.find("form").exists()).toBe(true);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 
@@ -226,4 +258,29 @@ describe("first-run account", () => {
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunOperator"));
         expect(wrapper.find("form").exists()).toBe(true);
     });
+});
+
+describe("onboarding recovery copy", () => {
+    const keys = [
+        "firstRunUnavailable",
+        "firstRunConsumed",
+        "firstRunRevealFailed",
+        "providerWizardFailed",
+        "providerWizardMcpRuntimeLoadFailed",
+        "providerWizardMcpRuntimeInstallFailed",
+    ] as const;
+
+    it.each(["zh-Hans", "en"] as const)(
+        "keeps %s recovery errors free of developer commands, internal paths and raw codes",
+        (locale) => {
+            const copy = onboardingMessages[locale].onboarding;
+            for (const key of keys) {
+                expect(copy[key]).not.toMatch(
+                    /mise run|reset-admin|seeding off|installDir|[A-Za-z]:\\/i,
+                );
+                expect(copy[key]).not.toMatch(/Settings\s*>\s*Members|设置\s*>\s*成员/i);
+                expect(copy[key]).not.toMatch(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/);
+            }
+        },
+    );
 });

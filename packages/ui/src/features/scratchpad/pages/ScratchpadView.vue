@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref } from "vue";
+import { computed, onMounted, onScopeDispose, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { FilePlus2, NotebookPen, Search, Trash2 } from "@lucide/vue";
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../../../components/ui/alert-dialog";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { Input } from "../../../components/ui/input";
@@ -14,6 +23,7 @@ import {
 } from "../../../components/ui/select";
 import { Textarea } from "../../../components/ui/textarea";
 import { request } from "../../../composables/api";
+import { useDraftLeaveGuard } from "../../../composables/useDraftLeaveGuard";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { components } from "../../../types/generated/openapi";
 import { notesPanelPreferred, setNotesPanelPreferred } from "../lib/panelPreference";
@@ -71,6 +81,20 @@ const hasUnsavedChanges = computed(
         draft.value.body !== savedDraft.value.body ||
         draft.value.refsText !== savedDraft.value.refsText ||
         draft.value.ttlDays !== savedDraft.value.ttlDays,
+);
+const {
+    promptOpen: leavePromptOpen,
+    setDrafts: setLeaveDrafts,
+    keepEditing: keepEditingBeforeLeave,
+    discardDrafts: discardDraftsBeforeLeave,
+} = useDraftLeaveGuard();
+
+watch(
+    hasUnsavedChanges,
+    (dirty) => {
+        setLeaveDrafts(dirty ? ["scratchpad"] : []);
+    },
+    { immediate: true },
 );
 
 function emptyDraft(): NoteDraft {
@@ -191,6 +215,12 @@ function discardAndSelect(): void {
     } else if (next) {
         applyNoteSelection(next);
     }
+}
+
+function discardDraftAndLeave(): void {
+    draftGeneration += 1;
+    draft.value = { ...savedDraft.value };
+    discardDraftsBeforeLeave();
 }
 
 async function loadNotes(query = ""): Promise<void> {
@@ -755,5 +785,37 @@ onScopeDispose(() => {
                 </template>
             </form>
         </div>
+
+        <AlertDialog
+            :open="leavePromptOpen"
+            @update:open="(value: boolean) => !value && keepEditingBeforeLeave()"
+        >
+            <AlertDialogContent data-testid="scratchpad-leave-confirm">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {{ t("workspaceNav.scratchpadPage.title") }}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {{ t("workspaceNav.scratchpadPage.unsavedChanges") }}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel
+                        data-testid="scratchpad-leave-keep"
+                        @click="keepEditingBeforeLeave"
+                    >
+                        {{ t("workspaceNav.scratchpadPage.keepEditing") }}
+                    </AlertDialogCancel>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        data-testid="scratchpad-leave-discard"
+                        @click="discardDraftAndLeave"
+                    >
+                        {{ t("workspaceNav.scratchpadPage.discardChanges") }}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </section>
 </template>

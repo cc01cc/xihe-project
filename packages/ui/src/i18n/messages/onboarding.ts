@@ -17,15 +17,13 @@ export const messages = {
             firstRunRewrite: "保存新账号信息",
             firstRunRewritten: "账号信息已保存，请使用新密码登录。",
             firstRunUnavailable:
-                "首启账号不可用（未开启种子账号、已有其他账号，或口令不属于本次启动）。" +
-                "可运行 mise run reset-admin 重置管理员密码。",
+                "请返回登录页；如仍无法登录，请让实例管理员通过实例管理工具重置密码。",
             firstRunConsumed:
                 "首启口令已披露或账号已改写，无法再次查看。" +
-                "可直接在下面设置新密码，或运行 mise run reset-admin 重置；" +
-                "重启控制平面不会找回已披露的口令。",
+                "可在下面设置新密码；如仍无法登录，请返回登录页并让实例管理员重置密码。",
             firstRunFailed: "操作未完成，请检查输入后重试。",
             firstRunRevealFailed:
-                "无法确认口令是否已披露。请返回登录页；如无法登录，请联系管理员重置密码。",
+                "无法确认口令是否已披露。请重试；如仍失败，请返回登录页并联系实例管理员重置密码。",
             firstRunLogin: "返回登录",
             providerWizardTitle: "配置模型凭据",
             providerWizardIntro: "用一步完成 DeepSeek 密钥、连通性校验、模型选择和默认配置。",
@@ -34,7 +32,7 @@ export const messages = {
                 "密钥只发送到本机控制平面的既有凭据通道，不写入浏览器存储或日志。",
             providerWizardSubmit: "校验并完成配置",
             providerWizardBusy: "正在校验并写入默认模型…",
-            providerWizardFailed: "凭据配置未完成，请检查密钥与网络后重试",
+            providerWizardFailed: "凭据配置未完成。请检查密钥、网络或 Provider 地址后重试。",
             providerWizardAgentBindingFailed:
                 "智能体配置存在问题：默认智能体未能绑定 DeepSeek 模型，请检查智能体配置后重试。",
             providerWizardReady: "配置完成，默认模型为 {model}。",
@@ -45,7 +43,8 @@ export const messages = {
                 "需要时可直接添加推荐 MCP；不添加也能完成首装，之后可在资源页继续配置。",
             providerWizardMcpManage: "前往 MCP 资源页管理",
             providerWizardMcpRuntimeChecking: "正在检查 Node.js 运行时…",
-            providerWizardMcpRuntimeLoadFailed: "无法读取 Node.js 运行时状态。",
+            providerWizardMcpRuntimeLoadFailed:
+                "无法读取 Node.js 运行时状态。请重试；如持续失败，请检查网络或联系实例管理员。",
             providerWizardMcpRuntimeReady: "Node.js {version} 已就绪。",
             providerWizardMcpRuntimeInstalling: "正在下载并安装 Node.js…",
             providerWizardMcpRuntimeInstallTitle: "安装 Node.js 运行时",
@@ -56,7 +55,8 @@ export const messages = {
             providerWizardMcpRuntimeCancel: "取消",
             providerWizardMcpRuntimeConfirm: "确认安装",
             providerWizardMcpRuntimeRetry: "重试安装",
-            providerWizardMcpRuntimeInstallFailed: "Node.js 安装未完成。",
+            providerWizardMcpRuntimeInstallFailed:
+                "Node.js 安装未完成。请检查网络后重试；如持续失败，请查看技术详情或联系实例管理员。",
             providerWizardMcpRuntimeInstallNotReady: "安装返回了未完成状态，请重试。",
             providerWizardMcpRuntimeInstalled: "Node.js {version} 已安装。",
             providerWizardMcpRuntimeInstalledAndAdded:
@@ -95,16 +95,13 @@ export const messages = {
             firstRunRewrite: "Save account changes",
             firstRunRewritten: "Account changes saved. Sign in with the new password.",
             firstRunUnavailable:
-                "The first-run account is unavailable (seeding off, more than one account, " +
-                "or the password is not from this boot); run mise run reset-admin to reset " +
-                "the administrator password.",
+                "Return to sign in; if you still cannot sign in, ask an instance administrator to reset the password with the instance administration tool.",
             firstRunConsumed:
                 "The first-run password was already disclosed or the account was rewritten. " +
-                "Set a new password below, or run mise run reset-admin; restarting the control " +
-                "plane will not recover a disclosed password.",
+                "Set a new password below; if you still cannot sign in, return to sign in and ask an instance administrator to reset it.",
             firstRunFailed: "The operation could not be completed. Check your input and try again.",
             firstRunRevealFailed:
-                "The password may already have been disclosed. Return to sign in; if you cannot sign in, ask an administrator to reset the password.",
+                "The disclosure status could not be confirmed. Retry; if it still fails, return to sign in and ask an instance administrator to reset the password.",
             firstRunLogin: "Return to sign in",
             providerWizardTitle: "Connect a model",
             providerWizardIntro:
@@ -115,7 +112,7 @@ export const messages = {
             providerWizardSubmit: "Verify and finish",
             providerWizardBusy: "Verifying and writing the default model…",
             providerWizardFailed:
-                "The credential setup did not finish. Check the key and network, then retry",
+                "The credential setup did not finish. Check the key, network or Provider address, then retry.",
             providerWizardAgentBindingFailed:
                 "Agent configuration is incomplete: the default Agent could not be bound to the DeepSeek model. Check the Agent configuration and retry.",
             providerWizardReady: "Setup complete. The default model is {model}.",
@@ -126,7 +123,8 @@ export const messages = {
                 "Add recommended MCP servers now, or skip and continue later from Resources.",
             providerWizardMcpManage: "Manage MCP resources",
             providerWizardMcpRuntimeChecking: "Checking the Node.js runtime…",
-            providerWizardMcpRuntimeLoadFailed: "Unable to read the Node.js runtime status.",
+            providerWizardMcpRuntimeLoadFailed:
+                "Unable to read the Node.js runtime status. Retry; if it keeps failing, check the network or contact an instance administrator.",
             providerWizardMcpRuntimeReady: "Node.js {version} is ready.",
             providerWizardMcpRuntimeInstalling: "Downloading and installing Node.js…",
             providerWizardMcpRuntimeInstallTitle: "Install the Node.js runtime",
@@ -137,7 +135,8 @@ export const messages = {
             providerWizardMcpRuntimeCancel: "Cancel",
             providerWizardMcpRuntimeConfirm: "Install",
             providerWizardMcpRuntimeRetry: "Retry install",
-            providerWizardMcpRuntimeInstallFailed: "The Node.js installation did not finish.",
+            providerWizardMcpRuntimeInstallFailed:
+                "The Node.js installation did not finish. Check the network and retry; if it keeps failing, open Technical details or contact an instance administrator.",
             providerWizardMcpRuntimeInstallNotReady:
                 "The installation returned an incomplete state. Please retry.",
             providerWizardMcpRuntimeInstalled: "Node.js {version} is installed.",

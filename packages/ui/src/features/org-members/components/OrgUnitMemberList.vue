@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { MoreHorizontal } from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
@@ -50,6 +50,7 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const auth = useAuthStore();
+const descendantsLabelId = `org-member-descendants-label-${useId()}`;
 
 const members = ref<OrgMemberRow[]>([]),
     loading = ref(false),
@@ -443,9 +444,10 @@ const errorDesc = computed(() =>
                 class="ms-auto flex items-center gap-2 text-sm text-muted-foreground"
                 :title="t('orgMembers.includeDescendantsTitle')"
             >
-                <span>{{ t("orgMembers.includeDescendants") }}</span>
+                <span :id="descendantsLabelId">{{ t("orgMembers.includeDescendants") }}</span>
                 <Switch
                     :model-value="includeDescendants"
+                    :aria-labelledby="descendantsLabelId"
                     data-testid="org-member-descendants"
                     @update:model-value="includeDescendants = $event"
                 />

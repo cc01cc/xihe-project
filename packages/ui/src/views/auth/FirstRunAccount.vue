@@ -123,6 +123,7 @@ async function rewrite() {
 async function copySecret() {
     const value = disclosure.value?.secret?.value;
     if (!value) return;
+    error.value = "";
     try {
         await navigator.clipboard.writeText(value);
         copied.value = true;
@@ -131,12 +132,16 @@ async function copySecret() {
             copied.value = false;
         }, 2000);
     } catch {
-        error.value = "onboarding.firstRunRevealFailed";
+        error.value = "credentials.revealCopyFailed";
     }
 }
 
 async function acknowledgeLater() {
     if (busy.value) return;
+    if (unavailable.value) {
+        await router.push({ name: "login" });
+        return;
+    }
     busy.value = true;
     error.value = "";
     try {
@@ -191,6 +196,7 @@ async function acknowledgeLater() {
                     class="shrink-0 rounded-md border p-1.5 hover:bg-muted"
                     :aria-label="t('chat.copy')"
                     :title="t('chat.copy')"
+                    data-testid="first-run-copy-secret"
                     @click="copySecret"
                 >
                     <Check v-if="copied" class="size-4" aria-hidden="true" />
@@ -250,7 +256,7 @@ async function acknowledgeLater() {
         </p>
         <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
         <button
-            v-if="!unavailable && (disclosure || consumed || rewritten)"
+            v-if="disclosure || consumed || rewritten || unavailable"
             type="button"
             class="block w-full text-center text-sm text-primary hover:underline disabled:opacity-60"
             :disabled="busy"

@@ -155,6 +155,7 @@ beforeEach(() => {
     authMock.error = null;
     authMock.errorDetail = null;
     authMock.lastError = null;
+    authMock.isAdmin = true;
     pushMock.mockReset();
     routeMock.query = {};
     setupProviderMock.mockReset();
@@ -304,6 +305,41 @@ describe("OnboardingView managed MCP runtime", () => {
         wrapper.unmount();
     });
 
+    it("hides the Provider error code outside the collapsed administrator details", async () => {
+        routeMock.query = { providerSetup: "1" };
+        setupProviderMock.mockResolvedValue({ errorCode: "PROVIDER_KEY_REJECTED" });
+        const wrapper = mountView();
+        await settle();
+        await wrapper.find("#first-run-provider-key").setValue("sk-test");
+        await wrapper.find("form").trigger("submit");
+        await settle();
+
+        const alert = wrapper.get('[data-testid="onboarding-provider-error"]');
+        expect(alert.text()).toBe("onboarding.providerWizardFailed");
+        expect(alert.text()).not.toContain("PROVIDER_KEY_REJECTED");
+        const diagnostic = wrapper.get('[data-testid="onboarding-provider-diagnostic"]');
+        expect(diagnostic.attributes("open")).toBeUndefined();
+        expect(diagnostic.text()).toContain("PROVIDER_KEY_REJECTED");
+        wrapper.unmount();
+    });
+
+    it("does not render administrator diagnostics for a non-admin first-run user", async () => {
+        authMock.isAdmin = false;
+        routeMock.query = { providerSetup: "1" };
+        setupProviderMock.mockResolvedValue({ errorCode: "PROVIDER_KEY_REJECTED" });
+        const wrapper = mountView();
+        await settle();
+        await wrapper.find("#first-run-provider-key").setValue("sk-test");
+        await wrapper.find("form").trigger("submit");
+        await settle();
+
+        expect(wrapper.find('[data-testid="onboarding-provider-diagnostic"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="onboarding-provider-error"]').text()).not.toContain(
+            "PROVIDER_KEY_REJECTED",
+        );
+        wrapper.unmount();
+    });
+
     it("安装期间显示服务端下载进度，并在完成后停止轮询", async () => {
         let finishInstall: (value: typeof installedRuntime) => void = () => {};
         const installResult = new Promise<typeof installedRuntime>((resolve) => {
@@ -357,6 +393,9 @@ describe("OnboardingView managed MCP runtime", () => {
         await settle();
 
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-confirm"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain("installDir");
+        expect(wrapper.text()).not.toContain("C:\\Users");
+        expect(wrapper.text()).not.toContain("NODE_RUNTIME_MISSING");
         expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
         expect(wrapper.find('[data-testid="onboarding-mcp-manage-link"]').attributes("href")).toBe(
             "/resources/mcp",
@@ -497,6 +536,12 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-install-error"]').exists()).toBe(
             true,
         );
+        const error = wrapper.get('[data-testid="onboarding-mcp-runtime-install-error"]');
+        expect(error.get("p").text()).toBe("onboarding.providerWizardMcpRuntimeInstallFailed");
+        expect(error.get("p").text()).not.toContain("network down");
+        const diagnostic = error.get('[data-testid="onboarding-mcp-runtime-install-diagnostic"]');
+        expect(diagnostic.attributes("open")).toBeUndefined();
+        expect(diagnostic.text()).toContain("network down");
         const retry = wrapper.find('[data-testid="onboarding-mcp-runtime-confirm-install"]');
         expect(retry.text()).toContain("onboarding.providerWizardMcpRuntimeRetry");
         expect(retry.attributes("disabled")).toBeUndefined();
