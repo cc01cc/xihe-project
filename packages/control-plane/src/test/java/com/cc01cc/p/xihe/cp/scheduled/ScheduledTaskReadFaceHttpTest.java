@@ -86,6 +86,24 @@ class ScheduledTaskReadFaceHttpTest {
                 .andExpect(jsonPath("$.tasks[1].origin").value("system"));
     }
 
+    /**
+     * An empty visible set is a successful, honest empty page — not a missing endpoint and not a
+     * permission failure. The global UI relies on this distinction to render a real empty state.
+     */
+    @Test
+    void aggregate_face_empty_page_is_200_json() throws Exception {
+        when(service.listAggregated(eq(USER_ID), anyInt(), any())).thenReturn(
+                new ScheduledTaskApiService.AggregatePage(100, false, null, List.of()));
+
+        mockMvc.perform(get(AGGREGATE))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.hasMore").value(false))
+                .andExpect(jsonPath("$.tasks").isArray())
+                .andExpect(jsonPath("$.tasks.length()").value(0));
+    }
+
     /** Both query parameters reach the service unchanged (no silent default substitution). */
     @Test
     void aggregate_face_passes_size_and_cursor_through() throws Exception {

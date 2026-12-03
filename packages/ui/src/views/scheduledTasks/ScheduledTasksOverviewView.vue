@@ -1,38 +1,116 @@
 <script setup lang="ts">
-import { Info } from "@lucide/vue";
+import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
+import { CalendarClock, LoaderCircle, RefreshCw } from "@lucide/vue";
 import { Button } from "../../components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../components/ui/collapsible";
+import { formatDateTime } from "../../lib/dateFormat";
+import { shortId } from "../../lib/shortId";
+import {
+    useScheduledTasksStore,
+    type ScheduledTaskOverviewRow,
+} from "../../features/workspace/stores/scheduledTasks";
+import type { ScheduledTask, ScheduledTaskStatus } from "../../types";
 
 const { t } = useI18n();
+const store = useScheduledTasksStore();
 
-/**
- * task-11（DSD-1518 B / D-1220 ③ 回退）：自动化任务的**实例级总览页**。
- *
- * <p>**这个页面此刻不渲染任何数据，也不许装成渲染了**。它存在的理由只有一个：把「自动化任务」
- * 从 rail 的**工作区面板项**（随工作区上下文出现/消失，同一功能两种可见性）改成**实例级模块入口**
- * —— 入口恒在，作用域由数据面决定。入口先立，数据面后接。</p>
- *
- * <p><b>数据面缺口的显式呈现</b>：缺数据就写缺数据。**禁止**用「加载中」「暂无数据」或一张
- * 空白列表伪装成品 —— 那会让人以为「列表本来就是空的」，属于把缺口藏起来（与 uifit-1 授权
- * 总览页同口径：缺面必须显式呈现、禁推断数据）。</p>
- *
- * <p><b>task-1090（940-F7 收口）改变了两件事</b>：① 旧版把接口路径 `GET /api/v1/scheduled-tasks`
- * 与来源卡号 `task-10` 当插值参数渲染进**用户可见文案**，理由是「下游顺着卡号找实现」——那是
- * 开发者需求，对用户只是噪音，且违反「用户文案不出现内部标识」的判据（`check-copy-leak.mjs`
- * 的同一条口径）。实现线索留在代码注释、卡台账与 git 历史里即可。② 旧文案以「你不需要做其他
- * 操作」结尾，属纯安抚、不可执行。现在给出**真实可点的下一步**：本页无工作区上下文，而工作区
- * 作用域的 `/workspace/:id/scheduled-tasks` 本来就是可用面，所以引导用户去工作台选工作区，
- * 在那里创建/查看任务。标签复用既有键 `resources.workspaceMissing.action`，与
- * `ResourceWorkspaceRequired.vue` 同一先例 —— 不新增 i18n 键，避免为一句标签重建键基线。</p>
- *
- * <p><b>testid 只表达一种语义</b>：`scheduled-tasks-not-wired` = 「数据面未接入」，
- * 不是「空列表」，也不是「无权限」。将来接上端点时要**换**testid，而不是在原地改语义
- * （e2e 的 `getByTestId` 会命中相反含义，见 `InstanceReadonlyNotice.vue` 同款注释）。</p>
- *
- * <p><b>为什么本页自己当滚动容器</b>：顶层路由页直挂 `ModuleStage`（`overflow-hidden` 的裁剪盒），
- * 页面根不声明滚动就永远滚不动 —— 判据与 `OrgMembersView.vue` 同源，
- * 结构门 `internal/A03-xihe/scripts/check-ui-route-scroll.mjs` 钉的就是这条。</p>
- */
+const rows = computed(() => store.overviewRows);
+const initialLoading = computed(
+    () => store.overviewLoading && !store.overviewLoaded && rows.value.length === 0,
+);
+
+const STATUS_LABEL_KEYS: Record<ScheduledTaskStatus, string> = {
+    scheduled: "workspace.scheduledTasks.statusScheduled",
+    firing: "workspace.scheduledTasks.statusFiring",
+    missed: "workspace.scheduledTasks.statusMissed",
+    expired: "workspace.scheduledTasks.statusExpired",
+    completed: "workspace.scheduledTasks.statusCompleted",
+    cancelled: "workspace.scheduledTasks.statusCancelled",
+};
+
+const STATUS_BADGE_CLS: Record<ScheduledTaskStatus, string> = {
+    scheduled: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    firing: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    missed: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+    expired: "border-destructive/40 bg-background text-destructive",
+    completed: "border-border bg-muted text-foreground/60",
+    cancelled: "border-border bg-transparent text-muted-foreground line-through",
+};
+
+function statusLabel(status: ScheduledTaskStatus): string {
+    return t(STATUS_LABEL_KEYS[status]);
+}
+
+function formatInZone(iso: string | null, timeZone: string): string {
+    if (!iso) return t("workspace.scheduledTasks.nextFireNone");
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return t("workspace.scheduledTasks.nextFireNone");
+    try {
+        return formatDateTime(date, undefined, { timeZone, seconds: false });
+    } catch {
+        return formatDateTime(date, undefined, { seconds: false });
+    }
+}
+
+function nextFireText(task: ScheduledTask): string {
+    if (task.status === "firing") return t("workspace.scheduledTasks.nextFireRunning");
+    if (task.status === "missed") return t("workspace.scheduledTasks.nextFireStopped");
+    if (task.status === "completed" || task.status === "cancelled") {
+        return t("workspace.scheduledTasks.nextFireNone");
+    }
+    return formatInZone(task.nextFireAt, task.timezone);
+}
+
+function triggerText(task: ScheduledTask): string {
+    if (task.triggerKind === "cron") {
+        const prefix = t("workspace.scheduledTasks.triggerCron");
+        return task.cronExpr ? `${prefix} · ${task.cronExpr}` : prefix;
+    }
+    if (task.triggerKind === "interval") {
+        return t("workspace.scheduledTasks.triggerInterval");
+    }
+    return t("workspace.scheduledTasks.triggerDelay");
+}
+
+function targetText(task: ScheduledTask): string {
+    const kind =
+        task.targetKind === "session_wakeup"
+            ? t("workspace.scheduledTasks.targetSession")
+            : t("workspace.scheduledTasks.targetJob");
+    return task.targetSessionId ? `${kind} · ${shortId(task.targetSessionId)}` : kind;
+}
+
+function creatorLabel(task: ScheduledTask): string {
+    return task.createdBy.type === "agent"
+        ? t("workspace.scheduledTasks.creatorAgent")
+        : t("workspace.scheduledTasks.creatorHuman");
+}
+
+function workspaceLabel(row: ScheduledTaskOverviewRow): string {
+    if (!row.workspaceId) return "—";
+    return store.overviewWorkspaceNames[row.workspaceId] || shortId(row.workspaceId);
+}
+
+function workspacePath(row: ScheduledTaskOverviewRow): string {
+    return row.workspaceId
+        ? `/workbench/${encodeURIComponent(row.workspaceId)}/scheduled-tasks`
+        : "/workbench";
+}
+
+function taskLabel(task: ScheduledTask): string {
+    return task.prompt || task.cronExpr || shortId(task.id);
+}
+
+function load(force = false) {
+    void store.fetchScheduledTaskOverview({ force });
+}
+
+onMounted(() => load());
 </script>
 
 <template>
@@ -43,33 +121,280 @@ const { t } = useI18n();
         data-testid="scheduled-tasks-page"
     >
         <header class="border-b">
-            <div class="mx-auto w-full max-w-6xl px-6 pt-4 pb-3">
-                <h1 class="text-2xl leading-tight font-semibold tracking-tight">
-                    {{ t("workspace.scheduledTasks.overviewTitle") }}
-                </h1>
-                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
-                    {{ t("workspace.scheduledTasks.overviewSubtitle") }}
-                </p>
+            <div
+                class="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-4 px-6 pt-4 pb-3"
+            >
+                <div>
+                    <h1 class="text-2xl leading-tight font-semibold tracking-tight">
+                        {{ t("workspace.scheduledTasks.overviewTitle") }}
+                    </h1>
+                    <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                        {{ t("workspace.scheduledTasks.overviewSubtitle") }}
+                    </p>
+                </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="scheduled-tasks-overview-refresh"
+                    :disabled="store.overviewLoading"
+                    @click="load(true)"
+                >
+                    <LoaderCircle
+                        v-if="store.overviewLoading"
+                        class="mr-1 size-3.5 animate-spin"
+                        aria-hidden="true"
+                    />
+                    <RefreshCw v-else class="mr-1 size-3.5" aria-hidden="true" />
+                    {{ t("workspace.scheduledTasks.refresh") }}
+                </Button>
             </div>
         </header>
+
         <div class="mx-auto w-full max-w-6xl px-6 py-4">
             <div
-                data-testid="scheduled-tasks-not-wired"
-                class="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs"
+                v-if="store.overviewError && rows.length === 0"
+                class="rounded-lg border border-destructive/40 p-6 text-sm text-destructive"
+                data-testid="scheduled-tasks-overview-error"
             >
-                <Info class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <div class="min-w-0 flex-1">
-                    <p class="font-medium">{{ t("workspace.scheduledTasks.notWiredTitle") }}</p>
-                    <p class="mt-0.5 leading-relaxed text-muted-foreground">
-                        {{ t("workspace.scheduledTasks.notWiredBody") }}
-                    </p>
-                    <Button as-child variant="outline" size="sm" class="mt-2">
-                        <router-link to="/workbench" data-testid="scheduled-tasks-not-wired-action">
-                            {{ t("resources.workspaceMissing.action") }}
-                        </router-link>
-                    </Button>
-                </div>
+                <p data-testid="scheduled-tasks-overview-error-copy" role="alert">
+                    {{ store.overviewError.copy }}
+                </p>
+                <Collapsible v-if="store.overviewError.code || store.overviewError.technicalDetail">
+                    <CollapsibleTrigger as-child>
+                        <button
+                            type="button"
+                            data-testid="scheduled-tasks-overview-error-detail-toggle"
+                            class="mt-2 rounded text-xs text-muted-foreground underline underline-offset-2"
+                        >
+                            {{ t("errors.technicalDetail") }}
+                        </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <p
+                            v-if="store.overviewError.code"
+                            class="mt-1 text-xs text-muted-foreground"
+                        >
+                            {{ t("errors.errorCodeLabel") }}
+                            <code
+                                class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                                data-testid="scheduled-tasks-overview-error-code"
+                            >
+                                {{ store.overviewError.code }}
+                            </code>
+                        </p>
+                        <pre
+                            v-if="store.overviewError.technicalDetail"
+                            class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                            >{{ store.overviewError.technicalDetail }}</pre>
+                    </CollapsibleContent>
+                </Collapsible>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="mt-3"
+                    data-testid="scheduled-tasks-overview-retry"
+                    @click="load(true)"
+                >
+                    {{ t("workspace.scheduledTasks.retry") }}
+                </Button>
             </div>
+
+            <div
+                v-else-if="initialLoading"
+                class="rounded-lg border p-6 text-sm text-muted-foreground"
+                data-testid="scheduled-tasks-overview-loading"
+            >
+                <LoaderCircle class="mr-1 inline-block size-4 animate-spin" aria-hidden="true" />
+                {{ t("workspace.scheduledTasks.loading") }}
+            </div>
+
+            <div
+                v-else-if="rows.length === 0"
+                class="rounded-lg border p-12 text-center text-muted-foreground"
+                data-testid="scheduled-tasks-overview-empty"
+            >
+                <CalendarClock class="mx-auto size-8 opacity-60" aria-hidden="true" />
+                <h2 class="mt-3 font-medium text-foreground">
+                    {{ t("workspace.scheduledTasks.emptyTitle") }}
+                </h2>
+                <p class="mx-auto mt-1 max-w-lg text-sm">
+                    {{ t("workspace.scheduledTasks.emptyDescription") }}
+                </p>
+                <Button as-child variant="outline" size="sm" class="mt-4">
+                    <router-link
+                        to="/workbench"
+                        data-testid="scheduled-tasks-overview-empty-action"
+                    >
+                        {{ t("resources.workspaceMissing.action") }}
+                    </router-link>
+                </Button>
+            </div>
+
+            <template v-else>
+                <div
+                    v-if="store.overviewError"
+                    class="mb-4 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
+                    data-testid="scheduled-tasks-overview-stale-error"
+                >
+                    {{ store.overviewError.copy }}
+                </div>
+
+                <div
+                    class="hidden overflow-x-auto rounded-lg border md:block"
+                    data-testid="scheduled-tasks-overview-table"
+                >
+                    <table class="w-full min-w-[980px] border-collapse text-sm">
+                        <thead>
+                            <tr
+                                class="border-b text-left text-xs font-medium text-muted-foreground"
+                            >
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspaceNav.workspaceContainer") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colTask") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colTrigger") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colTarget") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colStatus") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colNextFire") }}
+                                </th>
+                                <th class="px-4 py-2.5">
+                                    {{ t("workspace.scheduledTasks.colCreator") }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in rows"
+                                :key="`${row.workspaceId ?? 'none'}:${row.task.id}`"
+                                class="border-b last:border-b-0"
+                                data-testid="scheduled-tasks-overview-row"
+                            >
+                                <td class="px-4 py-3 align-top">
+                                    <router-link
+                                        :to="workspacePath(row)"
+                                        class="font-mono text-xs text-foreground underline underline-offset-2"
+                                        :title="row.workspaceId ?? undefined"
+                                        data-testid="scheduled-tasks-overview-workspace-link"
+                                    >
+                                        {{ workspaceLabel(row) }}
+                                    </router-link>
+                                </td>
+                                <td class="max-w-72 px-4 py-3 align-top">
+                                    <p class="truncate font-medium" :title="taskLabel(row.task)">
+                                        {{ taskLabel(row.task) }}
+                                    </p>
+                                    <p class="truncate font-mono text-xs text-muted-foreground">
+                                        {{ shortId(row.task.id) }}
+                                    </p>
+                                </td>
+                                <td class="px-4 py-3 align-top text-muted-foreground">
+                                    {{ triggerText(row.task) }}
+                                </td>
+                                <td class="px-4 py-3 align-top text-muted-foreground">
+                                    {{ targetText(row.task) }}
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <span
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                                        :class="STATUS_BADGE_CLS[row.task.status]"
+                                        data-testid="scheduled-tasks-overview-status"
+                                    >
+                                        <span
+                                            class="size-1.5 rounded-full bg-current"
+                                            aria-hidden="true"
+                                        />
+                                        {{ statusLabel(row.task.status) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <p>{{ nextFireText(row.task) }}</p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ row.task.timezone }}
+                                    </p>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <p class="text-muted-foreground">
+                                        {{ row.task.createdBy.name || "—" }}
+                                    </p>
+                                    <span
+                                        class="mt-1 inline-block rounded-full border bg-muted px-1.5 py-0.5 text-xs text-foreground/60"
+                                        :class="
+                                            row.task.createdBy.type === 'agent'
+                                                ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                                : ''
+                                        "
+                                    >
+                                        {{ creatorLabel(row.task) }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="space-y-3 md:hidden" data-testid="scheduled-tasks-overview-cards">
+                    <article
+                        v-for="row in rows"
+                        :key="`${row.workspaceId ?? 'none'}:${row.task.id}`"
+                        class="rounded-lg border p-4"
+                        data-testid="scheduled-tasks-overview-card"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <router-link
+                                    :to="workspacePath(row)"
+                                    class="font-mono text-xs text-muted-foreground underline underline-offset-2"
+                                    :title="row.workspaceId ?? undefined"
+                                >
+                                    {{ workspaceLabel(row) }}
+                                </router-link>
+                                <p class="mt-1 break-words font-medium">
+                                    {{ taskLabel(row.task) }}
+                                </p>
+                            </div>
+                            <span
+                                class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                                :class="STATUS_BADGE_CLS[row.task.status]"
+                            >
+                                <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                                {{ statusLabel(row.task.status) }}
+                            </span>
+                        </div>
+                        <dl class="mt-3 space-y-1.5 text-xs text-muted-foreground">
+                            <div class="flex items-start justify-between gap-3">
+                                <dt>{{ t("workspace.scheduledTasks.colTrigger") }}</dt>
+                                <dd class="text-right">{{ triggerText(row.task) }}</dd>
+                            </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <dt>{{ t("workspace.scheduledTasks.colTarget") }}</dt>
+                                <dd class="text-right">{{ targetText(row.task) }}</dd>
+                            </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <dt>{{ t("workspace.scheduledTasks.colNextFire") }}</dt>
+                                <dd class="text-right">
+                                    {{ nextFireText(row.task) }} · {{ row.task.timezone }}
+                                </dd>
+                            </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <dt>{{ t("workspace.scheduledTasks.colCreator") }}</dt>
+                                <dd class="text-right">
+                                    {{ row.task.createdBy.name || "—" }} ·
+                                    {{ creatorLabel(row.task) }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </article>
+                </div>
+            </template>
         </div>
     </main>
 </template>

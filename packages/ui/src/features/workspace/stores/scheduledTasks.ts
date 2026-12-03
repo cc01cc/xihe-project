@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { ApiError, api } from "../../../composables/api";
+import { ApiError, api, request } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
@@ -10,6 +10,26 @@ import type {
     ScheduledTaskDisposeResult,
     WorkspaceEvent,
 } from "../../../types";
+
+/**
+ * CP `GET /api/v1/scheduled-tasks` 的行信封。总览只消费这一个跨工作区读面；
+ * `workspaceId` 是归属，`task` 仍是同一个 17 字段 `ScheduledTask` 投影，不另造状态源。
+ */
+export interface ScheduledTaskOverviewRow {
+    workspaceId: string | null;
+    origin: "user" | "system";
+    task: ScheduledTask;
+}
+
+interface ScheduledTaskOverviewPage {
+    size: number;
+    hasMore: boolean;
+    nextCursor: string | null;
+    tasks: ScheduledTaskOverviewRow[];
+}
+
+const OVERVIEW_PAGE_SIZE = 200;
+const OVERVIEW_MAX_PAGES = 25;
 
 /**
  * task-67：列表加载失败是**诊断面**（持久在屏的错误卡），所以要留住整份呈现
@@ -81,9 +101,15 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
         /** task-67：诊断面需要 `code`/`technicalDetail`，故存整份呈现（不是单个字符串）。 */
         error = ref<ErrorPresentation | null>(null),
         loadedWorkspaceId = ref<string | null>(null),
-        mutatingTaskId = ref<string | null>(null);
+        mutatingTaskId = ref<string | null>(null),
+        overviewRows = ref<ScheduledTaskOverviewRow[]>([]),
+        overviewWorkspaceNames = ref<Record<string, string>>({}),
+        overviewLoading = ref(false),
+        overviewError = ref<ErrorPresentation | null>(null),
+        overviewLoaded = ref(false);
     let storeGeneration = 0,
-        inFlight: Promise<ScheduledTask[] | null> | null = null;
+        inFlight: Promise<ScheduledTask[] | null> | null = null,
+        overviewInFlight: Promise<ScheduledTaskOverviewRow[] | null> | null = null;
 
     function upsert(task: ScheduledTask) {
         const index = tasks.value.findIndex((item) => item.id === task.id);
@@ -106,7 +132,7 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
 
         const requestGeneration = storeGeneration;
         loading.value = true;
-        const request = (async (): Promise<ScheduledTask[] | null> => {
+        const taskRequest = (async (): Promise<ScheduledTask[] | null> => {
             try {
                 const page = await api.listScheduledTasks(workspaceId, { size: 200 });
                 if (requestGeneration !== storeGeneration) return null;
@@ -126,11 +152,88 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
                 if (requestGeneration === storeGeneration) loading.value = false;
             }
         })();
-        inFlight = request;
-        void request.finally(() => {
-            if (inFlight === request) inFlight = null;
+        inFlight = taskRequest;
+        void taskRequest.finally(() => {
+            if (inFlight === taskRequest) inFlight = null;
         });
-        return request;
+        return taskRequest;
+    }
+
+    /**
+     * 实例级总览。接口已经由 CP 按调用者的 workspace bindings 收窄可见集；
+     * 这里只做读取与展示，不传 workspace scope，也不在客户端扩大范围。
+     */
+    async function fetchScheduledTaskOverview(
+        options: { force?: boolean } = {},
+    ): Promise<ScheduledTaskOverviewRow[] | null> {
+        if (!options.force && overviewLoaded.value && !overviewError.value) {
+            return overviewRows.value;
+        }
+        if (overviewInFlight && !options.force) return overviewInFlight;
+        if (overviewInFlight && options.force) {
+            await overviewInFlight.catch(() => null);
+        }
+
+        const requestGeneration = storeGeneration;
+        overviewLoading.value = true;
+        overviewError.value = null;
+        const load = (async (): Promise<ScheduledTaskOverviewRow[] | null> => {
+            try {
+                const [nextRows, workspaces] = await Promise.all([
+                    readOverviewRows(),
+                    api.listWorkspaces().catch((cause) => {
+                        logger.warn(
+                            "Failed to load workspace names for scheduled task overview",
+                            cause,
+                        );
+                        return [];
+                    }),
+                ]);
+                if (requestGeneration !== storeGeneration) return null;
+                overviewRows.value = nextRows;
+                overviewWorkspaceNames.value = Object.fromEntries(
+                    workspaces.map((workspace) => [workspace.id, workspace.name]),
+                );
+                overviewLoaded.value = true;
+                return overviewRows.value;
+            } catch (cause) {
+                if (requestGeneration === storeGeneration) {
+                    overviewError.value = errorPresentation(
+                        cause,
+                        i18n.global.t("workspace.scheduledTasks.loadFailed"),
+                    );
+                    logger.warn("Failed to load scheduled task overview", cause);
+                }
+                return null;
+            } finally {
+                if (requestGeneration === storeGeneration) overviewLoading.value = false;
+            }
+        })();
+        overviewInFlight = load;
+        void load.finally(() => {
+            if (overviewInFlight === load) overviewInFlight = null;
+        });
+        return load;
+    }
+
+    /** Follows the aggregate cursor so the instance-level overview never silently truncates at 200. */
+    async function readOverviewRows(): Promise<ScheduledTaskOverviewRow[]> {
+        const rows: ScheduledTaskOverviewRow[] = [];
+        let cursor: string | null = null;
+        for (let page = 0; page < OVERVIEW_MAX_PAGES; page += 1) {
+            const params = new URLSearchParams({ size: String(OVERVIEW_PAGE_SIZE) });
+            if (cursor) params.set("cursor", cursor);
+            const result = await request<ScheduledTaskOverviewPage>(
+                `/scheduled-tasks?${params.toString()}`,
+            );
+            rows.push(...result.tasks);
+            if (!result.hasMore) return rows;
+            if (!result.nextCursor) {
+                throw new Error("scheduled task overview pagination returned no cursor");
+            }
+            cursor = result.nextCursor;
+        }
+        throw new Error("scheduled task overview exceeded the page safety limit");
     }
 
     /** WorkspaceEvent 驱动的失效刷新（决策 #1：粗粒度事件，收到即 refetch）。 */
@@ -213,6 +316,12 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
         loadedWorkspaceId.value = null;
         mutatingTaskId.value = null;
         inFlight = null;
+        overviewRows.value = [];
+        overviewWorkspaceNames.value = {};
+        overviewLoading.value = false;
+        overviewError.value = null;
+        overviewLoaded.value = false;
+        overviewInFlight = null;
     }
 
     return {
@@ -221,7 +330,13 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
         error,
         loadedWorkspaceId,
         mutatingTaskId,
+        overviewRows,
+        overviewWorkspaceNames,
+        overviewLoading,
+        overviewError,
+        overviewLoaded,
         fetchScheduledTasks,
+        fetchScheduledTaskOverview,
         applyWorkspaceEvent,
         createTask,
         rerunTask,
