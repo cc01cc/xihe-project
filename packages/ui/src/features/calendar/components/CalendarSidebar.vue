@@ -15,6 +15,7 @@ defineProps<{
     busyWindowLabel: string;
     showPersonal: boolean;
     showTeam: boolean;
+    newEventLabel?: string;
 }>();
 const emit = defineEmits<{
     selectDate: [date: Date];
@@ -26,6 +27,15 @@ const emit = defineEmits<{
 
 <template>
     <aside class="flex min-w-0 flex-col gap-2 lg:gap-4" data-testid="calendar-sidebar">
+        <Button
+            class="w-full justify-start"
+            size="sm"
+            data-testid="calendar-sidebar-new"
+            @click="emit('newEvent')"
+        >
+            <CalendarPlus class="size-4" aria-hidden="true" />
+            {{ newEventLabel ?? t("workspaceNav.calendarSidebar.newEvent") }}
+        </Button>
         <div class="flex min-w-0 items-center gap-1.5 lg:hidden">
             <Button
                 class="flex-1 justify-center"
@@ -36,25 +46,7 @@ const emit = defineEmits<{
             >
                 {{ t("workspaceNav.calendarSidebar.today") }}
             </Button>
-            <Button
-                class="flex-1 justify-center"
-                size="sm"
-                data-testid="calendar-sidebar-new-mobile"
-                @click="emit('newEvent')"
-            >
-                <CalendarPlus class="size-4" aria-hidden="true" />
-                {{ t("workspaceNav.calendarSidebar.newEvent") }}
-            </Button>
         </div>
-        <Button
-            class="hidden w-full justify-start lg:inline-flex"
-            size="sm"
-            data-testid="calendar-sidebar-new"
-            @click="emit('newEvent')"
-        >
-            <CalendarPlus class="size-4" aria-hidden="true" />
-            {{ t("workspaceNav.calendarSidebar.newEvent") }}
-        </Button>
 
         <div class="hidden lg:block">
             <CalendarMiniMonth

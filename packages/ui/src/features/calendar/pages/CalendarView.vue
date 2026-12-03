@@ -2,14 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import {
-    CalendarDays,
-    ChevronLeft,
-    ChevronRight,
-    LoaderCircle,
-    Plus,
-    RefreshCw,
-} from "@lucide/vue";
+import { CalendarDays, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import {
@@ -541,14 +534,6 @@ onMounted(() => {
                     <RefreshCw class="size-3.5" aria-hidden="true" />
                     {{ t("workspaceNav.calendarPage.refresh") }}
                 </Button>
-                <Button size="sm" data-testid="calendar-add" @click="openForm">
-                    <Plus class="size-3.5" aria-hidden="true" />
-                    {{
-                        activeView === "actual"
-                            ? t("workspaceNav.calendarPage.addActual")
-                            : t("workspaceNav.calendarPage.addSchedule")
-                    }}
-                </Button>
             </div>
         </header>
 
@@ -577,6 +562,11 @@ onMounted(() => {
                 :show-team="showTeam"
                 @select-date="selectDate"
                 @new-event="openForm"
+                :new-event-label="
+                    activeView === 'actual'
+                        ? t('workspaceNav.calendarPage.addActual')
+                        : t('workspaceNav.calendarPage.addSchedule')
+                "
                 @update:show-personal="showPersonal = $event"
                 @update:show-team="showTeam = $event"
             />
@@ -874,21 +864,8 @@ onMounted(() => {
                             <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
                             {{ loadingLabel }}
                         </div>
-                        <Empty
-                            v-else-if="visibleEvents.length === 0"
-                            data-testid="calendar-empty-actual"
-                        >
-                            <EmptyHeader>
-                                <EmptyTitle>{{
-                                    t("workspaceNav.calendarPage.emptyActualTitle")
-                                }}</EmptyTitle>
-                                <EmptyDescription>{{
-                                    t("workspaceNav.calendarPage.emptyActualBody")
-                                }}</EmptyDescription>
-                            </EmptyHeader>
-                        </Empty>
                         <div
-                            v-else-if="actualLayout === 'month'"
+                            v-if="actualLayout === 'month'"
                             class="flex min-w-0 flex-col gap-3"
                             data-testid="calendar-actual-month-layout"
                         >
@@ -961,6 +938,19 @@ onMounted(() => {
                             </div>
                         </div>
                         <div v-else class="flex flex-col gap-2">
+                            <Empty
+                                v-if="visibleEvents.length === 0"
+                                data-testid="calendar-empty-actual"
+                            >
+                                <EmptyHeader>
+                                    <EmptyTitle>{{
+                                        t("workspaceNav.calendarPage.emptyActualTitle")
+                                    }}</EmptyTitle>
+                                    <EmptyDescription>{{
+                                        t("workspaceNav.calendarPage.emptyActualBody")
+                                    }}</EmptyDescription>
+                                </EmptyHeader>
+                            </Empty>
                             <CalendarEventCard
                                 v-for="event in visibleEvents"
                                 :key="event.id"

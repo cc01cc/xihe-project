@@ -284,11 +284,72 @@ describe("CalendarView", () => {
             "确认方案边界并留下跟进项",
         );
 
-        await view.get('[data-testid="calendar-add"]').trigger("click");
+        await view.get('[data-testid="calendar-sidebar-new"]').trigger("click");
         expect(view.get('[data-testid="calendar-event-form"]').text()).toContain(
             "保存后立即进入实际视图",
         );
         expect(view.find('[data-testid="calendar-form-conclusion"]').exists()).toBe(true);
+    });
+
+    it("keeps the actual month grid when there are no actual records", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) return { events: [] };
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+
+        expect(view.get('[data-testid="calendar-actual-month-layout"]').exists()).toBe(true);
+        expect(view.get('[data-testid="calendar-month-view"]').exists()).toBe(true);
+        expect(view.get('[data-testid="calendar-month-grid"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(false);
+        expect(view.get('[data-testid="calendar-month-view"]').text()).toContain(
+            "这个月还没有实际记录",
+        );
+    });
+
+    it("keeps the actual week grid usable when there are no actual records", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) return { events: [] };
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+        await view.get('[data-testid="calendar-actual-layout-week"]').trigger("click");
+        await flushPromises();
+
+        expect(view.get('[data-testid="calendar-actual-week-layout"]').exists()).toBe(true);
+        expect(view.get('[data-testid="calendar-week-view"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(false);
+    });
+
+    it("keeps the empty actual state in list layout only", async () => {
+        routeState.query = { workspaceId: "ws-1", anchor: "2026-12-02" };
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.includes("view=actual")) return { events: [] };
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-tab-actual"]').trigger("mousedown");
+        await flushPromises();
+        await view.get('[data-testid="calendar-actual-layout-list"]').trigger("click");
+        await flushPromises();
+
+        expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-actual-week-layout"]').exists()).toBe(false);
     });
 
     it("labels Agent-reported and linked-run actual records distinctly", async () => {
@@ -420,8 +481,8 @@ describe("CalendarView", () => {
     it("keeps the mobile sidebar compact while preserving desktop calendars", async () => {
         const view = await mountView();
 
+        expect(view.find('[data-testid="calendar-add"]').exists()).toBe(false);
         expect(view.find('[data-testid="calendar-sidebar-today-mobile"]').exists()).toBe(true);
-        expect(view.find('[data-testid="calendar-sidebar-new-mobile"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-sidebar-new"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-mini-month"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-source-personal"]').exists()).toBe(true);
