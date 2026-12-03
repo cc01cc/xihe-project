@@ -221,7 +221,7 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 		ID:          newUUID(),
 		EventKey:    "calendar.event.starting_soon:rollback:" + randomSuffix(),
 		Type:        EventCalendarStartingSoon,
-		WorkspaceID: successWorkspaceID,
+		WorkspaceID: newUUID(),
 		SourceKind:  "calendar",
 		SourceID:    "runtime-probe",
 		ActorKind:   "system",
@@ -234,16 +234,15 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 	}
 	rollbackSubscription := subscription
 	rollbackSubscription.ID = newUUID()
-	rollbackSubscription.FilterJSON = mustJSON(map[string]any{"pathPrefixes": []string{"src/"}})
 	if _, err := producer.Publish(ctx, rollbackEvent, rollbackSubscription); err == nil {
-		cases[2].Detail = "publisher unexpectedly accepted a non-empty filter"
+		cases[2].Detail = "publisher unexpectedly committed an event with a missing workspace"
 	} else {
 		var count int
 		if err := state.probe.QueryRow(ctx, `SELECT COUNT(*) FROM trigger_events WHERE id = $1`, rollbackEvent.ID).Scan(&count); err != nil {
 			cases[2].Detail = "count rolled-back event: " + err.Error()
 		} else if count == 0 {
 			cases[2].Status = triggerdb.StatusPass
-			cases[2].Detail = "producer rollback removed the event when fixed-slice filter support was rejected"
+			cases[2].Detail = "producer transaction rolled back after the workspace foreign key failed"
 		} else {
 			cases[2].Detail = fmt.Sprintf("rolled-back event rows = %d, want 0", count)
 		}

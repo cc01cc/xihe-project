@@ -194,6 +194,9 @@ func validateSubscription(subscription *Subscription) ([]byte, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if _, err := compileSubscriptionFilter(filter); err != nil {
+		return nil, nil, err
+	}
 	action, err := normalizeJSONObject(subscription.ActionSpec, "subscription action spec")
 	if err != nil {
 		return nil, nil, err

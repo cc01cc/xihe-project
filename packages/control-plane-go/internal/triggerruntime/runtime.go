@@ -3,6 +3,7 @@ package triggerruntime
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -115,23 +116,9 @@ func (p *Producer) Publish(ctx context.Context, event Event, subscriptions ...Su
 		return result, nil
 	}
 
-	var filtered int
-	if err := tx.QueryRow(ctx, `
-		SELECT COUNT(*)
-		FROM trigger_subscriptions
-		WHERE workspace_id = $1
-			AND event_type = $2
-			AND enabled
-			AND filter_json <> '{}'::jsonb
-	`, event.WorkspaceID, event.Type).Scan(&filtered); err != nil {
-		return PublishResult{}, fmt.Errorf("inspect subscription filters: %w", err)
-	}
-	if filtered != 0 {
-		return PublishResult{}, errors.New("subscription filters are not implemented in the fixed runtime slice")
-	}
-
 	rows, err := tx.Query(ctx, `
-		SELECT id, handler_kind, action_kind
+		SELECT id, owner_principal_kind, owner_principal_id, handler_kind, action_kind,
+			filter_json::text
 		FROM trigger_subscriptions
 		WHERE workspace_id = $1 AND event_type = $2 AND enabled
 		ORDER BY created_at, id
@@ -141,15 +128,30 @@ func (p *Producer) Publish(ctx context.Context, event Event, subscriptions ...Su
 	}
 	type match struct {
 		id          string
+		ownerKind   string
+		ownerID     string
 		handlerKind HandlerKind
 		actionKind  ActionKind
+		filter      string
 	}
 	var matches []match
 	for rows.Next() {
 		var item match
-		if err := rows.Scan(&item.id, &item.handlerKind, &item.actionKind); err != nil {
+		if err := rows.Scan(&item.id, &item.ownerKind, &item.ownerID,
+			&item.handlerKind, &item.actionKind, &item.filter); err != nil {
 			rows.Close()
 			return PublishResult{}, fmt.Errorf("scan matching subscription: %w", err)
+		}
+		filter, err := compileSubscriptionFilter(json.RawMessage(item.filter))
+		if err != nil {
+			rows.Close()
+			return PublishResult{}, fmt.Errorf("decode subscription filter for %s: %w", item.id, err)
+		}
+		if !filter.matches(Subscription{
+			OwnerPrincipalKind: item.ownerKind,
+			OwnerPrincipalID:   item.ownerID,
+		}, event) {
+			continue
 		}
 		matches = append(matches, item)
 	}

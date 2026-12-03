@@ -183,8 +183,13 @@ It reuses the triggerdb connection and role pattern, but adds a real worker loop
   delivery to `succeeded` in the same transaction.
 - A failed action records `last_error`, schedules 2s/4s/8s/... retry, and settles
   `attempts=8` to `dead_letter`.
-- Non-empty subscription filters and all non-`notify_human` actions are rejected
-  explicitly; this is not a generic workflow engine.
+- The closed subscription-filter vocabulary (`sessionIds`, `runStatuses`,
+  `jobStatuses`, `pathPrefixes`, `changeTypes`, `actorKinds`, `excludeActor`,
+  `refs`) is validated and evaluated before a delivery is created. Unsupported
+  filter keys and expressions are rejected; this is not a generic workflow
+  engine.
+- The worker still executes only the fixed `notify_human` action in this slice;
+  all other actions fail explicitly.
 
 ```powershell
 $env:XH_GO_CP_TRIGGER_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
@@ -194,6 +199,7 @@ go run ./cmd/xh-go-cp-trigger-runtime -out conformance/results/trigger-runtime.j
 
 Without a DSN the command writes one explicit `SKIP`. With a DSN it creates and
 drops its own database and roles; it never writes a stack database or migration
-directory. Current result: 13/13 PASS. The probe still does not prove Java worker
-parity, active-human reauthorization, filter evaluation, webhook ingress, or
-file-event production; those remain `UNVERIFIED`.
+directory. Last recorded result before the filter slice: 13/13 PASS. The probe
+still does not prove Java worker parity, active-human reauthorization, filter
+evaluation, webhook ingress, or file-event production; those remain
+`UNVERIFIED`.
