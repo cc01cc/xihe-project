@@ -45,6 +45,7 @@ import {
     resourceDetailRoutePath,
 } from "./resourceDetailRoutes";
 import { LAYER_DOMAINS } from "../stores/config";
+import { consumeRouteFocus } from "./focusTarget";
 // 资源页宿主映射（PLAN-0772 M2 引入；PLAN-0773 M4-2 / task-210 搬到 `lib/resourceViews.ts`
 // —— 工作区资源页要复用同一批视图组件，映射只能有一份，否则新增资源时两处必然漂）。
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
@@ -888,6 +889,7 @@ router.afterEach((to, _from, failure) => {
     writeActiveRouteWorkspaceId(workspaceId && isUuid(workspaceId) ? workspaceId : null);
     const entry = lastLocationForRoute(to);
     if (entry) writeLastLocation(entry);
+    void consumeRouteFocus(to);
 });
 
 export default router;

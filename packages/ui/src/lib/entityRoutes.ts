@@ -2,12 +2,14 @@
  * EntityRef is the single cross-page identity shape. The CP returns data only
  * (`kind`, `id`, `workspaceId`); every URL and focus query is derived here.
  */
-export type EntityKind = "task" | "decision" | "calendar" | "announcement" | "session";
+export type EntityKind = "task" | "decision" | "calendar" | "announcement" | "session" | "run";
 
 export interface EntityRef {
     kind: EntityKind;
     id: string;
     workspaceId?: string | null;
+    /** Parent session for a run. Runs are not addressable without their session page. */
+    sessionId?: string | null;
 }
 
 /** CP wire shape: `type` is the backend spelling of `kind`. Normalize at one seam. */
@@ -15,11 +17,17 @@ export interface WireEntityRef {
     type: string;
     id: string;
     workspaceId?: string | null;
+    sessionId?: string | null;
 }
 
 export function wireEntityRef(value: WireEntityRef): EntityRef | null {
     if (!isEntityKind(value.type) || !value.id.trim()) return null;
-    return { kind: value.type, id: value.id.trim(), workspaceId: value.workspaceId ?? null };
+    return {
+        kind: value.type,
+        id: value.id.trim(),
+        workspaceId: value.workspaceId ?? null,
+        ...(value.sessionId ? { sessionId: value.sessionId } : {}),
+    };
 }
 
 const KNOWN_KINDS: readonly EntityKind[] = [
@@ -28,6 +36,7 @@ const KNOWN_KINDS: readonly EntityKind[] = [
     "calendar",
     "announcement",
     "session",
+    "run",
 ];
 
 function isEntityKind(value: string): value is EntityKind {
@@ -41,6 +50,10 @@ function clean(value: string | null | undefined): string | null {
 
 function workspaceRoute(workspaceId: string, page: string): string {
     return `/workbench/${encodeURIComponent(workspaceId)}/${page}`;
+}
+
+function focusRoute(base: string, kind: EntityKind, id: string): string {
+    return `${base}?focus=${kind}:${encodeURIComponent(id)}`;
 }
 
 /**
@@ -75,10 +88,20 @@ export function entityRoute(ref: EntityRef): string | null {
             query.set("focus", `announcement:${id}`);
             return `/notifications?${query.toString()}`;
         }
-        case "session":
-            return workspaceId
-                ? `${workspaceRoute(workspaceId, `session/${encodeURIComponent(id)}`)}`
+        case "session": {
+            const base = workspaceId
+                ? workspaceRoute(workspaceId, `session/${encodeURIComponent(id)}`)
                 : `/chat/${encodeURIComponent(id)}`;
+            return focusRoute(base, "session", id);
+        }
+        case "run": {
+            const sessionId = clean(ref.sessionId);
+            if (!sessionId) return null;
+            const base = workspaceId
+                ? workspaceRoute(workspaceId, `session/${encodeURIComponent(sessionId)}`)
+                : `/chat/${encodeURIComponent(sessionId)}`;
+            return focusRoute(base, "run", id);
+        }
     }
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
 
 import { useFocusTarget } from "../useFocusTarget";
@@ -13,6 +13,10 @@ function mountTarget(id: string, selector = `[data-focus-id="${id}"]`) {
 }
 
 describe("useFocusTarget", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     it("applies a matching target once after data is ready", async () => {
         const query = ref<Record<string, unknown>>({ focus: "task:task-1" });
         const ready = ref(false);
@@ -87,5 +91,32 @@ describe("useFocusTarget", () => {
         await result.apply();
         expect(result.focusedId.value).toBe("decision-2");
         scope.stop();
+    });
+
+    it("clears the transient highlight after 3.2 seconds", async () => {
+        vi.useFakeTimers();
+        const query = ref<Record<string, unknown>>({ focus: "task:task-3" });
+        const ready = ref(true);
+        const { element, selector } = mountTarget("task-3");
+        const scope = effectScope();
+        const result = scope.run(() =>
+            useFocusTarget({
+                kind: "task",
+                query: query as never,
+                ready: ready as never,
+                selector: () => selector,
+            }),
+        )!;
+
+        await result.apply();
+        expect(result.highlightedId.value).toBe("task-3");
+
+        await vi.advanceTimersByTimeAsync(3199);
+        expect(result.highlightedId.value).toBe("task-3");
+        await vi.advanceTimersByTimeAsync(1);
+        expect(result.highlightedId.value).toBeNull();
+
+        scope.stop();
+        element.remove();
     });
 });

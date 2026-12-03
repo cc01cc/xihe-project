@@ -1,4 +1,4 @@
-import { nextTick, ref, watch, type Ref } from "vue";
+import { nextTick, onScopeDispose, ref, watch, type Ref } from "vue";
 import { parseFocusTarget, type EntityKind, type FocusTarget } from "../lib/entityRoutes";
 import { focusQueryState } from "../lib/entityPeek";
 
@@ -31,7 +31,7 @@ export interface UseFocusTargetResult {
     reset: () => void;
 }
 
-const HIGHLIGHT_MS = 3200;
+export const FOCUS_HIGHLIGHT_MS = 3200;
 
 function readQuery(source: UseFocusTargetOptions["query"]): Record<string, unknown> {
     return typeof source === "function" ? source() : source.value;
@@ -53,35 +53,43 @@ export function useFocusTarget(options: UseFocusTargetOptions): UseFocusTargetRe
     let halted = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    function clearHighlight(): void {
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        highlightedId.value = null;
+    }
+
     function markHighlighted(id: string): void {
         highlightedId.value = id;
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
             highlightedId.value = null;
-        }, HIGHLIGHT_MS);
+            timer = null;
+        }, FOCUS_HIGHLIGHT_MS);
     }
 
     function reset(): void {
         focusedId.value = null;
-        highlightedId.value = null;
+        clearHighlight();
         appliedKeys.clear();
         halted = true;
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
     }
 
     async function apply(): Promise<boolean> {
         halted = false;
         const target = focusQueryState(parseCurrent(readQuery(options.query)), options.kind);
         focusedId.value = target?.id ?? null;
-        if (!target || !readReady(options.ready)) return false;
+        if (!target || !readReady(options.ready)) {
+            clearHighlight();
+            return false;
+        }
         if (appliedKeys.has(target.key)) {
             const existing = options.selector(target.id);
             const mounted =
                 existing === null ? null : (document.querySelector(existing) as HTMLElement | null);
-            if (mounted) highlightedId.value = target.id;
+            if (mounted) markHighlighted(target.id);
             return false;
         }
         // Highlight is declarative: the target is selected as soon as data is ready.
@@ -91,7 +99,7 @@ export function useFocusTarget(options: UseFocusTargetOptions): UseFocusTargetRe
 
         const selector = options.selector(target.id);
         const element = await findElement(selector);
-        if (!element) return false;
+        if (!element || halted) return false;
 
         appliedKeys.add(target.key);
         options.onTargetReady?.(target.id, element);
@@ -135,6 +143,8 @@ export function useFocusTarget(options: UseFocusTargetOptions): UseFocusTargetRe
         },
         { immediate: true },
     );
+
+    onScopeDispose(clearHighlight);
 
     return { focusedId, highlightedId, apply, reset };
 }

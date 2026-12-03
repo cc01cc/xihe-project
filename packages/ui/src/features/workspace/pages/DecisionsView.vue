@@ -166,7 +166,6 @@ const actionError = ref("");
 const voidTarget = ref("");
 const voidReason = ref("");
 const exporting = ref(false);
-const highlightedDecisionId = ref<string | null>(null);
 const form = ref({
     projectKey: "",
     title: "",
@@ -356,14 +355,15 @@ function prepareFocusedScreen(): void {
     void nextTick(() => applyFocusedDecision());
 }
 
-const { apply: applyFocusedDecision, reset: resetFocusedDecision } = useFocusTarget({
+const {
+    highlightedId: highlightedDecisionId,
+    apply: applyFocusedDecision,
+    reset: resetFocusedDecision,
+} = useFocusTarget({
     kind: "decision",
     query: () => route.query,
     ready: () => !loading.value && error.value === null && decisions.value !== null,
     selector: (id) => `[data-testid="decision-${CSS.escape(id)}"]`,
-    onApply: (id) => {
-        highlightedDecisionId.value = id;
-    },
 });
 
 watch(focusedDecisionId, () => {

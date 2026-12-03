@@ -80,7 +80,6 @@ const loadError = computed(() => taskList.value.error);
 const actionError = ref<ErrorPresentation | null>(null);
 const saving = ref(false);
 const selectedId = ref<string | null>(props.taskId);
-const highlightedTaskId = ref<string | null>(null);
 const composerOpen = ref(false);
 const editing = ref(false);
 const form = reactive({
@@ -225,15 +224,11 @@ async function loadTeamBoard() {
     }
 }
 
-const { apply: applyFocusedTask } = useFocusTarget({
+const { highlightedId: highlightedTaskId, apply: applyFocusedTask } = useFocusTarget({
     kind: "task",
     query: () => ({ focus: props.taskId ? `task:${props.taskId}` : undefined }),
     ready: () => taskList.value.phase === "ready" || taskList.value.phase === "error",
     selector: (id) => `[data-task-id="${CSS.escape(id)}"]`,
-    onApply: (id) => {
-        selectedId.value = id;
-        highlightedTaskId.value = id;
-    },
 });
 
 async function mutate(action: () => Promise<unknown>) {
@@ -309,7 +304,6 @@ watch(
     () => [props.workspaceId, props.mode, props.sessionId, props.taskId] as const,
     async () => {
         selectedId.value = props.taskId;
-        highlightedTaskId.value = props.taskId;
         await reload();
         if (props.taskId) await applyFocusedTask();
     },

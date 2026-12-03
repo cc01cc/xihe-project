@@ -54,9 +54,9 @@ function createTestRouter() {
     });
 }
 
-async function mountPage() {
+async function mountPage(path = "/notifications") {
     const router = createTestRouter();
-    await router.push("/notifications");
+    await router.push(path);
     await router.isReady();
     const wrapper = mount(NotificationsView, {
         global: {
@@ -166,5 +166,39 @@ describe("NotificationsView", () => {
         expect(router.currentRoute.value.path).toBe(
             "/workbench/55555555-5555-4555-8555-555555555555/session/44444444-4444-4444-8444-444444444444",
         );
+    });
+
+    it("expands and marks the announcement addressed by the shared focus contract", async () => {
+        const announcementId = "66666666-6666-4666-8666-666666666666";
+        requestMock.mockImplementation(async (url) => {
+            if (String(url).startsWith("/announcements/subscriptions")) return [];
+            if (String(url).startsWith("/announcements")) {
+                return [
+                    {
+                        id: announcementId,
+                        workspaceId: null,
+                        channel: "broadcast",
+                        title: "Release note",
+                        body: "The focused announcement body.",
+                        visibility: "instance",
+                        notify: "none",
+                        authorId: "user-1",
+                        authorType: "human",
+                        createdAt: "2026-12-03T00:00:00Z",
+                        read: true,
+                    },
+                ];
+            }
+            return [];
+        });
+
+        const { wrapper } = await mountPage(
+            `/notifications?section=announcements&focus=announcement:${announcementId}`,
+        );
+
+        const row = wrapper.get(`[data-testid="notifications-announcement-${announcementId}"]`);
+        expect(row.attributes("data-focused")).toBe("true");
+        expect(row.text()).toContain("The focused announcement body.");
+        wrapper.unmount();
     });
 });

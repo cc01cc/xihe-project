@@ -14,7 +14,7 @@
  * 公告深链统一消费 `?focus=announcement:<id>`；旧 `announcementId` 只作为
  * `parseFocusTarget` 的一次兼容输入，页面本身不再另造协议。
  */
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -35,7 +35,7 @@ import { presentCauseError } from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
 import { request, workspaceHeaders } from "../../../composables/api";
-import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
+import { useFocusTarget } from "../../../composables/useFocusTarget";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
@@ -159,9 +159,20 @@ const announcementError = ref("");
 const subscriptions = ref<SubscriptionRow[]>([]);
 const subscriptionBusy = ref<AnnouncementChannel | "">("");
 const expandedAnnouncements = ref<Set<string>>(new Set());
-const focusedAnnouncementId = computed(() =>
-    focusIdFor(parseFocusTarget(route.query), "announcement"),
-);
+const { highlightedId: highlightedAnnouncementId } = useFocusTarget({
+    kind: "announcement",
+    query: () => route.query,
+    ready: () => announcementRows.value !== null && !announcementLoading.value,
+    selector: (id) => `[data-announcement-id="${CSS.escape(id)}"]`,
+    onApply: (id) => {
+        const row = announcementRows.value?.find((item) => item.id === id);
+        if (!row) return;
+        const next = new Set(expandedAnnouncements.value);
+        next.add(id);
+        expandedAnnouncements.value = next;
+        if (!row.read) void markAnnouncementRead(row);
+    },
+});
 const showAnnouncementComposer = ref(false);
 const publishBusy = ref(false);
 const publishError = ref("");
@@ -210,7 +221,6 @@ async function reloadAnnouncements(): Promise<void> {
     try {
         const rows = await request<AnnouncementRow[]>("/announcements?limit=50");
         announcementRows.value = Array.isArray(rows) ? rows : [];
-        await revealFocusedAnnouncement();
     } catch (cause) {
         announcementRows.value = null;
         announcementError.value = cause instanceof Error ? cause.message : String(cause);
@@ -218,23 +228,6 @@ async function reloadAnnouncements(): Promise<void> {
         announcementLoading.value = false;
     }
 }
-
-async function revealFocusedAnnouncement(): Promise<void> {
-    const id = focusedAnnouncementId.value;
-    if (!id) return;
-    const row = announcementRows.value?.find((item) => item.id === id);
-    if (!row) return;
-    const next = new Set(expandedAnnouncements.value);
-    next.add(id);
-    expandedAnnouncements.value = next;
-    if (!row.read) void markAnnouncementRead(row);
-    await nextTick();
-    document
-        .querySelector(`[data-announcement-id="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: "center" });
-}
-
-watch(focusedAnnouncementId, () => void revealFocusedAnnouncement());
 
 async function loadSubscriptions(): Promise<void> {
     try {
@@ -693,13 +686,13 @@ onMounted(() => {
                     :key="row.id"
                     class="overflow-hidden rounded-md border transition-colors"
                     :class="
-                        focusedAnnouncementId === row.id
+                        highlightedAnnouncementId === row.id
                             ? 'border-primary ring-2 ring-primary/40'
                             : 'border-border/60'
                     "
                     :data-testid="`notifications-announcement-${row.id}`"
                     :data-announcement-id="row.id"
-                    :data-focused="focusedAnnouncementId === row.id ? 'true' : undefined"
+                    :data-focused="highlightedAnnouncementId === row.id ? 'true' : undefined"
                 >
                     <button
                         type="button"
