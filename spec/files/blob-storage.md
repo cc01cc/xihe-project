@@ -6,7 +6,7 @@
 > Owner：CP files owner  
 > 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面  
 > 来源：FILE-001 文件托管基础  
-> 更新：2026-12-03
+> 更新：2026-12-04
 
 ## 1. 范围
 
@@ -41,6 +41,7 @@ Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名
 | `size_bytes` | 已提交字节数 |
 | `mime_type` | canonical MIME，可为空 |
 | `storage_backend` | `local`；后续允许 `s3` / `r2` |
+| `storage_root_id` | 当前实例内稳定本地 root id，旧行回填 `default` |
 | `storage_key` | backend 相对 key，不含绝对路径 |
 | `storage_format` | 内容格式版本，首版为 `1` |
 | `status` | `pending` / `committed` / `missing` / `quarantined` / `deleted` |
@@ -48,6 +49,7 @@ Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名
 | `created_at` | 首次登记时间 |
 
 `storage_key` MUST 为相对 key，MUST NOT 含 `..`、反斜杠或绝对路径前缀。
+对象定位 MUST 使用 `(storage_root_id, storage_key)`，唯一约束也以该组合为准。
 
 ### 3.2 files
 
@@ -84,7 +86,7 @@ Session fork MUST 复制 binding，不复制 blob 字节。
 
 ## 4. Local backend
 
-### 4.1 根目录
+### 4.1 根目录与多物理根
 
 ```text
 <dataRoot>/data/blobs/
@@ -95,18 +97,47 @@ Session fork MUST 复制 binding，不复制 blob 字节。
   quarantine/<uuid>
 ```
 
-部署环境变量为 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`。
+默认 root 为 `rootId=default`，部署环境变量为 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`。
 packaged Windows 的实例根为 `%LOCALAPPDATA%\Xihe\instances\<instanceId>`，
 blob root 为其下 `data/blobs`，由启动器注入 `XIHE_FILES_BASE_PATH`。
-数据库只存 `storage_backend + storage_key`，API、日志和前端不暴露绝对路径。
+同一实例可配置多个 local root；`XIHE_BLOB_STORAGE_ROOTS` 接受 JSON 数组：
+
+```json
+[
+  {
+    "rootId": "default",
+    "kind": "local",
+    "path": "<instanceRoot>/data/blobs",
+    "quotaBytes": 53687091200,
+    "priority": 0,
+    "enabled": true
+  }
+]
+```
+
+`rootId`、`kind`、`path`、`quotaBytes`、`priority`、`enabled` 与
+`instance.json.storageRoots[]` 同形；在线状态、用量和故障不写入 manifest。
+数据库只存 `storage_backend + storage_root_id + storage_key`，
+API、日志和前端不暴露绝对路径。
 
 `staging` 与 `objects` MUST 位于同一文件系统。
 根目录 MUST 为绝对路径、持久、可写，且不得位于安装目录、Runtime 工作区或临时目录。
 
 每个实例 MUST 拥有独立 blob root 与独立 `staging` / `objects` / `derived` / `quarantine`。
 禁止跨实例硬链接、junction 或 symlink，不做跨实例内容去重。
+同一实例内 root 路径 MUST 规范化且互不重叠；指向同一真实目录的别名也 MUST 拒绝。
 
-### 4.2 写入协议
+### 4.2 路由与离线
+
+- 写入按 `default` 优先、容量足够、`priority` 降序选择 root；单文件只落一个 root。
+- 没有 root 能容纳请求上界时返回 `FILE_STORAGE_CAPACITY_EXCEEDED`，不得截断或回退宿主路径。
+- 已有文件不自动搬家；显式迁移使用 `migrateBlob`。
+- 读取只访问 `blob_objects.storage_root_id` 指向的 root；root 不在线时返回
+  `BLOB_ROOT_UNAVAILABLE`，不得静默跨 root 回退。
+- root 目录恢复后，下一次读取或写入可重新上线；不要求重启进程。
+- 删除仍有 `blob_objects` 引用或物理孤儿的 root MUST 拒绝。
+
+### 4.3 写入协议
 
 写入 MUST 按以下顺序执行：
 
@@ -120,14 +151,14 @@ blob root 为其下 `data/blobs`，由启动器注入 `XIHE_FILES_BASE_PATH`。
 单文件上限、MIME 与扩展名策略由调用域在写入前执行，并再次在字节流边界执行。
 失败 MUST 表现为稳定错误码；不得静默截断或回退到宿主路径。
 
-### 4.3 去重与并发
+### 4.4 去重与并发
 
 - 目标对象已存在时，只有大小一致才可复用。
 - 大小不一致视为内容损坏，MUST 拒绝。
 - 并发写同一 SHA-256 只允许一个原子 move 成功；其余写者校验后复用。
 - 不得使用易失真的引用计数；删除使用 mark-and-sweep。
 
-### 4.4 GC 与失败孤儿
+### 4.5 GC 与失败孤儿
 
 逻辑文件软删除后，blob 只有在满足以下条件时才可进入 GC：
 
@@ -140,14 +171,30 @@ GC 先在受行锁保护的 claim 内提交 `deleted`，事务提交成功后才
 任何数据库失败 MUST 只留下可 GC 的物理孤儿，MUST NOT 留下指向不存在字节的 committed 行。
 staging 残留按修改时间清理。
 
-### 4.5 读取
+GC MUST 逐 root 读取 live keys。root 离线时 MUST 跳过该 root 的候选与
+orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可删除。
 
-- 读取前 MUST 校验 `storage_key`、root containment 与 regular-file 属性。
+### 4.6 读取
+
+- 读取前 MUST 校验 `storage_key`、root containment、路径段无 symlink/reparse point
+  与 regular-file 属性。
 - 符号链接、目录、越界路径 MUST 拒绝。
 - ETag 使用 SHA-256；下载保留 Range、MIME 与 Content-Disposition。
 - SVG 等主动内容不得同源内联执行。
 
-### 4.6 实例边界
+### 4.7 迁移
+
+显式 root 迁移 MUST 按以下顺序执行：
+
+1. 从源 root 流式读取并在目标 root 重新计算 SHA-256；
+2. 校验 SHA-256、大小与源元数据一致；
+3. 短事务更新 `storage_root_id` 与 `storage_key`；
+4. 提交成功后删除源对象。
+
+字节复制 MUST NOT 放在数据库大事务内。数据库更新失败只能留下可 GC 的目标孤儿，
+不能留下指向缺失字节的 committed 行。
+
+### 4.8 实例边界
 
 每个 XH 实例使用独立 PostgreSQL cluster 与独立物理 blob root，不共享可写 blob store。
 本契约不增加 `instance_id` schema 列；实例边界由实例数据库与 dataRoot 共同承载。
@@ -155,6 +202,8 @@ staging 残留按修改时间清理。
 `LocalBlobStore` 的 50 GiB 默认配额是每实例配额。
 GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 备份、恢复与卸载 MUST 按实例执行，不得把两个实例的 blob root 合并成一份备份。
+备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录，
+但 `rootId` 不改变。任一 root 离线时备份 MUST 失败或明确标记不完整。
 
 ## 5. 权限与审计
 
@@ -173,6 +222,9 @@ GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 
 - `blob_objects`、`files` 与三张 typed binding 的 PostgreSQL schema；
 - local backend 的 streaming、SHA-256、fsync、原子 move、去重、配额、路径约束与 GC sweep；
+- 同一实例多 local root：`BlobStoreRegistry` / `FileStorageRouter`、`storage_root_id`、
+  `V245` root-key 唯一约束、旧行回填 `default`、default 优先与容量 fallback；
+- 离线 root fail closed、逐 root GC、引用保护、复制校验后更新元数据的显式迁移；
 - 聊天附件上传改走 `session_draft_files`，消息提交改走 `message_attachments`；
 - Session fork 复制逻辑文件与 binding，共享同一个物理 blob；
 - `/api/v1/files/{fileId}` 从 blob 流式提供，保留 Range、ETag、MIME 与 Content-Disposition；
@@ -184,6 +236,9 @@ GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 
 - harness importer 与文件浏览 UI；
 - `files` / binding 表的 workspace RLS。
+- 多 root 备份/恢复的实际打包入口（契约已冻结，由 manager 实现）。
+- packaged launcher / manifest generator 尚未把 `storageRoots[]` 自动投影为
+  `XIHE_BLOB_STORAGE_ROOTS`；当前仅消费该 env 或 `XIHE_FILES_BASE_PATH` 默认根。
 
 ## 决策
 

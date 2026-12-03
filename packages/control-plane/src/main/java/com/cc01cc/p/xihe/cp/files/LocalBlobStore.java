@@ -11,6 +11,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -43,24 +44,67 @@ public final class LocalBlobStore implements BlobStore {
     private final Path derived;
     private final Path quarantine;
     private final long totalQuotaBytes;
+    private final String rootId;
 
     public LocalBlobStore(Path basePath) {
-        this(basePath, Long.MAX_VALUE);
+        this(BlobStorageRoot.DEFAULT_ROOT_ID, basePath, Long.MAX_VALUE);
     }
 
     public LocalBlobStore(Path basePath, long totalQuotaBytes) {
+        this(BlobStorageRoot.DEFAULT_ROOT_ID, basePath, totalQuotaBytes);
+    }
+
+    public LocalBlobStore(String rootId, Path basePath, long totalQuotaBytes) {
+        this(rootId, basePath, totalQuotaBytes, true);
+    }
+
+    public LocalBlobStore(
+            String rootId, Path basePath, long totalQuotaBytes, boolean createRoot) {
         if (basePath == null) {
             throw new IllegalArgumentException("Blob base path is required");
         }
         if (totalQuotaBytes <= 0) {
             throw new IllegalArgumentException("Blob quota must be positive");
         }
-        this.root = prepareDirectory(basePath);
+        if (rootId == null || rootId.isBlank()) {
+            throw new IllegalArgumentException("Blob root id is required");
+        }
+        this.rootId = rootId;
+        this.root = prepareDirectory(basePath, createRoot);
         this.staging = prepareChild(root, "staging");
         this.objects = prepareChild(root, "objects");
         this.derived = prepareChild(root, "derived");
         this.quarantine = prepareChild(root, "quarantine");
         this.totalQuotaBytes = totalQuotaBytes;
+    }
+
+    @Override
+    public String rootId() {
+        return rootId;
+    }
+
+    @Override
+    public boolean available() {
+        return Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isSymbolicLink(root);
+    }
+
+    @Override
+    public long remainingCapacityBytes() {
+        if (!available()) {
+            return 0;
+        }
+        long used = usedBytes();
+        if (used >= totalQuotaBytes) {
+            return 0;
+        }
+        long quotaRemaining = totalQuotaBytes - used;
+        try {
+            long diskRemaining = Files.getFileStore(staging).getUsableSpace();
+            return Math.min(quotaRemaining, diskRemaining);
+        } catch (IOException e) {
+            return 0;
+        }
     }
 
     @Override
@@ -80,11 +124,11 @@ public final class LocalBlobStore implements BlobStore {
             ensureObjectParent(target);
             if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                 verifyObject(target, result.size);
-                return new StoredBlob(result.sha256, result.size, storageKey);
+                return new StoredBlob(result.sha256, result.size, rootId, storageKey);
             }
             ensureQuota(result.size);
             moveIntoPlace(staged, target, result.size);
-            return new StoredBlob(result.sha256, result.size, storageKey);
+            return new StoredBlob(result.sha256, result.size, rootId, storageKey);
         } catch (BlobStoreException e) {
             throw e;
         } catch (IOException e) {
@@ -333,7 +377,30 @@ public final class LocalBlobStore implements BlobStore {
         }
         Path path = objects.resolve(storageKey).normalize();
         requireContained(path, objects);
+        requireNoLinkedSegments(path);
         return path;
+    }
+
+    private void requireNoLinkedSegments(Path path) {
+        Path relative = objects.relativize(path);
+        Path current = objects;
+        for (Path part : relative) {
+            current = current.resolve(part);
+            if (!Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
+            try {
+                BasicFileAttributes attributes = Files.readAttributes(
+                        current, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (attributes.isSymbolicLink() || attributes.isOther()) {
+                    throw new BlobStoreException(BlobStoreException.Code.INVALID_KEY,
+                            "Blob path contains a link or reparse point");
+                }
+            } catch (IOException e) {
+                throw new BlobStoreException(BlobStoreException.Code.IO_FAILED,
+                        "Could not inspect a blob path", e);
+            }
+        }
     }
 
     private static String keyFor(String sha256) {
@@ -367,10 +434,16 @@ public final class LocalBlobStore implements BlobStore {
         }
     }
 
-    private static Path prepareDirectory(Path raw) {
+    private static Path prepareDirectory(Path raw, boolean createRoot) {
         Path absolute = raw.toAbsolutePath().normalize();
         try {
-            Files.createDirectories(absolute);
+            if (!createRoot && !Files.exists(absolute, LinkOption.NOFOLLOW_LINKS)) {
+                throw new BlobStoreException(BlobStoreException.Code.IO_FAILED,
+                        "Blob root is unavailable");
+            }
+            if (createRoot) {
+                Files.createDirectories(absolute);
+            }
             if (Files.isSymbolicLink(absolute)
                     || !Files.isDirectory(absolute, LinkOption.NOFOLLOW_LINKS)) {
                 throw new BlobStoreException(BlobStoreException.Code.IO_FAILED,

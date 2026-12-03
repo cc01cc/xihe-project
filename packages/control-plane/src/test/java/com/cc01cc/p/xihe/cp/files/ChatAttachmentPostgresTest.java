@@ -37,6 +37,7 @@ class ChatAttachmentPostgresTest {
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
     private static LocalBlobStore blobs;
+    private static BlobStoreRegistry registry;
     private static FileStorageService storage;
     private static FileBindingService bindings;
     private static ChatAttachmentService attachments;
@@ -52,9 +53,13 @@ class ChatAttachmentPostgresTest {
         DataSource dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password());
         jdbc = new JdbcTemplate(dataSource);
-        blobs = new LocalBlobStore(tempDir.resolve("blobs"), 1024 * 1024);
+        registry = new BlobStoreRegistry(List.of(
+                BlobStorageRoot.defaultRoot(tempDir.resolve("blobs"), 1024 * 1024)));
+        blobs = (LocalBlobStore) registry.requireAvailableStore(
+                BlobStorageRoot.DEFAULT_ROOT_ID);
         storage = new FileStorageService(
-                blobs, jdbc, new DataSourceTransactionManager(dataSource), new ObjectMapper());
+                registry, new FileStorageRouter(registry), jdbc,
+                new DataSourceTransactionManager(dataSource), new ObjectMapper());
         bindings = new FileBindingService(storage, jdbc);
         attachments = new ChatAttachmentService(
                 "png,jpg,jpeg,webp,svg,pdf,txt",

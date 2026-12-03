@@ -84,15 +84,13 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
     @BeforeEach
     void setUp() {
+        String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/blobs-"
+                + System.getProperty("surefire.forkNumber", "0");
+        ChatAttachmentTestData.ensureBlobRoot(Path.of(basePath));
+
         this.baseUrl = "http://localhost:" + serverPort;
         this.restClient = new TestRestClient();
-        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws IOException {
-                HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
-                return status != null && status.is5xxServerError();
-            }
-        });
+        restClient.setFailOnServerErrorsOnly();
 
         String email = "attach-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         ResponseEntity<AuthResponse> reg = restClient.postForEntity(
@@ -108,8 +106,8 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
         authToken = jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
 
         sessionId = UUID.randomUUID().toString();
-        Session session = new Session(workspaceId, userId, "Attachment Test");
-        session.setId(UUID.fromString(sessionId));
+        Session session = ChatAttachmentTestData.sessionWithConfigSnapshot(
+                workspaceId, userId, UUID.fromString(sessionId), "Attachment Test");
         sessionRepository.save(session);
     }
 

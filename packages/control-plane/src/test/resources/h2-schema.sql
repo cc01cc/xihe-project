@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS blob_objects (
     size_bytes BIGINT NOT NULL,
     mime_type VARCHAR(127),
     storage_backend VARCHAR(32) NOT NULL,
+    storage_root_id VARCHAR(64) NOT NULL DEFAULT 'default',
     storage_key VARCHAR(512) NOT NULL,
     storage_format SMALLINT NOT NULL DEFAULT 1,
     status VARCHAR(16) NOT NULL,
@@ -165,8 +166,14 @@ CREATE TABLE IF NOT EXISTS blob_objects (
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_blob_objects PRIMARY KEY (id),
     CONSTRAINT uq_blob_objects_sha256 UNIQUE (sha256),
-    CONSTRAINT uq_blob_objects_backend_key UNIQUE (storage_backend, storage_key)
+    CONSTRAINT uq_blob_objects_root_key UNIQUE (storage_root_id, storage_key),
+    CONSTRAINT ck_blob_objects_storage_root_id CHECK (
+        REGEXP_LIKE(storage_root_id, '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
+    )
 );
+
+CREATE INDEX IF NOT EXISTS idx_blob_objects_root_status
+    ON blob_objects (storage_root_id, status, created_at);
 
 CREATE TABLE IF NOT EXISTS files (
     id UUID NOT NULL,
@@ -198,4 +205,55 @@ CREATE TABLE IF NOT EXISTS session_draft_files (
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_session_draft_files PRIMARY KEY (session_id, file_id),
     CONSTRAINT uq_session_draft_files_position UNIQUE (session_id, position)
+);
+
+-- V201 defines config_keys as the raw-JDBC declaration table consumed by
+-- ConfigKeyRegistry; it has no JPA entity. Only the mandatory declarations from
+-- ConfigKeyRegistry.validate are seeded here. Other domains may remain absent on
+-- this lane because ChatAttachmentControllerTest does not exercise config APIs.
+CREATE TABLE IF NOT EXISTS config_keys (
+    "key" VARCHAR(200) NOT NULL,
+    "type" VARCHAR(32) NOT NULL,
+    "default" JSON,
+    "constraint" JSON NOT NULL,
+    layers VARCHAR(32) ARRAY NOT NULL,
+    lockable BOOLEAN NOT NULL,
+    explicit_only BOOLEAN NOT NULL,
+    CONSTRAINT pk_config_keys PRIMARY KEY ("key")
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only
+) KEY ("key") VALUES (
+    'agent-config.defaultParticipants',
+    'array',
+    JSON '[]',
+    JSON '{"max":20,"enum":["HUMAN","AGENT"],"pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only
+) KEY ("key") VALUES (
+    'mcp.toolAllowlist',
+    'array',
+    JSON '[]',
+    JSON '{"allowlist":[],"mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    TRUE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only
+) KEY ("key") VALUES (
+    'model-config.defaults.softThresholdPct',
+    'number',
+    JSON '0.7',
+    JSON '{"min":0.1,"max":1,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE
 );

@@ -1,9 +1,11 @@
 package com.cc01cc.p.xihe.cp.files;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -70,6 +72,27 @@ class LocalBlobStoreTest {
         assertThrows(BlobStoreException.class, () -> store.delete("aa/bb/../../escape"));
         assertFalse(store.delete("aa/bb/" + "0".repeat(64)));
         assertFalse(store.stat("aa/bb/" + "0".repeat(64)).isPresent());
+    }
+
+    @Test
+    void linked_object_segments_are_rejected() throws Exception {
+        Path root = tempDir.resolve("blobs");
+        LocalBlobStore store = new LocalBlobStore(root, 1024);
+        Path outside = Files.createDirectories(tempDir.resolve("outside"));
+        Path link = root.resolve("objects").resolve("aa");
+        try {
+            Files.createSymbolicLink(link, outside);
+        } catch (IOException | UnsupportedOperationException e) {
+            Assumptions.assumeTrue(false, "Symbolic links are unavailable");
+            return;
+        }
+        try {
+            BlobStoreException failure = assertThrows(BlobStoreException.class,
+                    () -> store.open("aa/bb/" + "0".repeat(64)));
+            assertEquals(BlobStoreException.Code.INVALID_KEY, failure.code());
+        } finally {
+            Files.deleteIfExists(link);
+        }
     }
 
     @Test

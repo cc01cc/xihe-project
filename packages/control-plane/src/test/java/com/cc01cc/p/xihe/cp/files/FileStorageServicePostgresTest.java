@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,6 +38,7 @@ class FileStorageServicePostgresTest {
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
     private static LocalBlobStore blobs;
+    private static BlobStoreRegistry registry;
     private static FileStorageService service;
     private static Path blobRoot;
 
@@ -52,8 +54,11 @@ class FileStorageServicePostgresTest {
                 database.username(), database.password());
         jdbc = new JdbcTemplate(dataSource);
         blobRoot = tempDir.resolve("blobs");
-        blobs = new LocalBlobStore(blobRoot, 1024 * 1024);
-        service = new FileStorageService(blobs, jdbc,
+        registry = new BlobStoreRegistry(List.of(
+                BlobStorageRoot.defaultRoot(blobRoot, 1024 * 1024)));
+        blobs = (LocalBlobStore) registry.requireAvailableStore(
+                BlobStorageRoot.DEFAULT_ROOT_ID);
+        service = new FileStorageService(registry, new FileStorageRouter(registry), jdbc,
                 new DataSourceTransactionManager(dataSource), new ObjectMapper());
     }
 

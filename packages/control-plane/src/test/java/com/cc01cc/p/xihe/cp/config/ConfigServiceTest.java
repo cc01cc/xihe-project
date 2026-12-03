@@ -18,6 +18,7 @@ import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +36,9 @@ class ConfigServiceTest {
 
     @Autowired
     private ConfigService configService;
+
+    @Autowired
+    private ConfigKeyRegistry configKeyRegistry;
 
     @Autowired
     private com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity;
@@ -66,6 +70,17 @@ class ConfigServiceTest {
         repo.deleteAll();
         providerConnections.deleteAll();
         credentials.deleteAll();
+    }
+
+    @Test
+    void configKeyRegistryLoadsH2LayerArrays() {
+        ConfigKeyRegistry.KeyDecl declaration =
+                configKeyRegistry.declaration("agent-config", "defaultParticipants");
+
+        assertNotNull(declaration);
+        assertEquals(
+                Set.of("instance", "user", "workspace", "workspace-default"),
+                declaration.layers());
     }
 
     @Test

@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -12,10 +10,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.ResultSet;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,24 +30,26 @@ import java.util.UUID;
 public class FileStorageService {
 
     public static final long MAX_UPLOAD_BYTES = 500L * 1024 * 1024;
-    private static final int GC_BATCH_SIZE = 100;
     private static final Set<String> FILE_KINDS =
             Set.of("chat_attachment", "harness_attachment", "generated");
-    private static final Logger logger = LoggerFactory.getLogger(FileStorageService.class);
 
-    private final BlobStore blobs;
+    private final FileStorageRouter storageRouter;
+    private final FileStorageMaintenanceService maintenance;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
 
     public FileStorageService(
-            BlobStore blobs,
+            BlobStoreRegistry blobStores,
+            FileStorageRouter storageRouter,
             JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager,
             ObjectMapper objectMapper) {
-        this.blobs = blobs;
+        this.storageRouter = storageRouter;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
+        this.maintenance = new FileStorageMaintenanceService(
+                blobStores, storageRouter, jdbc, transactions);
         this.objectMapper = objectMapper;
     }
 
@@ -65,7 +63,7 @@ public class FileStorageService {
             throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
                     "File size limit must be positive");
         }
-        StoredBlob stored = blobs.put(input, maxBytes);
+        StoredBlob stored = put(input, storageRouter.selectForWrite(maxBytes), maxBytes);
         ensurePhysicalContent(stored);
         return transactions.execute(status -> persist(stored, request));
     }
@@ -81,7 +79,7 @@ public class FileStorageService {
             throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
                     "File size limit must be positive");
         }
-        StoredBlob stored = blobs.put(input, maxBytes);
+        StoredBlob stored = put(input, storageRouter.selectForWrite(maxBytes), maxBytes);
         ensurePhysicalContent(stored);
         return transactions.execute(status -> {
             lockSession(sessionId);
@@ -149,7 +147,8 @@ public class FileStorageService {
                 .orElseThrow(() -> new FileStorageException(
                         FileStorageException.Code.FILE_NOT_FOUND,
                         "Source file content is unavailable"));
-        Optional<BlobStat> physical = blobs.stat(content.storageKey());
+        Optional<BlobStat> physical = storageRouter.requireRead(content.storageRootId())
+                .stat(content.storageKey());
         if (physical.isEmpty() || physical.get().sizeBytes() != content.sizeBytes()) {
             throw new FileStorageException(FileStorageException.Code.BLOB_SIZE_MISMATCH,
                     "Source file content does not match its metadata");
@@ -169,7 +168,8 @@ public class FileStorageService {
 
     public InputStream open(FileContent content) {
         try {
-            return blobs.open(content.storageKey());
+            return storageRouter.requireRead(content.storageRootId())
+                    .open(content.storageKey());
         } catch (IOException e) {
             throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
                     "Could not open blob content", e);
@@ -178,7 +178,8 @@ public class FileStorageService {
 
     public byte[] readRange(FileContent content, long offset, int length) {
         try {
-            return blobs.readRange(content.storageKey(), offset, length);
+            return storageRouter.requireRead(content.storageRootId())
+                    .readRange(content.storageKey(), offset, length);
         } catch (IOException e) {
             throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
                     "Could not read blob content", e);
@@ -197,82 +198,7 @@ public class FileStorageService {
     }
 
     public GcResult collectGarbage(Instant orphanedBefore) {
-        if (orphanedBefore == null) {
-            throw new IllegalArgumentException("GC cutoff is required");
-        }
-        List<GcCandidate> candidates = transactions.execute(status -> jdbc.query(
-                "SELECT b.id, b.storage_backend, b.storage_key"
-                        + " FROM blob_objects b"
-                        + " WHERE b.status IN ('pending', 'committed', 'missing')"
-                        + " AND b.created_at < ?"
-                        + " AND NOT EXISTS ("
-                        + "   SELECT 1 FROM files f"
-                        + "   WHERE f.blob_id = b.id AND f.status = 'active'"
-                        + " )"
-                        + " AND NOT EXISTS ("
-                        + "   SELECT 1 FROM files f"
-                        + "   WHERE f.blob_id = b.id"
-                        + "     AND f.status = 'deleted'"
-                        + "     AND f.deleted_at >= ?"
-                        + " )"
-                        + " ORDER BY b.created_at"
-                        + " LIMIT ? FOR UPDATE SKIP LOCKED",
-                (rs, rowNum) -> new GcCandidate(
-                        rs.getObject("id", UUID.class),
-                        rs.getString("storage_backend"),
-                        rs.getString("storage_key")),
-                Timestamp.from(orphanedBefore), Timestamp.from(orphanedBefore),
-                GC_BATCH_SIZE));
-        int marked = 0;
-        for (GcCandidate candidate : candidates == null ? List.<GcCandidate>of() : candidates) {
-            if (!"local".equals(candidate.storageBackend())) {
-                continue;
-            }
-            try {
-                Boolean changed = transactions.execute(status -> {
-                    int updated = jdbc.update(
-                            "UPDATE blob_objects b SET status = 'deleted'"
-                                    + " WHERE b.id = ? AND b.status IN ('pending', 'committed', 'missing')"
-                                    + " AND NOT EXISTS ("
-                                    + "   SELECT 1 FROM files f"
-                                    + "   WHERE f.blob_id = b.id AND f.status = 'active'"
-                                    + " )"
-                                    + " AND NOT EXISTS ("
-                                    + "   SELECT 1 FROM files f"
-                                    + "   WHERE f.blob_id = b.id"
-                                    + "     AND f.status = 'deleted'"
-                                    + "     AND f.deleted_at >= ?"
-                                    + " )",
-                            candidate.id(), Timestamp.from(orphanedBefore));
-                    return updated == 1;
-                });
-                if (Boolean.TRUE.equals(changed)) {
-                    marked++;
-                    deleteMarkedObject(candidate);
-                }
-            } catch (RuntimeException e) {
-                logger.warn("Blob GC will retry candidate id={}", candidate.id(), e);
-            }
-        }
-        Set<String> liveKeys = new HashSet<>(jdbc.queryForList(
-                "SELECT storage_key FROM blob_objects WHERE status <> 'deleted'", String.class));
-        try {
-            int sweptObjects = blobs.sweepOrphans(liveKeys, orphanedBefore);
-            int sweptStaging = blobs.sweepStaging(orphanedBefore);
-            return new GcResult(marked, sweptObjects, sweptStaging);
-        } catch (IOException e) {
-            throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
-                    "Could not sweep orphaned blob content", e);
-        }
-    }
-
-    private void deleteMarkedObject(GcCandidate candidate) {
-        try {
-            blobs.delete(candidate.storageKey());
-        } catch (IOException e) {
-            logger.warn("Blob GC marked id={} but could not delete content;"
-                    + " orphan sweep will retry", candidate.id(), e);
-        }
+        return maintenance.collectGarbage(orphanedBefore);
     }
 
     private FileRecord persist(StoredBlob stored, NewFile request) {
@@ -294,19 +220,21 @@ public class FileStorageService {
         UUID proposedId = UUID.randomUUID();
         jdbc.update(
                 "INSERT INTO blob_objects"
-                        + " (id, sha256, size_bytes, mime_type, storage_backend, storage_key,"
-                        + " storage_format, status, verified_at, created_at)"
-                        + " VALUES (?, ?, ?, ?, 'local', ?, 1, 'committed', NOW(), NOW())"
-                        + " ON CONFLICT (sha256) DO NOTHING",
+                        + " (id, sha256, size_bytes, mime_type, storage_backend,"
+                        + " storage_root_id, storage_key, storage_format, status,"
+                        + " verified_at, created_at)"
+                        + " VALUES (?, ?, ?, ?, 'local', ?, ?, 1, 'committed', NOW(), NOW())"
+                        + " ON CONFLICT DO NOTHING",
                 proposedId, stored.sha256(), stored.sizeBytes(), mimeType,
-                stored.storageKey());
+                stored.storageRootId(), stored.storageKey());
         List<BlobRow> rows = jdbc.query(
-                "SELECT id, size_bytes, storage_backend, storage_key, status"
+                "SELECT id, size_bytes, storage_backend, storage_root_id, storage_key, status"
                         + " FROM blob_objects WHERE sha256 = ? FOR UPDATE",
                 (rs, rowNum) -> new BlobRow(
                         rs.getObject("id", UUID.class),
                         rs.getLong("size_bytes"),
                         rs.getString("storage_backend"),
+                        rs.getString("storage_root_id"),
                         rs.getString("storage_key"),
                         rs.getString("status")),
                 stored.sha256());
@@ -318,8 +246,7 @@ public class FileStorageService {
             throw new FileStorageException(FileStorageException.Code.BLOB_BACKEND_UNSUPPORTED,
                     "Blob backend is not the local backend");
         }
-        if (row.sizeBytes() != stored.sizeBytes()
-                || !stored.storageKey().equals(row.storageKey())) {
+        if (row.sizeBytes() != stored.sizeBytes()) {
             throw new FileStorageException(FileStorageException.Code.BLOB_SIZE_MISMATCH,
                     "Blob metadata does not match its content");
         }
@@ -327,11 +254,16 @@ public class FileStorageService {
             throw new FileStorageException(FileStorageException.Code.BLOB_QUARANTINED,
                     "Blob content is quarantined");
         }
-        Optional<BlobStat> physical = blobs.stat(stored.storageKey());
-        if (physical.isEmpty() || physical.get().sizeBytes() != stored.sizeBytes()) {
-            throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
-                    "Blob content disappeared while the file row was being committed");
+        if ("deleted".equals(row.status())) {
+            jdbc.update(
+                    "UPDATE blob_objects SET storage_backend = 'local', storage_root_id = ?,"
+                            + " storage_key = ?, status = 'committed', mime_type = COALESCE(mime_type, ?),"
+                            + " verified_at = NOW() WHERE id = ?",
+                    stored.storageRootId(), stored.storageKey(), mimeType, row.id());
+            verifyPhysical(stored.storageRootId(), stored.storageKey(), stored.sizeBytes());
+            return row.id();
         }
+        verifyPhysical(row.storageRootId(), row.storageKey(), row.sizeBytes());
         jdbc.update(
                 "UPDATE blob_objects SET status = 'committed',"
                         + " mime_type = COALESCE(mime_type, ?), verified_at = NOW()"
@@ -341,11 +273,36 @@ public class FileStorageService {
     }
 
     private void ensurePhysicalContent(StoredBlob stored) {
-        Optional<BlobStat> stat = blobs.stat(stored.storageKey());
-        if (stat.isEmpty() || stat.get().sizeBytes() != stored.sizeBytes()) {
+        verifyPhysical(stored.storageRootId(), stored.storageKey(), stored.sizeBytes());
+    }
+
+    private void verifyPhysical(String rootId, String storageKey, long sizeBytes) {
+        Optional<BlobStat> stat = storageRouter.requireRead(rootId).stat(storageKey);
+        if (stat.isEmpty() || stat.get().sizeBytes() != sizeBytes) {
             throw new FileStorageException(FileStorageException.Code.BLOB_CONTENT_LOST,
                     "Blob content is not present after staging");
         }
+    }
+
+    private StoredBlob put(InputStream input, BlobStore store, long maxBytes) {
+        try {
+            return store.put(input, maxBytes);
+        } catch (BlobStoreException e) {
+            if (e.code() == BlobStoreException.Code.QUOTA_EXCEEDED) {
+                throw new FileStorageException(
+                        FileStorageException.Code.FILE_STORAGE_CAPACITY_EXCEEDED,
+                        "No blob storage root has enough capacity", e);
+            }
+            throw e;
+        }
+    }
+
+    public void migrateBlob(UUID blobId, String targetRootId) {
+        maintenance.migrateBlob(blobId, targetRootId);
+    }
+
+    public void removeStorageRoot(String rootId) {
+        maintenance.removeStorageRoot(rootId);
     }
 
     private String json(Map<String, Object> metadata) {
@@ -401,7 +358,19 @@ public class FileStorageService {
             long sizeBytes,
             String mimeType,
             String storageKey,
-            String storageBackend) {
+            String storageBackend,
+            String storageRootId) {
+
+        public FileContent(
+                FileRecord file,
+                String sha256,
+                long sizeBytes,
+                String mimeType,
+                String storageKey,
+                String storageBackend) {
+            this(file, sha256, sizeBytes, mimeType, storageKey, storageBackend,
+                    BlobStorageRoot.DEFAULT_ROOT_ID);
+        }
     }
 
     public record AttachmentBinding(UUID sessionId, UUID messageId, int position) {
@@ -425,13 +394,11 @@ public class FileStorageService {
         }
     }
 
-    private record GcCandidate(UUID id, String storageBackend, String storageKey) {
-    }
-
     private record BlobRow(
             UUID id,
             long sizeBytes,
             String storageBackend,
+            String storageRootId,
             String storageKey,
             String status) {
     }
@@ -463,7 +430,8 @@ public class FileStorageService {
     private static String contentSql() {
         return "SELECT f.id, f.blob_id, f.owner_user_id, f.workspace_id, f.filename, f.kind,"
                 + " f.status, f.metadata::text AS metadata_json, f.created_at, f.deleted_at,"
-                + " b.sha256, b.size_bytes, b.mime_type, b.storage_key, b.storage_backend"
+                + " b.sha256, b.size_bytes, b.mime_type, b.storage_key, b.storage_backend,"
+                + " b.storage_root_id"
                 + " FROM files f JOIN blob_objects b ON b.id = f.blob_id";
     }
 
@@ -485,6 +453,7 @@ public class FileStorageService {
                 rs.getLong("size_bytes"),
                 rs.getString("mime_type"),
                 rs.getString("storage_key"),
-                rs.getString("storage_backend"));
+                rs.getString("storage_backend"),
+                rs.getString("storage_root_id"));
     }
 }

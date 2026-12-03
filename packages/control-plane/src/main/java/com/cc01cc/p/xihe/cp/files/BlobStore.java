@@ -10,7 +10,13 @@ import java.util.Set;
 /** Physical storage boundary for immutable CP-owned file content. */
 public interface BlobStore {
 
+    String rootId();
+
     StoredBlob put(InputStream input, long maxBytes);
+
+    boolean available();
+
+    long remainingCapacityBytes();
 
     Optional<BlobStat> stat(String storageKey);
 

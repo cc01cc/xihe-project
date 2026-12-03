@@ -83,6 +83,8 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        ChatAttachmentTestData.ensureBlobRoot(attachmentsRoot);
+
         String email = "attach-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         ResponseEntity<AuthResponse> reg = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", new RegisterRequest(email, TestDataFactory.PASSWORD, "AttachInt"), AuthResponse.class);
@@ -96,8 +98,8 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
         authToken = jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
 
         sessionId = UUID.randomUUID().toString();
-        Session session = new Session(workspaceId, userId, "Attachment Int Test");
-        session.setId(UUID.fromString(sessionId));
+        Session session = ChatAttachmentTestData.sessionWithConfigSnapshot(
+                workspaceId, userId, UUID.fromString(sessionId), "Attachment Int Test");
         sessionRepository.save(session);
     }
 

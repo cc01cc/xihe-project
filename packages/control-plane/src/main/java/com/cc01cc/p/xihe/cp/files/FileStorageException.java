@@ -9,6 +9,10 @@ public final class FileStorageException extends RuntimeException {
         BLOB_QUARANTINED,
         BLOB_SIZE_MISMATCH,
         BLOB_CONTENT_LOST,
+        BLOB_ROOT_UNAVAILABLE,
+        FILE_STORAGE_CAPACITY_EXCEEDED,
+        FILE_STORAGE_ROOT_IN_USE,
+        STORAGE_ROOT_CONFIG_INVALID,
         FILE_NOT_FOUND
     }
 

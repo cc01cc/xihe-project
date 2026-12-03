@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -110,7 +111,10 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                     String type = rs.getString(2);
                     String defaultText = rs.getString(3);
                     String constraintText = rs.getString(4);
-                    String[] layers = (String[]) rs.getArray(5).getArray();
+                    Object[] rawLayers = (Object[]) rs.getArray(5).getArray();
+                    String[] layers = Arrays.stream(rawLayers)
+                            .map(String.class::cast)
+                            .toArray(String[]::new);
                     String domain = key.substring(0, key.indexOf('.'));
                     String leaf = key.substring(domain.length() + 1);
                     // Resolved after the full row set is known (see installTopLevelKeys): the
