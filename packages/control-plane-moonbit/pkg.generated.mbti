@@ -3,16 +3,40 @@ package "cc01cc/xihe-control-plane-moonbit"
 
 import {
   "moonbitlang/async/http",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
+pub fn base64url_decode(String) -> Bytes?
+
+pub fn base64url_encode(Bytes) -> String
+
+pub fn create_token(@json.Json, String, String, Int64) -> String
+
+pub fn decode_json_part(String) -> @json.Json?
+
+pub fn evaluate_token(JwtKind, String, String, String, JwtUser, Int64) -> JwtVerdict
+
 pub fn format_iso8601(UInt64) -> String
 
 pub fn handle_request(Config, @http.Request) -> Response
 
+pub fn hmac_sha256(String, String) -> Bytes
+
 pub fn parse_non_negative_int(String, Int32) -> Int32
 
+pub fn results_json(Array[JwtCaseResult]) -> String
+
+pub fn run_fixture(String) -> Array[JwtCaseResult]
+
 pub async fn serve(Config, String, Int32) -> Unit
+
+pub fn sign_hs256(String, String, String) -> String
+
+pub fn sign_hs256_json_parts(@json.Json, @json.Json, String) -> String
+
+pub fn split_jwt(String) -> (String, String, String)?
 
 // Errors
 
@@ -26,6 +50,32 @@ pub(all) struct Config {
   started_at : String
 }
 pub fn Config::new(String, String?, String, String, String, String) -> Self
+
+pub(all) struct JwtCaseResult {
+  id : String
+  expected : String
+  actual : String
+  reason : String
+}
+
+pub(all) enum JwtKind {
+  Access
+  Refresh
+}
+
+pub(all) struct JwtUser {
+  exists : Bool
+  status : String
+  deleted : Bool
+  token_version : Int32
+  session_version : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum JwtVerdict {
+  Accept
+  Reject(String)
+}
 
 pub(all) struct Response {
   status : Int32

@@ -80,11 +80,26 @@
 - 包内 `.toolchain/` 从官方 latest 通道安装成功；精确版本校验 PASS，用户 PATH 未变化。
 - 不设置 `MOON_HOME` 时，`build.ps1` 与 `smoke.ps1` 可只依赖包内工具链运行。
 - `moon check --deny-warn --target native`：PASS；暖态 63 ms。
-- `moon test --target native`：5/5 PASS；暖态 1,131 ms。
+- `moon test --target native`：11/11 PASS（含共享 JWT fixture 26/26）。
 - `moon build --release --target native`：PASS；暖态 2,631 ms。
 - 真实监听 smoke：6 个 HTTP/JSON/envelope 用例 PASS。
 - 负例：bounded shutdown PASS；缺 build metadata PASS；端口冲突 PASS。
 - 汇总：9/9 PASS，结果文件 `conformance/results/http-basic.json`。
+- JWT/HS256 runner：`scripts/jwt-conformance.ps1`，共享 auth-policy fixture
+  26 例 PASS，结果文件 `conformance/results/jwt-fixtures.json`。
+
+## JWT/HS256 切片
+
+- 依赖 `gmlewis/sha256@0.18.3` 与 `gmlewis/base64@0.16.15`；二者是 HMAC-SHA256
+  与 base64url 的最小实现，不引入 JWT 框架或 PostgreSQL 客户端。
+- `jwt.mbt` 手写 JWT 结构：base64url、HMAC、header/payload 解析、exp/nbf 边界、
+  `tv`/`sv` 版本比较与用户状态判定。
+- 消费 Java/Go 共享的 `spec/fixtures/auth-policy/jwt-vectors.json`，参数来自
+  fixture，不修改冻结契约。
+- 语言边界：`Bytes::to_string()` 输出调试表示（`b"..."`），bytes→文本必须走
+  `@utf8.decode`；JWT 签名段为空时仍需先解析 header 才能正确区分 `alg=none`。
+- 不承诺生产 JWT 解析：没有 issuer/audience 校验、没有 clock skew、没有
+  constant-time 比较，也没有密钥轮换。
 
 ## 不承诺项
 

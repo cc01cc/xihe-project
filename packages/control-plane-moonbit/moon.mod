@@ -16,4 +16,6 @@ description = "Research-only MoonBit HTTP slice for XH control-plane health, sta
 
 import {
   "moonbitlang/async@0.22.11",
+  "gmlewis/sha256@0.18.3",
+  "gmlewis/base64@0.16.15",
 }

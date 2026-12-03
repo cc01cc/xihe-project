@@ -41,6 +41,9 @@ does not consume JSON manifests.
 - Errors use the OpenAPI `ProblemDetails` envelope and carry `X-Request-ID`.
 - The service can stop after a bounded request count for smoke tests, which
   closes the listener before process exit.
+- JWT/HS256 verification consumes the shared
+  `spec/fixtures/auth-policy/jwt-vectors.json` fixture: 26 cases including
+  signature, algorithm, exp/nbf boundaries, token version and session version.
 
 ## Deliberately absent
 
@@ -59,12 +62,23 @@ does not consume JSON manifests.
 ./scripts/bootstrap-toolchain.ps1
 ./scripts/build.ps1
 ./scripts/smoke.ps1
+./scripts/jwt-conformance.ps1
 ```
 
 The smoke script starts a real listener, checks HTTP status and JSON shape,
 checks the unauthorized envelope, checks missing build metadata, and verifies
 port-conflict failure. Results are written to
 `conformance/results/http-basic.json`.
+
+The JWT runner loads the shared auth-policy fixture through an absolute path,
+evaluates all cases, and writes `conformance/results/jwt-fixtures.json`. It
+exits non-zero if any expected verdict differs.
+
+Fixture runner command:
+
+```powershell
+./scripts/jwt-conformance.ps1
+```
 
 The fixture separates `PASS`, `SKIP`, and `FAIL`:
 

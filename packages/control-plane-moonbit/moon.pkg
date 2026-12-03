@@ -1,11 +1,17 @@
 import {
-  "moonbitlang/async/http" @http,
-  "moonbitlang/async/socket" @socket,
-  "moonbitlang/core/env" @env,
-  "moonbitlang/core/json" @json,
-  "moonbitlang/core/string" @string,
+  "moonbitlang/async/http",
+  "moonbitlang/async/socket",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/core/encoding/utf8",
+  "gmlewis/sha256",
+  "gmlewis/base64",
 }
 
 import {
   "cc01cc/xihe-control-plane-moonbit" @app,
+  "moonbitlang/core/async",
+  "moonbitlang/async/http",
+  "moonbitlang/async/fs",
 } for "test"
