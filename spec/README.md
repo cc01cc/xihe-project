@@ -175,6 +175,7 @@ PLAN-0389 已建立 Workspace/Configuration proposed 草案；Workspace logical 
 - [Workspace Import、Copy、Direct Attach 与 Reuse](workspace/import.md)
 - [Workspace 文件事件](workspace/events.md)
 - [配置 Effective Source 与进程可见性](configuration/env-effective.md)
+- [Provider audit 配置](configuration/provider-audit.md)
 
 PLAN-0495 建立凭据管理 proposed 草案（存储、生命周期与轮换；用户管理 API、交付通道与 UI 分别归 PLAN-0496/0497/0498）：
 

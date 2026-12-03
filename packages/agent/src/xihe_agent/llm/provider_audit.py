@@ -25,6 +25,7 @@ AUDIT_TIER_METADATA = "metadata"
 AUDIT_TIER_OFF = "off"
 AUDIT_TIERS: tuple[str, ...] = (AUDIT_TIER_FULL, AUDIT_TIER_METADATA, AUDIT_TIER_OFF)
 DEFAULT_AUDIT_TIER = AUDIT_TIER_FULL
+PROVIDER_AUDIT_CONFIG_KEY = "providerAudit"
 
 # Original request values recorded next to the body (verbatim, never re-derived).
 PARAM_KEYS: tuple[str, ...] = ("model", "stream", "max_tokens", "temperature", "top_p", "stop", "tool_choice")

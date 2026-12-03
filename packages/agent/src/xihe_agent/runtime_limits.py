@@ -13,6 +13,7 @@ from langchain_core.messages import AnyMessage
 from loguru import logger
 
 from xihe_agent.interfaces.message import Message
+from xihe_agent.llm.provider_audit import PROVIDER_AUDIT_CONFIG_KEY
 
 if TYPE_CHECKING:
     from xihe_agent.config_snapshot import RunConfigSnapshot
@@ -117,7 +118,7 @@ def _resolve_provider_fingerprint_enabled(
 
 # task-103: verbatim provider audit tier. full = bodies stored, metadata = hashes only,
 # off = fingerprint only. Fail-open: unknown values keep the default (full) with a warning.
-_PROVIDER_AUDIT_KEY = "providerAudit"
+_PROVIDER_AUDIT_KEY = PROVIDER_AUDIT_CONFIG_KEY
 
 
 def _resolve_provider_audit_tier(
@@ -126,20 +127,24 @@ def _resolve_provider_audit_tier(
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ) -> str:
     """Effective task-103 audit tier for this run (missing/unrecognized -> full)."""
-    from xihe_agent.llm.provider_audit import DEFAULT_AUDIT_TIER, normalize_tier
+    from xihe_agent.llm.provider_audit import (
+        AUDIT_TIERS,
+        DEFAULT_AUDIT_TIER,
+        normalize_tier,
+    )
 
     entries = snapshot.merge("agent-config", user_overrides, workspace_overrides)
-    raw = entries.get(_PROVIDER_AUDIT_KEY)
+    raw = entries.get(PROVIDER_AUDIT_CONFIG_KEY)
     if raw is None or not raw.strip():
         return DEFAULT_AUDIT_TIER
     tier = normalize_tier(raw)
     if tier == DEFAULT_AUDIT_TIER:
         raw_tier = raw.strip().lower()
-        known = raw_tier in ("full", "metadata", "off")
+        known = raw_tier in AUDIT_TIERS
         if not known:
             logger.warning(
                 "Ignoring invalid {} config value {!r} (keeping {})",
-                _PROVIDER_AUDIT_KEY,
+                PROVIDER_AUDIT_CONFIG_KEY,
                 raw,
                 DEFAULT_AUDIT_TIER,
             )

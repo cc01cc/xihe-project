@@ -23,6 +23,7 @@ from xihe_agent.config_snapshot import RunConfigSnapshot
 from xihe_agent.llm import provider_fingerprint
 from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import AttemptAudit, NativeResponse
+from xihe_agent.llm.provider_audit import PROVIDER_AUDIT_CONFIG_KEY
 
 CANARY = "current-turn-canary-0679"
 OLD_TURN = "historical-turn-text-0679"
@@ -374,7 +375,7 @@ def test_audit_tier_defaults_to_full_when_the_key_is_absent() -> None:
 
 def test_audit_tier_reads_the_three_known_values() -> None:
     for value in ("full", "metadata", "off"):
-        snapshot = _snapshot({"agent-config": {"providerAudit": value}})
+        snapshot = _snapshot({"agent-config": {PROVIDER_AUDIT_CONFIG_KEY: value}})
         assert _resolve_provider_audit_tier(snapshot) == value
 
 
