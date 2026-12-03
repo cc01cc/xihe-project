@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.runtime;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,10 +28,10 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <p>The package ships no Node runtime. This manager pins one official LTS archive per host
  * architecture, downloads only after an explicit admin action, verifies the pinned SHA-256, and
- * atomically publishes a directory under
- * {@code %LOCALAPPDATA%\Xihe\runtimes\node\<version>}. It never writes PATH or the registry, and
- * never invokes an installer. A failed download, checksum, extraction or version probe leaves the
- * previous installation untouched and removes all staging residue.</p>
+ * atomically publishes a directory under the instance data directory
+ * ({@code XIHE_DATA_DIR/node/<version>}). It never writes PATH or the registry, and never invokes
+ * an installer. A failed download, checksum, extraction or version probe leaves the previous
+ * installation untouched and removes all staging residue.</p>
  */
 @Service
 public class NodeRuntimeManager implements ManagedRuntimeService {
@@ -429,10 +429,14 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         if (raw != null && !raw.isBlank()) {
             return Path.of(raw.trim());
         }
+        String dataDir = System.getenv("XIHE_DATA_DIR");
+        if (dataDir != null && !dataDir.isBlank()) {
+            return Path.of(dataDir.trim(), "node");
+        }
         String base = Optional.ofNullable(System.getenv("LOCALAPPDATA"))
                 .filter(value -> !value.isBlank())
                 .orElseGet(() -> System.getProperty("user.home", "."));
-        return Path.of(base, "Xihe", "runtimes", "node");
+        return Path.of(base, "Xihe", "instances", "default", "data", "node");
     }
 
     private record OperationProgress(

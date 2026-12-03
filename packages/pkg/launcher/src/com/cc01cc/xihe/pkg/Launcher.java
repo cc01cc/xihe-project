@@ -684,6 +684,9 @@ public final class Launcher {
         for (ManagerState.State state : manager.list()) {
             refs.addAll(cache.references(parsed.cacheKind, parsed.cacheVersion,
                     Path.of(state.dataRoot()).toAbsolutePath().normalize()));
+            if (parsed.cacheVersion.equalsIgnoreCase(managerVersion(state, parsed.cacheKind))) {
+                refs.add(state.slug() + "(" + state.instanceId() + ")");
+            }
         }
         Path target = cache.versionDir(parsed.cacheKind, parsed.cacheVersion);
         if (!refs.isEmpty()) {
@@ -693,10 +696,20 @@ public final class Launcher {
             return 3;
         }
         boolean existed = Files.exists(target);
-        cache.deleteIfUnreferenced(parsed.cacheKind, parsed.cacheVersion, instances);
+        cache.deleteVersion(parsed.cacheKind, parsed.cacheVersion);
         System.out.println("[launcher] cache delete kind=" + parsed.cacheKind
                 + " version=" + parsed.cacheVersion + " result=" + (existed ? "quarantined" : "missing"));
         return 0;
+    }
+
+    private static String managerVersion(ManagerState.State state, String kind) {
+        return switch (kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT)) {
+            case "app" -> state.appVersion();
+            case "pgsql" -> state.pgVersion();
+            case "node" -> state.nodeVersion();
+            case "mxc" -> state.mxcVersion();
+            default -> null;
+        };
     }
 
     private int cacheStatus(Args parsed, RuntimeCache cache) throws IOException {
@@ -1660,6 +1673,27 @@ public final class Launcher {
                 throw new LauncherException("实例版本混跑被拒绝：" + manifest.slug + " pg=" + manifest.pgVersion
                                 + "，已登记 " + other.slug() + " pg=" + other.pgVersion(),
                         "MVP 所有实例必须使用同一 app/PG 版本");
+            }
+        }
+    }
+
+    private void enforceRunningVersionPolicy(InstanceManifest manifest) {
+        for (ManagerState.State other : manager.list()) {
+            if (other.instanceId().equals(manifest.id)
+                    || !"running".equalsIgnoreCase(other.desiredState())) {
+                continue;
+            }
+            if (knownVersion(manifest.appVersion) && knownVersion(other.appVersion())
+                    && !manifest.appVersion.equalsIgnoreCase(other.appVersion())) {
+                throw new LauncherException("实例版本混跑被拒绝：" + manifest.slug + " app=" + manifest.appVersion
+                                + "，正在运行的 " + other.slug() + " app=" + other.appVersion(),
+                        "先停止版本不同的实例；MVP 不允许不同 app/PG 版本同时运行");
+            }
+            if (knownVersion(manifest.pgVersion) && knownVersion(other.pgVersion())
+                    && !manifest.pgVersion.equalsIgnoreCase(other.pgVersion())) {
+                throw new LauncherException("实例版本混跑被拒绝：" + manifest.slug + " pg=" + manifest.pgVersion
+                                + "，正在运行的 " + other.slug() + " pg=" + other.pgVersion(),
+                        "先停止版本不同的实例；MVP 不允许不同 app/PG 版本同时运行");
             }
         }
     }
@@ -3424,6 +3458,7 @@ public final class Launcher {
 
     private int start() throws Exception {
         Files.createDirectories(dataRoot);
+        enforceRunningVersionPolicy(instance);
         for (String key : List.of("blobs", "workspaces", "runtimeState", "mcpPackages", "mxcRoot", "nodeRoot", "plugins")) {
             Files.createDirectories(instance.path(key, dataDir.resolve(key)));
         }

@@ -65,6 +65,10 @@ final class RuntimeCache {
         if (source == null || !Files.isDirectory(source)) {
             throw new IOException("cache source is not a directory: " + source);
         }
+        Path sourceRoot = source.toAbsolutePath().normalize();
+        if (sourceRoot.startsWith(root) || root.startsWith(sourceRoot)) {
+            throw new IOException("cache source must not overlap the shared cache root: " + source);
+        }
 
         Path stagingRoot = root.resolve(safeKind).resolve(".staging");
         Files.createDirectories(stagingRoot);
@@ -103,13 +107,24 @@ final class RuntimeCache {
                     || !safeVersion.equals(jsonString(text, "version"))) {
                 return false;
             }
-            for (String relative : normalizeRequired(required)) {
-                Path file = target.resolve(relative).normalize();
-                if (!file.startsWith(target) || !Files.isRegularFile(file)) {
+            Map<String, Object> document = InstanceJson.parse(text);
+            Object stored = InstanceJson.get(document, "required");
+            if (!(stored instanceof Map<?, ?> entries)) {
+                return false;
+            }
+            for (Map.Entry<?, ?> entry : entries.entrySet()) {
+                if (!(entry.getKey() instanceof String relative)
+                        || !(entry.getValue() instanceof String expected)
+                        || !verifyFile(target, relative, expected)) {
                     return false;
                 }
-                String expected = jsonString(text, relative);
-                if (expected == null || !expected.equalsIgnoreCase(sha256(file))) {
+            }
+            for (String relative : normalizeRequired(required)) {
+                String expected = entries.get(relative) instanceof String value ? value : null;
+                if (expected == null && !entries.containsKey(relative)) {
+                    expected = jsonString(text, relative);
+                }
+                if (expected == null || !verifyFile(target, relative, expected)) {
                     return false;
                 }
             }
@@ -117,6 +132,17 @@ final class RuntimeCache {
         } catch (IOException | RuntimeException error) {
             return false;
         }
+    }
+
+    private static boolean verifyFile(Path target, String relative, String expected) throws IOException {
+        Path path = Path.of(relative).normalize();
+        if (path.isAbsolute() || path.startsWith("..")) {
+            return false;
+        }
+        Path file = target.resolve(path).normalize();
+        return file.startsWith(target)
+                && Files.isRegularFile(file)
+                && expected.equalsIgnoreCase(sha256(file));
     }
 
     Path materializeDirectory(String kind, String version, Path sourceVersion, Path target)
@@ -151,11 +177,25 @@ final class RuntimeCache {
         if (!refs.isEmpty()) {
             return false;
         }
+        deleteVersion(safeKind, safeVersion);
+        return true;
+    }
+
+    /**
+     * Deletes a cache version after the caller has completed the authoritative reference check.
+     *
+     * <p>Reference discovery is intentionally separate from deletion: the launcher must scan its
+     * manager database (including instance data roots outside the default instances directory),
+     * while this class only owns the atomic quarantine step. Keeping the two steps separate avoids
+     * a second, narrower reference scan that could miss a manager-owned external root.</p>
+     */
+    void deleteVersion(String kind, String version) throws IOException {
+        String safeKind = normalizeKind(kind);
+        String safeVersion = normalizeVersion(version);
         Path target = versionDir(safeKind, safeVersion);
         if (Files.exists(target)) {
             quarantine(target, safeKind, safeVersion, "deleted");
         }
-        return true;
     }
 
     List<String> references(String kind, String version, Path instancesRoot) throws IOException {

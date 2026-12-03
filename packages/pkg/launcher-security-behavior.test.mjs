@@ -624,6 +624,11 @@ test('task-1829: shared runtime cache reuses versions, keeps versions side by si
   assert.equal(second.code, 0, `reuse cache import failed: ${second.stderr}`);
   assert.match(second.stdout, /result=reused/);
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
+  writeFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'tampered-without-required\n');
+  const verifyWithoutRequired = launcher(box, ['cache', 'verify', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']);
+  assert.equal(verifyWithoutRequired.code, 1,
+    'cache verify must use the import marker checksums even when --required is omitted');
 
   const appSource = join(box.root, 'app-source');
   mkdirSync(join(appSource, 'cp'), { recursive: true });
@@ -715,6 +720,33 @@ test('task-1829: cache delete refuses versions referenced by an instance manifes
   assert.ok(!existsSync(join(cacheRoot, 'mxc', '2.0.0')));
 });
 
+test('task-1829: cache delete also honors manager references after a manifest is gone', () => {
+  const box = sandbox('cache-manager-refs');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-source-manager-refs');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'node-manager-ref\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json']).code, 0);
+
+  const externalRoot = join(box.root, 'external-instance');
+  const created = launcher(box, ['status', '--install', box.install, '--instance', 'external-ref',
+    '--data-root', externalRoot, '--app-version', 'app-1', '--pg-version', 'pg-1',
+    '--node-version', '1.0.0', '--no-browser']);
+  assert.equal(created.code, 1, `status should be not-up, got ${created.code}: ${created.stderr}`);
+  rmSync(join(externalRoot, 'instance.json'), { force: true });
+
+  const refused = launcher(box, ['cache', 'delete', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--instances-root', join(box.root, 'empty-instances')]);
+  assert.equal(refused.code, 3,
+    `manager state must protect an external data root, got ${refused.code}: ${refused.stdout}${refused.stderr}`);
+  assert.match(refused.stdout, /external-ref\(/);
+  assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
+});
+
 test('task-1829/D-2001: runtime cache paths stay in launcher code, not instance.json', () => {
   const box = sandbox('cache-paths');
   const instanceId = 'cache-path-instance';
@@ -783,6 +815,24 @@ test('task-1829: MXC materializes managed content without touching the instance 
   assert.equal(readFileSync(join(mxcRoot, 'override.json'), 'utf8'),
     '{"executable":"local-override.exe"}\n');
   assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
+});
+
+test('task-1829: Node, MXC and MCP package roots stay inside each instance data root', () => {
+  const box = sandbox('instance-runtime-roots');
+  for (const instanceId of ['roots-a', 'roots-b']) {
+    const result = launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+      '--no-browser', '--quiet']);
+    assert.notEqual(result.code, 0, `${instanceId} start should fail without a real payload`);
+    const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+    for (const directory of ['node', 'mxc', 'mcp-packages']) {
+      assert.ok(existsSync(join(root, 'data', directory)),
+        `${instanceId} must own data/${directory}`);
+    }
+  }
+  const source = readFileSync(LAUNCHER, 'utf8');
+  assert.match(source, /CP_MCP_NODE_ROOT", nodeRoot\.toString\(\)/);
+  assert.match(source, /CP_MCP_PACKAGE_ROOT", mcpPackages\.toString\(\)/);
+  assert.match(source, /XIHE_WORKSPACE_MXC_INSTALL_DIR", mxcRoot\.toString\(\)/);
 });
 
 test('task-1829: an instance cannot silently switch its shared cache root', () => {
