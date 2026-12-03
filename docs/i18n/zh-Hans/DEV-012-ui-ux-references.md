@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 12
 status: active
 created: 2026-07-01
-updated: 2026-09-03
+updated: 2026-12-03
 doc_type: architecture
 ---
 
@@ -15,8 +15,11 @@ doc_type: architecture
 这篇是设计参考索引，不是组件库清单。羲和使用 Vue 3、reka-ui（含 shadcn-vue 封装层）和 Tailwind v4，
 因此只能借鉴其他产品的布局、交互模式、信息架构和视觉层级，不能直接搬 React/Vue 组件或整套样式系统。
 
-参考项目也不是 XH UI 的契约事实源。全局交互、设计系统与无障碍规则以 [`spec/ui/`](../../../spec/ui/)
+参考项目不是 XH UI 的契约事实源。全局交互、设计系统与无障碍规则以 [`spec/ui/`](../../../spec/ui/)
 和 DEV-010、DEV-011 为准；当参考产品的做法与契约冲突时，以契约为准。
+
+通用标准与行业基线不在本文复制：WCAG 2.2、NN/g 十启发式、Apple HIG、Material 3、
+IBM Carbon、Refactoring UI 的判据与阈值以根池 `ui-review` skill 的行业基线参考为唯一入口。
 
 新增参考前先问两个问题：它对应哪个模块？它提供了哪一种我们还没有的能力？答不上来就不要加进清单。
 
@@ -79,18 +82,17 @@ doc_type: architecture
 - **禁止引入其完整设计系统**：只提取适合 xihe 的交互模式，并在 xihe 的设计 token 下重新实现。
 - **新增参考项目前需评估**：是否与 xihe 的模块职责匹配，是否会造成技术栈冲突。
 
-## 标准与规范（业界权威条目，2026-11-11 核对）
+## 标准与基线
 
-前面几节是「产品参考」（看别人怎么做）；本节是「标准参考」（判对错的依据）。审阅维度见 `DEV-011` §11。
+通用判据不在本文重复：
 
-| 来源 | 用途 | 入口 |
-| --- | --- | --- |
-| Nielsen Norman Group《10 Usability Heuristics》 | 反馈/控制权/一致性/防错/识别优于回忆/错误恢复的判据出处 | https://www.nngroup.com/articles/ten-usability-heuristics/ |
-| W3C WCAG 2.2 Quick Reference | 对比度 4.5:1(1.4.3) / 3:1(1.4.11)、焦点可见(2.4.7)、目标≥24×24(2.5.8)、可访问名(4.1.2) | https://www.w3.org/WAI/WCAG22/quickref/ |
-| Apple Human Interface Guidelines | 触控 44pt、平台一致性、层级与留白基准 | https://developer.apple.com/design/human-interface-guidelines/ |
-| Material 3 | 8dp 网格、状态层（hover/focus/pressed）、触控 48dp、token 体系 | https://m3.material.io/ |
-| IBM Carbon Design System | 企业级表单/表格密度档与可访问性写法（最接近配置面板的产品形态） | https://carbondesignsystem.com/ |
-| Refactoring UI（Wathan & Schoger） | 「层级=字号+字重+色彩」三因子、间距节奏、去边框靠留白 | 书（无公开站点，按章节引） |
+- WCAG 2.2 AA、焦点/键盘/触控/读屏、状态播报 → 根池 `ui-review` 的无障碍参考。
+- 六维、布局与断点、内容与 i18n、动效、业务/AI 状态 → `ui-review` 的对应参考。
+- 引用标准时写「条目 + 阈值 + 换算后的 XH token 值」，来源在 `ui-review` 的行业基线参考查。
 
-**用法约束**：这些是**判据来源**不是抄的对象——数值以条目原文为准，落地换算到 xihe token（`--spacing` 档、`--radius` 档、字阶档）；引条目必须写「哪一条 + 阈值 + 换算后本地值」，抄错数值比不引更糟。
+## 语言
+
+- 参考产品文案不是 XH 文案；落地文案统一走 `zh-Hans` / `en`。
+- 产品名、协议名和代码标识保留英文；不把 `zh-CN`/`en-US` 写进 UI 规范值。
+- 语言切换后布局不得因英文长词撑破。
 

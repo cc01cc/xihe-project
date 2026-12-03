@@ -73,7 +73,9 @@
 ## 代码与安全（Code & Safety）
 
 - 命名遵循语言惯例，术语 `DEV-032`；`catch` 必须记录/转换/重抛（`exception-audit`）。
-- UI 组件/交互 `DEV-010`/`DEV-011` + `packages/ui/AGENTS.md`；Chat/Session 见 `DEV-013/014/017`。
+- UI 审查入口 `ui-review`（根池）：六维、交互模态、无障碍、布局、动效、证据分级与 audit playbook。
+- XH UI delta 见 `DEV-011` 与 `spec/ui/`；UI 组件/交互仍看 `DEV-010`/`packages/ui/AGENTS.md`。
+- Chat/Session 边界见 `DEV-013/014/017`。
 - Service 层保留纯函数边界：配置由调用方解析注入；改 ConfigClient 方向先核对该模块 DEV/调用者。
 - 配置 key 变更同批同步 schema、导入模板、UI 表单、store 域白名单；env/DB 冲突显式不静默（`DEV-003`）。
 - 文件操作不得静默失败或绕过 `apply_patch` best-effort rollback；仍走授权/审批 gate。
