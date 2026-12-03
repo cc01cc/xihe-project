@@ -3,12 +3,11 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerJson;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Set;
 import java.util.UUID;
 
@@ -160,10 +159,7 @@ public final class TriggerValidation {
     }
 
     private static Set<String> fieldNames(ObjectNode object) {
-        Set<String> names = new HashSet<>();
-        Iterator<String> iterator = object.fieldNames();
-        iterator.forEachRemaining(names::add);
-        return names;
+        return new HashSet<>(object.propertyNames());
     }
 
     private static String requiredString(ObjectNode object, String key, int maxLength) {

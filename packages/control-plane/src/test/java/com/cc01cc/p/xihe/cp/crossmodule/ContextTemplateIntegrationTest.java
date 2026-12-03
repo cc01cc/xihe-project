@@ -123,7 +123,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     private String workspaceId;
     private String principalId;
     private String principalInstructions;
-    private com.fasterxml.jackson.databind.JsonNode principalPermissions;
+    private tools.jackson.databind.JsonNode principalPermissions;
     private com.cc01cc.p.xihe.cp.support.TestRestClient patchClient;
 
     @BeforeEach

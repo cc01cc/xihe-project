@@ -23,7 +23,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -246,7 +246,7 @@ class ScheduledTaskApiServiceTest {
     private ScheduledTaskApiService serviceWithOrgUnitGrant(String atom) {
         UUID unit = UUID.fromString("00000000-0000-4000-8000-0000000000a0");
         UUID role = UUID.fromString("22222222-2222-4222-8222-222222222221");
-        var permissions = new com.fasterxml.jackson.databind.ObjectMapper().createArrayNode();
+        var permissions = new tools.jackson.databind.ObjectMapper().createArrayNode();
         permissions.addObject().put("actionClass", atom).put("resource", "*");
         OrgUnitGrantSource source = member -> new OrgUnitGrantExpander.Rows(
                 List.of(new OrgUnitGrantExpander.UnitRow(unit, "root")),

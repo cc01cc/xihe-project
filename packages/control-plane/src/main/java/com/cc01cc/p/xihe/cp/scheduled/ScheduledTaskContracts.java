@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 

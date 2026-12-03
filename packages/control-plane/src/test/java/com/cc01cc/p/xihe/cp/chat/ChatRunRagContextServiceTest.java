@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.rag.RagRunSearchPort;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -135,7 +135,7 @@ class ChatRunRagContextServiceTest {
         assertEquals(context.workspaceId(), restored.workspaceId());
     }
 
-    private com.fasterxml.jackson.databind.JsonNode snapshot(String body) {
+    private tools.jackson.databind.JsonNode snapshot(String body) {
         return json.createObjectNode().set("template", json.createObjectNode().put("bodySource", body));
     }
 }

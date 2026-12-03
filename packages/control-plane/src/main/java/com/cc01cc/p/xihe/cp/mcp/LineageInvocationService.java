@@ -7,11 +7,11 @@ import com.cc01cc.p.xihe.cp.entity.McpAttempt;
 import com.cc01cc.p.xihe.cp.entity.McpInvocation;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentLineageInvocationRepository;
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.StreamReadFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -324,7 +324,7 @@ public class LineageInvocationService {
             if (objectMapper.writeValueAsBytes(admission).length > MAX_CONTINUATION_ADMISSION_BYTES) {
                 throw reconciliation("Lineage mutation history exceeds the continuation limit");
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw reconciliation("Lineage mutation history is unavailable", e);
         }
         return new ContinuationAdmission(completed, lineageRunIds);
@@ -431,16 +431,16 @@ public class LineageInvocationService {
         } catch (IllegalArgumentException e) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "MCP tool call arguments are invalid", e);
-        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
+        } catch (JacksonException | NoSuchAlgorithmException e) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "MCP tool call arguments are invalid", e);
         }
     }
 
-    private static String canonicalJson(JsonNode value) throws JsonProcessingException {
+    private static String canonicalJson(JsonNode value) throws JacksonException {
         if (value.isObject()) {
             Map<String, JsonNode> sorted = new TreeMap<>();
-            value.fields().forEachRemaining(entry -> sorted.put(entry.getKey(), entry.getValue()));
+            value.properties().forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
             List<String> members = new ArrayList<>(sorted.size());
             for (Map.Entry<String, JsonNode> entry : sorted.entrySet()) {
                 members.add(STRICT_JSON.writeValueAsString(entry.getKey()) + ":" + canonicalJson(entry.getValue()));

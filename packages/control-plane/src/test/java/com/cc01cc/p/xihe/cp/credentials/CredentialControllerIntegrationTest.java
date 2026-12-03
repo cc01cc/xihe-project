@@ -18,8 +18,8 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,7 +108,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         // 结构化断言（BL-432）：不按「全 body 搜 4 位末串」判——响应含 fingerprint（64 hex）与 id/ownerId（UUID），
         // 随机十六进制偶然出现 "6789" 会让断言假红（2026-11-07 L2 run2 实测 flake），与密钥是否泄漏无关。
         JsonNode view = parse(created.getBody());
-        view.fieldNames().forEachRemaining(name -> {
+        view.propertyNames().forEach(name -> {
             String lower = name.toLowerCase(java.util.Locale.ROOT);
             assertFalse(lower.contains("suffix") || lower.contains("last4") || lower.contains("tail")
                             || lower.contains("masked") || lower.contains("preview"),
@@ -367,7 +367,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
             grantRepository.save(direct);
             return;
         }
-        com.fasterxml.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
         direct.getPermissions().forEach(merged::add);
         newAtoms.forEach(merged::add);
         direct.setPermissions(merged);
@@ -384,7 +384,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }
@@ -410,7 +410,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
     private static String field(String json, String name) {
         try {
             return new ObjectMapper().readTree(json).get(name).asText();
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }

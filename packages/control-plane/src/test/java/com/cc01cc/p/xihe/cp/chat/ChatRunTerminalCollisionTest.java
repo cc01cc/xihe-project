@@ -103,7 +103,7 @@ class ChatRunTerminalCollisionTest extends AbstractIntegrationTest {
         Session session = new Session(workspaceId, userId, "Collision Test");
         session.setId(UUID.fromString(sessionId));
         session.setConfigSnapshot(
-                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
+                tools.jackson.databind.node.JsonNodeFactory.instance.objectNode());
         sessionRepository.save(session);
 
         requestQueue.clear();

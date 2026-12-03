@@ -16,10 +16,10 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.GIT_LOG_DEFAULT_LIMIT;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.STATELESS_PROTOCOL_VERSION;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -280,7 +280,7 @@ public class McpProxyDispatch {
                 raw = raw.substring(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX.length());
             }
             return raw;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
                     "Tool arguments must be valid JSON", e);
         }
@@ -408,7 +408,7 @@ public class McpProxyDispatch {
         JsonNode arguments;
         try {
             arguments = objectMapper.readTree(body).path("params").path("arguments");
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw McpProxyArgs.gitInvalidArguments("Tool arguments must be valid JSON", e);
         }
         if (!arguments.isObject() && !arguments.isMissingNode()) {
@@ -433,7 +433,7 @@ public class McpProxyDispatch {
                 throw McpProxyArgs.invalidSkillArgument();
             }
             return SkillReadService.requireSkillIdArgument(skill.textValue()).toString();
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.BAD_REQUEST,
                     SkillReadService.INVALID_ARGUMENTS,
                     "Tool arguments must be valid JSON", e);

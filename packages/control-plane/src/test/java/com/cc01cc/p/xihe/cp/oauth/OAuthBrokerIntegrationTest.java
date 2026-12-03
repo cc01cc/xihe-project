@@ -28,7 +28,7 @@ import com.cc01cc.p.xihe.cp.entity.OAuthCredential;
 import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.OAuthCredentialRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import ch.qos.logback.classic.spi.ILoggingEvent;

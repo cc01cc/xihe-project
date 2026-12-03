@@ -14,8 +14,8 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.Face;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -204,17 +204,17 @@ public class AgentSpawnAuthorizationService {
             return invocation.authorizationBody();
         }
         try {
-            com.fasterxml.jackson.databind.node.ObjectNode body =
-                    (com.fasterxml.jackson.databind.node.ObjectNode) POLICY_BODY_MAPPER
+            tools.jackson.databind.node.ObjectNode body =
+                    (tools.jackson.databind.node.ObjectNode) POLICY_BODY_MAPPER
                             .readTree(invocation.authorizationBody());
-            com.fasterxml.jackson.databind.node.ObjectNode arguments =
-                    (com.fasterxml.jackson.databind.node.ObjectNode) body.path("params").path("arguments");
+            tools.jackson.databind.node.ObjectNode arguments =
+                    (tools.jackson.databind.node.ObjectNode) body.path("params").path("arguments");
             if (arguments == null || arguments.isMissingNode()) {
                 return invocation.authorizationBody();
             }
             arguments.put("target", hierarchy.get(0));
             return body.toString();
-        } catch (JsonProcessingException | ClassCastException notJson) {
+        } catch (JacksonException | ClassCastException notJson) {
             return invocation.authorizationBody();
         }
     }

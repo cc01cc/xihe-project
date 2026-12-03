@@ -4,8 +4,8 @@ import com.cc01cc.p.xihe.cp.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisor;
 import com.cc01cc.p.xihe.cp.policy.HookInvocation;
 import com.cc01cc.p.xihe.cp.policy.HookVerdict;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

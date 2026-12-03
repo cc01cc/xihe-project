@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -46,7 +46,7 @@ final class ConfigKeyValueValidator {
             problems.add(key + ": constraint must be a JSON object");
             return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject", null);
         }
-        node.fieldNames().forEachRemaining(field -> {
+        node.propertyNames().forEach(field -> {
             if (!CONSTRAINT_FIELDS.contains(field)) {
                 problems.add(key + ": unknown constraint field " + field);
             }

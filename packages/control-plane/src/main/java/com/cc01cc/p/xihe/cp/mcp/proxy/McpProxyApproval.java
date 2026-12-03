@@ -5,8 +5,8 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REQUEST_
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REJECTED_JSONRPC_CODE;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REJECTED_CODE;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.context.summary;
 
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ArrayNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

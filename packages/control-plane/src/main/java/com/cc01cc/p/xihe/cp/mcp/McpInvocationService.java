@@ -475,7 +475,7 @@ public class McpInvocationService {
 
     /** task-1745: the per-call subset of the CP-frozen roots for this tool call. */
     public Optional<String> rootGrantsHeaderForCall(String runId, String toolName,
-                                                    com.fasterxml.jackson.databind.JsonNode arguments) {
+                                                    tools.jackson.databind.JsonNode arguments) {
         if (runRootGrants == null) {
             return Optional.empty();
         }

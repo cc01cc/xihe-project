@@ -123,10 +123,10 @@ class TeamTaskServiceTest {
         return t;
     }
 
-    private com.fasterxml.jackson.databind.JsonNode json(List<String> values) {
-        return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
+    private tools.jackson.databind.JsonNode json(List<String> values) {
+        return tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
                 .addAll(values.stream()
-                        .map(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance::textNode)
+                        .map(tools.jackson.databind.node.JsonNodeFactory.instance::textNode)
                         .toList());
     }
 

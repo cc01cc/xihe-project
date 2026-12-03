@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.skill;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,13 +8,10 @@ import java.util.List;
 /**
  * PLAN-0628 M2a-③ (D28-42): the <b>read-only replay</b> projection of a Run's frozen skills listing.
  *
- * <p>The stored document ({@code chat_runs.skills_snapshot}) is a Jackson-2 {@link JsonNode}, and
- * PLAN-0633 C1 forbids that node from reaching HTTP (Jackson 3 would introspect it as a bean and the
- * wire would carry {@code nodeType}/{@code array}/… instead of the document). This record is the
- * explicit typed exit: every field below is projected through a scalar read
+ * <p>The stored document ({@code chat_runs.skills_snapshot}) is a JSON {@link JsonNode}. This record
+ * is the explicit typed exit: every field below is projected through a scalar read
  * ({@code .path(...).asText()/asInt()/asBoolean()}), so no node is part of the response graph. The
- * two mechanical gates ({@code Jackson2NodeWireScanTest} statically, {@code Jackson2NodeWireInterceptor}
- * at runtime) therefore see a plain record.
+ * source gate therefore sees a plain record.
  *
  * <p><b>Replay only, never a gate.</b> Nothing in this projection is consulted while a Run executes —
  * the listing the model sees is rendered from the same document at dispatch (D28-39); this view exists

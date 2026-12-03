@@ -28,8 +28,8 @@ class RequesterAuthorityAllowsForUserEquivalenceTest {
 
     private static final UUID WORKSPACE = UUID.randomUUID();
     private static final String USER_ID = "22222222-2222-4222-8222-222222222222";
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper JSON =
+            new tools.jackson.databind.ObjectMapper();
 
     private final GrantIntersectionEvaluator evaluator = new GrantIntersectionEvaluator();
     private AuthorizationGrantRepository grants;
@@ -58,7 +58,7 @@ class RequesterAuthorityAllowsForUserEquivalenceTest {
         String json = "[{\"actionClass\":\"" + actionClass + "\",\"resource\":\"" + resource + "\"}]";
         try {
             when(grant.getPermissions()).thenReturn(JSON.readTree(json));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalStateException("bad fixture json: " + json, e);
         }
         return grant;

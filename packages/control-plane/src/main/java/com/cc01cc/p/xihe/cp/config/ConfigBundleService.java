@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -118,7 +118,7 @@ public class ConfigBundleService {
         byte[] manifestBytes;
         try {
             manifestBytes = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest);
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "BUNDLE_EXPORT_FAILED",
                     "Failed to serialise the bundle manifest", e);
         }
@@ -303,7 +303,7 @@ public class ConfigBundleService {
         JsonNode root;
         try {
             root = objectMapper.readTree(manifestBytes);
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw invalid("INVALID_MANIFEST", "Manifest is not valid JSON");
         }
         if (root == null || !root.isObject()) {

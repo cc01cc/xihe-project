@@ -61,7 +61,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         principal.setCreatedByUserId(userId);
         principalId = principals.save(principal).getId().toString();
         workspaceAgents.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(
-                principalId, workspaceId, com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode()));
+                principalId, workspaceId, tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()));
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId, "parity-" + UUID.randomUUID());
         connectionId = connection.getId().toString();

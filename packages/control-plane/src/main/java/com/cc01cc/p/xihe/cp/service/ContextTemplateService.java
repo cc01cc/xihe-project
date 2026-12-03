@@ -4,11 +4,11 @@ import com.cc01cc.p.xihe.cp.config.ConfigDomainSchema;
 import com.cc01cc.p.xihe.cp.config.ConfigLayerResolver;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -332,7 +332,7 @@ public class ContextTemplateService {
         entries.forEach((key, value) -> {
             try {
                 root.set(key, objectMapper.readTree(value));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 root.put(key, value);
             }
         });
@@ -358,7 +358,7 @@ public class ContextTemplateService {
             return Map.of("templates", objectMapper.writeValueAsString(
                             objectMapper.createArrayNode().add(builtinTemplate())),
                     "defaultTemplate", objectMapper.writeValueAsString(ref));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unable to serialize built-in context template", e);
         }
     }
@@ -415,7 +415,7 @@ public class ContextTemplateService {
     private String writeJson(JsonNode value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unable to serialize context template config", e);
         }
     }

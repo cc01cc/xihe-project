@@ -4,8 +4,8 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -88,7 +88,8 @@ class SkillBindingFaceParityContractTest extends AbstractReusableIntegrationTest
 
     private Map<String, Object> problem(ResponseEntity<String> response) throws Exception {
         Map<String, Object> fields = new LinkedHashMap<>();
-        java.util.Iterator<Map.Entry<String, JsonNode>> iterator = parse(response.getBody()).fields();
+        java.util.Iterator<Map.Entry<String, JsonNode>> iterator =
+                parse(response.getBody()).properties().iterator();
         while (iterator.hasNext()) {
             Map.Entry<String, JsonNode> entry = iterator.next();
             fields.put(entry.getKey(), objectMapper.convertValue(entry.getValue(), Object.class));

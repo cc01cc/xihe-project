@@ -14,8 +14,8 @@ import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import org.springframework.data.domain.Pageable;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -333,7 +333,7 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
 
     @Test
     void workspaceLessLeaseCapIsAnExplicitEmptyArray() {
-        com.fasterxml.jackson.databind.JsonNode cap = chatController.leaseCapFor(
+        tools.jackson.databind.JsonNode cap = chatController.leaseCapFor(
                 new SessionParticipantService.Responder(UUID.randomUUID(), "AGENT", UUID.randomUUID()), null,
                 UUID.randomUUID().toString());
         assertTrue(cap.isArray(), "D-697: the cap is an array, not null");

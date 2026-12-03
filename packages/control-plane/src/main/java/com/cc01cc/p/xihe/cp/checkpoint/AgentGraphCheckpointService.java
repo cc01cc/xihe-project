@@ -5,9 +5,9 @@ import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -539,7 +539,7 @@ public class AgentGraphCheckpointService {
     private int serializedSize(Object value) {
         try {
             return objectMapper.writeValueAsBytes(value).length;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "CHECKPOINT_STORAGE_UNAVAILABLE", "Checkpoint response is unavailable");
         }
@@ -672,7 +672,7 @@ public class AgentGraphCheckpointService {
     private Map<String, Object> parseMetadata(String json) {
         try {
             return normalizeMetadata(objectMapper.readValue(json, METADATA_TYPE));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "CHECKPOINT_STORAGE_UNAVAILABLE", "Checkpoint metadata is unavailable");
         }
@@ -681,7 +681,7 @@ public class AgentGraphCheckpointService {
     private String json(Map<String, Object> value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw invalid("metadata is invalid");
         }
     }

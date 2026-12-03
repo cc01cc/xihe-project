@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.provider;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.StreamReadFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -89,7 +89,7 @@ public class ApiRequestValidator {
                 }
                 walk(body, body, "$", input, shape, errors);
             }
-        } catch (java.io.IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             errors.add(new Diagnostic("INVALID_JSON", "$", "Invalid JSON or duplicate object key"));
         }
         return new Result(errors.isEmpty(), List.copyOf(errors));
@@ -98,7 +98,7 @@ public class ApiRequestValidator {
     private void walk(JsonNode root, JsonNode value, String path, String input, String shape,
                       List<Diagnostic> errors) {
         if (value.isObject()) {
-            Iterator<Map.Entry<String, JsonNode>> fields = value.fields();
+            Iterator<Map.Entry<String, JsonNode>> fields = value.properties().iterator();
             while (fields.hasNext()) {
                 var field = fields.next();
                 if (!variableTokens(field.getKey(), path, errors).isEmpty()) {
@@ -188,7 +188,7 @@ public class ApiRequestValidator {
     }
 
     /** Shared non-array sentinel so a missing container is "invalid shape", never a null dereference. */
-    private static final JsonNode MISSING = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+    private static final JsonNode MISSING = tools.jackson.databind.node.MissingNode.getInstance();
 
     /** Left-to-right scanner mirrored by Agent tokenize; never activates nested foreign literals. */
     private List<String> variableTokens(String value, String path, List<Diagnostic> errors) {
@@ -224,7 +224,7 @@ public class ApiRequestValidator {
         String source = snapshot.path("template").path("bodySource").asText("");
         try {
             return containsRag(strict.readTree(source));
-        } catch (java.io.IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalArgumentException("Invalid admission template JSON", e);
         }
     }
@@ -237,7 +237,7 @@ public class ApiRequestValidator {
             return variableTokens(node.asText(), "$", new ArrayList<>()).contains("${xh.rag_context}");
         }
         if (node.isObject()) {
-            Iterator<String> keys = node.fieldNames();
+            Iterator<String> keys = node.propertyNames().iterator();
             while (keys.hasNext()) {
                 if (variableTokens(keys.next(), "$", new ArrayList<>()).contains("${xh.rag_context}")) {
                     return true;

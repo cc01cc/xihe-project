@@ -8,7 +8,7 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
@@ -433,8 +433,8 @@ class WakeDispatchServiceTest {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore).append(eq(SESSION_ID.toString()), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
-        com.fasterxml.jackson.databind.node.ObjectNode body =
-                (com.fasterxml.jackson.databind.node.ObjectNode) payload.getValue();
+        tools.jackson.databind.node.ObjectNode body =
+                (tools.jackson.databind.node.ObjectNode) payload.getValue();
         return body.path("reason").asText(null);
     }
 
@@ -442,7 +442,7 @@ class WakeDispatchServiceTest {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore).append(eq(SESSION_ID.toString()), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
-        com.fasterxml.jackson.databind.node.ObjectNode body = (com.fasterxml.jackson.databind.node.ObjectNode) payload.getValue();
+        tools.jackson.databind.node.ObjectNode body = (tools.jackson.databind.node.ObjectNode) payload.getValue();
         assertEquals(outcome, body.path("outcome").asText());
         assertEquals(ROUND, body.path("wakeRoundId").asText());
     }

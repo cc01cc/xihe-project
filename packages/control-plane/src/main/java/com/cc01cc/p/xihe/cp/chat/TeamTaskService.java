@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.entity.TeamTask;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.TeamTaskRepository;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -562,9 +562,9 @@ public class TeamTaskService {
     }
 
     private JsonNode jsonArray(List<String> values) {
-        return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance
+        return tools.jackson.databind.node.JsonNodeFactory.instance
                 .arrayNode().addAll(values.stream()
-                        .map(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance::textNode)
+                        .map(tools.jackson.databind.node.JsonNodeFactory.instance::textNode)
                         .toList());
     }
 

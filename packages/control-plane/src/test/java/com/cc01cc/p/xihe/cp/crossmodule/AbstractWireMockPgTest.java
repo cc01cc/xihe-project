@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.crossmodule;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,7 +63,6 @@ public abstract class AbstractWireMockPgTest extends AbstractIntegrationTest {
     void setUp() {
         baseUrl = "http://localhost:" + port;
         restClient = new TestRestClient();
-        restClient.getInterceptors().add(com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor.INSTANCE);
         restClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(HttpStatusCode statusCode) {

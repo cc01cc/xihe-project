@@ -29,9 +29,9 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -893,7 +893,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
             seeded.setConfigValue(merged.toString());
             seeded.setUpdatedBy("test-fixture");
             return configJpaRepository.saveAndFlush(seeded);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException | ClassCastException cause) {
+        } catch (tools.jackson.core.JacksonException | ClassCastException cause) {
             throw new IllegalStateException(
                     "Seeded agent-config document is not a JSON array: id=" + seeded.getId(), cause);
         }

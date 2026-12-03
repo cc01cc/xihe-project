@@ -24,8 +24,8 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_READ_T
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_SEARCH_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TOOLS_LIST_PROBE_BODY;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

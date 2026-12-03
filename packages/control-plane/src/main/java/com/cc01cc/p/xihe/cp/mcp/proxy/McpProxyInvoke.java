@@ -12,7 +12,7 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SPAWN_AGENT_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.ACQUIRE_CREDENTIAL_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SKILL_READ_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

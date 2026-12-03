@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.event;
 
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +44,7 @@ public final class TriggerRecords {
             return new Origin(root, event.id(), event.automationDepth() + 1);
         }
 
-        public static Origin fromJson(com.fasterxml.jackson.databind.JsonNode node) {
+        public static Origin fromJson(tools.jackson.databind.JsonNode node) {
             if (node == null || node.isNull() || node.isMissingNode()) {
                 return new Origin(null, null, 0);
             }

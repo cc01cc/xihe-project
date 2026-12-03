@@ -24,9 +24,9 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -403,7 +403,7 @@ class AgentCapWriteGateBoundaryTest extends AbstractReusableIntegrationTest {
     private JsonNode json(String value) {
         try {
             return objectMapper.readTree(value);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException cause) {
+        } catch (tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException(value, cause);
         }
     }

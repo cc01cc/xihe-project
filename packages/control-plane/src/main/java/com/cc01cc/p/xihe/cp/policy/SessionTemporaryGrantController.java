@@ -3,8 +3,8 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,20 +41,18 @@ import java.util.Map;
  * "absent" from "another session's").</p>
  *
  * <p><b>Wire binding (task-200).</b> The body is bound as a plain {@code Map<String, Object>}, not as
- * a node: Boot 4 hands request bodies to the Jackson-3 mapper, which cannot construct a Jackson-2
- * {@code com.fasterxml.jackson.databind.JsonNode}, so the original binding answered 500 before this
- * handler ever ran. The map is the wire shape only; the {@code atoms} array is tree-ified inside the
- * handler (Jackson 2, the CP's policy tree) and {@code ttlSeconds} is validated here, so every rule
- * downstream — including "unknown atom field" and "absent resource means wildcard" — stays exactly
- * where it was. This is the same split {@code AgentPrincipalWireBody.parseCreate} uses for the
- * principal face; {@code architecture.Jackson2NodeInboundScanTest} guards it.</p>
+ * a raw node, so the service keeps its single write-side shape gate. The map is the wire shape only;
+ * the {@code atoms} array is tree-ified inside the handler (the CP's JSON tree) and
+ * {@code ttlSeconds} is validated here, so every rule downstream — including "unknown atom field"
+ * and "absent resource means wildcard" — stays exactly where it was. This is the same split
+ * {@code AgentPrincipalWireBody.parseCreate} uses for the principal face.</p>
  */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/temporary-grants")
 public class SessionTemporaryGrantController {
 
     private final SessionTemporaryGrantService service;
-    /** Jackson 2: the CP policy tree. Used <em>inside</em> the handler, never as a binding type. */
+    /** Jackson 3: the CP policy tree. Used <em>inside</em> the handler, never as a binding type. */
     private final ObjectMapper objectMapper;
 
     public SessionTemporaryGrantController(SessionTemporaryGrantService service,
@@ -136,7 +134,7 @@ public class SessionTemporaryGrantController {
     }
 
     /**
-     * The {@code atoms} array as the service's Jackson-2 tree. The map is only the wire shape: the
+     * The {@code atoms} array as the service's JSON tree. The map is only the wire shape: the
      * tree is built here so the service keeps its single write-side shape gate (unknown field,
      * non-object atom, absent-vs-null {@code resource} all still answer from {@code parseAtoms}).
      */

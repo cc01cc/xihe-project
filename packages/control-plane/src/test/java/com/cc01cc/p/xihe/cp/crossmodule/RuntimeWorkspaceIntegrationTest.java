@@ -29,7 +29,6 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.support.Jackson2NodeWire;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
@@ -709,7 +708,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 new org.springframework.http.HttpEntity<>(userHeaders),
                 String.class);
         assertEquals(200, raw.getStatusCode().value());
-        Jackson2NodeWire.assertClean(raw.getBody(), "GET /api/v1/workspaces/{id}/environment");
         assertTrue(raw.getBody().contains("\"fileOperations\":{\"contractVersion\":\"v1\""),
                 "fileOperations must reach the wire as a plain document: " + raw.getBody());
     }

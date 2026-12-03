@@ -14,7 +14,7 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,13 +124,13 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     private static String idOf(String json) {
         try {
             return objectMapperStatic().readTree(json).path("id").asText();
-        } catch (IOException cause) {
+        } catch (tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException("invalid JSON: " + json, cause);
         }
     }
 
-    private static com.fasterxml.jackson.databind.ObjectMapper objectMapperStatic() {
-        return new com.fasterxml.jackson.databind.ObjectMapper();
+    private static tools.jackson.databind.ObjectMapper objectMapperStatic() {
+        return new tools.jackson.databind.ObjectMapper();
     }
 
     private JsonNode getWorkspace(String workspaceId) throws IOException {
@@ -156,8 +156,6 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     private com.cc01cc.p.xihe.cp.support.TestRestClient patchTemplate() {
         com.cc01cc.p.xihe.cp.support.TestRestClient client = new com.cc01cc.p.xihe.cp.support.TestRestClient(
                 new org.springframework.http.client.JdkClientHttpRequestFactory());
-        client.getInterceptors().add(
-                com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor.INSTANCE);
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
@@ -170,7 +168,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     private static String problemCode(String body) {
         try {
             return objectMapperStatic().readTree(body).path("code").asText();
-        } catch (IOException cause) {
+        } catch (tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException("invalid problem JSON: " + body, cause);
         }
     }

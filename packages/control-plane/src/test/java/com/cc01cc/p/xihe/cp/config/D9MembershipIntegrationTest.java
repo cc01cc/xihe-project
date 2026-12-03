@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;

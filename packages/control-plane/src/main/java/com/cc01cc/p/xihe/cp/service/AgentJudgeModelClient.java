@@ -5,9 +5,9 @@ import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -181,7 +181,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
                     .POST(HttpRequest.BodyPublishers.ofString(
                             objectMapper.writeValueAsString(payload), StandardCharsets.UTF_8))
                     .build();
-        } catch (RuntimeException | JsonProcessingException build) {
+        } catch (RuntimeException build) {
             throw failure(JudgeException.Kind.FAILED, "judge request could not be built", requestId);
         }
     }
@@ -192,7 +192,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         JsonNode envelope;
         try {
             envelope = objectMapper.readTree(body);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw failure(JudgeException.Kind.FAILED, "judge envelope is not JSON", requestId);
         }
         if (envelope == null || !envelope.isObject()) {
@@ -223,7 +223,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
             JsonNode problem = objectMapper.readTree(body);
             return problem == null ? ""
                     : truncate(problem.path("code").asText(""), PROBLEM_CODE_MAX_CHARS);
-        } catch (JsonProcessingException notJson) {
+        } catch (JacksonException notJson) {
             return "";
         }
     }

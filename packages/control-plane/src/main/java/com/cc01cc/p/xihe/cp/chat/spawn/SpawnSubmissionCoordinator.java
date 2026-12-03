@@ -16,10 +16,10 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -179,7 +179,7 @@ public class SpawnSubmissionCoordinator {
                 throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_ARGUMENTS_CHANGED",
                         "MCP spawn arguments do not match the durable Agent tool call");
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=spawn_mcp_arguments_rejected failureType={}",
                     e.getClass().getSimpleName());
             throw SpawnAgents.invalidSpawnArguments();
@@ -364,7 +364,7 @@ public class SpawnSubmissionCoordinator {
         publishSpawnedHint(parentSession.getId().toString(), childSession.getId().toString(),
                 childRun.getId().toString());
 
-        com.fasterxml.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
         detail.put("authorizationAction", "SPAWN_AGENT");
         detail.put("parentSessionId", parentSession.getId().toString());
         detail.put("parentRunId", parentRun.getId().toString());

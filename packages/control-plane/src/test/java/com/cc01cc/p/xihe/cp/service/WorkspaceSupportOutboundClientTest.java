@@ -141,7 +141,7 @@ class WorkspaceSupportOutboundClientTest {
                 "http://runtime",
                 "service-secret",
                 mock(JobStateService.class),
-                new com.fasterxml.jackson.databind.ObjectMapper(),
+                new tools.jackson.databind.ObjectMapper(),
                 mock(WorkspaceEventManager.class),
                 mock(AuditLogger.class),
                 mock(AuthzContext.class),

@@ -21,7 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
@@ -556,7 +556,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     private Session newParentSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
-        com.fasterxml.jackson.databind.node.ObjectNode snapshot = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode snapshot = objectMapper.createObjectNode();
         snapshot.putObject("values");
         session.setConfigSnapshot(snapshot);
         return session;
@@ -607,9 +607,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 new WorkspaceAgent(principalId.toString(), workspaceId, capNode()));
     }
 
-    private com.fasterxml.jackson.databind.node.ArrayNode capNode() {
-        com.fasterxml.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
-        com.fasterxml.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
+    private tools.jackson.databind.node.ArrayNode capNode() {
+        tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
         atom.put("actionClass", "read");
         cap.add(atom);
         return cap;

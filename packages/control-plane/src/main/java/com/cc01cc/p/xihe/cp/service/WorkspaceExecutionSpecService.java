@@ -30,7 +30,7 @@ public class WorkspaceExecutionSpecService {
     /** PLAN-0641 T7.5/T7.2: the shared resolver owns executions-spec roots (primary + access). */
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private tools.jackson.databind.ObjectMapper objectMapper;
 
     public WorkspaceExecutionSpecService(WorkspaceRepository workspaceRepository,
                                          WorkspaceExecutionSpecRepository specRepository,

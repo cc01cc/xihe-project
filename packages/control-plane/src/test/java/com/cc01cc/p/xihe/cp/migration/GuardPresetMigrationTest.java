@@ -87,14 +87,14 @@ class GuardPresetMigrationTest {
         List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
                 + " AND domain = 'agent-config' AND config_key = 'templates'");
         assertEquals(1, templateRows.size(), "exactly one builtin templates row at the instance layer");
-        com.fasterxml.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
+        tools.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
         assertEquals("00000000-0000-4000-8000-0000000000a2", template.path("id").asText());
         assertEquals("none", template.path("toolMode").asText(),
                 "the guard holds no workspace tools of its own — verdicts reach approvals via the policy summary");
         List<String[]> roleRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
                 + " AND domain = 'agent-config' AND config_key = 'roles'");
         assertEquals(1, roleRows.size());
-        com.fasterxml.jackson.databind.JsonNode role = parseJson(roleRows.getFirst()[0]).get(0);
+        tools.jackson.databind.JsonNode role = parseJson(roleRows.getFirst()[0]).get(0);
         assertEquals(template.path("roleId").asText(), role.path("id").asText());
         assertEquals(1, role.path("permissions").size());
         assertEquals("read", role.path("permissions").get(0).path("actionClass").asText(),
@@ -123,8 +123,8 @@ class GuardPresetMigrationTest {
         List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
                 + " AND domain = 'agent-config' AND config_key = 'templates'");
         assertEquals(1, templateRows.size());
-        com.fasterxml.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
-        com.fasterxml.jackson.databind.JsonNode hooks = template.path("hooks");
+        tools.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
+        tools.jackson.databind.JsonNode hooks = template.path("hooks");
         assertEquals(1, hooks.path("advisors").size(), "V98 seeds exactly one subscription entry");
         assertEquals("guard", hooks.path("advisors").get(0).path("kind").asText(),
                 "kind must match GuardHookAdvisor.KIND");
@@ -142,9 +142,9 @@ class GuardPresetMigrationTest {
         assertEquals(1, rows.size());
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode parseJson(String value) {
+    private static tools.jackson.databind.JsonNode parseJson(String value) {
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readTree(value);
+            return new tools.jackson.databind.ObjectMapper().readTree(value);
         } catch (Exception unparseable) {
             throw new IllegalStateException("seeded config row is not valid JSON", unparseable);
         }

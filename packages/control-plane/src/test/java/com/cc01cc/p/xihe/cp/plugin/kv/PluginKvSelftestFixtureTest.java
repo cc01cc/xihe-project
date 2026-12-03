@@ -125,7 +125,7 @@ class PluginKvSelftestFixtureTest {
                 "client.json and server.py disagree about the probe; keep them in the same order");
     }
 
-    private static List<String> textList(com.fasterxml.jackson.databind.JsonNode node) {
+    private static List<String> textList(tools.jackson.databind.JsonNode node) {
         List<String> values = new ArrayList<>();
         node.forEach(element -> values.add(element.asText()));
         return values;

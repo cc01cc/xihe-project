@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchException;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatcher;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
@@ -74,10 +74,11 @@ public class ConfigDomainSchema {
                 Set<String> names = new java.util.LinkedHashSet<>();
                 Set<String> nonScalar = new java.util.LinkedHashSet<>();
                 JsonNode props = schemaNode.path("properties");
-                props.fieldNames().forEachRemaining(names::add);
-                props.fields().forEachRemaining(property -> {
+                props.propertyNames().forEach(names::add);
+                props.properties().forEach(property -> {
                     JsonNode type = property.getValue().path("type");
-                    boolean structured = "object".equals(type.asText()) || "array".equals(type.asText())
+                    String typeName = type.isTextual() ? type.asText() : "";
+                    boolean structured = "object".equals(typeName) || "array".equals(typeName)
                             || (type.isArray() && (type.toString().contains("\"object\"")
                                     || type.toString().contains("\"array\"")));
                     if (structured) {

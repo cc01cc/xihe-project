@@ -141,7 +141,7 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         // "openai-responses" only because that id did not exist yet; now that it
         // is a real Type the probe needs a synthetic one.
         String unknownType = "synthetic-unknown-responses";
-        var pair = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+        var pair = new tools.jackson.databind.ObjectMapper().readTree(
                 "{\"apiTypeId\":\"" + unknownType + "\",\"version\":1}");
         doReturn(pair).when(catalog).supportedPair("custom-openai-compatible", unknownType, 1);
         var created = send("POST", "", createBody("primary", ""));

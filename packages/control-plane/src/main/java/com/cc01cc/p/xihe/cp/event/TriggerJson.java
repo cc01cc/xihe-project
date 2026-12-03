@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.event;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 public final class TriggerJson {
 
@@ -21,7 +21,7 @@ public final class TriggerJson {
     public static String write(JsonNode node) {
         try {
             return MAPPER.writeValueAsString(node == null ? MAPPER.createObjectNode() : node);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Trigger JSON could not be serialized", e);
         }
     }
@@ -36,7 +36,7 @@ public final class TriggerJson {
                 throw new IllegalArgumentException("Trigger JSON must be an object");
             }
             return (ObjectNode) node;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Trigger JSON is invalid", e);
         }
     }

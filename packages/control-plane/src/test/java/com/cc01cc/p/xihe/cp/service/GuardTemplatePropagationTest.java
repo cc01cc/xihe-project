@@ -7,8 +7,8 @@ import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -174,7 +174,7 @@ class GuardTemplatePropagationTest {
         when(templates.resolveForCreation(any(), any(), any()))
                 .thenReturn(new AgentTemplateService.ResolvedTemplate("user", guardSnapshot(true)));
         String actor = UUID.randomUUID().toString();
-        com.fasterxml.jackson.databind.JsonNode override = new ObjectMapper().readTree(
+        tools.jackson.databind.JsonNode override = new ObjectMapper().readTree(
                 "{\"advisors\":[{\"kind\":\"lint\",\"on\":[\"approval.requested\"]}]}");
 
         AgentPrincipal principal = service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,

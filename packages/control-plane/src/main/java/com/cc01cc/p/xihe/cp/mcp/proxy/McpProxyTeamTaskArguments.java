@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.TeamTaskToolArguments;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_GET_TOOL;
@@ -45,7 +45,7 @@ final class McpProxyTeamTaskArguments {
                         "team_task_update requires an action argument");
             }
             return extracted;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
                     "Tool arguments must be valid JSON", e);
         }

@@ -16,7 +16,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

@@ -1,9 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
@@ -184,7 +183,7 @@ public class ContextFingerprintRecorder {
             }
             JsonNode flag = objectMapper.readTree(defaults).path(FINGERPRINT_FLAG);
             return !flag.isBoolean() || flag.asBoolean();
-        } catch (RuntimeException | JsonProcessingException exception) {
+        } catch (RuntimeException exception) {
             log.warn("[CONTEXT-FINGERPRINT] event=config_read_failed default=enabled reason={}",
                     exception.getClass().getSimpleName());
             return true;

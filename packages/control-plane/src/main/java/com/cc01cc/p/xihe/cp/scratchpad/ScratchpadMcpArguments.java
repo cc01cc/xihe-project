@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 
 import java.util.Map;
@@ -36,7 +36,7 @@ public final class ScratchpadMcpArguments {
                 throw invalid("Scratchpad tool arguments contain unsupported fields");
             }
             return values;
-        } catch (JsonProcessingException error) {
+        } catch (JacksonException error) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
                     "Tool arguments must be valid JSON", error);
         }

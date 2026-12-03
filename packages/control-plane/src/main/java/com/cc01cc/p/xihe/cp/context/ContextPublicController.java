@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.context.service.ContextAccessService;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,10 +52,10 @@ public class ContextPublicController {
         }
 
         ObjectNode snapshot = contextService.getSnapshot(sessionId, workspaceId, userId, null);
-        com.fasterxml.jackson.databind.JsonNode meta = snapshot.path("metadata");
-        com.fasterxml.jackson.databind.JsonNode sourcesNode = meta.path("context_sources");
+        tools.jackson.databind.JsonNode meta = snapshot.path("metadata");
+        tools.jackson.databind.JsonNode sourcesNode = meta.path("context_sources");
         ObjectNode sources = sourcesNode.isObject() ? (ObjectNode) sourcesNode : null;
-        com.fasterxml.jackson.databind.JsonNode epochNode = snapshot.path("epoch");
+        tools.jackson.databind.JsonNode epochNode = snapshot.path("epoch");
         ObjectNode epoch = epochNode.isObject() ? (ObjectNode) epochNode : null;
 
         Map<String, Object> body = new LinkedHashMap<>();

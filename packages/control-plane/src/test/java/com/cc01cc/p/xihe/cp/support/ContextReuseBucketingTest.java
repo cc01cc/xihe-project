@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ContextReuseBucketingTest {
 
-    /** 可选标记豁免预算（照 Jackson2NodeWireScanTest：只许收紧）。 */
+    /** 可选标记豁免预算（沿用源扫描门禁：只许收紧）。 */
     static final int EXEMPTION_BUDGET = 10;
 
     static final String EXEMPTION_MARKER = "context-reuse-ok:";

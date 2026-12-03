@@ -6,7 +6,7 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpResultKind;
 
 
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -239,13 +239,13 @@ public class McpProxyAttempt {
             return null;
         }
         try {
-            com.fasterxml.jackson.databind.JsonNode root = objectMapper.readTree(body);
+            tools.jackson.databind.JsonNode root = objectMapper.readTree(body);
             String method = root.path("method").asText("");
             if (!"tools/call".equals(method)) {
                 return rootGrantsHeader(headers);
             }
             String toolName = root.path("params").path("name").asText("");
-            com.fasterxml.jackson.databind.JsonNode arguments =
+            tools.jackson.databind.JsonNode arguments =
                     root.path("params").path("arguments");
             return mcpInvocationService
                     .rootGrantsHeaderForCall(runId, toolName, arguments)

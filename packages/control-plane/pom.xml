@@ -121,11 +121,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-jackson2</artifactId>
-        </dependency>
-
         <!-- WebSocket (XH Channel, PLAN-245; endpoint registered only when xihe.channel.enabled=true) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -185,6 +180,8 @@
             <version>0.13.0</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- task-1822: jjwt-jackson is the registered third-party Jackson 2 boundary; CP code
+             must never import Jackson 2 directly. -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-jackson</artifactId>

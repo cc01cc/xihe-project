@@ -17,7 +17,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -355,9 +355,9 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                 "tier-" + runId, "tier-hash", "provider", "model", "workspace", status));
     }
 
-    private com.fasterxml.jackson.databind.node.ArrayNode readCapNode() {
-        com.fasterxml.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
-        com.fasterxml.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
+    private tools.jackson.databind.node.ArrayNode readCapNode() {
+        tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
         atom.put("actionClass", "read");
         cap.add(atom);
         return cap;

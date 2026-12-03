@@ -36,7 +36,7 @@ class ChatRunReadServiceOwnershipTest {
     private final ChatRunReadService service =
             new ChatRunReadService(runs, attempts, mock(ApprovalService.class), mock(MessageRepository.class),
                     mock(com.cc01cc.p.xihe.cp.config.ConfigService.class),
-                    new com.fasterxml.jackson.databind.ObjectMapper());
+                    new tools.jackson.databind.ObjectMapper());
 
     private ChatRun runOwnedBy(String userId, String workspaceId) {
         ChatRun run = mock(ChatRun.class);

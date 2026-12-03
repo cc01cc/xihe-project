@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderCommands;
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskReferenceLookup;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

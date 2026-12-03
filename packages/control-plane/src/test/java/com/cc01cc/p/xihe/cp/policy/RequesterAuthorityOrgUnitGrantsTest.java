@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -62,7 +62,7 @@ class RequesterAuthorityOrgUnitGrantsTest {
         return new OrgUnitGrantExpander.RoleBindingRow(UNIT, ROLE, roleName, List.of(atom), permissions(atom, resource));
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode permissions(String atom, String resource) {
+    private static tools.jackson.databind.JsonNode permissions(String atom, String resource) {
         var array = JSON.createArrayNode();
         array.addObject().put("actionClass", atom).put("resource", resource);
         return array;

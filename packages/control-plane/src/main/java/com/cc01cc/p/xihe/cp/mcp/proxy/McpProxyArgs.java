@@ -4,9 +4,9 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.GIT_LOG_MIN_LIMIT;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.GIT_LOG_MAX_LIMIT;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.GIT_LOG_DEFAULT_LIMIT;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.skill.SkillReadService;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;

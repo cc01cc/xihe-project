@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ({@code <= 4096} asserted as a literal), so a regression to six hand-copied bounds would stay
  * green. The last test here is the missing half: it fails if any site keeps the inline truncation,
  * which is the shape the duplication came back through. Scanning sources is not a new idea in this
- * module — {@code Jackson2NodeWireScanTest} guards a property ArchUnit cannot see for the same
- * reason (values, not types).</p>
+ * module: source scans guard properties ArchUnit cannot see for the same reason (values, not
+ * types).</p>
  */
 class PreviewLimitsTest {
 

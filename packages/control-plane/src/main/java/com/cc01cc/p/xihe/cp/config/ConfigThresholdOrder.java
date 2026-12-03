@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 
@@ -33,7 +33,7 @@ final class ConfigThresholdOrder {
         }
         JsonNode models = read(objectMapper, modelsRaw, "model-config.models");
         if (models.isObject()) {
-            models.fields().forEachRemaining(entry ->
+            models.properties().forEach(entry ->
                     requireSoftBelowHard("model-config.models." + entry.getKey(), entry.getValue()));
         }
     }
@@ -41,7 +41,7 @@ final class ConfigThresholdOrder {
     private static JsonNode read(ObjectMapper objectMapper, String raw, String owner) {
         try {
             return objectMapper.readTree(raw);
-        } catch (JsonProcessingException invalid) {
+        } catch (JacksonException invalid) {
             throw new IllegalArgumentException(owner + " must be valid JSON", invalid);
         }
     }

@@ -23,7 +23,7 @@ class ApiRequestValidatorDeclaredContainerTest {
     private static final String RESPONSES = "openai-responses";
 
     private final ApiInputTypeService types = new ApiInputTypeService(
-            new com.fasterxml.jackson.databind.ObjectMapper());
+            new tools.jackson.databind.ObjectMapper());
     private final ApiRequestValidator validator = new ApiRequestValidator(types);
 
     @Test

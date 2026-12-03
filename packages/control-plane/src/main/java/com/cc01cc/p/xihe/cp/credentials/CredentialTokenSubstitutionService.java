@@ -8,11 +8,11 @@ import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -208,7 +208,7 @@ public class CredentialTokenSubstitutionService {
         if (node.isObject()) {
             ObjectNode object = (ObjectNode) node;
             List<String> names = new ArrayList<>();
-            object.fieldNames().forEachRemaining(names::add);
+            object.propertyNames().forEach(names::add);
             for (String childName : names) {
                 if (isControlField(childName)) {
                     continue;
@@ -229,7 +229,7 @@ public class CredentialTokenSubstitutionService {
         if (node.isObject()) {
             ObjectNode object = (ObjectNode) node;
             List<String> names = new ArrayList<>();
-            object.fieldNames().forEachRemaining(names::add);
+            object.propertyNames().forEach(names::add);
             for (String name : names) {
                 object.set(name, walkHeaderValues(object.get(name), auditField, work));
             }
@@ -279,7 +279,7 @@ public class CredentialTokenSubstitutionService {
             offset = matcher.end();
         }
         result.append(text, offset, text.length());
-        return TextNode.valueOf(result.toString());
+        return StringNode.valueOf(result.toString());
     }
 
     private boolean isActiveRun(Context context) {
@@ -381,7 +381,7 @@ public class CredentialTokenSubstitutionService {
         }
         if (node.isObject()) {
             boolean[] found = {false};
-            node.fields().forEachRemaining(entry -> {
+            node.properties().forEach(entry -> {
                 if (!found[0]) {
                     found[0] = containsToken(entry.getValue());
                 }

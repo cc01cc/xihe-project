@@ -18,8 +18,8 @@ import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -329,7 +329,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
             grantRepository.save(direct);
             return;
         }
-        com.fasterxml.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
         direct.getPermissions().forEach(merged::add);
         newAtoms.forEach(merged::add);
         direct.setPermissions(merged);
@@ -339,7 +339,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }
@@ -365,7 +365,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
     private static String field(String json, String name) {
         try {
             return new ObjectMapper().readTree(json).get(name).asText();
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }

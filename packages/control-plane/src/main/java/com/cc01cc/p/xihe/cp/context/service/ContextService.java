@@ -5,10 +5,10 @@ import com.cc01cc.p.xihe.cp.context.summary.ConstraintExtractor;
 import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
 import com.cc01cc.p.xihe.cp.context.summary.SummarySections;
 import com.cc01cc.p.xihe.cp.usage.UsageCostMapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -198,9 +198,7 @@ public class ContextService {
             // legacy_normalized / pruned) into the seed. No whitelist; the
             // role/content validation above stays fail-closed.
             ObjectNode message = objectMapper.createObjectNode();
-            var fieldNames = sourceMessage.fieldNames();
-            while (fieldNames.hasNext()) {
-                String field = fieldNames.next();
+            for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
             }
             messages.add(message);
@@ -318,7 +316,7 @@ public class ContextService {
         // PLAN-294 decision #16 (appendix D.3): resume from the previous
         // compaction cursor instead of re-summarizing from sequence 0 — the
         // prior summary is merged with the increment, never recomputed.
-        com.fasterxml.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
+        tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         long previousCursor = previous != null && previous.has("up_to_sequence")
                 ? previous.get("up_to_sequence").asLong() : 0L;
         String previousSummary = previous != null && previous.has("summary")
@@ -365,9 +363,9 @@ public class ContextService {
 
         // Keep task plan items that are not completed (resume-friendly)
         java.util.List<String> keptItemIds = new java.util.ArrayList<>();
-        com.fasterxml.jackson.databind.JsonNode taskPlan = context.get("metadata").get("task_plan");
+        tools.jackson.databind.JsonNode taskPlan = context.get("metadata").get("task_plan");
         if (taskPlan != null && taskPlan.has("items")) {
-            for (com.fasterxml.jackson.databind.JsonNode item : taskPlan.get("items")) {
+            for (tools.jackson.databind.JsonNode item : taskPlan.get("items")) {
                 String status = item.has("status") ? item.get("status").asText() : "pending";
                 if (!"completed".equals(status) && item.has("id")) {
                     keptItemIds.add(item.get("id").asText());
@@ -459,7 +457,7 @@ public class ContextService {
                 chars += historyChars(messages.get(i));
             }
         }
-        com.fasterxml.jackson.databind.JsonNode epoch = context.get("epoch");
+        tools.jackson.databind.JsonNode epoch = context.get("epoch");
         if (epoch != null) {
             chars += epoch.path("l1_rendered").asText("").length();
         }
@@ -596,17 +594,17 @@ public class ContextService {
 
     private long estimateInputTokens(ObjectNode context) {
         int chars = 0;
-        com.fasterxml.jackson.databind.JsonNode messages = context.get("messages");
+        tools.jackson.databind.JsonNode messages = context.get("messages");
         if (messages != null && messages.isArray()) {
-            for (com.fasterxml.jackson.databind.JsonNode msg : messages) {
+            for (tools.jackson.databind.JsonNode msg : messages) {
                 chars += historyChars(msg);
             }
         }
-        com.fasterxml.jackson.databind.JsonNode epoch = context.get("epoch");
+        tools.jackson.databind.JsonNode epoch = context.get("epoch");
         if (epoch != null) {
-            com.fasterxml.jackson.databind.JsonNode sysMsgs = epoch.get("system_messages");
+            tools.jackson.databind.JsonNode sysMsgs = epoch.get("system_messages");
             if (sysMsgs != null && sysMsgs.isArray()) {
-                for (com.fasterxml.jackson.databind.JsonNode s : sysMsgs) {
+                for (tools.jackson.databind.JsonNode s : sysMsgs) {
                     chars += s.asText("").length();
                 }
             }
@@ -625,7 +623,7 @@ public class ContextService {
         if (configuredMaxInputTokens != null && configuredMaxInputTokens > 0) {
             return configuredMaxInputTokens;
         }
-        com.fasterxml.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
+        tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
         if (usage != null) {
             long window = usage.path("usage").path("windowTokens").asLong(
                     usage.path("windowTokens").asLong(0));
@@ -642,12 +640,12 @@ public class ContextService {
      * Latest compaction.applied payload visible on {@code branchId}'s path
      * (PLAN-0410 T2.2: sibling summaries never feed this branch's cursor).
      */
-    public com.fasterxml.jackson.databind.JsonNode latestCompaction(String sessionId, String branchId) {
+    public tools.jackson.databind.JsonNode latestCompaction(String sessionId, String branchId) {
         return latestCompaction(sessionId, branchId, null);
     }
 
     /** PLAN-0410 T3.6: return the last summary visible at or before an anchor cursor. */
-    public com.fasterxml.jackson.databind.JsonNode latestCompaction(
+    public tools.jackson.databind.JsonNode latestCompaction(
             String sessionId, String branchId, Long upToSequence) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         long upperBound = upToSequence == null
@@ -656,12 +654,12 @@ public class ContextService {
         return latestCompaction(sessionId, scope.visibility(), upperBound);
     }
 
-    private com.fasterxml.jackson.databind.JsonNode latestCompaction(
+    private tools.jackson.databind.JsonNode latestCompaction(
             String sessionId, com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility) {
         return latestCompaction(sessionId, visibility, Long.MAX_VALUE);
     }
 
-    private com.fasterxml.jackson.databind.JsonNode latestCompaction(
+    private tools.jackson.databind.JsonNode latestCompaction(
             String sessionId,
             com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility,
             long upperBound) {
@@ -707,7 +705,7 @@ public class ContextService {
 
     /** Messages inside the keep-recent window (mirrors the projection tail). */
     private int countRecentWindow(ObjectNode context) {
-        com.fasterxml.jackson.databind.JsonNode messages = context.get("messages");
+        tools.jackson.databind.JsonNode messages = context.get("messages");
         if (messages == null || !messages.isArray()) {
             return 0;
         }
@@ -746,7 +744,7 @@ public class ContextService {
     static final double CIRCUIT_RECOVERY_GROWTH = 1.0;
 
     /** Latest llm_usage payload for the session's runs, or null (root path). */
-    public com.fasterxml.jackson.databind.JsonNode latestUsage(String sessionId) {
+    public tools.jackson.databind.JsonNode latestUsage(String sessionId) {
         return latestUsage(sessionId, branchPathService.rootVisibility(sessionId));
     }
 
@@ -754,12 +752,12 @@ public class ContextService {
      * PLAN-0410 T2.2: latest llm.usage visible on {@code branchId}'s path —
      * a sibling Run's usage never drives this branch's compaction threshold.
      */
-    public com.fasterxml.jackson.databind.JsonNode latestUsage(String sessionId, String branchId) {
+    public tools.jackson.databind.JsonNode latestUsage(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         return latestUsage(sessionId, scope.visibility());
     }
 
-    private com.fasterxml.jackson.databind.JsonNode latestUsage(
+    private tools.jackson.databind.JsonNode latestUsage(
             String sessionId, com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility) {
         List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
                 eventStoreService.read(sessionId, 0L, visibility);
@@ -824,7 +822,7 @@ public class ContextService {
         // cooldown gate so the next normal turn can still auto-compact.
         // PLAN-0410 T2.2: both sides of the cooldown math are branch-scoped —
         // sibling Run events must not age out this branch's cooldown.
-        com.fasterxml.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
+        tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         if (previous != null && previous.has("up_to_sequence")) {
             String previousTrigger = previous.path("trigger").asText("auto");
             if (!"overflow".equals(previousTrigger)) {
@@ -835,13 +833,13 @@ public class ContextService {
             }
         }
 
-        com.fasterxml.jackson.databind.JsonNode messages = context.get("messages");
+        tools.jackson.databind.JsonNode messages = context.get("messages");
         int messageCount = messages != null && messages.isArray() ? messages.size() : 0;
 
         // Primary signal: the provider/estimated token count of the last run
         // (decision #5 ②③; real when available, estimated otherwise). The
         // window size comes from the compaction contextPolicy when present.
-        com.fasterxml.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
+        tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
         if (usage != null) {
             long inputTokens = usage.path("usage").path("inputTokens").asLong(
                     usage.path("inputTokens").asLong(0));
@@ -860,13 +858,13 @@ public class ContextService {
             return true;
         }
 
-        com.fasterxml.jackson.databind.JsonNode meta = context.get("metadata");
+        tools.jackson.databind.JsonNode meta = context.get("metadata");
         if (meta != null && meta.has("token_count") && meta.get("token_count").asInt(0) > 100000) {
             return true;
         }
 
         if (meta != null && meta.has("tool_calls")) {
-            com.fasterxml.jackson.databind.JsonNode toolCalls = meta.get("tool_calls");
+            tools.jackson.databind.JsonNode toolCalls = meta.get("tool_calls");
             if (toolCalls.isArray() && toolCalls.size() > 20) {
                 return true;
             }
@@ -880,12 +878,12 @@ public class ContextService {
      * {@code branchId}'s path, or null — a sibling branch's open circuit
      * never pauses this branch's auto compaction.
      */
-    public com.fasterxml.jackson.databind.JsonNode latestOpenCircuit(String sessionId, String branchId) {
+    public tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         return latestOpenCircuit(sessionId, scope);
     }
 
-    private com.fasterxml.jackson.databind.JsonNode latestOpenCircuit(String sessionId, BranchScope scope) {
+    private tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, BranchScope scope) {
         List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
         for (int i = events.size() - 1; i >= 0; i--) {
             ContextEvent e = events.get(i);

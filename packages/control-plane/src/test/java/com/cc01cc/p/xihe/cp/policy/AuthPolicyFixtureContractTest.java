@@ -16,10 +16,10 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -284,7 +284,7 @@ class AuthPolicyFixtureContractTest {
 
     private static GrantIntersectionEvaluator evaluatorWithScopes(JsonNode root) {
         Map<String, ResourceIdentity.RootScope> scopes = new LinkedHashMap<>();
-        root.path("scopes").fields().forEachRemaining(entry -> scopes.put(entry.getKey(),
+        root.path("scopes").properties().forEach(entry -> scopes.put(entry.getKey(),
                 new ResourceIdentity.RootScope(
                         ResourceIdentity.ScopeKind.valueOf(
                                 entry.getValue().path("kind").asText()),

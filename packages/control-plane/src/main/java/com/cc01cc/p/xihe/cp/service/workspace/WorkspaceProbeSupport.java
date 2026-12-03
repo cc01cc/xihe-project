@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.service;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -156,7 +156,7 @@ class WorkspaceProbeSupport {
             final JsonNode root;
             try {
                 root = s.objectMapper.readTree(response.getBody());
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_INVALID_RESPONSE executionMode={} reason={}",
                         executionMode, e.getMessage(), e);
                 throw new CpApiException(
@@ -193,7 +193,7 @@ class WorkspaceProbeSupport {
             if (problem != null && problem.path("detail").isTextual()) {
                 runtimeDetail = problem.path("detail").asText();
             }
-        } catch (JsonProcessingException ignored) {
+        } catch (JacksonException ignored) {
             // Body unreadable: the status alone still proves this is a path verdict, not an outage.
         }
         WorkspaceService.logger.warn(

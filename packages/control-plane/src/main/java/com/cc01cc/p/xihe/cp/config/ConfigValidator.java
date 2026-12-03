@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -161,7 +161,7 @@ public class ConfigValidator {
         }
         try {
             return objectMapper.readTree(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("context-templates." + key + " must be valid JSON", e);
         }
     }
@@ -411,7 +411,7 @@ public class ConfigValidator {
         JsonNode parsed;
         try {
             parsed = objectMapper.readTree(raw);
-        } catch (JsonProcessingException invalidJson) {
+        } catch (JacksonException invalidJson) {
             throw new IllegalArgumentException("defaultParticipants must be a JSON array", invalidJson);
         }
         if (!parsed.isArray()) {

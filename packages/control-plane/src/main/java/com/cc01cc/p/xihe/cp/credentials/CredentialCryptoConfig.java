@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -128,7 +128,7 @@ public class CredentialCryptoConfig {
         Map<String, String> raw;
         try {
             raw = MAPPER.readValue(configuredRing, new TypeReference<Map<String, String>>() {});
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             // Round-4 fix: the cause is intentionally dropped — Jackson embeds a
             // source excerpt that could quote key material from a malformed ring.
             throw new IllegalStateException(

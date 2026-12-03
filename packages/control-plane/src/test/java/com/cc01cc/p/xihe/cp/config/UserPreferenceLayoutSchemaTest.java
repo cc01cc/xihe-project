@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -90,7 +90,7 @@ class UserPreferenceLayoutSchemaTest {
     }
 
     @Test
-    void acceptsBothLayoutKeyFamiliesAsParsedObjects() throws JsonProcessingException {
+    void acceptsBothLayoutKeyFamiliesAsParsedObjects() throws JacksonException {
         // task-265 tightened this: the two families are NOT interchangeable. Before the semantic
         // shape existed both keys were bare objects, so this test wrote the *workspace* layout into
         // layout.global as well. Now each family carries its own shape (GlobalLayoutState vs

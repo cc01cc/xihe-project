@@ -336,7 +336,7 @@ class ContextServiceTest extends AbstractH2Test {
                 .findFirst().orElseThrow();
         String firstSummary;
         try {
-            firstSummary = new com.fasterxml.jackson.databind.ObjectMapper()
+            firstSummary = new tools.jackson.databind.ObjectMapper()
                     .readTree(first.getPayload()).path("summary").asText();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -354,7 +354,7 @@ class ContextServiceTest extends AbstractH2Test {
                 .reduce((a, b) -> b).orElseThrow();
         String secondSummary;
         try {
-            secondSummary = new com.fasterxml.jackson.databind.ObjectMapper()
+            secondSummary = new tools.jackson.databind.ObjectMapper()
                     .readTree(second.getPayload()).path("summary").asText();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -422,9 +422,9 @@ class ContextServiceTest extends AbstractH2Test {
         var applied = contextService.readEvents(sessionId, 0L).stream()
                 .filter(e -> "compaction.applied".equals(e.getEventType()))
                 .reduce((a, b) -> b).orElseThrow();
-        com.fasterxml.jackson.databind.JsonNode payload;
+        tools.jackson.databind.JsonNode payload;
         try {
-            payload = new com.fasterxml.jackson.databind.ObjectMapper().readTree(applied.getPayload());
+            payload = new tools.jackson.databind.ObjectMapper().readTree(applied.getPayload());
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -464,7 +464,7 @@ class ContextServiceTest extends AbstractH2Test {
                 .findFirst().orElseThrow();
         String summary;
         try {
-            summary = new com.fasterxml.jackson.databind.ObjectMapper()
+            summary = new tools.jackson.databind.ObjectMapper()
                     .readTree(event.getPayload()).path("summary").asText();
         } catch (Exception e) {
             throw new IllegalStateException(e);

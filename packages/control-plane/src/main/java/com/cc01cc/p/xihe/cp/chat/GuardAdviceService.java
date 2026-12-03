@@ -5,10 +5,10 @@ import com.cc01cc.p.xihe.cp.policy.HookAdvisor;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.policy.HookInvocation;
 import com.cc01cc.p.xihe.cp.policy.HookVerdict;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -92,7 +92,9 @@ public class GuardAdviceService {
             ObjectNode root = existingSummary == null || existingSummary.isBlank()
                     ? objectMapper.createObjectNode()
                     : (ObjectNode) objectMapper.readTree(existingSummary);
-            ObjectNode hooks = root.with("hooks");
+            JsonNode existingHooks = root.get("hooks");
+            ObjectNode hooks = existingHooks instanceof ObjectNode object
+                    ? object : root.putObject("hooks");
             hooks.put("version", HOOKS_SECTION_VERSION);
             ArrayNode entries = hooks.withArray("advisors");
             boolean changed = false;

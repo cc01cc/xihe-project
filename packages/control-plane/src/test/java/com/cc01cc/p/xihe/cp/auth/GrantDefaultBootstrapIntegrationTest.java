@@ -447,7 +447,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         workspaceId = registered.getWorkspaceId();
         Session session = new Session(workspaceId, userId, "Concurrent default grant Session");
         session.setId(UUID.randomUUID());
-        session.setConfigSnapshot(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
+        session.setConfigSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
         session = sessionRepository.saveAndFlush(session);
         sessionId = session.getId().toString();
         User user = userRepository.findById(UUID.fromString(userId)).orElseThrow();

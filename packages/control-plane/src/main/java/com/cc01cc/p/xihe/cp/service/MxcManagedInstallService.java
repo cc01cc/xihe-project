@@ -335,7 +335,7 @@ public class MxcManagedInstallService {
             body.put("executable", path.toString());
             body.put("setAt", Instant.now().toString());
             Files.writeString(installDir.resolve(INSTANCE_OVERRIDE),
-                    com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                    tools.jackson.databind.json.JsonMapper.builder().build()
                             .writeValueAsString(body),
                     StandardCharsets.UTF_8);
             return snapshot();
@@ -521,7 +521,7 @@ public class MxcManagedInstallService {
 
     private static Map<String, Object> readJson(Path path) {
         try {
-            return com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+            return tools.jackson.databind.json.JsonMapper.builder().build()
                     .readValue(Files.readString(path, StandardCharsets.UTF_8), Map.class);
         } catch (IOException error) {
             throw new IllegalStateException(error.getMessage(), error);
@@ -530,8 +530,8 @@ public class MxcManagedInstallService {
 
     private static String toJson(Map<String, Object> body) {
         try {
-            return com.fasterxml.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+            return tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body);
+        } catch (tools.jackson.core.JacksonException error) {
             throw new IllegalStateException(error);
         }
     }

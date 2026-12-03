@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.crossmodule.AbstractWireMockTest;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,7 +97,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
                     HttpMethod.POST, entityWithAuth(body, token), String.class);
             assertTrue(created.getStatusCode().is2xxSuccessful(), String.valueOf(created.getBody()));
             return new Fixture(objectMapper.readTree(created.getBody()).path("id").asText(), hostPath);
-        } catch (IOException cause) {
+        } catch (java.io.IOException | tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException("cannot build the fixture workspace", cause);
         }
     }
@@ -112,7 +112,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
     private JsonNode bodyOf(ResponseEntity<String> response) {
         try {
             return objectMapper.readTree(response.getBody());
-        } catch (IOException cause) {
+        } catch (tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException("invalid JSON: " + response.getBody(), cause);
         }
     }

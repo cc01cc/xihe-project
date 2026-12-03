@@ -58,7 +58,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
     final String runtimeUrl;
     final String serviceToken;
     final JobStateService jobStateService;
-    final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    final tools.jackson.databind.ObjectMapper objectMapper;
     final WorkspaceEventManager workspaceEventManager;
     final AuditLogger auditLogger;
     final AuthzContext authzContext;
@@ -105,7 +105,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
                             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                             @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken,
                             JobStateService jobStateService,
-                            com.fasterxml.jackson.databind.ObjectMapper objectMapper,
+                            tools.jackson.databind.ObjectMapper objectMapper,
                             WorkspaceEventManager workspaceEventManager,
                             AuditLogger auditLogger,
                             AuthzContext authzContext,

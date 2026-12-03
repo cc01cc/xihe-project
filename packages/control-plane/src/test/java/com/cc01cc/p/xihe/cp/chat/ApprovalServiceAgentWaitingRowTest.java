@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
 import com.cc01cc.p.xihe.cp.policy.SessionApprovalMode;
 import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

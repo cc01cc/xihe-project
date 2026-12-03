@@ -3,10 +3,10 @@ package com.cc01cc.p.xihe.cp.context.service;
 import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.entity.ContextProjection;
 import com.cc01cc.p.xihe.cp.context.repository.ContextProjectionRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -153,7 +153,7 @@ public class ContextProjectionService {
         try {
             JsonNode messages = objectMapper.readTree(payload).path("messages");
             return messages.isArray() ? messages : objectMapper.createArrayNode();
-        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+        } catch (tools.jackson.core.JacksonException exception) {
             throw new IllegalStateException("stored context projection is not JSON", exception);
         }
     }
@@ -212,7 +212,7 @@ public class ContextProjectionService {
                 return Optional.empty();
             }
             context = parsedObject;
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalidPayload) {
+        } catch (tools.jackson.core.JacksonException invalidPayload) {
             logger.warn("[LIFECYCLE] service=cp event=context_projection_incremental_skip sessionId={}"
                     + " reason=invalid_payload", sessionId, invalidPayload);
             return Optional.empty();
@@ -387,7 +387,7 @@ public class ContextProjectionService {
         try {
             JsonNode parsed = objectMapper.readTree(payload);
             return parsed instanceof ObjectNode object && hasCurrentWindow(object);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalidPayload) {
+        } catch (tools.jackson.core.JacksonException invalidPayload) {
             return false;
         }
     }
@@ -1272,9 +1272,7 @@ public class ContextProjectionService {
             // the child unchanged. No field whitelist; the role/content checks
             // above stay fail-closed.
             ObjectNode message = objectMapper.createObjectNode();
-            var fieldNames = sourceMessage.fieldNames();
-            while (fieldNames.hasNext()) {
-                String field = fieldNames.next();
+            for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
             }
             java.util.Set<String> historicalHashes = new java.util.HashSet<>();

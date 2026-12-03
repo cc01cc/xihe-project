@@ -12,7 +12,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -216,7 +216,7 @@ public class DelegationSubmissionCoordinator {
         spawnCoordinator.publishSpawnedHint(parentSession.getId().toString(), childSession.getId().toString(),
                 childRun.getId().toString());
 
-        com.fasterxml.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
         detail.put("authorizationAction", "SPAWN_AGENT");
         detail.put("parentSessionId", parentSession.getId().toString());
         detail.put("parentRunId", parentRun.getId().toString());

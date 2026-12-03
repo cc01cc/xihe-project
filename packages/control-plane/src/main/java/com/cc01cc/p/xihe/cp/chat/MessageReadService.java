@@ -9,8 +9,8 @@ import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -381,7 +381,7 @@ public class MessageReadService {
             @SuppressWarnings("unchecked")
             Map<String, Object> delivery = objectMapper.readValue(deliveryJson, Map.class);
             dto.put("delivery", delivery);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException e) {
+        } catch (tools.jackson.core.JacksonException | IllegalArgumentException e) {
             logger.warn("[LIFECYCLE] service=cp event=message_delivery_projection_failed messageId={} "
                             + "errorType={}", message.getId(), e.getClass().getSimpleName());
         }
@@ -441,7 +441,7 @@ public class MessageReadService {
                 dto.put("toolCallsTruncated", true);
                 dto.put("toolCallsTotal", snapshot.path("total").asInt(calls.size()));
             }
-        } catch (com.fasterxml.jackson.core.JsonProcessingException | IllegalArgumentException e) {
+        } catch (tools.jackson.core.JacksonException | IllegalArgumentException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_calls_projection_failed messageId={} errorType={}",
                     message.getId(), e.getClass().getSimpleName(), e);
         }
@@ -484,7 +484,7 @@ public class MessageReadService {
             parsed.put("result", normalized);
             parsed.put("chars", chars);
             return parsed;
-        } catch (com.fasterxml.jackson.core.JsonProcessingException | RuntimeException e) {
+        } catch (RuntimeException e) {
             return null;
         }
     }

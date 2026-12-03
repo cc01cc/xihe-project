@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
-import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -100,7 +99,6 @@ public abstract class AbstractWireMockTest {
     void setUp() {
         baseUrl = "http://localhost:" + cpPort;
         restClient = new TestRestClient();
-        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
         restClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(HttpStatusCode statusCode) {

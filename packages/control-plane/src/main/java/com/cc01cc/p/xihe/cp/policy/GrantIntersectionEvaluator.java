@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.policy.condition.ConditionBaseline;
 import com.cc01cc.p.xihe.cp.policy.condition.ConditionGate;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -191,7 +191,7 @@ public class GrantIntersectionEvaluator {
             if (!atom.isObject()) {
                 throw new IllegalArgumentException("permission atom must be an object");
             }
-            atom.fieldNames().forEachRemaining(field -> {
+            atom.propertyNames().forEach(field -> {
                 if (!"actionClass".equals(field) && !"resource".equals(field)) {
                     throw new IllegalArgumentException("Unknown permission atom field: " + field);
                 }

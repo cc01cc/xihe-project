@@ -84,7 +84,7 @@ class McpInvocationReadProjectionTest {
 
         assertEquals(Optional.of("[\"call-roots\"]"), service.rootGrantsHeaderForCall(
                 "run-id", "write_file",
-                new com.fasterxml.jackson.databind.ObjectMapper()
+                new tools.jackson.databind.ObjectMapper()
                         .readTree("{\"path\":\"C:/ws/a.ts\"}")));
     }
 

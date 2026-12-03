@@ -16,11 +16,11 @@ import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
 import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
@@ -283,7 +283,7 @@ public class ApiRequestTemplateService {
     private Set<String> connectionIds(Map<String, String> entries) {
         Set<String> ids = new TreeSet<>();
         for (String key : List.of("connectionDefaultTemplates", "providerModelBindings")) {
-            object(entries.getOrDefault(key, "{}")).fieldNames().forEachRemaining(id -> {
+            object(entries.getOrDefault(key, "{}")).propertyNames().forEach(id -> {
                 uuid(id);
                 ids.add(id);
             });
@@ -482,7 +482,7 @@ public class ApiRequestTemplateService {
                 : layer.equals("workspace") ? String.valueOf(workspace)
                 : instanceIdentity.ownerId();
         if (!layer.equals("user")) {
-            overrides.fieldNames().forEachRemaining(id -> {
+            overrides.propertyNames().forEach(id -> {
                 ProviderConnection connection = connections.findById(UUID.fromString(id)).orElseThrow();
                 if (!connection.getOwnerType().equalsIgnoreCase(layer)
                         || !connection.getOwnerId().equals(layerOwnerId)) {
@@ -494,7 +494,7 @@ public class ApiRequestTemplateService {
                 }
             });
         }
-        defaults.fields().forEachRemaining(entry -> {
+        defaults.properties().forEach(entry -> {
             ProviderConnection connection = connections.findById(UUID.fromString(entry.getKey())).orElseThrow();
             String owner = layerOwnerId;
             if (!connection.getOwnerType().equalsIgnoreCase(layer) || !connection.getOwnerId().equals(owner)) {
@@ -502,13 +502,13 @@ public class ApiRequestTemplateService {
             }
             compatible(connection, resolveRef(entry.getValue(), user, visibleWorkspace, layer, proposed));
         });
-        overrides.fields().forEachRemaining(entry -> {
+        overrides.properties().forEach(entry -> {
             ProviderConnection connection = connections.findById(UUID.fromString(entry.getKey())).orElseThrow();
             requireVisible(connection, String.valueOf(user), workspace == null ? TenantContext.getWorkspaceId() : workspace.toString());
             if (!entry.getValue().isObject() || entry.getValue().isEmpty()) {
                 throw invalid("Empty model override records are invalid; remove the entry to inherit");
             }
-            entry.getValue().fields().forEachRemaining(model -> {
+            entry.getValue().properties().forEach(model -> {
                 if (model.getKey().isBlank()) {
                     throw invalid("Model is required");
                 }
@@ -884,7 +884,7 @@ public class ApiRequestTemplateService {
             }
             ObjectNode models = (ObjectNode) bindings.path(connection.getId().toString());
             List<String> delete = new ArrayList<>();
-            models.fields().forEachRemaining(entry -> {
+            models.properties().forEach(entry -> {
                 try {
                     compatible(connection, resolveRef(entry.getValue(), rowUser, rowWorkspace, "", json.createArrayNode()));
                 } catch (CpApiException mismatch) {
@@ -1175,7 +1175,7 @@ public class ApiRequestTemplateService {
     private String canonicalJson(String text) {
         try {
             return write(json.readTree(text));
-        } catch (JsonProcessingException | IllegalArgumentException unparsable) {
+        } catch (JacksonException | IllegalArgumentException unparsable) {
             return text;
         }
     }
@@ -1300,7 +1300,7 @@ public class ApiRequestTemplateService {
     private JsonNode parse(String value) {
         try {
             return json.readTree(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw invalid("Invalid config JSON");
         }
     }
@@ -1344,7 +1344,7 @@ public class ApiRequestTemplateService {
     private String write(JsonNode value) {
         try {
             return json.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Unable to serialize API Request Template config", e);
         }
     }

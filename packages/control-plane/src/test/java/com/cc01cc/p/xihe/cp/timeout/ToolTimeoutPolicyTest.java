@@ -76,8 +76,8 @@ class ToolTimeoutPolicyTest {
         // 改常量漏改 schema（或反之）会让 CI 直接失败，而不是线上静默漂移。
         try (java.io.InputStream in = getClass().getResourceAsStream("/config-schemas/agent-config.json")) {
             assertThat(in).as("agent-config schema on classpath").isNotNull();
-            com.fasterxml.jackson.databind.JsonNode field =
-                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(in)
+            tools.jackson.databind.JsonNode field =
+                    new tools.jackson.databind.ObjectMapper().readTree(in)
                             .path("properties").path("systemToolTimeoutS");
             assertThat(field.path("maximum").asLong()).isEqualTo(ToolTimeoutPolicy.MAX_BUDGET_SECONDS);
             String pattern = field.path("pattern").asText();

@@ -28,8 +28,8 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
@@ -812,9 +812,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = mcpToolCall(sessionId, runId, toolCallId, toolName);
 
         assertEquals(expectedStatus, response.getStatusCode());
-        com.fasterxml.jackson.databind.JsonNode body = objectMapper.readTree(response.getBody());
+        tools.jackson.databind.JsonNode body = objectMapper.readTree(response.getBody());
         if (expectedStatus == HttpStatus.OK) {
-            com.fasterxml.jackson.databind.JsonNode result = body.path("result");
+            tools.jackson.databind.JsonNode result = body.path("result");
             assertTrue(result.path("isError").asBoolean(false),
                     "a refused call must be an error result: " + response.getBody());
             String code = result.path("structuredContent").path("code").asText("");
@@ -860,8 +860,8 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         AuthorizationGrant grant = grantRepository.findBySubjectTypeAndSubjectId("agent_principal", principalId)
                 .stream()
                 .filter(candidate -> {
-                    com.fasterxml.jackson.databind.JsonNode permissions = candidate.getPermissions();
-                    for (com.fasterxml.jackson.databind.JsonNode permission : permissions) {
+                    tools.jackson.databind.JsonNode permissions = candidate.getPermissions();
+                    for (tools.jackson.databind.JsonNode permission : permissions) {
                         if ("action:read".equals(permission.path("actionClass").asText())) {
                             return true;
                         }
@@ -871,7 +871,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 .findFirst()
                 .orElseThrow();
         ArrayNode remaining = objectMapper.createArrayNode();
-        for (com.fasterxml.jackson.databind.JsonNode permission : grant.getPermissions()) {
+        for (tools.jackson.databind.JsonNode permission : grant.getPermissions()) {
             if (!"action:read".equals(permission.path("actionClass").asText())) {
                 remaining.add(permission);
             }
@@ -992,17 +992,17 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 expectedSessionCapNode()));
     }
 
-    private com.fasterxml.jackson.databind.node.ArrayNode expectedSessionCapNode() {
-        com.fasterxml.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
-        com.fasterxml.jackson.databind.node.ObjectNode spawn = objectMapper.createObjectNode();
+    private tools.jackson.databind.node.ArrayNode expectedSessionCapNode() {
+        tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ObjectNode spawn = objectMapper.createObjectNode();
         spawn.put("actionClass", "action:SPAWN_AGENT");
         cap.add(spawn);
         // task-969 / D-1942: agent presets (V187) carry action:clone; the self-spawn gate now
         // evaluates it, so a spawn-capable agent fixture must hold both atoms.
-        com.fasterxml.jackson.databind.node.ObjectNode clone = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode clone = objectMapper.createObjectNode();
         clone.put("actionClass", "action:clone");
         cap.add(clone);
-        com.fasterxml.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
         atom.put("actionClass", "action:read");
         cap.add(atom);
         return cap;

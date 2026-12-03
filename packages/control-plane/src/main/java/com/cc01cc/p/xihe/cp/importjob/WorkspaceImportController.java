@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.importjob;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
 import org.springframework.http.HttpStatus;

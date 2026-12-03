@@ -6,9 +6,9 @@ import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -266,7 +266,7 @@ public class ProviderModelDescriptorService {
                             .filter(model -> model != null && !model.isBlank())
                             .map(ProviderModelDescriptor::manual)
                             .toList();
-        } catch (IOException invalid) {
+        } catch (tools.jackson.core.JacksonException invalid) {
             throw new CatalogRejected(REASON_CATALOG);
         }
     }

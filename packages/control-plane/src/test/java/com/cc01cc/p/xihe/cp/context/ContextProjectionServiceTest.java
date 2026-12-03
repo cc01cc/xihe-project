@@ -6,8 +6,8 @@ import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -829,9 +829,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
                 "truncated", "artifact_ref", "size_bytes", "error_code", "degraded",
                 "legacy_normalized", "pruned", "sequence");
         for (JsonNode message : messages) {
-            var fieldNames = message.fieldNames();
-            while (fieldNames.hasNext()) {
-                String key = fieldNames.next();
+            for (String key : message.propertyNames()) {
                 assertThat(allowed)
                         .as("ledger/operation fields must never enter model history")
                         .contains(key);

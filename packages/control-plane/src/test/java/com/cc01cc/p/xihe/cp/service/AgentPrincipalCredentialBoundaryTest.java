@@ -24,10 +24,10 @@ import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -288,7 +288,7 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
      * **role 行**观察：主体拿到的就是它绑定的角色原子。
      */
     private JsonNode principalGrant(UUID principalId) {
-        com.fasterxml.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
         grantRepository.findBySubjectTypeAndSubjectId(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId).stream()
                 .filter(grant -> GrantSources.ASSIGNED.equals(grant.getSource()))
@@ -331,7 +331,7 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
     private JsonNode permissions(String permissionsJson) {
         try {
             return objectMapper.readTree(permissionsJson);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new AssertionError(e);
         }
     }

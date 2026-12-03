@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.service.workspace;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;
@@ -57,7 +57,7 @@ public record WorkspaceEnvDeclaration(Map<String, String> vars, List<SecretRef> 
             Map<String, String> vars = new LinkedHashMap<>();
             JsonNode storedVars = env.get("vars");
             if (storedVars != null && storedVars.isObject()) {
-                storedVars.fields().forEachRemaining(entry ->
+                storedVars.properties().forEach(entry ->
                         vars.put(entry.getKey(), entry.getValue() == null
                                 || entry.getValue().isNull() ? null : entry.getValue().asText()));
             }

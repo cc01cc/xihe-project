@@ -9,9 +9,9 @@ import com.cc01cc.p.xihe.cp.files.dto.UploadFailure;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -314,7 +314,7 @@ public class ChatAttachmentService {
                     break;
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Admitted attachment JSON is unreadable", e);
         }
         return List.copyOf(references);
@@ -565,8 +565,8 @@ public class ChatAttachmentService {
         }
         try {
             return objectMapper.readValue(metadataJson,
-                    new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
-        } catch (JsonProcessingException e) {
+                    new tools.jackson.core.type.TypeReference<Map<String, Object>>() { });
+        } catch (JacksonException e) {
             throw new IllegalStateException("Attachment metadata is unreadable", e);
         }
     }

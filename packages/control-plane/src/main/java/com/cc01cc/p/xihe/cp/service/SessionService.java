@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class SessionService {
@@ -645,8 +645,8 @@ public class SessionService {
                 session.getUserId(), session.getWorkspaceId());
         apiRequestTemplates.requireChat(connection);
         apiRequestTemplates.requireModel(connection, session.getModelName());
-        com.fasterxml.jackson.databind.JsonNode ref = selection == null ? null :
-                new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("layer", selection.layer())
+        tools.jackson.databind.JsonNode ref = selection == null ? null :
+                new tools.jackson.databind.ObjectMapper().createObjectNode().put("layer", selection.layer())
                         .put("templateId", selection.templateId()).put("version", selection.version());
         // PLAN-0647 D-678: a workspace-less session resolves the template chain user -> instance
         // (the workspace layer is skipped by the resolver when the id is null).

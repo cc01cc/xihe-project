@@ -541,7 +541,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> manifestOf(byte[] manifestBytes) throws IOException {
-        return new com.fasterxml.jackson.databind.ObjectMapper()
+        return new tools.jackson.databind.ObjectMapper()
             .readValue(manifestBytes, Map.class);
     }
 

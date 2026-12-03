@@ -170,7 +170,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
     private String userId;
     private String workspaceId;
     private String principalId;
-    private com.fasterxml.jackson.databind.JsonNode principalPermissions;
+    private tools.jackson.databind.JsonNode principalPermissions;
     private ProviderConnection connection;
     private String firstSessionId;
     private String secondSessionId;
@@ -304,7 +304,7 @@ class ChatAdmissionGovernorHttpTest extends AbstractIntegrationTest {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.fromString(sessionId));
         session.setConfigSnapshot(
-                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
+                tools.jackson.databind.node.JsonNodeFactory.instance.objectNode());
         ChatBindingTestSupport.bind(session, boundConnection, requestTemplates);
         sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(sessionId, principalId);

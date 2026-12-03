@@ -19,8 +19,8 @@ import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -225,7 +225,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
 
     private List<String> keys(JsonNode node) {
         List<String> result = new ArrayList<>();
-        node.fieldNames().forEachRemaining(result::add);
+        node.propertyNames().forEach(result::add);
         return result;
     }
 

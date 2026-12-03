@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -98,7 +98,7 @@ final class AuditPolicySummary {
 
     private static Set<String> keysOf(JsonNode root) {
         Set<String> keys = new HashSet<>();
-        root.fieldNames().forEachRemaining(keys::add);
+        root.propertyNames().forEach(keys::add);
         return keys;
     }
 

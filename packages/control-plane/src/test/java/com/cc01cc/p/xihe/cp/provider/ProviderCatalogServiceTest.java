@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.provider;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.ByteArrayResource;
@@ -69,11 +69,11 @@ class ProviderCatalogServiceTest {
 
     @Test
     void supportedPairOverridesDefaultsWithoutChangingProviderFallback() {
-        var definition = (com.fasterxml.jackson.databind.node.ObjectNode) catalog.require("deepseek");
+        var definition = (tools.jackson.databind.node.ObjectNode) catalog.require("deepseek");
         var type = catalog.defaultApiType("deepseek");
         assertEquals(definition.path("modelDiscovery").asText(),
                 catalog.supportedPair("deepseek", type.apiTypeId(), type.version()).path("modelDiscovery").asText());
-        var pair = (com.fasterxml.jackson.databind.node.ObjectNode) definition.path("supportedApiTypes").get(0);
+        var pair = (tools.jackson.databind.node.ObjectNode) definition.path("supportedApiTypes").get(0);
         pair.put("defaultBaseUrl", "https://pair.example/v1");
         pair.put("modelDiscovery", "manual");
         assertEquals("https://pair.example/v1", catalog.defaultBaseUrl("deepseek"));

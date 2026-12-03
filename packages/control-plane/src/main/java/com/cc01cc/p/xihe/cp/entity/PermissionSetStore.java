@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.entity;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,7 +160,7 @@ public class PermissionSetStore {
         if (resource != null && !resource.isTextual()) {
             return null;
         }
-        Iterator<String> names = atom.fieldNames();
+        Iterator<String> names = atom.propertyNames().iterator();
         while (names.hasNext()) {
             String name = names.next();
             if (!"actionClass".equals(name) && !"resource".equals(name)) {

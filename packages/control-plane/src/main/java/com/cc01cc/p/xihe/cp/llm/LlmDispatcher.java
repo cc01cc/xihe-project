@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.llm;
 import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor;
 import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResolver.AttemptContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.beans.factory.annotation.Autowired;

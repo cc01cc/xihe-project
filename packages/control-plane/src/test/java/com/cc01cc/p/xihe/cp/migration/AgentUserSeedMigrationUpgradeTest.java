@@ -149,7 +149,7 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         for (int i = 0; i < LEGACY_AGENT_SEEDS; i++) {
             AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal();
             agent.setName("v127-agent-" + i + "-" + UUID.randomUUID().toString().substring(0, 8));
-            agent.setTemplateSnapshot(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
+            agent.setTemplateSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
             agent.setCreatedByUserId(granter.getId().toString());
             UUID agentId = principalRepository.saveAndFlush(agent).getId();
             principals.add(agentId);

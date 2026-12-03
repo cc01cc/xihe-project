@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +93,7 @@ public class ConfigJsoncIo {
         try {
             JsonNode root = objectMapper.readTree(stripped);
             return importJsoncNode(root, layer, userId, workspaceId, changedBy, writer);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Invalid JSONC content: " + e.getMessage(), e);
         }
     }
@@ -110,7 +110,7 @@ public class ConfigJsoncIo {
                 throw new IllegalArgumentException("Imported config domain must be an object: " + domain);
             }
             return Optional.of(configEntries(domainNode));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Invalid JSONC content: " + e.getMessage(), e);
         }
     }
@@ -120,7 +120,7 @@ public class ConfigJsoncIo {
         int imported = 0;
         int skipped = 0;
         List<String> warnings = new ArrayList<>();
-        Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+        Iterator<Map.Entry<String, JsonNode>> fields = root.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> entry = fields.next();
             String domain = entry.getKey();
@@ -177,14 +177,14 @@ public class ConfigJsoncIo {
 
     private static Map<String, String> configEntries(JsonNode domainNode) {
         Map<String, String> entries = new LinkedHashMap<>();
-        Iterator<Map.Entry<String, JsonNode>> fields = domainNode.fields();
+        Iterator<Map.Entry<String, JsonNode>> fields = domainNode.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
             // PLAN-0307 T2.17: nested values round-trip as JSON text, not empty scalars.
             JsonNode valueNode = field.getValue();
             String value = valueNode.isNull()
                 ? ""
-                : (valueNode.isContainerNode() ? valueNode.toString() : valueNode.asText());
+                : (valueNode.isContainer() ? valueNode.toString() : valueNode.asText());
             entries.put(field.getKey(), value);
         }
         return entries;
@@ -245,7 +245,7 @@ public class ConfigJsoncIo {
                 root.set("provider-connections", connectionNodes);
             }
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(root);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize export", e);
         }
     }

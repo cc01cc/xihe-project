@@ -257,13 +257,13 @@ public class RuntimeWorkspaceClient {
             }
         }
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(
-                    error.getResponseBodyAsByteArray(), new com.fasterxml.jackson.core.type.TypeReference<>() { });
-        } catch (RuntimeException | java.io.IOException ignored) {
+            return new tools.jackson.databind.ObjectMapper().readValue(
+                    error.getResponseBodyAsByteArray(), new tools.jackson.core.type.TypeReference<>() { });
+        } catch (RuntimeException ignored) {
             try {
-                return new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                return new tools.jackson.databind.ObjectMapper().readValue(
                         error.getResponseBodyAsByteArray(),
-                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
+                        new tools.jackson.core.type.TypeReference<Map<String, Object>>() { });
             } catch (Exception second) {
                 return null;
             }

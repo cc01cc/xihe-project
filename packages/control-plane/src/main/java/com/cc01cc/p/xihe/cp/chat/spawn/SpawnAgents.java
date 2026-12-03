@@ -4,10 +4,10 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.mcp.PreviewLimits;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.springframework.http.HttpStatus;
 
@@ -29,9 +29,7 @@ final class SpawnAgents {
     }
 
     static boolean spawnArgumentKeys(JsonNode args) {
-        var fields = args.fieldNames();
-        while (fields.hasNext()) {
-            String key = fields.next();
+        for (String key : args.propertyNames()) {
             if (!"prompt".equals(key) && !"agentPrincipalId".equals(key)) {
                 return false;
             }
@@ -99,7 +97,7 @@ final class SpawnAgents {
                 throw invalidSpawnArguments();
             }
             return new SpawnArguments(prompt.textValue(), spawnTargetPrincipalId(target));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=spawn_arguments_rejected failureType={}",
                     e.getClass().getSimpleName());
             throw invalidSpawnArguments();
@@ -107,13 +105,13 @@ final class SpawnAgents {
     }
 
     static String authorizationBody(SpawnArguments arguments, ObjectMapper objectMapper) {
-        com.fasterxml.jackson.databind.node.ObjectNode body = objectMapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode body = objectMapper.createObjectNode();
         body.put("jsonrpc", "2.0");
         body.put("method", "tools/call");
         body.put("id", 1);
-        com.fasterxml.jackson.databind.node.ObjectNode params = body.putObject("params");
+        tools.jackson.databind.node.ObjectNode params = body.putObject("params");
         params.put("name", ChatSubmissionService.SPAWN_TOOL_NAME);
-        com.fasterxml.jackson.databind.node.ObjectNode spawnArguments = params.putObject("arguments");
+        tools.jackson.databind.node.ObjectNode spawnArguments = params.putObject("arguments");
         spawnArguments.put("prompt", arguments.prompt());
         if (arguments.targetAgentPrincipalId() != null) {
             spawnArguments.put("agentPrincipalId", arguments.targetAgentPrincipalId());

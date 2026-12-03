@@ -29,7 +29,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -957,7 +957,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
         ChatRun persisted = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
         assertTrue(persisted.getContextTemplateSnapshot().path("template").path("components")
-                        .findValuesAsText("type").containsAll(java.util.List.of("agent_memory", "skill_catalog")),
+                        .findValuesAsString("type").containsAll(java.util.List.of("agent_memory", "skill_catalog")),
                 "the persisted row is the contract; an in-memory snapshot alone proves nothing");
     }
 

@@ -18,11 +18,11 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -382,7 +382,7 @@ public class AgentTemplateService {
         JsonNode parsed;
         try {
             parsed = objectMapper.readTree(templates);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return;
         }
         if (parsed == null || !parsed.isArray()) {
@@ -543,7 +543,7 @@ public class AgentTemplateService {
         JsonNode node;
         try {
             node = objectMapper.readTree(raw);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.debug("Agent template removal scan skipped an unparsable stored value: "
                     + "errorType={}", e.getClass().getSimpleName());
             return ids;
@@ -780,7 +780,7 @@ public class AgentTemplateService {
                 JsonNode value = trimmed.startsWith("{") || trimmed.startsWith("[")
                         ? objectMapper.readTree(trimmed) : objectMapper.getNodeFactory().textNode(raw);
                 config.set(entry.getKey(), value);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 logger.error("Invalid stored Agent template config JSON: layer={}, key={}, errorType={}",
                         scope.layer(), entry.getKey(), e.getClass().getSimpleName());
                 throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",

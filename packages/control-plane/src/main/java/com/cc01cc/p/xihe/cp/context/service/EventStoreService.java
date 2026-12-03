@@ -7,9 +7,9 @@ import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionLockService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -208,7 +208,7 @@ public class EventStoreService {
         }
         try {
             return java.util.Objects.equals(objectMapper.readTree(stored), objectMapper.readTree(incoming));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             return java.util.Objects.equals(stored, incoming);
         }
     }
@@ -354,7 +354,7 @@ public class EventStoreService {
         try {
             JsonNode payload = objectMapper.readTree(source.getPayload());
             return toJson(ContextEventPayloadSafety.sanitize(eventType, payload, objectMapper));
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             logger.error("Failed to sanitize copied context event eventType={} sequence={}",
                     eventType, source.getSequence());
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
@@ -396,7 +396,7 @@ public class EventStoreService {
         if (!"assistant.responded".equals(eventType)) {
             return;
         }
-        com.fasterxml.jackson.databind.JsonNode message = objectMapper.valueToTree(payload).path("message");
+        tools.jackson.databind.JsonNode message = objectMapper.valueToTree(payload).path("message");
         boolean any = message.has("apiTypeId") || message.has("apiTypeVersion") || message.has("nativeRecords");
         if (!any) {
             return;
@@ -425,7 +425,7 @@ public class EventStoreService {
         }
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("Failed to serialize event payload", e);
             return "{}";
         }

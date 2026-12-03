@@ -25,7 +25,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskApiService;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -245,8 +245,8 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
         grantRepository.saveAndFlush(grant);
     }
 
-    private com.fasterxml.jackson.databind.node.ArrayNode atoms(String... actionClasses) {
-        com.fasterxml.jackson.databind.node.ArrayNode array = objectMapper.createArrayNode();
+    private tools.jackson.databind.node.ArrayNode atoms(String... actionClasses) {
+        tools.jackson.databind.node.ArrayNode array = objectMapper.createArrayNode();
         for (String actionClass : actionClasses) {
             array.addObject().put("actionClass", actionClass);
         }

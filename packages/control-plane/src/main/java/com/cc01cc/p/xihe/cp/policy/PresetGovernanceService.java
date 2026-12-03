@@ -337,7 +337,7 @@ public class PresetGovernanceService {
     private static PresetGovernanceViews.AtomView rawAtomView(AuthorizationGrant grant) {
         if (grant.getPermissions() != null && grant.getPermissions().isArray()
                 && !grant.getPermissions().isEmpty()) {
-            com.fasterxml.jackson.databind.JsonNode first = grant.getPermissions().get(0);
+            tools.jackson.databind.JsonNode first = grant.getPermissions().get(0);
             String actionClass = first.path("actionClass").asText("<malformed>");
             String resource = first.path("resource").asText("*");
             if (resource.isBlank()) {

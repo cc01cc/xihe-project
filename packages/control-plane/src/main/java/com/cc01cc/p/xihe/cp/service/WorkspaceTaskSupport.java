@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.service;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.TaskExecutionLink;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceTask;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.http.HttpStatus;
 
 import java.util.ArrayDeque;

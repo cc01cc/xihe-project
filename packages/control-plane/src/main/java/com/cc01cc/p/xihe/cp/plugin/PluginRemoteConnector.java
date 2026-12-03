@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.plugin;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.mcp.ToolNameRewriter;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 
 import java.io.UncheckedIOException;

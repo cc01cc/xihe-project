@@ -8,8 +8,8 @@ import ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy;
 import ch.qos.logback.core.util.FileSize;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.logging.RedactingLogstashEncoder;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -236,7 +236,7 @@ public class TelemetryController {
             }
             try {
                 telemetryLogger.info(objectMapper.writeValueAsString(record));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 telemetryLogger.warn("telemetry entry serialization failed");
             }
         }

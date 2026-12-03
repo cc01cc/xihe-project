@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 
 import java.util.ArrayList;
@@ -89,7 +89,7 @@ public final class DelegationPolicyValidator {
             throw invalid(status, code, "delegationPolicy must be an object with maxCount/maxDepth, or null");
         }
         List<String> unknown = new ArrayList<>();
-        Iterator<String> names = policy.fieldNames();
+        Iterator<String> names = policy.propertyNames().iterator();
         while (names.hasNext()) {
             String name = names.next();
             if (!ALLOWED_KEYS.contains(name)) {

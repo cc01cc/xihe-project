@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
@@ -308,8 +308,8 @@ class ContextFingerprintRecorderTest {
                 "the skills layer must record the skills change");
     }
 
-    private static com.fasterxml.jackson.databind.ObjectMapper mapper() {
-        return new com.fasterxml.jackson.databind.ObjectMapper();
+    private static tools.jackson.databind.ObjectMapper mapper() {
+        return new tools.jackson.databind.ObjectMapper();
     }
 
     private static ContextFingerprintRecorder.RecordInput input(ObjectNode template, ObjectNode skills,

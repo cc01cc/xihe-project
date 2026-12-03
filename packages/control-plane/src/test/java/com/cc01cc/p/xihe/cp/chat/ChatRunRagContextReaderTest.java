@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -77,7 +77,7 @@ class ChatRunRagContextReaderTest {
         return node;
     }
 
-    private com.fasterxml.jackson.databind.JsonNode snapshot() {
+    private tools.jackson.databind.JsonNode snapshot() {
         return json.createObjectNode().set("template",
                 json.createObjectNode().put("bodySource", "{\"data\":\"${xh.rag_context}\"}"));
     }

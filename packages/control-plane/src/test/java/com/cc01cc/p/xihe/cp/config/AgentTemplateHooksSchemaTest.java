@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -126,7 +126,7 @@ class AgentTemplateHooksSchemaTest {
     @Test
     void undeclaredTemplatePropertyIsStillRejected() throws Exception {
         JsonNode document = guardDocument(null).deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) document.get("templates").get(0))
+        ((tools.jackson.databind.node.ObjectNode) document.get("templates").get(0))
                 .put("hookz", "typo");
 
         assertFalse(schema.validate("agent-config", document).isEmpty(),

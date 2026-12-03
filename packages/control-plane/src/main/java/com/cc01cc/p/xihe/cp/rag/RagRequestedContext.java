@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reads the frozen request-template snapshot for the RAG data slot.
@@ -27,7 +27,7 @@ public final class RagRequestedContext {
         }
         try {
             return usesRagSlot(JSON.readTree(source));
-        } catch (java.io.IOException invalid) {
+        } catch (tools.jackson.core.JacksonException invalid) {
             throw new IllegalArgumentException("Invalid admission template JSON", invalid);
         }
     }

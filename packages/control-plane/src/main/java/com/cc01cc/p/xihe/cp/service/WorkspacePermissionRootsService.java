@@ -19,8 +19,8 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -326,7 +326,7 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         try {
             return objectMapper.writeValueAsString(declaredRoots(workspaceId).stream()
                     .map(Root::asMap).toList());
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "INVALID_EXECUTION_SPEC", "roots could not be serialized", e);
         }

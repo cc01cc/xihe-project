@@ -6,7 +6,7 @@ import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;

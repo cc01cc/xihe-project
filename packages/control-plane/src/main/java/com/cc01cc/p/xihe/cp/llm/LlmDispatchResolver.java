@@ -2,13 +2,12 @@ package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
@@ -173,7 +172,7 @@ public class LlmDispatchResolver {
     private JsonNode parseQuietly(byte[] payload) {
         try {
             return mapper.readTree(payload);
-        } catch (IOException notJson) {
+        } catch (tools.jackson.core.JacksonException notJson) {
             return null;
         }
     }

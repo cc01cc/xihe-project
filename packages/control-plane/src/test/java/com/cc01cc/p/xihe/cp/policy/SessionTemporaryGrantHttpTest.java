@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,17 +36,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p><b>Why this test exists.</b> task-124 shipped the controller binding
  * {@code @RequestBody com.fasterxml.jackson.databind.JsonNode}. Boot 4 binds request bodies with
- * <b>Jackson 3</b>, so the Jackson-2 node could not be constructed and every request that carried a
+ * <b>Jackson 3</b>, so that legacy node could not be constructed and every request that carried a
  * body died <em>before the handler ran</em>. The service-level integration test
  * ({@link SessionTemporaryGrantIntegrationTest}) calls {@code service.issue(...)} directly and
  * therefore never crossed a mapper — that is how the defect shipped with a green suite. This class
- * crosses the real HTTP converter instead: standalone MockMvc in Boot 4 wires the same Jackson-3
- * converter production uses (measured for task-67, see {@code Jackson2NodeInboundScanTest}), so a
- * Jackson-2 binding face fails here exactly as it fails in production.</p>
+ * crosses the real HTTP converter instead: standalone MockMvc in Boot 4 wires the same Jackson 3
+ * converter production uses, so a legacy binding face fails here exactly as it fails in
+ * production.</p>
  *
  * <p><b>What is asserted.</b> Not "the response is not a 500" — that would also pass if the body
  * were deserialised into an empty object. The readings below tie the <em>request</em> fields to the
- * <em>service call</em> (the Jackson-2 atom tree the store would persist, and the TTL) and the
+ * <em>service call</em> (the JSON atom tree the store would persist, and the TTL) and the
  * <em>response</em> body to the created row: the two ends of the wire, not a status code.</p>
  */
 class SessionTemporaryGrantHttpTest {
@@ -79,7 +79,7 @@ class SessionTemporaryGrantHttpTest {
 
     /**
      * The defect's own reading: a body carrying {@code atoms} + {@code ttlSeconds} must reach the
-     * handler, arrive at the service as a Jackson-2 array of {@code {actionClass, resource?}}, and
+     * handler, arrive at the service as a JSON array of {@code {actionClass, resource?}}, and
      * come back as the created row's contract fields.
      */
     @Test

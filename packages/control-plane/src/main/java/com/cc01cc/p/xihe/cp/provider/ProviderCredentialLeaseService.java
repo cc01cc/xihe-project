@@ -10,9 +10,9 @@ import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +30,8 @@ import java.util.UUID;
 
 @Service
 public class ProviderCredentialLeaseService {
-
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService requestTemplates;
-
     private static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
     /**
      * Catalog discovery leases carry the wildcard instead of a concrete model:
@@ -42,7 +40,6 @@ public class ProviderCredentialLeaseService {
      * model registration check does not apply.
      */
     private static final String CATALOG_WILDCARD = "*";
-
     private final ProviderCredentialLeaseRepository repository;
     private final ProviderConnectionRepository connectionRepository;
     private final ProviderConnectionService connectionService;
@@ -78,7 +75,6 @@ public class ProviderCredentialLeaseService {
         this.governor = governor;
         this.connectionProfiles = connectionProfiles;
     }
-
     /** Test seam retained for callers that do not exercise connection profile overrides. */
     public ProviderCredentialLeaseService(
             ProviderCredentialLeaseRepository repository,
@@ -93,7 +89,6 @@ public class ProviderCredentialLeaseService {
         this(repository, connectionRepository, connectionService, catalog, apiTypes,
                 objectMapper, credentialAccess, modelLimitRepository, governor, null);
     }
-
     @Transactional
     public IssuedLease issue(
             String userId,
@@ -105,7 +100,6 @@ public class ProviderCredentialLeaseService {
             String model) {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId, providerId, model, null);
     }
-
     @Transactional
     public IssuedLease issue(
             String userId,
@@ -119,7 +113,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId,
                 providerId, model, expectedRevision, DEFAULT_TTL);
     }
-
     /**
      * PLAN-0354 spec §3: callers with a shorter window (e.g. the summary hop,
      * bounded by summaryTimeoutMs ≤ 60s) pass an explicit TTL. The lease row
@@ -140,7 +133,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId, providerId, model,
                 expectedRevision, ttl, null, null);
     }
-
     /**
      * PLAN-0622 M1.4 (K3): the agent-principal overload. It is the <b>only</b> new signature —
      * every legacy overload keeps its shape and reaches this one with a null principal, which
@@ -168,7 +160,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId, providerId, model,
                 expectedRevision, ttl, agentPrincipalId, agentCap, null);
     }
-
     /**
      * PLAN-0622 D28: the admission-carrying overload. {@code admission} non-null means the chat
      * admission path already borrowed this run's governor slots on the request thread (so the
@@ -273,7 +264,6 @@ public class ProviderCredentialLeaseService {
         connectionService.recordConsumptionAudit(connection, userId, workspaceId);
         return new IssuedLease(token, lease.getExpiresAt());
     }
-
     /**
      * PLAN-0622 D28: the slots one chat admission borrowed, indexed by the controller under the
      * run id. {@link #covers} answers "these slots are for exactly this connection/provider/model",
@@ -508,4 +498,3 @@ public class ProviderCredentialLeaseService {
         }
     }
 }
-

@@ -104,12 +104,12 @@ class SessionParticipantServiceTest {
         when(capability.resolveParticipantCap(any(), any())).thenReturn(emptyAtoms());
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode emptyAtoms() {
-        return new com.fasterxml.jackson.databind.ObjectMapper().createArrayNode();
+    private static tools.jackson.databind.JsonNode emptyAtoms() {
+        return new tools.jackson.databind.ObjectMapper().createArrayNode();
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode atoms(String... actionResources) {
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    private static tools.jackson.databind.JsonNode atoms(String... actionResources) {
+        var mapper = new tools.jackson.databind.ObjectMapper();
         var array = mapper.createArrayNode();
         for (String value : actionResources) {
             int split = value.indexOf('@');

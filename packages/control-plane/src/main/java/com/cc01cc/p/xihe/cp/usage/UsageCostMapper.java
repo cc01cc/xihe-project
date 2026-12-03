@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.usage;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.plugin;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 
-import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,8 +39,9 @@ public final class PluginManifestValidator {
     public static final int MAX_MANIFEST_BYTES = 262_144;
     public static final String ERROR_CODE = "PLUGIN_MANIFEST_INVALID";
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
 
     private static final Pattern ID_PATTERN =
             Pattern.compile("^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$");
@@ -99,7 +100,7 @@ public final class PluginManifestValidator {
         JsonNode root;
         try {
             root = MAPPER.readTree(rawBytes);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, ERROR_CODE,
                     "manifest is not valid JSON", e);
         }
@@ -156,7 +157,7 @@ public final class PluginManifestValidator {
 
     /** §3: {@code sha256:} + lowercase hex over the canonical JSON (top-level digest excluded). */
     public static String computeDigest(JsonNode manifest) {
-        ObjectNode canonical = manifest.deepCopy();
+        ObjectNode canonical = (ObjectNode) manifest.deepCopy();
         canonical.remove("digest");
         String json = canonicalJson(canonical);
         return "sha256:" + sha256Hex(json.getBytes(StandardCharsets.UTF_8));
@@ -521,7 +522,7 @@ public final class PluginManifestValidator {
     }
 
     private static void rejectUnknownFields(JsonNode node, String path, Set<String> allowed) {
-        node.fieldNames().forEachRemaining(field -> {
+        node.propertyNames().forEach(field -> {
             if (!allowed.contains(field)) {
                 throw invalid(path + " has unknown field " + field);
             }
@@ -586,24 +587,23 @@ public final class PluginManifestValidator {
     }
 
     private static String canonicalJson(JsonNode node) {
-        JsonFactory factory = MAPPER.getFactory();
         StringWriter writer = new StringWriter();
-        try (JsonGenerator generator = factory.createGenerator(writer)) {
+        try (JsonGenerator generator = MAPPER.createGenerator(writer)) {
             writeCanonical(generator, node);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("cannot canonicalize plugin manifest", e);
         }
         return writer.toString();
     }
 
-    private static void writeCanonical(JsonGenerator generator, JsonNode node) throws IOException {
+    private static void writeCanonical(JsonGenerator generator, JsonNode node) {
         if (node.isObject()) {
             generator.writeStartObject();
             List<String> names = new ArrayList<>();
-            node.fieldNames().forEachRemaining(names::add);
+            node.propertyNames().forEach(names::add);
             names.sort(PluginManifestValidator::compareCodePoints);
             for (String name : names) {
-                generator.writeFieldName(name);
+                generator.writeName(name);
                 writeCanonical(generator, node.get(name));
             }
             generator.writeEndObject();

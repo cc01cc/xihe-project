@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.policy.LayeredPolicyResolver;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
@@ -187,7 +187,7 @@ public class ApprovalPolicySummary {
 
     private static Set<String> keysOf(JsonNode root) {
         Set<String> keys = new HashSet<>();
-        root.fieldNames().forEachRemaining(keys::add);
+        root.propertyNames().forEach(keys::add);
         return keys;
     }
 

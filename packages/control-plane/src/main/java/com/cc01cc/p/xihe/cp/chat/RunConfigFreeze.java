@@ -11,9 +11,9 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -267,7 +267,7 @@ public class RunConfigFreeze {
                 for (String encoded : permission) {
                     try {
                         atoms.add(objectMapper.readTree(encoded));
-                    } catch (RuntimeException | java.io.IOException invalidAtom) {
+                    } catch (RuntimeException invalidAtom) {
                         ObjectNode marker = objectMapper.createObjectNode();
                         marker.put("status", "unreadable");
                         marker.put("reason", invalidAtom.getClass().getSimpleName());

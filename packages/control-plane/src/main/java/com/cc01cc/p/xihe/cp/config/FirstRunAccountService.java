@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
@@ -165,7 +165,7 @@ public class FirstRunAccountService {
         }
         try {
             return Optional.of(JSON.readValue(file.toFile(), LauncherCredentials.class));
-        } catch (IOException unreadable) {
+        } catch (tools.jackson.core.JacksonException unreadable) {
             log.warn("first-run credentials file is unreadable: {}", file);
             return Optional.empty();
         }

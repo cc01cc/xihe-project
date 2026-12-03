@@ -12,9 +12,9 @@ import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.SessionPermissionResolver;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantDeliveryDefaults;
 import com.cc01cc.p.xihe.cp.service.WorkspacelessDefaultRoster;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -113,7 +113,7 @@ public class WorkspaceSessionDefaultRoster {
         JsonNode parsed;
         try {
             parsed = MAPPER.readTree(raw);
-        } catch (JsonProcessingException invalidJson) {
+        } catch (JacksonException invalidJson) {
             logger.warn("[task-1477] event=workspace_default_roster_skipped sessionId={} workspaceId={} "
                             + "reason=invalid_json",
                     session.getId(), workspaceId);

@@ -13,9 +13,9 @@ import com.cc01cc.p.xihe.cp.repository.InboxRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -533,7 +533,7 @@ public class ChatSubmissionService {
         if (existing != null && !existing.isBlank()) {
             try {
                 delivery = (ObjectNode) objectMapper.readTree(existing);
-            } catch (JsonProcessingException malformed) {
+            } catch (JacksonException malformed) {
                 // Same fail-soft rule as the read projection: a broken payload is replaced, never
                 // propagated — and it is never silent.
                 logger.warn("[LIFECYCLE] service=cp event=message_delivery_projection_failed messageId={} "

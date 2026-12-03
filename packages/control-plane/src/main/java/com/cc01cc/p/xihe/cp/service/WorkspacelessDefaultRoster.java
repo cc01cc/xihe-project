@@ -9,9 +9,9 @@ import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantCursorRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -102,7 +102,7 @@ public class WorkspacelessDefaultRoster {
         JsonNode parsed;
         try {
             parsed = MAPPER.readTree(raw);
-        } catch (JsonProcessingException invalidJson) {
+        } catch (JacksonException invalidJson) {
             // The write path validates the shape, so this only fires for a row written before the
             // schema existed (or by hand). Skipping keeps session creation working.
             logger.warn("[task-48] event=default_roster_skipped sessionId={} reason=invalid_json",

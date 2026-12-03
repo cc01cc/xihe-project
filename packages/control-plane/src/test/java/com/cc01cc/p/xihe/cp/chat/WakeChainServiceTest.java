@@ -9,7 +9,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -319,7 +319,7 @@ class WakeChainServiceTest {
                 eq("wake_dispatch"), payload.capture());
         for (Object body : payload.getAllValues()) {
             assertEquals("chain_refused",
-                    ((com.fasterxml.jackson.databind.node.ObjectNode) body).path("outcome").asText());
+                    ((tools.jackson.databind.node.ObjectNode) body).path("outcome").asText());
         }
     }
 
@@ -339,7 +339,7 @@ class WakeChainServiceTest {
 
         verify(dispatch, never()).fire(eq(D), eq("chain"), anyString(), any(), anyString());
         assertRefusedAudit("delegation_limit_exceeded");
-        com.fasterxml.jackson.databind.node.ObjectNode body = lastRefusedPayload();
+        tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals(3, body.path("wakeDepth").asInt(), "wakeDepth 3 is within the wake ceiling");
         assertEquals(2, body.path("spawnDepth").asInt(), "spawnDepth 2 exceeds the stubbed max 1");
     }
@@ -353,7 +353,7 @@ class WakeChainServiceTest {
         chain.onAssistantContent(SESSION_ID, r3.toString(), "@Dee 继续");
 
         assertRefusedAudit("depth_exceeded");
-        com.fasterxml.jackson.databind.node.ObjectNode body = lastRefusedPayload();
+        tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals("depth_exceeded", body.path("reason").asText(),
                 "the wake-depth refusal wins; the spawn gate is never consulted: " + body);
         verify(budget, never()).maxSpawnDepth(any(), any(), any());
@@ -404,7 +404,7 @@ class WakeChainServiceTest {
         chain.onAssistantContent(SESSION_ID, root, "@Bee");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Cee 接力");
 
-        com.fasterxml.jackson.databind.node.ObjectNode body = lastRefusedPayload();
+        tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals(RUN_B.toString(), body.path("parentRunId").asText());
         assertEquals(root, body.path("rootRunId").asText(),
                 "the walked root, not the refused parent, is the chain root");
@@ -441,7 +441,7 @@ class WakeChainServiceTest {
         // only reading — the run settled as if nothing had been asked for.
         chain.onAssistantContent(SESSION_ID, root, "请把下一步交给 @Zed 接手");
         verify(dispatch, never()).fire(any(), anyString(), anyString(), any(), anyString());
-        com.fasterxml.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
+        tools.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
         assertEquals("refused", body.path("outcome").asText(),
                 "the coarse label stays inside the frozen wake_dispatch vocabulary");
         assertEquals("mention_unresolved", body.path("reason").asText());
@@ -461,8 +461,8 @@ class WakeChainServiceTest {
         verify(eventStore, times(2)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payloads.capture());
         for (Object one : payloads.getAllValues()) {
-            com.fasterxml.jackson.databind.node.ObjectNode body =
-                    (com.fasterxml.jackson.databind.node.ObjectNode) one;
+            tools.jackson.databind.node.ObjectNode body =
+                    (tools.jackson.databind.node.ObjectNode) one;
             assertEquals("mention_unresolved", body.path("reason").asText());
         }
     }
@@ -487,7 +487,7 @@ class WakeChainServiceTest {
     void rawTokenTextNeverEntersTheWakeDispatchPayload() {
         String root = rootRun();
         chain.onAssistantContent(SESSION_ID, root, "交给 @canary-token 接手");
-        com.fasterxml.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
+        tools.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
         assertTrue(!body.toString().contains("canary-token"),
                 "model output is untrusted content: the row points at the message, it does not copy it"
                         + " — payload was: " + body);
@@ -503,28 +503,28 @@ class WakeChainServiceTest {
         verify(eventStore, never()).append(anyString(), any(), any(), eq("wake_dispatch"), any());
     }
 
-    private com.fasterxml.jackson.databind.node.ObjectNode onlyWakeDispatchPayload(int times) {
+    private tools.jackson.databind.node.ObjectNode onlyWakeDispatchPayload(int times) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(times)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
-        return (com.fasterxml.jackson.databind.node.ObjectNode) payload.getValue();
+        return (tools.jackson.databind.node.ObjectNode) payload.getValue();
     }
 
     private void assertRefusedAudit(String reason) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(1)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
-        com.fasterxml.jackson.databind.node.ObjectNode body =
-                (com.fasterxml.jackson.databind.node.ObjectNode) payload.getValue();
+        tools.jackson.databind.node.ObjectNode body =
+                (tools.jackson.databind.node.ObjectNode) payload.getValue();
         assertEquals("chain_refused", body.path("outcome").asText());
         assertEquals(reason, body.path("reason").asText(),
                 "refusal reason recorded as the frozen `reason` token: " + reason);
     }
 
-    private com.fasterxml.jackson.databind.node.ObjectNode lastRefusedPayload() {
+    private tools.jackson.databind.node.ObjectNode lastRefusedPayload() {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(1)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
-        return (com.fasterxml.jackson.databind.node.ObjectNode) payload.getValue();
+        return (tools.jackson.databind.node.ObjectNode) payload.getValue();
     }
 }

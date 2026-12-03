@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -238,8 +238,8 @@ class ChatRunDiagnostics {
 
     boolean shouldRefreshRootAgentsMd(
             com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService.RunContext run) {
-        com.fasterxml.jackson.databind.JsonNode snapshot = run.contextTemplateSnapshot();
-        com.fasterxml.jackson.databind.JsonNode components = snapshot == null
+        tools.jackson.databind.JsonNode snapshot = run.contextTemplateSnapshot();
+        tools.jackson.databind.JsonNode components = snapshot == null
                 ? null : snapshot.path("template").path("components");
         // Pre-template/legacy ChatRuns retain the existing per-run refresh.
         if (components == null || !components.isArray()) {
@@ -247,7 +247,7 @@ class ChatRunDiagnostics {
         }
         boolean hasRootComponent = false;
         boolean hasPerSession = false;
-        for (com.fasterxml.jackson.databind.JsonNode component : components) {
+        for (tools.jackson.databind.JsonNode component : components) {
             if (!component.path("enabled").asBoolean(false)
                     || !"root_agents_md".equals(component.path("type").asText())) {
                 continue;

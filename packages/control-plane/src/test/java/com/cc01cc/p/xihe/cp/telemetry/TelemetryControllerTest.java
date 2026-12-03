@@ -19,8 +19,8 @@ import static org.mockito.Mockito.verify;
 
 class TelemetryControllerTest {
 
-    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper MAPPER =
+            new tools.jackson.databind.ObjectMapper();
 
     /**
      * 2026-11-04（task-29 C 类）：`TelemetryController` 的 RollingFileAppender 建在**静态初始化**里，

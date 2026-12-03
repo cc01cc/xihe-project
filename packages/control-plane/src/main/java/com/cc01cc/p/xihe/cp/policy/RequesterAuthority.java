@@ -315,7 +315,7 @@ public class RequesterAuthority {
                 if (grant.getPermissions() == null) {
                     continue;
                 }
-                for (com.fasterxml.jackson.databind.JsonNode permission : grant.getPermissions()) {
+                for (tools.jackson.databind.JsonNode permission : grant.getPermissions()) {
                     String stored = permission.path("actionClass").asText();
                     if (wanted.equals(AtomNames.action(AtomNames.bare(stored)))) {
                         sources.add(grant.getSource());

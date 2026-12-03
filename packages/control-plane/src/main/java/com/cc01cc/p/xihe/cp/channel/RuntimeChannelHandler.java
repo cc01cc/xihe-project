@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.channel;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -65,7 +65,7 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
         JsonNode envelope;
         try {
             envelope = objectMapper.readTree(message.getPayload());
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=channel_hello_rejected sessionId={} errorCode=INVALID_ENVELOPE reason=unparseable",
                     session.getId());
             closeQuietly(session, BAD_ENVELOPE);

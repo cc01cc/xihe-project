@@ -70,7 +70,7 @@ class RuntimeOutboundClientsTest {
                 .andExpect(header("Authorization", "Bearer service-secret"))
                 .andRespond(withSuccess("{\"state\":\"running\"}", MediaType.APPLICATION_JSON));
         RuntimeWorkspaceImportClient client = new RuntimeWorkspaceImportClient(
-                builder.build(), new com.fasterxml.jackson.databind.ObjectMapper(),
+                builder.build(), new tools.jackson.databind.ObjectMapper(),
                 "http://runtime", "service-secret");
         assertEquals("queued", client.start(record).orElseThrow().get("state"));
         assertEquals("running", client.status(record.getWorkspaceId().toString(),
@@ -98,7 +98,7 @@ class RuntimeOutboundClientsTest {
                         MediaType.APPLICATION_JSON));
 
         RuntimeWorkspaceImportClient client = new RuntimeWorkspaceImportClient(
-                builder.build(), new com.fasterxml.jackson.databind.ObjectMapper(),
+                builder.build(), new tools.jackson.databind.ObjectMapper(),
                 "http://runtime", "service-secret");
         assertEquals("cancelled", client.cancel("ws-1", "import-1").orElseThrow().get("state"));
         assertEquals("src", ((java.util.List<?>) client.listSourceDirectory("C:/source")

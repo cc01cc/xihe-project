@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.plugin;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -94,7 +94,7 @@ class PluginManifestValidatorTest {
         // Same document, every field copied in reverse order and only the declared digest changed:
         // the canonical form must not depend on insertion order, and must ignore the digest itself.
         List<String> names = new ArrayList<>();
-        first.fieldNames().forEachRemaining(names::add);
+        first.propertyNames().forEach(names::add);
         Collections.reverse(names);
         ObjectNode reordered = MAPPER.createObjectNode();
         for (String name : names) {

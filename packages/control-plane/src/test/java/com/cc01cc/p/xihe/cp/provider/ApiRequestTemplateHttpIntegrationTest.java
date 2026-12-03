@@ -9,8 +9,8 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +55,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
     @org.junit.jupiter.api.AfterEach
     void restoreCatalogFixture() {
         if (originalSupportedPairs != null) {
-            ((com.fasterxml.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible"))
+            ((tools.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible"))
                     .set("supportedApiTypes", originalSupportedPairs);
         }
     }
@@ -439,9 +439,9 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
     @Test
     void connectionTypeCasSerializesWritersAndAtomicallyClearsIncompatibleModelOverrides() throws Exception {
         // Test-only catalog fixture: production supported pairs remain frozen.
-        var catalogDefinition = (com.fasterxml.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible");
+        var catalogDefinition = (tools.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible");
         originalSupportedPairs = catalogDefinition.path("supportedApiTypes").deepCopy();
-        var supported = (com.fasterxml.jackson.databind.node.ArrayNode) catalogDefinition.path("supportedApiTypes");
+        var supported = (tools.jackson.databind.node.ArrayNode) catalogDefinition.path("supportedApiTypes");
         supported.add(json.createObjectNode().put("apiTypeId", "anthropic-messages").put("version", 1));
         var created = send("POST", "/api/v1/provider-connections", """
                 {"providerId":"custom-openai-compatible","label":"Type CAS","scope":"USER",
@@ -565,9 +565,9 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
             assertEquals(false, json.readTree(response.body()).path("valid").asBoolean(), body);
         }
 
-        var catalogDefinition = (com.fasterxml.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible");
+        var catalogDefinition = (tools.jackson.databind.node.ObjectNode) catalog.require("custom-openai-compatible");
         originalSupportedPairs = catalogDefinition.path("supportedApiTypes").deepCopy();
-        ((com.fasterxml.jackson.databind.node.ArrayNode) catalogDefinition.path("supportedApiTypes"))
+        ((tools.jackson.databind.node.ArrayNode) catalogDefinition.path("supportedApiTypes"))
                 .add(json.createObjectNode().put("apiTypeId", "anthropic-messages").put("version", 1));
 
         String material = "credential-material-" + UUID.randomUUID();

@@ -86,7 +86,7 @@ public interface TeamTaskRepository extends JpaRepository<TeamTask, UUID> {
                          @Param("expectedRevision") long expectedRevision,
                          @Param("subject") String subject,
                          @Param("description") String description,
-                         @Param("blockedBy") com.fasterxml.jackson.databind.JsonNode blockedBy,
-                         @Param("writeScopes") com.fasterxml.jackson.databind.JsonNode writeScopes,
+                         @Param("blockedBy") tools.jackson.databind.JsonNode blockedBy,
+                         @Param("writeScopes") tools.jackson.databind.JsonNode writeScopes,
                          @Param("now") java.time.Instant now);
 }

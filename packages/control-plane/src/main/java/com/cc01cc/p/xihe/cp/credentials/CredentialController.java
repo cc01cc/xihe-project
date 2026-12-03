@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.entity.Credential;
 import com.cc01cc.p.xihe.cp.policy.CredentialAdminService;
 import com.cc01cc.p.xihe.cp.policy.CredentialBindingService;
 import com.cc01cc.p.xihe.cp.policy.CredentialRevealService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

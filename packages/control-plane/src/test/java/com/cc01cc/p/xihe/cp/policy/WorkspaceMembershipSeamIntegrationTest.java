@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -101,14 +101,14 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
         ResponseEntity<String> members = call(HttpMethod.GET,
                 "/api/v1/workspaces/" + workspaceId + "/members", null, memberToken, workspaceId);
         assertEquals(HttpStatus.OK, members.getStatusCode(), members.getBody());
-        assertTrue(objectMapper.readTree(members.getBody()).findValuesAsText("userId")
+        assertTrue(objectMapper.readTree(members.getBody()).findValuesAsString("userId")
                         .contains(memberId),
                 "the granted subject appears in the member list");
         // Reader 3: the workspace list (WorkspaceRepository.findActiveByMemberBinding).
         ResponseEntity<String> workspaces = call(HttpMethod.GET, "/api/v1/workspaces", null,
                 memberToken);
         assertEquals(HttpStatus.OK, workspaces.getStatusCode(), workspaces.getBody());
-        assertTrue(objectMapper.readTree(workspaces.getBody()).findValuesAsText("id")
+        assertTrue(objectMapper.readTree(workspaces.getBody()).findValuesAsString("id")
                         .contains(workspaceId),
                 "the workspace appears in the subject's workspace list");
         assertEquals(PresetAtomExpectations.materializedAtomCount(SystemGrantPresetCatalog.WS_EDITOR),

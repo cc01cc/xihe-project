@@ -9,9 +9,9 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipantCursor;
 import com.cc01cc.p.xihe.cp.entity.User;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
@@ -100,8 +100,8 @@ public class SessionParticipantService {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(SessionParticipantService.class);
     private static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
-    private static final com.fasterxml.jackson.databind.ObjectReader PAYLOAD_READER =
-            new com.fasterxml.jackson.databind.ObjectMapper().reader();
+    private static final tools.jackson.databind.ObjectReader PAYLOAD_READER =
+            new tools.jackson.databind.ObjectMapper().reader();
     private static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
 
     /** True when the unread aggregate may run as native PostgreSQL JSONB SQL (PLAN-0670 M2b T2b.2). */
@@ -360,7 +360,7 @@ public class SessionParticipantService {
         }
         String wake = request.wakePolicy() == null || request.wakePolicy().isBlank()
                 ? SessionParticipant.WAKE_MENTION : requireWake(request.wakePolicy());
-        com.fasterxml.jackson.databind.JsonNode wakeConfig =
+        tools.jackson.databind.JsonNode wakeConfig =
                 requireValidWakeConfig(wake, request.wakeConfig());
         String respond = request.respondPolicy() == null || request.respondPolicy().isBlank()
                 ? SessionParticipant.RESPOND_WHEN_MENTIONED : requireRespond(request.respondPolicy());
@@ -1019,7 +1019,7 @@ public class SessionParticipantService {
             }
             String participantId = payload.path("participantId").asText(null);
             return participantId == null || participantId.isBlank() ? null : participantId;
-        } catch (java.io.IOException malformed) {
+        } catch (tools.jackson.core.JacksonException malformed) {
             // A payload we cannot parse cannot be attributed to a participant — log it, never guess.
             logger.warn("[LIFECYCLE] service=cp event=wake_dispatch_payload_unparsable reason={}",
                     malformed.getClass().getSimpleName());
@@ -1138,7 +1138,7 @@ public class SessionParticipantService {
      * 且 ≥60（对齐 M2 的 30s tick 与 V94 CHECK）；jitterSeconds/maxConcurrent 可选。
      * 非 SCHEDULE ⇒ config 必须为 null（显式清除语义，与 CLI 一致）；传了就是 400。
      */
-    static com.fasterxml.jackson.databind.JsonNode requireValidWakeConfig(
+    static tools.jackson.databind.JsonNode requireValidWakeConfig(
             String wakePolicy, java.util.Map<String, Object> wakeConfig) {
         boolean schedule = SessionParticipant.WAKE_SCHEDULE.equals(wakePolicy);
         if (!schedule) {
@@ -1168,7 +1168,7 @@ public class SessionParticipantService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
                     "wakeConfig.maxConcurrent must be a positive integer");
         }
-        return new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(wakeConfig);
+        return new tools.jackson.databind.ObjectMapper().valueToTree(wakeConfig);
     }
 
     private static String requireWake(String value) {
@@ -1311,7 +1311,7 @@ public class SessionParticipantService {
                     node.put("resource", atom.resource());
                     try {
                         return PERMISSION_MAPPER.writeValueAsString(node);
-                    } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+                    } catch (tools.jackson.core.JacksonException failure) {
                         throw new IllegalStateException("Unable to encode session permission", failure);
                     }
                 })
@@ -1336,7 +1336,7 @@ public class SessionParticipantService {
                 }
                 atoms.add(new GrantIntersectionEvaluator.PermissionAtom(action.asText(),
                         resource == null ? "*" : resource.asText()));
-            } catch (RuntimeException | java.io.IOException invalidAtom) {
+            } catch (RuntimeException invalidAtom) {
                 // Stored data is untrusted. A malformed row grants nothing rather than widening.
                 logger.warn("[POLICY] event=session_participant_permission_unreadable reason={}",
                         invalidAtom.getClass().getSimpleName());
@@ -1438,7 +1438,7 @@ public class SessionParticipantService {
                                   Instant createdAt, Instant disabledAt,
                                   String displayName, String defaultModelProvider,
                                   String defaultModelName, String source, boolean selfOwned,
-                                  com.fasterxml.jackson.databind.JsonNode wakeConfig,
+                                  tools.jackson.databind.JsonNode wakeConfig,
                                   CursorView readCursor,
                                   List<PermissionAtomView> basePermission,
                                   List<PermissionAtomView> sessionPermission,
@@ -1450,7 +1450,7 @@ public class SessionParticipantService {
                                Instant createdAt, Instant disabledAt, String displayName,
                                String defaultModelProvider, String defaultModelName,
                                String source, boolean selfOwned,
-                               com.fasterxml.jackson.databind.JsonNode wakeConfig,
+                               tools.jackson.databind.JsonNode wakeConfig,
                                CursorView readCursor) {
             this(participantId, principalKind, principalId, role, orderIndex, wakePolicy,
                     respondPolicy, deliveryDefaults, createdAt, disabledAt, displayName,

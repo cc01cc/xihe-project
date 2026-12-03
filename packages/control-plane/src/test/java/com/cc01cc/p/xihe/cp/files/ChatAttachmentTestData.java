@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -23,8 +23,8 @@ public final class ChatAttachmentTestData {
             String workspaceId, String userId, UUID sessionId, String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(sessionId);
-        JsonNode snapshot = JsonNodeFactory.instance.objectNode();
-        snapshot.with("values");
+        tools.jackson.databind.node.ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        snapshot.putObject("values");
         session.setConfigSnapshot(snapshot);
         return session;
     }

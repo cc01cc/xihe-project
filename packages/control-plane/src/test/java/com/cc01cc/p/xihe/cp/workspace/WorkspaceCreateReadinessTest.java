@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.crossmodule.AbstractWireMockTest;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;

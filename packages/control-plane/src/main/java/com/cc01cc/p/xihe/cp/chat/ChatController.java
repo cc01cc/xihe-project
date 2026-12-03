@@ -9,7 +9,7 @@ import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import com.cc01cc.p.xihe.cp.status.RequestQueue;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
@@ -389,7 +389,7 @@ public class ChatController {
         lifecycle.countRunRejected(runId, errorCode);
     }
 
-    com.fasterxml.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
+    tools.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
         return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
     }
 

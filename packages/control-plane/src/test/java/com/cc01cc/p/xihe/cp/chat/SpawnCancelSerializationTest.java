@@ -22,7 +22,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.awaitility.Awaitility;
@@ -687,9 +687,9 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
                 new WorkspaceAgent(principalId.toString(), workspaceId, capNode()));
     }
 
-    private com.fasterxml.jackson.databind.node.ArrayNode capNode() {
-        com.fasterxml.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
-        com.fasterxml.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
+    private tools.jackson.databind.node.ArrayNode capNode() {
+        tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
         atom.put("actionClass", "read");
         cap.add(atom);
         return cap;

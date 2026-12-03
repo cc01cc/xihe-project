@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -341,8 +341,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
             exchange.close();
         });
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        var snapshot = (com.fasterxml.jackson.databind.node.ObjectNode) apiRequestTemplates.admissionSnapshot(session);
-        ((com.fasterxml.jackson.databind.node.ObjectNode) snapshot.path("template")).put("bodySource", """
+        var snapshot = (tools.jackson.databind.node.ObjectNode) apiRequestTemplates.admissionSnapshot(session);
+        ((tools.jackson.databind.node.ObjectNode) snapshot.path("template")).put("bodySource", """
                 {"model":"${xh.model}","messages":[{"role":"user","content":"${xh.rag_context}"}]}
                 """);
         doReturn(snapshot).when(apiRequestTemplates).admissionSnapshot(any(Session.class));
@@ -2071,7 +2071,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     private String compactJson(String raw) {
         try {
             return objectMapper.writeValueAsString(objectMapper.readTree(raw));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalStateException("payload is not JSON: " + raw, e);
         }
     }
@@ -2080,7 +2080,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     private java.math.BigDecimal usageCost(String payload) {
         try {
             return objectMapper.readTree(payload).path("usage").path("cost").decimalValue();
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalStateException("usage payload is not JSON: " + payload, e);
         }
     }

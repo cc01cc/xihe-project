@@ -33,7 +33,7 @@ class ChatRunReadServiceAttachmentsTest {
             mock(ApprovalService.class),
             messages,
             mock(com.cc01cc.p.xihe.cp.config.ConfigService.class),
-            new com.fasterxml.jackson.databind.ObjectMapper());
+            new tools.jackson.databind.ObjectMapper());
 
     private ChatRun run(String userMessageId) {
         ChatRun run = new ChatRun();

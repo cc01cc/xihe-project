@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * PLAN-0576 T2.2 (decision #9): the single canonical-string implementation used
@@ -35,7 +35,7 @@ public final class CredentialSecretCodec {
         JsonNode payload;
         try {
             payload = MAPPER.readTree(jsonPlaintext);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("stored credential payload is not valid JSON", e);
         }
         if (payload == null || !payload.isObject()) {

@@ -45,8 +45,8 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
     /** PLAN-0407 T2.8: the approval-policy ask list (design #19) lives in the same domain. */
     static final String APPROVAL_ASK_KEY = "askActionClasses";
 
-    private static final com.fasterxml.jackson.databind.ObjectMapper ASK_MAPPER =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper ASK_MAPPER =
+            new tools.jackson.databind.ObjectMapper();
 
     private final ToolFaceRepository faceRepository;
     private final SessionApprovalMode sessionApprovalMode;
@@ -175,13 +175,13 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
     /** Parses {@code askActionClasses} JSON text; malformed values log and fall back to the default. */
     private List<String> parseAskClasses(String raw) {
         try {
-            com.fasterxml.jackson.databind.JsonNode node =
+            tools.jackson.databind.JsonNode node =
                     ASK_MAPPER.readTree(raw.trim());
             if (!node.isArray()) {
                 throw new IllegalArgumentException("askActionClasses must be an array");
             }
             List<String> values = new ArrayList<>();
-            for (com.fasterxml.jackson.databind.JsonNode item : node) {
+            for (tools.jackson.databind.JsonNode item : node) {
                 if (!item.isTextual()) {
                     throw new IllegalArgumentException("askActionClasses entries must be strings");
                 }

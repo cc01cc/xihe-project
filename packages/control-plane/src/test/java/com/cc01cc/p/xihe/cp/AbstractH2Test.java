@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp;
 
-import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -66,7 +65,6 @@ public abstract class AbstractH2Test {
     void setUp() {
         this.baseUrl = "http://localhost:" + port;
         this.restClient = new TestRestClient();
-        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
         this.restClient.setFailOnServerErrorsOnly();
     }
 

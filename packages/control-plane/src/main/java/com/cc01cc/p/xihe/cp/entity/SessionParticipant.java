@@ -78,7 +78,7 @@ public class SessionParticipant {
     /** PLAN-0624 M2 (V93): per-participant schedule parameters; required when wake=SCHEDULE. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @jakarta.persistence.Column(name = "wake_config", columnDefinition = "jsonb")
-    private com.fasterxml.jackson.databind.JsonNode wakeConfig;
+    private tools.jackson.databind.JsonNode wakeConfig;
 
     /**
      * PLAN-0690 T2.1 (V134): roster-level default delivery roles. Nullable on purpose — "not
@@ -158,8 +158,8 @@ public class SessionParticipant {
     public void setWakePolicy(String wakePolicy) { this.wakePolicy = wakePolicy; }
 
     public String getRespondPolicy() { return respondPolicy; }
-    public com.fasterxml.jackson.databind.JsonNode getWakeConfig() { return wakeConfig; }
-    public void setWakeConfig(com.fasterxml.jackson.databind.JsonNode wakeConfig) { this.wakeConfig = wakeConfig; }
+    public tools.jackson.databind.JsonNode getWakeConfig() { return wakeConfig; }
+    public void setWakeConfig(tools.jackson.databind.JsonNode wakeConfig) { this.wakeConfig = wakeConfig; }
     public String[] getDeliveryDefaults() { return deliveryDefaults; }
     public void setDeliveryDefaults(String[] deliveryDefaults) { this.deliveryDefaults = deliveryDefaults; }
     public String[] getSessionPermission() { return sessionPermission; }

@@ -28,7 +28,7 @@ class AgentPrincipalPresetGuardTest {
 
         CpApiException refused = assertThrows(CpApiException.class, () -> env.service().setWorkspaceCap(
                 UUID.randomUUID().toString(), UUID.randomUUID(), guard.getId(),
-                new com.fasterxml.jackson.databind.ObjectMapper().createArrayNode()));
+                new tools.jackson.databind.ObjectMapper().createArrayNode()));
         assertEquals("GUARD_CAP_IMMUTABLE", refused.getCode());
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatus(),
                 "the refusal is a write-side gate, not a parse-side special case");
@@ -46,7 +46,7 @@ class AgentPrincipalPresetGuardTest {
         RuntimeException laterFailure = assertThrows(RuntimeException.class, () -> env.service()
                 .setWorkspaceCap(UUID.randomUUID().toString(), UUID.randomUUID(),
                         userPrincipal.getId(),
-                        new com.fasterxml.jackson.databind.ObjectMapper().createArrayNode()));
+                        new tools.jackson.databind.ObjectMapper().createArrayNode()));
         if (laterFailure instanceof CpApiException api) {
             org.junit.jupiter.api.Assertions.assertNotEquals("GUARD_CAP_IMMUTABLE", api.getCode(),
                     "user principals never see the preset gate");

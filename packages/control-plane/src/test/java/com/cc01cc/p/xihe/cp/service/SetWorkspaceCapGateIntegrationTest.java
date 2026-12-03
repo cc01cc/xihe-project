@@ -22,7 +22,7 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -143,9 +143,9 @@ class SetWorkspaceCapGateIntegrationTest extends AbstractReusableIntegrationTest
         agentPrincipalService.setWorkspaceCap(owner.getId().toString(), ws.getId(), second,
                 json("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"));
         JsonNode readOnly = agentPrincipalService.resolveCapFor(second, ws.getId());
-        assertEquals(Set.of("action:read"), readOnly.findValuesAsText("actionClass").stream().collect(java.util.stream.Collectors.toSet()),
+        assertEquals(Set.of("action:read"), readOnly.findValuesAsString("actionClass").stream().collect(java.util.stream.Collectors.toSet()),
                 "read-only cap ⇒ effective exactly {read}: " + readOnly);
-        assertFalse(readOnly.findValuesAsText("actionClass").contains("write"));
+        assertFalse(readOnly.findValuesAsString("actionClass").contains("write"));
     }
 
     /** Automatic WS_EDITOR default binding must clear the grantor subset gate, zero rows otherwise. */
@@ -284,7 +284,7 @@ class SetWorkspaceCapGateIntegrationTest extends AbstractReusableIntegrationTest
         assertTrue(workspaceAgentRepository.existsById(new WorkspaceAgentId(structural, ws.getId())));
         JsonNode effective = agentPrincipalService.resolveCapFor(structural, ws.getId());
         assertEquals(Set.of("action:read"),
-                effective.findValuesAsText("actionClass").stream().collect(java.util.stream.Collectors.toSet()),
+                effective.findValuesAsString("actionClass").stream().collect(java.util.stream.Collectors.toSet()),
                 "structural path: role ∩ cap = {read}");
 
         // Path B (explicit agent-principal role bind): the same WS_EDITOR role under the same cap
@@ -349,7 +349,7 @@ class SetWorkspaceCapGateIntegrationTest extends AbstractReusableIntegrationTest
 
     private JsonNode json(String value) {
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readTree(value);
+            return new tools.jackson.databind.ObjectMapper().readTree(value);
         } catch (Exception e) {
             throw new IllegalStateException(value, e);
         }

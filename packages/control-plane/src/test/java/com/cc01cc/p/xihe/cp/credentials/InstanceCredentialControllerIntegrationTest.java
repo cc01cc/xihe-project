@@ -19,8 +19,8 @@ import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -351,7 +351,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
             grantRepository.save(row);
             return;
         }
-        com.fasterxml.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
+        tools.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
         row.getPermissions().forEach(merged::add);
         newAtoms.forEach(merged::add);
         row.setPermissions(merged);
@@ -372,7 +372,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }
@@ -380,7 +380,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
     private static String problemCode(ResponseEntity<String> response) {
         try {
             return new ObjectMapper().readTree(response.getBody()).path("code").asText("");
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }
@@ -402,7 +402,7 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         String payload;
         try {
             payload = objectMapper.writeValueAsString(Map.of("password", password));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
         try {

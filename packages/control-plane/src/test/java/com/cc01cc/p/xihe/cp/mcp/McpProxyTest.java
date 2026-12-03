@@ -4,8 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.test.util.ReflectionTestUtils;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.chat.AgentSpawnExecutionService;
@@ -1584,7 +1584,7 @@ class McpProxyTest {
         // the call itself was served and the *tool* reported isError. Asserting 403 here would pass
         // on a transport failure while hiding whether the branch was reached at all.
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        var problem = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getBody())
+        var problem = new tools.jackson.databind.ObjectMapper().readTree(response.getBody())
                 .path("result");
         assertTrue(problem.path("isError").asBoolean(),
                 "an unstamped run must surface as a tool error, never as a successful call");
@@ -1654,7 +1654,7 @@ class McpProxyTest {
 
             JsonNode root = objectMapper.readTree(summary.getValue());
             Set<String> keys = new HashSet<>();
-            root.fieldNames().forEachRemaining(keys::add);
+            root.propertyNames().forEach(keys::add);
             assertEquals(SafePolicySummary.POLICY_KEYS, keys);
             assertEquals(Set.of("effect", "sourceLayer", "matchedRule", "reason", "mode",
                     "allowedBy", "actionClass", "shape", "reused"), keys);

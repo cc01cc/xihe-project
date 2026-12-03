@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -35,7 +35,7 @@ class SafePolicySummaryTest {
 
         JsonNode root = MAPPER.readTree(snapshot);
         Set<String> keys = new HashSet<>();
-        root.fieldNames().forEachRemaining(keys::add);
+        root.propertyNames().forEach(keys::add);
         assertEquals(SafePolicySummary.POLICY_KEYS, keys);
         assertEquals(Set.of("effect", "sourceLayer", "matchedRule", "reason", "mode",
                 "allowedBy", "actionClass", "shape", "reused"), keys);

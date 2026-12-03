@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.policy.ResourceGovernor;
 import com.cc01cc.p.xihe.cp.policy.ResourceKey;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 

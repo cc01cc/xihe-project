@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.LinkedHashSet;
 import java.util.Set;

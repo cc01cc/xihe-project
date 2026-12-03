@@ -241,7 +241,7 @@ public class WorkspaceEnvironmentController {
             view.put("unavailableReason", reason);
             view.put("fileOperations", unavailableFileOperations(executionMode, reason));
         } else {
-            com.fasterxml.jackson.databind.JsonNode node = result.capability();
+            tools.jackson.databind.JsonNode node = result.capability();
             view.put("backendKind", node.path("backendKind").asText(executionMode));
             view.put("backendRevision", node.path("backendRevision").asText(""));
             view.put("maturity", node.path("maturity").asText(""));
@@ -256,11 +256,8 @@ public class WorkspaceEnvironmentController {
             view.put("unavailableReason", reason == null || reason.isBlank() ? null : reason);
             if (node.has("fileOperations")) {
                 // PLAN-0633 C1-1 (D33-09): fileOperations is a nested document from the Runtime
-                // capability. Putting the Jackson-2 node straight into the response map makes
-                // Jackson 3 introspect it as a bean ({"array":false,…,"nodeType":"OBJECT",…}) — the
-                // PLAN-0625 Gap I/J shape. Lower it to Map/List/scalars first; the static gate
-                // (Jackson2NodeWireScanTest) recognises JacksonNodeExit as the sanctioned exit, so no
-                // exemption marker is needed here.
+                // capability. Lower it to Map/List/scalars before putting it in the response map;
+                // JacksonNodeExit keeps that wire shape explicit across mapper changes.
                 view.put("fileOperations", JacksonNodeExit.toDocument(node.get("fileOperations")));
             } else {
                 view.put("fileOperations", unavailableFileOperations(executionMode,

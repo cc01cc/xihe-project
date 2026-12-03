@@ -9,7 +9,7 @@ import com.cc01cc.p.xihe.cp.plugin.PluginBindingState;
 import com.cc01cc.p.xihe.cp.plugin.PluginRepository;
 import com.cc01cc.p.xihe.cp.plugin.kv.PluginKvClaims;
 import com.cc01cc.p.xihe.cp.plugin.kv.PluginKvRateLimiter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -67,7 +67,7 @@ class PluginRecordsServiceTest {
      * A manifest that declares one collection with a narrowed {@code docBytesMax} (QUOTA-7 says a
      * manifest may only narrow the deployment ceiling).
      */
-    private static final com.fasterxml.jackson.databind.JsonNode MANIFEST = manifest(64);
+    private static final tools.jackson.databind.JsonNode MANIFEST = manifest(64);
 
     private PluginRecordsRepository repository;
     private PluginRecordsLimits limits;
@@ -391,7 +391,7 @@ class PluginRecordsServiceTest {
     }
 
     /** Builds {@code {"storage":{"collections":[{name, docBytesMax, fields, indexes}]}}}. */
-    private static com.fasterxml.jackson.databind.JsonNode manifest(int docBytesMax) {
+    private static tools.jackson.databind.JsonNode manifest(int docBytesMax) {
         try {
             return MAPPER2.readTree("""
                     {"storage":{"collections":[{

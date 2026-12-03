@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -297,7 +297,7 @@ public final class ContextFingerprintCalculator {
             out.append("null");
         } else if (node.isObject()) {
             Map<String, JsonNode> fields = new LinkedHashMap<>();
-            node.fields().forEachRemaining(entry -> fields.put(entry.getKey(), entry.getValue()));
+            node.properties().forEach(entry -> fields.put(entry.getKey(), entry.getValue()));
             writeObject(fields, out);
         } else if (node.isArray()) {
             out.append('[');

@@ -98,8 +98,8 @@ public class WorkspaceJobStartService {
         return applicationContext.getBean(WorkspaceJobStartService.class);
     }
 
-    private static com.fasterxml.jackson.databind.JsonNode jobCwdArguments(String cwd) {
-        var arguments = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+    private static tools.jackson.databind.JsonNode jobCwdArguments(String cwd) {
+        var arguments = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         if (cwd != null && !cwd.isBlank()) {
             arguments.put("cwd", cwd);
         }

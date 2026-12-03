@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.calendar;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventRef;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 
 import java.time.Duration;

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.entity;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -64,7 +64,7 @@ public class AgentPrincipal {
     /** PLAN-0625 (V96): hook subscriptions — runtime single-read surface for the approval gate. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @jakarta.persistence.Column(name = "hooks", columnDefinition = "jsonb")
-    private com.fasterxml.jackson.databind.JsonNode hooks;
+    private tools.jackson.databind.JsonNode hooks;
 
     /**
      * PLAN-0629 M1 (D29-21 / D23-20): the subject's memory policy document
@@ -141,8 +141,8 @@ public class AgentPrincipal {
     public void setOrigin(String origin) { this.origin = origin; }
     public String getPresetId() { return presetId; }
     public void setPresetId(String presetId) { this.presetId = presetId; }
-    public com.fasterxml.jackson.databind.JsonNode getHooks() { return hooks; }
-    public void setHooks(com.fasterxml.jackson.databind.JsonNode hooks) { this.hooks = hooks; }
+    public tools.jackson.databind.JsonNode getHooks() { return hooks; }
+    public void setHooks(tools.jackson.databind.JsonNode hooks) { this.hooks = hooks; }
     public JsonNode getContextPolicy() { return contextPolicy; }
     public void setContextPolicy(JsonNode contextPolicy) { this.contextPolicy = contextPolicy; }
     public JsonNode getDelegationPolicy() { return delegationPolicy; }

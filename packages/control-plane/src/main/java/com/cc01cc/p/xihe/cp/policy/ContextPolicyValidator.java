@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 
 import java.util.ArrayList;
@@ -198,7 +198,7 @@ public final class ContextPolicyValidator {
 
     private static void rejectUnknownKeys(JsonNode node, Set<String> allowed, String detail) {
         List<String> unknown = new ArrayList<>();
-        Iterator<String> names = node.fieldNames();
+        Iterator<String> names = node.propertyNames().iterator();
         while (names.hasNext()) {
             String name = names.next();
             if (!allowed.contains(name)) {

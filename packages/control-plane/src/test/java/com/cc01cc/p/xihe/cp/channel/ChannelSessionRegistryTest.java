@@ -85,7 +85,7 @@ class ChannelSessionRegistryTest {
                   {"workspaceId":"","generation":0,"sandboxSpecHash":"","state":"Unknown"},
                   {"workspaceId":"ws-3","generation":0,"sandboxSpecHash":"x","state":"Ready"}
                 ]}""";
-        var root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+        var root = new tools.jackson.databind.ObjectMapper().readTree(body);
         var drifted = handler.diffWorkspaces(root.path("workspaces"));
         // ws-1 complete; empty id flagged; ws-3 zero generation flagged.
         assertEquals(2, drifted.size());
@@ -95,13 +95,13 @@ class ChannelSessionRegistryTest {
     @Test
     void diffWorkspaces_handles_missing_field() throws Exception {
         RuntimeChannelHandler handler = newChannelHandler();
-        var root = new com.fasterxml.jackson.databind.ObjectMapper().readTree("{}");
+        var root = new tools.jackson.databind.ObjectMapper().readTree("{}");
         assertTrue(handler.diffWorkspaces(root).isEmpty());
     }
 
     private RuntimeChannelHandler newChannelHandler() {
         return new RuntimeChannelHandler(
-                new com.fasterxml.jackson.databind.ObjectMapper(),
+                new tools.jackson.databind.ObjectMapper(),
                 new ChannelSessionRegistry(),
                 new ChannelProperties(90));
     }

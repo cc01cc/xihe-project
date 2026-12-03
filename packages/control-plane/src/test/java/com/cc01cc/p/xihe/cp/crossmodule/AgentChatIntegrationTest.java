@@ -34,7 +34,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.mockito.ArgumentCaptor;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -129,7 +129,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private String userId;
     private String workspaceId;
     private String principalId;
-    private com.fasterxml.jackson.databind.JsonNode principalPermissions;
+    private tools.jackson.databind.JsonNode principalPermissions;
 
     @BeforeEach
     void setUp() {
@@ -218,7 +218,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     @Test
     void chatForwardsOnlyResolvedAgentInstructionsNotPrincipalAuthority() {
         AgentPrincipal principal = agentPrincipalRepository.findById(UUID.fromString(principalId)).orElseThrow();
-        var snapshot = (com.fasterxml.jackson.databind.node.ObjectNode) principal.getTemplateSnapshot().deepCopy();
+        var snapshot = (tools.jackson.databind.node.ObjectNode) principal.getTemplateSnapshot().deepCopy();
         snapshot.put("systemPrompt", "Use the CP-selected instructions only.");
         principal.setTemplateSnapshot(snapshot);
         agentPrincipalRepository.saveAndFlush(principal);

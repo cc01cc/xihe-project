@@ -192,10 +192,10 @@ class AgentTemplateCredentialValidationTest extends AbstractReusableIntegrationT
                 + "\"permissions\":[" + permissions + "]}]";
     }
 
-    private com.fasterxml.jackson.databind.JsonNode parseJson(String json) {
+    private tools.jackson.databind.JsonNode parseJson(String json) {
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readTree(json);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return new tools.jackson.databind.ObjectMapper().readTree(json);
+        } catch (tools.jackson.core.JacksonException e) {
             throw new AssertionError(e);
         }
     }

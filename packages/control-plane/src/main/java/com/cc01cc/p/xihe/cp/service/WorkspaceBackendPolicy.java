@@ -220,7 +220,7 @@ public class WorkspaceBackendPolicy {
         }
         try {
             @SuppressWarnings("unchecked")
-            Map<String, Object> body = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+            Map<String, Object> body = tools.jackson.databind.json.JsonMapper.builder().build()
                     .readValue(Files.readString(manifest), Map.class);
             String declared = String.valueOf(body.getOrDefault("sha256", "")).trim().toLowerCase();
             String relative = String.valueOf(body.getOrDefault("executable", "")).trim();

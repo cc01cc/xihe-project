@@ -27,7 +27,7 @@ class JudgeSeamPassiveMemoryJudgeTest {
 
     private final JudgeModelClient client = mock(JudgeModelClient.class);
     private final JudgeSeamPassiveMemoryJudge judge =
-            new JudgeSeamPassiveMemoryJudge(client, new com.fasterxml.jackson.databind.ObjectMapper());
+            new JudgeSeamPassiveMemoryJudge(client, new tools.jackson.databind.ObjectMapper());
 
     @Test
     void anExplicitRememberTrueIsTheOnlyApproval() throws Exception {

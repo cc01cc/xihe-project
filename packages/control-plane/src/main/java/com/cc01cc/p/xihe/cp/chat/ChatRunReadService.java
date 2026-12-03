@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.entity.ChatRunTransportAttempt;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunTransportAttemptRepository;
 import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -328,7 +328,7 @@ public class ChatRunReadService {
 
     record ExecutionRun(String provider, String model, String providerConnectionId, Long connectionRevision,
                         String userMessageId, String branchId, String parentRunId,
-                        com.fasterxml.jackson.databind.JsonNode ragContext,
+                        tools.jackson.databind.JsonNode ragContext,
                         ContextTemplateSourceService.RunContext context,
                         ContinuationDescriptor continuation) {
     }

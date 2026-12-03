@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.provider;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -36,7 +36,7 @@ public class ProviderConnectionProfileCodec {
         validate(document);
         try {
             return json.writeValueAsString(document);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+        } catch (tools.jackson.core.JacksonException invalid) {
             throw new IllegalArgumentException("Provider profile cannot be encoded", invalid);
         }
     }
@@ -47,7 +47,7 @@ public class ProviderConnectionProfileCodec {
         }
         try {
             return fromTree(json.readTree(raw));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {
+        } catch (tools.jackson.core.JacksonException invalid) {
             throw new IllegalArgumentException("Provider profile is not valid JSON", invalid);
         }
     }
@@ -98,7 +98,7 @@ public class ProviderConnectionProfileCodec {
 
         JsonNode headerNode = requireObject(root.get("transportHeaders"), "transportHeaders");
         Map<String, String> headers = new LinkedHashMap<>();
-        headerNode.fields().forEachRemaining(entry -> {
+        headerNode.properties().forEach(entry -> {
             if (!entry.getValue().isTextual()) {
                 throw new IllegalArgumentException(
                         "transportHeaders values must be strings: " + entry.getKey());
@@ -182,7 +182,7 @@ public class ProviderConnectionProfileCodec {
     private static void requireExactFields(
             JsonNode node, Set<String> allowed, Set<String> required, String field) {
         List<String> unknown = new ArrayList<>();
-        node.fieldNames().forEachRemaining(name -> {
+        node.propertyNames().forEach(name -> {
             if (!allowed.contains(name)) {
                 unknown.add(name);
             }

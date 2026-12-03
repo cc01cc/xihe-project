@@ -5,9 +5,9 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.service.WorkspaceExecutionSpecService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,7 +82,7 @@ public class RuntimeExecutionSpecController {
                     PathKey.runtimeHostPath(workspace.getHostPath()),
                     workspace.getExecutionMode(),
                     roots);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("Invalid persisted sandbox spec workspaceId={} generation={}",
                     spec.getWorkspaceId(), spec.getGeneration(), e);
             throw new CpApiException(

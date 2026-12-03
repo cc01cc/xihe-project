@@ -17,10 +17,10 @@ import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -408,7 +408,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         for (AuthorizationGrant grant : grantRows(subjectType, subjectId)) {
             for (JsonNode atom : grant.getPermissions()) {
                 Set<String> fields = new LinkedHashSet<>();
-                atom.fieldNames().forEachRemaining(fields::add);
+                atom.propertyNames().forEach(fields::add);
                 assertTrue(allowedFields.containsAll(fields),
                         "permission atoms carry only {actionClass, resource}: " + atom);
                 JsonNode resource = atom.get("resource");

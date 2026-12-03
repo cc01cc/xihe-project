@@ -4,11 +4,11 @@ import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
 import com.cc01cc.p.xihe.cp.tool.ToolEntityRefsJson;
 import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -179,7 +179,7 @@ public class ToolCallSnapshotService {
         }
         try {
             return objectMapper.writeValueAsString(root);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_calls_snapshot_serialize_failed errorType={}",
                     e.getClass().getSimpleName(), e);
             return null;
@@ -189,7 +189,7 @@ public class ToolCallSnapshotService {
     private JsonNode parsePayload(ContextEvent event) {
         try {
             return objectMapper.readTree(event.getPayload());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_call_snapshot_payload_invalid runId={}",
                     event.getCorrelationId(), e);
             return null;
@@ -207,7 +207,7 @@ public class ToolCallSnapshotService {
         }
         try {
             return objectMapper.writeValueAsString(arguments);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_call_snapshot_args_serialize_failed errorType={}",
                     e.getClass().getSimpleName(), e);
             return "{}";
@@ -227,7 +227,7 @@ public class ToolCallSnapshotService {
         }
         try {
             return objectMapper.writeValueAsString(result);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=tool_call_snapshot_result_serialize_failed errorType={}",
                     e.getClass().getSimpleName(), e);
             return null;

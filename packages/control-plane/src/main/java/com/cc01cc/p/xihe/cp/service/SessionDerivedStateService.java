@@ -7,9 +7,9 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.InboxRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -107,7 +107,7 @@ public class SessionDerivedStateService {
                 return invalidPointer(inbox);
             }
             Set<String> keys = new HashSet<>();
-            payload.fieldNames().forEachRemaining(keys::add);
+            payload.propertyNames().forEach(keys::add);
             if (!keys.equals(POINTER_KEYS)) {
                 return invalidPointer(inbox);
             }
@@ -123,7 +123,7 @@ public class SessionDerivedStateService {
                 return invalidPointer(inbox);
             }
             return new Pointer(childSessionId.toString(), childRunId, state);
-        } catch (JsonProcessingException | IllegalArgumentException exception) {
+        } catch (JacksonException | IllegalArgumentException exception) {
             logger.warn("[LIFECYCLE] service=cp event=derived_notice_invalid parentSessionId={} inboxId={} errorType={}",
                     inbox.getToSessionId(), inbox.getId(), exception.getClass().getSimpleName());
             return null;

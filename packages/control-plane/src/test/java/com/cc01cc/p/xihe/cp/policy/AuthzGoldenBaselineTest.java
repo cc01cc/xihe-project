@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -216,7 +216,7 @@ class AuthzGoldenBaselineTest {
 
     private GrantIntersectionEvaluator evaluatorWithScopes(JsonNode root) {
         Map<String, ResourceIdentity.RootScope> scopes = new LinkedHashMap<>();
-        root.path("scopes").fields().forEachRemaining(entry -> scopes.put(entry.getKey(),
+        root.path("scopes").properties().forEach(entry -> scopes.put(entry.getKey(),
                 new ResourceIdentity.RootScope(
                         ResourceIdentity.ScopeKind.valueOf(entry.getValue().path("kind").asText()),
                         entry.getValue().path("path").asText())));

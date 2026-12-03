@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
 /**
@@ -40,7 +40,7 @@ class WorkspaceMaterializationSupport {
         JsonNode parsed;
         try {
             parsed = s.objectMapper.readTree(raw);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException invalidJson) {
+        } catch (tools.jackson.core.JacksonException invalidJson) {
             WorkspaceService.logger.warn("[LIFECYCLE] service=cp event=workspace_default_agents_skipped workspaceId={}"
                     + " reason=INVALID_JSON", workspaceId);
             return 0;

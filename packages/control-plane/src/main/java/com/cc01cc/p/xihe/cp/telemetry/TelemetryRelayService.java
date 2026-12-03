@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.telemetry;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -142,7 +142,7 @@ public class TelemetryRelayService {
         String payload;
         try {
             payload = objectMapper.writeValueAsString(body);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             warnThrottled("telemetry relay payload serialization failed");
             return;
         }

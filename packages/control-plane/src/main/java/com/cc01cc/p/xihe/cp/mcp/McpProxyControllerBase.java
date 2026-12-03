@@ -13,7 +13,7 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxySupport;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTransport;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.env.Environment;
 
 /**

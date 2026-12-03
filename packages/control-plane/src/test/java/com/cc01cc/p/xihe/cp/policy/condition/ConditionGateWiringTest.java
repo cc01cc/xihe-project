@@ -7,9 +7,9 @@ import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator.GrantExplanation;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator.PrincipalLevel;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

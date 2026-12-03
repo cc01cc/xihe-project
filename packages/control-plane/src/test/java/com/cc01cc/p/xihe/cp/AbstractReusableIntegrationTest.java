@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
 import com.cc01cc.p.xihe.cp.support.ReusableContextSupport;
 import com.cc01cc.p.xihe.cp.support.ReusableTestContextConfiguration;
 import org.junit.jupiter.api.AfterAll;
@@ -108,7 +107,6 @@ public abstract class AbstractReusableIntegrationTest {
         }
         baseUrl = "http://localhost:" + port;
         restClient = new TestRestClient();
-        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
         restClient.setLenientStatusHandling(true);
     }
 

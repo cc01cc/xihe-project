@@ -9,9 +9,9 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.STATELESS_PROTOCO
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.REMOTE_SCOPE;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.JOB_TOOLS;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

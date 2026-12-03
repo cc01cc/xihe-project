@@ -1,13 +1,12 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -65,7 +64,7 @@ public class FileStorageConfiguration {
                         absolute(basePath), DEFAULT_INSTANCE_QUOTA_BYTES));
             }
             return roots;
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalStateException("Blob storage roots JSON is invalid", e);
         }
     }
@@ -75,7 +74,7 @@ public class FileStorageConfiguration {
             throw invalid("Each blob storage root must be an object");
         }
         Set<String> unknown = new LinkedHashSet<>();
-        Iterator<String> fields = node.fieldNames();
+        Iterator<String> fields = node.propertyNames().iterator();
         while (fields.hasNext()) {
             String field = fields.next();
             if (!ROOT_FIELDS.contains(field)) {

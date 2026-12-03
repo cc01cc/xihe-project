@@ -12,8 +12,8 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.RunMetadata;
 import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.RunIdentity;
 import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.SourceRecord;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -164,7 +164,7 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
 
     @Test
     void runMetadataQueryReturnsAllowlistedConfigurationScalarsWithoutTemplateBody()
-            throws JsonProcessingException {
+            throws JacksonException {
         UUID providerConnectionId = UUID.randomUUID();
         UUID templateId = UUID.randomUUID();
         String snapshot = "{\"layer\":\"workspace\",\"templateId\":\"" + templateId
@@ -198,7 +198,7 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
     }
 
     @Test
-    void promptAdmissionProjectsOnlyEventIdentityAndAdmissionStatus() throws JsonProcessingException {
+    void promptAdmissionProjectsOnlyEventIdentityAndAdmissionStatus() throws JacksonException {
         Instant occurredAt = Instant.now().minusSeconds(2);
         UUID eventId = UUID.randomUUID();
         insertContextEvent(eventId, 1, "prompt.admitted", occurredAt,
@@ -235,7 +235,7 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
     }
 
     @Test
-    void contextEventProjectionUsesSafeScalarsAndSuppressesMcpDuplicateRows() throws JsonProcessingException {
+    void contextEventProjectionUsesSafeScalarsAndSuppressesMcpDuplicateRows() throws JacksonException {
         Instant calledAt = Instant.now().minusSeconds(20);
         Instant resultAt = calledAt.plusMillis(250);
         Instant mcpCalledAt = resultAt.plusMillis(250);

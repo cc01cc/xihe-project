@@ -7,10 +7,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -78,7 +78,7 @@ public class McpProxySupport {
                         && DEPENDENCY_REASONS.contains(reason)) {
                     return dependencyFailure("runtime", reason, body.path("retryable").asBoolean(true));
                 }
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 logger.debug("Unable to inspect dependency problem body: {}", e.getMessage());
             }
         }
@@ -432,7 +432,7 @@ public class McpProxySupport {
         String body;
         try {
             body = objectMapper.writeValueAsString(problem);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("MCP Problem Details serialization failed code={} requestId={}", code, requestId, e);
             throw new IllegalStateException("Failed to serialize MCP Problem Details", e);
         }

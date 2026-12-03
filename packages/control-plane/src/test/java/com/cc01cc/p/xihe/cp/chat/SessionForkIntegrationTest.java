@@ -39,8 +39,8 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -363,7 +363,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 .filter(event -> "session.forked".equals(event.getEventType())).findFirst().orElseThrow();
         JsonNode seedMessages = objectMapper.readTree(seedEvent.getPayload()).path("summary_seed").path("messages");
         assertEquals(2, seedMessages.size());
-        assertTrue(seedMessages.findValuesAsText("content").stream()
+        assertTrue(seedMessages.findValuesAsString("content").stream()
                 .noneMatch(content -> "future active prompt".equals(content)));
     }
 

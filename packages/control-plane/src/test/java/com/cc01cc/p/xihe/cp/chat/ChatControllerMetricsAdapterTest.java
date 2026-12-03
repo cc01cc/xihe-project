@@ -23,7 +23,7 @@ class ChatControllerMetricsAdapterTest {
 
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final ChatController controller = new ChatController(
-            new com.fasterxml.jackson.databind.ObjectMapper(),
+            new tools.jackson.databind.ObjectMapper(),
             org.mockito.Mockito.mock(SseEmitterManager.class),
             org.mockito.Mockito.mock(ApprovalService.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.context.service.ContextService.class),

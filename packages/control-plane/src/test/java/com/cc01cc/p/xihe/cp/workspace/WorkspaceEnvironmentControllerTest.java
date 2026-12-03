@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -49,8 +49,8 @@ class WorkspaceEnvironmentControllerTest {
         assertNotNull(view.get("checkedAt"));
         // PLAN-0406 T1.2：fileOperations 形状断言（归一兼容 fallback Map 与 Runtime 透传 JsonNode）
         assertNotNull(view.get("fileOperations"));
-        com.fasterxml.jackson.databind.JsonNode fileOps = objectMapper.convertValue(
-                view.get("fileOperations"), com.fasterxml.jackson.databind.JsonNode.class);
+        tools.jackson.databind.JsonNode fileOps = objectMapper.convertValue(
+                view.get("fileOperations"), tools.jackson.databind.JsonNode.class);
         assertTrue(fileOps.isObject(), "fileOperations must be an object: " + fileOps);
         assertEquals(
                 "v1",
@@ -86,7 +86,7 @@ class WorkspaceEnvironmentControllerTest {
 
     /** Recursively asserts no Jackson-2 node survives anywhere in the response view. */
     private static void assertNoJackson2Node(Object value, String path) {
-        assertFalse(value instanceof com.fasterxml.jackson.databind.JsonNode,
+        assertFalse(value instanceof tools.jackson.databind.JsonNode,
                 "Jackson-2 node leaked into the response at " + path + ": " + value);
         if (value instanceof Map<?, ?> map) {
             map.forEach((key, nested) -> assertNoJackson2Node(nested, path + "." + key));

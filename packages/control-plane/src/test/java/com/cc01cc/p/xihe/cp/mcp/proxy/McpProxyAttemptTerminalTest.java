@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpDispatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.http.HttpHeaders;

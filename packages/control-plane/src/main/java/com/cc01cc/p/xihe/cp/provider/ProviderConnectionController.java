@@ -100,8 +100,8 @@ public class ProviderConnectionController {
             if (rejected != null) {
                 return rejected;
             }
-            com.fasterxml.jackson.databind.JsonNode ref = request.connectionDefaultTemplateRef() == null ? null
-                    : new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(request.connectionDefaultTemplateRef());
+            tools.jackson.databind.JsonNode ref = request.connectionDefaultTemplateRef() == null ? null
+                    : new tools.jackson.databind.ObjectMapper().valueToTree(request.connectionDefaultTemplateRef());
             var updated = connections.updateType(connectionId, request.toInput(), request.typeId(), request.typeVersion(),
                     request.expectedRevision(), ref, Boolean.TRUE.equals(request.confirmedTypeChange()));
             return ResponseEntity.ok(connections.view(updated));

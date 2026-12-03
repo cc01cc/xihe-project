@@ -75,7 +75,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         assertTrue(created.getStatusCode().is2xxSuccessful(), String.valueOf(created.getBody()));
         try {
             return objectMapper.readTree(created.getBody()).path("id").asText();
-        } catch (IOException cause) {
+        } catch (tools.jackson.core.JacksonException cause) {
             throw new IllegalStateException("invalid create response", cause);
         }
     }

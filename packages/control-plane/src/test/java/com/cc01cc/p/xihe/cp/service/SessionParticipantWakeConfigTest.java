@@ -113,7 +113,7 @@ class SessionParticipantWakeConfigTest {
     void leavingScheduleClearsTheConfigExplicitly() {
         SessionParticipant row = new SessionParticipant(SESSION_ID, "HUMAN", HUMAN_ID, "MEMBER",
                 20, "SCHEDULE", "WHEN_MENTIONED");
-        row.setWakeConfig(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+        row.setWakeConfig(new tools.jackson.databind.ObjectMapper().createObjectNode()
                 .put("intervalSeconds", 300));
         when(participants.findByIdAndSessionId(row.getId(), SESSION_ID))
                 .thenReturn(Optional.of(row));

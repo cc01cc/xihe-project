@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -296,7 +296,7 @@ public class SessionTemporaryGrantService {
 
     /** Same closed field set as {@code grants.permissions}; an unknown field is a client bug, not a no-op. */
     private static void atomFields(JsonNode node) {
-        node.fieldNames().forEachRemaining(field -> {
+        node.propertyNames().forEach(field -> {
             if (!"actionClass".equals(field) && !"resource".equals(field)) {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "unknown atom field: " + field);

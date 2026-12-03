@@ -173,7 +173,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     private String userId;
     private String workspaceId;
     private String principalId;
-    private com.fasterxml.jackson.databind.JsonNode principalPermissions;
+    private tools.jackson.databind.JsonNode principalPermissions;
     private HttpResponse<InputStream> sseResponse;
     private Future<?> sseReader;
     private final AtomicInteger doneEvents = new AtomicInteger();
@@ -1105,7 +1105,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** The atom names of a cap/snapshot document ({@code [{"actionClass":"read"}, …]}). */
-    private static java.util.Set<String> actionClasses(com.fasterxml.jackson.databind.JsonNode permissions) {
+    private static java.util.Set<String> actionClasses(tools.jackson.databind.JsonNode permissions) {
         java.util.Set<String> atoms = new java.util.TreeSet<>();
         if (permissions != null) {
             permissions.forEach(atom -> atoms.add(atom.path("actionClass").asText("")));

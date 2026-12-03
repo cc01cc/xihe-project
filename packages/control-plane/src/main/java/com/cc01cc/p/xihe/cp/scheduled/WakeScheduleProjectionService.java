@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -143,7 +143,7 @@ public class WakeScheduleProjectionService {
     static JsonNode participantWakeConfig(SessionParticipant participant) {
         JsonNode config = participant.getWakeConfig();
         return config == null || config.isNull()
-                ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : config;
+                ? tools.jackson.databind.node.MissingNode.getInstance() : config;
     }
     /** D24-08: base + interval + jitter, jitter defaulting to [0, interval*0.1). */
     public static Instant nextFireAfter(int intervalSeconds, Integer jitterSeconds, Instant base) {

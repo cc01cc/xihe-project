@@ -26,9 +26,9 @@ import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
 import com.cc01cc.p.xihe.cp.skill.SkillRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillTokenEstimator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -315,7 +315,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
             com.cc01cc.p.xihe.cp.config.TenantContext.setUserId(user.getId().toString());
             templates.putLayer("user", Map.of("templates", templatesJson),
                     user.getId().toString(), user.getId(), null);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException serializationFailure) {
+        } catch (tools.jackson.core.JacksonException serializationFailure) {
             throw new IllegalStateException("Unable to serialize the fixture template", serializationFailure);
         } finally {
             com.cc01cc.p.xihe.cp.config.TenantContext.clear();

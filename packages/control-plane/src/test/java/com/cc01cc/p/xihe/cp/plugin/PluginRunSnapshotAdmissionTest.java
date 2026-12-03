@@ -20,9 +20,9 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -308,7 +308,7 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
     private static JsonNode readTree(String raw) {
         try {
             return MAPPER.readTree(raw);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException notJson) {
+        } catch (tools.jackson.core.JacksonException notJson) {
             throw new AssertionError("chat_runs.plugin_snapshot is not JSON: " + raw, notJson);
         }
     }

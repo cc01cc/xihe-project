@@ -21,8 +21,8 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -214,7 +214,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
     }
 
     private Set<String> atomsOf(JsonNode permissions) {
-        return new HashSet<>(permissions.findValuesAsText("actionClass"));
+        return new HashSet<>(permissions.findValuesAsString("actionClass"));
     }
 
     private static Set<String> minus(Set<String> left, Set<String> right) {

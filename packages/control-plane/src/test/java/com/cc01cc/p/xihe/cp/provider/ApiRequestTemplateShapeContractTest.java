@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -76,11 +76,11 @@ class ApiRequestTemplateShapeContractTest {
         JsonNode body = json.readTree(seed.path("bodySource").asText());
         JsonNode input = body.path("input");
         assertTrue(input.isArray(), "fixture must start from the declared shape");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) body).remove("input");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) body).set("messages", input);
+        ((tools.jackson.databind.node.ObjectNode) body).remove("input");
+        ((tools.jackson.databind.node.ObjectNode) body).set("messages", input);
 
         JsonNode revertedSeed = seed.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) revertedSeed).put("bodySource", json.writeValueAsString(body));
+        ((tools.jackson.databind.node.ObjectNode) revertedSeed).put("bodySource", json.writeValueAsString(body));
         List<JsonNode> reverted = List.of(revertedSeed);
         Scan scan = scan(reverted);
         assertFalse(scan.violations().isEmpty(), "the gate must reject the pre-fix top-level messages shape");
@@ -205,7 +205,7 @@ class ApiRequestTemplateShapeContractTest {
 
     private static List<String> fieldNames(JsonNode body) {
         List<String> names = new ArrayList<>();
-        body.fieldNames().forEachRemaining(names::add);
+        body.propertyNames().forEach(names::add);
         return names;
     }
 }

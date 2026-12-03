@@ -19,10 +19,10 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -117,7 +117,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
         UUID workspaceId = fixture.workspace.getId();
         String ownerId = fixture.owner.getId().toString();
 
-        ArrayNode capBefore = fixture.binding.getPermissionsSnapshot().deepCopy();
+        ArrayNode capBefore = (ArrayNode) fixture.binding.getPermissionsSnapshot().deepCopy();
         Session frozenSession = saveAgentSession(fixture, "before WS_RUNNER", capBefore);
 
         assertFalse(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, frozenSession)),

@@ -293,7 +293,7 @@ class SkillCatalogSourceServiceTest {
         assertTrue(view.get("items") instanceof List<?>);
         // PLAN-0633 C1: nothing Jackson-2 shaped may travel in this map.
         for (Object value : view.values()) {
-            assertFalse(value instanceof com.fasterxml.jackson.databind.JsonNode, value.toString());
+            assertFalse(value instanceof tools.jackson.databind.JsonNode, value.toString());
         }
         assertTrue(!view.containsKey(null));
         assertTrue(view.keySet().stream().noneMatch(java.util.Objects::isNull));

@@ -28,9 +28,9 @@ import com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
 import com.cc01cc.p.xihe.cp.skill.SkillRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillTokenEstimator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -344,10 +344,9 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * The replay is asserted on the wire rather than on the projection object, because the failure this
-     * guards against is a serialisation one: a Jackson-2 {@code JsonNode} handed to Jackson 3 arrives as
-     * {@code {"nodeType":"OBJECT",…}} instead of the document (PLAN-0633 C1). Going through
-     * {@code restClient} also puts the response through {@code Jackson2NodeWireInterceptor}, the
-     * runtime gate, so this test is the read face's C1 evidence and not just a shape check.
+     * guards against is a serialisation one: a raw JSON tree in the response graph could expose
+     * {@code nodeType}/{@code array} metadata instead of the document. Going through {@code restClient}
+     * makes this test the read face's wire evidence, not just a projection shape check.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -501,7 +500,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
             TenantContext.setUserId(user.getId().toString());
             templates.putLayer("user", Map.of("templates", templatesJson),
                     user.getId().toString(), user.getId(), null);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException serializationFailure) {
+        } catch (tools.jackson.core.JacksonException serializationFailure) {
             throw new IllegalStateException("Unable to serialize the fixture template", serializationFailure);
         } finally {
             TenantContext.clear();

@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.Constraint;
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.KeyDecl;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -117,11 +117,11 @@ public class SessionConfigSnapshotService {
      */
     public JsonNode deriveForChild(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);
-        ObjectNode root = parentSnapshot.deepCopy();
+        ObjectNode root = (ObjectNode) parentSnapshot.deepCopy();
         JsonNode inherited = root.get("values");
         ObjectNode values = objectMapper.createObjectNode();
         if (inherited.isObject()) {
-            inherited.fields().forEachRemaining(entry -> {
+            inherited.properties().forEach(entry -> {
                 JsonNode node = entry.getValue();
                 if (node instanceof ObjectNode object) {
                     ObjectNode copy = object.deepCopy();
@@ -165,7 +165,7 @@ public class SessionConfigSnapshotService {
     public JsonNode update(JsonNode current, Map<String, String> changes, String actorId) {
         ObjectNode root = current == null || !current.isObject()
                 ? objectMapper.createObjectNode()
-                : current.deepCopy();
+                : (ObjectNode) current.deepCopy();
         JsonNode existingValues = root.get("values");
         ObjectNode values = existingValues instanceof ObjectNode object
                 ? object : root.putObject("values");
@@ -175,7 +175,7 @@ public class SessionConfigSnapshotService {
             }
         }
         Map<String, String> canonical = new TreeMap<>();
-        values.fields().forEachRemaining(entry ->
+        values.properties().forEach(entry ->
                 canonical.put(entry.getKey(), entry.getValue().path("v").asText("")));
         root.put("digest", digest(canonical));
         root.put("capturedAt", Instant.now().toString());

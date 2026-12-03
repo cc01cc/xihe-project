@@ -18,8 +18,8 @@ import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -159,7 +159,7 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         ProviderConnection saved = connections.saveAndFlush(connection);
 
         Session session = new Session(workspaceId, userId, "LlmDispatchSession");
-        session.setConfigSnapshot(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
+        session.setConfigSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
         String sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));
         sessions.saveAndFlush(session);

@@ -251,11 +251,11 @@ public class SseEmitterManager implements CompactionNoticePort {
             copy.put("participantId", participantId);
             return copy;
         }
-        if (data instanceof com.fasterxml.jackson.databind.JsonNode node && node.isObject()) {
+        if (data instanceof tools.jackson.databind.JsonNode node && node.isObject()) {
             if (participantId == null) {
-                return ((com.fasterxml.jackson.databind.node.ObjectNode) node).putNull("participantId");
+                return ((tools.jackson.databind.node.ObjectNode) node).putNull("participantId");
             }
-            return ((com.fasterxml.jackson.databind.node.ObjectNode) node).put("participantId", participantId);
+            return ((tools.jackson.databind.node.ObjectNode) node).put("participantId", participantId);
         }
         return data;
     }

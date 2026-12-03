@@ -21,10 +21,10 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -210,7 +210,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 eq("derived_state_changed"), payloadCaptor.capture());
         JsonNode event = objectMapper.readTree(objectMapper.writeValueAsString(payloadCaptor.getValue()));
         Set<String> eventKeys = new LinkedHashSet<>();
-        event.fieldNames().forEachRemaining(eventKeys::add);
+        event.propertyNames().forEach(eventKeys::add);
         assertEquals(Set.of("sessionId", "runId", "state", "at"), eventKeys,
                 "the SSE JSON must have exactly the four frozen keys");
         assertEquals(fixture.child().session().getId().toString(), event.get("sessionId").asText());

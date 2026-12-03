@@ -19,9 +19,9 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -212,11 +212,11 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 .getTemplateSnapshot();
         assertEquals(prompt, snapshot.path("systemPrompt").asText(),
                 "the persona lives in template_snapshot.systemPrompt");
-        ObjectNode expected = before.deepCopy();
+        ObjectNode expected = (ObjectNode) before.deepCopy();
         expected.put("systemPrompt", prompt);
         expected.remove("personaRevision");
         expected.remove("personaRevisions");
-        ObjectNode actual = snapshot.deepCopy();
+        ObjectNode actual = (ObjectNode) snapshot.deepCopy();
         actual.remove("personaRevision");
         actual.remove("personaRevisions");
         assertEquals(expected, actual,

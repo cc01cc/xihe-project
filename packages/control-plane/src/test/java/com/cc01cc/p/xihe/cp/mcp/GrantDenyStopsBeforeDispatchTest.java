@@ -83,7 +83,7 @@ class GrantDenyStopsBeforeDispatchTest {
 
         controller = new McpProxyController(
                 requestRewriter, policyEngine,
-                auditLogger, approvalService, new com.fasterxml.jackson.databind.ObjectMapper(),
+                auditLogger, approvalService, new tools.jackson.databind.ObjectMapper(),
                 sseEmitterManager, new McpProxyCatalogService(stdioRepository, timeoutRepo, aliasRepository),
                 mock(WorkspaceService.class), mock(SessionService.class),
                 mock(com.cc01cc.p.xihe.cp.operation.JobStateService.class),

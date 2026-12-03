@@ -217,7 +217,7 @@ class ChatRunQueries {
                 com.cc01cc.p.xihe.cp.entity.Session session = admission.session();
                 com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem item = admission.item();
                 Map<String, Integer> timeouts = c.objectMapper.convertValue(item.getToolTimeouts(),
-                        new com.fasterxml.jackson.core.type.TypeReference<
+                        new tools.jackson.core.type.TypeReference<
                                 java.util.LinkedHashMap<String, Integer>>() {});
                 String provider = session.getProviderConnectionId() == null
                         ? item.getProvider() : session.getModelProvider();

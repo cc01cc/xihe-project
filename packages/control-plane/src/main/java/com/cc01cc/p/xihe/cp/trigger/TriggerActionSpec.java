@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -93,7 +93,7 @@ public final class TriggerActionSpec {
             throw invalid(action + " actionSpec must be an object");
         }
         Set<String> keys = new LinkedHashSet<>();
-        spec.fieldNames().forEachRemaining(keys::add);
+        spec.propertyNames().forEach(keys::add);
         Set<String> allowed = new LinkedHashSet<>(required);
         allowed.addAll(optional);
         if (!allowed.containsAll(keys)) {

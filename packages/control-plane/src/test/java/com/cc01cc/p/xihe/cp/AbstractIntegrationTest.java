@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.support.Jackson2NodeWireInterceptor;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
@@ -92,7 +91,6 @@ public abstract class AbstractIntegrationTest {
         }
         baseUrl = "http://localhost:" + port;
         restClient = new TestRestClient();
-        restClient.getInterceptors().add(Jackson2NodeWireInterceptor.INSTANCE);
         restClient.setFailOnServerErrorsOnly();
     }
 

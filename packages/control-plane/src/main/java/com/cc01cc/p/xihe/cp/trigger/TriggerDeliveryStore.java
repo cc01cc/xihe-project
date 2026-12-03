@@ -307,7 +307,7 @@ public class TriggerDeliveryStore {
                 """, (rs, rowNum) -> {
             var filter = TriggerJson.readObject(rs.getString("filter_json"));
             List<String> keys = new java.util.ArrayList<>();
-            filter.fieldNames().forEachRemaining(keys::add);
+            filter.propertyNames().forEach(keys::add);
             return new TriggerRecords.SubscriptionView(
                     rs.getObject("id", UUID.class),
                     rs.getObject("workspace_id", UUID.class),

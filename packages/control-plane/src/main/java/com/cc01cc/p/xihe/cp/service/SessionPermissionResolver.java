@@ -4,11 +4,11 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceMemberPermissionDefault;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceMemberPermissionDefaultRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -165,7 +165,7 @@ public class SessionPermissionResolver
                 String actionClass = node == null ? null : node.path("actionClass").asText(null);
                 String resource = node == null ? null : node.path("resource").asText(null);
                 atoms.add(new GrantIntersectionEvaluator.PermissionAtom(actionClass, resource));
-            } catch (RuntimeException | JsonProcessingException invalidAtom) {
+            } catch (RuntimeException invalidAtom) {
                 logger.warn("[POLICY] event=member_permission_default_unreadable reason={}",
                         invalidAtom.getClass().getSimpleName());
                 return Set.of();
@@ -206,7 +206,7 @@ public class SessionPermissionResolver
         node.put("resource", atom.resource());
         try {
             return MAPPER.writeValueAsString(node);
-        } catch (JsonProcessingException failure) {
+        } catch (JacksonException failure) {
             throw new IllegalStateException("Unable to encode member permission default", failure);
         }
     }
