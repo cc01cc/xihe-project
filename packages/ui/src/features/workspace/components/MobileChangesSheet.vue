@@ -8,6 +8,7 @@ import SheetDescription from "../../../components/ui/sheet/SheetDescription.vue"
 import WorkspaceChangesPanel from "./WorkspaceChangesPanel.vue";
 import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
+import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
 
 /**
  * Mobile entry for the auxiliary panel (PLAN-0328 M3 T3.8, PLAN-0507):
@@ -16,15 +17,17 @@ import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
  * panel. The Monitor view is snapshot-mode when no chat SSE channel is active
  * (never a false "stale").
  *
- * BL-317 只做"移动端也能用 members"，不重排布局：三枚 tab 与桌面 dock 同序，
+ * BL-317 只做"移动端也能用 members"，不重排布局：tab 与桌面 dock 同序，
  * 面板体直接复用 `SessionParticipantsPanel`（未读徽标/游标推进都来自同一份 store）。
  */
+type AuxTab = "monitor" | "changes" | "members" | "notes";
+
 withDefaults(
     defineProps<{
         open: boolean;
         sessionId?: string | null;
         workspaceId: string;
-        tab?: "monitor" | "changes" | "members";
+        tab?: AuxTab;
     }>(),
     {
         open: false,
@@ -35,7 +38,7 @@ withDefaults(
 
 const emit = defineEmits<{
     close: [];
-    "update:tab": [tab: "monitor" | "changes" | "members"];
+    "update:tab": [tab: AuxTab];
 }>();
 
 const { t } = useI18n();
@@ -87,18 +90,20 @@ function handleCloseAutoFocus(event: Event) {
                             ? t("workspace.panelMonitor")
                             : tab === "changes"
                               ? t("workspace.panelChanges")
-                              : t("workspace.panelMembers")
+                              : tab === "members"
+                                ? t("workspace.panelMembers")
+                                : t("workspace.panelScratchpad")
                     }}
                 </SheetTitle>
                 <SheetDescription v-if="tab === 'changes'">
                     {{ t("workspace.diffDifferenceNote") }}
                 </SheetDescription>
             </SheetHeader>
-            <div class="flex shrink-0 items-center gap-1 px-4 pb-2" role="tablist">
+            <div class="flex shrink-0 items-center gap-1 overflow-x-auto px-4 pb-2" role="tablist">
                 <button
                     type="button"
                     role="tab"
-                    class="rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
+                    class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
                     :class="
                         tab === 'monitor'
                             ? 'bg-accent text-foreground'
@@ -113,7 +118,7 @@ function handleCloseAutoFocus(event: Event) {
                 <button
                     type="button"
                     role="tab"
-                    class="rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
+                    class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
                     :class="
                         tab === 'changes'
                             ? 'bg-accent text-foreground'
@@ -132,7 +137,7 @@ function handleCloseAutoFocus(event: Event) {
                 <button
                     type="button"
                     role="tab"
-                    class="rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
+                    class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
                     :class="
                         tab === 'members'
                             ? 'bg-accent text-foreground'
@@ -143,6 +148,21 @@ function handleCloseAutoFocus(event: Event) {
                     @click="emit('update:tab', 'members')"
                 >
                     {{ t("workspace.panelMembers") }}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
+                    :class="
+                        tab === 'notes'
+                            ? 'bg-accent text-foreground'
+                            : 'text-muted-foreground hover:bg-accent'
+                    "
+                    :aria-selected="tab === 'notes'"
+                    data-testid="mobile-aux-tab-notes"
+                    @click="emit('update:tab', 'notes')"
+                >
+                    {{ t("workspace.panelScratchpad") }}
                 </button>
             </div>
             <div class="flex-1 min-h-0 overflow-hidden">
@@ -157,6 +177,7 @@ function handleCloseAutoFocus(event: Event) {
                     v-else-if="tab === 'members'"
                     :session-id="sessionId ?? null"
                 />
+                <ScratchpadView v-else-if="tab === 'notes'" compact />
                 <WorkspaceChangesPanel
                     v-else
                     :session-id="sessionId"

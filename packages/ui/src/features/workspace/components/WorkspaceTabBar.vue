@@ -13,7 +13,7 @@ import {
     type WorkspacePageTab,
 } from "./workspaceTabBarContext";
 import { useSessionStore } from "../../../stores/session";
-import { workspaceSessionPath, workspaceSessionsPath } from "../../../lib/routes";
+import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import { isWorkbenchRoute } from "../../../router/workbenchRoute";
 import {
     parseWorkTab,
@@ -140,7 +140,7 @@ const activeTab = computed<WorkTabId | undefined>({
 
 function closeTab(tab: RouteTab): void {
     if (!tab.closable) return;
-    void router.push(workspaceSessionsPath(props.workspaceId));
+    void router.push(workspacePath(props.workspaceId));
 }
 </script>
 

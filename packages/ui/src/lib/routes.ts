@@ -13,27 +13,16 @@ import type { WorkspacePageMeta } from "./workspacePages";
 export const WORKSPACE_PICKER_PATH = "/workspace";
 
 /**
- * 工作区**根地址**。根页属于工作区层级，展示会话索引列表；具体会话只在
+ * 工作区**根地址**。根页属于工作区层级，展示概览和最近会话索引；具体会话只在
  * `workspaceSessionPath` 的地址渲染。
  */
 export function workspacePath(workspaceId: string): string {
     return `/workbench/${encodeURIComponent(workspaceId)}`;
 }
 
-/**
- * 工作区**会话索引**地址。
- *
- * <p>会话索引是工作区根页的一部分，不是具体会话页，也不出现在工作区页签里。
- * 高频动作（新建会话、导入源、关闭末页签回落）仍落这里；具体会话必须使用
- * `workspaceSessionPath`。</p>
- */
-export function workspaceSessionsPath(workspaceId: string): string {
-    return workspacePath(workspaceId);
-}
-
-/** 工作区**概览**地址（task-1655）：工作区根页之外的只读概览页。 */
+/** 工作区根页 = 概览；会话从侧栏或概览的最近会话进入。 */
 export function workspaceOverviewPath(workspaceId: string): string {
-    return `${workspacePath(workspaceId)}/overview`;
+    return workspacePath(workspaceId);
 }
 
 export function workspaceSessionPath(workspaceId: string, sessionId: string): string {
@@ -81,12 +70,10 @@ export function workspaceDecisionsPath(workspaceId: string): string {
  */
 export const WORKSPACE_PAGE_IDS = [
     "overview",
-    "sessions-index",
     "environment",
     "scheduled-tasks",
     "tasks",
     "decisions",
-    "scratchpad",
     "resources",
     "members",
     "settings",
@@ -98,13 +85,11 @@ export function isWorkspacePageId(value: unknown): value is WorkspacePageId {
     return typeof value === "string" && (WORKSPACE_PAGE_IDS as readonly string[]).includes(value);
 }
 
-/** 页 id → 地址（`sessions-index` 是工作区根地址；`overview` 是其下的二级页）。 */
+/** 页 id → 地址（`overview` 是工作区根地址）。 */
 export function workspacePagePath(workspaceId: string, page: WorkspacePageId): string {
     switch (page) {
         case "overview":
             return workspaceOverviewPath(workspaceId);
-        case "sessions-index":
-            return workspaceSessionsPath(workspaceId);
         case "environment":
             return workspaceEnvironmentPath(workspaceId);
         case "scheduled-tasks":
@@ -113,8 +98,6 @@ export function workspacePagePath(workspaceId: string, page: WorkspacePageId): s
             return workspaceTasksPath(workspaceId);
         case "decisions":
             return workspaceDecisionsPath(workspaceId);
-        case "scratchpad":
-            return `${workspacePath(workspaceId)}/scratchpad`;
         case "resources":
             return workspaceResourcesPath(workspaceId);
         case "members":

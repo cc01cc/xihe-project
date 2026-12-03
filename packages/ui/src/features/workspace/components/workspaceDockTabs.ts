@@ -74,6 +74,7 @@ export const DOCK_PANEL_DEFINITIONS: Record<StaticDockTabId, DockPanelDefinition
      */
     files: { labelKey: "workspace.panelFiles", multiInstance: true, objectName: null },
     changes: { labelKey: "workspace.panelChanges", multiInstance: true, objectName: null },
+    notes: { labelKey: "workspace.panelScratchpad", multiInstance: false, objectName: null },
     monitor: { labelKey: "workspace.panelMonitor", multiInstance: false, objectName: null },
     members: { labelKey: "workspace.panelMembers", multiInstance: false, objectName: null },
     delegation: { labelKey: "workspace.panelDelegation", multiInstance: false, objectName: null },

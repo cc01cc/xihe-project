@@ -14,8 +14,8 @@ import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMes
 import { useSessionStore } from "../../../stores/session";
 import type { Session } from "../../../types";
 
-const props = defineProps<{ workspaceId: string }>();
-const emit = defineEmits<{ open: [sessionId: string]; new: [] }>();
+const props = withDefaults(defineProps<{ workspaceId: string; limit?: number }>(), { limit: 10 });
+const emit = defineEmits<{ open: [sessionId: string] }>();
 const { t } = useI18n();
 const sessionStore = useSessionStore();
 const loading = ref(false);
@@ -32,6 +32,7 @@ const sessions = computed<Session[]>(() => {
         .filter((session) => !session.kind || session.kind !== "SPAWN")
         .sort((left, right) => (right.updatedAt || "").localeCompare(left.updatedAt || ""));
 });
+const visibleSessions = computed(() => sessions.value.slice(0, props.limit));
 /**
  * Both the API normalizer and the store materialize a missing title as the literal
  * `"Untitled"` (the CP uses the same sentinel). That wire sentinel is not a product title:
@@ -46,12 +47,13 @@ const sessionTitle = (session: Session): string => {
 
 async function load(): Promise<void> {
     if (!props.workspaceId) return;
+    if (sessions.value.length > 0) return;
     loading.value = true;
     error.value = null;
     try {
         await sessionStore.loadWorkspaceSessions(props.workspaceId, true);
     } catch (cause) {
-        error.value = presentCauseError(t, cause, t("workspace.sessionsIndexLoadFailed"));
+        error.value = presentCauseError(t, cause, t("workspace.overviewRecentSessionsLoadFailed"));
     } finally {
         loading.value = false;
     }
@@ -62,38 +64,27 @@ watch(() => props.workspaceId, load);
 </script>
 
 <template>
-    <section
-        class="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6"
-        data-testid="workspace-sessions-index"
-    >
+    <section class="flex w-full flex-col gap-3" data-testid="workspace-recent-sessions">
         <header class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-                <h1 class="text-lg font-semibold">{{ t("workspaceNav.sessionsIndex") }}</h1>
+                <h1 class="text-lg font-semibold">{{ t("workspace.overviewRecentSessions") }}</h1>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    {{ t("workspace.sessionsIndexDescription") }}
+                    {{ t("workspace.overviewRecentSessionsHint") }}
                 </p>
             </div>
-            <Button size="sm" data-testid="sessions-index-new" @click="emit('new')">
-                <MessageSquarePlus class="size-4" aria-hidden="true" />
-                {{ t("sidebar.newChat") }}
-            </Button>
         </header>
 
         <div v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
             {{ t("sidebar.groupSessionsLoading") }}
         </div>
-        <div
-            v-else-if="error"
-            class="flex flex-col gap-2 text-sm text-destructive"
-            role="alert"
-        >
+        <div v-else-if="error" class="flex flex-col gap-2 text-sm text-destructive" role="alert">
             <p>{{ error.copy }}</p>
             <Collapsible v-if="error.code || error.technicalDetail">
                 <CollapsibleTrigger as-child>
                     <button
                         type="button"
-                        data-testid="sessions-index-error-detail-toggle"
+                        data-testid="recent-sessions-error-detail-toggle"
                         class="w-fit rounded text-xs text-muted-foreground underline underline-offset-2"
                     >
                         {{ t("errors.technicalDetail") }}
@@ -110,30 +101,31 @@ watch(() => props.workspaceId, load);
                     <pre
                         v-if="error.technicalDetail"
                         class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                        >{{ error.technicalDetail }}</pre
-                    >
+                        >{{ error.technicalDetail }}</pre>
                 </CollapsibleContent>
             </Collapsible>
             <Button variant="outline" size="sm" @click="load">
                 {{ t("common.retry") }}
             </Button>
         </div>
-        <Empty v-else-if="sessions.length === 0" data-testid="sessions-index-empty">
+        <Empty v-else-if="sessions.length === 0" data-testid="recent-sessions-empty">
             <EmptyHeader>
                 <EmptyTitle>{{ t("sidebar.emptyNoSession.title") }}</EmptyTitle>
-                <EmptyDescription>{{ t("workspace.sessionsIndexEmptyDesc") }}</EmptyDescription>
+                <EmptyDescription>{{
+                    t("workspace.overviewRecentSessionsEmpty")
+                }}</EmptyDescription>
             </EmptyHeader>
         </Empty>
         <ul v-else class="overflow-hidden rounded-lg border border-border bg-card">
             <li
-                v-for="session in sessions"
+                v-for="session in visibleSessions"
                 :key="session.id"
                 class="border-b border-border last:border-b-0"
             >
                 <button
                     type="button"
                     class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                    :data-testid="`sessions-index-item-${session.id}`"
+                    :data-testid="`recent-sessions-item-${session.id}`"
                     :aria-label="sessionTitle(session)"
                     @click="emit('open', session.id)"
                 >
@@ -151,7 +143,7 @@ watch(() => props.workspaceId, load);
                         }}</span>
                         <span class="mt-0.5 block text-xs text-muted-foreground">
                             {{
-                                t("workspace.sessionsIndexUpdated", {
+                                t("workspace.overviewRecentSessionsUpdated", {
                                     time: formatDateTime(
                                         session.updatedAt,
                                         t("workspace.overviewSessionTimeUnknown"),

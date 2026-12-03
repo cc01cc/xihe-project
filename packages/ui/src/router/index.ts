@@ -9,9 +9,7 @@ import {
     CalendarClock,
     Gavel,
     LayoutDashboard,
-    LayoutGrid,
     ListChecks,
-    NotebookPen,
     Server,
     Settings,
     Users,
@@ -150,27 +148,11 @@ const router = createRouter({
                     component: () => import("../features/workspace/pages/WorkspaceShell.vue"),
                     children: [
                         {
-                            // 工作区根页 = 工作区壳 + 会话索引（列表），不是具体会话页。
+                            // 工作区根页 = 概览；会话从侧栏或概览的最近会话进入。
                             path: "",
                             name: "workbench-workspace",
                             component: () =>
                                 import("../features/workspace/pages/WorkbenchView.vue"),
-                            meta: {
-                                workspacePage: {
-                                    id: "sessions-index",
-                                    labelKey: "workspaceNav.sessionsIndex",
-                                    order: 20,
-                                    icon: LayoutGrid,
-                                    nav: false,
-                                },
-                            },
-                        },
-                        {
-                            // 概览是工作区根页之外的只读页。
-                            path: "overview",
-                            name: "workspace-overview",
-                            component: () =>
-                                import("../features/workspace/pages/WorkspaceOverviewView.vue"),
                             meta: {
                                 workspacePage: {
                                     id: "overview",
@@ -190,7 +172,7 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "tasks",
                                     labelKey: "workspaceNav.tasks",
-                                    order: 25,
+                                    order: 20,
                                     icon: ListChecks,
                                 },
                             },
@@ -205,22 +187,8 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "decisions",
                                     labelKey: "workspaceNav.decisions",
-                                    order: 27,
+                                    order: 30,
                                     icon: Gavel,
-                                },
-                            },
-                        },
-                        {
-                            path: "scratchpad",
-                            name: "workspace-scratchpad",
-                            component: () =>
-                                import("../features/scratchpad/pages/ScratchpadView.vue"),
-                            meta: {
-                                workspacePage: {
-                                    id: "scratchpad",
-                                    labelKey: "workspaceNav.scratchpad",
-                                    order: 35,
-                                    icon: NotebookPen,
                                 },
                             },
                         },
@@ -248,7 +216,7 @@ const router = createRouter({
                                     id: "environment",
                                     labelKey: "workspaceNav.environment",
                                     // task-1564 要求 6（自 task-1559 移交）：环境是低频排障面，排到设置之前。
-                                    order: 60,
+                                    order: 70,
                                     icon: Server,
                                 },
                             },
@@ -263,7 +231,7 @@ const router = createRouter({
                                     id: "scheduled-tasks",
                                     labelKey: "workspaceNav.scheduledTasks",
                                     // task-1564 要求 6：自动化任务排在资源之后。
-                                    order: 50,
+                                    order: 60,
                                     icon: CalendarClock,
                                 },
                             },
@@ -289,7 +257,7 @@ const router = createRouter({
                                     // 概览 10 → 工作台 20 → 成员 30 → 资源 40 → 自动化任务 50 → 环境 60 → 设置 70。
                                     // 成员/资源是日常协作面，环境是低频排障面，设置最低频且含危险动作 ——
                                     // 旧序把低频项排在前面（用户批注「这几个标签感觉顺序需要调整」）。
-                                    order: 40,
+                                    order: 50,
                                     icon: Boxes,
                                 },
                             },
@@ -305,7 +273,7 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "settings",
                                     labelKey: "workspaceNav.settings",
-                                    order: 70,
+                                    order: 80,
                                     icon: Settings,
                                 },
                             },
@@ -321,7 +289,7 @@ const router = createRouter({
                                 workspacePage: {
                                     id: "members",
                                     labelKey: "workspaceNav.members",
-                                    order: 30,
+                                    order: 40,
                                     icon: Users,
                                 },
                             },

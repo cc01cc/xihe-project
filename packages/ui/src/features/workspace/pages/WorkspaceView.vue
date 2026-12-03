@@ -21,7 +21,7 @@ import { ArrowLeft, FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } fr
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
-import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
+import WorkspaceOverviewView from "./WorkspaceOverviewView.vue";
 import WorkspaceAgentSessionNotices from "../components/WorkspaceAgentSessionNotices.vue";
 import MobileWorkspaceSheet from "../components/MobileWorkspaceSheet.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
@@ -30,6 +30,7 @@ import FileImportDialog from "../components/FileImportDialog.vue";
 import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
 import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
+import { requestNotesPanelForNextSession } from "../../scratchpad/lib/panelPreference";
 import { settingsDomainPath } from "../../../lib/settingsIa";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 import {
@@ -40,14 +41,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import {
-    Empty,
-    EmptyContent,
-    EmptyDescription,
-    EmptyHeader,
-    EmptyMedia,
-    EmptyTitle,
-} from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 const route = useRoute(),
     router = useRouter(),
@@ -99,7 +93,7 @@ const showSourceImportDialog = ref(false),
     showMobileFiles = ref(false),
     showMobileChanges = ref(false),
     mobileChatOpen = ref(false),
-    mobileAuxTab = ref<"monitor" | "changes" | "members">("monitor");
+    mobileAuxTab = ref<"monitor" | "changes" | "members" | "notes">("monitor");
 const showAgentSelection = ref(false),
     workspaceAgents = ref<WorkspaceAgentBinding[]>([]);
 const selectedAgentPrincipalId = ref(""),
@@ -116,6 +110,17 @@ function handleToggleChanges() {
             return;
         }
         mobileAuxTab.value = "changes";
+        showMobileChanges.value = true;
+    }
+}
+
+function handleToggleNotes() {
+    if (isMobileViewport.value) {
+        if (showMobileChanges.value && mobileAuxTab.value === "notes") {
+            showMobileChanges.value = false;
+            return;
+        }
+        mobileAuxTab.value = "notes";
         showMobileChanges.value = true;
     }
 }
@@ -347,6 +352,7 @@ async function submitAgentSession(
     creatingAgentSession.value = true;
     try {
         const session = await sessionStore.createSession(agentPrincipalId);
+        requestNotesPanelForNextSession();
         showAgentSelection.value = false;
         agentSessionNotice.value = null;
         await router.push(workspaceSessionPath(workspaceId.value, session.id));
@@ -600,12 +606,12 @@ watch(isMobileViewport, (mobile) => {
                 data-testid="session-back-to-workspace"
                 :href="workspacePath(workspaceId)"
                 class="inline-flex min-h-7 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :aria-label="t('workspaceNav.sessionsIndex')"
-                :title="t('workspaceNav.sessionsIndex')"
+                :aria-label="t('workspaceNav.overview')"
+                :title="t('workspaceNav.overview')"
                 @click="backToWorkspaceSessions"
             >
                 <ArrowLeft class="size-3.5" aria-hidden="true" />
-                <span>{{ t("workspaceNav.sessionsIndex") }}</span>
+                <span>{{ t("workspaceNav.overview") }}</span>
             </a>
             <span
                 data-testid="workspace-session-title"
@@ -648,10 +654,9 @@ watch(isMobileViewport, (mobile) => {
             </button>
         </div>
         <template v-if="!onSessionRoute">
-            <WorkspaceSessionsIndex
-                :workspace-id="workspaceId"
-                @open="openWorkspaceSession"
-                @new="createSessionForWorkspace()"
+            <WorkspaceOverviewView
+                @open-session="openWorkspaceSession"
+                @new-session="createSessionForWorkspace()"
             />
             <!--
                 task-1751 P0-01：索引分支以前不渲染任何建会话失败的可见解释 —— 「新建会话」的两个
@@ -684,6 +689,7 @@ watch(isMobileViewport, (mobile) => {
                 @agents="handleOpenAgentsPanel"
                 @files="showMobileFiles = true"
                 @mobile-toggle-changes="handleToggleChanges"
+                @mobile-toggle-notes="handleToggleNotes"
                 @mobile-toggle-monitor="handleToggleMonitor"
                 @mobile-toggle-members="handleToggleMembers"
                 @mention="handleParticipantMention"
@@ -732,31 +738,12 @@ watch(isMobileViewport, (mobile) => {
                             @open-context-panel="handleOpenContextPanel"
                             @open-members-panel="handleOpenMembersPanel"
                         />
-                        <Empty
-                            v-else
-                            :data-testid="
-                                onSessionRoute
-                                    ? 'workspace-session-empty'
-                                    : 'workspace-sessions-empty'
-                            "
-                            class="min-h-0 flex-1"
-                        >
+                        <Empty v-else data-testid="workspace-session-empty" class="min-h-0 flex-1">
                             <EmptyHeader>
                                 <EmptyMedia variant="icon">
                                     <LayoutGrid class="size-4" aria-hidden="true" />
                                 </EmptyMedia>
-                                <EmptyTitle>
-                                    {{
-                                        t(
-                                            onSessionRoute
-                                                ? "workspace.noSession"
-                                                : "workspaceNav.sessionsIndex",
-                                        )
-                                    }}
-                                </EmptyTitle>
-                                <EmptyDescription v-if="!onSessionRoute">
-                                    {{ t("workspacePicker.workbenchSubtitle") }}
-                                </EmptyDescription>
+                                <EmptyTitle>{{ t("workspace.noSession") }}</EmptyTitle>
                             </EmptyHeader>
                             <EmptyContent>
                                 <Button

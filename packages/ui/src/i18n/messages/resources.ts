@@ -5,6 +5,7 @@ export const messages = {
         // 里唯一被改的一条（Q4 技能也要分层），其余四屏沿用同一套措辞。
         resources: {
             navGroup: "资源",
+            navGroupPersonal: "个人资源",
             // task-1494：MCP 归到「工具」组（设计 §1）。阶段二（task-1566）在同一组加入
             // 「内置工具」入口 —— 复用既有 tool-faces 配置面，文案键 `settings.builtInTools`。
             navGroupTools: "工具",
@@ -283,6 +284,7 @@ export const messages = {
         resources: {
             navGroup: "Resources",
             navGroupTools: "Tools",
+            navGroupPersonal: "Personal resources",
             builtInTools: {
                 title: "Built-in tools",
                 description:

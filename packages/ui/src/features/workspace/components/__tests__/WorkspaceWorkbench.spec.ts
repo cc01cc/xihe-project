@@ -333,6 +333,32 @@ beforeEach(() => {
 const DOCK_TAB = '[aria-label="Workbench panels"] [role="tab"]';
 
 describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
+    it("opens the private-notes panel once on a new mobile session when the preference is enabled", async () => {
+        localStorage.setItem("xihe-scratchpad-open-in-new-session", "1");
+        localStorage.setItem("xihe-scratchpad-open-next-session", "1");
+
+        const wrapper = mountWorkbench({ isMobile: true });
+        await flushPromises();
+
+        expect(wrapper.emitted("mobile-toggle-notes")).toHaveLength(1);
+        expect(localStorage.getItem("xihe-scratchpad-open-next-session")).toBeNull();
+    });
+
+    it("applies the pending notes preference when the session changes without remounting", async () => {
+        const wrapper = mountWorkbench({ isMobile: true });
+        await flushPromises();
+
+        expect(wrapper.emitted("mobile-toggle-notes")).toBeUndefined();
+        localStorage.setItem("xihe-scratchpad-open-in-new-session", "1");
+        localStorage.setItem("xihe-scratchpad-open-next-session", "1");
+
+        await wrapper.setProps({ sessionId: "session-2" });
+        await flushPromises();
+
+        expect(wrapper.emitted("mobile-toggle-notes")).toHaveLength(1);
+        expect(localStorage.getItem("xihe-scratchpad-open-next-session")).toBeNull();
+    });
+
     it("renders the toolbar, the file tree (right container files panel) and the conversation slot", async () => {
         seedWideLayout();
         const wrapper = mountWorkbench();

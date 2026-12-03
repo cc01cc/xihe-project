@@ -41,10 +41,10 @@ describe("WorkspaceSessionsIndex", () => {
             title: "Spawned child",
             kind: "SPAWN",
         });
-        const load = vi
-            .spyOn(store, "loadWorkspaceSessions")
-            .mockResolvedValue([first, second, spawned]);
-        store.sessions = [first, second, spawned];
+        const load = vi.spyOn(store, "loadWorkspaceSessions").mockImplementation(async () => {
+            store.sessions = [first, second, spawned];
+            return [first, second, spawned];
+        });
 
         const wrapper = mount(WorkspaceSessionsIndex, {
             props: { workspaceId: WORKSPACE_ID },
@@ -53,7 +53,7 @@ describe("WorkspaceSessionsIndex", () => {
         await flushPromises();
 
         expect(load).toHaveBeenCalledWith(WORKSPACE_ID, true);
-        const rows = wrapper.findAll('[data-testid^="sessions-index-item-"]');
+        const rows = wrapper.findAll('[data-testid^="recent-sessions-item-"]');
         expect(rows).toHaveLength(2);
         expect(rows[0]?.text()).toContain("Newer");
         expect(rows[0]?.attributes("aria-label")).toBe("Newer");
@@ -62,8 +62,7 @@ describe("WorkspaceSessionsIndex", () => {
         await rows[1]!.trigger("click");
         expect(wrapper.emitted("open")).toEqual([[first.id]]);
 
-        await wrapper.get('[data-testid="sessions-index-new"]').trigger("click");
-        expect(wrapper.emitted("new")).toHaveLength(1);
+        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(false);
     });
 
     it("load failure: localized main copy; raw detail is present only inside technical details", async () => {
@@ -83,7 +82,7 @@ describe("WorkspaceSessionsIndex", () => {
         expect(alert.text()).toContain("技术详情");
         expect(alert.text()).not.toContain("raw backend detail");
 
-        await wrapper.get('[data-testid="sessions-index-error-detail-toggle"]').trigger("click");
+        await wrapper.get('[data-testid="recent-sessions-error-detail-toggle"]').trigger("click");
         await flushPromises();
         expect(alert.text()).toContain("WORKSPACE_BUSY");
     });
@@ -100,11 +99,28 @@ describe("WorkspaceSessionsIndex", () => {
         });
         await flushPromises();
 
-        const row = wrapper.get(`[data-testid="sessions-index-item-${untitled.id}"]`);
+        const row = wrapper.get(`[data-testid="recent-sessions-item-${untitled.id}"]`);
         expect(row.text()).toContain(i18n.global.t("workspace.sessionDefaultTitle"));
         expect(row.text()).not.toContain("Untitled");
-        expect(row.attributes("aria-label")).toBe(
-            i18n.global.t("workspace.sessionDefaultTitle"),
+        expect(row.attributes("aria-label")).toBe(i18n.global.t("workspace.sessionDefaultTitle"));
+    });
+
+    it("overview reuses the sidebar projection and omits a second new-chat CTA", async () => {
+        const store = useSessionStore();
+        const cached = session({ id: "44444444-4444-4444-8444-444444444444" });
+        store.sessionsByWorkspace[WORKSPACE_ID] = [cached];
+        const load = vi.spyOn(store, "loadWorkspaceSessions");
+
+        const wrapper = mount(WorkspaceSessionsIndex, {
+            props: { workspaceId: WORKSPACE_ID, limit: 8 },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(load).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(false);
+        expect(wrapper.find(`[data-testid="recent-sessions-item-${cached.id}"]`).exists()).toBe(
+            true,
         );
     });
 });

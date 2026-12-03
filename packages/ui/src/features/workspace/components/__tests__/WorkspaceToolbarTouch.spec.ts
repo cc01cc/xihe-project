@@ -7,9 +7,9 @@ import WorkspaceToolbar from "../WorkspaceToolbar.vue";
 /**
  * task-57（WCAG 2.2 SC 2.5.8 = 24×24 AA）× **D-206**（Lead 裁定）：
  *
- * 1) 溢出菜单 7 个入口统一 `min-h-12` = 12 × 4px = **48px**（D-206 可逆自裁；当时 3.5px 栅格
+ * 1) 溢出菜单入口统一 `min-h-12` = 12 × 4px = **48px**（D-206 可逆自裁；当时 3.5px 栅格
  *    同一 token 是 42px，四条理由：避免 44→32.2 手感回归 / token 非任意值 /
- *    7×42=294px 在 844 视口内 / 24 是下限不是目标；现值 7×48 = 336px 仍在视口内）。
+ *    菜单高度按视口封顶并可滚动 / 24 是下限不是目标）。
  *    改前是两档：`more-monitor`/`more-members` 带 `max-md:min-h-[44px]`（任意值），另 5 项
  *    只有 `py-1.5` ⇒ 内容高 32.2px（3.5px 栅格读数）。两档都 ≥24 ⇒ 都不违例，要修的是
  *    「同族两档 + 任意值」。
@@ -35,6 +35,7 @@ vi.mock("../../../../stores/auth", () => ({
 
 const MENU_ITEMS = [
     "workspace-toolbar-more-changes",
+    "workspace-toolbar-more-notes",
     "workspace-toolbar-more-monitor",
     "workspace-toolbar-more-members",
     "workspace-toolbar-more-delegation",
@@ -57,7 +58,7 @@ async function mountToolbar() {
 }
 
 describe("WorkspaceToolbar 触控（task-57 / D-206）", () => {
-    it("菜单 7 项都带 min-h-12（4px 栅格 = 48px，D-206 口径的同一 token）", async () => {
+    it("菜单入口都带 min-h-12（4px 栅格 = 48px，D-206 口径的同一 token）", async () => {
         const wrapper = await mountToolbar();
         await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");
         expect(wrapper.find('[data-testid="workspace-toolbar-more-menu"]').exists()).toBe(true);
@@ -65,6 +66,21 @@ describe("WorkspaceToolbar 触控（task-57 / D-206）", () => {
             const item = wrapper.get(`[data-testid="${tid}"]`);
             expect(item.classes(), tid).toContain("min-h-12");
         }
+        wrapper.unmount();
+    });
+
+    it("私人记事本入口可见、可点，菜单按视口滚动且点击后关闭", async () => {
+        const wrapper = await mountToolbar();
+        await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");
+
+        const menu = wrapper.get('[data-testid="workspace-toolbar-more-menu"]');
+        expect(menu.classes()).toContain("overflow-y-auto");
+        expect(menu.classes().join(" ")).toContain("max-h-[calc(100dvh-5rem)]");
+
+        const notes = wrapper.get('[data-testid="workspace-toolbar-more-notes"]');
+        await notes.trigger("click");
+        expect(wrapper.emitted("toggleNotes")).toHaveLength(1);
+        expect(wrapper.find('[data-testid="workspace-toolbar-more-menu"]').exists()).toBe(false);
         wrapper.unmount();
     });
 

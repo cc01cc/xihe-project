@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from "vue";
+import { computed, onMounted, onScopeDispose, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
 import { FilePlus2, NotebookPen, Search, Trash2 } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
 import { Input } from "../../../components/ui/input";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "../../../components/ui/select";
 import { Textarea } from "../../../components/ui/textarea";
-import { request, workspaceHeaders } from "../../../composables/api";
+import { request } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { components } from "../../../types/generated/openapi";
+import { notesPanelPreferred, setNotesPanelPreferred } from "../lib/panelPreference";
 
 type ScratchpadNote = components["schemas"]["ScratchpadNote"];
 type ScratchpadNoteRef = components["schemas"]["ScratchpadNoteRef"];
@@ -21,26 +29,24 @@ interface NoteDraft {
     title: string;
     body: string;
     refsText: string;
+    ttlDays: number;
 }
 
 const REF_KINDS = new Set<NoteRefKind>(["task", "decision", "run", "session"]);
+const TTL_OPTIONS = [3, 7, 14] as const;
+const RECOVERY_DAYS = 7;
+const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
 
-const route = useRoute();
-const router = useRouter();
 const { locale, t } = useI18n();
-const routeWorkspaceId = computed(() => String(route.params.workspaceId ?? ""));
-const workspaceId = computed(() =>
-    activeWorkspaceId.value || routeWorkspaceId.value,
-);
 const notes = ref<ScratchpadNote[]>([]);
 const searchText = ref("");
 const activeSearch = ref("");
+const recoverableView = ref(false);
+const preferringPanel = ref(notesPanelPreferred());
 const draft = ref<NoteDraft>(emptyDraft());
 const savedDraft = ref<NoteDraft>(emptyDraft());
 const editorOpen = ref(false);
 const pendingSelection = ref<ScratchpadNote | "new" | null>(null);
-const pendingWorkspaceId = ref<string | null>(null);
-const activeWorkspaceId = ref("");
 const loading = ref(false);
 const saving = ref(false);
 const deleting = ref(false);
@@ -50,12 +56,11 @@ const formError = ref("");
 const saveNotice = ref("");
 let requestSequence = 0;
 let draftGeneration = 0;
-let suppressRouteActivationFor: string | null = null;
 
 const saveLabel = computed(() =>
     saving.value ? t("workspaceNav.scratchpadPage.saving") : t("workspaceNav.scratchpadPage.save"),
 );
-const saveDisabled = computed(() => saving.value || deleting.value);
+const saveDisabled = computed(() => saving.value || deleting.value || recoverableView.value);
 const activeNote = computed(() =>
     draft.value.noteId ? notes.value.find((note) => note.id === draft.value.noteId) : undefined,
 );
@@ -64,11 +69,19 @@ const hasUnsavedChanges = computed(
         draft.value.noteId !== savedDraft.value.noteId ||
         draft.value.title !== savedDraft.value.title ||
         draft.value.body !== savedDraft.value.body ||
-        draft.value.refsText !== savedDraft.value.refsText,
+        draft.value.refsText !== savedDraft.value.refsText ||
+        draft.value.ttlDays !== savedDraft.value.ttlDays,
 );
 
 function emptyDraft(): NoteDraft {
-    return { noteId: null, revision: null, title: "", body: "", refsText: "" };
+    return {
+        noteId: null,
+        revision: null,
+        title: "",
+        body: "",
+        refsText: "",
+        ttlDays: 7,
+    };
 }
 
 function draftFromNote(note: ScratchpadNote): NoteDraft {
@@ -78,7 +91,29 @@ function draftFromNote(note: ScratchpadNote): NoteDraft {
         title: note.title,
         body: note.body,
         refsText: note.refs.map((reference) => `${reference.kind}:${reference.id}`).join("\n"),
+        ttlDays: note.ttlDays,
     };
+}
+
+const bodyCharacterCount = computed(() => Array.from(draft.value.body).length);
+const bodyCharacterLimit = 8000;
+
+function daysLeft(value: string): number {
+    return Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
+}
+
+function recoveryDaysLeft(value: string): number {
+    return Math.max(
+        0,
+        Math.ceil(
+            (new Date(value).getTime() + RECOVERY_DAYS * 86_400_000 - Date.now()) / 86_400_000,
+        ),
+    );
+}
+
+function setPreferPanel(value: boolean | "indeterminate"): void {
+    preferringPanel.value = value === true;
+    setNotesPanelPreferred(preferringPanel.value);
 }
 
 function parseRefs(value: string): ScratchpadNoteRef[] {
@@ -117,7 +152,6 @@ function selectNote(note: ScratchpadNote): void {
 
 function applyNoteSelection(note: ScratchpadNote): void {
     draftGeneration += 1;
-    pendingWorkspaceId.value = null;
     draft.value = draftFromNote(note);
     savedDraft.value = { ...draft.value };
     editorOpen.value = true;
@@ -127,7 +161,7 @@ function applyNoteSelection(note: ScratchpadNote): void {
 }
 
 function startNewNote(): void {
-    if (saving.value || deleting.value) return;
+    if (saving.value || deleting.value || recoverableView.value) return;
     if (hasUnsavedChanges.value) {
         pendingSelection.value = "new";
         return;
@@ -137,7 +171,6 @@ function startNewNote(): void {
 
 function applyNewNote(): void {
     draftGeneration += 1;
-    pendingWorkspaceId.value = null;
     draft.value = emptyDraft();
     savedDraft.value = { ...draft.value };
     editorOpen.value = true;
@@ -148,70 +181,31 @@ function applyNewNote(): void {
 
 function keepEditing(): void {
     pendingSelection.value = null;
-    if (pendingWorkspaceId.value !== null) {
-        const current = activeWorkspaceId.value;
-        pendingWorkspaceId.value = null;
-        if (routeWorkspaceId.value === current) return;
-        // The route still points at the rejected workspace. Let this one
-        // navigation event return to the editor's workspace without re-arming
-        // the same confirmation in the route watcher.
-        suppressRouteActivationFor = current;
-        void router.replace(`/workbench/${encodeURIComponent(current)}/scratchpad`);
-    }
 }
 
 function discardAndSelect(): void {
-    const nextWorkspace = pendingWorkspaceId.value;
     const next = pendingSelection.value;
     pendingSelection.value = null;
-    pendingWorkspaceId.value = null;
-    if (nextWorkspace !== null) {
-        activateWorkspace(nextWorkspace);
-        navigateToWorkspace(nextWorkspace);
-    } else if (next === "new") {
+    if (next === "new") {
         applyNewNote();
     } else if (next) {
         applyNoteSelection(next);
     }
 }
 
-function activateWorkspace(nextWorkspaceId: string): void {
-    activeWorkspaceId.value = nextWorkspaceId;
-    draftGeneration += 1;
-    draft.value = emptyDraft();
-    savedDraft.value = { ...draft.value };
-    editorOpen.value = false;
-    pendingSelection.value = null;
-    searchText.value = "";
-    activeSearch.value = "";
-    deleteConfirmation.value = false;
-    void loadNotes();
-}
-
-function navigateToWorkspace(nextWorkspaceId: string): void {
-    void router.push(`/workbench/${encodeURIComponent(nextWorkspaceId)}/scratchpad`);
-}
-
 async function loadNotes(query = ""): Promise<void> {
-    const currentWorkspaceId = workspaceId.value;
-    if (!currentWorkspaceId) {
-        notes.value = [];
-        loadError.value = "";
-        return;
-    }
     const sequence = ++requestSequence;
     const generation = draftGeneration;
     loading.value = true;
     loadError.value = "";
     activeSearch.value = query;
     try {
-        const path = query
-            ? `/scratchpad/search?${new URLSearchParams({ q: query }).toString()}`
-            : "/scratchpad";
-        const response = await request<ScratchpadNoteList>(path, {
-            headers: workspaceHeaders(currentWorkspaceId),
-        });
-        if (sequence !== requestSequence || workspaceId.value !== currentWorkspaceId) return;
+        const params = new URLSearchParams();
+        if (query) params.set("q", query);
+        if (recoverableView.value) params.set("state", "recoverable");
+        const path = params.size ? `/scratchpad/notes?${params.toString()}` : "/scratchpad/notes";
+        const response = await request<ScratchpadNoteList>(path);
+        if (sequence !== requestSequence) return;
         notes.value = response.notes;
         if (generation === draftGeneration && !editorOpen.value && response.notes[0]) {
             draft.value = draftFromNote(response.notes[0]);
@@ -219,7 +213,7 @@ async function loadNotes(query = ""): Promise<void> {
             editorOpen.value = true;
         }
     } catch (cause) {
-        if (sequence === requestSequence && workspaceId.value === currentWorkspaceId) {
+        if (sequence === requestSequence) {
             loadError.value = errorMessage(
                 query
                     ? "workspaceNav.scratchpadPage.searchFailed"
@@ -230,6 +224,18 @@ async function loadNotes(query = ""): Promise<void> {
     } finally {
         if (sequence === requestSequence) loading.value = false;
     }
+}
+
+function setNotesView(recoverable: boolean): void {
+    if (recoverableView.value === recoverable) return;
+    recoverableView.value = recoverable;
+    draftGeneration += 1;
+    draft.value = emptyDraft();
+    savedDraft.value = { ...draft.value };
+    editorOpen.value = false;
+    pendingSelection.value = null;
+    deleteConfirmation.value = false;
+    void loadNotes(activeSearch.value);
 }
 
 function submitSearch(): void {
@@ -243,10 +249,9 @@ function clearSearch(): void {
 }
 
 async function saveNote(): Promise<void> {
-    const currentWorkspaceId = workspaceId.value;
     const generation = draftGeneration;
     const currentDraft = { ...draft.value };
-    if (!currentWorkspaceId || saveDisabled.value) return;
+    if (saveDisabled.value) return;
     if (!currentDraft.title.trim() || !currentDraft.body.trim()) {
         formError.value = t("workspaceNav.scratchpadPage.required");
         return;
@@ -268,23 +273,21 @@ async function saveNote(): Promise<void> {
         title: currentDraft.title.trim(),
         body: currentDraft.body,
         refs,
+        ttlDays: currentDraft.ttlDays,
     };
     try {
         const saved = currentDraft.noteId
             ? await request<ScratchpadNote>(
-                  `/scratchpad/${encodeURIComponent(currentDraft.noteId)}`,
+                  `/scratchpad/notes/${encodeURIComponent(currentDraft.noteId)}`,
                   {
                       method: "PATCH",
-                      headers: workspaceHeaders(currentWorkspaceId),
                       body: JSON.stringify({ ...body, revision: currentDraft.revision }),
                   },
               )
-            : await request<ScratchpadNote>("/scratchpad", {
+            : await request<ScratchpadNote>("/scratchpad/notes", {
                   method: "POST",
-                  headers: workspaceHeaders(currentWorkspaceId),
                   body: JSON.stringify(body),
               });
-        if (workspaceId.value !== currentWorkspaceId) return;
         notes.value = [saved, ...notes.value.filter((note) => note.id !== saved.id)];
         if (generation === draftGeneration) {
             draft.value = draftFromNote(saved);
@@ -300,10 +303,36 @@ async function saveNote(): Promise<void> {
     }
 }
 
+async function recoverNote(): Promise<void> {
+    const noteId = draft.value.noteId;
+    if (!noteId || deleting.value || saving.value) return;
+    deleting.value = true;
+    formError.value = "";
+    try {
+        const recovered = await request<ScratchpadNote>(
+            `/scratchpad/notes/${encodeURIComponent(noteId)}/recover`,
+            {
+                method: "POST",
+                body: JSON.stringify({ ttlDays: draft.value.ttlDays }),
+            },
+        );
+        recoverableView.value = false;
+        draftGeneration += 1;
+        draft.value = draftFromNote(recovered);
+        savedDraft.value = { ...draft.value };
+        editorOpen.value = true;
+        saveNotice.value = t("workspaceNav.scratchpadPage.recovered");
+        await loadNotes(activeSearch.value);
+    } catch (cause) {
+        formError.value = errorMessage("workspaceNav.scratchpadPage.recoverFailed", cause);
+    } finally {
+        deleting.value = false;
+    }
+}
+
 async function deleteNote(): Promise<void> {
     const noteId = draft.value.noteId;
-    const currentWorkspaceId = workspaceId.value;
-    if (!noteId || !currentWorkspaceId || deleting.value) return;
+    if (!noteId || deleting.value) return;
     if (!deleteConfirmation.value) {
         deleteConfirmation.value = true;
         return;
@@ -312,11 +341,9 @@ async function deleteNote(): Promise<void> {
     deleting.value = true;
     formError.value = "";
     try {
-        await request<void>(`/scratchpad/${encodeURIComponent(noteId)}`, {
+        await request<void>(`/scratchpad/notes/${encodeURIComponent(noteId)}`, {
             method: "DELETE",
-            headers: workspaceHeaders(currentWorkspaceId),
         });
-        if (workspaceId.value !== currentWorkspaceId) return;
         notes.value = notes.value.filter((note) => note.id !== noteId);
         draftGeneration += 1;
         draft.value = emptyDraft();
@@ -330,30 +357,9 @@ async function deleteNote(): Promise<void> {
     }
 }
 
-watch(
-    routeWorkspaceId,
-    (nextWorkspaceId, previousWorkspaceId) => {
-        if (suppressRouteActivationFor === nextWorkspaceId) {
-            suppressRouteActivationFor = null;
-            return;
-        }
-        if (pendingWorkspaceId.value === nextWorkspaceId) {
-            return;
-        }
-        if (!previousWorkspaceId) {
-            activeWorkspaceId.value = nextWorkspaceId;
-            activateWorkspace(nextWorkspaceId);
-            return;
-        }
-        if (hasUnsavedChanges.value) {
-            pendingSelection.value = null;
-            pendingWorkspaceId.value = nextWorkspaceId;
-            return;
-        }
-        activateWorkspace(nextWorkspaceId);
-    },
-    { immediate: true },
-);
+onMounted(() => {
+    void loadNotes();
+});
 
 onScopeDispose(() => {
     requestSequence += 1;
@@ -362,15 +368,23 @@ onScopeDispose(() => {
 
 <template>
     <section
-        class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-6"
+        :class="
+            compact
+                ? 'flex h-full min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3'
+                : 'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-6'
+        "
         data-testid="scratchpad-page"
     >
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold tracking-tight">
+                <h1
+                    :class="
+                        compact ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight'
+                    "
+                >
                     {{ t("workspaceNav.scratchpadPage.title") }}
                 </h1>
-                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                <p v-if="!compact" class="mt-1 max-w-3xl text-sm text-muted-foreground">
                     {{ t("workspaceNav.scratchpadPage.description") }}
                 </p>
             </div>
@@ -383,6 +397,49 @@ onScopeDispose(() => {
                 {{ t("workspaceNav.scratchpadPage.newNote") }}
             </Button>
         </header>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1 rounded-lg border p-1" role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="!recoverableView"
+                    class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                    :class="
+                        !recoverableView
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:bg-muted'
+                    "
+                    data-testid="scratchpad-view-active"
+                    @click="setNotesView(false)"
+                >
+                    {{ t("workspaceNav.scratchpadPage.activeView") }}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="recoverableView"
+                    class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                    :class="
+                        recoverableView
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:bg-muted'
+                    "
+                    data-testid="scratchpad-view-recoverable"
+                    @click="setNotesView(true)"
+                >
+                    {{ t("workspaceNav.scratchpadPage.recoverableView") }}
+                </button>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox
+                    :model-value="preferringPanel"
+                    data-testid="scratchpad-prefer-panel"
+                    @update:model-value="setPreferPanel"
+                />
+                {{ t("workspaceNav.scratchpadPage.openInNewSessions") }}
+            </label>
+        </div>
 
         <form
             class="flex flex-col gap-2 sm:flex-row sm:items-end"
@@ -461,6 +518,17 @@ onScopeDispose(() => {
                                 })
                             }}
                         </span>
+                        <span class="text-xs text-muted-foreground">
+                            {{
+                                recoverableView
+                                    ? t("workspaceNav.scratchpadPage.recoveryWindow", {
+                                          days: recoveryDaysLeft(note.expiresAt),
+                                      })
+                                    : t("workspaceNav.scratchpadPage.remainingDays", {
+                                          days: daysLeft(note.expiresAt),
+                                      })
+                            }}
+                        </span>
                     </button>
                 </div>
                 <div
@@ -501,7 +569,7 @@ onScopeDispose(() => {
                 </div>
                 <template v-else>
                     <div
-                        v-if="pendingSelection || pendingWorkspaceId"
+                        v-if="pendingSelection"
                         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 p-3"
                         role="alert"
                         data-testid="scratchpad-discard-confirmation"
@@ -544,6 +612,53 @@ onScopeDispose(() => {
                             data-testid="scratchpad-body"
                             @update:model-value="formError = ''"
                         />
+                        <div class="mt-1 flex items-center justify-between gap-3 text-xs">
+                            <span class="text-muted-foreground">
+                                {{
+                                    t("workspaceNav.scratchpadPage.characterCount", {
+                                        count: bodyCharacterCount,
+                                        limit: bodyCharacterLimit,
+                                    })
+                                }}
+                            </span>
+                            <span class="text-muted-foreground">
+                                {{ t("workspaceNav.scratchpadPage.expiresHint") }}
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="scratchpad-ttl" class="mb-1 block text-sm font-medium">
+                            {{ t("workspaceNav.scratchpadPage.ttlLabel") }}
+                        </label>
+                        <Select
+                            :model-value="String(draft.ttlDays)"
+                            :disabled="saving || deleting"
+                            @update:model-value="
+                                draft.ttlDays = Number($event);
+                                formError = '';
+                            "
+                        >
+                            <SelectTrigger
+                                id="scratchpad-ttl"
+                                class="w-full"
+                                data-testid="scratchpad-ttl"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="days in TTL_OPTIONS"
+                                    :key="days"
+                                    :value="String(days)"
+                                >
+                                    {{
+                                        t("workspaceNav.scratchpadPage.ttlOption", {
+                                            days,
+                                        })
+                                    }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div>
                         <label for="scratchpad-refs" class="mb-1 block text-sm font-medium">
@@ -575,6 +690,16 @@ onScopeDispose(() => {
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                         <div class="flex items-center gap-2">
                             <Button
+                                v-if="recoverableView && draft.noteId"
+                                type="button"
+                                :disabled="saving || deleting"
+                                data-testid="scratchpad-recover"
+                                @click="recoverNote"
+                            >
+                                {{ t("workspaceNav.scratchpadPage.recover") }}
+                            </Button>
+                            <Button
+                                v-if="!recoverableView"
                                 type="submit"
                                 :disabled="saveDisabled || deleting"
                                 data-testid="scratchpad-save"
@@ -582,7 +707,7 @@ onScopeDispose(() => {
                                 {{ saveLabel }}
                             </Button>
                             <Button
-                                v-if="draft.noteId"
+                                v-if="draft.noteId && !recoverableView"
                                 type="button"
                                 variant="destructive"
                                 :disabled="saving || deleting"
@@ -616,9 +741,13 @@ onScopeDispose(() => {
                             </p>
                             <p>
                                 {{
-                                    t("workspaceNav.scratchpadPage.expires", {
-                                        date: formattedDate(activeNote.expiresAt),
-                                    })
+                                    recoverableView
+                                        ? t("workspaceNav.scratchpadPage.recoveryWindow", {
+                                              days: recoveryDaysLeft(activeNote.expiresAt),
+                                          })
+                                        : t("workspaceNav.scratchpadPage.remainingDays", {
+                                              days: daysLeft(activeNote.expiresAt),
+                                          })
                                 }}
                             </p>
                         </div>

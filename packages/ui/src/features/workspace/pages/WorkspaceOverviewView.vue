@@ -12,24 +12,24 @@ import { formatDateTime } from "../../../lib/dateFormat";
 import {
     workspaceMembersPath,
     workspaceEnvironmentPath,
-    workspaceSessionsPath,
     workspaceSettingsPath,
 } from "../../../lib/routes";
 import { useEnvironmentLabels } from "../composables/useEnvironmentLabels";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { statusMetaFor } from "../lib/environmentLabels";
 import { Badge } from "@/components/ui/badge";
+import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
 
 /**
  * 工作区根页：只读**概览**（task-1564 / D-1963）。
  *
  * <p><b>它回答三个问题</b>：这是什么工作区（名称/描述/身份）、里面有什么（成员数、会话数）、
- * 跑得好不好（环境状态一句话）。主 CTA 进工作区根页的会话索引，其余明细各自跳原页。</p>
+ * 跑得好不好（环境状态一句话）。主 CTA 新建会话，最近会话只做可点击索引，其余明细各自跳原页。</p>
  *
  * <p><b>三条边界（卡面要求 3/4）</b>：</p>
  * <p>① **只读**：名称/描述不放编辑表单，编辑入口跳「设置」。概览不该是第二个可写面。</p>
  * <p>② **摘要即止**：环境只给状态徽标 + 一句话；成员只给人类/智能体两个计数（明细归「成员」页）；
- * 会话只给数量 + 最近一条时间（列表归会话索引）。三处明细页保持各自权威，本页只做指针 ——
+ * 会话只给数量 + 最近一条时间，列表只保留最近会话索引。三处明细页保持各自权威，本页只做指针 ——
  * 这是「不得引入第三处重复」的落地。</p>
  * <p>③ **不新增聚合端点**：四个摘要位各打一个**既有**端点（环境 / 成员 / 智能体 / 会话），
  * 名称与描述直接读 `auth.workspace` 投影（进入工作区时已拉过）。前端不拼聚合、CP 不加新面。</p>
@@ -43,6 +43,7 @@ const router = useRouter(),
     sessionStore = useSessionStore(),
     { t } = useI18n(),
     { statusLabel } = useEnvironmentLabels();
+const emit = defineEmits<{ "new-session": []; "open-session": [sessionId: string] }>();
 
 const { workspaceId, workspaceName } = useWorkspaceNav(() => auth.currentWorkspaceId || "");
 
@@ -169,7 +170,6 @@ const lastSessionText = computed(() => {
     return formatDateTime(lastSessionAt.value, t("workspace.overviewSessionTimeUnknown"));
 });
 
-const ctaPath = computed(() => workspaceSessionsPath(workspaceId.value));
 const membersPath = computed(() => workspaceMembersPath(workspaceId.value));
 const environmentPath = computed(() => workspaceEnvironmentPath(workspaceId.value));
 const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
@@ -206,9 +206,9 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                         type="button"
                         data-testid="workspace-overview-open-sessions"
                         class="inline-flex shrink-0 items-center gap-1.5 rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        @click="router.push(ctaPath)"
+                        @click="emit('new-session')"
                     >
-                        {{ t("workspace.overviewOpenWorkbench") }}
+                        {{ t("sidebar.newChat") }}
                         <ArrowRight class="size-4" aria-hidden="true" />
                     </button>
                     <button
@@ -310,19 +310,12 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                     </p>
                 </article>
 
-                <!-- 摘要三：最近会话（只给数量 + 最近一条时间，列表归会话索引） -->
+                <!-- 摘要三：最近会话（概览只给摘要和最近会话索引） -->
                 <article class="rounded-lg border p-5" data-testid="workspace-overview-sessions">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-sm font-medium">
                             {{ t("workspace.overviewSessionsHeading") }}
                         </h2>
-                        <button
-                            type="button"
-                            class="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                            @click="router.push(ctaPath)"
-                        >
-                            {{ t("workspace.overviewSeeDetail") }}
-                        </button>
                     </div>
                     <div class="mt-3">
                         <p
@@ -340,6 +333,14 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                     </div>
                 </article>
             </div>
+
+            <section class="mt-6" data-testid="workspace-overview-recent-sessions">
+                <WorkspaceSessionsIndex
+                    :workspace-id="workspaceId"
+                    :limit="8"
+                    @open="emit('open-session', $event)"
+                />
+            </section>
         </div>
     </section>
 </template>

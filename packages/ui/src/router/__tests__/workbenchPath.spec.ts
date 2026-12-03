@@ -37,10 +37,11 @@ describe("task-1655：Workbench > Workspace 路由层级", () => {
     it("工作区容器在 /workbench/:workspaceId/**，旧 /workspace/:workspaceId/** 不再注册", () => {
         const paths = router.getRoutes().map((candidate) => candidate.path);
         expect(paths).toContain("/workbench/:workspaceId");
-        expect(paths).toContain("/workbench/:workspaceId/overview");
         expect(paths).toContain("/workbench/:workspaceId/session/:sessionId");
         expect(paths).toContain("/workbench/:workspaceId/resources");
         expect(paths).toContain("/workbench/:workspaceId/members");
+        expect(paths).not.toContain("/workbench/:workspaceId/overview");
+        expect(paths).not.toContain("/workbench/:workspaceId/scratchpad");
         expect(paths).not.toContain("/workspace/:workspaceId");
         expect(paths).not.toContain("/workspace/:workspaceId/resources");
         expect(paths).not.toContain("/workspace/:workspaceId/members");

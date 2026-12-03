@@ -71,6 +71,11 @@ const rootLabelKey = computed(() =>
         ? "resources.navGroupTools"
         : "resources.breadcrumbRoot",
 );
+const personalGroupLabelKey = computed(() =>
+    resourceId.value && resourceDef(resourceId.value).navGroup === "personal"
+        ? "resources.navGroupPersonal"
+        : null,
+);
 
 const WORKSPACE_ID = computed(() => readTabWorkspaceId());
 
@@ -280,6 +285,14 @@ watch(
                                     </router-link>
                                 </BreadcrumbLink>
                             </BreadcrumbItem>
+                            <template v-if="personalGroupLabelKey">
+                                <BreadcrumbSeparator class="text-border [&>svg]:size-3" />
+                                <BreadcrumbItem>
+                                    <span class="text-muted-foreground">
+                                        {{ t(personalGroupLabelKey) }}
+                                    </span>
+                                </BreadcrumbItem>
+                            </template>
                             <BreadcrumbSeparator class="text-border [&>svg]:size-3" />
                             <BreadcrumbItem>
                                 <BreadcrumbPage class="font-medium">{{ title }}</BreadcrumbPage>

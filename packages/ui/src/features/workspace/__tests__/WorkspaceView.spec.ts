@@ -138,15 +138,35 @@ const i18n = createI18n({
                 panelChanges: "Changes",
                 panelMonitor: "Monitor",
                 panelFiles: globalCopy("workspace.panelFiles"),
+                panelMembers: globalCopy("workspace.panelMembers"),
                 panelAgents: globalCopy("workspace.panelAgents"),
                 chatHeader: "Workspace chat",
                 noSession: "No active session",
                 tabChatFallback: "Chat",
+                environmentState: globalCopy("workspace.environmentState"),
+                environmentLoading: globalCopy("workspace.environmentLoading"),
+                overviewEnvironmentUnavailable: globalCopy(
+                    "workspace.overviewEnvironmentUnavailable",
+                ),
+                overviewExecutionModeLine: globalCopy("workspace.overviewExecutionModeLine"),
+                overviewNoDescription: globalCopy("workspace.overviewNoDescription"),
+                overviewEditEntry: globalCopy("workspace.overviewEditEntry"),
+                overviewSeeDetail: globalCopy("workspace.overviewSeeDetail"),
+                overviewMembersHeading: globalCopy("workspace.overviewMembersHeading"),
+                overviewMembersHidden: globalCopy("workspace.overviewMembersHidden"),
+                overviewSessionsHeading: globalCopy("workspace.overviewSessionsHeading"),
+                overviewRecentSessions: globalCopy("workspace.overviewRecentSessions"),
+                overviewRecentSessionsHint: globalCopy("workspace.overviewRecentSessionsHint"),
+                overviewRecentSessionsEmpty: globalCopy("workspace.overviewRecentSessionsEmpty"),
+                overviewRecentSessionsLoadFailed: globalCopy(
+                    "workspace.overviewRecentSessionsLoadFailed",
+                ),
+                overviewRecentSessionsUpdated: globalCopy(
+                    "workspace.overviewRecentSessionsUpdated",
+                ),
+                overviewSessionNoHistory: globalCopy("workspace.overviewSessionNoHistory"),
+                overviewLoadFailed: globalCopy("workspace.overviewLoadFailed"),
                 overviewSessionTimeUnknown: "Time unknown",
-                sessionsIndexDescription: "Session index",
-                sessionsIndexEmptyDesc: "No sessions yet",
-                sessionsIndexLoadFailed: "Could not load the session list",
-                sessionsIndexUpdated: "Updated {time}",
                 createSession: "New chat",
                 // task-52：新建会话的默认标题（`stores/session.ts#createSession` 的默认参数）。
                 sessionDefaultTitle: "Untitled session",
@@ -260,7 +280,12 @@ const i18n = createI18n({
                 agentCapSnapshotHint: globalCopy("workspace.agentCapSnapshotHint"),
             },
             workspaceNav: {
-                sessionsIndex: globalCopy("workspaceNav.sessionsIndex"),
+                breadcrumbLabel: globalCopy("workspaceNav.breadcrumbLabel"),
+                overview: globalCopy("workspaceNav.overview"),
+            },
+            orgMembers: {
+                kindHuman: globalCopy("orgMembers.kindHuman"),
+                kindAgent: globalCopy("orgMembers.kindAgent"),
             },
             workspacePicker: {
                 workbenchSubtitle: globalCopy("workspacePicker.workbenchSubtitle"),
@@ -453,8 +478,11 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
 
         expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="workspace-sessions-index"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-recent-sessions"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-overview-open-sessions"]').exists()).toBe(
+            true,
+        );
     });
 
     it("mobile editor drill-down exposes the FAB that returns to chat", async () => {
@@ -464,11 +492,11 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
             matches: query.includes("max-width: 767px"),
             media: query,
             onchange: null,
-            addListener: vi.fn(),
-            removeListener: vi.fn(),
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            dispatchEvent: vi.fn(),
+            addListener: vi.fn<(callback: () => void) => void>(),
+            removeListener: vi.fn<(callback: () => void) => void>(),
+            addEventListener: vi.fn<(type: string, listener: () => void) => void>(),
+            removeEventListener: vi.fn<(type: string, listener: () => void) => void>(),
+            dispatchEvent: vi.fn<(event: Event) => boolean>(),
         })) as unknown as typeof window.matchMedia;
         try {
             const wrapper = mountView();

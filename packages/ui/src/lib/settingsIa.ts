@@ -220,7 +220,13 @@ export const RESOURCE_LAYERS: readonly ResourceLayer[] = ["USER", "WORKSPACE", "
  * —— 那个文件是「一次性删除、不留 redirect」语义）。
  * task-1471 起实例层管理也并入成员详情，设置区不再有独立页。</p>
  */
-export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge" | "tool-faces";
+export type ResourceId =
+    | "credentials"
+    | "mcp"
+    | "skills"
+    | "scratchpad"
+    | "knowledge"
+    | "tool-faces";
 
 /**
  * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
@@ -230,6 +236,7 @@ export type ResourceId = "credentials" | "mcp" | "skills" | "knowledge" | "tool-
  * 分组顺序 = 显示顺序；未声明 `navGroup` 的资源留在「资源」组。</p>
  */
 export const RESOURCE_NAV_GROUPS = [
+    { id: "personal", labelKey: "resources.navGroupPersonal" },
     { id: "tools", labelKey: "resources.navGroupTools" },
     { id: "resources", labelKey: "resources.navGroup" },
 ] as const;
@@ -274,6 +281,13 @@ export interface ResourceDef {
  * `spec/resource-layer-matrix.md`；**不是** `LAYER_DOMAINS`（资源面不进配置矩阵，D-1006 B6）。
  */
 export const RESOURCE_DEFS: readonly ResourceDef[] = [
+    {
+        id: "scratchpad",
+        labelKey: "workspaceNav.scratchpad",
+        navGroup: "personal",
+        layerRules: [{ layer: "USER" }],
+        defaultLayer: "USER",
+    },
     {
         id: "credentials",
         labelKey: "settings.ia.resourceCredentials",

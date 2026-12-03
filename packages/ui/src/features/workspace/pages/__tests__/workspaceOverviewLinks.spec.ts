@@ -25,10 +25,10 @@ const pushedPaths = vi.hoisted(() => [] as string[]);
 
 vi.mock("vue-router", () => ({
     createRouter: () => ({
-        push: vi.fn(),
-        replace: vi.fn(),
-        beforeEach: vi.fn(),
-        afterEach: vi.fn(),
+        push: vi.fn<(...args: unknown[]) => unknown>(),
+        replace: vi.fn<(...args: unknown[]) => unknown>(),
+        beforeEach: vi.fn<(...args: unknown[]) => unknown>(),
+        afterEach: vi.fn<(...args: unknown[]) => unknown>(),
         isReady: () => Promise.resolve(),
         currentRoute: { value: {} },
     }),
@@ -59,30 +59,22 @@ beforeEach(() => {
 });
 
 describe("WorkspaceOverviewView navigation", () => {
-    it("keeps the primary CTA and recent-sessions link aimed at the workspace session index", async () => {
+    it("keeps the primary CTA as new-session and renders the recent-session section", async () => {
         const wrapper = mount(WorkspaceOverviewView, {
             global: { plugins: [i18n] },
         });
         await flushPromises();
 
         const sessions = wrapper.get('[data-testid="workspace-overview-open-sessions"]');
-        expect(sessions.text()).toBe(i18n.global.t("workspace.overviewOpenWorkbench"));
+        expect(sessions.text()).toBe(i18n.global.t("sidebar.newChat"));
         await sessions.trigger("click");
 
-        const recentSessions = wrapper
-            .get('[data-testid="workspace-overview-sessions"]')
-            .findAll("button")
-            .find((button) => button.text() === i18n.global.t("workspace.overviewSeeDetail"));
         expect(
-            recentSessions,
-            "the recent-sessions card must expose its detail entry",
-        ).toBeTruthy();
-        await recentSessions!.trigger("click");
-
-        expect(pushedPaths).toEqual([
-            `/workbench/${routeState.params.workspaceId}`,
-            `/workbench/${routeState.params.workspaceId}`,
-        ]);
+            wrapper.find('[data-testid="workspace-overview-recent-sessions"]').exists(),
+            "the overview must render its recent-session section",
+        ).toBe(true);
+        expect(wrapper.emitted("new-session")).toHaveLength(1);
+        expect(pushedPaths).toEqual([]);
         wrapper.unmount();
     });
 

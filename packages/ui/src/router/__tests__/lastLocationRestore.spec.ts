@@ -214,7 +214,7 @@ describe("H2：写点必须是 afterEach —— redirect 目标不得写入上�
             kind: "workspace",
             workspaceId: WS_LAST,
             sessionId: null,
-            page: "sessions-index",
+            page: "overview",
         });
 
         await navigate(`/workbench/${WS_LAST}/members`);
@@ -430,8 +430,8 @@ describe("task-145 ②：指向死工作区的上一跳被忘掉（下一次冷�
         expect(window.location.pathname, "下一次冷启不得落在死工作区").toBe("/workbench");
     });
 });
-describe("task-1655：会话页与 7 个内容页都进上一跳，/workbench 不覆盖记录", () => {
-    it("8 条落点逐一入账（会话页 + 7 个内容页）", async () => {
+describe("task-1655：会话页与 8 个工作区页都进上一跳，/workbench 不覆盖记录", () => {
+    it("9 条落点逐一入账（会话页 + 8 个工作区页）", async () => {
         const cases = [
             {
                 path: `/workbench/${WS_LAST}/session/${SESS_LAST}`,
@@ -455,7 +455,7 @@ describe("task-1655：会话页与 7 个内容页都进上一跳，/workbench �
             });
         }
         process.stdout.write(
-            "[DSD-1476/②-a] 8 条落点入账完毕 last=" + JSON.stringify(readLastLocation()) + "\n",
+            "[DSD-1476/②-a] 9 条落点入账完毕 last=" + JSON.stringify(readLastLocation()) + "\n",
         );
     });
 

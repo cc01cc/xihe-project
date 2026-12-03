@@ -79,7 +79,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
             kind: "workspace",
             workspaceId: WS,
             sessionId: null,
-            page: "sessions-index",
+            page: "overview",
         });
         expect(readLastLocation()?.sessionId).toBeNull();
         writeLastLocation({ kind: "standalone", workspaceId: WS, sessionId: SESS, page: null });
@@ -107,7 +107,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
     });
 
     it("失效判据：at 超龄（21d）读时丢弃并清键；新鲜记录保留", () => {
-        seed(pageEntry("sessions-index", "2026-10-20T08:00:00.000Z"));
+        seed(pageEntry("overview", "2026-10-20T08:00:00.000Z"));
         expect(readLastLocation(NOW)).toBeNull();
         expect(localStorage.getItem(LAST_LOCATION_KEY)).toBeNull();
         seed(pageEntry("environment", "2026-11-16T08:00:00.000Z"));
@@ -153,7 +153,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
 
     it("task-34：未知 page id / page 类型错 一律丢弃并清键", () => {
         for (const page of ["workbench-home", "context", 42, { id: "settings" }]) {
-            seed({ ...pageEntry("sessions-index", new Date(NOW).toISOString()), page });
+            seed({ ...pageEntry("overview", new Date(NOW).toISOString()), page });
             expect(readLastLocation(NOW), "page=" + JSON.stringify(page)).toBeNull();
             expect(localStorage.getItem(LAST_LOCATION_KEY)).toBeNull();
         }
@@ -205,7 +205,7 @@ describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
                 kind: "workspace",
                 workspaceId: WS,
                 sessionId: null,
-                page: "sessions-index",
+                page: "overview",
                 at: "",
             }),
         ).toBe(`/workbench/${WS}`);
@@ -220,13 +220,11 @@ describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
         ).toBe(`/chat/${SESS}`);
     });
 
-    it("工作区页各自还原成自己的地址（sessions-index 是工作区根地址）", () => {
+    it("工作区页各自还原成自己的地址（overview 是工作区根地址）", () => {
         const expected: Record<string, string> = {
-            overview: `/workbench/${WS}/overview`,
-            "sessions-index": `/workbench/${WS}`,
+            overview: `/workbench/${WS}`,
             tasks: `/workbench/${WS}/tasks`,
             decisions: `/workbench/${WS}/decisions`,
-            scratchpad: `/workbench/${WS}/scratchpad`,
             environment: `/workbench/${WS}/environment`,
             "scheduled-tasks": `/workbench/${WS}/scheduled-tasks`,
             resources: `/workbench/${WS}/resources`,
@@ -383,7 +381,7 @@ describe("lastLocationForRoute（H2 写点的取值来源）", () => {
             kind: "workspace",
             workspaceId: WS,
             sessionId: null,
-            page: "sessions-index",
+            page: "overview",
         });
         expect(
             lastLocationForRoute({ name: "standalone-chat", params: { sessionId: SESS } }),

@@ -212,7 +212,7 @@ export function clearLastLocation(): void {
  *
  * <p><b>task-34 / DSD-1472 ②：记到页级。</b>可恢复面 = 具体会话页 + 独立会话 + 全部带
  * `meta.workspacePage` 的工作区页。页 id **从 meta 取**（路由表是唯一来源），只有工作区根地址
- * （`name === "workbench-workspace"`）额外保留一个按名字的显式分支 —— 它承载会话索引列表，
+ * （`name === "workbench-workspace"`）额外保留一个按名字的显式分支 —— 它承载概览，
  * 靠名字直读比依赖 meta 更稳（meta 缺失时也照样记得住）。</p>
  *
  * <p>picker（`workbench-home`）/登录/设置区/独立会话之外的一切**不记**：上一跳回答的是
@@ -229,7 +229,7 @@ export function lastLocationForRoute(
         case "workbench-session":
             return { kind: "workspace", workspaceId, sessionId, page: null };
         case "workbench-workspace":
-            return { kind: "workspace", workspaceId, sessionId: null, page: "sessions-index" };
+            return { kind: "workspace", workspaceId, sessionId: null, page: "overview" };
         case "standalone-chat":
             return { kind: "standalone", workspaceId: null, sessionId, page: null };
         default: {
@@ -256,11 +256,11 @@ export function resolveLastLocationTarget(last: LastLocation | null): string | n
     if (last.sessionId) {
         return isUuid(last.sessionId)
             ? workspaceSessionPath(last.workspaceId, last.sessionId)
-            : workspacePagePath(last.workspaceId, "sessions-index");
+            : workspacePagePath(last.workspaceId, "overview");
     }
     // 裸工作区：页 id 必填（`normalizeEntry` 已保证）。手搓的坏对象退一格回**工作台**
     // （task-1655：工作区根地址是工作台；退一格回它不编造新页）。
-    return workspacePagePath(last.workspaceId, last.page ?? "sessions-index");
+    return workspacePagePath(last.workspaceId, last.page ?? "overview");
 }
 
 /**

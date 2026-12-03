@@ -107,6 +107,7 @@ export const DOCK_TAB_IDS = [
     "files",
     "code",
     "changes",
+    "notes",
     "monitor",
     "members",
     "delegation",

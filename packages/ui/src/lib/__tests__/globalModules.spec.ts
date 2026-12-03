@@ -163,15 +163,17 @@ describe("globalModules：每个可点击路径都在路由表里（task-934 / R
     }
 
     /**
-     * 判「死链」的三条：① 没有 name；② 命中的末条记录不是命名记录（兜底 `/:pathMatch(.*)*`
-     * 就是这种）；③ 打开会 redirect 到别处（`resolved.path` 被换成目标）。
-     * 三者任一成立即视为「不在路由表」，与 `scripts/check-route-registry.mjs` 同口径。
+     * 判「死链」的四条：① 没有 name；② 命中命名 catch-all `not-found`；③ 命中的末条记录
+     * 不是命名记录（兜底 `/:pathMatch(.*)*` 就是这种）；④ 打开会 redirect 到别处
+     * （`resolved.path` 被换成目标）。任一成立即视为「不在路由表」，与
+     * `scripts/check-route-registry.mjs` 同口径。
      */
     function isDeadLink(requestPath: string): boolean {
         const resolved = router.resolve(requestPath);
         const last = resolved.matched.at(-1);
         return (
             !resolved.name ||
+            resolved.name === "not-found" ||
             last?.name !== resolved.name ||
             last?.redirect !== undefined ||
             resolved.path !== requestPath

@@ -9,6 +9,7 @@ export const shardMessages = {
     "zh-Hans": {
         panelCode: "代码",
         panelChanges: "变更",
+        panelScratchpad: "私人记事本",
         noWorkspaceTitle: "暂无工作区",
         noWorkspaceBody: "上一个工作区已删除。创建一个新的工作区开始使用文件、终端与智能体工具。",
         noWorkspaceCreate: "创建工作区",
@@ -164,6 +165,7 @@ export const shardMessages = {
     en: {
         panelCode: "Code",
         panelChanges: "Changes",
+        panelScratchpad: "Private notes",
         noWorkspaceTitle: "No workspace yet",
         noWorkspaceBody:
             "The previous workspace was deleted. Create a new one to use files, terminals, and Agent tools again.",

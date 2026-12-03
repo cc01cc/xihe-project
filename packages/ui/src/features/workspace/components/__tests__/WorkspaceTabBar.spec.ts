@@ -5,7 +5,7 @@ import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import WorkspaceTabBar from "../WorkspaceTabBar.vue";
 import { useSessionStore } from "../../../../stores/session";
-import { workspaceSessionsPath } from "../../../../lib/routes";
+import { workspacePath } from "../../../../lib/routes";
 import { workspaceTabBarState } from "../workspaceTabBarContext";
 
 const { pushSpy, routeState } = vi.hoisted(() => ({
@@ -132,7 +132,7 @@ describe("WorkspaceTabBar · D-1991 session projection", () => {
 });
 
 describe("WorkspaceTabBar · navigation and a11y", () => {
-    it("关闭当前页签回工作台会话列表，不改 workspace 布局", async () => {
+    it("关闭当前页签回工作区概览，不改 workspace 布局", async () => {
         const wrapper = mountBar();
         await flushPromises();
 
@@ -140,7 +140,7 @@ describe("WorkspaceTabBar · navigation and a11y", () => {
             .get('[data-testid="workspace-tab-close-session:session-1:chat"]')
             .trigger("click");
 
-        expect(pushSpy).toHaveBeenCalledWith(workspaceSessionsPath("workspace-1"));
+        expect(pushSpy).toHaveBeenCalledWith(workspacePath("workspace-1"));
         expect(pushSpy).toHaveBeenCalledTimes(1);
         expect(localStorage.getItem("xihe-layout-ws:workspace-1")).toBeNull();
         wrapper.unmount();

@@ -20,6 +20,7 @@ export const RESOURCE_VIEWS = {
     credentials: () => import("../views/resources/CredentialsResourceView.vue"),
     mcp: () => import("../views/resources/McpResourceView.vue"),
     skills: () => import("../views/resources/SkillsResourceView.vue"),
+    scratchpad: () => import("../features/scratchpad/pages/ScratchpadView.vue"),
     knowledge: () => import("../views/resources/KnowledgeResourceView.vue"),
     // task-1686：内置工具配置面复用既有 ToolFacesView；仅资源区宿主，不是资源实体详情页。
     "tool-faces": () => import("../views/settings/ToolFacesView.vue"),

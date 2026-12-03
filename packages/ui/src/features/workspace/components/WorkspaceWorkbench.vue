@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, watch, type ComponentPublicInstance } from "vue";
+import { computed, onMounted, provide, watch, type ComponentPublicInstance } from "vue";
 import { useI18n } from "vue-i18n";
 import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { DOCK_WIDTH_DEFAULT, TREE_COLLAPSED_WIDTH } from "../../../composables/useWorkspaceLayout";
@@ -19,13 +19,14 @@ import { useWorkbenchTabDrag } from "./workbench/useWorkbenchTabDrag";
 import { useWorkbenchDeepLinks } from "./workbench/useWorkbenchDeepLinks";
 import { WORKBENCH_SCOPE_KEY } from "./workbench/workbenchScope";
 import { workbenchScopeKey } from "../lib/workTabs";
+import { consumeNotesPanelRequest } from "../../scratchpad/lib/panelPreference";
 
 const props = defineProps<{
     workspaceId: string;
     sessionId: string | null;
     isMobile: boolean;
     mobileChangesOpen?: boolean;
-    mobileAuxTab?: "monitor" | "changes" | "members";
+    mobileAuxTab?: "monitor" | "changes" | "members" | "notes";
     useDockview?: boolean;
 }>();
 
@@ -33,6 +34,7 @@ const emit = defineEmits<{
     agents: [];
     files: [];
     "mobile-toggle-changes": [];
+    "mobile-toggle-notes": [];
     "mobile-toggle-monitor": [];
     "mobile-toggle-members": [];
     mention: [name: string];
@@ -97,9 +99,14 @@ const deepLinks = useWorkbenchDeepLinks({
 });
 
 function emitMobileToggle(
-    event: "mobile-toggle-changes" | "mobile-toggle-monitor" | "mobile-toggle-members",
+    event:
+        | "mobile-toggle-changes"
+        | "mobile-toggle-notes"
+        | "mobile-toggle-monitor"
+        | "mobile-toggle-members",
 ): void {
     if (event === "mobile-toggle-changes") emit("mobile-toggle-changes");
+    else if (event === "mobile-toggle-notes") emit("mobile-toggle-notes");
     else if (event === "mobile-toggle-monitor") emit("mobile-toggle-monitor");
     else emit("mobile-toggle-members");
 }
@@ -115,6 +122,14 @@ function handleToggleChanges(): void {
         return;
     }
     toggleDockTab("changes");
+}
+
+function handleToggleNotes(): void {
+    if (props.isMobile) {
+        emitMobileToggle("mobile-toggle-notes");
+        return;
+    }
+    toggleDockTab("notes");
 }
 
 function handleToggleMonitor(): void {
@@ -197,6 +212,24 @@ const {
 } = tabDrag;
 const { membersUnread, onSessionRoute } = deepLinks;
 
+function openPreferredNotesForSession(): void {
+    if (!consumeNotesPanelRequest()) return;
+    if (props.isMobile) {
+        emit("mobile-toggle-notes");
+        return;
+    }
+    openDockTab("notes");
+}
+
+onMounted(openPreferredNotesForSession);
+
+watch(
+    () => props.sessionId,
+    (next, previous) => {
+        if (next && next !== previous) openPreferredNotesForSession();
+    },
+);
+
 watch(
     () => ws.activeFilePath,
     (path) => {
@@ -254,6 +287,7 @@ defineExpose({
             @toggle-files="toggleDockTab('files')"
             @toggle-code="handleToggleCode"
             @toggle-changes="handleToggleChanges"
+            @toggle-notes="handleToggleNotes"
             @toggle-monitor="handleToggleMonitor"
             @toggle-members="handleToggleMembers"
             @toggle-delegation="toggleDockTab('delegation')"

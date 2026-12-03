@@ -397,11 +397,12 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
 });
 
 describe("资源×层矩阵（PLAN-0772 M2）", () => {
-    it("四个资源 + 各自的真实层（缺的层不许自己补）", () => {
+    it("五个资源 + 各自的真实层（缺的层不许自己补）", () => {
         // task-96（用户裁定「智能体是组织成员，不是资源」）：智能体撤出资源面 ⇒ 5 → 4。
         // 三层落点仍各有页面，但**不在资源区**（个人 → `/members`、平台 → 实例层设置页、工作区不变），
         // 旧 URL 由 `router/index.ts` 302 承接；判据在 `router/__tests__/agentLandingRoutes.spec.ts`。
         expect(RESOURCE_DEFS.map((def) => def.id)).toEqual([
+            "scratchpad",
             "credentials",
             "mcp",
             "skills",
@@ -423,11 +424,18 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(layersForResource("knowledge")).toEqual([]);
     });
 
-    it("resourceGroups() = 4 条目，且 knowledge 缺口也指向可读解释页", () => {
+    it("resourceGroups() = 5 条目，且 knowledge 缺口也指向可读解释页", () => {
         const items = resourceGroups();
-        expect(items.map((item) => item.id)).toEqual(["credentials", "mcp", "skills", "knowledge"]);
+        expect(items.map((item) => item.id)).toEqual([
+            "scratchpad",
+            "credentials",
+            "mcp",
+            "skills",
+            "knowledge",
+        ]);
         // 硬编码路径：搬家后一律 `/resources/<id>`（层在 ?layer，不进路径段）。
         expect(items.map((item) => item.path)).toEqual([
+            "/resources/scratchpad",
             "/resources/credentials",
             "/resources/mcp",
             "/resources/skills",

@@ -24,17 +24,14 @@ export interface WorkspacePageMeta {
     /**
      * 稳定 id：导航锚点、图标映射与测试都用它，不用页面名。
      *
-     * <p>`sessions-index` 是工作区根地址的会话索引页，`overview` 是 `/overview` 的只读概览页。
-     * `sessions-index` 保留稳定键供面包屑与上一跳使用，但不进工作区页签。</p>
+     * <p>`overview` 是工作区根地址；会话索引不再是独立页。</p>
      */
     id:
         | "overview"
-        | "sessions-index"
         | "environment"
         | "scheduled-tasks"
         | "tasks"
         | "decisions"
-        | "scratchpad"
         | "settings"
         | "resources"
         | "members";
@@ -47,9 +44,7 @@ export interface WorkspacePageMeta {
     /**
      * 是否作为工作区二级导航项显示。缺省 true。
      *
-     * <p>`sessions-index`（工作区根地址）是工作区层级的会话索引页：它保留页 id 供面包屑与
-     * 上一跳使用，但不出现在工作区页签里。具体会话页仍只由 `/session/:sessionId` 承载，
-     * 根页不会冒充具体会话，也不会冒充全局入口。</p>
+     * <p>`overview` 是工作区根页。具体会话页仍只由 `/session/:sessionId` 承载。</p>
      */
     nav?: boolean;
 }

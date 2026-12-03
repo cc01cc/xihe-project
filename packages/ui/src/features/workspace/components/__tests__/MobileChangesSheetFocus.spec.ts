@@ -13,7 +13,7 @@ import SheetContent from "../../../../components/ui/sheet/SheetContent.vue";
  */
 const MORE_TRIGGER = '[data-testid="workspace-toolbar-more-mobile"]';
 
-function mountSheet(tab: "changes" | "monitor") {
+function mountSheet(tab: "changes" | "monitor" | "notes") {
     return mount(MobileChangesSheet, {
         props: { open: true, workspaceId: "ws-1", sessionId: "sess-1", tab },
         attachTo: document.body,
@@ -24,6 +24,7 @@ function mountSheet(tab: "changes" | "monitor") {
                 WorkspaceChangesPanel: true,
                 SessionParticipantsPanel: true,
                 SessionMonitorPanel: true,
+                ScratchpadView: true,
             },
         },
     });
@@ -83,6 +84,43 @@ describe("MobileChangesSheet 关闭后的焦点归还（task-56）", () => {
         wrapper.findComponent(SheetContent).vm.$emit("closeAutoFocus", event);
 
         expect(event.defaultPrevented).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("notes tab 可见并渲染复用的私人记事本面板", async () => {
+        const wrapper = mountSheet("notes");
+        await flushPromises();
+
+        const tab = wrapper.get('[data-testid="mobile-aux-tab-notes"]');
+        expect(tab.attributes("aria-selected")).toBe("true");
+        expect(wrapper.find("scratchpad-view-stub").exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sheet-close"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("390px 横向空间不足时 tab 行可滚动，四个 tab 不会被压缩裁切", async () => {
+        const wrapper = mountSheet("notes");
+        await flushPromises();
+
+        const tablist = wrapper.get('[role="tablist"]');
+        expect(tablist.classes()).toContain("overflow-x-auto");
+
+        for (const id of ["monitor", "changes", "members", "notes"]) {
+            const tab = wrapper.get(`[data-testid="mobile-aux-tab-${id}"]`);
+            expect(tab.classes(), id).toContain("shrink-0");
+            expect(tab.classes(), id).toContain("whitespace-nowrap");
+        }
+        wrapper.unmount();
+    });
+
+    it("notes 面板可通过常驻关闭按钮关闭", async () => {
+        const wrapper = mountSheet("notes");
+        await flushPromises();
+
+        await wrapper.get('[data-testid="sheet-close"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.emitted("close")).toHaveLength(1);
         wrapper.unmount();
     });
 });

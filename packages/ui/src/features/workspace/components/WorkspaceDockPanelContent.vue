@@ -6,6 +6,7 @@ import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
 import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import SessionContextPanel from "./SessionContextPanel.vue";
 import DelegationDagPanel from "../chat/components/DelegationDagPanel.vue";
+import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
 import { useI18n } from "vue-i18n";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
 
@@ -58,6 +59,7 @@ const { t } = useI18n();
         :workspace-id="workspaceId"
         @close="emit('close')"
     />
+    <ScratchpadView v-else-if="id === 'notes'" compact />
     <template v-else-if="id === 'monitor'">
         <SessionMonitorPanel v-if="sessionId" :session-id="sessionId" />
         <div v-else class="p-4 text-xs text-muted-foreground">

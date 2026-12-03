@@ -41,12 +41,7 @@ import {
 } from "../../../../composables/useWorkspaceLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
 import { workspaceDisplayName } from "../../../../lib/workspaceName";
-import {
-    workspaceSessionPath,
-    workspacePath,
-    workspaceSessionsPath,
-    workspaceSettingsPath,
-} from "../../../../lib/routes";
+import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
 import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
 import {
@@ -346,7 +341,7 @@ function openWorkspaceMembers(workspace: ApiWorkspace): void {
 function openWorkspaceImport(workspace: ApiWorkspace): void {
     switchTabContext(workspace);
     // 导入源对话框只由工作区根页消费 ⇒ 落会话索引地址。
-    void router.push({ path: workspaceSessionsPath(workspace.id), query: { importSource: "1" } });
+    void router.push({ path: workspacePath(workspace.id), query: { importSource: "1" } });
 }
 
 /** 缺名回退短 id（不印泛称 `Workspace`）：两个缺名工作区仍要能区分。 */

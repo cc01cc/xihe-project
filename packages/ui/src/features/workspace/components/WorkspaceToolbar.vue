@@ -7,8 +7,8 @@ import { MoreHorizontal, PanelLeft, Plus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
     workspaceEnvironmentPath,
+    workspacePath,
     workspaceScheduledTasksPath,
-    workspaceSessionsPath,
     workspaceSettingsPath,
 } from "../../../lib/routes";
 
@@ -41,6 +41,7 @@ const emit = defineEmits<{
     toggleFiles: [];
     toggleCode: [];
     toggleChanges: [];
+    toggleNotes: [];
     toggleMonitor: [];
     toggleMembers: [];
     toggleDelegation: [];
@@ -84,8 +85,8 @@ const overflowOpen = ref(false);
 function newChat() {
     const id = props.workspaceId || auth.currentWorkspaceId;
     overflowOpen.value = false;
-    // 「新建会话」落工作区根页（会话索引），不落概览地址。
-    if (id) router.push({ path: workspaceSessionsPath(id), query: { newChat: "1" } });
+    // 「新建会话」落工作区根页（概览），具体会话由创建结果打开。
+    if (id) router.push({ path: workspacePath(id), query: { newChat: "1" } });
 }
 
 function overflowNav(navigate: () => void) {
@@ -163,7 +164,7 @@ function overflowNav(navigate: () => void) {
                 只影响移动端（外层是 `md:hidden`），桌面零变化。
             -->
             <!--
-                task-57（SC 2.5.8 24×24 AA）：菜单 7 项**统一命中盒** `min-h-12`（D-206 裁定）。
+                task-57（SC 2.5.8 24×24 AA）：菜单条目**统一命中盒** `min-h-12`（D-206 裁定）。
                 本仓 `--spacing` = 4px ⇒ 12 步 = **48px**（token，不是任意值；24 档是 6 步）。
                 改前是两档：monitor/members 带 `max-md:min-h-[44px]`（任意值），另 5 项只有
                 `py-1.5` ⇒ 内容高 32.2px（3.5px 栅格读数）。**两档都 ≥24 ⇒ 都不违例**，
@@ -171,12 +172,13 @@ function overflowNav(navigate: () => void) {
                 D-206（Lead 2026-11-16 自裁，可逆）：统一到 **42px**（当时 3.5px 栅格的 12 步）而非
                 24.5，四条理由 —— ①避免 44 → 32.2 的手感回归；②`min-h-12` 是 token；
                 ③7×42 = 294px 在 844 视口内；④WCAG 24 是下限不是目标，iOS HIG 44 是推荐 ⇒ 取 42 兼顾两者。
-                **D-1842 后同一 token 现值 48px**（4px 栅格，7×48 = 336px 仍在 844 视口内），四条理由不变；
+                **D-1842 后同一 token 现值 48px**（4px 栅格）；菜单限制最大高度并可滚动，
+                390×844 下不会越过视口底边，四条理由不变；
                 若用户要 44 档，4px 栅格下就是 `min-h-11`（11 步 = 44px），不必再用任意值。
             -->
             <div
                 v-if="overflowOpen"
-                class="absolute left-0 top-full mt-1 z-50 w-44 rounded-md border bg-popover p-1 shadow-md text-sm"
+                class="absolute left-0 top-full z-50 mt-1 max-h-[calc(100dvh-5rem)] w-44 overflow-y-auto rounded-md border bg-popover p-1 shadow-md text-sm"
                 data-testid="workspace-toolbar-more-menu"
             >
                 <button
@@ -186,6 +188,14 @@ function overflowNav(navigate: () => void) {
                     @click="overflowNav(() => emit('toggleChanges'))"
                 >
                     {{ t("workspace.panelChanges") }}
+                </button>
+                <button
+                    type="button"
+                    class="w-full min-h-12 rounded px-2 py-1.5 text-left hover:bg-accent"
+                    data-testid="workspace-toolbar-more-notes"
+                    @click="overflowNav(() => emit('toggleNotes'))"
+                >
+                    {{ t("workspace.panelScratchpad") }}
                 </button>
                 <button
                     type="button"
