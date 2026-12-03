@@ -493,6 +493,7 @@ function buildJre() {
 
 function compileLauncher() {
   const source = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'Launcher.java');
+  const runtimeCache = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'RuntimeCache.java');
   const classes = join(WORK, 'launcher-classes');
   const jar = join(WORK, 'xihe-launcher.jar');
   rmSync(classes, { recursive: true, force: true });
@@ -500,7 +501,7 @@ function compileLauncher() {
   const javac = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'javac.exe') : 'javac';
   const jarTool = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'jar.exe') : 'jar';
   log('launcher: javac');
-  run(javac, ['-encoding', 'UTF-8', '-d', classes, source], { timeout: 120_000 });
+  run(javac, ['-encoding', 'UTF-8', '-d', classes, source, runtimeCache], { timeout: 120_000 });
   run(jarTool, ['--create', '--file', jar, '--main-class', 'com.cc01cc.xihe.pkg.Launcher', '-C', classes, '.'], {
     timeout: 120_000,
   });

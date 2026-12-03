@@ -22,6 +22,7 @@ Unicode true
 !define APP_NAME "XH (Xihe)"
 !define APP_VERSION "__APP_VERSION__"
 !define APP_PUBLISHER "Xihe"
+!define DEFAULT_INSTANCE_ID "default"
 !define APP_REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Xihe"
 !define LAUNCHER_JAR "app\xihe-launcher.jar"
 !define JAVA_EXE "payload\jre\bin\java.exe"
@@ -56,7 +57,7 @@ FunctionEnd
 !define MUI_FINISHPAGE_TEXT "__FINISH_TEXT__"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${JAVA_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "启动 XH（就绪后自动打开浏览器）"
-!define MUI_FINISHPAGE_RUN_PARAMETERS "-cp $\"$INSTDIR\app\xihe-launcher.jar$\" ${LAUNCHER_MAIN} start"
+!define MUI_FINISHPAGE_RUN_PARAMETERS "-cp $\"$INSTDIR\app\xihe-launcher.jar$\" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}"
 
 !define MUI_WELCOMEPAGE_TITLE "安装 XH（最小可用版）"
 !define MUI_WELCOMEPAGE_TEXT "本安装包会把 XH 的四个服务（Control Plane、Agent、Runtime、PostgreSQL）$\r$\n装到当前用户目录，无需 Docker、无需另装 Java/Python/Node。$\r$\n$\r$\n安装完成后双击开始菜单或桌面的「启动 XH」即可：服务依次自启，就绪后浏览器自动打开 localhost。$\r$\n$\r$\n已知边界（请先读）：本版本未包含自动更新、开机自启/托盘、代码签名、静默企业分发等能力，$\r$\n完整清单见安装目录下 app\NOT-INCLUDED.txt，或结束页的说明。"
@@ -80,7 +81,7 @@ Function StopExistingInstall
   IfFileExists "$INSTDIR\${LAUNCHER_JAR}" 0 stopDone
   IfFileExists "$INSTDIR\${JAVA_EXE}" 0 stopDone
   DetailPrint "检测到已安装的 XH：先停止正在运行的服务 ..."
-  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} stop --quiet'
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} stop --all-instances --quiet'
   Pop $0
   DetailPrint "停止结果: $0"
   StrCpy $StoppedExisting "1"
@@ -110,15 +111,17 @@ SectionEnd
 
 Section "快捷方式与卸载登记" SEC_SHORTCUTS
   CreateDirectory "$SMPROGRAMS\XH"
-  CreateShortCut "$SMPROGRAMS\XH\启动 XH.lnk" "$INSTDIR\${JAVA_EXE}" \
-    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start'
-  CreateShortCut "$SMPROGRAMS\XH\停止 XH.lnk" "$INSTDIR\${JAVAW_EXE}" \
-    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} stop --quiet'
+  CreateShortCut "$SMPROGRAMS\XH\启动 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVA_EXE}" \
+    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}'
+  CreateShortCut "$SMPROGRAMS\XH\停止 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVAW_EXE}" \
+    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} stop --instance ${DEFAULT_INSTANCE_ID} --quiet'
+  CreateShortCut "$SMPROGRAMS\XH\卸载 XH 实例 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVAW_EXE}" \
+    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} instance remove --instance ${DEFAULT_INSTANCE_ID} --quiet'
   CreateShortCut "$SMPROGRAMS\XH\本版本未包含的能力.lnk" "$INSTDIR\app\NOT-INCLUDED.html"
-  CreateShortCut "$DESKTOP\XH.lnk" "$INSTDIR\${JAVA_EXE}" \
-    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start'
+  CreateShortCut "$DESKTOP\XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVA_EXE}" \
+    '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}'
 
-  WriteRegStr HKCU "${APP_REGKEY}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKCU "${APP_REGKEY}" "DisplayName" "${APP_NAME} - ${DEFAULT_INSTANCE_ID} (${APP_VERSION})"
   WriteRegStr HKCU "${APP_REGKEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${APP_REGKEY}" "Publisher" "${APP_PUBLISHER}"
   WriteRegStr HKCU "${APP_REGKEY}" "DisplayIcon" "$INSTDIR\${JAVA_EXE}"
@@ -134,16 +137,26 @@ Section "Uninstall"
   ; order and verifies the ports afterwards (the launcher prints the residual list to its log).
   DetailPrint "停止 XH 服务 ..."
   IfFileExists "$INSTDIR\${LAUNCHER_JAR}" 0 noStop
-  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} stop --quiet'
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} stop --all-instances --quiet'
   Pop $0
   DetailPrint "停止结果: $0"
 noStop:
 
-  Delete "$SMPROGRAMS\XH\启动 XH.lnk"
-  Delete "$SMPROGRAMS\XH\停止 XH.lnk"
+  ; Remove shortcuts through the launcher first: it deletes every label variant for this
+  ; instance (version changes across upgrades), while keeping the instance data.
+  IfFileExists "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}\instance.json" 0 noInstanceRemove
+  DetailPrint "移除默认实例的快捷方式 ..."
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} instance remove --instance ${DEFAULT_INSTANCE_ID} --quiet'
+  Pop $0
+  DetailPrint "实例快捷方式移除结果: $0"
+noInstanceRemove:
+
+  Delete "$SMPROGRAMS\XH\启动 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
+  Delete "$SMPROGRAMS\XH\停止 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
+  Delete "$SMPROGRAMS\XH\卸载 XH 实例 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
   Delete "$SMPROGRAMS\XH\本版本未包含的能力.lnk"
   RMDir "$SMPROGRAMS\XH"
-  Delete "$DESKTOP\XH.lnk"
+  Delete "$DESKTOP\XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
   DeleteRegKey HKCU "${APP_REGKEY}"
 
   ; Program files: always removed.
@@ -156,11 +169,11 @@ noStop:
   ; workspace tree and the generated secrets; deleting it is irreversible and there is no export
   ; step in this version. /SD IDNO keeps silent uninstalls on the safe side.
   MessageBox MB_YESNO|MB_ICONEXCLAMATION \
-    "是否同时删除本地数据？$\r$\n$\r$\n将删除：$LOCALAPPDATA\Xihe（会话数据库、附件、工作区文件、生成的密钥）$\r$\n保留数据可以重装后继续使用；删除后不可恢复，且本版本没有导出功能。$\r$\n$\r$\n选择「否」= 保留数据（推荐）。" \
+    "是否同时删除默认实例 ${DEFAULT_INSTANCE_ID} 的本地数据？$\r$\n$\r$\n将删除：$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}（该实例的数据库、附件、工作区文件、密钥）$\r$\n其他实例和共享 runtimes 不会删除。保留数据可以重装后继续使用；删除后不可恢复。$\r$\n$\r$\n选择「否」= 保留数据（推荐）。" \
     /SD IDNO IDYES deleteData
   Goto dataKept
 deleteData:
-  RMDir /r "$LOCALAPPDATA\Xihe"
+  RMDir /r "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}"
 dataKept:
 
   ; Remove the directory only if empty (logs/data may live elsewhere).

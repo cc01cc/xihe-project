@@ -4,8 +4,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -18,12 +25,14 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -60,12 +69,15 @@ import java.util.regex.Pattern;
  * opens the browser and exits; {@code --stop} tears the process tree down again (D32-08).
  *
  * <p>Every wait is a bounded poll (explicit deadline + poll interval) and every probe is
- * appended to {@code <install>/logs/launcher.log}. No fixed sleeps as a wait mechanism.
+ * appended to {@code <instance>/logs/launcher.log}. No fixed sleeps as a wait mechanism.
  */
 public final class Launcher {
 
+    private static final String MAIN_CLASS = "com.cc01cc.xihe.pkg.Launcher";
+
     /** Ordered phases, mirrored from the Node supervisor's PHASE_ORDER. */
     private static final List<String> PHASE_ORDER = List.of("pg", "cp", "agent", "runtime", "ui");
+    private static final List<String> PORT_ORDER = List.of("ui", "cp", "agent", "runtime", "postgres");
 
     /**
      * Readiness budgets. Numbers and their evidence are copied from
@@ -80,8 +92,10 @@ public final class Launcher {
     private static final String ADMIN_CREDENTIALS_FILE = "admin-credentials.json";
     private static final String FIRST_RUN_PENDING_FILE = "first-run.pending";
     private static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
-    private static final String BROWSER_ALLOWED_ORIGINS_DEFAULT =
-            "http://127.0.0.1,http://localhost";
+    private static final String INSTANCE_FILE = "instance.json";
+    private static final String RUNTIME_FILE = "runtime.json";
+    private static final int INSTANCE_SCHEMA_VERSION = 1;
+    private static final long MAX_BACKOFF_MS = 30_000;
 
     private static final Map<String, String> PHASE_HINTS = Map.of(
             "pg", "PostgreSQL 未监听：确认 payload/pgsql 已解压、data/pg 已初始化，并查看 logs/pg.err.log；"
@@ -95,7 +109,6 @@ public final class Launcher {
                     + "检查 logs/cp.out.log 是否有 `ui static serving` 的 WARN。");
 
     private static final String ENV_FILE = "launcher.properties";
-    private static final String PID_FILE = "launcher-pids.json";
 
     /* ------------------------------------------------- PLAN-0650 A: the security gate */
 
@@ -226,10 +239,16 @@ public final class Launcher {
             // this, a secrets refusal only reached stderr and diagnostic.html, so the installed
             // launcher.log (the documented first place to look) stayed silent about the cause.
             launcher.log("FAILED security=" + error.security + " reason=" + error.getMessage());
+            if ("start".equals(args.action) && launcher.instance != null) {
+                launcher.recordStartFailure(error.getMessage());
+            }
             launcher.writeDiagnostic("startup", error.getMessage(), error.hint, List.of());
             code = error.security ? EXIT_SECURITY : 2;
         } catch (Exception error) {
             System.err.println("[launcher] ERROR: " + error);
+            if ("start".equals(args.action) && launcher.instance != null) {
+                launcher.recordStartFailure(String.valueOf(error));
+            }
             launcher.writeDiagnostic("startup", String.valueOf(error), "看 logs/launcher.log", List.of());
             code = 2;
         }
@@ -244,36 +263,91 @@ public final class Launcher {
     private Path payloadDir;
     private Path logsDir;
     private Path dataRoot;
+    private Path runtimeCacheRoot;
+    private Path activeAppPayload;
+    private Path activePgPayload;
+    private Path dataDir;
+    private Path runDir;
+    private Path configDir;
+    private InstanceManifest instance;
     private Map<String, Integer> ports;
     private Properties secrets;
     private Args args;
+    private Map<String, ServiceSpec> activeServices;
+    private RuntimeCache runtimeCache;
+    private FileChannel instanceLockChannel;
+    private FileLock instanceLock;
 
     private int run(Args parsed) throws Exception {
         this.args = parsed;
         this.installDir = resolveInstallDir(parsed);
         this.appDir = installDir.resolve("app");
         this.payloadDir = installDir.resolve("payload");
-        this.logsDir = installDir.resolve("logs");
+        if ("cache".equals(parsed.action)) {
+            this.runtimeCacheRoot = resolveRuntimeCacheRoot(parsed.runtimeCacheRoot);
+            return cacheCommand(parsed);
+        }
         if ("about".equals(parsed.action)) {
             printAbout();
             return 0;
         }
+        if ("stop".equals(parsed.action) && parsed.allInstances) {
+            return stopAllInstances(parsed);
+        }
+        if ("instance".equals(parsed.action) && "list".equals(parsed.instanceAction)) {
+            return instanceList(parsed);
+        }
+        parsed.instanceId = resolveInstanceId(parsed.instanceId);
+        this.dataRoot = resolveDataRoot(parsed.instanceId, parsed.dataRoot);
+        this.runtimeCacheRoot = resolveRuntimeCacheRoot(parsed.runtimeCacheRoot);
+        this.runtimeCache = new RuntimeCache(runtimeCacheRoot);
+        this.logsDir = dataRoot.resolve("logs");
         Files.createDirectories(logsDir);
-        this.dataRoot = resolveDataRoot();
         if ("self-check".equals(parsed.action)) {
             // PLAN-0650: a stack-free way to prove the security preconditions (attestation line,
             // missing-key refusal, log gate). Ports are best-effort here: the first-run note wants
             // the CP port, but a fixture install directory has no ports.json.
             this.ports = tryReadPorts(appDir.resolve("ports.json"));
+            if (this.ports != null) {
+                this.instance = loadOrCreateInstance(parsed);
+                applyInstancePaths();
+                ensureInstanceDirectories();
+            }
             return selfCheck();
         }
-        this.ports = readPorts(appDir.resolve("ports.json"));
+        boolean requiresExisting = List.of("backup", "restore", "upgrade").contains(parsed.action)
+                || ("instance".equals(parsed.action)
+                        && List.of("shortcuts", "remove").contains(parsed.instanceAction));
+        if (requiresExisting && !Files.isRegularFile(dataRoot.resolve(INSTANCE_FILE))) {
+            throw new LauncherException("实例不存在：" + parsed.instanceId,
+                    "先用 start --instance " + parsed.instanceId + " 创建，或检查 --instance / --data-root");
+        }
+        this.instance = loadOrCreateInstance(parsed);
+        this.runtimeCacheRoot = instance.runtimeCacheRoot;
+        this.runtimeCache = new RuntimeCache(runtimeCacheRoot);
+        this.ports = instance.ports;
+        applyInstancePaths();
+        ensureInstanceDirectories();
+        prepareRuntimeCache();
 
-        return switch (parsed.action) {
-            case "start" -> start();
-            case "stop" -> stop();
-            default -> status();
-        };
+        try {
+            if (List.of("start", "stop", "backup", "restore", "upgrade").contains(parsed.action)
+                    || ("instance".equals(parsed.action)
+                            && List.of("shortcuts", "remove").contains(parsed.instanceAction))) {
+                acquireInstanceLock();
+            }
+            return switch (parsed.action) {
+                case "start" -> start();
+                case "stop" -> stop();
+                case "backup" -> backup();
+                case "restore" -> restore();
+                case "upgrade" -> upgrade();
+                case "instance" -> instanceCommand(parsed);
+                default -> status();
+            };
+        } finally {
+            releaseInstanceLock();
+        }
     }
 
     /* ------------------------------------------------------------------ args */
@@ -286,22 +360,103 @@ public final class Launcher {
         boolean quiet;
         boolean cleanupOnFailure;
         boolean help;
+        String instanceId;
+        Path dataRoot;
+        Path portsFile;
+        Integer portBase;
+        String stackId;
+        String databaseName;
+        String displayName;
+        String purpose;
+        String appVersion;
+        String gitCommit;
+        String pgVersion;
+        String nodeVersion;
+        String mxcVersion;
+        String dbSchemaVersion;
+        Path runtimeCacheRoot;
+        Path instancesRoot;
+        Path backupDir;
+        Path shortcutRoot;
+        boolean filesOnly;
+        boolean purge;
+        boolean allInstances;
+        String cacheAction;
+        String instanceAction;
+        String cacheKind;
+        String cacheVersion;
+        Path cacheSource;
+        List<String> cacheRequired = new ArrayList<>();
+        List<String> browserOrigins = new ArrayList<>();
 
         static Args parse(String[] argv) {
             Args args = new Args();
             for (int i = 0; i < argv.length; i++) {
                 String token = argv[i];
+                if ("cache".equals(token)) {
+                    args.action = "cache";
+                    continue;
+                }
+                if ("cache".equals(args.action) && args.cacheAction == null && !token.startsWith("-")) {
+                    args.cacheAction = token;
+                    continue;
+                }
+                if ("instance".equals(token)) {
+                    args.action = "instance";
+                    continue;
+                }
+                if ("instance".equals(args.action) && args.instanceAction == null && !token.startsWith("-")) {
+                    args.instanceAction = token;
+                    continue;
+                }
                 switch (token) {
-                    case "start", "stop", "status", "about", "self-check" -> args.action = token;
+                    case "start", "stop", "status", "about", "self-check", "backup", "restore", "upgrade" ->
+                            args.action = token;
                     case "--install" -> args.install = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
                     case "--scan-log" -> args.scanLog =
                             Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
                     case "--no-browser" -> args.noBrowser = true;
                     case "--quiet" -> args.quiet = true;
                     case "--cleanup-on-failure" -> args.cleanupOnFailure = true;
+                    case "--instance" -> args.instanceId = requireValue(argv, ++i, token);
+                    case "--data-root" ->
+                            args.dataRoot = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--ports" ->
+                            args.portsFile = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--port-base" -> args.portBase = parsePort(requireValue(argv, ++i, token), token);
+                    case "--stack" -> args.stackId = requireValue(argv, ++i, token);
+                    case "--database" -> args.databaseName = requireValue(argv, ++i, token);
+                    case "--name" -> args.displayName = requireValue(argv, ++i, token);
+                    case "--purpose" -> args.purpose = requireValue(argv, ++i, token);
+                    case "--app-version" -> args.appVersion = requireValue(argv, ++i, token);
+                    case "--git-commit" -> args.gitCommit = requireValue(argv, ++i, token);
+                    case "--pg-version" -> args.pgVersion = requireValue(argv, ++i, token);
+                    case "--node-version" -> args.nodeVersion = requireValue(argv, ++i, token);
+                    case "--mxc-version" -> args.mxcVersion = requireValue(argv, ++i, token);
+                    case "--db-schema-version" -> args.dbSchemaVersion = requireValue(argv, ++i, token);
+                    case "--runtime-cache-root" ->
+                            args.runtimeCacheRoot = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--instances-root" ->
+                            args.instancesRoot = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--backup" ->
+                            args.backupDir = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--shortcut-root" ->
+                            args.shortcutRoot = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--files-only" -> args.filesOnly = true;
+                    case "--purge" -> args.purge = true;
+                    case "--all-instances" -> args.allInstances = true;
+                    case "--kind" -> args.cacheKind = requireValue(argv, ++i, token);
+                    case "--version" -> args.cacheVersion = requireValue(argv, ++i, token);
+                    case "--source" ->
+                            args.cacheSource = Path.of(requireValue(argv, ++i, token)).toAbsolutePath().normalize();
+                    case "--required" -> args.cacheRequired.add(requireValue(argv, ++i, token));
+                    case "--browser-origin" -> args.browserOrigins.add(requireValue(argv, ++i, token));
                     case "--help", "-h" -> args.help = true;
                     default -> throw new IllegalArgumentException("unknown argument " + token);
                 }
+            }
+            if (args.portsFile != null && args.portBase != null) {
+                throw new IllegalArgumentException("--ports and --port-base are mutually exclusive");
             }
             return args;
         }
@@ -311,6 +466,18 @@ public final class Launcher {
                 throw new IllegalArgumentException(flag + " expects a value");
             }
             return argv[index];
+        }
+
+        private static int parsePort(String raw, String flag) {
+            try {
+                int port = Integer.parseInt(raw);
+                if (port < 1 || port > 65_531) {
+                    throw new IllegalArgumentException(flag + " expects a port in 1..65531");
+                }
+                return port;
+            } catch (NumberFormatException error) {
+                throw new IllegalArgumentException(flag + " expects an integer port: " + raw);
+            }
         }
     }
 
@@ -323,6 +490,24 @@ public final class Launcher {
                   --no-browser           就绪后不自动打开浏览器
                   --quiet                少输出（停止快捷方式用）
                   --cleanup-on-failure   启动失败时回收已启动的进程（默认保留供排查）
+                  --instance <id>        实例标识（默认 default；也可用 XIHE_INSTANCE_ID）
+                  --data-root <dir>      实例根目录（默认 %LOCALAPPDATA%\\Xihe\\instances\\<id>）
+                  --ports <file>         首次创建实例时使用指定 ports.json
+                  --port-base <port>     首次创建实例时使用连续五端口段
+                  --stack <id>           首次创建实例时指定 stack id
+                  --database <name>      首次创建实例时指定 PostgreSQL database
+                  --name <text>          实例显示名
+                  --purpose <kind>       production | test | candidate
+                  --app-version <v>      显式记录/升级 app 版本
+                  --git-commit <sha>     写入清单的构建提交
+                  --pg-version <v>       显式记录/升级 PostgreSQL 版本
+                  --node-version <v>     写入清单的 Node 版本
+                  --mxc-version <v>      写入清单的 MXC 版本
+                  --db-schema-version <v>写入清单的 DB schema 版本
+                  --browser-origin <url> 追加浏览器精确 origin allowlist（可重复）
+                  --all-instances        stop：停止全部实例
+                  --runtime-cache-root <dir> 共享只读 runtime cache 根（默认 %LOCALAPPDATA%\\Xihe\\runtimes）
+                  cache import|verify|delete|status  内部维护入口（--kind/--version/--source/--required）
                   --help                 本帮助
 
                 phases: pg(tcp) -> cp(/actuator/health) -> agent -> runtime -> ui(same-origin)
@@ -347,12 +532,1016 @@ public final class Launcher {
         }
     }
 
-    private static Path resolveDataRoot() {
+    private static String resolveInstanceId(String requestedInstanceId) {
+        String instanceId = requestedInstanceId;
+        if (instanceId == null || instanceId.isBlank()) {
+            instanceId = System.getenv("XIHE_INSTANCE_ID");
+        }
+        if (instanceId == null || instanceId.isBlank()) {
+            instanceId = "default";
+        }
+        if (!instanceId.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) {
+            throw new LauncherException(
+                    "实例标识不合法：" + instanceId,
+                    "--instance / XIHE_INSTANCE_ID 只允许字母、数字、点、下划线和短横线，且不能以点开头");
+        }
+        return instanceId;
+    }
+
+    private static Path resolveDataRoot(String instanceId, Path explicit) {
+        if (explicit != null) {
+            return explicit.toAbsolutePath().normalize();
+        }
         String localAppData = System.getenv("LOCALAPPDATA");
         if (localAppData != null && !localAppData.isBlank()) {
-            return Path.of(localAppData).resolve("Xihe");
+            return Path.of(localAppData).resolve("Xihe").resolve("instances").resolve(instanceId);
         }
-        return Path.of(System.getProperty("user.home", ".")).resolve(".xihe");
+        return Path.of(System.getProperty("user.home", "."))
+                .resolve(".xihe").resolve("instances").resolve(instanceId);
+    }
+
+    private static Path resolveRuntimeCacheRoot(Path explicit) {
+        if (explicit != null) {
+            return explicit.toAbsolutePath().normalize();
+        }
+        String configured = System.getenv("XIHE_RUNTIME_CACHE_ROOT");
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured.trim()).toAbsolutePath().normalize();
+        }
+        String localAppData = System.getenv("LOCALAPPDATA");
+        if (localAppData != null && !localAppData.isBlank()) {
+            return Path.of(localAppData).resolve("Xihe").resolve("runtimes");
+        }
+        return Path.of(System.getProperty("user.home", "."))
+                .resolve(".xihe").resolve("runtimes");
+    }
+
+    private static Path defaultInstancesRoot() {
+        String localAppData = System.getenv("LOCALAPPDATA");
+        if (localAppData != null && !localAppData.isBlank()) {
+            return Path.of(localAppData).resolve("Xihe").resolve("instances");
+        }
+        return Path.of(System.getProperty("user.home", ".")).resolve(".xihe").resolve("instances");
+    }
+
+    private int cacheCommand(Args parsed) {
+        try {
+            RuntimeCache cache = new RuntimeCache(runtimeCacheRoot);
+            String action = parsed.cacheAction == null ? "" : parsed.cacheAction.trim();
+            return switch (action) {
+                case "import" -> cacheImport(parsed, cache);
+                case "verify" -> cacheVerify(parsed, cache);
+                case "delete" -> cacheDelete(parsed, cache);
+                case "status" -> cacheStatus(parsed, cache);
+                default -> {
+                    System.err.println("usage: Xihe.exe cache import|verify|delete|status "
+                            + "--kind app|pgsql|node|mxc --version <v> "
+                            + "[--source <dir>] [--required <relative>]... "
+                            + "[--runtime-cache-root <dir>] [--instances-root <dir>]");
+                    yield 2;
+                }
+            };
+        } catch (Exception error) {
+            System.err.println("[launcher] cache ERROR: " + error.getMessage());
+            return 2;
+        }
+    }
+
+    private int cacheImport(Args parsed, RuntimeCache cache) throws IOException {
+        if (parsed.cacheKind == null || parsed.cacheVersion == null || parsed.cacheSource == null) {
+            throw new IllegalArgumentException("cache import requires --kind, --version and --source");
+        }
+        RuntimeCache.Result result = cache.ensureVersion(parsed.cacheKind, parsed.cacheVersion,
+                parsed.cacheSource, parsed.cacheRequired);
+        System.out.println("[launcher] cache import kind=" + parsed.cacheKind
+                + " version=" + parsed.cacheVersion + " path=" + result.path()
+                + " result=" + (result.reused() ? "reused" : "created"));
+        return 0;
+    }
+
+    private int cacheVerify(Args parsed, RuntimeCache cache) {
+        if (parsed.cacheKind == null || parsed.cacheVersion == null) {
+            throw new IllegalArgumentException("cache verify requires --kind and --version");
+        }
+        boolean ok = cache.verifyVersion(parsed.cacheKind, parsed.cacheVersion, parsed.cacheRequired);
+        System.out.println("[launcher] cache verify kind=" + parsed.cacheKind
+                + " version=" + parsed.cacheVersion + " result=" + (ok ? "ok" : "invalid"));
+        return ok ? 0 : 1;
+    }
+
+    private int cacheDelete(Args parsed, RuntimeCache cache) throws IOException {
+        if (parsed.cacheKind == null || parsed.cacheVersion == null) {
+            throw new IllegalArgumentException("cache delete requires --kind and --version");
+        }
+        Path instances = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
+        List<String> refs = cache.references(parsed.cacheKind, parsed.cacheVersion, instances);
+        Path target = cache.versionDir(parsed.cacheKind, parsed.cacheVersion);
+        if (!refs.isEmpty()) {
+            System.out.println("[launcher] cache delete kind=" + parsed.cacheKind
+                    + " version=" + parsed.cacheVersion + " result=referenced refs="
+                    + String.join(",", refs));
+            return 3;
+        }
+        boolean existed = Files.exists(target);
+        cache.deleteIfUnreferenced(parsed.cacheKind, parsed.cacheVersion, instances);
+        System.out.println("[launcher] cache delete kind=" + parsed.cacheKind
+                + " version=" + parsed.cacheVersion + " result=" + (existed ? "quarantined" : "missing"));
+        return 0;
+    }
+
+    private int cacheStatus(Args parsed, RuntimeCache cache) throws IOException {
+        System.out.println("[launcher] cache root=" + cache.root());
+        List<String> kinds = parsed.cacheKind == null ? List.of("app", "pgsql", "node", "mxc")
+                : List.of(parsed.cacheKind);
+        for (String kind : kinds) {
+            Path kindRoot = cache.root().resolve(kind);
+            if (!Files.isDirectory(kindRoot)) {
+                System.out.println("  " + kind + ": missing");
+                continue;
+            }
+            List<String> versions = new ArrayList<>();
+            try (var children = Files.list(kindRoot)) {
+                children.filter(Files::isDirectory)
+                        .map(path -> path.getFileName().toString())
+                        .filter(name -> !name.startsWith("."))
+                        .sorted()
+                        .forEach(versions::add);
+            }
+            System.out.println("  " + kind + ": " + (versions.isEmpty() ? "empty" : String.join(",", versions)));
+        }
+        return 0;
+    }
+
+    private int instanceList(Args parsed) throws IOException {
+        Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
+        System.out.println("[launcher] instances root=" + root);
+        if (!Files.isDirectory(root)) {
+            return 0;
+        }
+        try (var children = Files.list(root)) {
+            children.filter(Files::isDirectory)
+                    .filter(path -> !path.getFileName().toString().startsWith("."))
+                    .sorted()
+                    .forEach(path -> {
+                        Path manifest = path.resolve(INSTANCE_FILE);
+                        if (!Files.isRegularFile(manifest)) {
+                            return;
+                        }
+                        try {
+                            InstanceManifest item = readInstanceManifest(manifest);
+                            System.out.println("  id=" + item.id + " name=" + item.name
+                                    + " purpose=" + item.purpose + " app=" + item.appVersion
+                                    + " pg=" + item.pgVersion + " node=" + item.nodeVersion
+                                    + " mxc=" + item.mxcVersion + " desired=" + item.desiredState
+                                    + " data=" + item.dataRoot);
+                        } catch (IOException | RuntimeException error) {
+                            System.out.println("  id=" + path.getFileName() + " state=invalid error="
+                                    + error.getMessage());
+                        }
+                    });
+        }
+        return 0;
+    }
+
+    private int stopAllInstances(Args parsed) throws Exception {
+        Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
+        if (!Files.isDirectory(root)) {
+            System.out.println("[launcher] no instances under " + root);
+            return 0;
+        }
+        int failures = 0;
+        try (var children = Files.list(root)) {
+            for (Path path : children
+                    .filter(Files::isDirectory)
+                    .filter(dir -> Files.isRegularFile(dir.resolve(INSTANCE_FILE)))
+                    .sorted()
+                    .toList()) {
+                String id = readInstanceManifest(path.resolve(INSTANCE_FILE)).id;
+                Args childArgs = Args.parse(new String[] {
+                        "stop", "--install", installDir.toString(), "--instance", id,
+                        "--data-root", path.toString(), "--quiet"
+                });
+                System.out.println("[launcher] stopping instance=" + id);
+                int code = new Launcher().run(childArgs);
+                if (code != 0) {
+                    failures++;
+                }
+            }
+        }
+        return failures == 0 ? 0 : 1;
+    }
+
+    private int instanceCommand(Args parsed) throws Exception {
+        String action = parsed.instanceAction == null ? "" : parsed.instanceAction;
+        return switch (action) {
+            case "shortcuts" -> instanceShortcuts(parsed);
+            case "remove" -> instanceRemove(parsed);
+            default -> {
+                System.err.println("usage: Xihe.exe instance list|shortcuts|remove [--instance <id>] [--purge]");
+                yield 2;
+            }
+        };
+    }
+
+    private int instanceShortcuts(Args parsed) {
+        Path target = appPayloadDir().resolve("jre").resolve("bin").resolve("javaw.exe");
+        if (!Files.isRegularFile(target)) {
+            target = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
+        }
+        String jar = installDir.resolve("app").resolve("xihe-launcher.jar").toString();
+        String id = instance.id;
+        String label = id + " - " + instance.purpose + " " + instance.appVersion;
+        String script = String.join("\n",
+                "$root=$env:XH_SHORTCUT_ROOT",
+                "if ([string]::IsNullOrWhiteSpace($root)) {",
+                "  $start=Join-Path ([Environment]::GetFolderPath('Programs')) 'XH'",
+                "  $desktop=[Environment]::GetFolderPath('Desktop')",
+                "} else {",
+                "  $start=Join-Path $root 'Programs\\XH'",
+                "  $desktop=Join-Path $root 'Desktop'",
+                "}",
+                "New-Item -ItemType Directory -Force -Path $start | Out-Null",
+                "New-Item -ItemType Directory -Force -Path $desktop | Out-Null",
+                "$ws=New-Object -ComObject WScript.Shell",
+                "function Link([string]$path,[string]$args) {",
+                "  $s=$ws.CreateShortcut($path); $s.TargetPath=$env:XH_JAVAW;",
+                "  $s.Arguments=$args; $s.WorkingDirectory=$env:XH_WORKDIR; $s.Save()",
+                "}",
+                "Link (Join-Path $start ('启动 XH (' + $env:XH_LABEL + ').lnk')) $env:XH_START_ARGS",
+                "Link (Join-Path $start ('停止 XH (' + $env:XH_LABEL + ').lnk')) $env:XH_STOP_ARGS",
+                "Link (Join-Path $start ('卸载 XH 实例 (' + $env:XH_LABEL + ').lnk')) $env:XH_REMOVE_ARGS",
+                "Link (Join-Path $desktop ('XH (' + $env:XH_LABEL + ').lnk')) $env:XH_START_ARGS",
+                "");
+        ProcessResult result = runPowerShell(script, Map.of(
+                "XH_SHORTCUT_ROOT", parsed.shortcutRoot == null ? "" : parsed.shortcutRoot.toString(),
+                "XH_JAVAW", target.toString(),
+                "XH_WORKDIR", installDir.toString(),
+                "XH_LABEL", label,
+                "XH_START_ARGS", "-cp \"" + jar + "\" " + MAIN_CLASS + " start --instance " + id,
+                "XH_STOP_ARGS", "-cp \"" + jar + "\" " + MAIN_CLASS + " stop --instance " + id + " --quiet",
+                "XH_REMOVE_ARGS", "-cp \"" + jar + "\" " + MAIN_CLASS + " instance remove --instance "
+                        + id + " --quiet"));
+        if (result.exitCode != 0) {
+            System.err.println("[launcher] instance shortcut failed: " + tail(result.output));
+            return 2;
+        }
+        System.out.println("[launcher] instance shortcuts id=" + id + " label=" + label);
+        return 0;
+    }
+
+    private int instanceRemove(Args parsed) throws Exception {
+        int stopped = stop();
+        if (stopped != 0) {
+            return stopped;
+        }
+        removeShortcuts(parsed);
+        if (parsed.purge) {
+            Path trash = dataRoot.getParent().resolve(".trash").resolve("instances");
+            Files.createDirectories(trash);
+            Path target = trash.resolve(instance.id + "-" + Instant.now().toEpochMilli());
+            releaseInstanceLock();
+            Files.move(dataRoot, target);
+            System.out.println("[launcher] instance purged id=" + instance.id + " path=" + target);
+        } else {
+            System.out.println("[launcher] instance data kept id=" + instance.id + " data=" + dataRoot
+                    + " (use --purge to move it to trash)");
+        }
+        return 0;
+    }
+
+    private void removeShortcuts(Args parsed) {
+        String id = instance.id;
+        String script = String.join("\n",
+                "$root=$env:XH_SHORTCUT_ROOT",
+                "if ([string]::IsNullOrWhiteSpace($root)) {",
+                "  $start=Join-Path ([Environment]::GetFolderPath('Programs')) 'XH'",
+                "  $desktop=[Environment]::GetFolderPath('Desktop')",
+                "} else {",
+                "  $start=Join-Path $root 'Programs\\XH'",
+                "  $desktop=Join-Path $root 'Desktop'",
+                "}",
+                "$startPattern='*(' + $env:XH_INSTANCE_ID + ' - *.lnk'",
+                "Get-ChildItem -LiteralPath $start -File -Filter $startPattern -ErrorAction SilentlyContinue | Remove-Item -Force",
+                "$desktopPattern='*(' + $env:XH_INSTANCE_ID + ' - *.lnk'",
+                "Get-ChildItem -LiteralPath $desktop -File -Filter $desktopPattern -ErrorAction SilentlyContinue | Remove-Item -Force",
+                "");
+        ProcessResult result = runPowerShell(script, Map.of(
+                "XH_SHORTCUT_ROOT", parsed.shortcutRoot == null ? "" : parsed.shortcutRoot.toString(),
+                "XH_INSTANCE_ID", id));
+        if (result.exitCode != 0) {
+            log("WARN: shortcut removal failed: " + tail(result.output));
+        }
+    }
+
+    private static ProcessResult runPowerShell(String script, Map<String, String> env) {
+        return runProcess(List.of("powershell.exe", "-NoProfile", "-NonInteractive",
+                "-ExecutionPolicy", "Bypass", "-Command", script), null, "powershell", env);
+    }
+
+    private int backup() throws Exception {
+        Path destination = parsedBackup();
+        Path destinationRoot = destination.toAbsolutePath().normalize();
+        Path instanceRoot = dataRoot.toAbsolutePath().normalize();
+        if (destinationRoot.startsWith(instanceRoot) || instanceRoot.startsWith(destinationRoot)) {
+            throw new LauncherException("备份目录不能与实例目录重叠：" + destination,
+                    "选择实例目录之外的独立备份目录");
+        }
+        if (Files.exists(destination)) {
+            try (var entries = Files.list(destination)) {
+                if (entries.findAny().isPresent()) {
+                    throw new LauncherException("备份目录非空：" + destination,
+                            "选择新的空目录；不会覆盖已有备份");
+                }
+            }
+        }
+        Files.createDirectories(destination);
+        if (!args.filesOnly) {
+            dumpDatabase(destination.resolve("db.dump"));
+        }
+        copyDirectory(instance.path("config", configDir), destination.resolve("config"));
+        copyDirectory(instance.path("blobs", dataDir.resolve("blobs")), destination.resolve("blobs"));
+        Files.copy(dataRoot.resolve(INSTANCE_FILE), destination.resolve("manifest.json"),
+                StandardCopyOption.REPLACE_EXISTING);
+        if (Files.isRegularFile(runtimeFile())) {
+            Files.copy(runtimeFile(), destination.resolve("runtime.json"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        String metadata = String.join(System.lineSeparator(),
+                "{",
+                "  \"schemaVersion\": 1,",
+                "  \"instanceId\": " + quote(instance.id) + ",",
+                "  \"appVersion\": " + quote(instance.appVersion) + ",",
+                "  \"pgVersion\": " + quote(instance.pgVersion) + ",",
+                "  \"nodeVersion\": " + quote(instance.nodeVersion) + ",",
+                "  \"mxcVersion\": " + quote(instance.mxcVersion) + ",",
+                "  \"dbDump\": " + !args.filesOnly + ",",
+                "  \"createdAt\": " + quote(Instant.now().toString()),
+                "}",
+                "");
+        atomicWriteUtf8(destination.resolve("backup.json"), metadata);
+        System.out.println("[launcher] backup id=" + instance.id + " path=" + destination
+                + " dbDump=" + !args.filesOnly);
+        return 0;
+    }
+
+    private Path parsedBackup() {
+        if (args.backupDir != null) {
+            return args.backupDir;
+        }
+        Path root = defaultInstancesRoot().getParent().resolve("backups");
+        return root.resolve(instance.id + "-" + Instant.now().toEpochMilli());
+    }
+
+    private void dumpDatabase(Path target) throws Exception {
+        Path pgDump = pgPayloadDir().resolve("bin").resolve("pg_dump.exe");
+        if (!Files.isRegularFile(pgDump)) {
+            throw new LauncherException("找不到 pg_dump：" + pgDump,
+                    "先安装/选择包含 PostgreSQL payload 的版本");
+        }
+        Files.createDirectories(target.getParent());
+        ProcessResult result = runProcess(List.of(
+                pgDump.toString(), "-h", "127.0.0.1", "-p", String.valueOf(ports.get("postgres")),
+                "-U", "xihe_migrator", "-d", instance.databaseName, "--format=custom",
+                "--no-password", "--file", target.toString()), null, "pg_dump",
+                Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
+        if (result.exitCode != 0) {
+            throw new LauncherException("数据库备份失败（pg_dump exit=" + result.exitCode + "）："
+                    + tail(result.output), "确认实例正在运行，且 migrator 凭据仍有效");
+        }
+    }
+
+    private int restore() throws Exception {
+        if (args.backupDir == null || !Files.isRegularFile(args.backupDir.resolve("manifest.json"))) {
+            throw new LauncherException("备份目录缺少 manifest.json：" + args.backupDir,
+                    "用 backup 生成的目录作为 --backup");
+        }
+        String backupManifest = Files.readString(args.backupDir.resolve("manifest.json"), StandardCharsets.UTF_8);
+        requireSameRestoreVersion("app", instance.appVersion, jsonString(backupManifest, "appVersion"));
+        requireSameRestoreVersion("PostgreSQL", instance.pgVersion, jsonString(backupManifest, "pgVersion"));
+        String backupRoot = jsonString(backupManifest, "dataRoot");
+        if (backupRoot != null && !Path.of(backupRoot).toAbsolutePath().normalize()
+                .equals(dataRoot.toAbsolutePath().normalize())) {
+            throw new LauncherException("备份 dataRoot 与目标实例不一致："
+                    + backupRoot + " != " + dataRoot,
+                    "恢复到同一路径的实例；不要跨实例覆盖");
+        }
+        Path dump = args.backupDir.resolve("db.dump");
+        if (!args.filesOnly && !Files.isRegularFile(dump)) {
+            throw new LauncherException("备份缺少 db.dump：" + dump,
+                    "不要用 --files-only 备份覆盖数据库；重新生成完整备份");
+        }
+
+        int stopCode = stop();
+        if (stopCode != 0) {
+            return stopCode;
+        }
+        if (!args.filesOnly) {
+            restoreDatabase(dump);
+        }
+        copyDirectory(args.backupDir.resolve("config"), instance.path("config", configDir));
+        copyDirectory(args.backupDir.resolve("blobs"), instance.path("blobs", dataDir.resolve("blobs")));
+        Files.copy(args.backupDir.resolve("manifest.json"), dataRoot.resolve(INSTANCE_FILE),
+                StandardCopyOption.REPLACE_EXISTING);
+        InstanceManifest restored = readInstanceManifest(dataRoot.resolve(INSTANCE_FILE));
+        restored.desiredState = "stopped";
+        writeInstanceManifest(restored);
+        System.out.println("[launcher] restore id=" + instance.id + " path=" + args.backupDir
+                + " dbRestore=" + !args.filesOnly + " autoStart=false");
+        return 0;
+    }
+
+    private void requireSameRestoreVersion(String label, String current, String backup) {
+        if (backup == null || backup.isBlank() || current == null || current.isBlank()
+                || "unknown".equalsIgnoreCase(current) || "unknown".equalsIgnoreCase(backup)) {
+            return;
+        }
+        if (!current.equalsIgnoreCase(backup)) {
+            throw new LauncherException("restore " + label + " 版本不一致：当前 " + current + "，备份 " + backup,
+                    "恢复到同版本实例；先按备份版本切换 manifest");
+        }
+    }
+
+    private void restoreDatabase(Path dump) throws Exception {
+        Path pgCtl = pgPayloadDir().resolve("bin").resolve("pg_ctl.exe");
+        Path pgData = dataDir.resolve("pg");
+        if (!Files.isRegularFile(pgCtl) || !Files.isDirectory(pgData)) {
+            throw new LauncherException("无法启动 PostgreSQL 以恢复数据库：" + pgCtl,
+                    "确认实例已停止，且 payload/cache 中有 PostgreSQL 工具");
+        }
+        ProcessResult started = runProcess(List.of(
+                pgCtl.toString(), "start", "-D", pgData.toString(), "-o",
+                "-p " + ports.get("postgres") + " -c listen_addresses=127.0.0.1",
+                "-w", "-t", "60"), pgCtl.getParent(), "pg_ctl start");
+        if (started.exitCode != 0) {
+            throw new LauncherException("恢复前启动 PostgreSQL 失败：" + tail(started.output),
+                    "检查 data/pg 和实例端口");
+        }
+        try {
+            ProcessResult restored = runProcess(List.of(
+                    pgPayloadDir().resolve("bin").resolve("pg_restore.exe").toString(),
+                    "--clean", "--if-exists", "--no-owner", "--role=xihe_migrator",
+                    "-h", "127.0.0.1", "-p", String.valueOf(ports.get("postgres")),
+                    "-U", "xihe_migrator", "-d", instance.databaseName, dump.toString()),
+                    null, "pg_restore", Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
+            if (restored.exitCode != 0) {
+                throw new LauncherException("数据库恢复失败（pg_restore exit=" + restored.exitCode + "）："
+                        + tail(restored.output), "检查备份完整性和 migrator 权限");
+            }
+        } finally {
+            runProcess(List.of(pgCtl.toString(), "stop", "-D", pgData.toString(),
+                    "-m", "fast", "-w", "-t", "60"), pgCtl.getParent(), "pg_ctl stop");
+        }
+    }
+
+    private int upgrade() throws Exception {
+        if (args.backupDir == null) {
+            throw new LauncherException("upgrade 需要 --backup <目录>", "先指定本次升级的可恢复备份路径");
+        }
+        String oldManifest = Files.readString(dataRoot.resolve(INSTANCE_FILE), StandardCharsets.UTF_8);
+        int backupCode = backup();
+        if (backupCode != 0) {
+            return backupCode;
+        }
+        int stopCode = stop();
+        if (stopCode != 0) {
+            return stopCode;
+        }
+        instance.appVersion = firstNonBlank(args.appVersion, instance.appVersion);
+        instance.pgVersion = firstNonBlank(args.pgVersion, instance.pgVersion);
+        instance.nodeVersion = firstNonBlank(args.nodeVersion, instance.nodeVersion);
+        instance.mxcVersion = firstNonBlank(args.mxcVersion, instance.mxcVersion);
+        instance.dbSchemaVersion = firstNonBlank(args.dbSchemaVersion, instance.dbSchemaVersion);
+        refreshRuntimeCachePaths(instance);
+        writeInstanceManifest(instance);
+        prepareRuntimeCache();
+        int startCode;
+        try {
+            startCode = start();
+        } catch (Exception error) {
+            restoreManifestAsStopped(oldManifest);
+            log("upgrade failed; manifest rolled back to previous version: " + error.getMessage());
+            return 2;
+        }
+        if (startCode != 0) {
+            restoreManifestAsStopped(oldManifest);
+            log("upgrade failed; manifest rolled back to previous version");
+            return startCode;
+        }
+        System.out.println("[launcher] upgrade id=" + instance.id + " app=" + instance.appVersion
+                + " pg=" + instance.pgVersion + " backup=" + args.backupDir);
+        return 0;
+    }
+
+    private void restoreManifestAsStopped(String manifestText) throws IOException {
+        atomicWriteUtf8(dataRoot.resolve(INSTANCE_FILE), manifestText);
+        InstanceManifest previous = readInstanceManifest(dataRoot.resolve(INSTANCE_FILE));
+        previous.desiredState = "stopped";
+        writeInstanceManifest(previous);
+    }
+
+    private void copyDirectory(Path source, Path destination) throws IOException {
+        if (!Files.isDirectory(source)) {
+            return;
+        }
+        try (var walk = Files.walk(source)) {
+            for (Path entry : walk.toList()) {
+                Path relative = source.relativize(entry);
+                Path target = destination.resolve(relative);
+                if (Files.isDirectory(entry)) {
+                    Files.createDirectories(target);
+                } else if (!Files.isSymbolicLink(entry)) {
+                    Files.createDirectories(target.getParent());
+                    Files.copy(entry, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    private void applyInstancePaths() {
+        this.logsDir = instance.path("logs", dataRoot.resolve("logs"));
+        this.dataDir = instance.path("data", dataRoot.resolve("data"));
+        this.runDir = instance.path("run", dataRoot.resolve("run"));
+        this.configDir = instance.path("config", dataRoot.resolve("config"));
+    }
+
+    private void ensureInstanceDirectories() throws IOException {
+        Files.createDirectories(logsDir);
+        Files.createDirectories(dataDir);
+        Files.createDirectories(runDir);
+        Files.createDirectories(configDir);
+    }
+
+    private Path appPayloadDir() {
+        return activeAppPayload == null ? payloadDir : activeAppPayload;
+    }
+
+    private Path pgPayloadDir() {
+        return activePgPayload == null ? payloadDir.resolve("pgsql") : activePgPayload;
+    }
+
+    private void prepareRuntimeCache() {
+        if (runtimeCache == null || instance == null) {
+            return;
+        }
+        Path app = instance.path("appRuntime", runtimeCacheRoot.resolve("app").resolve(instance.appVersion));
+        Path pg = instance.path("pgRuntime", runtimeCacheRoot.resolve("pgsql").resolve(instance.pgVersion));
+        Path node = instance.path("nodeRoot", dataDir.resolve("node"));
+        Path mxc = instance.path("mxcRoot", dataDir.resolve("mxc"));
+        boolean materializeViews = "start".equals(args.action) || "upgrade".equals(args.action);
+
+        if (!"unknown".equalsIgnoreCase(instance.appVersion)
+                && runtimeCache.verifyVersion("app", instance.appVersion,
+                        List.of("cp/xihe-control-plane.jar", "agent/xihe-agent-onedir.exe",
+                                "runtime/xihe-runtime.exe", "jre/bin/java.exe",
+                                "bootstrap/db-bootstrap.jar", "ui/index.html"))) {
+            activeAppPayload = app;
+            log("runtime-cache app=" + instance.appVersion + " path=" + app + " reused");
+        } else {
+            activeAppPayload = payloadDir;
+            log("runtime-cache app=" + instance.appVersion + " fallback=install-payload");
+        }
+
+        if (!"bundled".equalsIgnoreCase(instance.pgVersion)
+                && !"unknown".equalsIgnoreCase(instance.pgVersion)
+                && runtimeCache.verifyVersion("pgsql", instance.pgVersion,
+                        List.of("bin/postgres.exe", "bin/initdb.exe", "bin/pg_ctl.exe"))) {
+            activePgPayload = pg;
+            log("runtime-cache pgsql=" + instance.pgVersion + " path=" + pg + " reused");
+        } else {
+            activePgPayload = null;
+            log("runtime-cache pgsql=" + instance.pgVersion + " fallback=install-payload");
+        }
+
+        if (!"unknown".equalsIgnoreCase(instance.nodeVersion)
+                && runtimeCache.verifyVersion("node", instance.nodeVersion,
+                        List.of("node.exe", "install.json"))) {
+            if (materializeViews) {
+                try {
+                    runtimeCache.materializeDirectory("node", instance.nodeVersion, runtimeCache.versionDir("node", instance.nodeVersion),
+                            node.resolve(instance.nodeVersion));
+                    log("runtime-cache node=" + instance.nodeVersion + " materialized=" + node);
+                } catch (IOException error) {
+                    log("WARN: node cache view materialization failed: " + error.getMessage());
+                }
+            }
+        } else {
+            log("runtime-cache node=" + instance.nodeVersion + " missing; instance-local install remains writable");
+        }
+
+        if (!"unknown".equalsIgnoreCase(instance.mxcVersion)
+                && runtimeCache.verifyVersion("mxc", instance.mxcVersion,
+                        List.of("x64/wxc-exec.exe"))) {
+            if (materializeViews) {
+                try {
+                    materializeMxcView(mxc);
+                    log("runtime-cache mxc=" + instance.mxcVersion + " materialized=" + mxc);
+                } catch (IOException error) {
+                    log("WARN: mxc cache view materialization failed: " + error.getMessage());
+                }
+            }
+        } else {
+            log("runtime-cache mxc=" + instance.mxcVersion + " missing; instance-local install remains writable");
+        }
+    }
+
+    private void materializeMxcView(Path mxcRoot) throws IOException {
+        Path cacheVersion = runtimeCache.versionDir("mxc", instance.mxcVersion);
+        Path viewVersion = mxcRoot.resolve(instance.mxcVersion);
+        runtimeCache.materializeDirectory("mxc", instance.mxcVersion, cacheVersion, viewVersion);
+        Path rootManifest = mxcRoot.resolve("install.json");
+        Path cachedManifest = cacheVersion.resolve("install.json");
+        if (Files.isRegularFile(cachedManifest)) {
+            Files.copy(cachedManifest, rootManifest, StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }
+        Path executable = viewVersion.resolve("x64").resolve("wxc-exec.exe");
+        String json = String.join(System.lineSeparator(),
+                "{",
+                "  \"version\": " + quote(instance.mxcVersion) + ",",
+                "  \"executable\": " + quote(instance.mxcVersion + "/x64/wxc-exec.exe") + ",",
+                "  \"sha256\": " + quote(RuntimeCache.sha256(executable)) + ",",
+                "  \"archiveSha256\": \"\",",
+                "  \"sourceUrl\": \"\",",
+                "  \"installedAt\": " + quote(Instant.now().toString()),
+                "}",
+                "");
+        atomicWriteUtf8(rootManifest, json);
+    }
+
+    private InstanceManifest loadOrCreateInstance(Args parsed) throws IOException {
+        Path file = dataRoot.resolve(INSTANCE_FILE);
+        if (Files.isRegularFile(file)) {
+            InstanceManifest existing = readInstanceManifest(file);
+            if (!parsed.instanceId.equals(existing.id)) {
+                throw new LauncherException("实例清单 id 不匹配：" + existing.id + " != " + parsed.instanceId,
+                        "instance.json 与所在目录不一致；迁移实例时同时移动目录和清单");
+            }
+            if (!dataRoot.equals(existing.dataRoot.toAbsolutePath().normalize())) {
+                throw new LauncherException("实例清单 dataRoot 不匹配：" + existing.dataRoot + " != " + dataRoot,
+                        "用原 dataRoot 启动，或把实例目录整体迁移后修正 instance.json");
+            }
+            if (parsed.runtimeCacheRoot != null
+                    && !parsed.runtimeCacheRoot.equals(existing.runtimeCacheRoot.toAbsolutePath().normalize())) {
+                throw new LauncherException("实例清单 runtimeCacheRoot 不匹配：" + existing.runtimeCacheRoot,
+                        "共享 cache 根已持久化；迁移 cache 时同时更新 instance.json");
+            }
+            applyExplicitOverrides(existing, parsed);
+            if (!"upgrade".equals(parsed.action)) {
+                refreshRuntimeVersions(existing, parsed);
+            }
+            writeInstanceManifest(existing);
+            return existing;
+        }
+
+        InstanceManifest created = new InstanceManifest();
+        created.id = parsed.instanceId;
+        created.name = firstNonBlank(parsed.displayName, parsed.instanceId);
+        created.purpose = normalizePurpose(parsed.purpose);
+        created.dataRoot = dataRoot;
+        created.runtimeCacheRoot = runtimeCacheRoot;
+        created.stackId = normalizeStackId(parsed.stackId == null
+                ? "stack-" + sanitizeIdentifier(parsed.instanceId, 48)
+                : parsed.stackId);
+        requireUniqueStack(created.stackId);
+        created.databaseName = parsed.databaseName == null
+                ? databaseNameFor(parsed.instanceId)
+                : normalizeDatabaseName(parsed.databaseName);
+        created.ports = resolveNewPorts(parsed);
+        created.autoStart = false;
+        created.desiredState = "stopped";
+        created.browserAllowedOrigins = new ArrayList<>();
+        created.browserAllowedOrigins.add(ownOrigin(created.ports.get("cp")));
+        for (String origin : parsed.browserOrigins) {
+            addOrigin(created.browserAllowedOrigins, origin);
+        }
+        installDefaultPaths(created);
+        refreshRuntimeVersions(created, parsed);
+        writeInstanceManifest(created);
+        return created;
+    }
+
+    private void applyExplicitOverrides(InstanceManifest existing, Args parsed) throws IOException {
+        if (parsed.portsFile != null) {
+            Map<String, Integer> requested = readPorts(parsed.portsFile);
+            requireSamePorts(existing, requested, "--ports");
+        }
+        if (parsed.portBase != null) {
+            requireSamePorts(existing, portsFromBase(parsed.portBase), "--port-base");
+        }
+        if (parsed.stackId != null) {
+            String requested = normalizeStackId(parsed.stackId);
+            if (!requested.equals(existing.stackId)) {
+                throw new LauncherException("实例 " + existing.id + " 已使用 stack " + existing.stackId,
+                        "stack id 已持久化；要换 stack 请新建实例");
+            }
+        }
+        if (parsed.databaseName != null) {
+            String requested = normalizeDatabaseName(parsed.databaseName);
+            if (!requested.equals(existing.databaseName)) {
+                throw new LauncherException("实例 " + existing.id + " 已使用 database " + existing.databaseName,
+                        "database 已持久化；要换 database 请新建实例");
+            }
+        }
+        for (String origin : parsed.browserOrigins) {
+            addOrigin(existing.browserAllowedOrigins, origin);
+        }
+        if (existing.browserAllowedOrigins.isEmpty()) {
+            existing.browserAllowedOrigins = new ArrayList<>();
+        }
+        addOrigin(existing.browserAllowedOrigins, ownOrigin(existing.ports.get("cp")));
+        if (existing.paths.isEmpty()) {
+            installDefaultPaths(existing);
+        }
+        if (parsed.displayName != null && !parsed.displayName.isBlank()) {
+            existing.name = parsed.displayName.trim();
+        }
+        if (parsed.purpose != null && !parsed.purpose.isBlank()) {
+            existing.purpose = normalizePurpose(parsed.purpose);
+        }
+    }
+
+    private void requireSamePorts(InstanceManifest existing, Map<String, Integer> requested, String flag) {
+        if (!existing.ports.equals(requested)) {
+            throw new LauncherException(flag + " 与实例已持久化端口不一致：" + requested + " != " + existing.ports,
+                    "端口属于实例清单；要换端口段请新建实例");
+        }
+    }
+
+    private Map<String, Integer> resolveNewPorts(Args parsed) throws IOException {
+        if (parsed.portsFile != null) {
+            return readPorts(parsed.portsFile);
+        }
+        if (parsed.portBase != null) {
+            return portsFromBase(parsed.portBase);
+        }
+        Map<String, Integer> bundled = readPorts(appDir.resolve("ports.json"));
+        if ("default".equals(parsed.instanceId)) {
+            return bundled;
+        }
+
+        int base = bundled.get("ui");
+        int slots = Math.min(512, (65_531 - base) / PORT_ORDER.size() + 1);
+        int start = Math.floorMod(parsed.instanceId.hashCode(), slots);
+        Map<Integer, String> reserved = siblingPorts();
+        for (int step = 0; step < slots; step++) {
+            int candidateBase = base + Math.floorMod(start + step, slots) * PORT_ORDER.size();
+            Map<String, Integer> candidate = portsFromBase(candidateBase);
+            boolean reservedBlock = candidate.values().stream()
+                    .anyMatch(port -> reserved.containsKey(port) && !parsed.instanceId.equals(reserved.get(port)));
+            if (!reservedBlock && canBindAll(candidate.values())) {
+                return candidate;
+            }
+        }
+        throw new LauncherException("无法为实例 " + parsed.instanceId + " 分配独立端口段",
+                "用 --port-base <port> 或 --ports <file> 显式指定一段未被占用的连续五端口");
+    }
+
+    private static Map<String, Integer> portsFromBase(int base) {
+        if (base < 1 || base + PORT_ORDER.size() - 1 > 65_535) {
+            throw new LauncherException("端口段越界：" + base,
+                    "--port-base 必须给五个连续 TCP 端口留出空间");
+        }
+        Map<String, Integer> parsed = new LinkedHashMap<>();
+        for (int i = 0; i < PORT_ORDER.size(); i++) {
+            parsed.put(PORT_ORDER.get(i), base + i);
+        }
+        return parsed;
+    }
+
+    private static boolean canBindAll(Iterable<Integer> candidatePorts) {
+        for (int port : candidatePorts) {
+            try (ServerSocket socket = new ServerSocket()) {
+                socket.setReuseAddress(false);
+                socket.bind(new InetSocketAddress("127.0.0.1", port));
+            } catch (IOException unavailable) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Map<Integer, String> siblingPorts() {
+        Map<Integer, String> reserved = new LinkedHashMap<>();
+        Path instances = dataRoot.getParent();
+        if (instances == null || !Files.isDirectory(instances)) {
+            return reserved;
+        }
+        try (var children = Files.list(instances)) {
+            children.filter(Files::isDirectory)
+                    .map(dir -> dir.resolve(INSTANCE_FILE))
+                    .filter(Files::isRegularFile)
+                    .forEach(file -> {
+                        try {
+                            InstanceManifest sibling = readInstanceManifest(file);
+                            for (int port : sibling.ports.values()) {
+                                reserved.put(port, sibling.id);
+                            }
+                        } catch (RuntimeException | IOException ignored) {
+                            // A corrupt sibling must not prevent this instance from starting. Its
+                            // ports are still protected by the bind probe below.
+                        }
+                    });
+        } catch (IOException error) {
+            log("WARN: cannot inspect sibling instances: " + error.getMessage());
+        }
+        return reserved;
+    }
+
+    private void requireUniqueStack(String stackId) {
+        Path instances = dataRoot.getParent();
+        if (instances == null || !Files.isDirectory(instances)) {
+            return;
+        }
+        List<String> conflicts = new ArrayList<>();
+        try (var children = Files.list(instances)) {
+            children.filter(Files::isDirectory)
+                    .map(dir -> dir.resolve(INSTANCE_FILE))
+                    .filter(Files::isRegularFile)
+                    .forEach(file -> {
+                        try {
+                            InstanceManifest sibling = readInstanceManifest(file);
+                            if (stackId.equals(sibling.stackId)) {
+                                conflicts.add(sibling.id);
+                            }
+                        } catch (IOException | RuntimeException ignored) {
+                            // A corrupt sibling is reported when that instance is opened.
+                        }
+                    });
+        } catch (IOException error) {
+            throw new LauncherException("无法检查其他实例的 stack id：" + error.getMessage(),
+                    "确认 " + instances + " 可读");
+        }
+        if (!conflicts.isEmpty()) {
+            throw new LauncherException("stack id 已被实例 " + conflicts.get(0) + " 使用：" + stackId,
+                    "每个实例必须使用独立 stack id；用 --stack 显式指定另一值");
+        }
+    }
+
+    private void refreshRuntimeVersions(InstanceManifest manifest, Args parsed) {
+        String detectedAppVersion = firstNonBlank(
+                System.getenv("XIHE_APP_VERSION"),
+                readTrimmed(appDir.resolve("VERSION")),
+                readTrimmed(appDir.resolve("version.txt")));
+        String detectedPgVersion = firstNonBlank(
+                readTrimmed(dataRoot.resolve("data").resolve("pg").resolve("PG_VERSION")),
+                readTrimmed(pgPayloadDir().resolve("PG_VERSION")));
+        manifest.appVersion = resolveVersion("app", manifest.appVersion, detectedAppVersion,
+                parsed.appVersion, "unknown");
+        manifest.pgVersion = resolveVersion("PostgreSQL", manifest.pgVersion, detectedPgVersion,
+                parsed.pgVersion, "bundled");
+        manifest.gitCommit = firstNonBlank(
+                parsed.gitCommit,
+                System.getenv("XIHE_BUILD_COMMIT"),
+                System.getenv("XIHE_GIT_COMMIT"),
+                readTrimmed(appDir.resolve("build-commit.txt")),
+                manifest.gitCommit,
+                "unknown");
+        manifest.nodeVersion = keepManifestVersion(manifest.nodeVersion, parsed.nodeVersion,
+                System.getenv("XIHE_NODE_VERSION"),
+                readTrimmed(payloadDir.resolve("node").resolve("VERSION")));
+        manifest.mxcVersion = keepManifestVersion(manifest.mxcVersion, parsed.mxcVersion,
+                System.getenv("XIHE_MXC_VERSION"),
+                readTrimmed(payloadDir.resolve("mxc").resolve("VERSION")));
+        manifest.dbSchemaVersion = keepManifestVersion(manifest.dbSchemaVersion, parsed.dbSchemaVersion,
+                System.getenv("XIHE_DB_SCHEMA_VERSION"),
+                readTrimmed(payloadDir.resolve("cp").resolve("db-schema.version")));
+        refreshRuntimeCachePaths(manifest);
+        manifest.updatedAt = Instant.now().toString();
+    }
+
+    private static String keepManifestVersion(String recorded, String explicit, String... detected) {
+        String requested = explicit == null ? "" : explicit.trim();
+        if (!requested.isBlank()) {
+            return checkedVersion(requested);
+        }
+        String before = firstNonBlank(recorded);
+        if (!before.isBlank() && !"unknown".equalsIgnoreCase(before) && !"bundled".equalsIgnoreCase(before)) {
+            return checkedVersion(before);
+        }
+        String latest = firstNonBlank(detected);
+        return latest.isBlank() ? "unknown" : checkedVersion(latest);
+    }
+
+    private static String resolveVersion(String label, String recorded, String detected, String explicit,
+            String fallback) {
+        String requested = explicit == null ? "" : explicit.trim();
+        String before = firstNonBlank(recorded);
+        String now = firstNonBlank(detected);
+        if (!requested.isBlank()) {
+            return checkedVersion(requested);
+        }
+        if (!before.isBlank() && !"unknown".equalsIgnoreCase(before) && !"bundled".equalsIgnoreCase(before)
+                && !now.isBlank() && !"unknown".equalsIgnoreCase(now) && !before.equals(now)) {
+            throw new LauncherException(label + " 版本发生变化：" + before + " -> " + now,
+                    "MVP 不允许实例静默混跑版本；用 --"
+                            + ("PostgreSQL".equals(label) ? "pg-version" : "app-version")
+                            + " 显式记录升级后再启动");
+        }
+        if (!now.isBlank()) {
+            return checkedVersion(now);
+        }
+        return before.isBlank() ? fallback : checkedVersion(before);
+    }
+
+    private static String checkedVersion(String value) {
+        String version = value == null ? "" : value.trim();
+        if (!version.matches("[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")) {
+            throw new LauncherException("版本标识不合法：" + value,
+                    "版本只允许字母、数字、点、下划线和短横线/加号，且不能以路径分隔符开头");
+        }
+        return version;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return "";
+    }
+
+    private static String readTrimmed(Path file) {
+        try {
+            return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8).trim() : null;
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    private static String databaseNameFor(String instanceId) {
+        String safe = sanitizeIdentifier(instanceId.toLowerCase(Locale.ROOT), 48);
+        return normalizeDatabaseName("xihe_" + (safe.isBlank() ? "instance" : safe));
+    }
+
+    private static String normalizeDatabaseName(String raw) {
+        String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (!value.matches("[a-z][a-z0-9_]{0,62}")) {
+            throw new LauncherException("database 名不合法：" + raw,
+                    "database 只能使用小写字母、数字和下划线，并以字母开头（最长 63 字符）");
+        }
+        return value;
+    }
+
+    private static String normalizeStackId(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (!value.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")) {
+            throw new LauncherException("stack id 不合法：" + raw,
+                    "stack id 只能使用字母、数字、点、下划线、冒号和短横线（最长 64 字符）");
+        }
+        return value;
+    }
+
+    private static String normalizePurpose(String raw) {
+        String value = raw == null || raw.isBlank() ? "production" : raw.trim().toLowerCase(Locale.ROOT);
+        if (!List.of("production", "test", "candidate").contains(value)) {
+            throw new LauncherException("实例 purpose 不合法：" + raw,
+                    "--purpose 只接受 production、test 或 candidate");
+        }
+        return value;
+    }
+
+    private static String sanitizeIdentifier(String raw, int maxLength) {
+        String safe = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_");
+        safe = safe.replaceAll("^_+|_+$", "");
+        if (safe.length() > maxLength) {
+            safe = safe.substring(0, Math.max(1, maxLength - 9)) + "_"
+                    + Integer.toUnsignedString(raw.hashCode(), 16);
+        }
+        return safe;
+    }
+
+    private static String ownOrigin(int cpPort) {
+        return "http://127.0.0.1:" + cpPort;
+    }
+
+    private static void addOrigin(List<String> origins, String raw) {
+        String canonical = canonicalOrigin(raw);
+        if (!origins.contains(canonical)) {
+            origins.add(canonical);
+        }
+    }
+
+    private static String canonicalOrigin(String raw) {
+        try {
+            URI uri = new URI(raw == null ? "" : raw.trim());
+            if (!List.of("http", "https").contains(uri.getScheme())
+                    || uri.getHost() == null
+                    || uri.getPort() < 1
+                    || uri.getUserInfo() != null
+                    || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
+                    || uri.getQuery() != null
+                    || uri.getFragment() != null) {
+                throw new IllegalArgumentException();
+            }
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
+            if (host.contains(":")) {
+                host = "[" + host + "]";
+            }
+            return uri.getScheme().toLowerCase(Locale.ROOT) + "://" + host + ":" + uri.getPort();
+        } catch (URISyntaxException | IllegalArgumentException error) {
+            throw new LauncherException("browser origin 不合法：" + raw,
+                    "只接受 scheme://host:port 的精确 origin，不接受路径、查询、片段或 userinfo");
+        }
     }
 
     private Map<String, Integer> readPorts(Path file) throws IOException {
@@ -360,19 +1549,357 @@ public final class Launcher {
             throw new LauncherException("ports.json 不存在：" + file,
                     "安装包不完整：ports.json 由构建期从 scripts/lib/stack-ports.mjs 生成（D32-11），重新安装即可");
         }
-        String text = Files.readString(file, StandardCharsets.UTF_8);
+        return portsFromText(Files.readString(file, StandardCharsets.UTF_8), file.toString());
+    }
+
+    private static Map<String, Integer> portsFromText(String text, String source) {
+        String block = jsonObject(text, "ports");
+        if (block == null) {
+            throw new LauncherException("ports 清单缺 ports 对象：" + source,
+                    "ports 文件必须包含五个 127.0.0.1 端口");
+        }
         Map<String, Integer> parsed = new LinkedHashMap<>();
-        Matcher matcher = Pattern.compile("\"(ui|cp|agent|runtime|postgres)\"\\s*:\\s*(\\d+)").matcher(text);
+        Matcher matcher = Pattern.compile("\"(ui|cp|agent|runtime|postgres)\"\\s*:\\s*(\\d+)").matcher(block);
         while (matcher.find()) {
             parsed.put(matcher.group(1), Integer.parseInt(matcher.group(2)));
         }
-        for (String key : List.of("ui", "cp", "agent", "runtime", "postgres")) {
+        for (String key : PORT_ORDER) {
             if (!parsed.containsKey(key)) {
-                throw new LauncherException("ports.json 缺端口 " + key + "：" + file,
-                        "ports.json 由构建期生成，缺键说明构建产物被改坏了；重新安装");
+                throw new LauncherException("ports 清单缺端口 " + key + "：" + source,
+                        "ports 文件必须包含 ui/cp/agent/runtime/postgres 五个端口");
+            }
+            int port = parsed.get(key);
+            if (port < 1 || port > 65_535) {
+                throw new LauncherException("端口越界 " + key + "=" + port + "：" + source,
+                        "端口必须在 1..65535");
             }
         }
+        if (parsed.values().stream().distinct().count() != PORT_ORDER.size()) {
+            throw new LauncherException("ports 清单存在重复端口：" + source,
+                    "五个服务必须各用独立端口");
+        }
         return parsed;
+    }
+
+    private void acquireInstanceLock() throws IOException {
+        Files.createDirectories(runDir);
+        Path lockFile = runDir.resolve("launcher.lock");
+        instanceLockChannel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        try {
+            instanceLock = instanceLockChannel.tryLock();
+        } catch (OverlappingFileLockException error) {
+            instanceLock = null;
+        }
+        if (instanceLock == null) {
+            releaseInstanceLock();
+            throw new LauncherException("实例 " + instance.id + " 已有 launcher 在运行",
+                    "等待另一个 start/stop 完成，或确认无 launcher 进程后删除 " + lockFile);
+        }
+        log("instance=" + instance.id + " lock=" + lockFile);
+    }
+
+    private void releaseInstanceLock() {
+        try {
+            if (instanceLock != null && instanceLock.isValid()) {
+                instanceLock.release();
+            }
+        } catch (IOException ignored) {
+            // the OS releases the lock with the process; do not mask the real launcher outcome
+        } finally {
+            instanceLock = null;
+            try {
+                if (instanceLockChannel != null) {
+                    instanceLockChannel.close();
+                }
+            } catch (IOException ignored) {
+                // best effort
+            } finally {
+                instanceLockChannel = null;
+            }
+        }
+    }
+
+    private static InstanceManifest readInstanceManifest(Path file) throws IOException {
+        String text = Files.readString(file, StandardCharsets.UTF_8);
+        InstanceManifest manifest = new InstanceManifest();
+        manifest.source = file;
+        manifest.schemaVersion = jsonInt(text, "schemaVersion", INSTANCE_SCHEMA_VERSION);
+        if (manifest.schemaVersion != INSTANCE_SCHEMA_VERSION) {
+            throw new LauncherException("不支持的 instance.json schemaVersion=" + manifest.schemaVersion,
+                    "当前 launcher 只支持 schemaVersion " + INSTANCE_SCHEMA_VERSION);
+        }
+        manifest.id = firstNonBlank(jsonString(text, "instanceId"), jsonString(text, "id"));
+        if (manifest.id == null || manifest.id.isBlank()) {
+            throw new LauncherException("清单缺 instanceId：" + file,
+                    "instance.json 必须由 launcher 生成；不要手工删除必填字段");
+        }
+        manifest.name = firstNonBlank(jsonString(text, "displayName"), jsonString(text, "name"), manifest.id);
+        manifest.purpose = normalizePurpose(firstNonBlank(jsonString(text, "purpose"), "production"));
+        manifest.dataRoot = Path.of(requiredJsonString(text, "dataRoot", file)).toAbsolutePath().normalize();
+        String cacheRootValue = jsonString(text, "runtimeCacheRoot");
+        manifest.runtimeCacheRoot = resolveRuntimeCacheRoot(
+                cacheRootValue == null || cacheRootValue.isBlank() ? null : Path.of(cacheRootValue));
+        manifest.stackId = normalizeStackId(requiredJsonString(text, "stackId", file));
+        manifest.databaseName = normalizeDatabaseName(requiredJsonString(text, "databaseName", file));
+        manifest.ports = portsFromText(text, file.toString());
+        manifest.appVersion = firstNonBlank(jsonString(text, "appVersion"), "unknown");
+        manifest.gitCommit = firstNonBlank(jsonString(text, "gitCommit"), "unknown");
+        manifest.pgVersion = firstNonBlank(jsonString(text, "pgVersion"), "bundled");
+        manifest.nodeVersion = firstNonBlank(jsonString(text, "nodeVersion"), "unknown");
+        manifest.mxcVersion = firstNonBlank(jsonString(text, "mxcVersion"), "unknown");
+        manifest.dbSchemaVersion = firstNonBlank(jsonString(text, "dbSchemaVersion"), "unknown");
+        manifest.autoStart = jsonBoolean(text, "autoStart", false);
+        manifest.desiredState = firstNonBlank(jsonString(text, "desiredState"), "stopped");
+        manifest.createdAt = jsonString(text, "createdAt");
+        manifest.updatedAt = jsonString(text, "updatedAt");
+        manifest.browserAllowedOrigins = jsonStringArray(text, "browserAllowedOrigins");
+        if (manifest.browserAllowedOrigins.isEmpty()) {
+            manifest.browserAllowedOrigins.add(ownOrigin(manifest.ports.get("cp")));
+        }
+        String paths = jsonObject(text, "paths");
+        if (paths != null) {
+            for (String key : List.of("data", "pg", "logs", "run", "secrets", "config", "blobs",
+                    "workspaces", "runtimeState", "mcpPackages", "mxcRoot", "nodeRoot", "plugins",
+                    "mxcOverride", "appRuntime", "pgRuntime", "mxcManaged")) {
+                String value = jsonString(paths, key);
+                if (value != null && !value.isBlank()) {
+                    manifest.paths.put(key, value);
+                }
+            }
+        }
+        if (manifest.paths.isEmpty()) {
+            installDefaultPaths(manifest);
+        } else {
+            refreshRuntimeCachePaths(manifest);
+        }
+        validateManifestPaths(manifest, file.toString());
+        return manifest;
+    }
+
+    private void writeInstanceManifest(InstanceManifest manifest) throws IOException {
+        validateManifestPaths(manifest, dataRoot.resolve(INSTANCE_FILE).toString());
+        if (manifest.createdAt == null || manifest.createdAt.isBlank()) {
+            manifest.createdAt = Instant.now().toString();
+        }
+        manifest.updatedAt = Instant.now().toString();
+        StringBuilder json = new StringBuilder();
+        json.append("{\n");
+        json.append("  \"schemaVersion\": ").append(INSTANCE_SCHEMA_VERSION).append(",\n");
+        json.append("  \"instanceId\": ").append(quote(manifest.id)).append(",\n");
+        json.append("  \"displayName\": ").append(quote(manifest.name)).append(",\n");
+        json.append("  \"purpose\": ").append(quote(manifest.purpose)).append(",\n");
+        json.append("  \"dataRoot\": ").append(quote(dataRoot.toString())).append(",\n");
+        json.append("  \"runtimeCacheRoot\": ").append(quote(manifest.runtimeCacheRoot.toString())).append(",\n");
+        json.append("  \"stackId\": ").append(quote(manifest.stackId)).append(",\n");
+        json.append("  \"databaseName\": ").append(quote(manifest.databaseName)).append(",\n");
+        json.append("  \"appVersion\": ").append(quote(manifest.appVersion)).append(",\n");
+        json.append("  \"gitCommit\": ").append(quote(manifest.gitCommit)).append(",\n");
+        json.append("  \"pgVersion\": ").append(quote(manifest.pgVersion)).append(",\n");
+        json.append("  \"nodeVersion\": ").append(quote(manifest.nodeVersion)).append(",\n");
+        json.append("  \"mxcVersion\": ").append(quote(manifest.mxcVersion)).append(",\n");
+        json.append("  \"dbSchemaVersion\": ").append(quote(manifest.dbSchemaVersion)).append(",\n");
+        json.append("  \"autoStart\": ").append(manifest.autoStart).append(",\n");
+        json.append("  \"desiredState\": ").append(quote(manifest.desiredState)).append(",\n");
+        json.append("  \"createdAt\": ").append(quote(manifest.createdAt)).append(",\n");
+        json.append("  \"updatedAt\": ").append(quote(manifest.updatedAt)).append(",\n");
+        json.append("  \"ports\": {\n");
+        List<String> portEntries = new ArrayList<>();
+        for (String key : PORT_ORDER) {
+            portEntries.add("    " + quote(key) + ": " + manifest.ports.get(key));
+        }
+        json.append(String.join(",\n", portEntries)).append("\n  },\n");
+        json.append("  \"browserAllowedOrigins\": [");
+        for (int i = 0; i < manifest.browserAllowedOrigins.size(); i++) {
+            if (i > 0) {
+                json.append(", ");
+            }
+            json.append(quote(canonicalOrigin(manifest.browserAllowedOrigins.get(i))));
+        }
+        json.append("],\n");
+        json.append("  \"paths\": {\n");
+        List<String> pathEntries = new ArrayList<>();
+        for (Map.Entry<String, String> entry : manifest.paths.entrySet()) {
+            pathEntries.add("    " + quote(entry.getKey()) + ": " + quote(entry.getValue()));
+        }
+        json.append(String.join(",\n", pathEntries)).append("\n  }\n");
+        json.append("}\n");
+        atomicWriteUtf8(dataRoot.resolve(INSTANCE_FILE), json.toString());
+    }
+
+    private static void installDefaultPaths(InstanceManifest manifest) {
+        Path root = manifest.dataRoot;
+        manifest.paths.clear();
+        manifest.paths.put("data", root.resolve("data").toString());
+        manifest.paths.put("pg", root.resolve("data").resolve("pg").toString());
+        manifest.paths.put("logs", root.resolve("logs").toString());
+        manifest.paths.put("run", root.resolve("run").toString());
+        manifest.paths.put("secrets", root.resolve("secrets").toString());
+        manifest.paths.put("config", root.resolve("config").toString());
+        manifest.paths.put("blobs", root.resolve("data").resolve("blobs").toString());
+        manifest.paths.put("workspaces", root.resolve("data").resolve("workspaces").toString());
+        manifest.paths.put("runtimeState", root.resolve("data").resolve("runtime-state").toString());
+        manifest.paths.put("mcpPackages", root.resolve("data").resolve("mcp-packages").toString());
+        manifest.paths.put("mxcRoot", root.resolve("data").resolve("mxc").toString());
+        manifest.paths.put("nodeRoot", root.resolve("data").resolve("node").toString());
+        manifest.paths.put("mxcOverride", root.resolve("data").resolve("mxc").toString());
+        manifest.paths.put("plugins", root.resolve("data").resolve("plugins").toString());
+        refreshRuntimeCachePaths(manifest);
+    }
+
+    private static void refreshRuntimeCachePaths(InstanceManifest manifest) {
+        Path cache = manifest.runtimeCacheRoot == null
+                ? resolveRuntimeCacheRoot(null)
+                : manifest.runtimeCacheRoot;
+        manifest.paths.put("appRuntime", cache.resolve("app").resolve(manifest.appVersion).toString());
+        manifest.paths.put("pgRuntime", cache.resolve("pgsql").resolve(manifest.pgVersion).toString());
+        manifest.paths.put("mxcManaged", cache.resolve("mxc").resolve(manifest.mxcVersion).toString());
+        if (manifest.paths.get("mxcOverride") == null) {
+            manifest.paths.put("mxcOverride", manifest.paths.get("mxcRoot"));
+        }
+    }
+
+    private static void validateManifestPaths(InstanceManifest manifest, String source) {
+        Path root = manifest.dataRoot.toAbsolutePath().normalize();
+        Path cache = manifest.runtimeCacheRoot.toAbsolutePath().normalize();
+        Set<String> sharedReadOnly = Set.of("appRuntime", "pgRuntime", "mxcManaged");
+        for (Map.Entry<String, String> entry : manifest.paths.entrySet()) {
+            Path path = Path.of(entry.getValue());
+            if (!path.isAbsolute()) {
+                path = root.resolve(path);
+            }
+            path = path.toAbsolutePath().normalize();
+            Path expectedRoot = sharedReadOnly.contains(entry.getKey()) ? cache : root;
+            if (!path.startsWith(expectedRoot)) {
+                throw new LauncherException("实例路径越界 " + entry.getKey() + "=" + path + "：" + source,
+                        sharedReadOnly.contains(entry.getKey())
+                                ? "共享 runtime cache 路径必须位于 runtimeCacheRoot 内"
+                                : "实例可变状态必须位于 dataRoot 内；共享只读 payload 不得写进实例路径");
+            }
+        }
+    }
+
+    private static void atomicWriteUtf8(Path file, String content) throws IOException {
+        Files.createDirectories(file.getParent());
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp-" + ProcessHandle.current().pid());
+        Files.writeString(tmp, content, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        try {
+            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException unavailable) {
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static String requiredJsonString(String json, String key, Path source) {
+        String value = jsonString(json, key);
+        if (value == null || value.isBlank()) {
+            throw new LauncherException("清单缺 " + key + "：" + source,
+                    "instance.json 必须由 launcher 生成；不要手工删除必填字段");
+        }
+        return value;
+    }
+
+    private static String jsonString(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+                + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
+        return matcher.find() ? unescapeJson(matcher.group(1)) : null;
+    }
+
+    private static int jsonInt(String json, String key, int fallback) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)").matcher(json);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : fallback;
+    }
+
+    private static boolean jsonBoolean(String json, String key, boolean fallback) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+                + "\"\\s*:\\s*(true|false)", Pattern.CASE_INSENSITIVE).matcher(json);
+        return matcher.find() ? Boolean.parseBoolean(matcher.group(1)) : fallback;
+    }
+
+    private static List<String> jsonStringArray(String json, String key) {
+        List<String> values = new ArrayList<>();
+        String block = jsonArray(json, key);
+        if (block == null) {
+            return values;
+        }
+        Matcher matcher = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"").matcher(block);
+        while (matcher.find()) {
+            values.add(unescapeJson(matcher.group(1)));
+        }
+        return values;
+    }
+
+    private static String jsonObject(String json, String key) {
+        return jsonContainer(json, key, '{', '}');
+    }
+
+    private static String jsonArray(String json, String key) {
+        return jsonContainer(json, key, '[', ']');
+    }
+
+    private static String jsonContainer(String json, String key, char openChar, char closeChar) {
+        if (json == null) {
+            return null;
+        }
+        Matcher keyMatcher = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:").matcher(json);
+        if (!keyMatcher.find()) {
+            return null;
+        }
+        int open = json.indexOf(openChar, keyMatcher.end());
+        if (open < 0) {
+            return null;
+        }
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = open; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == openChar) {
+                depth++;
+            } else if (c == closeChar && --depth == 0) {
+                return json.substring(open + 1, i);
+            }
+        }
+        return null;
+    }
+
+    private static String unescapeJson(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c != '\\' || i + 1 >= value.length()) {
+                out.append(c);
+                continue;
+            }
+            char next = value.charAt(++i);
+            out.append(switch (next) {
+                case '"' -> '"';
+                case '\\' -> '\\';
+                case '/' -> '/';
+                case 'b' -> '\b';
+                case 'f' -> '\f';
+                case 'n' -> '\n';
+                case 'r' -> '\r';
+                case 't' -> '\t';
+                default -> next;
+            });
+        }
+        return out.toString();
     }
 
     /* -------------------------------------------------------------- secrets */
@@ -407,7 +1934,7 @@ public final class Launcher {
         // value that exists only as a hash — i.e. the instance owner could never log in and nobody
         // could configure an LLM provider. Pinning it to a generated, persisted secret is the
         // minimum viable onboarding for a per-user install; the human-readable copy is
-        // %LOCALAPPDATA%\Xihe\FIRST-RUN.txt (see writeFirstRunNote).
+        // %LOCALAPPDATA%\Xihe\instances\<id>\FIRST-RUN.txt (see writeFirstRunNote).
         // NameFormat forbids symbols: the generated username must remain valid when the
         // first-run page rewrites only the password and submits the prefilled username.
         String adminUsername = "admin" + randomToken(random, 6).toLowerCase(Locale.ROOT);
@@ -845,7 +2372,7 @@ public final class Launcher {
                 "注意: 本版本没有「忘记密码」重置入口；丢了密码只能停止 XH 后删除 " + dataRoot.resolve("data")
                         + " 重新初始化（会丢数据）。",
                 "",
-                "排查: 安装目录 logs\\launcher.log（每次启动的五个阶段与探针），"
+                "排查: 本实例 logs\\launcher.log（每次启动的五个阶段与探针），"
                         + "以及同一目录下的 cp/agent/runtime/pg 日志。",
                 "");
         try {
@@ -940,11 +2467,24 @@ public final class Launcher {
      * `pgsql/bin/postgres.exe` wins.
      */
     private void ensurePostgresPayload() throws IOException, InterruptedException {
-        Path pgsqlDir = payloadDir.resolve("pgsql");
+        Path pgsqlDir = pgPayloadDir();
+        boolean cached = activePgPayload != null;
         Path postgres = pgsqlDir.resolve("bin").resolve("postgres.exe");
         if (Files.isRegularFile(postgres)) {
-            installPgvector(pgsqlDir);
+            if (cached) {
+                return;
+            }
+            if ("candidate".equals(instance.purpose)) {
+                verifyPgvectorPayload(pgsqlDir);
+            } else {
+                installPgvector(pgsqlDir);
+            }
+            activePgPayload = pgsqlDir;
             return;
+        }
+        if ("candidate".equals(instance.purpose)) {
+            throw new LauncherException("candidate 实例不能初始化共享 PostgreSQL payload：" + pgsqlDir,
+                    "先用 production/test 实例完成 payload 解压，或用安装器预置只读 payload");
         }
         Path archive = payloadDir.resolve("pgsql.txz");
         if (!Files.isRegularFile(archive)) {
@@ -960,6 +2500,7 @@ public final class Launcher {
             throw new LauncherException("PostgreSQL 载荷解压失败（tar exit=" + code + "）",
                     "磁盘空间不足或安装目录被占用；确认 " + payloadDir + " 可写后重试");
         }
+        activePgPayload = pgsqlDir;
         installPgvector(pgsqlDir);
     }
 
@@ -987,6 +2528,24 @@ public final class Launcher {
         copyIfDifferent(source.resolve("share").resolve("extension").resolve("vector--0.8.7.sql"),
                 share.resolve("vector--0.8.7.sql"));
         copyIfDifferent(source.resolve("LICENSE-pgvector.txt"), pgsqlDir.resolve("LICENSE-pgvector.txt"));
+    }
+
+    private void verifyPgvectorPayload(Path pgsqlDir) throws IOException {
+        Path source = payloadDir.resolve("pgvector");
+        Map<Path, Path> required = Map.of(
+                source.resolve("lib").resolve("vector.dll"), pgsqlDir.resolve("lib").resolve("vector.dll"),
+                source.resolve("share").resolve("extension").resolve("vector.control"),
+                pgsqlDir.resolve("share").resolve("extension").resolve("vector.control"),
+                source.resolve("share").resolve("extension").resolve("vector--0.8.7.sql"),
+                pgsqlDir.resolve("share").resolve("extension").resolve("vector--0.8.7.sql"));
+        for (Map.Entry<Path, Path> entry : required.entrySet()) {
+            if (!Files.isRegularFile(entry.getKey())
+                    || !Files.isRegularFile(entry.getValue())
+                    || Files.size(entry.getKey()) != Files.size(entry.getValue())) {
+                throw new LauncherException("candidate 实例不能修复共享 PG payload：" + entry.getValue(),
+                        "共享 payload 未安装完整；先用安装器或 production/test 实例预置");
+            }
+        }
     }
 
     private void copyIfDifferent(Path from, Path to) throws IOException {
@@ -1021,9 +2580,9 @@ public final class Launcher {
      * "existing cluster" and does no initdb work).
      */
     private void ensurePostgresCluster() throws IOException, InterruptedException {
-        Path pgData = dataRoot.resolve("data").resolve("pg");
+        Path pgData = dataDir.resolve("pg");
         Files.createDirectories(pgData);
-        Path binDir = payloadDir.resolve("pgsql").resolve("bin");
+        Path binDir = pgPayloadDir().resolve("bin");
         Path initdb = binDir.resolve("initdb.exe");
         Path postgres = binDir.resolve("postgres.exe");
         if (!Files.isRegularFile(initdb) || !Files.isRegularFile(postgres)) {
@@ -1066,10 +2625,10 @@ public final class Launcher {
      * three role passwords travel through dedicated environment variables, never argv.
      */
     private void bootstrapDatabase() throws IOException, InterruptedException {
-        Path dir = payloadDir.resolve("bootstrap");
+        Path dir = appPayloadDir().resolve("bootstrap");
         Path bootstrapJar = dir.resolve("db-bootstrap.jar");
         Path driverJar = dir.resolve("postgresql.jar");
-        Path java = payloadDir.resolve("jre").resolve("bin").resolve("java.exe");
+        Path java = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
         for (Path required : List.of(bootstrapJar, driverJar, java)) {
             if (!Files.isRegularFile(required)) {
                 throw new LauncherException("数据库引导载荷缺失：" + required,
@@ -1082,7 +2641,7 @@ public final class Launcher {
                         "--host", "127.0.0.1",
                         "--port", String.valueOf(ports.get("postgres")),
                         "--bootstrap-user", "xihe_bootstrap",
-                        "--database", "xihe_1"),
+                        "--database", instance.databaseName),
                 dir,
                 "db-bootstrap",
                 Map.of(
@@ -1106,8 +2665,15 @@ public final class Launcher {
 
     private Map<String, ServiceSpec> services() {
         Map<String, ServiceSpec> services = new LinkedHashMap<>();
-        Path pgData = dataRoot.resolve("data").resolve("pg");
-        Path jre = payloadDir.resolve("jre").resolve("bin").resolve("java.exe");
+        Path pgData = dataDir.resolve("pg");
+        Path blobs = instance.path("blobs", dataDir.resolve("blobs"));
+        Path workspaces = instance.path("workspaces", dataDir.resolve("workspaces"));
+        Path runtimeState = instance.path("runtimeState", dataDir.resolve("runtime-state"));
+        Path mcpPackages = instance.path("mcpPackages", dataDir.resolve("mcp-packages"));
+        Path mxcRoot = instance.path("mxcRoot", dataDir.resolve("mxc"));
+        Path nodeRoot = instance.path("nodeRoot", dataDir.resolve("node"));
+        Path plugins = instance.path("plugins", dataDir.resolve("plugins"));
+        Path jre = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
         int pgPort = ports.get("postgres");
         int cpPort = ports.get("cp");
         int agentPort = ports.get("agent");
@@ -1118,7 +2684,17 @@ public final class Launcher {
         Map<String, String> common = new LinkedHashMap<>();
         common.put("XIHE_ENV", SECURITY_ENV_CP);
         common.put("XIHE_LOAD_DOTENV", "0");
-        common.put("XIHE_STACK_ID", "stack-1");
+        common.put("XIHE_INSTANCE_ID", instance.id);
+        common.put("XIHE_INSTANCE_PURPOSE", instance.purpose);
+        common.put("XIHE_STACK_ID", instance.stackId);
+        common.put("XIHE_SANDBOX_STACK_ID", instance.stackId);
+        common.put("XIHE_DATA_DIR", dataDir.toString());
+        common.put("XIHE_APP_VERSION", instance.appVersion);
+        common.put("XIHE_GIT_COMMIT", instance.gitCommit);
+        common.put("XIHE_PG_VERSION", instance.pgVersion);
+        common.put("XIHE_NODE_VERSION", instance.nodeVersion);
+        common.put("XIHE_MXC_VERSION", instance.mxcVersion);
+        common.put("XIHE_DB_SCHEMA_VERSION", instance.dbSchemaVersion);
         common.put("XIHE_LOG_DIR", logsDir.toString());
         common.put("XIHE_CP_URL", cpUrl);
         common.put("XIHE_CP_BASE_URL", cpUrl);
@@ -1132,9 +2708,9 @@ public final class Launcher {
 
         services.put("pg", new ServiceSpec(
                 "pg",
-                payloadDir.resolve("pgsql").resolve("bin").resolve("postgres.exe"),
+                pgPayloadDir().resolve("bin").resolve("postgres.exe"),
                 List.of("-D", pgData.toString(), "-p", String.valueOf(pgPort), "-c", "listen_addresses=127.0.0.1"),
-                payloadDir.resolve("pgsql").resolve("bin"),
+                pgPayloadDir().resolve("bin"),
                 pgPort,
                 null,
                 Map.of(),
@@ -1143,10 +2719,10 @@ public final class Launcher {
         Map<String, String> cpEnv = new LinkedHashMap<>(common);
         cpEnv.put("XIHE_CP_PORT", String.valueOf(cpPort));
         cpEnv.put("SERVER_ADDRESS", "127.0.0.1");
-        cpEnv.put("XIHE_CP_DATASOURCE_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/xihe_1");
+        cpEnv.put("XIHE_CP_DATASOURCE_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/" + instance.databaseName);
         cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe_cp_app");
         cpEnv.put("XIHE_CP_DATASOURCE_PASSWORD", requireSecret(secrets, "pg.cp.password"));
-        cpEnv.put("SPRING_FLYWAY_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/xihe_1");
+        cpEnv.put("SPRING_FLYWAY_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/" + instance.databaseName);
         cpEnv.put("SPRING_FLYWAY_USER", "xihe_migrator");
         cpEnv.put("SPRING_FLYWAY_PASSWORD", requireSecret(secrets, "pg.migrator.password"));
         cpEnv.put("XIHE_DEV_ADMIN_PASSWORD", requireSecret(secrets, "admin.password"));
@@ -1159,13 +2735,17 @@ public final class Launcher {
         cpEnv.put("XIHE_AGENT_URL", "http://127.0.0.1:" + agentPort + "/internal/v1/agent/chat");
         cpEnv.put("XIHE_AGENT_BASE_URL", "http://127.0.0.1:" + agentPort);
         cpEnv.put("XIHE_RUNTIME_URL", "http://127.0.0.1:" + runtimePort);
-        cpEnv.put("XIHE_UI_STATIC_ROOT", payloadDir.resolve("ui").toString());
-        cpEnv.put("XIHE_ATTACHMENTS_BASE_PATH", dataRoot.resolve("data").resolve("attachments").toString());
-        cpEnv.put("XIHE_WORKSPACE_HOST_ROOT", dataRoot.resolve("data").resolve("workspaces").toString());
-        cpEnv.put("XIHE_RUNTIME_STATE_DIR", dataRoot.resolve("data").resolve("runtime-state").toString());
+        cpEnv.put("XIHE_UI_STATIC_ROOT", appPayloadDir().resolve("ui").toString());
+        cpEnv.put("XIHE_FILES_BASE_PATH", blobs.toString());
+        cpEnv.put("XIHE_WORKSPACE_HOST_ROOT", workspaces.toString());
+        cpEnv.put("XIHE_RUNTIME_STATE_DIR", runtimeState.toString());
+        cpEnv.put("XIHE_WORKSPACE_MXC_INSTALL_DIR", mxcRoot.toString());
+        cpEnv.put("CP_MCP_PACKAGE_ROOT", mcpPackages.toString());
+        cpEnv.put("CP_MCP_NODE_ROOT", nodeRoot.toString());
+        cpEnv.put("CP_PLUGIN_PACKAGE_ROOT", plugins.toString());
         cpEnv.put("XIHE_WORKSPACE_DOCKER_BACKEND", "disabled");
         cpEnv.put("XIHE_CHANNEL_ENABLED", "true");
-        cpEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", BROWSER_ALLOWED_ORIGINS_DEFAULT);
+        cpEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", String.join(",", instance.browserAllowedOrigins));
         // PLAN-0758 (D-787): the retired local single-user mode is gone. D-1818 (task-205): the
         // packaged launcher seeds admin@xihe.local (XIHE_SEED_ADMIN above) with the generated
         // admin.password, so a fresh install boots WITH the instance owner named in FIRST-RUN.txt;
@@ -1173,8 +2753,9 @@ public final class Launcher {
         services.put("cp", new ServiceSpec(
                 "cp",
                 jre,
-                List.of("-XX:+ExitOnOutOfMemoryError", "-jar", payloadDir.resolve("cp").resolve("xihe-control-plane.jar").toString()),
-                payloadDir.resolve("cp"),
+                List.of("-XX:+ExitOnOutOfMemoryError", "-jar",
+                        appPayloadDir().resolve("cp").resolve("xihe-control-plane.jar").toString()),
+                appPayloadDir().resolve("cp"),
                 cpPort,
                 "/actuator/health",
                 cpEnv,
@@ -1184,9 +2765,9 @@ public final class Launcher {
         agentEnv.put("XIHE_AGENT_PORT", String.valueOf(agentPort));
         services.put("agent", new ServiceSpec(
                 "agent",
-                payloadDir.resolve("agent").resolve("xihe-agent-onedir.exe"),
+                appPayloadDir().resolve("agent").resolve("xihe-agent-onedir.exe"),
                 List.of(),
-                payloadDir.resolve("agent"),
+                appPayloadDir().resolve("agent"),
                 agentPort,
                 "/internal/v1/agent/health",
                 agentEnv,
@@ -1196,14 +2777,15 @@ public final class Launcher {
         runtimeEnv.put("XIHE_RUNTIME_PORT", String.valueOf(runtimePort));
         runtimeEnv.put("XIHE_CHANNEL_URL", cpUrl);
         runtimeEnv.put("XIHE_WORKSPACE_IMAGE", "xihe/workspace:latest");
-        runtimeEnv.put("XIHE_WORKSPACE_HOST_ROOT", dataRoot.resolve("data").resolve("workspaces").toString());
-        runtimeEnv.put("XIHE_RUNTIME_STATE_DIR", dataRoot.resolve("data").resolve("runtime-state").toString());
-        runtimeEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", BROWSER_ALLOWED_ORIGINS_DEFAULT);
+        runtimeEnv.put("XIHE_WORKSPACE_HOST_ROOT", workspaces.toString());
+        runtimeEnv.put("XIHE_RUNTIME_STATE_DIR", runtimeState.toString());
+        runtimeEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", String.join(",", instance.browserAllowedOrigins));
+        runtimeEnv.put("XIHE_WORKSPACE_MXC_INSTALL_DIR", mxcRoot.toString());
         services.put("runtime", new ServiceSpec(
                 "runtime",
-                payloadDir.resolve("runtime").resolve("xihe-runtime.exe"),
+                appPayloadDir().resolve("runtime").resolve("xihe-runtime.exe"),
                 List.of(),
-                payloadDir.resolve("runtime"),
+                appPayloadDir().resolve("runtime"),
                 runtimePort,
                 "/health",
                 runtimeEnv,
@@ -1228,9 +2810,12 @@ public final class Launcher {
 
     private int start() throws Exception {
         Files.createDirectories(dataRoot);
-        Files.createDirectories(dataRoot.resolve("data").resolve("attachments"));
-        Files.createDirectories(dataRoot.resolve("data").resolve("workspaces"));
-        Files.createDirectories(dataRoot.resolve("data").resolve("runtime-state"));
+        for (String key : List.of("blobs", "workspaces", "runtimeState", "mcpPackages", "mxcRoot", "nodeRoot", "plugins")) {
+            Files.createDirectories(instance.path(key, dataDir.resolve(key)));
+        }
+        Files.createDirectories(dataDir.resolve("pg"));
+        Files.createDirectories(configDir);
+        Files.createDirectories(runDir);
         Files.createDirectories(dataRoot.resolve("secrets"));
         // PLAN-0650: the log is truncated BEFORE any work so the first-run lines (payload extract,
         // initdb) and the security attestation survive. Before this change truncation happened
@@ -1242,18 +2827,27 @@ public final class Launcher {
         this.secrets = loadOrCreateSecrets();
         ensureFirstRunPendingMarker();
         requireAllSecrets(secrets);
+        instance.desiredState = "running";
+        writeInstanceManifest(instance);
+        respectStartBackoff();
         // A-1 positive evidence: what we are about to hand the CP. The negative gate below is the
         // real proof, because only the CP's own log can say which mode it actually booted in.
         attestSecurity(SECURITY_ENV_CP, securityEnv(secrets));
         ensurePostgresPayload();
         ensurePostgresCluster();
+        refreshRuntimeVersions(instance, args);
+        writeInstanceManifest(instance);
 
-        log("start install=" + installDir + " data=" + dataRoot
+        log("start instance=" + instance.id + " purpose=" + instance.purpose
+                + " app=" + instance.appVersion + " pg=" + instance.pgVersion
+                + " node=" + instance.nodeVersion + " mxc=" + instance.mxcVersion
+                + " install=" + installDir + " data=" + dataRoot
                 + " ports ui=" + ports.get("ui") + " cp=" + ports.get("cp") + " agent=" + ports.get("agent")
                 + " runtime=" + ports.get("runtime") + " pg=" + ports.get("postgres"));
         log("order: " + String.join(" -> ", PHASE_ORDER) + " (gated)");
 
         Map<String, ServiceSpec> services = services();
+        this.activeServices = services;
         Map<String, ProcessRecord> previous = readPidFile();
         for (Map.Entry<String, ServiceSpec> entry : services.entrySet()) {
             ProcessRecord prior = previous.get(entry.getKey());
@@ -1279,7 +2873,7 @@ public final class Launcher {
                 // Record pids as soon as they exist: if a later phase fails, `--stop` must still be
                 // able to find the processes we already started (a failed start must not leak an
                 // untracked PostgreSQL, which is exactly what a pid-file-at-the-end design does).
-                writePidFile(services);
+                writeRuntimeState(services, "starting", null, 0, null);
             }
             ProcessRecord record = new ProcessRecord(name, spec.pid, spec.port, spec.exe == null ? "" : spec.exe.toString(),
                     Instant.now().toString());
@@ -1324,7 +2918,7 @@ public final class Launcher {
             }
         }
 
-        writePidFile(services);
+        writeRuntimeState(services, "ready", null, 0, null);
         String url = "http://127.0.0.1:" + ports.get("cp") + "/";
         System.out.println("[launcher] XH is up");
         for (String name : PHASE_ORDER) {
@@ -1380,6 +2974,7 @@ public final class Launcher {
         }
         System.err.println("[launcher] next: " + hint);
         log("FAILED step=" + phase + " reason=" + reason);
+        recordStartFailure(phase + ": " + reason);
         writeDiagnostic(phase, reason, hint, started);
         return exitCode;
     }
@@ -1428,12 +3023,14 @@ public final class Launcher {
                     <div class="box"><strong>原因</strong><pre>%s</pre></div>
                     <div class="box"><strong>怎么修</strong><pre>%s</pre></div>
                     <div class="box"><strong>已经启动的进程（保留供排查）</strong><ul>%s</ul>
-                      <p class="muted">排查完请点开始菜单「停止 XH」，否则这些进程会一直占用 12631–12634 端口。</p></div>
+                      <p class="muted">排查完请点开始菜单「停止 XH」，否则这些进程会一直占用本实例端口 %s。</p></div>
                     <div class="box"><strong>日志目录</strong><pre>%s</pre>
                       <p class="muted">先看 launcher.log（每个阶段的探针时间/URL/HTTP 状态），再看对应服务的 .err.log。</p></div>
                     <div class="box"><strong>本版本未包含的能力</strong>%s</div>
                     </body></html>
-                    """.formatted(html(phase), html(reason), html(hint), services, html(logsDir.toString()), notIncluded);
+                    """.formatted(html(phase), html(reason), html(hint), services,
+                    html(ports == null ? "<端口未加载>" : ports.values().toString()),
+                    html(logsDir.toString()), notIncluded);
             Path file = logsDir.resolve("diagnostic.html");
             Files.writeString(file, page, StandardCharsets.UTF_8);
             log("diagnostic page: " + file);
@@ -1646,15 +3243,34 @@ public final class Launcher {
                 + " elapsed=" + String.format(Locale.ROOT, "%.2fs", probe.elapsedMs / 1000.0));
     }
 
-    /* -------------------------------------------------------------- pid file */
+    /* ----------------------------------------------------------- runtime state */
 
-    private Path pidFile() {
-        return logsDir.resolve(PID_FILE);
+    private Path runtimeFile() {
+        return dataRoot.resolve(RUNTIME_FILE);
+    }
+
+    private RuntimeSnapshot readRuntimeState() {
+        RuntimeSnapshot state = new RuntimeSnapshot();
+        Path file = runtimeFile();
+        if (!Files.isRegularFile(file)) {
+            return state;
+        }
+        try {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            state.phase = firstNonBlank(jsonString(text, "phase"), "unknown");
+            state.lastError = jsonString(text, "lastError");
+            state.failureCount = jsonInt(text, "failureCount", 0);
+            state.backoffUntil = jsonString(text, "backoffUntil");
+            state.startedAt = jsonString(text, "startedAt");
+        } catch (IOException error) {
+            log("runtime state unreadable: " + error.getMessage());
+        }
+        return state;
     }
 
     private Map<String, ProcessRecord> readPidFile() {
         Map<String, ProcessRecord> records = new LinkedHashMap<>();
-        Path file = pidFile();
+        Path file = runtimeFile();
         if (!Files.isRegularFile(file)) {
             return records;
         }
@@ -1669,37 +3285,95 @@ public final class Launcher {
                 records.put(record.service, record);
             }
         } catch (IOException error) {
-            log("pid file unreadable: " + error.getMessage());
+            log("runtime state unreadable: " + error.getMessage());
         }
         return records;
     }
 
-    private void writePidFile(Map<String, ServiceSpec> services) throws IOException {
-        Files.createDirectories(logsDir);
+    private void writeRuntimeState(Map<String, ServiceSpec> services, String phase, String lastError,
+            int failureCount, Instant backoffUntil) throws IOException {
+        RuntimeSnapshot previous = readRuntimeState();
+        String startedAt = firstNonBlank(previous.startedAt, Instant.now().toString());
         StringBuilder json = new StringBuilder();
         json.append("{\n");
-        json.append("  \"stackId\": \"stack-1\",\n");
+        json.append("  \"schemaVersion\": ").append(INSTANCE_SCHEMA_VERSION).append(",\n");
+        json.append("  \"instanceId\": ").append(quote(instance.id)).append(",\n");
+        json.append("  \"stackId\": ").append(quote(instance.stackId)).append(",\n");
+        json.append("  \"desiredState\": ").append(quote(instance.desiredState)).append(",\n");
+        json.append("  \"phase\": ").append(quote(phase)).append(",\n");
+        json.append("  \"runtimeCacheRoot\": ").append(quote(instance.runtimeCacheRoot.toString())).append(",\n");
+        json.append("  \"appPayload\": ").append(quote(appPayloadDir().toString())).append(",\n");
+        json.append("  \"pgPayload\": ").append(quote(pgPayloadDir().toString())).append(",\n");
         json.append("  \"installDir\": ").append(quote(installDir.toString())).append(",\n");
-        json.append("  \"startedAt\": ").append(quote(Instant.now().toString())).append(",\n");
+        json.append("  \"dataRoot\": ").append(quote(dataRoot.toString())).append(",\n");
+        json.append("  \"startedAt\": ").append(quote(startedAt)).append(",\n");
+        json.append("  \"updatedAt\": ").append(quote(Instant.now().toString())).append(",\n");
+        json.append("  \"failureCount\": ").append(failureCount).append(",\n");
+        if (lastError != null && !lastError.isBlank()) {
+            json.append("  \"lastError\": ").append(quote(lastError)).append(",\n");
+        }
+        if (backoffUntil != null) {
+            json.append("  \"backoffUntil\": ").append(quote(backoffUntil.toString())).append(",\n");
+        }
         json.append("  \"services\": {\n");
         List<String> entries = new ArrayList<>();
         for (String name : PHASE_ORDER) {
             ServiceSpec spec = services.get(name);
+            if (spec == null) {
+                continue;
+            }
             entries.add("    " + quote(name) + ": {\"pid\": " + spec.pid + ", \"port\": " + spec.port
                     + ", \"exe\": " + quote(spec.exe == null ? "" : spec.exe.toString())
                     + ", \"startedAt\": " + quote(Instant.now().toString()) + "}");
         }
         json.append(String.join(",\n", entries)).append('\n');
         json.append("  }\n}\n");
-        Files.writeString(pidFile(), json.toString(), StandardCharsets.UTF_8);
+        atomicWriteUtf8(runtimeFile(), json.toString());
+    }
+
+    private void recordStartFailure(String reason) {
+        RuntimeSnapshot previous = readRuntimeState();
+        int failures = Math.max(0, previous.failureCount) + 1;
+        long exponent = Math.min(5, Math.max(0, failures - 1));
+        long delayMs = Math.min(MAX_BACKOFF_MS, 1_000L << exponent);
+        try {
+            writeRuntimeState(activeServices == null ? Map.of() : activeServices, "failed", reason,
+                    failures, Instant.now().plusMillis(delayMs));
+        } catch (IOException error) {
+            log("WARN: could not write runtime failure state: " + error.getMessage());
+        }
+    }
+
+    private void respectStartBackoff() {
+        RuntimeSnapshot previous = readRuntimeState();
+        if (!"failed".equals(previous.phase) || previous.backoffUntil == null) {
+            return;
+        }
+        try {
+            long remaining = Duration.between(Instant.now(), Instant.parse(previous.backoffUntil)).toMillis();
+            if (remaining <= 0) {
+                return;
+            }
+            if (remaining > 10_000) {
+                throw new LauncherException("实例 " + instance.id + " 启动退避中，剩余 "
+                        + (remaining / 1000) + "s",
+                        "等待退避结束再启动；运行时状态见 " + runtimeFile());
+            }
+            log("start backoff: waiting " + remaining + "ms after previous failure");
+            sleep(remaining);
+        } catch (java.time.format.DateTimeParseException error) {
+            log("WARN: ignoring invalid runtime backoffUntil: " + previous.backoffUntil);
+        }
     }
 
     /* ------------------------------------------------------------------ stop */
 
     private int stop() throws Exception {
+        instance.desiredState = "stopped";
+        writeInstanceManifest(instance);
         Map<String, ProcessRecord> records = readPidFile();
         if (records.isEmpty()) {
-            System.out.println("[launcher] no pid file at " + pidFile() + " (nothing to stop)");
+            System.out.println("[launcher] no runtime state at " + runtimeFile() + " (nothing to stop)");
         }
         // PostgreSQL first, and gracefully: `taskkill` on postgres.exe is a crash and forces WAL
         // recovery on the next start. pg_ctl exists in the zonky payload (postgres/initdb/pg_ctl).
@@ -1723,18 +3397,18 @@ public final class Launcher {
                 }
             }
         }
-        Files.deleteIfExists(pidFile());
+        writeRuntimeState(Map.of(), "stopped", null, 0, null);
         List<String> residual = residualListeners(records);
         System.out.println("[launcher] residual listeners on our ports: "
                 + (residual.isEmpty() ? "none" : String.join(" ", residual)));
-        System.out.println("[launcher] pid file removed=" + !Files.exists(pidFile()));
+        System.out.println("[launcher] runtime state: " + runtimeFile() + " (stopped)");
         log("stop residual=" + residual);
         return residual.isEmpty() && failures == 0 ? 0 : 1;
     }
 
     private void gracefulPostgresStop() {
-        Path pgData = dataRoot.resolve("data").resolve("pg");
-        Path pgCtl = payloadDir.resolve("pgsql").resolve("bin").resolve("pg_ctl.exe");
+        Path pgData = dataDir.resolve("pg");
+        Path pgCtl = pgPayloadDir().resolve("bin").resolve("pg_ctl.exe");
         if (!Files.isRegularFile(pgCtl) || !Files.isRegularFile(pgData.resolve("PG_VERSION"))) {
             return;
         }
@@ -1759,15 +3433,17 @@ public final class Launcher {
                 System.out.println("[launcher] cleanup-on-failure: killed " + name + " pid=" + spec.pid);
             }
         }
-        try {
-            Files.deleteIfExists(pidFile());
-        } catch (IOException cleanupFailure) {
-            log("cleanup-on-failure: pid file not removed: " + cleanupFailure.getMessage());
-        }
+        // The failed start records its terminal runtime state after cleanup; no separate pid file.
     }
 
     private List<String> residualListeners(Map<String, ProcessRecord> records) {
         List<String> residual = new ArrayList<>();
+        Set<Integer> ownedPids = new HashSet<>();
+        for (ProcessRecord record : records.values()) {
+            if (record != null && record.pid > 0) {
+                ownedPids.add(record.pid);
+            }
+        }
         String output = runProcess(List.of("netstat", "-ano", "-p", "tcp"), null, "netstat").output;
         for (String line : output.split("\r?\n")) {
             String[] parts = line.trim().split("\\s+");
@@ -1787,6 +3463,9 @@ public final class Launcher {
                 continue;
             }
             int pid = Integer.parseInt(parts[parts.length - 1]);
+            if (ownedPids.contains(pid)) {
+                continue;
+            }
             residual.add(port + "(pid=" + pid + ")");
         }
         return residual;
@@ -1797,8 +3476,14 @@ public final class Launcher {
     private int status() throws Exception {
         this.secrets = loadOrCreateSecrets();
         Map<String, ProcessRecord> records = readPidFile();
+        RuntimeSnapshot runtime = readRuntimeState();
         boolean ok = true;
-        System.out.println("[launcher] status stack-1 install=" + installDir);
+        System.out.println("[launcher] status instance=" + instance.id + " purpose=" + instance.purpose
+                + " app=" + instance.appVersion + " pg=" + instance.pgVersion
+                + " node=" + instance.nodeVersion + " mxc=" + instance.mxcVersion
+                + " stack=" + instance.stackId + " desired=" + instance.desiredState
+                + " phase=" + runtime.phase);
+        System.out.println("[launcher] install=" + installDir + " data=" + dataRoot);
         Map<String, ServiceSpec> services = services();
         for (String name : PHASE_ORDER) {
             ServiceSpec spec = services.get(name);
@@ -1892,7 +3577,8 @@ public final class Launcher {
     private void appendLog(String line) {
         try {
             Files.createDirectories(logsDir);
-            Files.writeString(logFile(), line + System.lineSeparator(), StandardCharsets.UTF_8,
+            String scope = instance == null ? "" : "instance=" + instance.id + " ";
+            Files.writeString(logFile(), scope + line + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException ignored) {
             // logging must never break supervision
@@ -1953,6 +3639,51 @@ public final class Launcher {
             this.exitCode = exitCode;
             this.output = output == null ? "" : output;
         }
+    }
+
+    private static final class InstanceManifest {
+        int schemaVersion = INSTANCE_SCHEMA_VERSION;
+        String id = "";
+        String name = "";
+        String purpose = "production";
+        Path dataRoot;
+        Path runtimeCacheRoot;
+        String stackId = "";
+        String databaseName = "";
+        Map<String, Integer> ports = new LinkedHashMap<>();
+        String appVersion = "unknown";
+        String gitCommit = "unknown";
+        String pgVersion = "bundled";
+        String nodeVersion = "unknown";
+        String mxcVersion = "unknown";
+        String dbSchemaVersion = "unknown";
+        boolean autoStart;
+        String desiredState = "stopped";
+        String createdAt = "";
+        String updatedAt = "";
+        List<String> browserAllowedOrigins = new ArrayList<>();
+        Map<String, String> paths = new LinkedHashMap<>();
+        Path source;
+
+        Path path(String key, Path fallback) {
+            String raw = paths.get(key);
+            if (raw == null || raw.isBlank()) {
+                return fallback.toAbsolutePath().normalize();
+            }
+            Path value = Path.of(raw);
+            if (!value.isAbsolute()) {
+                value = dataRoot.resolve(value);
+            }
+            return value.toAbsolutePath().normalize();
+        }
+    }
+
+    private static final class RuntimeSnapshot {
+        String phase = "unknown";
+        String lastError = null;
+        int failureCount;
+        String backoffUntil = null;
+        String startedAt = null;
     }
 
     private static final class ServiceSpec {

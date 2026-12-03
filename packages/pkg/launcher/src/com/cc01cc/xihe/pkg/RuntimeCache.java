@@ -1,0 +1,399 @@
+package com.cc01cc.xihe.pkg;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Shared, versioned runtime cache.
+ *
+ * <p>The shared cache stores immutable source trees. Instances may consume those trees through
+ * ordinary per-instance views (preferring hard links so the bytes are reused without sharing a
+ * writable directory). No instance is ever pointed at a writable shared directory.</p>
+ */
+final class RuntimeCache {
+
+    static final String MARKER = ".xh-runtime.json";
+    static final String VIEW_MARKER = ".xh-runtime-view.json";
+    static final Set<String> KINDS = Set.of("app", "pgsql", "node", "mxc");
+
+    private final Path root;
+
+    RuntimeCache(Path root) {
+        this.root = root.toAbsolutePath().normalize();
+    }
+
+    Path root() {
+        return root;
+    }
+
+    Path versionDir(String kind, String version) {
+        return root.resolve(normalizeKind(kind)).resolve(normalizeVersion(version));
+    }
+
+    Result ensureVersion(String kind, String version, Path source, List<String> required)
+            throws IOException {
+        String safeKind = normalizeKind(kind);
+        String safeVersion = normalizeVersion(version);
+        List<String> requiredPaths = normalizeRequired(required);
+        Path target = versionDir(safeKind, safeVersion);
+        if (verifyVersion(safeKind, safeVersion, requiredPaths)) {
+            return new Result(target, true);
+        }
+        if (Files.exists(target)) {
+            quarantine(target, safeKind, safeVersion, "invalid");
+        }
+        if (source == null || !Files.isDirectory(source)) {
+            throw new IOException("cache source is not a directory: " + source);
+        }
+
+        Path stagingRoot = root.resolve(safeKind).resolve(".staging");
+        Files.createDirectories(stagingRoot);
+        Path staging = stagingRoot.resolve(safeVersion + "-" + UUID.randomUUID());
+        try {
+            copyTree(source, staging);
+            for (String relative : requiredPaths) {
+                if (!Files.isRegularFile(staging.resolve(relative))) {
+                    throw new IOException("cache source missing required file " + relative + ": " + source);
+                }
+            }
+            Files.createDirectories(target.getParent());
+            if (Files.exists(target)) {
+                quarantine(target, safeKind, safeVersion, "race");
+            }
+            writeMarker(staging, safeKind, safeVersion, requiredPaths);
+            atomicMove(staging, target);
+            return new Result(target, false);
+        } finally {
+            deleteTreeQuietly(staging);
+            pruneEmpty(stagingRoot);
+        }
+    }
+
+    boolean verifyVersion(String kind, String version, List<String> required) {
+        String safeKind = normalizeKind(kind);
+        String safeVersion = normalizeVersion(version);
+        Path target = versionDir(safeKind, safeVersion);
+        Path marker = target.resolve(MARKER);
+        if (!Files.isDirectory(target) || !Files.isRegularFile(marker)) {
+            return false;
+        }
+        try {
+            String text = Files.readString(marker, StandardCharsets.UTF_8);
+            if (!safeKind.equals(jsonString(text, "kind"))
+                    || !safeVersion.equals(jsonString(text, "version"))) {
+                return false;
+            }
+            for (String relative : normalizeRequired(required)) {
+                Path file = target.resolve(relative).normalize();
+                if (!file.startsWith(target) || !Files.isRegularFile(file)) {
+                    return false;
+                }
+                String expected = jsonString(text, relative);
+                if (expected == null || !expected.equalsIgnoreCase(sha256(file))) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    Path materializeDirectory(String kind, String version, Path sourceVersion, Path target)
+            throws IOException {
+        String safeKind = normalizeKind(kind);
+        String safeVersion = normalizeVersion(version);
+        Path source = sourceVersion.toAbsolutePath().normalize();
+        if (viewMatches(target, safeKind, safeVersion, source)) {
+            return target;
+        }
+        Files.createDirectories(target.getParent());
+        Path staging = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID());
+        try {
+            copyTree(source, staging);
+            writeViewMarker(staging, safeKind, safeVersion, source);
+            if (Files.exists(target)) {
+                Path staleRoot = target.getParent().resolve(".stale");
+                Files.createDirectories(staleRoot);
+                atomicMove(target, staleRoot.resolve(target.getFileName() + "-" + Instant.now().toEpochMilli()));
+            }
+            atomicMove(staging, target);
+            return target;
+        } finally {
+            deleteTreeQuietly(staging);
+        }
+    }
+
+    boolean deleteIfUnreferenced(String kind, String version, Path instancesRoot) throws IOException {
+        String safeKind = normalizeKind(kind);
+        String safeVersion = normalizeVersion(version);
+        List<String> refs = references(safeKind, safeVersion, instancesRoot);
+        if (!refs.isEmpty()) {
+            return false;
+        }
+        Path target = versionDir(safeKind, safeVersion);
+        if (Files.exists(target)) {
+            quarantine(target, safeKind, safeVersion, "deleted");
+        }
+        return true;
+    }
+
+    List<String> references(String kind, String version, Path instancesRoot) throws IOException {
+        String field = switch (normalizeKind(kind)) {
+            case "app" -> "appVersion";
+            case "pgsql" -> "pgVersion";
+            case "node" -> "nodeVersion";
+            case "mxc" -> "mxcVersion";
+            default -> throw new IllegalArgumentException("unsupported cache kind: " + kind);
+        };
+        List<String> refs = new ArrayList<>();
+        if (instancesRoot == null || !Files.isDirectory(instancesRoot)) {
+            return refs;
+        }
+        try (Stream<Path> walk = Files.walk(instancesRoot, 3)) {
+            for (Path manifest : walk
+                    .filter(Files::isRegularFile)
+                    .filter(path -> "instance.json".equals(path.getFileName().toString()))
+                    .toList()) {
+                try {
+                    String text = Files.readString(manifest, StandardCharsets.UTF_8);
+                    String declared = jsonString(text, field);
+                    if (version.equals(declared)) {
+                        String id = jsonString(text, "instanceId");
+                        refs.add(id == null || id.isBlank() ? manifest.getParent().getFileName().toString() : id);
+                    }
+                } catch (IOException ignored) {
+                    // A corrupt instance manifest is not allowed to authorize deletion.
+                    refs.add(manifest.getParent().getFileName().toString() + "(unreadable)");
+                }
+            }
+        }
+        return refs;
+    }
+
+    private boolean viewMatches(Path target, String kind, String version, Path source) {
+        Path marker = target.resolve(VIEW_MARKER);
+        if (!Files.isDirectory(target) || !Files.isRegularFile(marker)) {
+            return false;
+        }
+        try {
+            String text = Files.readString(marker, StandardCharsets.UTF_8);
+            return kind.equals(jsonString(text, "kind"))
+                    && version.equals(jsonString(text, "version"))
+                    && source.toString().equals(jsonString(text, "source"));
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    private void writeMarker(Path directory, String kind, String version, List<String> required)
+            throws IOException {
+        StringBuilder json = new StringBuilder();
+        json.append("{\n");
+        json.append("  \"schemaVersion\": 1,\n");
+        json.append("  \"kind\": ").append(quote(kind)).append(",\n");
+        json.append("  \"version\": ").append(quote(version)).append(",\n");
+        json.append("  \"createdAt\": ").append(quote(Instant.now().toString())).append(",\n");
+        json.append("  \"required\": {\n");
+        List<String> entries = new ArrayList<>();
+        for (String relative : required) {
+            entries.add("    " + quote(relative) + ": " + quote(sha256(directory.resolve(relative))));
+        }
+        json.append(String.join(",\n", entries)).append("\n  }\n}\n");
+        Files.writeString(directory.resolve(MARKER), json.toString(), StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+    }
+
+    private void writeViewMarker(Path directory, String kind, String version, Path source)
+            throws IOException {
+        String json = String.join(System.lineSeparator(),
+                "{",
+                "  \"schemaVersion\": 1,",
+                "  \"kind\": " + quote(kind) + ",",
+                "  \"version\": " + quote(version) + ",",
+                "  \"source\": " + quote(source.toString()) + ",",
+                "  \"createdAt\": " + quote(Instant.now().toString()),
+                "}",
+                "");
+        Files.writeString(directory.resolve(VIEW_MARKER), json, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+    }
+
+    private void copyTree(Path source, Path target) throws IOException {
+        List<Path> entries;
+        try (Stream<Path> walk = Files.walk(source)) {
+            entries = walk.sorted().toList();
+        }
+        for (Path entry : entries) {
+            Path relative = source.relativize(entry);
+            if (relative.toString().isBlank()) {
+                continue;
+            }
+            if (Files.isSymbolicLink(entry)) {
+                throw new IOException("runtime cache source contains a symbolic link: " + entry);
+            }
+            Path destination = target.resolve(relative);
+            if (Files.isDirectory(entry)) {
+                Files.createDirectories(destination);
+                continue;
+            }
+            if (MARKER.equals(entry.getFileName().toString())
+                    || VIEW_MARKER.equals(entry.getFileName().toString())) {
+                continue;
+            }
+            Files.createDirectories(destination.getParent());
+            Files.copy(entry, destination, StandardCopyOption.COPY_ATTRIBUTES);
+        }
+    }
+
+    private void quarantine(Path target, String kind, String version, String reason) throws IOException {
+        Path quarantineRoot = root.resolve(kind).resolve(".quarantine");
+        Files.createDirectories(quarantineRoot);
+        Path destination = quarantineRoot.resolve(version + "-" + reason + "-" + Instant.now().toEpochMilli());
+        atomicMove(target, destination);
+    }
+
+    private static void atomicMove(Path source, Path target) throws IOException {
+        Files.createDirectories(target.getParent());
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unavailable) {
+            Files.move(source, target);
+        }
+    }
+
+    private static void deleteTreeQuietly(Path root) {
+        if (root == null || !Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(root)) {
+            for (Path path : walk.sorted((left, right) -> right.getNameCount() - left.getNameCount()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException ignored) {
+            // A failed staging cleanup is quarantined by the next import attempt.
+        }
+    }
+
+    private static void pruneEmpty(Path directory) {
+        if (directory == null || !Files.isDirectory(directory)) {
+            return;
+        }
+        try (Stream<Path> entries = Files.list(directory)) {
+            if (entries.findAny().isEmpty()) {
+                Files.deleteIfExists(directory);
+            }
+        } catch (IOException ignored) {
+            // best effort
+        }
+    }
+
+    private static String normalizeKind(String kind) {
+        String value = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        if (!KINDS.contains(value)) {
+            throw new IllegalArgumentException("cache kind must be one of app,pgsql,node,mxc: " + kind);
+        }
+        return value;
+    }
+
+    private static String normalizeVersion(String version) {
+        String value = version == null ? "" : version.trim();
+        if (!value.matches("[A-Za-z0-9][A-Za-z0-9._+-]{0,127}")) {
+            throw new IllegalArgumentException("unsafe cache version: " + version);
+        }
+        return value;
+    }
+
+    private static List<String> normalizeRequired(List<String> required) {
+        LinkedHashSet<String> normalized = new LinkedHashSet<>();
+        if (required != null) {
+            for (String raw : required) {
+                if (raw == null || raw.isBlank()) {
+                    continue;
+                }
+                Path path = Path.of(raw).normalize();
+                if (path.isAbsolute() || path.startsWith("..")) {
+                    throw new IllegalArgumentException("required cache path must be relative: " + raw);
+                }
+                normalized.add(path.toString().replace('\\', '/'));
+            }
+        }
+        return List.copyOf(normalized);
+    }
+
+    static String sha256(Path file) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 unavailable", error);
+        }
+        try (InputStream input = Files.newInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                digest.update(buffer, 0, read);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static String jsonString(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+                + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(json);
+        return matcher.find() ? unescapeJson(matcher.group(1)) : null;
+    }
+
+    private static String unescapeJson(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c != '\\' || i + 1 >= value.length()) {
+                out.append(c);
+                continue;
+            }
+            char next = value.charAt(++i);
+            out.append(switch (next) {
+                case '"' -> '"';
+                case '\\' -> '\\';
+                case '/' -> '/';
+                case 'b' -> '\b';
+                case 'f' -> '\f';
+                case 'n' -> '\n';
+                case 'r' -> '\r';
+                case 't' -> '\t';
+                default -> next;
+            });
+        }
+        return out.toString();
+    }
+
+    private static String quote(String value) {
+        return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    }
+
+    record Result(Path path, boolean reused) {
+    }
+}

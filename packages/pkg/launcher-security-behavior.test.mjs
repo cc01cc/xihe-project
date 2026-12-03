@@ -20,7 +20,7 @@
  * fails here rather than reporting a green run that proved nothing.
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));
 const LAUNCHER = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'Launcher.java');
+const RUNTIME_CACHE = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'RuntimeCache.java');
 const MAIN_CLASS = 'com.cc01cc.xihe.pkg.Launcher';
 const CP_VALIDATOR = 'SecurityDefaultsValidator.java';
 
@@ -50,6 +51,7 @@ function findTool(name) {
 let work;
 let java;
 let classes;
+let sandboxSequence = 0;
 
 before(() => {
   const javac = findTool('javac');
@@ -57,7 +59,7 @@ before(() => {
   work = mkdtempSync(join(tmpdir(), 'xihe-bl204-'));
   classes = join(work, 'classes');
   mkdirSync(classes, { recursive: true });
-  execFileSync(javac, ['-d', classes, LAUNCHER], { stdio: 'pipe' });
+  execFileSync(javac, ['-d', classes, LAUNCHER, RUNTIME_CACHE], { stdio: 'pipe' });
 });
 
 after(() => {
@@ -74,18 +76,37 @@ function sandbox(name) {
   mkdirSync(join(install, 'app'), { recursive: true });
   const localAppData = join(root, 'localappdata');
   mkdirSync(localAppData, { recursive: true });
-  const secretsFile = join(localAppData, 'Xihe', 'secrets', 'launcher.properties');
-  const launcherLog = join(install, 'logs', 'launcher.log');
-  return { root, install, localAppData, secretsFile, launcherLog };
+  const instanceRoot = join(localAppData, 'Xihe', 'instances', 'default');
+  const secretsFile = join(instanceRoot, 'secrets', 'launcher.properties');
+  const launcherLog = join(instanceRoot, 'logs', 'launcher.log');
+  const portBase = 16_000 + sandboxSequence++ * 5;
+  writeFileSync(
+    join(install, 'app', 'ports.json'),
+    JSON.stringify({
+      stackId: `test-${portBase}`,
+      ports: {
+        ui: portBase,
+        cp: portBase + 1,
+        agent: portBase + 2,
+        runtime: portBase + 3,
+        postgres: portBase + 4,
+      },
+    }, null, 2),
+    'utf8',
+  );
+  return { root, install, localAppData, instanceRoot, secretsFile, launcherLog, portBase };
 }
 
-function selfCheck(box, scanLog) {
-  // task-21：self-check 的失败态会写 install/logs/diagnostic.html，并在没有 --no-browser 时**打开默认
+function selfCheck(box, scanLog, instanceId) {
+  // task-21：self-check 的失败态会写 <instance>/logs/diagnostic.html，并在没有 --no-browser 时**打开默认
   // 浏览器**（Launcher.writeDiagnostic）。没有这个开关，每跑一次测试就在操作员桌面上弹一个窗口，且浏览器
   // 的 user-data-dir 落在本沙盒的 LOCALAPPDATA 里、持续占着句柄，让 after() 的 rmSync 报 EPERM/ENOTEMPTY。
   const args = ['-cp', classes, MAIN_CLASS, 'self-check', '--install', box.install, '--quiet', '--no-browser'];
   if (scanLog) {
     args.push('--scan-log', scanLog);
+  }
+  if (instanceId) {
+    args.push('--instance', instanceId);
   }
   const result = spawnSync(java, args, {
     encoding: 'utf8',
@@ -95,10 +116,18 @@ function selfCheck(box, scanLog) {
 }
 
 function writeLog(box, name, body) {
-  const file = join(box.install, 'logs', name);
+  const file = join(box.root, 'fixtures', name);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body, 'utf8');
   return file;
+}
+
+function launcher(box, argv) {
+  const result = spawnSync(java, ['-cp', classes, MAIN_CLASS, ...argv], {
+    encoding: 'utf8',
+    env: { ...process.env, LOCALAPPDATA: box.localAppData },
+  });
+  return { code: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
 test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets file', () => {
@@ -108,6 +137,10 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
   assert.equal(result.code, 0, `clean self-check must pass, got ${result.code}: ${result.stderr}`);
   assert.match(result.stdout, /self-check OK/);
   assert.ok(existsSync(box.secretsFile), 'the first run must create launcher.properties');
+  assert.ok(existsSync(join(box.instanceRoot, 'instance.json')),
+    'the first run must create the instance manifest');
+  assert.ok(existsSync(join(box.instanceRoot, 'run')), 'the instance run directory must be isolated');
+  assert.ok(!existsSync(join(box.install, 'logs')), 'launcher logs must not fall back to the install directory');
   const launcherLog = readFileSync(box.launcherLog, 'utf8');
   assert.match(launcherLog, /security: env=prod keys=5\/5 allowDevKeys=false/,
     'the attestation line must state the env, the key count and the dev-key switches');
@@ -115,6 +148,646 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
     'the tmp file must be hardened BEFORE the atomic move (BL-204 A②)');
   assert.match(launcherLog, /secrets: wrote .*\(9 keys, atomic move, owner-only ACL\)/,
     'the write must report the atomic move and the owner-only ACL');
+});
+
+test('task-1825: two instances get isolated manifests, secrets, logs, ports and runtime state', () => {
+  const box = sandbox('multi-instance');
+  const alpha = launcher(box, ['status', '--install', box.install, '--instance', 'alpha',
+    '--name', 'Alpha candidate', '--purpose', 'candidate', '--no-browser']);
+  const beta = launcher(box, ['status', '--install', box.install, '--instance', 'beta',
+    '--name', 'Beta test', '--purpose', 'test', '--no-browser']);
+  assert.equal(alpha.code, 1, `an unstarted alpha must report not-up, got ${alpha.code}: ${alpha.stderr}`);
+  assert.equal(beta.code, 1, `an unstarted beta must report not-up, got ${beta.code}: ${beta.stderr}`);
+
+  const alphaRoot = join(box.localAppData, 'Xihe', 'instances', 'alpha');
+  const betaRoot = join(box.localAppData, 'Xihe', 'instances', 'beta');
+  const alphaManifest = JSON.parse(readFileSync(join(alphaRoot, 'instance.json'), 'utf8'));
+  const betaManifest = JSON.parse(readFileSync(join(betaRoot, 'instance.json'), 'utf8'));
+  assert.equal(alphaManifest.instanceId, 'alpha');
+  assert.equal(alphaManifest.displayName, 'Alpha candidate');
+  assert.equal(alphaManifest.purpose, 'candidate');
+  assert.equal(betaManifest.instanceId, 'beta');
+  assert.equal(betaManifest.purpose, 'test');
+  assert.equal(alphaManifest.schemaVersion, 1);
+  assert.equal(alphaManifest.autoStart, false);
+  assert.equal(alphaManifest.desiredState, 'stopped');
+  assert.equal(alphaManifest.dataRoot, alphaRoot);
+  assert.equal(betaManifest.dataRoot, betaRoot);
+  assert.notEqual(alphaManifest.stackId, betaManifest.stackId,
+    'each instance must not inherit a shared hardcoded stack id');
+  assert.notEqual(alphaManifest.databaseName, betaManifest.databaseName,
+    'each instance must persist its own database name');
+  const alphaPorts = new Set(Object.values(alphaManifest.ports));
+  const betaPorts = new Set(Object.values(betaManifest.ports));
+  assert.equal(alphaPorts.size, 5);
+  assert.equal(betaPorts.size, 5);
+  assert.equal([...alphaPorts].filter((port) => betaPorts.has(port)).length, 0,
+    'the two instance manifests must not share a port');
+  for (const key of ['appVersion', 'gitCommit', 'pgVersion', 'nodeVersion', 'mxcVersion', 'dbSchemaVersion']) {
+    assert.ok(Object.hasOwn(alphaManifest, key), `instance.json missing ${key}`);
+  }
+  assert.equal(alphaManifest.paths.data, join(alphaRoot, 'data'));
+  assert.equal(alphaManifest.paths.logs, join(alphaRoot, 'logs'));
+  assert.equal(alphaManifest.paths.run, join(alphaRoot, 'run'));
+  assert.equal(alphaManifest.paths.secrets, join(alphaRoot, 'secrets'));
+  assert.ok(existsSync(join(alphaRoot, 'secrets', 'launcher.properties')));
+  assert.ok(existsSync(join(betaRoot, 'secrets', 'launcher.properties')));
+  assert.notEqual(
+    readFileSync(join(alphaRoot, 'secrets', 'launcher.properties'), 'utf8'),
+    readFileSync(join(betaRoot, 'secrets', 'launcher.properties'), 'utf8'),
+    'each instance must generate its own secrets',
+  );
+  assert.ok(existsSync(join(alphaRoot, 'logs', 'launcher.log')));
+  assert.ok(existsSync(join(betaRoot, 'logs', 'launcher.log')));
+  assert.match(readFileSync(join(alphaRoot, 'logs', 'launcher.log'), 'utf8'), /instance=alpha/);
+  assert.match(readFileSync(join(betaRoot, 'logs', 'launcher.log'), 'utf8'), /instance=beta/);
+  assert.ok(!existsSync(join(box.install, 'logs')), 'install/logs is not an instance data root');
+
+  const stopAlpha = launcher(box, ['stop', '--install', box.install, '--instance', 'alpha', '--quiet']);
+  const stopBeta = launcher(box, ['stop', '--install', box.install, '--instance', 'beta', '--quiet']);
+  assert.equal(stopAlpha.code, 0, `alpha stop failed: ${stopAlpha.stderr}`);
+  assert.equal(stopBeta.code, 0, `beta stop failed: ${stopBeta.stderr}`);
+  const alphaRuntime = JSON.parse(readFileSync(join(alphaRoot, 'runtime.json'), 'utf8'));
+  const betaRuntime = JSON.parse(readFileSync(join(betaRoot, 'runtime.json'), 'utf8'));
+  assert.equal(alphaRuntime.instanceId, 'alpha');
+  assert.equal(betaRuntime.instanceId, 'beta');
+  assert.equal(alphaRuntime.phase, 'stopped');
+  assert.equal(betaRuntime.phase, 'stopped');
+  assert.notEqual(alphaRuntime.stackId, betaRuntime.stackId);
+});
+
+test('task-1825: launcher source has no single-instance stack/database constants', () => {
+  const source = readFileSync(LAUNCHER, 'utf8');
+  assert.ok(!source.includes('"xihe_1"'), 'database name must not be hardcoded');
+  assert.ok(!source.includes('"stack-1"'), 'stack id must not be hardcoded');
+  assert.ok(!source.includes('BROWSER_ALLOWED_ORIGINS_DEFAULT'),
+    'browser allowlist must be instance-exact, not a localhost-wide default');
+  for (const key of ['XIHE_INSTANCE_ID', 'XIHE_INSTANCE_PURPOSE', 'XIHE_SANDBOX_STACK_ID', 'XIHE_DATA_DIR',
+    'CP_MCP_PACKAGE_ROOT', 'CP_MCP_NODE_ROOT', 'XIHE_WORKSPACE_MXC_INSTALL_DIR']) {
+    assert.ok(source.includes(key), `launcher must inject ${key}`);
+  }
+});
+
+test('task-1825: explicit data root, ports file and port base are persisted in the manifest', () => {
+  const box = sandbox('explicit-instance');
+  const customRoot = join(box.root, 'custom-root');
+  const portsFile = join(box.root, 'custom-ports.json');
+  writeFileSync(portsFile, JSON.stringify({
+    stackId: 'explicit-ports',
+    ports: { ui: 18_000, cp: 18_001, agent: 18_002, runtime: 18_003, postgres: 18_004 },
+  }), 'utf8');
+
+  const fromFile = launcher(box, ['status', '--install', box.install, '--instance', 'custom',
+    '--data-root', customRoot, '--ports', portsFile, '--no-browser']);
+  assert.equal(fromFile.code, 1, `status should report not-up, got ${fromFile.code}: ${fromFile.stderr}`);
+  const fromFileManifest = JSON.parse(readFileSync(join(customRoot, 'instance.json'), 'utf8'));
+  assert.equal(fromFileManifest.dataRoot, customRoot);
+  assert.deepEqual(fromFileManifest.ports,
+    { ui: 18_000, cp: 18_001, agent: 18_002, runtime: 18_003, postgres: 18_004 });
+
+  const secondRoot = join(box.root, 'port-base-root');
+  const fromBase = launcher(box, ['status', '--install', box.install, '--instance', 'base',
+    '--data-root', secondRoot, '--port-base', '18100', '--no-browser']);
+  assert.equal(fromBase.code, 1, `status should report not-up, got ${fromBase.code}: ${fromBase.stderr}`);
+  const fromBaseManifest = JSON.parse(readFileSync(join(secondRoot, 'instance.json'), 'utf8'));
+  assert.deepEqual(fromBaseManifest.ports,
+    { ui: 18_100, cp: 18_101, agent: 18_102, runtime: 18_103, postgres: 18_104 });
+});
+
+test('task-1825: a manifest cannot redirect mutable instance state into shared payload', () => {
+  const box = sandbox('path-escape');
+  const instanceId = 'escape';
+  const first = launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']);
+  assert.equal(first.code, 1, `initial status should be not-up, got ${first.code}: ${first.stderr}`);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const manifestFile = join(root, 'instance.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.paths.blobs = join(box.install, 'payload', 'blobs');
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  const second = launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']);
+  assert.equal(second.code, 2, `an escaping path must fail closed, got ${second.code}: ${second.stderr}`);
+  assert.match(second.stderr, /实例路径越界 blobs=/);
+});
+
+test('task-1825: a version change is refused unless explicitly recorded', () => {
+  const box = sandbox('version-change');
+  const instanceId = 'versioned';
+  assert.equal(
+    launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']).code,
+    1,
+  );
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const manifestFile = join(root, 'instance.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.appVersion = '1.0.0';
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  writeFileSync(join(box.install, 'app', 'VERSION'), '2.0.0\n', 'utf8');
+
+  const refused = launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']);
+  assert.equal(refused.code, 2, `a silent version change must fail, got ${refused.code}: ${refused.stderr}`);
+  assert.match(refused.stderr, /app 版本发生变化：1\.0\.0 -> 2\.0\.0/);
+
+  const accepted = launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--app-version', '2.0.0', '--no-browser']);
+  assert.equal(accepted.code, 1, `an explicit version record must proceed, got ${accepted.code}: ${accepted.stderr}`);
+  assert.equal(JSON.parse(readFileSync(manifestFile, 'utf8')).appVersion, '2.0.0');
+});
+
+test('task-1825/1828: unsafe version tokens are rejected before a manifest is written', () => {
+  const box = sandbox('unsafe-version');
+  const result = launcher(box, ['status', '--install', box.install, '--instance', 'unsafe',
+    '--app-version', '..\\escape', '--no-browser']);
+  assert.equal(result.code, 2, `unsafe version must fail closed, got ${result.code}`);
+  assert.match(result.stderr, /版本标识不合法/);
+  assert.ok(!existsSync(join(box.localAppData, 'Xihe', 'instances', 'unsafe', 'instance.json')),
+    'an unsafe version must not produce an instance manifest');
+});
+
+test('task-1825: a failed start backoff is visible and blocks rapid retry', () => {
+  const box = sandbox('backoff');
+  const instanceId = 'retry';
+  assert.equal(
+    launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']).code,
+    1,
+  );
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  writeFileSync(join(root, 'runtime.json'), `${JSON.stringify({
+    instanceId,
+    phase: 'failed',
+    failureCount: 1,
+    backoffUntil: new Date(Date.now() + 60_000).toISOString(),
+  }, null, 2)}\n`, 'utf8');
+  const retry = launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+    '--no-browser', '--quiet']);
+  assert.equal(retry.code, 2, `retry during backoff must fail closed, got ${retry.code}: ${retry.stderr}`);
+  assert.match(retry.stderr, /启动退避中/);
+  assert.ok(JSON.parse(readFileSync(join(root, 'runtime.json'), 'utf8')).failureCount >= 2,
+    'the retry must be recorded in runtime.json');
+});
+
+test('task-1825: a candidate cannot initialize mutable shared PostgreSQL payload', () => {
+  const box = sandbox('candidate-payload');
+  const result = launcher(box, ['start', '--install', box.install, '--instance', 'candidate',
+    '--purpose', 'candidate', '--no-browser', '--quiet']);
+  assert.equal(result.code, 2, `candidate start without payload must fail closed, got ${result.code}`);
+  assert.match(result.stderr, /candidate 实例不能初始化共享 PostgreSQL payload/);
+  assert.ok(!existsSync(join(box.install, 'payload', 'pgsql')),
+    'the candidate instance must not extract into the shared payload directory');
+});
+
+test('task-1825/1828: status exits 0 for a healthy stack and excludes owned ports', async () => {
+  const box = sandbox('status-healthy');
+  const instanceId = 'healthy';
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const ports = JSON.parse(readFileSync(join(root, 'instance.json'), 'utf8')).ports;
+  const fixture = `
+const http = require('node:http');
+const net = require('node:net');
+const ports = JSON.parse(process.env.PORTS);
+let pending = 5;
+const ready = () => { if (--pending === 0) console.log('READY'); };
+for (const name of ['ui', 'cp', 'agent', 'runtime']) {
+  http.createServer((req, res) => {
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+    res.end('<html>ok</html>');
+  }).listen(ports[name], '127.0.0.1', ready);
+}
+net.createServer((socket) => socket.end()).listen(ports.postgres, '127.0.0.1', ready);
+setInterval(() => {}, 1000);
+`;
+  const server = spawn(process.execPath, ['-e', fixture], {
+    env: { ...process.env, PORTS: JSON.stringify(ports) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('fixture server did not become ready')), 10_000);
+      server.stdout.on('data', (chunk) => {
+        if (String(chunk).includes('READY')) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      server.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`fixture server exited before READY: ${code}`));
+      });
+    });
+    const services = {};
+    for (const name of ['pg', 'cp', 'agent', 'runtime', 'ui']) {
+      services[name] = {
+        pid: server.pid,
+        port: ports[name === 'pg' ? 'postgres' : name],
+        exe: '',
+        startedAt: new Date().toISOString(),
+      };
+    }
+    writeFileSync(join(root, 'runtime.json'), JSON.stringify({
+      schemaVersion: 1,
+      instanceId,
+      phase: 'running',
+      services,
+    }, null, 2));
+    mkdirSync(join(root, 'logs'), { recursive: true });
+    writeFileSync(join(root, 'logs', 'pg.err.log'),
+      'LOG: database system is ready to accept connections\n', 'utf8');
+
+    const status = launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+      '--no-browser']);
+    assert.equal(status.code, 0,
+      `healthy status must exit 0, got ${status.code}: ${status.stdout}${status.stderr}`);
+    assert.match(status.stdout, /stack is up/);
+    assert.match(status.stdout, /ports held by processes this launcher does not own: none/);
+  } finally {
+    server.kill();
+    await new Promise((resolve) => {
+      server.once('exit', resolve);
+      setTimeout(resolve, 3000);
+    });
+  }
+});
+
+test('task-1829: shared runtime cache reuses versions, keeps versions side by side, and quarantines corruption', () => {
+  const box = sandbox('runtime-cache');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-source');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'node-v1\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+
+  const importArgs = ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json'];
+  const first = launcher(box, importArgs);
+  assert.equal(first.code, 0, `first cache import failed: ${first.stderr}`);
+  assert.match(first.stdout, /result=created/);
+  const second = launcher(box, importArgs);
+  assert.equal(second.code, 0, `reuse cache import failed: ${second.stderr}`);
+  assert.match(second.stdout, /result=reused/);
+  assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
+
+  const appSource = join(box.root, 'app-source');
+  mkdirSync(join(appSource, 'cp'), { recursive: true });
+  writeFileSync(join(appSource, 'cp', 'xihe-control-plane.jar'), 'app\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'app', '--version', 'app-1',
+    '--source', appSource, '--required', 'cp/xihe-control-plane.jar']).code, 0);
+  assert.ok(existsSync(join(cacheRoot, 'app', 'app-1', 'cp', 'xihe-control-plane.jar')));
+
+  const pgSource = join(box.root, 'pgsql-source');
+  mkdirSync(join(pgSource, 'bin'), { recursive: true });
+  writeFileSync(join(pgSource, 'bin', 'postgres.exe'), 'pg\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'pgsql', '--version', 'pg-1',
+    '--source', pgSource, '--required', 'bin/postgres.exe']).code, 0);
+  assert.ok(existsSync(join(cacheRoot, 'pgsql', 'pg-1', 'bin', 'postgres.exe')));
+
+  const source2 = join(box.root, 'node-source-2');
+  mkdirSync(source2, { recursive: true });
+  writeFileSync(join(source2, 'node.exe'), 'node-v2\n');
+  writeFileSync(join(source2, 'install.json'), '{"version":"2.0.0"}\n');
+  const secondVersion = launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '2.0.0',
+    '--source', source2, '--required', 'node.exe', '--required', 'install.json']);
+  assert.equal(secondVersion.code, 0, `second cache version failed: ${secondVersion.stderr}`);
+  assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0')));
+  assert.ok(existsSync(join(cacheRoot, 'node', '2.0.0')));
+
+  writeFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'tampered\n');
+  const repaired = launcher(box, importArgs);
+  assert.equal(repaired.code, 0, `corrupt cache repair failed: ${repaired.stderr}`);
+  assert.match(repaired.stdout, /result=created/);
+  assert.ok(existsSync(join(cacheRoot, 'node', '.quarantine')),
+    'the corrupt version must be quarantined, not overwritten in place');
+  assert.equal(readFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'utf8'), 'node-v1\n');
+});
+
+test('task-1829: cache delete refuses versions referenced by an instance manifest', () => {
+  const box = sandbox('cache-refs');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'mxc-source');
+  mkdirSync(join(source, 'x64'), { recursive: true });
+  writeFileSync(join(source, 'x64', 'wxc-exec.exe'), 'mxc\n');
+  const imported = launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '1.1.0',
+    '--source', source, '--required', 'x64/wxc-exec.exe']);
+  assert.equal(imported.code, 0, `mxc cache import failed: ${imported.stderr}`);
+
+  const instances = join(box.root, 'instances-refs');
+  mkdirSync(join(instances, 'ref-one'), { recursive: true });
+  writeFileSync(join(instances, 'ref-one', 'instance.json'), JSON.stringify({
+    schemaVersion: 1,
+    instanceId: 'ref-one',
+    mxcVersion: '1.1.0',
+  }), 'utf8');
+  const refused = launcher(box, ['cache', 'delete', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '1.1.0',
+    '--instances-root', instances]);
+  assert.equal(refused.code, 3, `referenced deletion must be refused, got ${refused.code}`);
+  assert.match(refused.stdout, /result=referenced refs=ref-one/);
+  assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0')));
+
+  const unrefSource = join(box.root, 'mxc-source-2');
+  mkdirSync(join(unrefSource, 'x64'), { recursive: true });
+  writeFileSync(join(unrefSource, 'x64', 'wxc-exec.exe'), 'mxc2\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '2.0.0',
+    '--source', unrefSource, '--required', 'x64/wxc-exec.exe']).code, 0);
+  const deleted = launcher(box, ['cache', 'delete', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '2.0.0',
+    '--instances-root', instances]);
+  assert.equal(deleted.code, 0, `unreferenced deletion failed: ${deleted.stderr}`);
+  assert.match(deleted.stdout, /result=quarantined/);
+  assert.ok(!existsSync(join(cacheRoot, 'mxc', '2.0.0')));
+});
+
+test('task-1829: manifest separates shared read-only paths from mutable instance paths', () => {
+  const box = sandbox('cache-paths');
+  const instanceId = 'cache-path-instance';
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const result = launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheRoot, '--app-version', 'app-1', '--pg-version', 'pg-1',
+    '--node-version', 'node-1', '--mxc-version', 'mxc-1', '--no-browser']);
+  assert.equal(result.code, 1, `status should be not-up, got ${result.code}: ${result.stderr}`);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const manifest = JSON.parse(readFileSync(join(root, 'instance.json'), 'utf8'));
+  assert.equal(manifest.runtimeCacheRoot, cacheRoot);
+  assert.equal(manifest.paths.appRuntime, join(cacheRoot, 'app', 'app-1'));
+  assert.equal(manifest.paths.pgRuntime, join(cacheRoot, 'pgsql', 'pg-1'));
+  assert.equal(manifest.paths.mxcManaged, join(cacheRoot, 'mxc', 'mxc-1'));
+  assert.equal(manifest.paths.nodeRoot, join(root, 'data', 'node'));
+  assert.equal(manifest.paths.mxcOverride, join(root, 'data', 'mxc'));
+  assert.equal(manifest.paths.mcpPackages, join(root, 'data', 'mcp-packages'));
+  assert.ok(!manifest.paths.appRuntime.startsWith(root));
+  assert.ok(manifest.paths.nodeRoot.startsWith(root));
+  assert.ok(manifest.paths.mxcManaged.startsWith(cacheRoot));
+});
+
+test('task-1829: a cached Node version materializes into the instance view, not the shared cache', () => {
+  const box = sandbox('cache-view');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-view-source');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'cached-node\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json']).code, 0);
+  const instanceId = 'cache-view-instance';
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheRoot, '--node-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const started = launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+    '--no-browser', '--quiet']);
+  assert.equal(started.code, 2, 'start is expected to fail before a real PG payload is present');
+  assert.ok(existsSync(join(root, 'data', 'node', '1.0.0', 'node.exe')),
+    'the cached Node version must be materialized into the instance-local view');
+  assert.equal(readFileSync(join(root, 'data', 'node', '1.0.0', 'node.exe'), 'utf8'), 'cached-node\n');
+  assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')),
+    'materializing a view must not move or delete the shared cache');
+});
+
+test('task-1829: MXC materializes managed content without touching the instance override', () => {
+  const box = sandbox('mxc-view');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'mxc-view-source');
+  mkdirSync(join(source, 'x64'), { recursive: true });
+  writeFileSync(join(source, 'x64', 'wxc-exec.exe'), 'mxc-cache\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '1.1.0',
+    '--source', source, '--required', 'x64/wxc-exec.exe']).code, 0);
+  const instanceId = 'mxc-view-instance';
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheRoot, '--mxc-version', '1.1.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  const mxcRoot = join(root, 'data', 'mxc');
+  mkdirSync(mxcRoot, { recursive: true });
+  writeFileSync(join(mxcRoot, 'override.json'), '{"executable":"local-override.exe"}\n', 'utf8');
+  const started = launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+    '--no-browser', '--quiet']);
+  assert.equal(started.code, 2, 'start is expected to fail before a real PG payload is present');
+  assert.ok(existsSync(join(mxcRoot, '1.1.0', 'x64', 'wxc-exec.exe')));
+  assert.ok(existsSync(join(mxcRoot, 'install.json')), 'MXC view must expose a managed manifest');
+  assert.equal(readFileSync(join(mxcRoot, 'override.json'), 'utf8'),
+    '{"executable":"local-override.exe"}\n');
+  assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
+});
+
+test('task-1829: an instance cannot silently switch its shared cache root', () => {
+  const box = sandbox('cache-root-fixed');
+  const instanceId = 'fixed-cache-root';
+  const cacheA = join(box.root, 'cache-a');
+  const cacheB = join(box.root, 'cache-b');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheA, '--no-browser']).code, 1);
+  const switched = launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheB, '--no-browser']);
+  assert.equal(switched.code, 2, `cache root switch must fail closed, got ${switched.code}`);
+  assert.match(switched.stderr, /runtimeCacheRoot 不匹配/);
+  const manifest = JSON.parse(readFileSync(join(box.localAppData, 'Xihe', 'instances', instanceId,
+    'instance.json'), 'utf8'));
+  assert.equal(manifest.runtimeCacheRoot, cacheA);
+});
+
+test('task-1828: instance list and per-instance shortcuts use the manifest identity', () => {
+  const box = sandbox('instance-shortcuts');
+  const root = join(box.root, 'shortcut-root');
+  const status = launcher(box, ['status', '--install', box.install, '--instance', 'one',
+    '--app-version', '1.0.0', '--no-browser']);
+  assert.equal(status.code, 1);
+  assert.match(status.stdout, /status instance=one purpose=production app=1\.0\.0/);
+  const listed = launcher(box, ['instance', 'list', '--install', box.install]);
+  assert.equal(listed.code, 0, `instance list failed: ${listed.stderr}`);
+  assert.match(listed.stdout, /id=one .*purpose=production app=1\.0\.0/);
+
+  const shortcuts = launcher(box, ['instance', 'shortcuts', '--install', box.install,
+    '--instance', 'one', '--shortcut-root', root]);
+  assert.equal(shortcuts.code, 0, `instance shortcut failed: ${shortcuts.stderr}`);
+  assert.ok(existsSync(join(root, 'Programs', 'XH', '启动 XH (one - production 1.0.0).lnk')));
+  assert.ok(existsSync(join(root, 'Desktop', 'XH (one - production 1.0.0).lnk')));
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'two',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const otherShortcuts = launcher(box, ['instance', 'shortcuts', '--install', box.install,
+    '--instance', 'two', '--shortcut-root', root]);
+  assert.equal(otherShortcuts.code, 0, `other instance shortcut failed: ${otherShortcuts.stderr}`);
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'one-test',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const prefixShortcuts = launcher(box, ['instance', 'shortcuts', '--install', box.install,
+    '--instance', 'one-test', '--shortcut-root', root]);
+  assert.equal(prefixShortcuts.code, 0, `prefix instance shortcut failed: ${prefixShortcuts.stderr}`);
+
+  const removed = launcher(box, ['instance', 'remove', '--install', box.install,
+    '--instance', 'one', '--shortcut-root', root, '--quiet']);
+  assert.equal(removed.code, 0, `instance remove failed: ${removed.stderr}`);
+  assert.ok(!existsSync(join(root, 'Programs', 'XH', '启动 XH (one - production 1.0.0).lnk')),
+    'remove must delete the target instance start shortcut');
+  assert.ok(!existsSync(join(root, 'Programs', 'XH', '停止 XH (one - production 1.0.0).lnk')),
+    'remove must delete the target instance stop shortcut');
+  assert.ok(!existsSync(join(root, 'Programs', 'XH', '卸载 XH 实例 (one - production 1.0.0).lnk')),
+    'remove must delete the target instance remove shortcut');
+  assert.ok(!existsSync(join(root, 'Desktop', 'XH (one - production 1.0.0).lnk')),
+    'remove must delete the target instance desktop shortcut');
+  assert.ok(existsSync(join(root, 'Programs', 'XH', '启动 XH (two - production 1.0.0).lnk')),
+    'remove must not delete another instance shortcut');
+  assert.ok(existsSync(join(root, 'Desktop', 'XH (two - production 1.0.0).lnk')),
+    'remove must not delete another instance desktop shortcut');
+  assert.ok(existsSync(join(root, 'Programs', 'XH', '启动 XH (one-test - production 1.0.0).lnk')),
+    'remove must not treat a longer instance id as the same instance');
+  assert.ok(existsSync(join(root, 'Desktop', 'XH (one-test - production 1.0.0).lnk')),
+    'remove must not delete a prefix-colliding instance desktop shortcut');
+  assert.ok(existsSync(join(box.localAppData, 'Xihe', 'instances', 'one', 'instance.json')),
+    'default instance removal must keep data');
+});
+
+test('task-1828: instance purge moves only the selected instance root to trash', () => {
+  const box = sandbox('instance-purge');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'one', '--no-browser']).code, 1);
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'two', '--no-browser']).code, 1);
+  const oneRoot = join(box.localAppData, 'Xihe', 'instances', 'one');
+  const twoRoot = join(box.localAppData, 'Xihe', 'instances', 'two');
+  const shortcutRoot = join(box.root, 'purge-shortcuts');
+  const stopped = launcher(box, ['stop', '--install', box.install, '--all-instances', '--quiet']);
+  assert.equal(stopped.code, 0, `stop --all-instances failed: ${stopped.stderr}`);
+  assert.match(stopped.stdout, /stopping instance=one/);
+  assert.match(stopped.stdout, /stopping instance=two/);
+  assert.equal(launcher(box, ['instance', 'remove', '--install', box.install,
+    '--instance', 'one', '--purge', '--shortcut-root', shortcutRoot, '--quiet']).code, 0);
+  assert.ok(!existsSync(oneRoot));
+  assert.ok(existsSync(twoRoot), 'purging one instance must not remove another');
+  assert.ok(existsSync(join(box.localAppData, 'Xihe', 'instances', '.trash', 'instances')),
+    'purge must be recoverable in trash');
+});
+
+test('task-1828: files backup and restore round-trip config, blobs and manifest', () => {
+  const box = sandbox('backup-files');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-one',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'backup-one');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  mkdirSync(join(root, 'data', 'blobs'), { recursive: true });
+  writeFileSync(join(root, 'config', 'settings.txt'), 'before\n', 'utf8');
+  writeFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'attachment\n', 'utf8');
+  const backup = join(box.root, 'backup-out');
+  const made = launcher(box, ['backup', '--install', box.install, '--instance', 'backup-one',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(made.code, 0, `files backup failed: ${made.stderr}`);
+  assert.ok(existsSync(join(backup, 'manifest.json')));
+  assert.ok(existsSync(join(backup, 'config', 'settings.txt')));
+  assert.ok(existsSync(join(backup, 'blobs', 'attachment.txt')));
+  const metadata = JSON.parse(readFileSync(join(backup, 'backup.json'), 'utf8'));
+  assert.equal(metadata.instanceId, 'backup-one');
+  assert.equal(metadata.dbDump, false);
+
+  writeFileSync(join(root, 'config', 'settings.txt'), 'after\n', 'utf8');
+  writeFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'changed\n', 'utf8');
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'backup-one',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 0, `files restore failed: ${restored.stderr}`);
+  assert.equal(readFileSync(join(root, 'config', 'settings.txt'), 'utf8'), 'before\n');
+  assert.equal(readFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'utf8'), 'attachment\n');
+  assert.equal(JSON.parse(readFileSync(join(root, 'instance.json'), 'utf8')).desiredState, 'stopped');
+});
+
+test('task-1828: backup and restore of one instance leave another instance untouched', () => {
+  const box = sandbox('backup-isolation');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-a',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-b',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const rootA = join(box.localAppData, 'Xihe', 'instances', 'backup-a');
+  const rootB = join(box.localAppData, 'Xihe', 'instances', 'backup-b');
+  for (const root of [rootA, rootB]) {
+    mkdirSync(join(root, 'config'), { recursive: true });
+  }
+  writeFileSync(join(rootA, 'config', 'state.txt'), 'a-before\n', 'utf8');
+  writeFileSync(join(rootB, 'config', 'state.txt'), 'b-before\n', 'utf8');
+  writeFileSync(join(rootB, 'config', 'b-only.txt'), 'b-only\n', 'utf8');
+  const backup = join(box.root, 'backup-a-out');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'backup-a',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  assert.equal(readFileSync(join(backup, 'config', 'state.txt'), 'utf8'), 'a-before\n');
+  assert.ok(!existsSync(join(backup, 'config', 'b-only.txt')), 'backup must contain only the target instance');
+
+  writeFileSync(join(rootA, 'config', 'state.txt'), 'a-after\n', 'utf8');
+  writeFileSync(join(rootB, 'config', 'state.txt'), 'b-after\n', 'utf8');
+  assert.equal(launcher(box, ['restore', '--install', box.install, '--instance', 'backup-a',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  assert.equal(readFileSync(join(rootA, 'config', 'state.txt'), 'utf8'), 'a-before\n');
+  assert.equal(readFileSync(join(rootB, 'config', 'state.txt'), 'utf8'), 'b-after\n',
+    'restoring one instance must not touch another instance');
+});
+
+test('task-1828: backup refuses a destination that overlaps the instance root', () => {
+  const box = sandbox('backup-overlap');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-overlap',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'backup-overlap');
+  const inside = join(root, 'data', 'backup-inside');
+  const insideResult = launcher(box, ['backup', '--install', box.install, '--instance',
+    'backup-overlap', '--backup', inside, '--files-only', '--quiet']);
+  assert.equal(insideResult.code, 2, `backup inside the instance must fail, got ${insideResult.code}`);
+  assert.match(insideResult.stderr, /重叠/);
+  assert.ok(!existsSync(inside), 'a refused backup must not create the destination');
+
+  const containingResult = launcher(box, ['backup', '--install', box.install, '--instance',
+    'backup-overlap', '--backup', dirname(root), '--files-only', '--quiet']);
+  assert.equal(containingResult.code, 2,
+    `backup containing the instance must fail, got ${containingResult.code}`);
+  assert.match(containingResult.stderr, /重叠/);
+});
+
+test('task-1828: restore refuses a files-only backup before stopping the instance', () => {
+  const box = sandbox('restore-guard');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'restore-guard',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'restore-guard');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'keep.txt'), 'keep\n', 'utf8');
+  const backup = join(box.root, 'files-only-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'restore-guard',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+
+  const refused = launcher(box, ['restore', '--install', box.install, '--instance', 'restore-guard',
+    '--backup', backup, '--quiet']);
+  assert.equal(refused.code, 2, `full restore from files-only backup must fail, got ${refused.code}`);
+  assert.match(refused.stderr, /db\.dump/);
+  assert.equal(readFileSync(join(root, 'config', 'keep.txt'), 'utf8'), 'keep\n',
+    'restore validation must happen before any target data is changed');
+});
+
+test('task-1828: upgrade failure restores the previous manifest and does not start automatically', () => {
+  const box = sandbox('upgrade-rollback');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'upgrade-one',
+    '--app-version', '1.0.0', '--pg-version', 'pg-1', '--no-browser']).code, 1);
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'upgrade-peer',
+    '--app-version', '1.0.0', '--pg-version', 'pg-1', '--no-browser']).code, 1);
+  const peerManifestPath = join(box.localAppData, 'Xihe', 'instances', 'upgrade-peer', 'instance.json');
+  const peerManifestBefore = readFileSync(peerManifestPath, 'utf8');
+  const backup = join(box.root, 'upgrade-backup');
+  const upgraded = launcher(box, ['upgrade', '--install', box.install, '--instance', 'upgrade-one',
+    '--backup', backup, '--files-only', '--app-version', '2.0.0', '--no-browser', '--quiet']);
+  assert.equal(upgraded.code, 2, `upgrade without payload must fail, got ${upgraded.code}`);
+  const manifest = JSON.parse(readFileSync(join(box.localAppData, 'Xihe', 'instances', 'upgrade-one',
+    'instance.json'), 'utf8'));
+  assert.equal(manifest.appVersion, '1.0.0', 'failed upgrade must roll back the manifest');
+  assert.equal(manifest.desiredState, 'stopped');
+  assert.equal(readFileSync(peerManifestPath, 'utf8'), peerManifestBefore,
+    'an upgrade rollback must not touch another instance manifest');
+});
+
+test('task-1828: NSIS defaults to instance-scoped data and never removes all Xihe data', () => {
+  const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
+  assert.match(template, /DEFAULT_INSTANCE_ID "default"/);
+  assert.match(template, /stop --all-instances --quiet/);
+  assert.match(template, /start --instance \$\{DEFAULT_INSTANCE_ID\}/);
+  assert.match(template, /启动 XH \(\$\{DEFAULT_INSTANCE_ID\} - production \$\{APP_VERSION\}\)\.lnk/);
+  assert.match(template, /instance remove --instance \$\{DEFAULT_INSTANCE_ID\} --quiet/);
+  assert.match(template, /RMDir \/r "\$LOCALAPPDATA\\Xihe\\instances\\\$\{DEFAULT_INSTANCE_ID\}"/);
+  assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe"'),
+    'uninstall must not delete all instances');
 });
 
 test('A(1): the WARN signature from the explicit list fails the start with exit 4 and names its source', () => {
@@ -213,7 +886,7 @@ test('B(1): a failing self-check writes diagnostic.html but never opens a browse
   const result = selfCheck(box, log);
   assert.equal(result.code, 4, 'this scenario must still fail — the failure is what triggers the diagnostic page');
 
-  assert.ok(existsSync(join(box.install, 'logs', 'diagnostic.html')),
+  assert.ok(existsSync(join(box.instanceRoot, 'logs', 'diagnostic.html')),
     'the diagnostic page must still be written: --no-browser suppresses the window, not the artifact');
 
   const profiles = browserProfileDirs(box);
