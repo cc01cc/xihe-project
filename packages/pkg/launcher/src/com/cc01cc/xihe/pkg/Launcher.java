@@ -1340,6 +1340,7 @@ public final class Launcher {
         Path node = instance.path("nodeRoot", dataDir.resolve("node"));
         Path mxc = instance.path("mxcRoot", dataDir.resolve("mxc"));
         boolean materializeViews = "start".equals(args.action) || "upgrade".equals(args.action);
+        boolean strictCache = materializeViews;
 
         if (!"unknown".equalsIgnoreCase(instance.appVersion)
                 && runtimeCache.verifyVersion("app", instance.appVersion,
@@ -1349,6 +1350,10 @@ public final class Launcher {
             activeAppPayload = app;
             log("runtime-cache app=" + instance.appVersion + " path=" + app + " reused");
         } else {
+            if (strictCache && knownVersion(instance.appVersion) && Files.exists(app)) {
+                throw new LauncherException("runtime cache app=" + instance.appVersion + " 已损坏：" + app,
+                        "重新 cache import 该版本；启动不会静默改用安装目录 payload");
+            }
             activeAppPayload = payloadDir;
             log("runtime-cache app=" + instance.appVersion + " fallback=install-payload");
         }
@@ -1360,6 +1365,10 @@ public final class Launcher {
             activePgPayload = pg;
             log("runtime-cache pgsql=" + instance.pgVersion + " path=" + pg + " reused");
         } else {
+            if (strictCache && knownVersion(instance.pgVersion) && Files.exists(pg)) {
+                throw new LauncherException("runtime cache pgsql=" + instance.pgVersion + " 已损坏：" + pg,
+                        "重新 cache import 该版本；启动不会静默改用安装目录 payload");
+            }
             activePgPayload = null;
             log("runtime-cache pgsql=" + instance.pgVersion + " fallback=install-payload");
         }
@@ -1377,6 +1386,12 @@ public final class Launcher {
                 }
             }
         } else {
+            if (strictCache && knownVersion(instance.nodeVersion)
+                    && Files.exists(runtimeCache.versionDir("node", instance.nodeVersion))) {
+                throw new LauncherException("runtime cache node=" + instance.nodeVersion + " 已损坏："
+                                + runtimeCache.versionDir("node", instance.nodeVersion),
+                        "重新 cache import 该版本；实例不会继续使用未知的 Node 副本");
+            }
             log("runtime-cache node=" + instance.nodeVersion + " missing; instance-local install remains writable");
         }
 
@@ -1392,6 +1407,12 @@ public final class Launcher {
                 }
             }
         } else {
+            if (strictCache && knownVersion(instance.mxcVersion)
+                    && Files.exists(runtimeCache.versionDir("mxc", instance.mxcVersion))) {
+                throw new LauncherException("runtime cache mxc=" + instance.mxcVersion + " 已损坏："
+                                + runtimeCache.versionDir("mxc", instance.mxcVersion),
+                        "重新 cache import 该版本；实例不会继续使用未知的 MXC 副本");
+            }
             log("runtime-cache mxc=" + instance.mxcVersion + " missing; instance-local install remains writable");
         }
     }
@@ -1479,6 +1500,8 @@ public final class Launcher {
                 ? databaseNameFor(parsed.instanceId)
                 : normalizeDatabaseName(parsed.databaseName);
         created.ports = resolveNewPorts(parsed);
+        requireUniquePorts(created);
+        requireBindablePorts(created);
         created.storageRoots = new ArrayList<>();
         created.storageRoots.add(new StorageRoot("default", "local", dataRoot.resolve("data").resolve("blobs"),
                 DEFAULT_STORAGE_QUOTA_BYTES, 0, true));
@@ -1818,54 +1841,84 @@ public final class Launcher {
 
     private Map<Integer, String> siblingPorts() {
         Map<Integer, String> reserved = new LinkedHashMap<>();
-        Path instances = dataRoot.getParent();
-        if (instances == null || !Files.isDirectory(instances)) {
-            return reserved;
+        for (ManagerState.State state : manager.list()) {
+            reserveManifestPorts(Path.of(state.dataRoot()).resolve(INSTANCE_FILE), reserved);
         }
-        try (var children = Files.list(instances)) {
-            children.filter(Files::isDirectory)
-                    .map(dir -> dir.resolve(INSTANCE_FILE))
-                    .filter(Files::isRegularFile)
-                    .forEach(file -> {
-                        try {
-                            InstanceManifest sibling = readInstanceManifest(file);
-                            for (int port : sibling.ports.values()) {
-                                reserved.put(port, sibling.id);
-                            }
-                        } catch (RuntimeException | IOException ignored) {
-                            // A corrupt sibling must not prevent this instance from starting. Its
-                            // ports are still protected by the bind probe below.
-                        }
-                    });
-        } catch (IOException error) {
-            log("WARN: cannot inspect sibling instances: " + error.getMessage());
+        Path instances = dataRoot.getParent();
+        if (instances != null && Files.isDirectory(instances)) {
+            try (var children = Files.list(instances)) {
+                children.filter(Files::isDirectory)
+                        .map(dir -> dir.resolve(INSTANCE_FILE))
+                        .filter(Files::isRegularFile)
+                        .forEach(file -> reserveManifestPorts(file, reserved));
+            } catch (IOException error) {
+                log("WARN: cannot inspect sibling instances: " + error.getMessage());
+            }
         }
         return reserved;
     }
 
-    private void requireUniqueStack(String stackId) {
-        Path instances = dataRoot.getParent();
-        if (instances == null || !Files.isDirectory(instances)) {
+    private void reserveManifestPorts(Path file, Map<Integer, String> reserved) {
+        if (!Files.isRegularFile(file)) {
             return;
         }
+        try {
+            InstanceManifest sibling = readInstanceManifest(file);
+            for (int port : sibling.ports.values()) {
+                reserved.put(port, sibling.id);
+            }
+        } catch (RuntimeException | IOException ignored) {
+            // A corrupt sibling must not prevent this instance from starting. Its ports are still
+            // protected by the bind probe below.
+        }
+    }
+
+    private void requireUniquePorts(InstanceManifest manifest) {
+        Map<Integer, String> owned = siblingPorts();
+        for (Map.Entry<String, Integer> port : manifest.ports.entrySet()) {
+            String owner = owned.get(port.getValue());
+            if (owner != null && !owner.equals(manifest.id)) {
+                throw new LauncherException("端口已被实例 " + owner + " 使用："
+                                + port.getKey() + "=" + port.getValue(),
+                        "每个实例必须使用独立端口段；用 --port-base 或 --ports 指定未占用端口");
+            }
+        }
+    }
+
+    private void requireBindablePorts(InstanceManifest manifest) {
+        if (!canBindAll(manifest.ports.values())) {
+            throw new LauncherException("实例端口段当前不可绑定：" + manifest.ports,
+                    "停止占用该端口的进程，或用 --port-base/--ports 指定干净端口段");
+        }
+    }
+
+    private void requireUniqueStack(String stackId) {
         List<String> conflicts = new ArrayList<>();
-        try (var children = Files.list(instances)) {
-            children.filter(Files::isDirectory)
-                    .map(dir -> dir.resolve(INSTANCE_FILE))
-                    .filter(Files::isRegularFile)
-                    .forEach(file -> {
-                        try {
-                            InstanceManifest sibling = readInstanceManifest(file);
-                            if (stackId.equals(sibling.stackId)) {
-                                conflicts.add(sibling.id);
+        for (ManagerState.State state : manager.list()) {
+            if (stackId.equals(state.stackId())) {
+                conflicts.add(state.slug() + "(" + state.instanceId() + ")");
+            }
+        }
+        Path instances = dataRoot.getParent();
+        if (instances != null && Files.isDirectory(instances)) {
+            try (var children = Files.list(instances)) {
+                children.filter(Files::isDirectory)
+                        .map(dir -> dir.resolve(INSTANCE_FILE))
+                        .filter(Files::isRegularFile)
+                        .forEach(file -> {
+                            try {
+                                InstanceManifest sibling = readInstanceManifest(file);
+                                if (stackId.equals(sibling.stackId) && !conflicts.contains(sibling.id)) {
+                                    conflicts.add(sibling.id);
+                                }
+                            } catch (IOException | RuntimeException ignored) {
+                                // A corrupt sibling is reported when that instance is opened.
                             }
-                        } catch (IOException | RuntimeException ignored) {
-                            // A corrupt sibling is reported when that instance is opened.
-                        }
-                    });
-        } catch (IOException error) {
-            throw new LauncherException("无法检查其他实例的 stack id：" + error.getMessage(),
-                    "确认 " + instances + " 可读");
+                        });
+            } catch (IOException error) {
+                throw new LauncherException("无法检查其他实例的 stack id：" + error.getMessage(),
+                        "确认 " + instances + " 可读");
+            }
         }
         if (!conflicts.isEmpty()) {
             throw new LauncherException("stack id 已被实例 " + conflicts.get(0) + " 使用：" + stackId,
@@ -2005,6 +2058,12 @@ public final class Launcher {
                     + Integer.toUnsignedString(raw.hashCode(), 16);
         }
         return safe;
+    }
+
+    private static String sandboxContainerPrefix(String stackId) {
+        String safe = sanitizeIdentifier(stackId, 40);
+        String digest = Integer.toUnsignedString(stackId.hashCode(), 16);
+        return "xihe-ws-" + (safe.isBlank() ? "instance" : safe) + "-" + digest + "-ws_";
     }
 
     private static String ownOrigin(int cpPort) {
@@ -3402,6 +3461,7 @@ public final class Launcher {
         common.put("XIHE_INSTANCE_PURPOSE", instance.purpose);
         common.put("XIHE_STACK_ID", instance.stackId);
         common.put("XIHE_SANDBOX_STACK_ID", instance.stackId);
+        common.put("XIHE_SANDBOX_CONTAINER_PREFIX", sandboxContainerPrefix(instance.stackId));
         common.put("XIHE_DATA_DIR", dataDir.toString());
         common.put("XIHE_APP_VERSION", instance.appVersion);
         common.put("XIHE_GIT_COMMIT", instance.gitCommit);
@@ -3526,6 +3586,7 @@ public final class Launcher {
     private int start() throws Exception {
         Files.createDirectories(dataRoot);
         enforceRunningVersionPolicy(instance);
+        requireUniquePorts(instance);
         for (String key : List.of("blobs", "workspaces", "runtimeState", "mcpPackages", "mxcRoot", "nodeRoot", "plugins")) {
             Files.createDirectories(instance.path(key, dataDir.resolve(key)));
         }

@@ -156,7 +156,7 @@ final class RuntimeCache {
         Files.createDirectories(target.getParent());
         Path staging = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID());
         try {
-            copyTree(source, staging);
+            linkOrCopyTree(source, staging);
             writeViewMarker(staging, safeKind, safeVersion, source);
             if (Files.exists(target)) {
                 Path staleRoot = target.getParent().resolve(".stale");
@@ -241,7 +241,8 @@ final class RuntimeCache {
             String text = Files.readString(marker, StandardCharsets.UTF_8);
             return kind.equals(jsonString(text, "kind"))
                     && version.equals(jsonString(text, "version"))
-                    && source.toString().equals(jsonString(text, "source"));
+                    && source.toString().equals(jsonString(text, "source"))
+                    && sourceFingerprint(source).equals(jsonString(text, "sourceFingerprint"));
         } catch (IOException | RuntimeException error) {
             return false;
         }
@@ -273,6 +274,7 @@ final class RuntimeCache {
                 "  \"kind\": " + quote(kind) + ",",
                 "  \"version\": " + quote(version) + ",",
                 "  \"source\": " + quote(source.toString()) + ",",
+                "  \"sourceFingerprint\": " + quote(sourceFingerprint(source)) + ",",
                 "  \"createdAt\": " + quote(Instant.now().toString()),
                 "}",
                 "");
@@ -304,6 +306,46 @@ final class RuntimeCache {
             }
             Files.createDirectories(destination.getParent());
             Files.copy(entry, destination, StandardCopyOption.COPY_ATTRIBUTES);
+        }
+    }
+
+    private void linkOrCopyTree(Path source, Path target) throws IOException {
+        List<Path> entries;
+        try (Stream<Path> walk = Files.walk(source)) {
+            entries = walk.sorted().toList();
+        }
+        for (Path entry : entries) {
+            Path relative = source.relativize(entry);
+            if (relative.toString().isBlank()) {
+                continue;
+            }
+            if (Files.isSymbolicLink(entry)) {
+                throw new IOException("runtime cache source contains a symbolic link: " + entry);
+            }
+            Path destination = target.resolve(relative);
+            if (Files.isDirectory(entry)) {
+                Files.createDirectories(destination);
+                continue;
+            }
+            if (MARKER.equals(entry.getFileName().toString())
+                    || VIEW_MARKER.equals(entry.getFileName().toString())) {
+                continue;
+            }
+            Files.createDirectories(destination.getParent());
+            try {
+                Files.createLink(destination, entry);
+            } catch (IOException | UnsupportedOperationException | SecurityException unavailable) {
+                Files.copy(entry, destination, StandardCopyOption.COPY_ATTRIBUTES);
+            }
+        }
+    }
+
+    private static String sourceFingerprint(Path source) {
+        Path marker = source.resolve(MARKER);
+        try {
+            return Files.isRegularFile(marker) ? sha256(marker) : "";
+        } catch (IOException error) {
+            return "";
         }
     }
 

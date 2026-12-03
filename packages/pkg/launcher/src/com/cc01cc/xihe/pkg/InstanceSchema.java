@@ -1,5 +1,6 @@
 package com.cc01cc.xihe.pkg;
 
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,12 +45,14 @@ final class InstanceSchema {
         if (InstanceJson.string(root, "description").length() > 4096) {
             throw invalid("description", "must be at most 4096 characters");
         }
-        if (InstanceJson.string(root, "dataRoot").isBlank()) {
+        String dataRootValue = InstanceJson.string(root, "dataRoot");
+        if (dataRootValue.isBlank()) {
             throw invalid("dataRoot", "must not be blank");
         }
+        Path dataRoot = absolutePath(dataRootValue, "dataRoot");
         versions(InstanceJson.object(root, "versions"));
         ports(InstanceJson.object(root, "ports"));
-        storageRoots(InstanceJson.array(root, "storageRoots"));
+        storageRoots(InstanceJson.array(root, "storageRoots"), dataRoot);
         labels(InstanceJson.object(root, "labels"));
         notes(InstanceJson.array(root, "notes"));
     }
@@ -78,13 +81,14 @@ final class InstanceSchema {
         }
     }
 
-    private static void storageRoots(List<Object> roots) {
+    private static void storageRoots(List<Object> roots, Path dataRoot) {
         if (roots.isEmpty()) {
             throw invalid("storageRoots", "must contain the default root");
         }
         Set<String> ids = new HashSet<>();
-        Set<String> paths = new HashSet<>();
+        Set<Path> paths = new HashSet<>();
         boolean hasDefault = false;
+        Path expectedDefault = dataRoot.resolve("data").resolve("blobs").normalize();
         for (Object item : roots) {
             if (!(item instanceof Map<?, ?> raw)) {
                 throw invalid("storageRoots", "items must be objects");
@@ -103,12 +107,10 @@ final class InstanceSchema {
             if (!"local".equals(kind)) {
                 throw invalid("storageRoots[].kind", "only local is supported");
             }
-            String path = InstanceJson.string(root, "path");
-            if (path.isBlank() || path.contains("..")) {
-                throw invalid("storageRoots[].path", "must be an absolute path without traversal");
-            }
+            String pathValue = InstanceJson.string(root, "path");
+            Path path = absolutePath(pathValue, "storageRoots[].path");
             if (!paths.add(path)) {
-                throw invalid("storageRoots[].path", "must be unique");
+                throw invalid("storageRoots[].path", "must be unique after normalization");
             }
             if (InstanceJson.integer(root, "quotaBytes") <= 0) {
                 throw invalid("storageRoots[].quotaBytes", "must be positive");
@@ -116,9 +118,24 @@ final class InstanceSchema {
             InstanceJson.integer(root, "priority");
             InstanceJson.bool(root, "enabled");
             hasDefault |= "default".equals(rootId);
+            if ("default".equals(rootId) && !path.equals(expectedDefault)) {
+                throw invalid("storageRoots[].path",
+                        "default root must be <dataRoot>/data/blobs");
+            }
         }
         if (!hasDefault) {
             throw invalid("storageRoots", "must contain rootId=default");
+        }
+        List<Path> normalized = List.copyOf(paths);
+        for (int i = 0; i < normalized.size(); i++) {
+            for (int j = i + 1; j < normalized.size(); j++) {
+                Path left = normalized.get(i);
+                Path right = normalized.get(j);
+                if (left.startsWith(right) || right.startsWith(left)) {
+                    throw invalid("storageRoots[].path",
+                            "roots must not be the same directory or nested");
+                }
+            }
         }
     }
 
@@ -147,6 +164,9 @@ final class InstanceSchema {
                 throw invalid("notes[]", "must contain id,text,author,createdAt and optional path");
             }
             String id = InstanceJson.string(note, "id");
+            if (id.isBlank()) {
+                throw invalid("notes[].id", "must not be blank");
+            }
             if (!ids.add(id)) {
                 throw invalid("notes[].id", "must be unique");
             }
@@ -157,10 +177,26 @@ final class InstanceSchema {
             InstanceJson.string(note, "author");
             InstanceJson.string(note, "createdAt");
             String path = InstanceJson.optionalString(note, "path");
-            if (path != null && !path.startsWith("/")) {
+            if (path != null && !validJsonPointer(path)) {
                 throw invalid("notes[].path", "must be a JSON Pointer starting with /");
             }
         }
+    }
+
+    private static boolean validJsonPointer(String path) {
+        if (!path.startsWith("/")) {
+            return false;
+        }
+        for (int i = 0; i < path.length(); i++) {
+            if (path.charAt(i) == '~') {
+                if (i + 1 >= path.length()
+                        || (path.charAt(i + 1) != '0' && path.charAt(i + 1) != '1')) {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
     }
 
     private static void exactKeys(Map<String, Object> object, Set<String> allowed, String label) {
@@ -178,5 +214,23 @@ final class InstanceSchema {
 
     private static IllegalArgumentException invalid(String field, String reason) {
         return new IllegalArgumentException(field + ": " + reason);
+    }
+
+    private static Path absolutePath(String raw, String field) {
+        Path source;
+        try {
+            source = Path.of(raw);
+        } catch (RuntimeException error) {
+            throw invalid(field, "must be a valid absolute path");
+        }
+        if (!source.isAbsolute()) {
+            throw invalid(field, "must be an absolute path");
+        }
+        for (Path segment : source) {
+            if ("..".equals(segment.toString())) {
+                throw invalid(field, "must not contain parent traversal");
+            }
+        }
+        return source.toAbsolutePath().normalize();
     }
 }

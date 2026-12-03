@@ -8,7 +8,7 @@
 ;   D32-03  no code signing      -> SmartScreen will warn once; documented in installer-scope.md
 ;   D32-08  no tray              -> Start Menu gets 启动/停止/未包含的能力 3 shortcuts, nothing resident
 ;   D32-09  upgrade = overwrite  -> install over an existing version, data kept, Flyway forward only
-;   D32-12  data root            -> %LOCALAPPDATA%\Xihe (PG must not roam in %APPDATA%)
+;   D32-12  data root            -> %LOCALAPPDATA%\Xihe\instances\<id> (PG must not roam in %APPDATA%)
 ;   D32-15  PG has no psql       -> the installer never touches the database; first launch does initdb
 ;
 ; What the installer must NOT do: start the stack itself. Starting means initdb + Flyway + four
@@ -98,14 +98,6 @@ Section "XH 运行时" SEC_APP
   SetOutPath "$INSTDIR\payload"
   File /r "payload\*.*"
 
-  ; logs/ is part of the documented install layout. The launcher writes into it on first run;
-  ; creating it here makes the layout true immediately after installation.
-  CreateDirectory "$INSTDIR\logs"
-  SetOutPath "$INSTDIR\logs"
-  FileOpen $0 "README.txt" w
-  FileWrite $0 "XH 运行日志目录。$\r$\n$\r$\nlauncher.log     每次启动的阶段/探针/失败原因（排查先看这个）$\r$\ncp.out.log/cp.err.log            Control Plane$\r$\nagent.out.log/agent.err.log      Agent$\r$\nruntime.out.log/runtime.err.log  Runtime$\r$\npg.out.log/pg.err.log            PostgreSQL$\r$\nlauncher-pids.json               本次运行的进程号（--stop 用）$\r$\n$\r$\n本目录内的文件不属于用户数据：可以在 XH 停止后安全删除，下次启动会重建。"
-  FileClose $0
-
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 SectionEnd
 
@@ -171,7 +163,6 @@ noInstanceRemove:
   ; Program files: always removed.
   RMDir /r "$INSTDIR\payload"
   RMDir /r "$INSTDIR\app"
-  RMDir /r "$INSTDIR\logs"
   Delete "$INSTDIR\Uninstall.exe"
 
   ; D-2001: uninstall removes program files only. Instance data is deleted only through the
