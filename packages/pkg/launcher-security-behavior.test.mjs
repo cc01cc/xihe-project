@@ -747,6 +747,32 @@ test('task-1829: cache delete also honors manager references after a manifest is
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
 });
 
+test('task-1829: cache delete fails closed on a legacy or corrupt instance manifest', () => {
+  const box = sandbox('cache-corrupt-ref');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-source-corrupt-ref');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'node-corrupt-ref\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json']).code, 0);
+
+  const instances = join(box.root, 'instances-corrupt-ref');
+  mkdirSync(join(instances, 'legacy-ref'), { recursive: true });
+  writeFileSync(join(instances, 'legacy-ref', 'instance.json'), JSON.stringify({
+    instanceId: '00000000-0000-4000-8000-000000000778',
+    nodeVersion: '1.0.0',
+  }, null, 2), 'utf8');
+  const refused = launcher(box, ['cache', 'delete', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--instances-root', instances]);
+  assert.equal(refused.code, 3,
+    `corrupt/legacy references must refuse deletion, got ${refused.code}: ${refused.stdout}${refused.stderr}`);
+  assert.match(refused.stdout, /legacy-ref\(unreadable\)/);
+  assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
+});
+
 test('task-1829/D-2001: runtime cache paths stay in launcher code, not instance.json', () => {
   const box = sandbox('cache-paths');
   const instanceId = 'cache-path-instance';
@@ -814,6 +840,40 @@ test('task-1829: MXC materializes managed content without touching the instance 
   assert.ok(existsSync(join(mxcRoot, 'install.json')), 'MXC view must expose a managed manifest');
   assert.equal(readFileSync(join(mxcRoot, 'override.json'), 'utf8'),
     '{"executable":"local-override.exe"}\n');
+  assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
+});
+
+test('task-1829: two instances keep independent MXC overrides and both protect the cache', () => {
+  const box = sandbox('mxc-ab-isolation');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'mxc-ab-source');
+  mkdirSync(join(source, 'x64'), { recursive: true });
+  writeFileSync(join(source, 'x64', 'wxc-exec.exe'), 'shared-mxc\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '1.1.0',
+    '--source', source, '--required', 'x64/wxc-exec.exe']).code, 0);
+
+  for (const id of ['mxc-a', 'mxc-b']) {
+    assert.equal(launcher(box, ['status', '--install', box.install, '--instance', id,
+      '--runtime-cache-root', cacheRoot, '--app-version', '1.0.0', '--pg-version', '1.0.0',
+      '--mxc-version', '1.1.0', '--no-browser']).code, 1);
+    const root = join(box.localAppData, 'Xihe', 'instances', id);
+    mkdirSync(join(root, 'data', 'mxc'), { recursive: true });
+    writeFileSync(join(root, 'data', 'mxc', 'override.json'),
+      `{"instance":"${id}"}\n`, 'utf8');
+    assert.equal(launcher(box, ['start', '--install', box.install, '--instance', id,
+      '--no-browser', '--quiet']).code, 2);
+    assert.ok(existsSync(join(root, 'data', 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
+  }
+
+  const rootA = join(box.localAppData, 'Xihe', 'instances', 'mxc-a');
+  const rootB = join(box.localAppData, 'Xihe', 'instances', 'mxc-b');
+  writeFileSync(join(rootA, 'data', 'mxc', 'override.json'), '{"instance":"mxc-a-v2"}\n', 'utf8');
+  assert.equal(readFileSync(join(rootB, 'data', 'mxc', 'override.json'), 'utf8'),
+    '{"instance":"mxc-b"}\n', 'instance A override must not leak into B');
+  const refused = launcher(box, ['cache', 'delete', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'mxc', '--version', '1.1.0']);
+  assert.equal(refused.code, 3, `both instances must protect the cache: ${refused.stdout}${refused.stderr}`);
   assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
 });
 
@@ -918,6 +978,26 @@ test('task-1828: instance purge moves only the selected instance root to trash',
     'purge must be recoverable in trash');
 });
 
+test('task-1828: uninstall shortcut cleanup removes every instance shortcut and keeps data', () => {
+  const box = sandbox('instance-remove-shortcuts-all');
+  const root = join(box.root, 'shortcut-root-all');
+  for (const id of ['one', 'two']) {
+    assert.equal(launcher(box, ['status', '--install', box.install, '--instance', id,
+      '--app-version', '1.0.0', '--no-browser']).code, 1);
+    assert.equal(launcher(box, ['instance', 'shortcuts', '--install', box.install,
+      '--instance', id, '--shortcut-root', root]).code, 0);
+  }
+  const removed = launcher(box, ['instance', 'remove-shortcuts', '--install', box.install,
+    '--all-instances', '--shortcut-root', root, '--quiet']);
+  assert.equal(removed.code, 0, `remove-shortcuts failed: ${removed.stderr}`);
+  for (const id of ['one', 'two']) {
+    assert.ok(!existsSync(join(root, 'Programs', 'XH', `启动 XH (${id} - production 1.0.0).lnk`)));
+    assert.ok(!existsSync(join(root, 'Desktop', `XH (${id} - production 1.0.0).lnk`)));
+    assert.ok(existsSync(join(box.localAppData, 'Xihe', 'instances', id, 'instance.json')),
+      `shortcut cleanup must preserve ${id} data`);
+  }
+});
+
 test('task-1828: removing an instance entry keeps its data until an explicit purge', () => {
   const box = sandbox('instance-remove-keeps-data');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'keep-data',
@@ -1005,6 +1085,33 @@ test('task-1828: backup and restore of one instance leave another instance untou
   assert.equal(readFileSync(join(rootA, 'config', 'state.txt'), 'utf8'), 'a-before\n');
   assert.equal(readFileSync(join(rootB, 'config', 'state.txt'), 'utf8'), 'b-after\n',
     'restoring one instance must not touch another instance');
+});
+
+test('task-1828: a stopped empty same-version target restores files from backup-v1', () => {
+  const box = sandbox('backup-empty-stopped');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'empty-target',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'empty-target');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  mkdirSync(join(root, 'data', 'blobs'), { recursive: true });
+  mkdirSync(join(root, 'data', 'workspaces', 'alpha'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'backup-state\n', 'utf8');
+  writeFileSync(join(root, 'data', 'blobs', 'blob.txt'), 'backup-blob\n', 'utf8');
+  writeFileSync(join(root, 'data', 'workspaces', 'alpha', 'readme.txt'), 'backup-ws\n', 'utf8');
+  const backup = join(box.root, 'empty-target-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'empty-target',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+
+  rmSync(join(root, 'config'), { recursive: true, force: true });
+  rmSync(join(root, 'data'), { recursive: true, force: true });
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'empty-target',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 0, `empty stopped restore failed: ${restored.stderr}`);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'backup-state\n');
+  assert.equal(readFileSync(join(root, 'data', 'blobs', 'blob.txt'), 'utf8'), 'backup-blob\n');
+  assert.equal(readFileSync(join(root, 'data', 'workspaces', 'alpha', 'readme.txt'), 'utf8'),
+    'backup-ws\n');
+  assert.equal(managerRow(box, 'empty-target').desired_state, 'stopped');
 });
 
 test('task-1828: backup refuses a destination that overlaps the instance root', () => {
@@ -1100,6 +1207,29 @@ test('task-1828: full backup fails explicitly when PostgreSQL backup tools are u
     '--backup', destination, '--quiet']);
   assert.equal(result.code, 2);
   assert.match(result.stderr, /PostgreSQL 载荷|pg_dump/);
+});
+
+test('task-1828: full backup fails closed when the instance secrets file is missing', () => {
+  const box = sandbox('backup-no-secrets');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'no-secrets',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'no-secrets');
+  rmSync(join(root, 'secrets', 'launcher.properties'), { force: true });
+  const destination = join(box.root, 'no-secrets-backup');
+  const result = launcher(box, ['backup', '--install', box.install, '--instance', 'no-secrets',
+    '--backup', destination, '--quiet']);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /LAUNCHER_INSECURE_SECRETS_MISSING/);
+  assert.doesNotMatch(result.stderr, /NullPointerException/);
+  assert.ok(!existsSync(destination), 'a refused full backup must not leave an empty destination');
+});
+
+test('task-1828: full backup/restore excludes bootstrap-owned extensions and never captures pg_ctl pipes', () => {
+  const source = readFileSync(LAUNCHER, 'utf8');
+  assert.match(source, /--exclude-extension=vector/);
+  assert.match(source, /--exclude-extension=ltree/);
+  assert.match(source, /runProcessToFile\(List\.of\(\s*pgCtl\.toString\(\), "start"/s);
+  assert.match(source, /builder\.redirectOutput\(ProcessBuilder\.Redirect\.appendTo/);
 });
 
 test('task-1828: restore rejects a corrupted item before touching target data', () => {
@@ -1261,6 +1391,7 @@ test('task-1828: NSIS uninstall removes program files and preserves every instan
   assert.match(template, /start --instance \$\{DEFAULT_INSTANCE_ID\}/);
   assert.match(template, /启动 XH \(\$\{DEFAULT_INSTANCE_ID\} - production \$\{APP_VERSION\}\)\.lnk/);
   assert.match(template, /instance remove --instance \$\{DEFAULT_INSTANCE_ID\} --quiet/);
+  assert.match(template, /instance remove-shortcuts --all-instances --quiet/);
   assert.ok(!/instance remove[^\r\n]*--purge/.test(template),
     'uninstall must never purge instance data');
   assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe\\instances'),

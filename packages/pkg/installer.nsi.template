@@ -142,6 +142,15 @@ Section "Uninstall"
   DetailPrint "停止结果: $0"
 noStop:
 
+  ; Program uninstall removes every XH shortcut owned by this app install, while leaving all
+  ; instance roots and instance.json files untouched. The launcher derives the slug list from the
+  ; manager database and the per-instance manifests under %LOCALAPPDATA%\Xihe\instances.
+  IfFileExists "$INSTDIR\${LAUNCHER_JAR}" 0 noShortcutRemove
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} instance remove-shortcuts --all-instances --quiet'
+  Pop $0
+  DetailPrint "实例快捷方式清理结果: $0"
+noShortcutRemove:
+
   ; Remove shortcuts through the launcher first: it deletes every label variant for this
   ; instance (version changes across upgrades), while keeping the instance data.
   IfFileExists "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}\instance.json" 0 noInstanceRemove

@@ -223,7 +223,7 @@ final class RuntimeCache {
                         String id = InstanceJson.string(root, "instanceId");
                         refs.add(id == null || id.isBlank() ? manifest.getParent().getFileName().toString() : id);
                     }
-                } catch (IOException ignored) {
+                } catch (IOException | RuntimeException ignored) {
                     // A corrupt instance manifest is not allowed to authorize deletion.
                     refs.add(manifest.getParent().getFileName().toString() + "(unreadable)");
                 }

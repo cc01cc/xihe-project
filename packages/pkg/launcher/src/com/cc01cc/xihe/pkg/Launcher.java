@@ -306,6 +306,9 @@ public final class Launcher {
         if ("instance".equals(parsed.action) && "session".equals(parsed.instanceAction)) {
             return instanceSession();
         }
+        if ("instance".equals(parsed.action) && "remove-shortcuts".equals(parsed.instanceAction)) {
+            return instanceRemoveShortcuts(parsed);
+        }
         parsed.instanceId = resolveInstanceId(parsed.instanceId);
         this.instanceSlug = parsed.instanceId;
         this.dataRoot = resolveDataRoot(parsed.instanceId, parsed.dataRoot);
@@ -547,7 +550,7 @@ public final class Launcher {
                   --mxc-version <v>      写入清单的 MXC 版本
                   --db-schema-version <v>写入清单的 DB schema 版本
                   --browser-origin <url> 追加浏览器精确 origin allowlist（可重复）
-                  --all-instances        stop：停止全部实例
+                  --all-instances        stop：停止全部实例；instance remove-shortcuts：清理全部实例入口
                   --backup <dir>         backup/restore/upgrade 的备份目录
                   --files-only           backup/restore 只处理文件（不含数据库，供诊断）
                   --purge                instance remove：把目标实例移入可恢复 trash
@@ -827,11 +830,47 @@ public final class Launcher {
             case "remove" -> instanceRemove(parsed);
             case "state" -> instanceState(parsed);
             default -> {
-                System.err.println("usage: Xihe.exe instance list|session|state|shortcuts|remove "
-                        + "[--instance <id>] [--purge]");
+                System.err.println("usage: Xihe.exe instance list|session|state|shortcuts|remove|remove-shortcuts "
+                        + "[--instance <id>] [--all-instances] [--purge]");
                 yield 2;
             }
         };
+    }
+
+    private int instanceRemoveShortcuts(Args parsed) {
+        List<String> slugs = new ArrayList<>();
+        if (parsed.allInstances) {
+            for (ManagerState.State state : manager.list()) {
+                if (!slugs.contains(state.slug())) {
+                    slugs.add(state.slug());
+                }
+            }
+            Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
+            if (Files.isDirectory(root)) {
+                try (var children = Files.list(root)) {
+                    for (Path path : children.filter(Files::isDirectory).toList()) {
+                        String slug = path.getFileName().toString();
+                        if (!slug.startsWith(".") && Files.isRegularFile(path.resolve(INSTANCE_FILE))
+                                && !slugs.contains(slug)) {
+                            slugs.add(slug);
+                        }
+                    }
+                } catch (IOException error) {
+                    System.err.println("[launcher] instance shortcut scan failed: " + error.getMessage());
+                    return 2;
+                }
+            }
+        } else {
+            slugs.add(resolveInstanceId(parsed.instanceId));
+        }
+        int failed = 0;
+        for (String slug : slugs) {
+            if (!removeShortcutFiles(slug, parsed.shortcutRoot)) {
+                failed++;
+            }
+        }
+        System.out.println("[launcher] instance shortcuts removed count=" + (slugs.size() - failed));
+        return failed == 0 ? 0 : 1;
     }
 
     private int instanceSession() {
@@ -921,7 +960,9 @@ public final class Launcher {
         if (stopped != 0) {
             return stopped;
         }
-        removeShortcuts(parsed);
+        if (!removeShortcutFiles(instance.slug, parsed.shortcutRoot)) {
+            log("WARN: shortcut removal failed; instance data is unchanged");
+        }
         if (parsed.purge) {
             Path trash = dataRoot.getParent().resolve(".trash").resolve("instances");
             Files.createDirectories(trash);
@@ -942,8 +983,7 @@ public final class Launcher {
         return 0;
     }
 
-    private void removeShortcuts(Args parsed) {
-        String id = instance.slug;
+    private boolean removeShortcutFiles(String id, Path shortcutRoot) {
         String script = String.join("\n",
                 "$root=$env:XH_SHORTCUT_ROOT",
                 "if ([string]::IsNullOrWhiteSpace($root)) {",
@@ -959,11 +999,13 @@ public final class Launcher {
                 "Get-ChildItem -LiteralPath $desktop -File -Filter $desktopPattern -ErrorAction SilentlyContinue | Remove-Item -Force",
                 "");
         ProcessResult result = runPowerShell(script, Map.of(
-                "XH_SHORTCUT_ROOT", parsed.shortcutRoot == null ? "" : parsed.shortcutRoot.toString(),
+                "XH_SHORTCUT_ROOT", shortcutRoot == null ? "" : shortcutRoot.toString(),
                 "XH_INSTANCE_ID", id));
         if (result.exitCode != 0) {
             log("WARN: shortcut removal failed: " + tail(result.output));
+            return false;
         }
+        return true;
     }
 
     private static ProcessResult runPowerShell(String script, Map<String, String> env) {
@@ -972,6 +1014,9 @@ public final class Launcher {
     }
 
     private int backup() throws Exception {
+        if (!args.filesOnly) {
+            requireExistingSecrets();
+        }
         Path destination = parsedBackup();
         Path destinationRoot = destination.toAbsolutePath().normalize();
         Path instanceRoot = dataRoot.toAbsolutePath().normalize();
@@ -1054,6 +1099,7 @@ public final class Launcher {
     }
 
     private void dumpDatabase(Path target) throws Exception {
+        requireExistingSecrets();
         Path pgDump = pgPayloadDir().resolve("bin").resolve("pg_dump.exe");
         if (!Files.isRegularFile(pgDump)) {
             throw new LauncherException("找不到 pg_dump：" + pgDump,
@@ -1063,7 +1109,8 @@ public final class Launcher {
         ProcessResult result = runProcess(List.of(
                 pgDump.toString(), "-h", "127.0.0.1", "-p", String.valueOf(ports.get("pg")),
                 "-U", "xihe_migrator", "-d", instance.databaseName, "--format=custom",
-                "--no-password", "--file", target.toString()), null, "pg_dump",
+                "--no-password", "--exclude-extension=vector", "--exclude-extension=ltree",
+                "--file", target.toString()), null, "pg_dump",
                 Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
         if (result.exitCode != 0) {
             throw new LauncherException("数据库备份失败（pg_dump exit=" + result.exitCode + "）："
@@ -1086,6 +1133,9 @@ public final class Launcher {
         if (!args.filesOnly && !backup.includesDatabase()) {
             throw new LauncherException("备份不包含数据库：" + args.backupDir,
                     "不要用 --files-only 备份执行完整恢复；重新生成完整备份");
+        }
+        if (!args.filesOnly) {
+            requireExistingSecrets();
         }
         ensureRestoreTargetStopped();
         BackupArchive.PreparedRestore prepared;
@@ -1161,6 +1211,7 @@ public final class Launcher {
     }
 
     private void restoreDatabase(Path dump) throws Exception {
+        requireExistingSecrets();
         ensurePostgresPayload();
         ensurePostgresCluster();
         Path pgCtl = pgPayloadDir().resolve("bin").resolve("pg_ctl.exe");
@@ -1169,10 +1220,12 @@ public final class Launcher {
             throw new LauncherException("无法启动 PostgreSQL 以恢复数据库：" + pgCtl,
                     "确认实例已停止，且 payload/cache 中有 PostgreSQL 工具");
         }
-        ProcessResult started = runProcess(List.of(
-                pgCtl.toString(), "start", "-D", pgData.toString(), "-o",
+        Path pgLog = logsDir.resolve("pg-restore.log");
+        Path pgCtlLog = logsDir.resolve("pg-restore-ctl.log");
+        ProcessResult started = runProcessToFile(List.of(
+                pgCtl.toString(), "start", "-D", pgData.toString(), "-l", pgLog.toString(), "-o",
                 "-p " + ports.get("pg") + " -c listen_addresses=127.0.0.1",
-                "-w", "-t", "60"), pgCtl.getParent(), "pg_ctl start");
+                "-w", "-t", "60"), pgCtl.getParent(), "pg_ctl start", pgCtlLog);
         if (started.exitCode != 0) {
             throw new LauncherException("恢复前启动 PostgreSQL 失败：" + tail(started.output),
                     "检查 data/pg 和实例端口");
@@ -2771,6 +2824,20 @@ public final class Launcher {
 
     /* --------------------------------------------------- PLAN-0650 A-3: fail-closed secrets */
 
+    private void requireExistingSecrets() throws IOException {
+        if (secrets != null) {
+            return;
+        }
+        Path file = dataRoot.resolve("secrets").resolve(ENV_FILE);
+        if (!Files.isRegularFile(file)) {
+            throw new LauncherException(CODE_SECRETS_MISSING + ": 实例缺少 secrets\\" + ENV_FILE,
+                    "full backup/restore 需要现有的 PostgreSQL 凭据；backup-v1 不保存 secrets，"
+                            + "请从实例安全备份恢复该文件");
+        }
+        secrets = loadOrCreateSecrets();
+        requireAllSecrets(secrets);
+    }
+
     /**
      * The only sanctioned reader of {@code launcher.properties}.
      *
@@ -4273,6 +4340,29 @@ public final class Launcher {
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int code = process.waitFor();
             return new ProcessResult(code, output);
+        } catch (IOException error) {
+            return new ProcessResult(-1, label + " failed: " + error.getMessage());
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            return new ProcessResult(-1, label + " interrupted");
+        }
+    }
+
+    private static ProcessResult runProcessToFile(List<String> command, Path cwd, String label,
+            Path outputFile) {
+        try {
+            Files.createDirectories(outputFile.getParent());
+            Files.writeString(outputFile, "", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            ProcessBuilder builder = new ProcessBuilder(command);
+            if (cwd != null) {
+                builder.directory(cwd.toFile());
+            }
+            builder.redirectErrorStream(true);
+            builder.redirectOutput(ProcessBuilder.Redirect.appendTo(outputFile.toFile()));
+            Process process = builder.start();
+            int code = process.waitFor();
+            return new ProcessResult(code, Files.readString(outputFile, StandardCharsets.UTF_8));
         } catch (IOException error) {
             return new ProcessResult(-1, label + " failed: " + error.getMessage());
         } catch (InterruptedException error) {
