@@ -92,6 +92,42 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, options.Timeout)
 	defer cancel()
 
+	admin, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		result.Cases = append(result.Cases, CaseResult{
+			ID:     "rag.environment",
+			Status: StatusFail,
+			Detail: "connect to PostgreSQL: " + err.Error(),
+		})
+		result.Summary = summarize(result.Cases)
+		return result, nil
+	}
+	var vectorAvailable bool
+	if err := admin.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_available_extensions WHERE name = 'vector'
+		)
+	`).Scan(&vectorAvailable); err != nil {
+		_ = admin.Close(context.Background())
+		result.Cases = append(result.Cases, CaseResult{
+			ID:     "rag.environment",
+			Status: StatusFail,
+			Detail: "inspect pgvector availability: " + err.Error(),
+		})
+		result.Summary = summarize(result.Cases)
+		return result, nil
+	}
+	_ = admin.Close(context.Background())
+	if !vectorAvailable {
+		result.Cases = append(result.Cases, CaseResult{
+			ID:     "rag.environment",
+			Status: StatusSkip,
+			Detail: "PostgreSQL is reachable but the pgvector extension is unavailable; no RAG probe was attempted",
+		})
+		result.Summary = summarize(result.Cases)
+		return result, nil
+	}
+
 	database := options.Database
 	if database == "" {
 		database = "xh_go_cp_rag_" + randomSuffix()

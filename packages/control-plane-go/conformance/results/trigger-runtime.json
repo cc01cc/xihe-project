@@ -3,7 +3,7 @@
   "version": 1,
   "generatedBy": "go-cp-trigger-runtime",
   "goVersion": "go1.27.3",
-  "postgresVersion": "17.10 (Debian 17.10-1.pgdg12+1)",
+  "postgresVersion": "17.11",
   "databaseMode": "isolated-disposable-database",
   "productionSchemaWritten": false,
   "cases": [

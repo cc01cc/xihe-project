@@ -3,14 +3,14 @@
   "version": 2,
   "generatedBy": "go-cp-trigger-probe",
   "goVersion": "go1.27.3",
-  "postgresVersion": "17.10 (Debian 17.10-1.pgdg12+1)",
+  "postgresVersion": "17.11",
   "databaseMode": "isolated-disposable-database",
   "productionSchemaWritten": false,
   "cases": [
     {
       "id": "trigger.isolation",
       "status": "PASS",
-      "detail": "created disposable database xh_go_cp_trigger_a224d16c1b59 and NOBYPASSRLS app/worker roles"
+      "detail": "created disposable database xh_go_cp_trigger_d17f84b3c4b9 and NOBYPASSRLS app/worker roles"
     },
     {
       "id": "trigger.schema",
@@ -30,7 +30,7 @@
     {
       "id": "trigger.event.dedupe",
       "status": "PASS",
-      "detail": "second insert with identical event_key created no event row; original stayed 51e51da8-9b65-488c-9582-851fea969de0"
+      "detail": "second insert with identical event_key created no event row; original stayed 5d206348-a8b5-4019-809c-8535af7c48ff"
     },
     {
       "id": "trigger.event.immutable",
@@ -85,7 +85,7 @@
     {
       "id": "trigger.schema.owner",
       "status": "PASS",
-      "detail": "trigger_events owner=xihe"
+      "detail": "trigger_events owner=postgres"
     },
     {
       "id": "trigger.roles.no-bypass",

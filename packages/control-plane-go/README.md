@@ -121,6 +121,9 @@ explicit `SKIP`; with a DSN it creates a uniquely named disposable database,
 applies a probe-local copy of the V235 `document_chunks` shape, creates
 `NOSUPERUSER NOBYPASSRLS` app/audit roles plus a non-login table owner role, and
 drops the database and roles afterward.
+If PostgreSQL is reachable but the `vector` extension is absent, it also returns
+an explicit `rag.environment` `SKIP` instead of turning environment absence into
+a probe failure.
 
 ```powershell
 $env:XH_GO_CP_RAG_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
