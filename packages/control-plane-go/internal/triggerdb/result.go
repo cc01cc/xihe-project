@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	StatusPass = "PASS"
-	StatusSkip = "SKIP"
-	StatusFail = "FAIL"
+	StatusPass        = "PASS"
+	StatusSkip        = "SKIP"
+	StatusFail        = "FAIL"
+	StatusUnsupported = "UNSUPPORTED"
 )
 
 type CaseResult struct {
@@ -21,10 +22,11 @@ type CaseResult struct {
 }
 
 type Summary struct {
-	Total int `json:"total"`
-	Pass  int `json:"pass"`
-	Skip  int `json:"skip"`
-	Fail  int `json:"fail"`
+	Total       int `json:"total"`
+	Pass        int `json:"pass"`
+	Skip        int `json:"skip"`
+	Fail        int `json:"fail"`
+	Unsupported int `json:"unsupported,omitempty"`
 }
 
 type Result struct {
@@ -49,6 +51,8 @@ func summarize(cases []CaseResult) Summary {
 			summary.Skip++
 		case StatusFail:
 			summary.Fail++
+		case StatusUnsupported:
+			summary.Unsupported++
 		}
 	}
 	return summary

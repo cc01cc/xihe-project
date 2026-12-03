@@ -54,38 +54,84 @@ func TestResolveNotifyHumanSelectors(t *testing.T) {
 	owner := "11111111-1111-4111-8111-111111111111"
 	participant := "22222222-2222-4222-8222-222222222222"
 	cases := []struct {
-		name    string
-		action  string
-		owner   string
-		payload string
-		want    []string
+		name      string
+		action    string
+		ownerKind string
+		owner     string
+		payload   string
+		want      []string
 	}{
 		{
-			name:    "self",
-			action:  `{"selector":"self","title":"Reminder"}`,
-			owner:   owner,
-			payload: `{}`,
-			want:    []string{owner},
+			name:      "self",
+			action:    `{"selector":"self","title":"Reminder"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{}`,
+			want:      []string{owner},
 		},
 		{
-			name:    "participants",
-			action:  `{"selector":"participants","title":"Reminder"}`,
-			owner:   owner,
-			payload: `{"participantIds":["` + participant + `","` + owner + `","` + participant + `"]}`,
-			want:    []string{owner, participant},
+			name:      "participants",
+			action:    `{"selector":"participants","title":"Reminder"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{"participantIds":["` + participant + `","` + owner + `","` + participant + `"]}`,
+			want:      []string{owner, participant},
 		},
 		{
-			name:    "completedBy",
-			action:  `{"selector":"completedBy","title":"Task complete"}`,
-			owner:   owner,
-			payload: `{"completedBy":"` + participant + `"}`,
-			want:    []string{participant},
+			name:      "completedBy",
+			action:    `{"selector":"completedBy","title":"Task complete"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{"completedBy":"` + participant + `"}`,
+			want:      []string{participant},
+		},
+		{
+			name:      "taskLeader legacy key",
+			action:    `{"selector":"taskLeader","title":"Task leader"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{"leaderPrincipalId":"` + participant + `"}`,
+			want:      []string{participant},
+		},
+		{
+			name:      "empty participants is target gone",
+			action:    `{"selector":"participants","title":"Reminder"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{"participantIds":[]}`,
+			want:      []string{},
+		},
+		{
+			name:      "invalid recipients are ignored",
+			action:    `{"selector":"participants","title":"Reminder"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload: `{"participantIds":["","not-a-uuid","user:","user:` +
+				participant + `"]}`,
+			want: []string{participant},
+		},
+		{
+			name:      "missing task leader is target gone",
+			action:    `{"selector":"taskLeader","title":"Task leader"}`,
+			ownerKind: "user",
+			owner:     owner,
+			payload:   `{}`,
+			want:      []string{},
+		},
+		{
+			name:      "agent self is target gone",
+			action:    `{"selector":"self","title":"Reminder"}`,
+			ownerKind: "agent",
+			owner:     owner,
+			payload:   `{}`,
+			want:      []string{},
 		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			_, recipients, err := resolveNotifyHuman(
-				json.RawMessage(testCase.action), "user", testCase.owner, json.RawMessage(testCase.payload),
+				json.RawMessage(testCase.action), testCase.ownerKind, testCase.owner,
+				json.RawMessage(testCase.payload),
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -130,7 +176,7 @@ func TestTriggerRuntimeConformance(t *testing.T) {
 			t.Errorf("%s: %s", testCase.ID, testCase.Detail)
 		}
 	}
-	if result.Summary.Fail != 0 || result.Summary.Skip != 0 {
+	if result.Summary.Fail != 0 || result.Summary.Skip != 0 || result.Summary.Unsupported != 2 {
 		t.Fatalf("summary = %+v", result.Summary)
 	}
 	required := []string{
@@ -147,6 +193,16 @@ func TestTriggerRuntimeConformance(t *testing.T) {
 		"trigger.runtime.retry.dead-letter",
 		"trigger.runtime.lease.exclusive",
 		"trigger.runtime.lease.expired-reclaim",
+		"trigger.runtime.handler.advice-separate",
+		"trigger.runtime.worker.loop",
+		"trigger.runtime.worker.concurrent-claims",
+		"trigger.runtime.worker.cancel-before-effect",
+		"trigger.runtime.worker.disabled-subscription",
+		"trigger.runtime.worker.retry-success",
+		"trigger.runtime.worker.depth-guard",
+		"trigger.runtime.worker.idempotent-replay",
+		"trigger.runtime.ingress.webhook",
+		"trigger.runtime.ingress.file",
 	}
 	for _, id := range required {
 		if _, ok := findCase(result.Cases, id); !ok {

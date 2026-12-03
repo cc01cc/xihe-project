@@ -24,6 +24,7 @@ type Options struct {
 type probeState struct {
 	admin          *pgx.Conn
 	probe          *pgx.Conn
+	adminDSN       string
 	database       string
 	appRole        string
 	workerRole     string
@@ -100,6 +101,7 @@ func (state *probeState) execute(ctx context.Context, adminDSN string) ([]trigge
 		return nil, fmt.Errorf("connect to isolated PostgreSQL: %w", err)
 	}
 	state.admin = admin
+	state.adminDSN = adminDSN
 	if err := state.resetDatabase(ctx); err != nil {
 		return nil, err
 	}
@@ -327,7 +329,7 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 		SubjectID:   newUUID(),
 		Visibility:  "participants",
 		OccurredAt:  t0,
-		Payload:     json.RawMessage(`{}`),
+		Payload:     mustJSON(map[string]any{"participantIds": []string{userID}}),
 	}
 	failureSubscription := subscription
 	failureSubscription.ID = newUUID()
@@ -339,7 +341,14 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 		return cases, fmt.Errorf("publish retry event: %w", err)
 	}
 	retryClock := &manualClock{now: time.Now().UTC().Add(time.Second)}
-	retryWorker := NewWorker(workerConn, "worker-go-retry", WorkerOptions{Lease: 30 * time.Second, Now: retryClock.Now})
+	retryScript := make([]scriptedResult, MaxAttempts)
+	for index := range retryScript {
+		retryScript[index] = scriptedResult{err: errors.New("transient probe failure")}
+	}
+	retryWorker := NewWorker(workerConn, "worker-go-retry", WorkerOptions{
+		Lease: 30 * time.Second, Now: retryClock.Now,
+		Executor: &scriptedExecutor{script: retryScript},
+	})
 	var retryOutcome WorkerOutcome
 	var firstRetryStatus string
 	var firstDelay time.Duration
@@ -442,6 +451,23 @@ func (state *probeState) runRuntimeCases(ctx context.Context, app, workerConn *p
 		cases[10].Status = triggerdb.StatusPass
 		cases[10].Detail = "worker-b reclaimed only after lease expiry; attempts advanced to 2"
 	}
+	parityCases, err := state.runWorkerParityCases(ctx, app, workerConn)
+	cases = append(cases, parityCases...)
+	if err != nil {
+		return cases, err
+	}
+	cases = append(cases,
+		triggerdb.CaseResult{
+			ID:     "trigger.runtime.ingress.webhook",
+			Status: triggerdb.StatusUnsupported,
+			Detail: "UNSUPPORTED: webhook.received has no HTTP ingress, signature/time-window/nonce contract, or receipt-plus-event transaction in this slice",
+		},
+		triggerdb.CaseResult{
+			ID:     "trigger.runtime.ingress.file",
+			Status: triggerdb.StatusUnsupported,
+			Detail: "UNSUPPORTED: workspace.file.changed has no durable source event identity in this slice and must not drive automation",
+		},
+	)
 	return cases, nil
 }
 
@@ -563,6 +589,8 @@ func summarize(cases []triggerdb.CaseResult) triggerdb.Summary {
 			summary.Skip++
 		case triggerdb.StatusFail:
 			summary.Fail++
+		case triggerdb.StatusUnsupported:
+			summary.Unsupported++
 		}
 	}
 	return summary

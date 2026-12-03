@@ -56,6 +56,46 @@ go test ./...
 go vet ./...
 ```
 
+## Windows service research entry
+
+On Windows, the same binary auto-detects SCM startup with
+`windows/svc.IsWindowsService()`; the console path remains unchanged. SCM
+registration and installer integration are deliberately not performed by the
+repository.
+
+- `XH_GO_CP_RESEARCH_TOKEN` is required.
+- `XH_GO_CP_LOG_PATH` is recommended for service mode; logs are JSON and are
+  also written to stderr in console mode.
+- `XH_GO_CP_TRIGGER_DSN` is optional. When set, the process must connect before
+  serving and a connection failure rejects startup.
+- RAG is not wired into this binary; it is not a startup dependency.
+- The SCM handler reports `StartPending`/`Running` and handles
+  `Interrogate`/`Stop`/`Shutdown`; stop waits for HTTP shutdown with a 10-second
+  bound.
+
+The Windows service handler is covered by a Windows-only lifecycle unit test.
+Actual service registration, installed-service start/stop, and SCM exit-code
+observation remain `UNVERIFIED`.
+
+## Minimal packaging baseline
+
+Observed on 2026-12-04 with Go 1.27.3 on Windows, using the console path and no
+trigger DSN:
+
+- `go build -trimpath -ldflags "-s -w" -o ... ./cmd/xh-go-cp`: 2,307 ms on
+  the first uncached build (680 ms cached), 13,781,504 bytes (13.14 MiB).
+- Default `go build ./cmd/xh-go-cp`: 19,810,816 bytes (18.89 MiB).
+- Time from process start to first successful `/api/v1/health`: 510, 526, and
+  621 ms across three runs (median 526 ms).
+- Stable working set after 1 second: 15.18–15.23 MiB; private memory:
+  50.18–51.32 MiB. The immediate post-health working set was higher
+  (56.33 MiB in the first run).
+- Idle CPU over 1-second samples: 0.0 ms (0.00% of one core) in all three runs.
+
+These are a research-process baseline, not a production capacity claim. No
+current Java CP jar was available in this workspace, so a same-method Java
+comparison remains `UNVERIFIED`.
+
 The conformance skeleton reads `conformance/fixtures/http-basic.json` and runs the
 same HTTP/auth cases through `httptest` and the real generated router.
 The loader rejects duplicate JSON keys, trailing values, unknown fields,
@@ -79,8 +119,8 @@ replacement, research-only status, explicit 501 and unknown-route 404.
 database or the production migration directory. With no DSN it returns one
 explicit `SKIP`; with a DSN it creates a uniquely named disposable database,
 applies a probe-local copy of the V235 `document_chunks` shape, creates
-`NOSUPERUSER NOBYPASSRLS` app and audit roles, and drops both database and roles
-afterward.
+`NOSUPERUSER NOBYPASSRLS` app/audit roles plus a non-login table owner role, and
+drops the database and roles afterward.
 
 ```powershell
 $env:XH_GO_CP_RAG_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
@@ -88,14 +128,17 @@ go test ./internal/ragprobe -run TestRagDataPlaneProbe -v
 go run ./cmd/xh-go-cp-rag-probe -out conformance/results/rag-data-plane.json
 ```
 
-The probe checks 13 cases: isolated database creation, V235-shaped
+The probe checks 19 cases: isolated database creation, V235-shaped
 `vector(768)` schema with partition and HNSW cosine indexes, fail-closed and
-forced RLS metadata, non-superuser/non-BYPASSRLS app role, workspace-A ingest,
-cosine search, cross-workspace invisibility, partitioned delete, durable
-`rag.ingest`/`rag.search` audit rows, and absence of chunk text in audit details.
-It does not verify Java CP parity, Agent embedding leases, HTTP `/api/v1/rag/*`,
-or production migration ownership; those remain `UNSUPPORTED` or `UNVERIFIED`
-in this research lane.
+forced RLS metadata, non-owner/non-superuser/non-BYPASSRLS app role, a
+migrator-owned table, workspace-A ingest, same-id vector upsert, embedding
+profile partition isolation, cosine search, cross-workspace read/delete
+rejection, profile-scoped stats, hash-only run/workspace/profile-bound lease
+rows, durable `rag.ingest/search/stats/delete` audit rows, and absence of chunk
+text in audit details. It does not verify Java CP parity, the Java provider lease
+service or provider dispatch, HTTP `/api/v1/rag/*`, Flyway, or production
+migration ownership; those remain `UNSUPPORTED` or `UNVERIFIED` in this research
+lane.
 
 ## Auth policy conformance
 
@@ -176,20 +219,31 @@ It reuses the triggerdb connection and role pattern, but adds a real worker loop
 - `Producer.Publish` writes `trigger_events`, subscriptions and matching
   `trigger_deliveries` in one transaction; `event_key` replay returns the original
   event and creates no second delivery.
-- `Worker.ClaimDue` uses `FOR UPDATE SKIP LOCKED`, leases one pending or expired
-  delivery, increments `attempts`, and never double-claims an unexpired lease.
-- `Worker.RunOnce` executes only the fixed `notify_human` action in this slice.
+- `Producer.Publish` fans out only `handler_kind = 'automation'`; advice
+  subscriptions do not enter the automation outbox. Advice parity is not
+  implemented in this slice.
+- `Worker.ClaimBatch` uses `FOR UPDATE SKIP LOCKED`, leases pending or expired
+  deliveries, increments `attempts`, and never double-claims an unexpired lease.
+- `Worker.Run` is the continuous claim loop; `RunBatch`/`RunOnce` expose one
+  bounded poll for probes and tests.
+- `Worker.ExecuteClaimed` rechecks the lease, subscription enabled state and
+  automation depth before dispatch. A cancelled delivery or disabled
+  subscription never invokes the action executor.
+- The fixed `ActionExecutor` seam dispatches only `notify_human` in this slice.
   A successful action writes durable `human_notifications` and settles the
   delivery to `succeeded` in the same transaction.
-- A failed action records `last_error`, schedules 2s/4s/8s/... retry, and settles
-  `attempts=8` to `dead_letter`.
+- `wake_agent`, `start_agent_run` and `start_workspace_job` fail closed as
+  `action_not_implemented` because no Consumer-owned Agent/Job domain port is
+  wired here; the research slice does not fabricate Runs or Jobs.
+- A transient action failure rolls back action effects, records `last_error`,
+  schedules 2s/4s/8s/... retry, and settles `attempts=8` to `dead_letter`.
+- A permanent action outcome dead-letters immediately; a disappeared target is
+  settled as `cancelled`.
 - The closed subscription-filter vocabulary (`sessionIds`, `runStatuses`,
   `jobStatuses`, `pathPrefixes`, `changeTypes`, `actorKinds`, `excludeActor`,
   `refs`) is validated and evaluated before a delivery is created. Unsupported
   filter keys and expressions are rejected; this is not a generic workflow
   engine.
-- The worker still executes only the fixed `notify_human` action in this slice;
-  all other actions fail explicitly.
 
 ```powershell
 $env:XH_GO_CP_TRIGGER_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
@@ -199,10 +253,22 @@ go run ./cmd/xh-go-cp-trigger-runtime -out conformance/results/trigger-runtime.j
 
 Without a DSN the command writes one explicit `SKIP`. With a DSN it creates and
 drops its own database and roles; it never writes a stack database or migration
-directory. Last recorded result before the filter slice: 13/13 PASS. The probe
-still does not prove Java worker parity, active-human reauthorization, filter
-evaluation, webhook ingress, or file-event production; those remain
-`UNVERIFIED`.
+directory.
+
+Current result: 21 PASS / 0 FAIL / 2 UNSUPPORTED. The cases cover transactional fan-out, event and
+delivery dedupe, continuous loop, concurrent exclusive claims, lease expiry,
+retry/dead-letter, cancellation before dispatch, disabled subscription,
+automation-depth guard, notify_human durability and replay idempotency.
+
+Webhook ingress and file-event production remain `UNSUPPORTED` in this slice.
+`webhook.received` is in the fixed catalog, but there is no HTTP ingress,
+signature/time-window/nonce contract, or receipt plus event transaction.
+`workspace.file.changed` has no durable source event identity here, so it must
+not be used as an automation trigger. Both remain research boundaries; they are
+not silently accepted.
+
+The probe still does not prove Java worker parity, active-human reauthorization,
+or a real Consumer-owned Agent/Job action port. Those remain `UNVERIFIED`.
 
 ## Automation subscription HTTP slice
 

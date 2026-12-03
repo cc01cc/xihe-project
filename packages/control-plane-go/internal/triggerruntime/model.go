@@ -1,6 +1,7 @@
 package triggerruntime
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -287,7 +288,7 @@ func resolveNotifyHuman(action json.RawMessage, ownerKind, ownerID string, paylo
 	switch spec.Selector {
 	case "self":
 		if ownerKind != "user" {
-			return spec, nil, errors.New("notify_human self requires a human subscription owner")
+			return spec, nil, nil
 		}
 		return spec, []string{ownerID}, nil
 	case "participants":
@@ -300,7 +301,15 @@ func resolveNotifyHuman(action json.RawMessage, ownerKind, ownerID string, paylo
 		recipients, err := recipientsFromPayload(values, "ownerPrincipalId")
 		return spec, recipients, err
 	case "taskLeader":
-		recipients, err := recipientsFromPayload(values, "taskLeaderPrincipalId")
+		leader, err := recipientsFromPayload(values, "leaderPrincipalId")
+		if err != nil {
+			return spec, nil, err
+		}
+		taskLeader, err := recipientsFromPayload(values, "taskLeaderPrincipalId")
+		if err != nil {
+			return spec, nil, err
+		}
+		recipients, err := uniqueRecipients(append(leader, taskLeader...))
 		return spec, recipients, err
 	default:
 		return spec, nil, fmt.Errorf("unsupported notify_human selector %q", spec.Selector)
@@ -309,8 +318,8 @@ func resolveNotifyHuman(action json.RawMessage, ownerKind, ownerID string, paylo
 
 func recipientsFromPayload(values map[string]json.RawMessage, key string) ([]string, error) {
 	raw, ok := values[key]
-	if !ok {
-		return nil, fmt.Errorf("event payload is missing %s", key)
+	if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return []string{}, nil
 	}
 	var list []string
 	if err := json.Unmarshal(raw, &list); err == nil {
@@ -329,16 +338,17 @@ func uniqueRecipients(values []string) ([]string, error) {
 	for _, value := range values {
 		value = strings.TrimSpace(value)
 		if value == "" {
-			return nil, errors.New("recipient id must not be empty")
+			continue
+		}
+		value = strings.TrimPrefix(value, "user:")
+		if !isUUID(value) {
+			continue
 		}
 		if _, duplicate := seen[value]; duplicate {
 			continue
 		}
 		seen[value] = struct{}{}
 		recipients = append(recipients, value)
-	}
-	if len(recipients) == 0 {
-		return nil, errors.New("notify_human resolved no recipients")
 	}
 	sort.Strings(recipients)
 	return recipients, nil

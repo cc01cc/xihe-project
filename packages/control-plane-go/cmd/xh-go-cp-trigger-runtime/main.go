@@ -45,8 +45,9 @@ func main() {
 	}
 
 	fmt.Fprintf(os.Stderr,
-		"trigger runtime probe: total=%d pass=%d skip=%d fail=%d\n",
-		result.Summary.Total, result.Summary.Pass, result.Summary.Skip, result.Summary.Fail)
+		"trigger runtime probe: total=%d pass=%d skip=%d unsupported=%d fail=%d\n",
+		result.Summary.Total, result.Summary.Pass, result.Summary.Skip,
+		result.Summary.Unsupported, result.Summary.Fail)
 	if result.Summary.Fail > 0 {
 		os.Exit(1)
 	}
