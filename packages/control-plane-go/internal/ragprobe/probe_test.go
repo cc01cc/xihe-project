@@ -40,6 +40,12 @@ func TestRagDataPlaneProbe(t *testing.T) {
 		"rag.search.cosine",
 		"rag.rls.cross-workspace",
 		"rag.delete.partition",
+		"rag.upsert",
+		"rag.profile.partition",
+		"rag.stats",
+		"rag.delete.cross-workspace",
+		"rag.lease.run-bound",
+		"rag.lease.hash-only",
 		"rag.audit.durable",
 		"rag.audit.no-content",
 		"rag.rls.metadata",
@@ -85,6 +91,24 @@ func TestRunWithoutDSNIsExplicitSkip(t *testing.T) {
 	testCase, ok := findCase(result.Cases, "rag.environment")
 	if !ok || testCase.Status != StatusSkip {
 		t.Fatalf("missing explicit environment skip: %+v", result.Cases)
+	}
+}
+
+func TestLeaseHashNeverContainsToken(t *testing.T) {
+	token := "xhl_probe_token"
+	hash := hashToken(token)
+	if hash == token || len(hash) != 64 {
+		t.Fatalf("hash = %q, want a 64-character non-token value", hash)
+	}
+	if hash != hashToken(token) {
+		t.Fatal("lease hash is not deterministic")
+	}
+}
+
+func TestVectorLiteralHasPinnedDimension(t *testing.T) {
+	literal := vectorLiteral(1, 0)
+	if strings.Count(literal, ",") != 767 {
+		t.Fatalf("vector comma count = %d, want 767", strings.Count(literal, ","))
 	}
 }
 
