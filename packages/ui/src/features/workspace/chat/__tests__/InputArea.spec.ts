@@ -148,6 +148,16 @@ describe("InputArea", () => {
         expect(wrapper.find('[data-testid="chat-stop-button"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="chat-queue-button"]').exists()).toBe(true);
     });
+    it("does not explain queueing when a live turn has no draft to queue", async () => {
+        const empty = mountInputArea({ isStreaming: true, queueMode: true });
+        expect(empty.find('[data-testid="follow-up-composer-notice"]').exists()).toBe(false);
+        empty.unmount();
+
+        const drafted = mountInputArea({ isStreaming: true, queueMode: true });
+        await drafted.find('[data-testid="chat-input"]').setValue("next step");
+        expect(drafted.find('[data-testid="follow-up-composer-notice"]').exists()).toBe(true);
+        drafted.unmount();
+    });
     /**
      * task-129：稿代次（第 6 个 emit 参数）**只增不减**，「改回原样」也前进。
      *

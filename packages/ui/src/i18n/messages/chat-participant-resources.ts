@@ -24,6 +24,7 @@ export const shardMessages = {
             "结果不确定，不能直接重试：这次调用可能已经执行。请先核对上方的执行记录；如需继续，请明确下一步。",
         ambiguousOpenSettings: "检查模型连接",
         ambiguousNewSession: "新建会话再试",
+        ambiguousOpenTasks: "回任务页核对结果",
         noRecipient: "这条消息没有发送：本会话还没有智能体收件人。",
         noRecipientHint: "请先在参与者面板添加智能体后再发送。",
         noRecipientToast: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
@@ -105,6 +106,7 @@ export const shardMessages = {
             "The outcome is uncertain, so retrying directly is unsafe: this call may already have run. Review the execution record above; if you want to continue, choose the next step explicitly.",
         ambiguousOpenSettings: "Check model connection",
         ambiguousNewSession: "Start a new session",
+        ambiguousOpenTasks: "Review results in tasks",
         noRecipient: "This message was not sent: the session has no agent recipient.",
         noRecipientHint: "Add an agent in the participants panel, then send again.",
         noRecipientToast:

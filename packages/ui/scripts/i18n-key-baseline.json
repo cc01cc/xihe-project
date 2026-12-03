@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 9422,
-    "unique": 4711,
+    "total": 9424,
+    "unique": 4712,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -218,6 +218,7 @@
         "chat.ambiguousNewSession",
         "chat.ambiguousNoRetry",
         "chat.ambiguousOpenSettings",
+        "chat.ambiguousOpenTasks",
         "chat.anchor.open",
         "chat.anchor.truncated",
         "chat.apply",

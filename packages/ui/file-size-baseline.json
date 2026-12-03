@@ -79,12 +79,12 @@
             "bytes": 18735
         },
         "src/features/workspace/chat/components/InputArea.vue": {
-            "lines": 865,
-            "bytes": 42170
+            "lines": 889,
+            "bytes": 43312
         },
         "src/features/workspace/chat/components/MessageItem.vue": {
-            "lines": 772,
-            "bytes": 35239
+            "lines": 839,
+            "bytes": 38853
         },
         "src/features/workspace/chat/components/MessageList.vue": {
             "lines": 867,
@@ -235,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-11-29T07:11:46.691Z"
+    "generatedAt": "2026-12-03T06:25:24.552Z"
 }

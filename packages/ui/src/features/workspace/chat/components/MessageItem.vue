@@ -29,9 +29,19 @@ import {
     AttachmentTrigger,
 } from "@/components/ui/attachment";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Download, Trash2, GitBranch, Shield, ChevronDown, Settings, Plus } from "@lucide/vue";
+import {
+    Download,
+    Trash2,
+    GitBranch,
+    Shield,
+    ChevronDown,
+    Settings,
+    Plus,
+    ClipboardList,
+} from "@lucide/vue";
 import router from "../../../../router";
 import { settingsDomainPath } from "../../../../lib/settingsIa";
+import { workspaceTasksPath } from "../../../../lib/routes";
 import { Message as MessageRoot, MessageContent, MessageHeader } from "@/components/ui/message";
 import ProcessRow from "./ProcessRow.vue";
 import AttachmentPreviewDialog from "./AttachmentPreviewDialog.vue";
@@ -312,6 +322,14 @@ function startNewSession(): void {
     const workspaceId = router.currentRoute.value.params.workspaceId;
     if (typeof workspaceId === "string" && workspaceId) {
         void router.push({ path: `/workbench/${workspaceId}`, query: { newChat: "1" } });
+        return;
+    }
+    void router.push("/workbench");
+}
+function openWorkspaceTasks(): void {
+    const workspaceId = router.currentRoute.value.params.workspaceId;
+    if (typeof workspaceId === "string" && workspaceId) {
+        void router.push(workspaceTasksPath(workspaceId));
         return;
     }
     void router.push("/workbench");
@@ -669,6 +687,15 @@ onUnmounted(() => {
                             >
                                 <Plus class="size-3" aria-hidden="true" />
                                 {{ t("chat.ambiguousNewSession") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline"
+                                data-testid="message-ambiguous-tasks"
+                                @click="openWorkspaceTasks"
+                            >
+                                <ClipboardList class="size-3" aria-hidden="true" />
+                                {{ t("chat.ambiguousOpenTasks") }}
                             </button>
                         </div>
                     </div>

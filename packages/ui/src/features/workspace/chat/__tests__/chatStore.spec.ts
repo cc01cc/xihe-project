@@ -230,6 +230,18 @@ describe("useChatStore", () => {
         expect(beforeMessage).toEqual(snapshot); // 旧对象字段也未被改写
     });
 
+    it("clears the live session state when an internal stream error drops the empty bubble", () => {
+        const store = useChatStore();
+        store.createStreamingMessage("s1");
+        expect(store.isStreaming("s1")).toBe(true);
+
+        store.markStreamingError("s1", { code: "AGENT_STREAM_FAILED", detail: "boom" });
+
+        expect(store.getMessages("s1")).toHaveLength(0);
+        expect(store.isStreaming("s1")).toBe(false);
+        expect(store.getSessionRunState("s1").status).toBe("idle");
+    });
+
     it("keeps a tool-only message when the stream fails", () => {
         const store = useChatStore();
         store.createStreamingMessage("s1");
@@ -582,12 +594,17 @@ describe("useChatStore", () => {
     // 内部流哨兵在没有占位气泡时仍然什么都不创建（清理路径不变）。
     it("creates nothing for an internal stream failure without a placeholder", () => {
         const store = useChatStore();
+        store.setSessionRunState("s1", "thinking", "run-1");
         store.markStreamingError("s1", {
             code: "AGENT_STREAM_FAILED",
             detail: "Agent stream failed",
             outcome: "error",
+            runId: "run-1",
         });
         expect(store.getMessages("s1")).toEqual([]);
+        expect(store.getSessionRunState("s1").status, "a terminal run must not stay live").toBe(
+            "idle",
+        );
     });
     // golden path 守卫：内部流错误（无内容）仍然走清理，别把这条规则整体废掉。
     it("removes an empty assistant for an internal stream failure", () => {

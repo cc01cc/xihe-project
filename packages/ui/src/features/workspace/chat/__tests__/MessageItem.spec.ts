@@ -458,6 +458,10 @@ describe("MessageItem responder identity", () => {
         );
         expect(wrapper.find('[data-testid="message-ambiguous-settings"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="message-ambiguous-new-session"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="message-ambiguous-tasks"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="message-ambiguous-tasks"]').text()).toContain(
+            i18n.global.t("chat.ambiguousOpenTasks"),
+        );
 
         const failed = mountMessage({
             role: "assistant",

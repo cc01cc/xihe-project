@@ -217,6 +217,16 @@ const showNoRecipientHint = computed(
         !hasMentionRecipient(input.value),
 );
 
+/**
+ * B1-04: the follow-up explanation describes what will happen to the **draft in this
+ * composer**. After a successful send `clearDraft()` empties both text and attachments,
+ * so the old unconditional `queueMode` banner made the just-sent message look queued.
+ * Queue controls stay available; only the explanatory sentence waits for real draft text.
+ */
+const showQueueNotice = computed(
+    () => Boolean(props.queueMode) && (input.value.trim() !== "" || attachments.value.length > 0),
+);
+
 // task-1584：附件草稿状态与 preview URL 生命周期搬到 input-area/useComposerAttachments.ts。
 const {
     attachments,
@@ -708,7 +718,7 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
             />
             <!-- task-38 C2（DEV-011 §13.4）：抄送说明同样收进 cc 栏标签后的 tooltip。 -->
             <p
-                v-if="queueMode"
+                v-if="showQueueNotice"
                 class="px-2 text-xs text-muted-foreground"
                 role="status"
                 data-testid="follow-up-composer-notice"
