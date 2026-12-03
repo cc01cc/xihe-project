@@ -148,6 +148,7 @@ async fn fetch_url(
     format: Option<&str>,
     timeout: Option<u64>,
 ) -> Result<WebFetchResult, String> {
+    require_public_resolved_addresses(resolved)?;
     let mut builder = Client::builder()
         .timeout(Duration::from_secs(timeout.unwrap_or(30)))
         .user_agent(USER_AGENT)
@@ -202,6 +203,19 @@ async fn fetch_url(
         url: url.to_string(),
         truncated,
     })
+}
+
+fn require_public_resolved_addresses(addresses: &[SocketAddr]) -> Result<(), String> {
+    if addresses
+        .iter()
+        .any(|address| is_private_or_local(address.ip()))
+    {
+        return Err(
+            "web_fetch address policy rejected a private, loopback, link-local or metadata address"
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 async fn read_body_limited(mut response: reqwest::Response) -> Result<(Vec<u8>, bool), String> {
@@ -357,6 +371,40 @@ mod tests {
     #[tokio::test]
     async fn dns_resolution_rejects_a_loopback_host() {
         assert!(resolve_public_addresses("localhost", 443).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn mixed_resolved_answers_fail_closed_before_connect() {
+        let resolved = [
+            SocketAddr::from(([93, 184, 216, 34], 443)),
+            SocketAddr::from(([127, 0, 0, 1], 443)),
+        ];
+
+        let result = fetch_url(
+            Url::parse("https://dual-answer.invalid/").expect("url"),
+            &resolved,
+            Some("text"),
+            Some(1),
+        )
+        .await;
+
+        assert!(result.is_err(), "mixed DNS answers must fail closed");
+        assert!(
+            result
+                .unwrap_err()
+                .contains("private, loopback, link-local or metadata"),
+            "the refusal must name the blocked address class"
+        );
+    }
+
+    #[test]
+    fn all_public_resolved_answers_are_accepted_by_the_guard() {
+        let resolved = [
+            SocketAddr::from(([93, 184, 216, 34], 443)),
+            SocketAddr::from(([1, 1, 1, 1], 443)),
+        ];
+
+        assert!(require_public_resolved_addresses(&resolved).is_ok());
     }
 
     #[test]

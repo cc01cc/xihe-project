@@ -2,7 +2,10 @@ package com.cc01cc.p.xihe.cp.egress;
 
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
 import java.net.URI;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -87,5 +90,49 @@ class OutboundUrlPolicyTest {
                 policy.requireSafe("https://provider.example/v1", "Base URL", true).getHost());
         assertThrows(IllegalArgumentException.class,
                 () -> policy.requireSafe("https://web.example/v1", "Base URL", true));
+    }
+
+    @Test
+    void mixedDnsAnswersFailClosedEvenWhenTheFirstAnswerIsPublic() throws Exception {
+        AtomicInteger lookups = new AtomicInteger();
+        InetAddress publicAddress = InetAddress.getByAddress(
+                new byte[]{(byte) 93, (byte) 184, (byte) 216, 34});
+        InetAddress privateAddress = InetAddress.getByAddress(
+                new byte[]{10, 0, 0, 1});
+        OutboundUrlPolicy policy = new OutboundUrlPolicy(
+                "dual-answer.example", false, "",
+                host -> {
+                    lookups.incrementAndGet();
+                    return List.of(publicAddress, privateAddress);
+                });
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> policy.resolveForConnection(
+                        "https://dual-answer.example/v1", "Base URL"));
+
+        assertTrue(error.getMessage().contains("private"));
+        assertEquals(1, lookups.get(),
+                "the policy must validate the resolved answer set exactly once");
+    }
+
+    @Test
+    void publicDnsAnswersAreFrozenWithoutASecondLookup() throws Exception {
+        AtomicInteger lookups = new AtomicInteger();
+        InetAddress first = InetAddress.getByAddress(
+                new byte[]{(byte) 93, (byte) 184, (byte) 216, 34});
+        InetAddress second = InetAddress.getByAddress(new byte[]{1, 1, 1, 1});
+        OutboundUrlPolicy policy = new OutboundUrlPolicy(
+                "dual-answer.example", false, "",
+                host -> {
+                    lookups.incrementAndGet();
+                    return List.of(first, second);
+                });
+
+        OutboundTarget target = policy.resolveForConnection(
+                "https://dual-answer.example/v1", "Base URL");
+
+        assertEquals(List.of(first, second), target.addresses());
+        assertEquals(1, lookups.get(),
+                "the transport must reuse the validated answer set");
     }
 }

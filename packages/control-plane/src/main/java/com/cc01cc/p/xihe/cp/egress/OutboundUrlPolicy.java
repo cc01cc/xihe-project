@@ -27,20 +27,32 @@ import java.util.Objects;
 @Component
 public class OutboundUrlPolicy {
 
+    @FunctionalInterface
+    interface AddressResolver {
+        List<InetAddress> resolve(String host) throws UnknownHostException;
+    }
+
     private final List<String> allowedHosts;
     private final boolean allowLoopback;
     private final List<String> catalogOrigins;
     private final List<String> webFetchAllowedHosts;
+    private final AddressResolver addressResolver;
 
     @Autowired
     public OutboundUrlPolicy(
             @Value("${cp.egress.allowed-hosts:}") String allowedHosts,
             @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback,
             @Value("${cp.egress.web-fetch-allowed-hosts:}") String webFetchAllowedHosts) {
+        this(allowedHosts, allowLoopback, webFetchAllowedHosts, OutboundUrlPolicy::resolveByName);
+    }
+
+    OutboundUrlPolicy(String allowedHosts, boolean allowLoopback,
+            String webFetchAllowedHosts, AddressResolver addressResolver) {
         this.allowedHosts = parseHosts(allowedHosts);
         this.allowLoopback = allowLoopback;
         this.catalogOrigins = loadCatalogOrigins();
         this.webFetchAllowedHosts = parseHosts(webFetchAllowedHosts);
+        this.addressResolver = Objects.requireNonNull(addressResolver, "addressResolver");
     }
 
     public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback) {
@@ -137,15 +149,19 @@ public class OutboundUrlPolicy {
         return new Resolved(uri, addresses, false);
     }
 
-    private static List<InetAddress> lookup(String host, String field, boolean allowUnresolvable) {
+    private List<InetAddress> lookup(String host, String field, boolean allowUnresolvable) {
         try {
-            return List.of(InetAddress.getAllByName(host));
+            return List.copyOf(addressResolver.resolve(host));
         } catch (UnknownHostException unresolvable) {
             if (!allowUnresolvable) {
                 throw new IllegalArgumentException(field + " DNS lookup failed", unresolvable);
             }
             return List.of();
         }
+    }
+
+    private static List<InetAddress> resolveByName(String host) throws UnknownHostException {
+        return List.of(InetAddress.getAllByName(host));
     }
 
     public boolean isSameOrigin(URI first, URI second) {

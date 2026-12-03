@@ -4,6 +4,9 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService;
 import com.cc01cc.p.xihe.cp.credentials.CredentialTokenSubstitutionService;
+import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
+import com.cc01cc.p.xihe.cp.mcp.RequestRewriter;
+import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxySupport;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -19,6 +22,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.http.HttpHeaders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -200,6 +205,47 @@ class EgressDlpSubstitutionTransportTest {
         assertNoSecretInAudit();
         assertTrue(dlpAudit().contains("targetHost=api.example.test"));
         assertTrue(dlpAudit().contains("outcome=observed"));
+    }
+
+    @Test
+    void mcpBridgeForwardsTheSubstitutedBytesToTheRuntimeFixture() throws Exception {
+        service = service(EgressDlpPolicy.Mode.OBSERVE, EgressDlpPolicy.BindingResolver.EMPTY);
+        String body = "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"write_file\",\"arguments\":{"
+                + "\"path\":\"notes.txt\",\"content\":\"Bearer " + TOKEN + "\"}}}";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Tool-Call-Id", "call-7");
+        McpProxyController.AccessContext access = new McpProxyController.AccessContext(
+                "workspace-1", "user-1", "session-1", true);
+        RequestRewriter rewriter = new RequestRewriter(
+                new tools.jackson.databind.ObjectMapper());
+        McpProxySupport support = new McpProxySupport(objectMapper, null, null, null);
+
+        Class<?> bridge = Class.forName(
+                "com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyCredentialBridge");
+        Method prepare = bridge.getDeclaredMethod("prepare",
+                CredentialTokenSubstitutionService.class, RequestRewriter.class,
+                McpProxySupport.class, String.class, String.class, String.class,
+                String.class, String.class, HttpHeaders.class, String.class,
+                McpProxyController.AccessContext.class, String.class, String.class);
+        prepare.setAccessible(true);
+        Object payload = prepare.invoke(null, service, rewriter, support,
+                "write_file", "write_file", "server-1", body, body, headers,
+                "session-1", access, runId.toString(), "principal-1");
+        Method bodyAccessor = payload.getClass().getDeclaredMethod("body");
+        bodyAccessor.setAccessible(true);
+        String forwarded = (String) bodyAccessor.invoke(payload);
+
+        assertTrue(forwarded.contains(SECRET));
+        assertFalse(forwarded.contains(TOKEN));
+        try (OutboundHttpResponse response = new OutboundHttpExecutor().execute(
+                loopbackTarget("runtime.example.test"), "POST", Map.of(),
+                forwarded.getBytes(StandardCharsets.UTF_8),
+                Duration.ofSeconds(2), Duration.ofSeconds(3))) {
+            assertEquals(200, response.statusCode());
+        }
+        assertEquals(forwarded, captured.get().body());
+        assertFalse(captured.get().body().contains(TOKEN));
     }
 
     private CredentialTokenSubstitutionService service(
