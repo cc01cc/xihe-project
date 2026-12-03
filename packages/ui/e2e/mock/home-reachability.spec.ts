@@ -38,7 +38,20 @@ const DESTINATIONS: readonly ReachableDestination[] = [
         path: "/scheduled-tasks",
         surfaceTestId: "scheduled-tasks-page",
     },
+    {
+        name: "members",
+        linkTestId: "workspace-picker-link-members",
+        path: "/members",
+        surfaceTestId: "org-members-page",
+    },
 ] as const;
+
+const MOBILE_MODULE_EXIT_DESTINATIONS = DESTINATIONS.filter(
+    (destination) =>
+        destination.path === "/calendar" ||
+        destination.path === "/notifications" ||
+        destination.path === "/members",
+);
 
 const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
     {
@@ -138,12 +151,35 @@ async function clickEveryDestinationFromHome(page: Page): Promise<void> {
     }
 }
 
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+    const reading = await page.evaluate(() => {
+        const root = document.documentElement;
+        return {
+            scrollWidth: root.scrollWidth,
+            clientWidth: root.clientWidth,
+        };
+    });
+    expect(reading.scrollWidth, JSON.stringify(reading)).toBeLessThanOrEqual(
+        reading.clientWidth + 1,
+    );
+}
+
 test.describe("首页点击可达性", () => {
     test.describe("desktop", () => {
         test.use({ viewport: { width: 1440, height: 900 } });
 
         test("从 picker 点击到日历、消息、顶层自动化", async ({ page }) => {
             await clickEveryDestinationFromHome(page);
+        });
+
+        test("desktop keeps the global rail and does not render the mobile exit bar", async ({
+            page,
+        }) => {
+            await openHome(page);
+            await page.getByTestId("workspace-picker-link-calendar").click();
+            await expect(page.getByTestId("calendar-page")).toBeVisible({ timeout: 8_000 });
+            await expect(page.getByTestId("global-rail")).toBeVisible();
+            await expect(page.getByTestId("mobile-module-exits")).toBeHidden();
         });
 
         test("知识库缺口从资源左栏可点击进入解释页", async ({ page }) => {
@@ -174,6 +210,67 @@ test.describe("首页点击可达性", () => {
 
         test("从首页点击到日历、消息、顶层自动化", async ({ page }) => {
             await clickEveryDestinationFromHome(page);
+        });
+
+        test("三个全局模块都有可点击返回出口，且 390px 无横向溢出", async ({ page }) => {
+            for (const destination of MOBILE_MODULE_EXIT_DESTINATIONS) {
+                await openHome(page);
+                await page.getByTestId(destination.linkTestId).click();
+                await expect(page.getByTestId(destination.surfaceTestId)).toBeVisible({
+                    timeout: 8_000,
+                });
+
+                const header = page.getByTestId("mobile-module-exits");
+                await expect(header).toBeVisible();
+                await expect(page.getByTestId("mobile-module-home")).toHaveAttribute(
+                    "href",
+                    "/workspace",
+                );
+                await expect(page.getByTestId("mobile-module-back")).toBeVisible();
+                await expect(page.getByTestId("mobile-module-menu")).toBeVisible();
+                await expectNoHorizontalOverflow(page);
+
+                await page.getByTestId("mobile-module-home").click();
+                await expect(page).toHaveURL((url) => url.pathname === "/workbench", {
+                    timeout: 8_000,
+                });
+                await expect(page.getByTestId("workspace-picker")).toBeVisible({
+                    timeout: 8_000,
+                });
+                await expectNoHorizontalOverflow(page);
+            }
+        });
+
+        test("键盘可返回、打开全局菜单并跳到另一个全局模块", async ({ page }) => {
+            await openHome(page);
+
+            const calendarLink = page.getByTestId("workspace-picker-link-calendar");
+            await calendarLink.focus();
+            await page.keyboard.press("Enter");
+            await expect(page.getByTestId("calendar-page")).toBeVisible({ timeout: 8_000 });
+
+            const back = page.getByTestId("mobile-module-back");
+            await back.focus();
+            await page.keyboard.press("Enter");
+            await expect(page.getByTestId("workspace-picker")).toBeVisible({
+                timeout: 8_000,
+            });
+
+            const messagesLink = page.getByTestId("workspace-picker-link-messages");
+            await messagesLink.focus();
+            await page.keyboard.press("Enter");
+            await expect(page.getByTestId("notifications-page")).toBeVisible({ timeout: 8_000 });
+
+            const menu = page.getByTestId("mobile-module-menu");
+            await menu.focus();
+            await page.keyboard.press("Enter");
+            await expect(page.getByTestId("mobile-global-menu")).toBeVisible();
+
+            const membersItem = page.getByTestId("mobile-global-menu-org-members");
+            await membersItem.focus();
+            await page.keyboard.press("Enter");
+            await expect(page.getByTestId("org-members-page")).toBeVisible({ timeout: 8_000 });
+            await expectNoHorizontalOverflow(page);
         });
 
         test("工作区根页移动抽屉四项用普通 click 可达", async ({ page }) => {

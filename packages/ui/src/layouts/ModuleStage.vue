@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import { moduleForPath } from "../lib/globalModules";
+import { moduleForPath, type GlobalModuleId } from "../lib/globalModules";
+import MobileModuleStageHeader from "./MobileModuleStageHeader.vue";
 
 /**
  * PLAN-0762 T2.2 —— 模块舞台（ModuleStage，DEV-010 §10.1）。
@@ -13,6 +14,20 @@ import { moduleForPath } from "../lib/globalModules";
 const route = useRoute();
 /** task-1451：设置模块改整页滚动 ⇒ 舞台不得再裁切或锁高，否则 sticky 左栏失效。 */
 const documentScroll = computed(() => moduleForPath(route.path ?? "")?.id === "settings");
+
+/**
+ * task-1817：三个实例级全局模块在 390px 下没有工作区侧栏可承接导航。
+ * 出口统一由舞台提供，页面本身不各造一条返回按钮。
+ */
+const MOBILE_GLOBAL_EXIT_MODULE_IDS = new Set<GlobalModuleId>([
+    "calendar",
+    "notifications",
+    "org-members",
+]);
+const mobileGlobalModule = computed(() => {
+    const module = moduleForPath(route.path ?? "");
+    return module && MOBILE_GLOBAL_EXIT_MODULE_IDS.has(module.id) ? module : null;
+});
 </script>
 
 <template>
@@ -23,6 +38,12 @@ const documentScroll = computed(() => moduleForPath(route.path ?? "")?.id === "s
             documentScroll ? '' : 'min-h-0 overflow-hidden',
         ]"
     >
-        <slot />
+        <MobileModuleStageHeader v-if="mobileGlobalModule" :module-id="mobileGlobalModule.id" />
+        <div
+            :class="mobileGlobalModule ? 'flex min-h-0 flex-1 flex-col lg:contents' : 'contents'"
+            data-testid="module-stage-content"
+        >
+            <slot />
+        </div>
     </div>
 </template>
