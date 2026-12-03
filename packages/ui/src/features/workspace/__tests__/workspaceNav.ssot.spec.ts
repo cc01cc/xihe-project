@@ -6,8 +6,8 @@ import { workspacePageOfMeta } from "../../../lib/workspacePages";
  * PLAN-0773 `M4-4`（`task-190`）的**机器判据**：工作区二级导航项必须**由路由表派生**。
  *
  * <p>本文件不测组件外观（那是 e2e 的事），只钉住三条「手写清单会立刻破」的不变量：
- * ① 带 `meta.workspacePage` 的记录数 = 9（会话索引 + 8 个工作区页签）；
- * ①a 会话索引声明 `nav:false`，因此实际页签恰好 8 项；
+ * ① 带 `meta.workspacePage` 的记录数 = 10（会话索引 + 9 个工作区页签）；
+ * ①a 会话索引声明 `nav:false`，因此实际页签恰好 9 项；
  * ② 顺序由 `order` 决定而不是路由声明顺序；③ 地址由 `router.resolve` 生成（换段只改路由表）。</p>
  *
  * <p><b>为什么不直接断言组件渲染出的项数</b>：那样测的是组件，而缺陷形态是「有人在组件里
@@ -25,20 +25,21 @@ const withPage = pageRecords
     .sort((a, b) => (a.page?.order ?? 0) - (b.page?.order ?? 0));
 
 describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
-    it("工作区路由记录 = 9 条，顺序由 order 决定", () => {
+    it("工作区路由记录 = 10 条，顺序由 order 决定", () => {
         expect(withPage.map((entry) => entry.page?.id)).toEqual([
             "overview",
             "sessions-index",
             "tasks",
             "decisions",
             "members",
+            "scratchpad",
             "resources",
             "scheduled-tasks",
             "environment",
             "settings",
         ]);
         expect(withPage.map((entry) => entry.page?.order)).toEqual([
-            10, 20, 25, 27, 30, 40, 50, 60, 70,
+            10, 20, 25, 27, 30, 35, 40, 50, 60, 70,
         ]);
     });
 
@@ -54,13 +55,14 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
         expect(sessions?.record.name).toBe("workbench-workspace");
     });
 
-    it("工作区页签恰好 8 项，根会话索引不在其中", () => {
+    it("工作区页签恰好 9 项，根会话索引不在其中", () => {
         const tabs = withPage.filter((entry) => entry.page?.nav !== false);
         expect(tabs.map((entry) => entry.page?.id)).toEqual([
             "overview",
             "tasks",
             "decisions",
             "members",
+            "scratchpad",
             "resources",
             "scheduled-tasks",
             "environment",

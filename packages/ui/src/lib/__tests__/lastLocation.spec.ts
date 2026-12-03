@@ -226,6 +226,7 @@ describe("resolveLastLocationTarget（守卫恢复的唯一读法）", () => {
             "sessions-index": `/workbench/${WS}`,
             tasks: `/workbench/${WS}/tasks`,
             decisions: `/workbench/${WS}/decisions`,
+            scratchpad: `/workbench/${WS}/scratchpad`,
             environment: `/workbench/${WS}/environment`,
             "scheduled-tasks": `/workbench/${WS}/scheduled-tasks`,
             resources: `/workbench/${WS}/resources`,
