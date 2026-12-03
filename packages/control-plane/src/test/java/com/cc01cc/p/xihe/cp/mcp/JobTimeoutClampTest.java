@@ -104,6 +104,9 @@ class JobTimeoutClampTest {
                         any(), any(), any(), any(), any(), any()))
                 .thenReturn(new com.cc01cc.p.xihe.cp.mcp.LineageInvocationService.ReservationDecision(
                         com.cc01cc.p.xihe.cp.mcp.LineageInvocationService.DecisionKind.NOT_LINEAGED, null));
+        var chatRunStatusReadService = mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class);
+        when(chatRunStatusReadService.agentPrincipalIdByRunId(anyString()))
+                .thenReturn(java.util.Optional.of(UUID.fromString("99999999-9999-9999-9999-999999999999")));
 
         controller = new McpProxyController(
                 requestRewriter, policyEngine,
@@ -121,9 +124,10 @@ class JobTimeoutClampTest {
                 mock(com.cc01cc.p.xihe.cp.skill.SkillReadService.class),
                 new com.cc01cc.p.xihe.cp.status.BuildVersion(),
                 mock(com.cc01cc.p.xihe.cp.chat.DelegationBudgetService.class),
-                mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class),
+                chatRunStatusReadService,
                 mock(com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient.class),
                 mock(com.cc01cc.p.xihe.cp.chat.TeamTaskService.class),
+                mock(com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService.class),
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         org.mockito.Mockito.mock(
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),
@@ -133,18 +137,31 @@ class JobTimeoutClampTest {
 
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
-                anyString(), anyString(), anyBoolean())).thenReturn(true);
+                anyString(), anyString(), anyBoolean(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         when(policyEngine.hasCurrentAgentToolCall(any(), any(), any(), any(), any(), any())).thenReturn(true);
         // task-870: a table-backed server adds `mcp:<sid>`; these routing tests hold that grant.
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyBoolean(),
-                org.mockito.ArgumentMatchers.anyList())).thenReturn(true);
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList()))
+                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         when(policyEngine.faceOf(any(PolicyContext.class), anyString()))
@@ -218,6 +235,10 @@ class JobTimeoutClampTest {
         server.setEnabled(true);
         server.setAuthMode("no-auth");
         when(mcpServerRepository.findById(server.getId())).thenReturn(java.util.Optional.of(server));
+        var stdioServer = new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+                TEST_WS_UUID, "srv-stdio", objectMapper.createObjectNode());
+        when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "srv-stdio"))
+                .thenReturn(java.util.Optional.of(stdioServer));
         stub.createContext("/internal/v1/runtime/remote-mcp/" + TEST_WS_UUID + "/"
                 + server.getId() + "/call", exchange -> {
             remoteEnvelope[0] = new String(exchange.getRequestBody().readAllBytes(),
@@ -242,7 +263,7 @@ class JobTimeoutClampTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                             + "\"params\":{\"name\":\"start_background_process\","
                             + "\"arguments\":{\"command\":\"sleep 5\",\"timeout\":7200}},\"id\":1}");
-            assertEquals(HttpStatus.OK, systemResp.getStatusCode());
+            assertEquals(HttpStatus.OK, systemResp.getStatusCode(), systemResp.getBody());
 
             // ② stdio 出口：rewritten 分支（同名 job 工具重播种到 stdio server）。
             seedToolCache("start_background_process", "srv-stdio");
@@ -547,7 +568,7 @@ class JobTimeoutClampTest {
             ch.qos.logback.classic.spi.ILoggingEvent> attachClampAppender() {
         ch.qos.logback.classic.Logger logbackLogger =
                 (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
-                        .getLogger(McpProxyController.class);
+                        .getLogger(com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyInvoke.class);
         ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
                 new ch.qos.logback.core.read.ListAppender<>();
         appender.start();
@@ -558,7 +579,7 @@ class JobTimeoutClampTest {
     private void detachClampAppender(
             ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender) {
         ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
-                .getLogger(McpProxyController.class)).detachAppender(appender);
+                .getLogger(com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyInvoke.class)).detachAppender(appender);
     }
 
     private java.util.List<String> clampMessages(

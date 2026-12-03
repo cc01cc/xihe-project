@@ -33,6 +33,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -77,6 +78,9 @@ import static org.mockito.Mockito.verify;
 class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
     private static final String SERVICE_TOKEN = "dev-token-not-secure";
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.ConfigService configService;
 
     @Autowired
     private ChatRunRepository chatRunRepository;
@@ -200,6 +204,11 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         }
     }
 
+    @BeforeEach
+    void readErrorResponsesInsteadOfThrowing() {
+        restClient.setFailOnServerErrorsOnly();
+    }
+
     @Test
     void spawnRouteDerivesIdentityFromDurableParentAndCreatesChildInOneTransaction() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"build the widget\"}");
@@ -262,7 +271,11 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals("build the widget", childMessages.get(0).getContent());
 
         ChatRun parentRun = chatRunRepository.findById(UUID.fromString(parent.parentRunId)).orElseThrow();
-        assertEquals("running", parentRun.getStatus());
+        // task-1592 / V191: the parent-side mirror is written in the same transaction as the child,
+        // so the only live state after a successful spawn is awaiting_child, not running.
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentRun.getStatus());
+        assertEquals(spawnRun.getId().toString(), parentRun.getAwaitingChildRunId());
+        assertEquals(parent.toolCallId, parentRun.getAwaitingChildToolCallId());
         assertNull(parentRun.getWaitingOnRunId(), "the child run owns the waiting link");
         assertEquals(sessionsBefore + 1, sessionCount());
         assertEquals(runsBefore + 1, runCount());
@@ -954,6 +967,10 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Spawn route test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
+        // auto-allow is a workspace policy, not a Session-only override: DbPolicyContextProvider
+        // applies strictest-wins, so a Session "auto" cannot relax an inherited "manual".
+        configService.putLayer("workspace", "approval-policy", Map.of("mode", "auto"),
+                "spawn-route-fixture", UUID.fromString(userId), UUID.fromString(workspaceId));
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Spawn route principal");
         principal.setCreatedByUserId(userId);

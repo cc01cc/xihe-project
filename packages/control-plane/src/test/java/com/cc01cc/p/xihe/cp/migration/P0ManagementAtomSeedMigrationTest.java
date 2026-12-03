@@ -200,7 +200,8 @@ class P0ManagementAtomSeedMigrationTest {
         // task-1695 added the five collaboration faces (44 -> 50): ANNOUNCEMENT_PUBLISH,
         // DECISION_PROPOSE, DECISION_EFFECTIVE, WORKSPACE_TASK_MANAGE and CALENDAR_WRITE.
         // task-1708 (V227) added AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE (50 -> 52).
-        assertEquals(52, PermissionAtomCatalog.actionAtoms().size(),
+        // task-1783 (V237) added SCRATCHPAD_SELF_MANAGE and SCRATCHPAD_ADMIN_READ (52 -> 54).
+        assertEquals(54, PermissionAtomCatalog.actionAtoms().size(),
                 "17 original + N1/N10 (M1) + N2-N9 (M2 T2.1) + GRANT_ANY_ATOM (PLAN-0673 M2, D-166)"
                         + " = 29, plus the four PLAN-0691 plugin atoms (V137) = 33, minus the BL-312"
                         + " removal = 32, plus the PLAN-0750 M1 restore = 33, plus PLAN-0766"
@@ -210,7 +211,7 @@ class P0ManagementAtomSeedMigrationTest {
                         + " plus V172 TEAM_TASK_MANAGE = 41; plus V178"
                         + " SESSION_PERMISSION_CONFIGURE = 42; plus V183 ACTION_APPROVE = 43;"
                         + " plus V187 ACTION_CLONE = 44; plus task-1695 collaboration faces = 50;"
-                        + " plus task-1708 automation faces = 52;"
+                        + " plus task-1708 automation and task-1783 Scratchpad faces = 54;"
                         + " the same arithmetic is frozen in"
                         + " SkillReadFaceTest.BUILTIN_ACTION_CLASS_COUNT");
         assertEquals(3, PermissionAtomCatalog.capabilityAtoms().size());

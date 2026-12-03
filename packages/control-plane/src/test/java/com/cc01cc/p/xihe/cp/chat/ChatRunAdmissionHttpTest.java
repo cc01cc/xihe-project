@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -18,6 +19,7 @@ import com.cc01cc.p.xihe.cp.policy.ResourceKey;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
@@ -151,6 +153,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
 
     @Autowired private UserRepository userRepository;
     @Autowired private SessionRepository sessionRepository;
+    @Autowired private SessionParticipantRepository sessionParticipantRepository;
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private ProviderConnectionRepository connectionRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -176,6 +179,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        restClient.setFailOnServerErrorsOnly();
         HOLD_CHAT_STREAM.set(false);
         releaseHold = new CountDownLatch(1);
         healthMonitor.pollHealth();
@@ -324,12 +328,27 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
-                "content", content);
+                "content", content,
+                "workspaceId", workspaceId,
+                "userId", userId,
+                // task-1673: an omitted TO is message_only. These cases exercise the Run ceiling,
+                // so each request must target an actual responder.
+                "toParticipantIds", List.of(primaryParticipantId(sessionId)));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
+    }
+
+    private String primaryParticipantId(String sessionId) {
+        return sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
+                .stream()
+                .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
+                .findFirst()
+                .orElseThrow()
+                .getId()
+                .toString();
     }
 
     private void awaitTerminal(String runId) throws InterruptedException {

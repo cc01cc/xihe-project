@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
-import com.cc01cc.p.xihe.cp.AbstractH2Test;
+import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.User;
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * capability atoms) must leave those atoms out of {@code grants} while {@link AuthzContext}
  * reports the corresponding authority.</p>
  */
-class GrantScopeIsolationIntegrationTest extends AbstractH2Test {
+class GrantScopeIsolationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;

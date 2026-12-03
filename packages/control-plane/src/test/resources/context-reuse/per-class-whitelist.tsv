@@ -121,3 +121,17 @@ com.cc01cc.p.xihe.cp.chat.FailedMessageTraceTest		继承 AbstractIntegrationTest
 com.cc01cc.p.xihe.cp.provider.ProviderConnectionLabelUniquenessTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-953 新建即 per-class：唯一约束写种子必须每类独立库；task-1007 补登）
 com.cc01cc.p.xihe.cp.service.OrgUnitMemberCandidateHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：HTTP 面写组织/成员种子，需独立库；task-1007 补登）
 com.cc01cc.p.xihe.cp.service.OrgUnitMemberCandidateReadTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：读面依赖独立种子，不能共享他类写入；task-1007 补登）
+com.cc01cc.p.xihe.cp.auth.AgentRunTokenRevokeSkewTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（HEAD 1d6c0d0e 未登记）
+com.cc01cc.p.xihe.cp.chat.ChatRunPrincipalAdmissionHttpTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）+ SSE/@AfterAll
+com.cc01cc.p.xihe.cp.chat.ClockSkewProbeTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（HEAD 1d6c0d0e 未登记）
+com.cc01cc.p.xihe.cp.chat.SessionBindDefaultsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（HEAD 1d6c0d0e 未登记）
+com.cc01cc.p.xihe.cp.chat.SessionMultiToRunDerivationTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）+ SSE/@AfterAll
+com.cc01cc.p.xihe.cp.config.FirstRunProviderBindingHttpTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
+com.cc01cc.p.xihe.cp.config.FirstRunSkillSeedIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）
+com.cc01cc.p.xihe.cp.config.InternalServiceCapabilityRuleTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（HEAD 1d6c0d0e 未登记）
+com.cc01cc.p.xihe.cp.llm.LlmDispatchHttpTest	test-property-source,async-sse,before-all	自带 @TestPropertySource + @BeforeAll/@AfterAll 静态夹具
+com.cc01cc.p.xihe.cp.provider.ProviderVerificationFinalizerIntegrationTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
+com.cc01cc.p.xihe.cp.scheduled.CalendarReminderIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）
+com.cc01cc.p.xihe.cp.trigger.TriggerChatTerminalIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）
+com.cc01cc.p.xihe.cp.trigger.TriggerScheduleDueIntegrationTest	test-property-source,async-sse	自带 @TestPropertySource（context key 唯一）+ 并发夹具
+com.cc01cc.p.xihe.cp.policy.GrantScopeIsolationIntegrationTest		迁移到 AbstractIntegrationTest（原 H2 lane 缺 config_keys；本类写入 POSTGRES 真表，故 per-class）

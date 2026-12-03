@@ -30,6 +30,7 @@
 @ActiveProfiles	com/cc01cc/p/xihe/cp/integration/WorkspaceIsolationTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/mcp/McpForwardTimeoutTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/mcp/McpProxyControllerTest.java	profile-variant
+@ActiveProfiles	com/cc01cc/p/xihe/cp/mcp/TerminalProjectionContextTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/observability/CpBusinessMetricsScrapeTest.java	profile-variant
@@ -83,10 +84,8 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/config/FirstRunContentSeedOnboardingIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextEventReadContractIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextLockTimeoutIntegrationTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/context/ContextToolHistoryLiveChainTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/credentials/CredentialRotationIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentChatIntegrationTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentModelsIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AgentSummarizeIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/ApprovalAgentIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java	property-variant
@@ -114,6 +113,7 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/ExecutionModeAuthorityTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/WorkspaceCreateReadinessTest.java	property-variant
 @Import	com/cc01cc/p/xihe/cp/AbstractReusableIntegrationTest.java	fixture-config
+@Import	com/cc01cc/p/xihe/cp/mcp/TerminalProjectionContextTest.java	fixture-config
 @MockitoBean	com/cc01cc/p/xihe/cp/audit/CheckpointRevertAuditIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/auth/FirstAccountAdminBootstrapIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java	bean-override
@@ -137,11 +137,13 @@
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/SkillSnapshotFreezeIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/TerminalTransactionCoreIntegrationTest.java	bean-override
+@MockitoSpyBean	com/cc01cc/p/xihe/cp/config/FirstRunProviderBindingHttpTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/crossmodule/ChatBackendGateIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/crossmodule/RuntimeWorkspaceIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/files/SessionForkRecoveryServiceIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/plugin/PluginSessionAttachmentEventTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/provider/ProviderConnectionHttpIntegrationTest.java	bean-override
+@MockitoSpyBean	com/cc01cc/p/xihe/cp/provider/ProviderVerificationFinalizerIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/service/InstanceOwnerTransferAtomicityTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/service/WakeDispatchJudgeTransactionIntegrationTest.java	bean-override
 @SpringBootTest	com/cc01cc/p/xihe/cp/AbstractH2Test.java	suite-context
@@ -161,7 +163,6 @@
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/MetricsEndpointBoundaryTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/config/ProviderRequestFingerprintConfigTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/context/ContextSourceLiveChainTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/context/ContextToolHistoryLiveChainTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/credentials/CredentialRotationIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/crossmodule/AbstractWireMockTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/crossmodule/NativeImageCompatibilityProbeTest.java	suite-context
@@ -175,6 +176,7 @@
 @SpringBootTest	com/cc01cc/p/xihe/cp/integration/WorkspaceIsolationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/mcp/McpForwardTimeoutTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/mcp/McpProxyControllerTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/mcp/TerminalProjectionContextTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/migration/AgentUserSeedMigrationUpgradeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	suite-context
@@ -207,10 +209,12 @@
 @TestPropertySource	com/cc01cc/p/xihe/cp/auth/FirstAccountAdminBootstrapIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/auth/RegistrationPolicyIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/config/FirstRunContentSeedOnboardingIntegrationTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/config/FirstRunSkillSeedIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/config/OnboardingFirstRunWithoutSeedTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/config/OnboardingSeededAdminLoginTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/crossmodule/AbstractWireMockTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/files/WorkspaceFileRangeHttpTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/llm/LlmDispatchHttpTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginBindingAuthorizationGateTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginBindingControllerTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginBindingGrantLifecycleTest.java	property-variant
@@ -230,4 +234,7 @@
 @TestPropertySource	com/cc01cc/p/xihe/cp/plugin/records/AbstractPluginRecordsIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/provider/ApiRequestTemplateHttpIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/provider/ProviderConnectionHttpIntegrationTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/scheduled/CalendarReminderIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/trigger/TriggerChatTerminalIntegrationTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/trigger/TriggerScheduleDueIntegrationTest.java	property-variant

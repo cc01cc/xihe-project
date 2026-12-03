@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -124,6 +125,14 @@ public final class ChatBindingTestSupport {
      */
     public static void bind(Session session, ProviderConnection connection,
                             ApiRequestTemplateService templates) {
+        // V208: sessions.config_snapshot is NOT NULL, and task-1520's child derivation requires
+        // the frozen document shape ({values:{...}}) rather than an arbitrary JSON object.
+        // Fixtures that build a Session directly bypass SessionService; seed the same shape.
+        if (session.getConfigSnapshot() == null) {
+            var snapshot = JsonNodeFactory.instance.objectNode();
+            snapshot.set("values", JsonNodeFactory.instance.objectNode());
+            session.setConfigSnapshot(snapshot);
+        }
         if (session.getModelProvider() == null) {
             session.setModelProvider("custom-openai-compatible");
         }

@@ -32,6 +32,7 @@ public final class TestRestClient implements RestClient {
     private ClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     private ResponseErrorHandler errorHandler;
     private boolean lenientStatusHandling;
+    private boolean failOnServerErrorsOnly;
 
     public TestRestClient() {
     }
@@ -51,10 +52,23 @@ public final class TestRestClient implements RestClient {
     public void setErrorHandler(ResponseErrorHandler errorHandler) {
         this.errorHandler = errorHandler;
         this.lenientStatusHandling = false;
+        this.failOnServerErrorsOnly = false;
     }
 
     public void setLenientStatusHandling(boolean lenientStatusHandling) {
         this.lenientStatusHandling = lenientStatusHandling;
+        this.failOnServerErrorsOnly = false;
+        this.errorHandler = null;
+    }
+
+    /**
+     * Return every 4xx response as a ResponseEntity while keeping 5xx failures as exceptions.
+     * This is the shape most controller tests need: they assert on 400/401/403/404/409 bodies,
+     * while an unexpected upstream 5xx should still fail loudly.
+     */
+    public void setFailOnServerErrorsOnly() {
+        this.failOnServerErrorsOnly = true;
+        this.lenientStatusHandling = false;
         this.errorHandler = null;
     }
 
@@ -72,7 +86,25 @@ public final class TestRestClient implements RestClient {
             builder.requestInterceptor(interceptor);
         }
         if (lenientStatusHandling) {
-            builder.defaultStatusHandler(status -> status.is4xxClientError(), (request, response) -> {
+            // 4xx/5xx must come back as a ResponseEntity the test can assert on. A no-op
+            // ErrorHandler does not suppress the throw in this Spring version; the pair
+            // predicate (status, headers) => false is what marks the response as non-error.
+            builder.defaultStatusHandler(response -> false, (request, response) -> {
+            });
+        } else if (failOnServerErrorsOnly) {
+            // Spring 7 appends its built-in throwing handler after custom defaults, so a
+            // selective default predicate cannot stop 4xx from throwing. Suppress status errors
+            // here, then re-add the 5xx throw per response spec where the body is read.
+            builder.defaultStatusHandler(new ResponseErrorHandler() {
+                @Override
+                public boolean hasError(org.springframework.http.client.ClientHttpResponse response) {
+                    return false;
+                }
+
+                @Override
+                public void handleError(java.net.URI url, HttpMethod method,
+                                        org.springframework.http.client.ClientHttpResponse response) {
+                }
             });
         } else if (errorHandler != null) {
             builder.defaultStatusHandler(errorHandler);
@@ -80,6 +112,27 @@ public final class TestRestClient implements RestClient {
             builder.defaultStatusHandler(new DefaultResponseErrorHandler());
         }
         return builder;
+    }
+
+    private RestClient.ResponseSpec retrieve(RestClient.RequestHeadersSpec<?> request) {
+        if (lenientStatusHandling) {
+            return request.retrieve().onStatus(status -> true, (httpRequest, response) -> {
+            });
+        }
+        if (!failOnServerErrorsOnly) {
+            return request.retrieve();
+        }
+        return request.retrieve().onStatus(
+                status -> true,
+                (httpRequest, response) -> {
+                    if (!response.getStatusCode().is5xxServerError()) {
+                        return;
+                    }
+                    byte[] body = response.getBody().readAllBytes();
+                    throw org.springframework.web.client.HttpServerErrorException.create(
+                            response.getStatusCode(), response.getStatusText(), response.getHeaders(),
+                            body, java.nio.charset.StandardCharsets.UTF_8);
+                });
     }
 
     @Override
@@ -137,7 +190,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url, uriVariables);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> exchange(
@@ -150,7 +203,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url, uriVariables);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> exchange(
@@ -163,7 +216,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url, uriVariables);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> exchange(
@@ -176,7 +229,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url, uriVariables);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> exchange(
@@ -188,7 +241,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> exchange(
@@ -200,7 +253,7 @@ public final class TestRestClient implements RestClient {
                 .method(method)
                 .uri(url);
         applyRequestEntity(request, requestEntity);
-        return request.retrieve().toEntity(responseType);
+        return retrieve(request).toEntity(responseType);
     }
 
     public <T> ResponseEntity<T> getForEntity(String url, Class<T> responseType, Object... uriVariables) {

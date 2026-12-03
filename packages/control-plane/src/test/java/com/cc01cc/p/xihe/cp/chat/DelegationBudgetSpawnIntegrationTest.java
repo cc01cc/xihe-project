@@ -181,16 +181,22 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
     @Test
     void aBudgetRefusalDoesNotConsumeTheOneShotApproval() {
         limitTo("{\"maxCount\":1,\"maxDepth\":3}");
+        // Fill the root tree's only slot from a second parent Run under the SAME root Session,
+        // then attempt a spawn from this parent Run. The refused call must therefore be the
+        // tree's second live spawn, never this Run's second child (which the per-Run single-child
+        // gate would answer first).
         ParentFixture parent = fixture();
-        spawnDirect(parent); // fills the single slot: the tree is at maxCount
+        ParentFixture slotFiller = fixtureFrom(parent.parentSessionId(), "{\"prompt\":\"slot filler\"}");
+        spawnDirect(slotFiller);
 
-        String secondToolCallId = UUID.randomUUID().toString();
+        String firstToolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
                 parent.parentSessionId(), parent.parentRunId(), workspaceId, userId,
-                secondToolCallId, "spawn_agent", "{\"prompt\":\"approval\"}");
+                firstToolCallId, "spawn_agent", "{\"prompt\":\"approval\"}");
         UUID grantId = oneShotSpawnGrant(parent, "{\"prompt\":\"approval\"}");
+
         ChatSubmissionService.SpawnInvocation invocation =
-                submissionService.prepareSpawnInvocation(parent.parentRunId(), secondToolCallId);
+                submissionService.prepareSpawnInvocation(parent.parentRunId(), firstToolCallId);
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
 
@@ -219,18 +225,21 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
     void refusedSpawnWritesNothingButOneDurableAuditRow() {
         limitTo("{\"maxCount\":1,\"maxDepth\":3}");
         ParentFixture parent = fixture();
-        spawnDirect(parent); // fills the single slot
-
-        String secondToolCallId = UUID.randomUUID().toString();
+        // The budget is charged per root tree, so fill this root's only slot from a second parent
+        // Run. The parent under test must still make its FIRST spawn attempt; otherwise the per-Run
+        // single-child gate would answer first and this case would stop pinning the audit path.
+        ParentFixture slotFiller = fixtureFrom(parent.parentSessionId(), "{\"prompt\":\"slot filler\"}");
+        spawnDirect(slotFiller);
+        String firstToolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
                 parent.parentSessionId(), parent.parentRunId(), workspaceId, userId,
-                secondToolCallId, "spawn_agent", "{\"prompt\":\"refused\"}");
+                firstToolCallId, "spawn_agent", "{\"prompt\":\"refused\"}");
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
         int refusedAuditsBefore = refusedAuditCount();
 
         ChatSubmissionService.SpawnInvocation invocation =
-                submissionService.prepareSpawnInvocation(parent.parentRunId(), secondToolCallId);
+                submissionService.prepareSpawnInvocation(parent.parentRunId(), firstToolCallId);
         DelegationRefusedException refused = assertThrows(DelegationRefusedException.class,
                 () -> spawnService.execute(invocation,
                         new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null)));
@@ -242,7 +251,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         assertEquals(refusedAuditsBefore + 1, refusedAuditCount(),
                 "exactly one agent_spawn_refused row must survive the rolled-back business transaction");
         assertEquals(0, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM chat_runs WHERE idempotency_key = ?", Integer.class, secondToolCallId),
+                        "SELECT count(*) FROM chat_runs WHERE idempotency_key = ?", Integer.class, firstToolCallId),
                 "no run may survive for the refused tool call");
         String detail = jdbcTemplate.queryForObject(
                 "SELECT details FROM audit_logs WHERE action = 'agent_spawn_refused' "
@@ -296,6 +305,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         Session straySession = new Session(workspaceId, userId,
                 "Spawn settle scope stray " + UUID.randomUUID().toString().substring(0, 8));
         straySession.setId(UUID.randomUUID());
+        straySession.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(straySession);
         String strayRunId = UUID.randomUUID().toString();
         chatRunRepository.saveAndFlush(new ChatRun(

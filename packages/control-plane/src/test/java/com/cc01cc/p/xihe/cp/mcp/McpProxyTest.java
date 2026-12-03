@@ -305,6 +305,7 @@ class McpProxyTest {
                 chatRunStatusReadService,
                 mock(com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient.class),
                 mock(com.cc01cc.p.xihe.cp.chat.TeamTaskService.class),
+                mock(com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService.class),
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         org.mockito.Mockito.mock(
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),

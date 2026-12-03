@@ -72,6 +72,9 @@ class GitReadToolsTest {
     private static final String WS = "66666666-6666-6666-6666-666666666666";
     private static final String USER_ID = "77777777-7777-7777-7777-777777777777";
     private static final String SESSION_ID = "55555555-5555-5555-5555-555555555555";
+    private static final String RUN_ID = "11111111-1111-1111-1111-111111111111";
+    private static final java.util.UUID PRINCIPAL_ID =
+            java.util.UUID.fromString("99999999-9999-9999-9999-999999999999");
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private RequestRewriter requestRewriter;
@@ -81,6 +84,7 @@ class GitReadToolsTest {
     private SseEmitterManager sseEmitterManager;
     private McpToolTimeoutService toolTimeoutService;
     private RuntimeCheckpointClient runtimeCheckpointClient;
+    private ChatRunStatusReadService chatRunStatusReadService;
     private McpProxyController controller;
 
     @BeforeEach
@@ -90,10 +94,17 @@ class GitReadToolsTest {
         policyEngine = mock(PolicyEngine.class);
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
+                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         // The face comes from the PRODUCTION registry: the read classification asserted below is
@@ -107,6 +118,9 @@ class GitReadToolsTest {
         // class is the Git surface, so the context gate is stubbed open.
         when(policyEngine.hasCurrentAgentToolCall(any(), any(), any(), any(), any(), any()))
                 .thenReturn(true);
+        chatRunStatusReadService = mock(ChatRunStatusReadService.class);
+        when(chatRunStatusReadService.agentPrincipalIdByRunId(RUN_ID))
+                .thenReturn(java.util.Optional.of(PRINCIPAL_ID));
 
         audit = mock(AuditLogger.class);
         var sessionService = mock(SessionService.class);
@@ -142,9 +156,10 @@ class GitReadToolsTest {
                 mock(com.cc01cc.p.xihe.cp.skill.SkillReadService.class),
                 new com.cc01cc.p.xihe.cp.status.BuildVersion(),
                 mock(DelegationBudgetService.class),
-                mock(ChatRunStatusReadService.class),
+                chatRunStatusReadService,
                 runtimeCheckpointClient,
                 mock(com.cc01cc.p.xihe.cp.chat.TeamTaskService.class),
+                mock(com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService.class),
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         org.mockito.Mockito.mock(
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),
@@ -248,7 +263,11 @@ class GitReadToolsTest {
     @Test
     void grantDeniedGitCallIsAnnouncedWithLiteralPayloadAndAuditDetail() throws Exception {
         when(policyEngine.allowsByGrant(any(PolicyContext.class), eq("git_status"), anyString(),
-                eq(SESSION_ID), eq(USER_ID), eq(WS), org.mockito.ArgumentMatchers.anyBoolean()))
+                eq(SESSION_ID), eq(USER_ID), eq(WS), org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(false);
 
         ResponseEntity<String> response = handleAs(gitBody("git_status", "{}"),
@@ -464,6 +483,7 @@ class GitReadToolsTest {
     @SuppressWarnings("unchecked")
     private ResponseEntity<String> handleAs(String body, Object access) throws Exception {
         HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", RUN_ID);
         return (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", WS, body, headers, SESSION_ID, access);
     }

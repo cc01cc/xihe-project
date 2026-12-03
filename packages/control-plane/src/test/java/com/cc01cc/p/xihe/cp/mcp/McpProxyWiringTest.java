@@ -79,6 +79,7 @@ class McpProxyWiringTest {
                 mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class),
                 mock(com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient.class),
                 mock(com.cc01cc.p.xihe.cp.chat.TeamTaskService.class),
+                mock(com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService.class),
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         mock(com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class), false));
         // 立刻拒绝的连接：本类只验证「不再 NPE」，不需要真 Runtime。

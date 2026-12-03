@@ -15,6 +15,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService;
 import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -62,11 +64,16 @@ class TeamTaskMcpDispatchTest {
     private static final String USER_ID = "77777777-7777-7777-7777-777777777777";
     private static final String SESSION_ID = "55555555-5555-5555-5555-555555555555";
     private static final String TASK_ID = "88888888-8888-8888-8888-888888888888";
+    private static final String NOTE_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    private static final String RUN_ID = "11111111-1111-1111-1111-111111111111";
+    private static final String PRINCIPAL_ID = "99999999-9999-9999-9999-999999999999";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private PolicyEngine policyEngine;
     private McpToolTimeoutService toolTimeoutService;
     private TeamTaskService teamTaskService;
+    private ScratchpadService scratchpadService;
+    private com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService;
     private McpProxyController controller;
     private com.sun.net.httpserver.HttpServer runtimeStub;
 
@@ -79,10 +86,17 @@ class TeamTaskMcpDispatchTest {
         policyEngine = mock(PolicyEngine.class);
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
+                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         ToolFaceRegistry realFaces = new ToolFaceRegistry();
@@ -96,6 +110,10 @@ class TeamTaskMcpDispatchTest {
         SseEmitterManager sse = mock(SseEmitterManager.class);
         SessionService sessionService = mock(SessionService.class);
         teamTaskService = mock(TeamTaskService.class);
+        scratchpadService = mock(ScratchpadService.class);
+        chatRunStatusReadService = mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class);
+        when(chatRunStatusReadService.agentPrincipalIdByRunId(RUN_ID))
+                .thenReturn(Optional.of(java.util.UUID.fromString(PRINCIPAL_ID)));
 
         var configService = mock(com.cc01cc.p.xihe.cp.config.ConfigService.class);
         var toolTimeoutPolicy = new com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy();
@@ -123,9 +141,10 @@ class TeamTaskMcpDispatchTest {
                 mock(com.cc01cc.p.xihe.cp.skill.SkillReadService.class),
                 new com.cc01cc.p.xihe.cp.status.BuildVersion(),
                 mock(com.cc01cc.p.xihe.cp.chat.DelegationBudgetService.class),
-                mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class),
+                chatRunStatusReadService,
                 mock(com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient.class),
                 teamTaskService,
+                scratchpadService,
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         org.mockito.Mockito.mock(
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),
@@ -139,6 +158,9 @@ class TeamTaskMcpDispatchTest {
         seeded.put("team_task_list", "__cp__");
         seeded.put("team_task_get", "__cp__");
         seeded.put("team_task_update", "__cp__");
+        seeded.put("scratchpad_write", "__cp__");
+        seeded.put("scratchpad_read", "__cp__");
+        seeded.put("scratchpad_search", "__cp__");
         toolTimeoutService.putMapping(WS, seeded);
     }
 
@@ -171,10 +193,15 @@ class TeamTaskMcpDispatchTest {
 
     @SuppressWarnings("unchecked")
     private ResponseEntity<String> handleAs(String body, Object access) throws Exception {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("X-Chat-Run-Id", "11111111-1111-1111-1111-111111111111");
+        HttpHeaders headers = chatHeaders();
         return (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", WS, body, headers, SESSION_ID, access);
+    }
+
+    private static HttpHeaders chatHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", RUN_ID);
+        return headers;
     }
 
     private static JsonNode structured(ResponseEntity<String> response) throws Exception {
@@ -196,7 +223,7 @@ class TeamTaskMcpDispatchTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void toolsListSurfacesTheFourDefinitions() throws Exception {
+    void toolsListSurfacesTheTeamTaskAndScratchpadDefinitions() throws Exception {
         runtimeStub = com.sun.net.httpserver.HttpServer.create(
                 new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         runtimeStub.createContext("/internal/v1/runtime/workspaces/" + WS + "/mcp", exchange -> {
@@ -234,6 +261,52 @@ class TeamTaskMcpDispatchTest {
                 .path("enum");
         assertEquals(6, actionEnum.size(), "six lifecycle verbs frozen");
         assertTrue(byName.get("team_task_list").path("inputSchema").path("properties").isEmpty());
+        for (String name : new String[]{"scratchpad_write", "scratchpad_read", "scratchpad_search"}) {
+            assertTrue(byName.containsKey(name), "tools/list must surface " + name);
+        }
+        assertTrue(byName.get("scratchpad_write").path("inputSchema").path("oneOf").size() >= 2);
+    }
+
+    @Test
+    void scratchpadWriteUsesTheAgentPrincipalResolvedFromTheRun() throws Exception {
+        when(scratchpadService.runAgentTool(eq("scratchpad_write"),
+                eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap()))
+                .thenReturn(Map.of("id", NOTE_ID, "body", "explicit tool output"));
+
+        JsonNode structured = structured(handle(callBody("scratchpad_write",
+                "{\"title\":\"draft\",\"body\":\"private text\"}")));
+
+        assertEquals(NOTE_ID, structured.path("id").asText());
+        verify(scratchpadService).runAgentTool(eq("scratchpad_write"),
+                eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap());
+    }
+
+    @Test
+    void scratchpadSearchDispatchesThroughThePrivateOwnerService() throws Exception {
+        when(scratchpadService.runAgentTool(eq("scratchpad_search"),
+                eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap()))
+                .thenReturn(Map.of("notes", List.of(Map.of("id", NOTE_ID, "body", "explicit search result"))));
+
+        JsonNode structured = structured(handle(callBody("scratchpad_search", "{\"query\":\"draft\"}")));
+
+        assertTrue(structured.path("notes").isArray());
+        assertEquals(1, structured.path("notes").size());
+        verify(scratchpadService).runAgentTool(eq("scratchpad_search"),
+                eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap());
+    }
+
+    @Test
+    void malformedWorkspaceIdIsACodedBadRequestNotADispatchFailure() throws Exception {
+        ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
+                controller, "handleToolsCall", "not-a-uuid", callBody("scratchpad_read",
+                        "{\"noteId\":\"" + NOTE_ID + "\"}"), chatHeaders(), SESSION_ID,
+                accessContext(SESSION_ID, true));
+
+        JsonNode root = MAPPER.readTree(response.getBody());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertTrue(root.path("result").path("isError").asBoolean());
+        assertEquals("INVALID_WORKSPACE_ID",
+                root.path("result").path("structuredContent").path("code").asText());
     }
 
     // ---------------------------------------------------------------- call dispatch: shapes
@@ -381,12 +454,13 @@ class TeamTaskMcpDispatchTest {
     }
 
     @Test
-    void missingSessionContextIsRefusedByTheGenericAgentGate() throws Exception {
+    void missingSessionContextIsRefusedBeforeBudgetAttribution() throws Exception {
         ResponseEntity<String> resp = handleAs(callBody("team_task_list", "{}"),
                 accessContext(null, true));
 
-        assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode(),
-                "the generic internal-service gate owns session identity (agent_session_required)");
+        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
+        assertEquals("MCP_BUDGET_SESSION_PATH_REQUIRED",
+                MAPPER.readTree(resp.getBody()).path("code").asText());
         verify(teamTaskService, never()).list(anyString(), anyString(), anyString(), anyString());
     }
 

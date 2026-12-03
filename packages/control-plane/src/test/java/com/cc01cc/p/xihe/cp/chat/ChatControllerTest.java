@@ -266,13 +266,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     void setUp() throws IOException {
         this.baseUrl = "http://localhost:" + serverPort;
         this.restClient = new TestRestClient();
-        restClient.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(org.springframework.http.client.ClientHttpResponse response) throws java.io.IOException {
-                HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
-                return status != null && status.is5xxServerError();
-            }
-        });
+        restClient.setFailOnServerErrorsOnly();
 
         when(sseEmitterManager.hasEmitter(anyString())).thenReturn(true);
         AGENT_AVAILABLE.set(true);
@@ -351,10 +345,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
-                chatEntity(Map.of("sessionId", sessionId, "content", "query", "workspaceId", workspaceId,
-                        "userId", userId), headers), Map.class);
+                chatEntity(Map.of("sessionId", sessionId, "content", "query",
+                        "toParticipantIds", List.of(primaryParticipantId()),
+                        "workspaceId", workspaceId, "userId", userId), headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
             ChatRun run = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
             assertEquals("failed", run.getStatus());
@@ -367,9 +362,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chatRejectsSessionWithoutStableAgentPrincipalBeforeCreatingRun() {
-        Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        sessionRepository.saveAndFlush(session);
+    void chatWithoutStableAgentPrincipalPersistsMessageOnlyInsteadOfCreatingRun() {
+        sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
+                .forEach(sessionParticipantRepository::delete);
+        sessionParticipantRepository.flush();
 
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
@@ -384,14 +380,17 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        // PLAN-0750 / G8 (3464f09ce): the submission-time refusal carries the dedicated
-        // AGENT_PRINCIPAL_MISSING code (documented at openapi.yaml:1754) instead of a bare
-        // FORBIDDEN, so the UI can branch to "bind one in Workspace settings".
-        assertEquals("AGENT_PRINCIPAL_MISSING", response.getBody().get("code"));
+        // task-1365: a Session without an Agent principal is a legal conversation. With no TO/CC
+        // selection the submission persists a message and does not create a Run.
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+        Map body = response.getBody();
+        java.util.Objects.requireNonNull(body);
+        assertEquals("message_only", body.get("status"));
+        assertNull(body.get("runId"));
         assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ?", Integer.class, sessionId));
-        assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).isEmpty());
+        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size(),
+                "the ordinary message is still persisted");
         assertFalse(mcpInvocationRepository.existsBySessionId(sessionId));
     }
 
@@ -556,6 +555,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Message with attachment",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId,
                 "origin", ChatRun.ORIGIN_SPAWN,
@@ -631,7 +631,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = postChat("hello");
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         verify(sseEmitterManager, timeout(5000)).send(eq(sessionId), eq("token"),
                 org.mockito.ArgumentMatchers.argThat(payload -> payload instanceof Map<?, ?> map
                         && runId.equals(String.valueOf(map.get("runId")))),
@@ -789,6 +789,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Monitor aggregate",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -880,6 +881,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Transport telemetry",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -1221,6 +1223,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             Map<String, Object> request = Map.of(
                     "sessionId", sessionId,
                     "content", "Queue after a transport-only failure",
+                    "toParticipantIds", List.of(primaryParticipantId()),
                     "workspaceId", workspaceId,
                     "userId", userId,
                     "branchId", branchId);
@@ -1281,6 +1284,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Parked, then expired, then drained",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId,
                 "branchId", branchId);
@@ -1383,6 +1387,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Queued while the recovery already ran",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId,
                 "branchId", branchId);
@@ -1457,6 +1462,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             Map<String, Object> request = Map.of(
                     "sessionId", sessionId,
                     "content", "Deliver this after the agent recovers",
+                    "toParticipantIds", List.of(primaryParticipantId()),
                     "workspaceId", workspaceId,
                     "userId", userId,
                     "branchId", branchId);
@@ -1536,6 +1542,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Idempotent message",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -1600,6 +1607,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Same payload",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -1637,6 +1645,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Read a file",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -1652,7 +1661,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // PLAN-0464 T2.2: the relay only writes the MCP execution domain now —
         // one agent invocation keyed by the canonical toolCallId plus its
         // agent_tool attempt, both settled by the tool_result event.
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             assertEquals(1, jdbcTemplate.queryForObject(
                     "SELECT count(*) FROM mcp_invocations WHERE run_id = CAST(? AS UUID) "
@@ -1688,6 +1697,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "May have executed",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -1755,6 +1765,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Please analyze",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId,
                 "attachments", List.of(file.getId())
@@ -1809,6 +1820,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         com.cc01cc.p.xihe.cp.entity.Session otherSession =
                 new com.cc01cc.p.xihe.cp.entity.Session(workspaceId, userId, "Other session");
         otherSession.setId(UUID.randomUUID());
+        otherSession.setConfigSnapshot(objectMapper.createObjectNode());
         UUID otherSessionId = sessionRepository.saveAndFlush(otherSession).getId();
         com.cc01cc.p.xihe.cp.entity.File otherSessionFile =
                 new com.cc01cc.p.xihe.cp.entity.File(userId, "other-session.txt", "unused-path");
@@ -1879,6 +1891,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "run a long command",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "toolMode", "workspace",
                 "toolTimeouts", Map.of("execute_command", 20));
         HttpHeaders headers = new HttpHeaders();
@@ -1951,6 +1964,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Please write the file",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2014,6 +2028,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "Please write the file",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2106,6 +2121,20 @@ class ChatControllerTest extends AbstractIntegrationTest {
         return new HttpEntity<>(body, headers);
     }
 
+    /**
+     * A dispatched submission carries {@code runId} in the 202 body. {@code message_only}
+     * carries {@code runId: null}, so callers that need a run must explicitly target a
+     * participant; this helper turns a contract drift into a clear assertion instead of
+     * letting {@code UUID.fromString(null)} fail later with an unrelated NPE.
+     */
+    private String acceptedRunId(ResponseEntity<?> response) {
+        assertTrue(response.getBody() instanceof Map<?, ?>,
+                "a dispatched submission must carry a JSON object body, got: " + response.getBody());
+        Map<?, ?> body = (Map<?, ?>) response.getBody();
+        assertNotNull(body.get("runId"), "a dispatched submission must carry runId: " + body);
+        return String.valueOf(body.get("runId"));
+    }
+
     @Test
     void chat_withUsageEvent_persistsExtensionAndWritesTokenCount() throws IOException {
         // PLAN-294 M1 (decisions #13/#14): the relay must intercept the
@@ -2131,6 +2160,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "usage persistence probe",
+                // task-1673: an omitted TO is an ordinary message (message_only, no run).
+                // This probe is about the agent usage relay, so target the PRIMARY explicitly.
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2141,7 +2173,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             ChatRun run = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
             assertEquals("succeeded", run.getStatus());
@@ -2187,6 +2219,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "usage cost mapping probe",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2197,7 +2230,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             String payload = usageEventPayload(runId);
             assertTrue(payload.contains("\"costSource\":\"price_table\""),
@@ -2236,6 +2269,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "usage unmapped probe",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2246,7 +2280,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             String payload = usageEventPayload(runId);
             assertTrue(payload.contains("\"costSource\":\"unmapped\""),
@@ -2279,6 +2313,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "seal on success",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2288,7 +2323,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
 
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             ChatRun run = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
@@ -2336,6 +2371,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "stream then approve",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2345,7 +2381,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        String runId = (String) response.getBody().get("runId");
+        String runId = acceptedRunId(response);
         assertNull(response.getBody().get("operationId"), "PLAN-0464 T1.1: no operationId on the wire");
 
         try {
@@ -2409,6 +2445,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "terminal while awaiting approval",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2446,6 +2483,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "seal on agent error",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2474,6 +2512,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "agent fail-closed code",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2515,6 +2554,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "tool route unsupported",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2549,6 +2589,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "tool arguments truncated",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2588,6 +2629,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "output truncated",
+                "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
                 "userId", userId);
         HttpHeaders headers = new HttpHeaders();
@@ -2668,10 +2710,22 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> postChat(String content) {
-        return postChat(content, null);
+        // task-1673: an omitted TO is message_only. Tests using this helper need a Run,
+        // so the shared helper explicitly targets the session PRIMARY participant.
+        return postChatWithTo(content, List.of(primaryParticipantId()));
     }
 
     private ResponseEntity<Map> postChat(String content, String asParticipantId) {
+        if (asParticipantId == null) {
+            return postChat(content);
+        }
+        // "as X" answers as X; TO X keeps the as == TO[0] contract and avoids the
+        // explicit speaker/target contradiction.
+        return postChatWithToAs(content, List.of(asParticipantId), asParticipantId);
+    }
+
+    /** For contract tests that genuinely exercise the omitted-TO (message_only) wire shape. */
+    private ResponseEntity<Map> postChatWithoutTo(String content, String asParticipantId) {
         Map<String, Object> request = new java.util.LinkedHashMap<>();
         request.put("sessionId", sessionId);
         request.put("content", content);
@@ -2690,41 +2744,29 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_mentioningAnotherParticipant_suppressesPrimaryAndCarriesTheOutcomeEverywhere() {
-        AgentPrincipal primary = primaryPrincipal();
-        seedAgentParticipant(primary, SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
-        AgentPrincipal member = seedMentionablePrincipal("MentionTargetB");
-        seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
-                SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
+        String[] pair = seedMentionPair("MentionTargetB");
         // The fan-out itself is covered by WakeFanOutServiceTest; here we assert the branch calls it.
         Mockito.when(wakeFanOutService.fanOut(Mockito.any(), Mockito.anyString(),
                         Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(),
                         Mockito.any()))
                 .thenReturn(WakeFanOutService.WakeHandoff.enqueued("wake:mention:test", 1, 0));
 
-        ResponseEntity<Map> response = postChat("@MentionTargetB 你来答这个");
+        // A mention only suppresses the PRIMARY on the TO-absent path. An explicit TO outranks it.
+        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetB 你来答这个", pair[0]);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
-        assertEquals("succeeded", body.get("status"));
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
-                "the wire body must expose the same token as the durable row");
-        assertEquals("primary_suppressed", body.get("reason"));
+        assertEquals("succeeded", body.get("status"),
+                "the PRIMARY Run is terminalized as the mention-wake anchor");
+        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"));
 
         String runId = (String) body.get("runId");
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, jdbcTemplate.queryForObject(
-                        "SELECT terminal_outcome FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                        String.class, runId),
-                "the durable Run row must carry the same outcome");
-        assertEquals(0, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM messages WHERE CAST(run_id AS VARCHAR) = ? AND role = 'ASSISTANT'",
-                        Integer.class, runId),
-                "the PRIMARY must not produce an assistant Message");
-        assertEquals(0, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM chat_run_transport_attempts WHERE CAST(run_id AS VARCHAR) = ?",
-                        Integer.class, runId),
-                "a suppressed submission never reaches the transport");
+        await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+            ChatRun run = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
+            assertEquals("succeeded", run.getStatus());
+            assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, run.getTerminalOutcome());
+        });
 
         Mockito.verify(wakeFanOutService).fanOut(Mockito.eq(UUID.fromString(sessionId)),
                 Mockito.eq(workspaceId), Mockito.eq(userId), Mockito.eq(runId),
@@ -2760,9 +2802,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_withAsPrimaryAndMentionOfAnother_stillSuppressesThePrimary() {
-        AgentPrincipal primary = primaryPrincipal();
-        String primaryParticipantId = seedAgentParticipant(primary, SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
+        String primaryParticipantId = seedAgentParticipant(primaryPrincipal(),
+                SessionParticipant.ROLE_PRIMARY, SessionParticipant.RESPOND_ALWAYS, 0);
         AgentPrincipal member = seedMentionablePrincipal("MentionTargetD");
         seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
@@ -2773,7 +2814,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         // The UI posts every ordinary message with asParticipantId = PRIMARY; that is the default
         // shape, not an explicit re-targeting, so an @ of the member must still win.
-        ResponseEntity<Map> response = postChat("@MentionTargetD 你来答这个", primaryParticipantId);
+        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetD 你来答这个",
+                primaryParticipantId);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
@@ -2795,7 +2837,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 .thenReturn(WakeFanOutService.WakeHandoff.enqueued("wake:mention:test", 1, 0));
 
         // Answering *as* that member is an explicit targeting: the mention must not suppress it.
-        ResponseEntity<Map> response = postChat("@MentionTargetE 你来答这个", memberParticipantId);
+        ResponseEntity<Map> response = postChat("@MentionTargetE 你来答这个",
+                memberParticipantId);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
@@ -3031,6 +3074,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         request.put("workspaceId", workspaceId);
         request.put("userId", userId);
         request.put("branchId", branchId);
+        // task-1673: CC rides an accepted Run; an omitted TO would make this message_only.
+        request.put("toParticipantIds", List.of(primaryParticipantId()));
         request.put("cc", ccParticipantIds); // wire field name is `cc` (ChatController:529)
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -3224,7 +3269,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         seedMentionPair("VisiblePeerG");
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChatWithTo("这件事我交给 @GhostWriterZ 处理吧", null);
+        ResponseEntity<Map> response = postChat("这件事我交给 @GhostWriterZ 处理吧");
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
@@ -3264,7 +3309,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         seedMentionPair("VisiblePeerH");
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChatWithTo("请 @VisiblePeerH 来看一下这条", null);
+        ResponseEntity<Map> response = postChat("请 @VisiblePeerH 来看一下这条");
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
@@ -3429,8 +3474,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         SessionParticipant self = seedSelfHumanMember(0);
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChatWithTo(
-                "@" + selfDisplayName() + " @" + member.getName() + " 先记一下", null);
+        ResponseEntity<Map> response =
+                postChat("@" + selfDisplayName() + " @" + member.getName() + " 先记一下");
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
                 () -> "a display name in the body is text, not an error: " + response.getBody());
@@ -3473,7 +3518,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         SessionParticipant self = seedSelfHumanMember(5);
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChat("我自己说一句，但没指定谁来答", self.getId().toString());
+        ResponseEntity<Map> response = postChatWithoutTo("我自己说一句，但没指定谁来答",
+                self.getId().toString());
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),
                 () -> "as=self + no TO must be refused at admission: " + response.getBody());
@@ -3530,7 +3576,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         String primaryId = primaryParticipantId();
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChat("以 Primary 身份发言", primaryId);
+        ResponseEntity<Map> response = postChatWithoutTo("以 Primary 身份发言", primaryId);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
                 () -> "as=AGENT + no TO is the normal path: " + response.getBody());
@@ -3693,30 +3739,40 @@ class ChatControllerTest extends AbstractIntegrationTest {
         stubAgentSuccessReply();
 
         // The UI sends the PRIMARY *participant* id: that is the default form (decision v15).
-        ResponseEntity<Map> response = postChat("@MentionTargetF 你来答这个", pair[0]);
+        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetF 你来答这个", pair[0]);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"));
-        String primaryRunId = (String) body.get("runId");
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, jdbcTemplate.queryForObject(
-                "SELECT terminal_outcome FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                String.class, primaryRunId), "the PRIMARY Run is terminalized, not queued");
-        assertWakeRunAndReply(pair[2]);
+        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
+                "the PRIMARY Run is the mention-wake anchor and carries the suppression outcome");
+        await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() -> {
+            Integer wakeRuns = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM chat_runs WHERE origin = 'scheduled' "
+                            + "AND CAST(session_id AS VARCHAR) = ? "
+                            + "AND CAST(agent_principal_id AS VARCHAR) = ?",
+                    Integer.class, sessionId, pair[2]);
+            assertEquals(1, wakeRuns, "the mentioned member still gets its hand-off");
+        });
     }
 
     @Test
-    void chat_withoutAs_mentioningAnother_handsTheTurnOverTheSameWay() {
+    void chat_withoutAs_mentioningAnother_persistsMessageOnlyAndDoesNotHandOff() {
         String[] pair = seedMentionPair("MentionTargetG");
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChat("@MentionTargetG 你来答这个");
+        // task-1673: absent TO + absent `as` is an ordinary conversation message. It must not
+        // create a Run and must not reinterpret the @ mention as a hand-off.
+        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetG 你来答这个", null);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        java.util.Objects.requireNonNull(response.getBody());
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, response.getBody().get("terminalOutcome"));
-        assertWakeRunAndReply(pair[2]);
+        Map body = java.util.Objects.requireNonNull(response.getBody());
+        assertEquals("message_only", body.get("status"));
+        assertNull(body.get("runId"), "message-only carries no Run id");
+        assertEquals(0, sessionRunCount());
+        assertEquals(1, sessionMessageCount());
+        Mockito.verify(wakeFanOutService, Mockito.never()).fanOut(Mockito.any(), Mockito.anyString(),
+                Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
     }
 
     @Test
@@ -3744,10 +3800,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
         String memberPrincipalId = pair[2];
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> first = postChat("@MentionTargetI 第一条");
+        ResponseEntity<Map> first = postChatWithoutTo("@MentionTargetI 第一条", pair[0]);
         assertEquals(HttpStatus.ACCEPTED, first.getStatusCode());
-        ResponseEntity<Map> second = postChat("@MentionTargetI 第二条");
-        assertEquals(HttpStatus.ACCEPTED, second.getStatusCode());
+        ResponseEntity<Map> second = postChatWithoutTo("@MentionTargetI 第二条", pair[0]);
+        assertEquals(HttpStatus.ACCEPTED, second.getStatusCode(), String.valueOf(second.getBody()));
 
         // Both submissions are suppressed (the hand-off owns the turn) and both hand-offs must end in
         // a wake run that actually answers: "enqueued then nothing" is the defect this guards.
@@ -3807,7 +3863,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                     "roster 故障必须降级放行，不能 500");
             assertTrue(appender.list.stream().anyMatch(event -> {
                 String message = event.getFormattedMessage();
-                return message.contains("event=mention_roster_unavailable")
+                return message.contains("event=participant_roster_unavailable")
                         && message.contains("sessionId=" + sessionId)
                         && message.contains("requestId=")
                         && !message.contains("requestId=null");

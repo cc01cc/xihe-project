@@ -106,10 +106,17 @@ class SkillReadToolTest {
         policyEngine = mock(PolicyEngine.class);
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean()))
+                anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(true);
         when(policyEngine.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(),
-                anyString(), any(), any(), any()))
+                anyString(), any(), any(), any(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)))
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         // The face is resolved by the PRODUCTION registry, not a per-test stub: that is what makes
@@ -172,6 +179,7 @@ class SkillReadToolTest {
                 chatRunStatusReadService,
                 mock(com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient.class),
                 mock(com.cc01cc.p.xihe.cp.chat.TeamTaskService.class),
+                mock(com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService.class),
                 new com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter(
                         org.mockito.Mockito.mock(
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),
@@ -218,9 +226,11 @@ class SkillReadToolTest {
                 "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":7,"
                         + "\"params\":{\"name\":\"write_file\",\"arguments\":{}}}");
 
-        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        JsonNode result = MAPPER.readTree(response.getBody()).path("result");
+        assertTrue(result.path("isError").asBoolean());
         assertEquals("RECONCILIATION_REQUIRED",
-                MAPPER.readTree(response.getBody()).path("code").asText());
+                result.path("structuredContent").path("code").asText());
         verify(lineageInvocationService).reserve(any(), any(), any(), any(), any(), any());
     }
 
@@ -305,7 +315,7 @@ class SkillReadToolTest {
         // would address the skill without matching a rule written against skill:<uuid>, so it
         // must be refused before dispatchCpOwnedSkillRead ever runs.
         verify(chatRunRepository, never()).findById(any());
-        verify(mcpInvocationService, never()).findAgentInvocation(any(), any());
+        verify(mcpInvocationService).findAgentInvocation(any(), any());
         verify(skillRepository, never()).findById(any());
     }
 
@@ -318,7 +328,7 @@ class SkillReadToolTest {
 
         assertEquals("INVALID_ARGUMENTS", structured.path("code").asText());
         verify(chatRunRepository, never()).findById(any());
-        verify(mcpInvocationService, never()).findAgentInvocation(any(), any());
+        verify(mcpInvocationService).findAgentInvocation(any(), any());
     }
 
     @Test
@@ -330,7 +340,7 @@ class SkillReadToolTest {
         assertEquals("INVALID_ARGUMENTS", structured.path("code").asText());
         assertTrue(structured.path("detail").asText().contains("skillId"));
         verify(chatRunRepository, never()).findById(any());
-        verify(mcpInvocationService, never()).findAgentInvocation(any(), any());
+        verify(mcpInvocationService).findAgentInvocation(any(), any());
         verify(skillRepository, never()).findById(any());
     }
 

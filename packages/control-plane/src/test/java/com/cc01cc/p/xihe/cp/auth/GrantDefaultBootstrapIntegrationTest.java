@@ -116,6 +116,12 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         // default). It is in neither the forbidden nor the instance-only list, so the USER default
         // materialization — which mirrors the catalog seed — carries it (9 -> 10).
         atoms.add(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE);
+        // Existing USER defaults also carry collaboration/automation self-service faces; V237 adds
+        // Scratchpad self-management to the same default set, matching PermissionCatalogData.
+        atoms.add(ToolFaceRegistry.ACTION_DECISION_PROPOSE);
+        atoms.add(ToolFaceRegistry.ACTION_CALENDAR_WRITE);
+        atoms.add(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE);
+        atoms.add(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE);
         // task-835: grants carry the canonical `action:` prefix; the expectation must too.
         return atoms.stream().map(com.cc01cc.p.xihe.cp.policy.AtomNames::action)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -441,6 +447,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         workspaceId = registered.getWorkspaceId();
         Session session = new Session(workspaceId, userId, "Concurrent default grant Session");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
         session = sessionRepository.saveAndFlush(session);
         sessionId = session.getId().toString();
         User user = userRepository.findById(UUID.fromString(userId)).orElseThrow();
