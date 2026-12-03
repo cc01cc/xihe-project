@@ -413,6 +413,32 @@ describe("OnboardingView managed MCP runtime", () => {
         wrapper.unmount();
     });
 
+    it("已装 Node 时直接添加 Playwright，不重复安装运行时", async () => {
+        mockedRequest.mockImplementation(async (path: string) => {
+            if (path === "/instance/mcp/runtimes/node") return installedRuntime as never;
+            if (path === "/instance/mcp/catalog") return catalog as never;
+            if (path === "/instance/mcp/catalog/playwright/add") {
+                return { server: { enabled: true } } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = await openRecommendations();
+
+        expect(
+            wrapper
+                .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+                .exists(),
+        ).toBe(false);
+        await wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]').trigger("click");
+        await settle();
+        await wrapper.find('[data-testid="instance-mcp-catalog-confirm-add"]').trigger("click");
+        await settle();
+
+        expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
+        expect(requestsFor("/instance/mcp/catalog/playwright/add")).toBe(1);
+        wrapper.unmount();
+    });
+
     it("确认安装时可以选择添加后保持停用", async () => {
         const wrapper = await openRecommendations();
 
