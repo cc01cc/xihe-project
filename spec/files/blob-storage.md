@@ -208,6 +208,36 @@ GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录，
 但 `rootId` 不改变。任一 root 离线时备份 MUST 失败或明确标记不完整。
 
+### 4.9 备份与恢复
+
+CP files service MUST 提供同一实例内的多 root 备份/恢复原语；实例编排、数据库 dump
+与保留策略由 manager 负责。备份 SHOULD 在实例写入静止时执行，避免物理对象与数据库快照跨时点。
+
+备份目录 MUST 为空，且 MUST NOT 与任一 blob root 重叠。备份至少包含：
+
+```text
+backup-manifest.json
+roots/<rootId>/objects/<storageKey>
+```
+
+`backup-manifest.json` MUST 使用标准 JSON，包含 `formatVersion`、`createdAt` 与
+`roots[]`；每个 root 只写稳定 `rootId` 和相对目录，每个对象只写相对
+`storageKey`、相对 `backupKey`、`sha256` 与 `sizeBytes`。
+manifest MUST NOT 出现主机绝对路径、盘符、blob root path 或运行时在线状态。
+
+备份执行 MUST 满足：
+
+- 只登记 `status=committed` 的 local blob；
+- 所有启用 root MUST 在线；任一被引用 root 缺失或离线时整体失败；
+- 逐对象复制时重新计算 SHA-256 与大小，必须与 `blob_objects` 一致；
+- 全部对象校验通过后才原子发布 manifest；无 manifest 的目录不是有效备份。
+
+恢复 MUST 由调用方提供 `rootId -> {path, quotaBytes}` 的显式映射，可映射新盘符或目录。
+恢复前 MUST 校验 manifest 格式、rootId、相对 key、`backupKey`、大小与摘要，
+拒绝绝对路径、`..`、符号链接和重叠目标；按 root 汇总字节数并预检配额。
+恢复写入 MUST 复用 local backend 的内容寻址与原子移动语义，每个对象写入后再次校验
+SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第二份字节。
+
 ## 5. 权限与审计
 
 - 人类访问按 owner 与 session/workspace membership 求值。
@@ -228,6 +258,8 @@ GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 - 同一实例多 local root：`BlobStoreRegistry` / `FileStorageRouter`、`storage_root_id`、
   `V245` root-key 唯一约束、旧行回填 `default`、default 优先与容量 fallback；
 - 离线 root fail closed、逐 root GC、引用保护、复制校验后更新元数据的显式迁移；
+- 多 root 备份清单与恢复入口：`rootId` + 相对 `storageKey`、逐对象 SHA-256 校验、
+  离线失败、目标配额预检与新目录映射；
 - 聊天附件上传改走 `session_draft_files`，消息提交改走 `message_attachments`；
 - Session fork 复制逻辑文件与 binding，共享同一个物理 blob；
 - `/api/v1/files/{fileId}` 从 blob 流式提供，保留 Range、ETag、MIME 与 Content-Disposition；
@@ -239,7 +271,7 @@ GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 
 - harness importer 与文件浏览 UI；
 - `files` / binding 表的 workspace RLS。
-- 多 root 备份/恢复的实际打包入口（契约已冻结，由 manager 实现）。
+- manager 侧数据库 dump、备份编排、保留策略与恢复后的实例启动验证。
 - packaged launcher / manifest generator 尚未把 `storageRoots[]` 自动投影为
   `XIHE_BLOB_STORAGE_ROOTS`；当前仅消费该 env 或 `XIHE_FILES_BASE_PATH` 默认根。
 

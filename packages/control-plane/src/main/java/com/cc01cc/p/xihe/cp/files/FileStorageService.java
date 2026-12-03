@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.Collection;
@@ -38,6 +39,7 @@ public class FileStorageService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
+    private final FileStorageBackupService backups;
 
     public FileStorageService(
             BlobStoreRegistry blobStores,
@@ -51,6 +53,8 @@ public class FileStorageService {
         this.maintenance = new FileStorageMaintenanceService(
                 blobStores, storageRouter, jdbc, transactions);
         this.objectMapper = objectMapper;
+        this.backups = new FileStorageBackupService(
+                blobStores, storageRouter, jdbc, objectMapper);
     }
 
     public FileRecord store(InputStream input, NewFile request) {
@@ -305,6 +309,15 @@ public class FileStorageService {
         maintenance.removeStorageRoot(rootId);
     }
 
+    public BackupResult backup(Path destination) {
+        return backups.backup(destination);
+    }
+
+    public RestoreResult restoreBackup(
+            Path backupDirectory, Map<String, RestoreTarget> targets) {
+        return backups.restore(backupDirectory, targets);
+    }
+
     private String json(Map<String, Object> metadata) {
         try {
             return objectMapper.writeValueAsString(metadata == null ? Map.of() : metadata);
@@ -350,6 +363,16 @@ public class FileStorageService {
     }
 
     public record GcResult(int markedBlobs, int removedObjects, int removedStaging) {
+    }
+
+    public record BackupResult(
+            int rootCount, int objectCount, long bytes, String manifestPath) {
+    }
+
+    public record RestoreResult(int rootCount, int objectCount, long bytes) {
+    }
+
+    public record RestoreTarget(Path path, long quotaBytes) {
     }
 
     public record FileContent(

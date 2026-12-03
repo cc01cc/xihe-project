@@ -4795,7 +4795,7 @@ paths:
       parameters:
         - { in: path, name: fileId, required: true, schema: { type: string, format: uuid }, description: 'Logical files.id; never a Runtime workspace path.' }
         - { in: header, name: Range, required: false, schema: { type: string }, description: 'Single byte range, e.g. `bytes=0-8388607`; multi-range (`bytes=0-9,20-29`) and non-bytes units are rejected with 400.' }
-        - { in: header, name: If-None-Match, required: false, schema: { type: string }, description: 'Matching the quoted SHA-256 ETag returns 304.' }
+        - { in: header, name: If-None-Match, required: false, schema: { type: string }, description: 'RFC 9110 conditional GET. `*`, comma-separated validators, strong validators, and weak `W/` validators are compared with the current quoted SHA-256 ETag. A match returns 304 before Range processing and without reading blob bytes.' }
       responses:
         '200':
           description: 'Full file content (no Range header); `Accept-Ranges: bytes` is still advertised'
@@ -4829,6 +4829,9 @@ paths:
           headers:
             Accept-Ranges: { description: 'Always `bytes`', schema: { type: string } }
             Content-Range: { description: '`bytes */<real total>`', schema: { type: string } }
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+        '503':
+          description: 'BLOB_ROOT_UNAVAILABLE — the physical root recorded for this file is offline or disabled. The server MUST NOT fall back to another root or expose its host path.'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   /api/v1/workspaces/{workspaceId}/files/upload:
     post:
