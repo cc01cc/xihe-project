@@ -5,6 +5,12 @@ import { useRoute, useRouter } from "vue-router";
 import { Menu, X } from "@lucide/vue";
 import SettingsResourceNav from "../components/settings/SettingsResourceNav.vue";
 import ResourceLayerTabs from "../components/resources/ResourceLayerTabs.vue";
+import Sheet from "../components/ui/sheet/Sheet.vue";
+import SheetClose from "../components/ui/sheet/SheetClose.vue";
+import SheetContent from "../components/ui/sheet/SheetContent.vue";
+import SheetDescription from "../components/ui/sheet/SheetDescription.vue";
+import SheetHeader from "../components/ui/sheet/SheetHeader.vue";
+import SheetTitle from "../components/ui/sheet/SheetTitle.vue";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -212,44 +218,49 @@ watch(
             </div>
         </aside>
 
-        <!-- 资源抽屉也是移动浮层：Teleport 到 body，避免被模块舞台的内容层压住。 -->
-        <Teleport to="body">
-            <div
-                v-if="drawerOpen"
-                data-testid="resources-drawer-layer"
-                class="fixed inset-0 z-50 lg:hidden"
+        <!--
+            task-1845：资源区移动抽屉必须复用 vendor Sheet（reka Dialog + FocusScope），
+            不再手写 `role=dialog`。行为由原语保证：打开后焦点进入、Tab 锁定、Esc 关闭、
+            关闭后回到触发按钮，弹层之外同时从可访问树中隐藏。
+        -->
+        <Sheet :open="drawerOpen" @update:open="(open: boolean) => (drawerOpen = open)">
+            <SheetContent
+                side="left"
+                :show-close-button="false"
+                data-testid="resources-drawer"
+                data-variant="sheet"
+                data-collapsible="offcanvas"
+                class="w-72 gap-0 p-0 lg:hidden"
+                :style="{ width: '18rem' }"
             >
-                <div
-                    class="absolute inset-0 bg-background/70 backdrop-blur-sm"
-                    @click="drawerOpen = false"
-                />
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    data-testid="resources-drawer"
-                    class="absolute inset-y-0 left-0 flex w-72 flex-col border-r bg-background shadow-lg"
+                <SheetHeader
+                    class="flex flex-row items-center justify-between space-y-0 border-b px-3 py-2"
                 >
-                    <div class="flex items-center justify-between border-b px-3 py-2">
-                        <span class="text-sm font-medium">{{ t("resources.navScopeLabel") }}</span>
+                    <SheetTitle class="text-sm font-medium">
+                        {{ t("resources.navScopeLabel") }}
+                    </SheetTitle>
+                    <SheetDescription class="sr-only">
+                        {{ t("resources.navScopeLabel") }}
+                    </SheetDescription>
+                    <SheetClose as-child>
                         <button
                             type="button"
                             class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                             :aria-label="t('settings.ia.closeMenu')"
-                            @click="drawerOpen = false"
                         >
                             <X class="size-4" />
                         </button>
-                    </div>
-                    <div class="min-h-0 flex-1 overflow-y-auto">
-                        <SettingsResourceNav
-                            group-label-key="resources.navGroup"
-                            :items="navItems"
-                            :active-id="resourceId ?? undefined"
-                        />
-                    </div>
+                    </SheetClose>
+                </SheetHeader>
+                <div class="min-h-0 flex-1 overflow-y-auto">
+                    <SettingsResourceNav
+                        group-label-key="resources.navGroup"
+                        :items="navItems"
+                        :active-id="resourceId ?? undefined"
+                    />
                 </div>
-            </div>
-        </Teleport>
+            </SheetContent>
+        </Sheet>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
             <header
