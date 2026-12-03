@@ -4,31 +4,23 @@
 
 ## Tech Stack
 
-- **Rust**（edition 2024；工具链由 `rust-toolchain.toml` 固定，须与 `mise.toml` 的 rust 一致）
-- **Cargo** — 构建与测试
-- **rmcp** — MCP 服务器框架
-- **Axum** — HTTP 服务器；**Tokio** — 异步运行时
-- **bollard** — Docker API 客户端
-- **rustix** — `openat2` FS 安全 helper（`fs` feature，仅 Linux 容器内）
-- **cargo test + clippy** — 测试与 lint
+- **Rust** — edition 2024；工具链以 `rust-toolchain.toml` 为唯一来源，须与 `mise.toml` 一致。
+- **服务栈** — rmcp、Axum、Tokio、bollard；`rustix` 的 `openat2` FS helper 仅用于 Linux 容器 `fs` feature。
+- **通用规范与陷阱** — 见 `rust-conventions`、`rust-pitfalls`。
 
 版本以 `Cargo.toml` / `Cargo.lock` 为准，不在本文件抄数。
 
 ## Commands
 
-### File-Scoped
-
-- Unit test: `cargo test --locked --lib test_name`
-- Lint single file: `cargo clippy --locked -- -W clippy::pedantic`
+- 定向测试：`cargo test --locked --lib test_name`
 - 构建身份（不连栈）：`<cargo-target>/debug/xihe-runtime --print-build-commit` ⇒ `<sha12>[-dirty]` 或 `unknown`（见 DEV-015 §8）
 
-### Full Suite
+### Full suite
 
 - `cargo build --locked` — 编译
 - `cargo test --locked` — 全部测试（lib + integration）
 - `cargo clippy --locked --all-targets -- -D warnings` — lint 门禁口径（`mise run lint:runtime` = fmt check + 本条）
-- `cargo fmt` — 格式化；校验用 `cargo fmt --check`
-- 工具链以 `rust-toolchain.toml` 为唯一来源，不在别处复述版本号
+- `cargo fmt` / `cargo fmt --check` — 格式化与格式校验
 
 ### Build output & target watermark
 

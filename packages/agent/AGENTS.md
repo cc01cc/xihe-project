@@ -4,29 +4,19 @@ LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于
 
 ## Tech Stack
 
-- **Python** — 运行时版本以 `.python-version` 与 `mise.toml` 为准；`pyproject.toml` 的 `requires-python` 只是地板，ruff / mypy 目标以配置为准。
-- **uv** — 包管理（非 pip / poetry）
-- **FastAPI** — HTTP 服务框架
-- **LangChain** / **LangGraph** — 编排框架
+- **Python** — 运行时版本以 `.python-version` 与 `mise.toml` 为准；`requires-python` 只是地板。
+- **FastAPI / LangChain / LangGraph** — HTTP 与编排框架；`uv`、pytest、ruff、mypy 基线见 `python-conventions`。
 - **CP dispatch** — Provider 出网、凭证与模型目录由 CP 持有
-- **pytest** — 测试框架
-- **ruff + mypy** — lint 与类型检查
 
 ## Setup
 
-```bash
-cd packages/agent
-uv sync          # 安装依赖（见 pyproject.toml）
-```
+`cd packages/agent && uv sync`
 
 ## Commands
 
-### File-Scoped
+通用单文件 / 单测试命令见 `python-conventions` §4.1。
 
-- Run single test: `uv run pytest tests/unit/test_file.py -k "test_name" -v`
-- Lint single file: `uv run ruff check src/xihe_agent/path/to/file.py`
-
-### Full Suite
+### Full suite
 
 - `uv run pytest`：默认跑单测与 env-free 用例；`pyproject.toml` 的 `addopts` 排除 `integration` marker，`tests/unit/test_integration_markers.py` 防漏标。
 - host 车道注入 `XIHE_E2E_PG_*` 后显式 `uv run pytest -m integration` 跑真实 PG 集成；缺 env 的用例按设计硬失败，不 skip。
