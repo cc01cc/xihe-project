@@ -167,3 +167,33 @@ expired-lease reclaim, and stale-owner settlement rejection.
 The probe does not execute Java action classes, HTTP subscription CRUD, a real
 worker loop, lease-expiry races, webhook ingress, or file-event production. It
 also does not prove Java/Go runtime parity; those remain `UNVERIFIED`.
+
+## Trigger runtime slice
+
+`internal/triggerruntime` is the executable producer/consumer slice for GO-CP-004.
+It reuses the triggerdb connection and role pattern, but adds a real worker loop:
+
+- `Producer.Publish` writes `trigger_events`, subscriptions and matching
+  `trigger_deliveries` in one transaction; `event_key` replay returns the original
+  event and creates no second delivery.
+- `Worker.ClaimDue` uses `FOR UPDATE SKIP LOCKED`, leases one pending or expired
+  delivery, increments `attempts`, and never double-claims an unexpired lease.
+- `Worker.RunOnce` executes only the fixed `notify_human` action in this slice.
+  A successful action writes durable `human_notifications` and settles the
+  delivery to `succeeded` in the same transaction.
+- A failed action records `last_error`, schedules 2s/4s/8s/... retry, and settles
+  `attempts=8` to `dead_letter`.
+- Non-empty subscription filters and all non-`notify_human` actions are rejected
+  explicitly; this is not a generic workflow engine.
+
+```powershell
+$env:XH_GO_CP_TRIGGER_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
+go test ./internal/triggerruntime -run TestTriggerRuntimeConformance -v
+go run ./cmd/xh-go-cp-trigger-runtime -out conformance/results/trigger-runtime.json
+```
+
+Without a DSN the command writes one explicit `SKIP`. With a DSN it creates and
+drops its own database and roles; it never writes a stack database or migration
+directory. Current result: 13/13 PASS. The probe still does not prove Java worker
+parity, active-human reauthorization, filter evaluation, webhook ingress, or
+file-event production; those remain `UNVERIFIED`.
