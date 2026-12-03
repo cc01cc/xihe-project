@@ -67,6 +67,27 @@ async def test_write_requires_revision_for_updates_and_body_for_creation() -> No
 
 
 @pytest.mark.asyncio
+async def test_write_accepts_only_supported_ttl_days() -> None:
+    calls: list[dict[str, Any]] = []
+
+    async def client(_tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        calls.append(arguments)
+        return {"status": "ok"}
+
+    context = _context(client)
+    invalid = await ScratchpadWriteTool().execute(
+        {"title": "draft", "body": "body", "ttlDays": 5}, context
+    )
+    valid = await ScratchpadWriteTool().execute(
+        {"title": "draft", "body": "body", "ttlDays": 14}, context
+    )
+
+    assert invalid["code"] == "INVALID_ARGUMENT"
+    assert valid["status"] == "ok"
+    assert calls == [{"title": "draft", "body": "body", "ttlDays": 14}]
+
+
+@pytest.mark.asyncio
 async def test_cp_client_uses_logical_mcp_and_returns_structured_note(monkeypatch: pytest.MonkeyPatch) -> None:
     recorded: dict[str, Any] = {}
 
@@ -108,6 +129,7 @@ async def test_cp_client_uses_logical_mcp_and_returns_structured_note(monkeypatc
     result = await client("scratchpad_read", {"noteId": "note-1"})
 
     assert recorded["manager"]["cp_url"] == "http://cp.example/api/v1/mcp"
+    assert recorded["manager"]["workspace_id"] == "workspace-1"
     assert recorded["call"][0] == "scratchpad_read"
     assert recorded["call"][1] == {"noteId": "note-1"}
     assert result["body"] == "private body"
@@ -123,3 +145,4 @@ def test_tool_specs_have_fixed_names_and_no_owner_field() -> None:
         "scratchpad_search",
     ]
     assert all("ownerPrincipalId" not in tool.spec.input_schema.get("properties", {}) for tool in tools)
+    assert tools[0].spec.input_schema["properties"]["ttlDays"]["enum"] == [3, 7, 14]

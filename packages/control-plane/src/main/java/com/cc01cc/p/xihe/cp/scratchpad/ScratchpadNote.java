@@ -28,8 +28,11 @@ public class ScratchpadNote {
     @Column(name = "owner_principal_id", nullable = false, columnDefinition = "uuid")
     private UUID ownerPrincipalId;
 
-    @Column(name = "workspace_id", nullable = false, columnDefinition = "uuid")
-    private UUID workspaceId;
+    @Column(name = "home_scope", nullable = false, length = 16)
+    private String homeScope = "instance";
+
+    @Column(name = "context_workspace_id", columnDefinition = "uuid")
+    private UUID contextWorkspaceId;
 
     @Column(nullable = false, length = 16)
     private String scope = "private";
@@ -46,6 +49,9 @@ public class ScratchpadNote {
 
     @Column(nullable = false)
     private long revision;
+
+    @Column(name = "ttl_days", nullable = false)
+    private int ttlDays = 7;
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
@@ -84,8 +90,12 @@ public class ScratchpadNote {
     public void setOwnerPrincipalType(String ownerPrincipalType) { this.ownerPrincipalType = ownerPrincipalType; }
     public UUID getOwnerPrincipalId() { return ownerPrincipalId; }
     public void setOwnerPrincipalId(UUID ownerPrincipalId) { this.ownerPrincipalId = ownerPrincipalId; }
-    public UUID getWorkspaceId() { return workspaceId; }
-    public void setWorkspaceId(UUID workspaceId) { this.workspaceId = workspaceId; }
+    public String getHomeScope() { return homeScope; }
+    public void setHomeScope(String homeScope) { this.homeScope = homeScope; }
+    public UUID getContextWorkspaceId() { return contextWorkspaceId; }
+    public void setContextWorkspaceId(UUID contextWorkspaceId) {
+        this.contextWorkspaceId = contextWorkspaceId;
+    }
     public String getScope() { return scope; }
     public void setScope(String scope) { this.scope = scope; }
     public String getTitle() { return title; }
@@ -96,6 +106,8 @@ public class ScratchpadNote {
     public void setRefs(List<Map<String, String>> refs) { this.refs = refs; }
     public long getRevision() { return revision; }
     public void setRevision(long revision) { this.revision = revision; }
+    public int getTtlDays() { return ttlDays; }
+    public void setTtlDays(int ttlDays) { this.ttlDays = ttlDays; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Instant getCreatedAt() { return createdAt; }

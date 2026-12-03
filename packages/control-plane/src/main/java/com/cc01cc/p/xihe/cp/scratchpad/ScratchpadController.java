@@ -23,26 +23,37 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/scratchpad")
+@RequestMapping("/api/v1/scratchpad/notes")
 public class ScratchpadController {
 
     private final ScratchpadService scratchpadService;
     private final RequesterAuthority requesterAuthority;
 
-    public ScratchpadController(ScratchpadService scratchpadService, RequesterAuthority requesterAuthority) {
+    public ScratchpadController(ScratchpadService scratchpadService,
+                                RequesterAuthority requesterAuthority) {
         this.scratchpadService = scratchpadService;
         this.requesterAuthority = requesterAuthority;
     }
 
     @PreAuthorize("isAuthenticated()")
     @GetMapping
-    public ResponseEntity<?> list() {
+    public ResponseEntity<?> list(
+            @RequestParam(value = "contextWorkspaceId", required = false) String contextWorkspaceId,
+            @RequestParam(value = "q", required = false) String query,
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "state", required = false, defaultValue = "active") String state) {
         try {
             UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
             requireSelfManage();
-            return ResponseEntity.ok(Map.of("notes",
-                    scratchpadService.list(ScratchpadService.OWNER_USER, owner, workspace)));
+            UUID context = optionalUuid(contextWorkspaceId);
+            boolean recoverable = recoverableState(state);
+            List<Map<String, Object>> notes = query == null || query.isBlank()
+                    ? scratchpadService.list(
+                            ScratchpadService.OWNER_USER, owner, context, recoverable)
+                    : scratchpadService.search(
+                            ScratchpadService.OWNER_USER, owner, context, query, limit,
+                            recoverable);
+            return ResponseEntity.ok(Map.of("notes", notes));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -53,10 +64,9 @@ public class ScratchpadController {
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
         try {
             UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
             requireSelfManage();
             return ResponseEntity.status(HttpStatus.CREATED).body(scratchpadService.create(
-                    ScratchpadService.OWNER_USER, owner, workspace, body));
+                    ScratchpadService.OWNER_USER, owner, optionalWorkspace(), body));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -67,10 +77,9 @@ public class ScratchpadController {
     public ResponseEntity<?> read(@PathVariable String noteId) {
         try {
             UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
             requireSelfManage();
             return ResponseEntity.ok(scratchpadService.read(
-                    ScratchpadService.OWNER_USER, owner, workspace, parseUuid(noteId)));
+                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId)));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -82,7 +91,6 @@ public class ScratchpadController {
                                     @RequestBody(required = false) Map<String, Object> body) {
         try {
             UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
             requireSelfManage();
             if (body == null || !(body.get("revision") instanceof Number revision)
                     || revision.longValue() < 0
@@ -91,7 +99,22 @@ public class ScratchpadController {
                         "revision must be a non-negative integer");
             }
             return ResponseEntity.ok(scratchpadService.update(
-                    ScratchpadService.OWNER_USER, owner, workspace, parseUuid(noteId), revision.longValue(), body));
+                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId),
+                    revision.longValue(), null, body));
+        } catch (CpApiException error) {
+            return problem(error);
+        }
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/{noteId}/recover")
+    public ResponseEntity<?> recover(@PathVariable String noteId,
+                                     @RequestBody(required = false) Map<String, Object> body) {
+        try {
+            UUID owner = requireActor();
+            requireSelfManage();
+            return ResponseEntity.ok(scratchpadService.recover(
+                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId), body));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -102,9 +125,9 @@ public class ScratchpadController {
     public ResponseEntity<?> delete(@PathVariable String noteId) {
         try {
             UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
             requireSelfManage();
-            scratchpadService.delete(ScratchpadService.OWNER_USER, owner, workspace, parseUuid(noteId));
+            scratchpadService.delete(
+                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId));
             return ResponseEntity.noContent().build();
         } catch (CpApiException error) {
             return problem(error);
@@ -112,30 +135,14 @@ public class ScratchpadController {
     }
 
     @PreAuthorize("isAuthenticated()")
-    @GetMapping("/search")
-    public ResponseEntity<?> search(@RequestParam("q") String query,
-                                    @RequestParam(value = "limit", required = false) Integer limit) {
-        try {
-            UUID owner = requireActor();
-            UUID workspace = requireWorkspace();
-            requireSelfManage();
-            List<Map<String, Object>> notes = scratchpadService.search(
-                    ScratchpadService.OWNER_USER, owner, workspace, query, limit);
-            return ResponseEntity.ok(Map.of("notes", notes));
-        } catch (CpApiException error) {
-            return problem(error);
-        }
-    }
-
-    @PreAuthorize("isAuthenticated()")
     @GetMapping("/{noteId}/admin-read")
-    public ResponseEntity<?> adminRead(@PathVariable String noteId, @RequestParam("reason") String reason) {
+    public ResponseEntity<?> adminRead(@PathVariable String noteId,
+                                       @RequestParam("reason") String reason) {
         try {
             UUID actor = requireActor();
-            UUID workspace = requireWorkspace();
             requesterAuthority.requireActionAtom(ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ);
             return ResponseEntity.ok(scratchpadService.adminRead(
-                    workspace, parseUuid(noteId), reason, actor.toString()));
+                    parseUuid(noteId), reason, actor.toString()));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -154,13 +161,24 @@ public class ScratchpadController {
         return parseUuid(actor);
     }
 
-    private UUID requireWorkspace() {
+    private UUID optionalWorkspace() {
         String workspace = TenantContext.getWorkspaceId();
-        if (workspace == null || workspace.isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "A workspace context is required");
+        return workspace == null || workspace.isBlank() ? null : parseUuid(workspace);
+    }
+
+    private UUID optionalUuid(String value) {
+        return value == null || value.isBlank() ? null : parseUuid(value);
+    }
+
+    private boolean recoverableState(String state) {
+        if (state == null || state.isBlank() || "active".equals(state)) {
+            return false;
         }
-        return parseUuid(workspace);
+        if ("recoverable".equals(state)) {
+            return true;
+        }
+        throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                "state must be active or recoverable");
     }
 
     private UUID parseUuid(String value) {
@@ -173,6 +191,7 @@ public class ScratchpadController {
     }
 
     private ResponseEntity<?> problem(CpApiException error) {
-        return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
+        return ProblemDetailsHandler.problemResponse(
+                error.getStatus(), error.getCode(), error.getMessage());
     }
 }

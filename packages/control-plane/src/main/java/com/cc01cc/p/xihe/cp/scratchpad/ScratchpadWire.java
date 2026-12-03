@@ -12,12 +12,14 @@ final class ScratchpadWire {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", note.getId());
         view.put("ownerPrincipalId", note.getOwnerPrincipalId());
-        view.put("workspaceId", note.getWorkspaceId());
+        view.put("homeScope", note.getHomeScope());
+        view.put("contextWorkspaceId", note.getContextWorkspaceId());
         view.put("scope", note.getScope());
         view.put("title", note.getTitle());
         view.put("body", note.getBody());
         view.put("refs", note.getRefs());
         view.put("revision", note.getRevision());
+        view.put("ttlDays", note.getTtlDays());
         view.put("expiresAt", note.getExpiresAt());
         view.put("createdAt", note.getCreatedAt());
         view.put("updatedAt", note.getUpdatedAt());
