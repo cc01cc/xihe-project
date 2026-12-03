@@ -419,6 +419,11 @@ describe("CalendarView", () => {
         expect(view.find('[data-testid="calendar-actual-week-layout"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-week-view"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-empty-actual"]').exists()).toBe(false);
+        const weekText = view.get('[data-testid="calendar-week-view"]').text();
+        expect(weekText).toContain("这一周还没有实际记录");
+        expect(weekText).toContain("记录一条实际活动");
+        expect(weekText).not.toContain("还没有安排");
+        expect(weekText).not.toContain("新建日程");
     });
 
     it("keeps the empty actual state in list layout only", async () => {

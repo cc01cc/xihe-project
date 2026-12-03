@@ -175,10 +175,14 @@ export const messages = {
                 week: {
                     emptyTitle: "这一周还没有安排",
                     emptyBody: "新建日程，或接受智能体或他人提出的时间。",
+                    emptyActualTitle: "这一周还没有实际记录",
+                    emptyActualBody: "切换到列表查看近 30 天，或记录一条实际活动。",
                     grid: "周时间网格",
+                    gridActual: "实际周时间网格",
                     continuesBefore: "从前一天延续",
                     continuesAfter: "延续到下一天",
                     viewEvent: "查看日程 {title}",
+                    viewActualEvent: "查看实际活动 {title}",
                 },
                 month: {
                     emptyTitle: "这个月还没有安排",
@@ -404,10 +408,15 @@ export const messages = {
                     emptyTitle: "No events this week",
                     emptyBody:
                         "Create an event, or accept a time proposed by an Agent or teammate.",
+                    emptyActualTitle: "No actual records this week",
+                    emptyActualBody:
+                        "Switch to the list for the past 30 days, or record an actual activity.",
                     grid: "Week time grid",
+                    gridActual: "Actual week time grid",
                     continuesBefore: "Continues from previous day",
                     continuesAfter: "Continues to next day",
                     viewEvent: "View event {title}",
+                    viewActualEvent: "View actual activity {title}",
                 },
                 month: {
                     emptyTitle: "No events this month",

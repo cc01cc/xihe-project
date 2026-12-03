@@ -855,6 +855,7 @@ onMounted(() => {
                                 :events="visibleEvents"
                                 :busy-blocks="visibleBusyBlocks"
                                 :anchor="anchorDate"
+                                mode="actual"
                                 @select="selectGridEventAt"
                             />
                             <div

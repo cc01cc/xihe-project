@@ -8,11 +8,11 @@ export const i18nRoot = "workspace";
 export const shardMessages = {
     "zh-Hans": {
         settingsTitle: "工作区设置",
-        // task-53（batch-01 D3）：原先写「常规信息**与成员**」，但成员自 task-236 起
-        // 已是一级页（/workspace/:id/members，自带 membersPageDesc）⇒ 描述许诺了本页
-        // 没有的能力。只删不实的那半句，不改成指路句（左栏已有成员入口，指两次是重复）。
+        // task-1852：描述必须与当前派生 IA 一致。MCP 开关与技能在本页页签；
+        // 工作区资源页只承载凭据；知识库仍是明确标注的后端缺口。保留 task-53
+        // 已钉住的三层配置真值，不再声称所有资源都统一在资源区。
         settingsDesc:
-            "本工作区的常规信息。配置统一在设置区按 实例 / 工作区默认 / 个人 管理；资源（MCP / 凭据 / 技能 / 智能体 / 知识库）统一在资源区按层管理。",
+            "本工作区的常规信息与配置入口。配置按 实例 / 工作区默认 / 个人 分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
         settingsTabGeneral: "常规",
         // task-236（M4-3）：成员页（/workspace/:id/members）的描述文案。
         membersPageDesc: "管理本工作区的成员：按用户名添加、调整角色或移除。",
@@ -302,10 +302,12 @@ export const shardMessages = {
     },
     en: {
         settingsTitle: "Workspace Settings",
-        // task-53: the members half-sentence was untrue (members is a first-class page
-        // since task-236), so it is dropped rather than turned into a pointer.
+        // task-1852: describe the current derived IA, not the retired "all resources live
+        // together by layer" model. MCP switches and skills are tabs on this page; the
+        // workspace resources page only hosts credentials; knowledge remains unavailable.
+        // Keep the real instance / workspace-default / personal layering pinned by task-53.
         settingsDesc:
-            "General info for this workspace. Configuration lives in Settings per instance / workspace default / personal layer; resources (MCP / credentials / skills / agents / knowledge) live in the resources module, managed per layer.",
+            "General information and configuration for this workspace. Configuration spans the instance, workspace-default, and personal layers. Manage MCP switches and skills in this page's tabs, credentials in Resources, and instance or personal settings in global Settings. Knowledge bases are not available yet.",
         settingsTabGeneral: "General",
         membersPageDesc:
             "Manage this workspace's members: add by username, change roles, or remove.",

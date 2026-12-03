@@ -12,7 +12,7 @@ import {
     weekdayLabel,
     type CalendarWeekSegment,
 } from "./calendarTime";
-import type { CalendarBusyBlock, CalendarEventRow } from "./calendarTypes";
+import type { CalendarBusyBlock, CalendarEventRow, CalendarViewKind } from "./calendarTypes";
 
 const { t, locale } = useI18n();
 
@@ -23,10 +23,34 @@ const props = defineProps<{
     events: CalendarEventRow[];
     busyBlocks: CalendarBusyBlock[];
     anchor: Date;
+    mode?: CalendarViewKind;
 }>();
 const emit = defineEmits<{
     select: [eventId: string];
 }>();
+
+const isActual = computed(() => props.mode === "actual");
+const emptyTitle = computed(() =>
+    t(
+        isActual.value
+            ? "workspaceNav.calendarPage.week.emptyActualTitle"
+            : "workspaceNav.calendarPage.week.emptyTitle",
+    ),
+);
+const emptyBody = computed(() =>
+    t(
+        isActual.value
+            ? "workspaceNav.calendarPage.week.emptyActualBody"
+            : "workspaceNav.calendarPage.week.emptyBody",
+    ),
+);
+const gridLabel = computed(() =>
+    t(
+        isActual.value
+            ? "workspaceNav.calendarPage.week.gridActual"
+            : "workspaceNav.calendarPage.week.grid",
+    ),
+);
 
 const days = computed(() => calendarWeekDays(props.anchor));
 const layouts = computed(() => buildCalendarDayLayouts(props.events, days.value));
@@ -53,6 +77,15 @@ function segmentTestId(segment: CalendarWeekSegment): string {
     return `calendar-week-event-${segment.event.id}-${segment.dayKey}`;
 }
 
+function eventAriaLabel(title: string): string {
+    return t(
+        isActual.value
+            ? "workspaceNav.calendarPage.week.viewActualEvent"
+            : "workspaceNav.calendarPage.week.viewEvent",
+        { title },
+    );
+}
+
 function busyStyle(segment: (typeof busySegments.value)[number]): Record<string, string> {
     return {
         top: `${(segment.startMinute / DAY_MINUTES) * 100}%`,
@@ -67,15 +100,13 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
             v-if="events.length === 0"
             class="rounded-md bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
         >
-            <span class="font-medium text-foreground">{{
-                t("workspaceNav.calendarPage.week.emptyTitle")
-            }}</span>
-            · {{ t("workspaceNav.calendarPage.week.emptyBody") }}
+            <span class="font-medium text-foreground">{{ emptyTitle }}</span>
+            · {{ emptyBody }}
         </p>
         <div
             class="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
             data-testid="calendar-week-grid"
-            :aria-label="t('workspaceNav.calendarPage.week.grid')"
+            :aria-label="gridLabel"
         >
             <div
                 class="grid min-w-0 grid-cols-[2.75rem_repeat(7,minmax(0,1fr))] border-b border-border bg-muted/20"
@@ -137,11 +168,7 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                         :data-continues-before="segment.continuesBefore ? 'true' : 'false'"
                         :data-continues-after="segment.continuesAfter ? 'true' : 'false'"
                         :title="`${segment.event.title} ${segment.event.startsAt} – ${segment.event.endsAt}`"
-                        :aria-label="
-                            t('workspaceNav.calendarPage.week.viewEvent', {
-                                title: segment.event.title,
-                            })
-                        "
+                        :aria-label="eventAriaLabel(segment.event.title)"
                         @click="emit('select', segment.event.id)"
                     >
                         <span class="flex min-w-0 items-center gap-0.5">
