@@ -22,7 +22,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import {
+  mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -31,7 +33,8 @@ import { fileURLToPath } from 'node:url';
 
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));
 const LAUNCHER = join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', 'Launcher.java');
-const LAUNCHER_SOURCES = ['Launcher.java', 'RuntimeCache.java', 'InstanceJson.java', 'InstanceSchema.java', 'ManagerState.java']
+const LAUNCHER_SOURCES = ['Launcher.java', 'RuntimeCache.java', 'InstanceJson.java', 'InstanceSchema.java',
+  'ManagerState.java', 'BackupArchive.java']
   .map((name) => join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', name));
 const MAIN_CLASS = 'com.cc01cc.xihe.pkg.Launcher';
 const CP_VALIDATOR = 'SecurityDefaultsValidator.java';
@@ -158,6 +161,10 @@ function auditRows(box) {
 
 function manifestAt(root) {
   return JSON.parse(readFileSync(join(root, 'instance.json'), 'utf8'));
+}
+
+function sha256File(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
 test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets file', () => {
@@ -861,33 +868,62 @@ test('task-1828: instance purge moves only the selected instance root to trash',
     'purge must be recoverable in trash');
 });
 
-test('task-1828: files backup and restore round-trip config, blobs and manifest', () => {
+test('task-1828: removing an instance entry keeps its data until an explicit purge', () => {
+  const box = sandbox('instance-remove-keeps-data');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'keep-data',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'keep-data');
+  writeFileSync(join(root, 'config', 'keep.txt'), 'keep\n', 'utf8');
+  const removed = launcher(box, ['instance', 'remove', '--install', box.install,
+    '--instance', 'keep-data', '--quiet']);
+  assert.equal(removed.code, 0, `remove without purge failed: ${removed.stderr}`);
+  assert.ok(existsSync(join(root, 'instance.json')));
+  assert.equal(readFileSync(join(root, 'config', 'keep.txt'), 'utf8'), 'keep\n');
+  assert.equal(managerRow(box, 'keep-data').desired_state, 'stopped');
+});
+
+test('task-1828: backup-v1 records every item hash, excludes runtime state, and restores files', () => {
   const box = sandbox('backup-files');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-one',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
   const root = join(box.localAppData, 'Xihe', 'instances', 'backup-one');
   mkdirSync(join(root, 'config'), { recursive: true });
   mkdirSync(join(root, 'data', 'blobs'), { recursive: true });
+  mkdirSync(join(root, 'data', 'workspaces', 'alpha'), { recursive: true });
   writeFileSync(join(root, 'config', 'settings.txt'), 'before\n', 'utf8');
   writeFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'attachment\n', 'utf8');
+  writeFileSync(join(root, 'data', 'workspaces', 'alpha', 'README.md'), 'workspace\n', 'utf8');
+  writeFileSync(join(root, 'runtime.json'), '{"phase":"running"}\n', 'utf8');
   const backup = join(box.root, 'backup-out');
   const made = launcher(box, ['backup', '--install', box.install, '--instance', 'backup-one',
     '--backup', backup, '--files-only', '--quiet']);
   assert.equal(made.code, 0, `files backup failed: ${made.stderr}`);
   assert.ok(existsSync(join(backup, 'manifest.json')));
+  assert.ok(existsSync(join(backup, 'instance.json')));
   assert.ok(existsSync(join(backup, 'config', 'settings.txt')));
-  assert.ok(existsSync(join(backup, 'blobs', 'attachment.txt')));
-  const metadata = JSON.parse(readFileSync(join(backup, 'backup.json'), 'utf8'));
+  assert.ok(existsSync(join(backup, 'data', 'blobs', 'attachment.txt')));
+  assert.ok(existsSync(join(backup, 'data', 'workspaces', 'alpha', 'README.md')));
+  assert.ok(!existsSync(join(backup, 'runtime.json')), 'runtime state is not part of backup-v1');
+  const metadata = JSON.parse(readFileSync(join(backup, 'manifest.json'), 'utf8'));
+  assert.equal(metadata.backupVersion, 'backup-v1');
   assert.equal(metadata.instanceId, manifestAt(root).instanceId);
-  assert.equal(metadata.dbDump, false);
+  assert.equal(metadata.includesDatabase, false);
+  assert.deepEqual(metadata.storageRoots.map((entry) => entry.rootId), ['default']);
+  for (const item of metadata.items) {
+    assert.equal(item.sha256, sha256File(join(backup, item.path)), `hash mismatch for ${item.path}`);
+    assert.equal(item.sizeBytes, readFileSync(join(backup, item.path)).length);
+  }
 
   writeFileSync(join(root, 'config', 'settings.txt'), 'after\n', 'utf8');
   writeFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'changed\n', 'utf8');
+  writeFileSync(join(root, 'data', 'workspaces', 'alpha', 'README.md'), 'changed\n', 'utf8');
   const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'backup-one',
     '--backup', backup, '--files-only', '--quiet']);
   assert.equal(restored.code, 0, `files restore failed: ${restored.stderr}`);
   assert.equal(readFileSync(join(root, 'config', 'settings.txt'), 'utf8'), 'before\n');
   assert.equal(readFileSync(join(root, 'data', 'blobs', 'attachment.txt'), 'utf8'), 'attachment\n');
+  assert.equal(readFileSync(join(root, 'data', 'workspaces', 'alpha', 'README.md'), 'utf8'),
+    'workspace\n');
   assert.equal(managerRow(box, 'backup-one').desired_state, 'stopped');
 });
 
@@ -913,8 +949,9 @@ test('task-1828: backup and restore of one instance leave another instance untou
 
   writeFileSync(join(rootA, 'config', 'state.txt'), 'a-after\n', 'utf8');
   writeFileSync(join(rootB, 'config', 'state.txt'), 'b-after\n', 'utf8');
-  assert.equal(launcher(box, ['restore', '--install', box.install, '--instance', 'backup-a',
-    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  const restoredA = launcher(box, ['restore', '--install', box.install, '--instance', 'backup-a',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restoredA.code, 0, `isolated restore failed: ${restoredA.stderr}`);
   assert.equal(readFileSync(join(rootA, 'config', 'state.txt'), 'utf8'), 'a-before\n');
   assert.equal(readFileSync(join(rootB, 'config', 'state.txt'), 'utf8'), 'b-after\n',
     'restoring one instance must not touch another instance');
@@ -947,15 +984,202 @@ test('task-1828: restore refuses a files-only backup before stopping the instanc
   mkdirSync(join(root, 'config'), { recursive: true });
   writeFileSync(join(root, 'config', 'keep.txt'), 'keep\n', 'utf8');
   const backup = join(box.root, 'files-only-backup');
-  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'restore-guard',
-    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  const made = launcher(box, ['backup', '--install', box.install, '--instance', 'restore-guard',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(made.code, 0, `files-only backup failed: ${made.stderr}`);
 
   const refused = launcher(box, ['restore', '--install', box.install, '--instance', 'restore-guard',
     '--backup', backup, '--quiet']);
   assert.equal(refused.code, 2, `full restore from files-only backup must fail, got ${refused.code}`);
-  assert.match(refused.stderr, /db\.dump/);
+  assert.match(refused.stderr, /不包含数据库/);
   assert.equal(readFileSync(join(root, 'config', 'keep.txt'), 'utf8'), 'keep\n',
     'restore validation must happen before any target data is changed');
+});
+
+test('task-1828: multi-root backup restores the default and secondary blob roots', () => {
+  const box = sandbox('backup-multi-root');
+  const extra = join(box.root, 'extra-blobs');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'multi-root',
+    '--app-version', '1.0.0', '--storage-root', `extra=${extra}`, '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'multi-root');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  mkdirSync(join(root, 'data', 'blobs'), { recursive: true });
+  mkdirSync(extra, { recursive: true });
+  writeFileSync(join(root, 'config', 'settings.txt'), 'before\n', 'utf8');
+  writeFileSync(join(root, 'data', 'blobs', 'default.txt'), 'default\n', 'utf8');
+  writeFileSync(join(extra, 'second.txt'), 'second\n', 'utf8');
+  const backup = join(box.root, 'multi-root-backup');
+  const made = launcher(box, ['backup', '--install', box.install, '--instance', 'multi-root',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(made.code, 0, `multi-root backup failed: ${made.stderr}`);
+  assert.ok(existsSync(join(backup, 'data', 'blobs', 'default.txt')));
+  assert.ok(existsSync(join(backup, 'data', 'storage-roots', 'extra', 'second.txt')));
+  const metadata = JSON.parse(readFileSync(join(backup, 'manifest.json'), 'utf8'));
+  assert.deepEqual(metadata.storageRoots.map((entry) => entry.rootId).sort(), ['default', 'extra']);
+  assert.ok(metadata.items.some((item) => item.path === 'data/storage-roots/extra/second.txt'
+    && item.storageRootId === 'extra'));
+  writeFileSync(join(root, 'data', 'blobs', 'default.txt'), 'changed\n', 'utf8');
+  writeFileSync(join(extra, 'second.txt'), 'changed\n', 'utf8');
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'multi-root',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 0, `multi-root restore failed: ${restored.stderr}`);
+  assert.equal(readFileSync(join(root, 'data', 'blobs', 'default.txt'), 'utf8'), 'default\n');
+  assert.equal(readFileSync(join(extra, 'second.txt'), 'utf8'), 'second\n');
+});
+
+test('task-1828: backup refuses a non-empty destination without overwriting it', () => {
+  const box = sandbox('backup-nonempty');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'nonempty',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const destination = join(box.root, 'occupied-backup');
+  mkdirSync(destination, { recursive: true });
+  writeFileSync(join(destination, 'keep.txt'), 'keep\n', 'utf8');
+  const result = launcher(box, ['backup', '--install', box.install, '--instance', 'nonempty',
+    '--backup', destination, '--files-only', '--quiet']);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /非空/);
+  assert.equal(readFileSync(join(destination, 'keep.txt'), 'utf8'), 'keep\n');
+});
+
+test('task-1828: full backup fails explicitly when PostgreSQL backup tools are unavailable', () => {
+  const box = sandbox('backup-no-pg');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'no-pg',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const destination = join(box.root, 'no-pg-backup');
+  const result = launcher(box, ['backup', '--install', box.install, '--instance', 'no-pg',
+    '--backup', destination, '--quiet']);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /PostgreSQL 载荷|pg_dump/);
+});
+
+test('task-1828: restore rejects a corrupted item before touching target data', () => {
+  const box = sandbox('restore-corrupt');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'corrupt',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'corrupt');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'before\n', 'utf8');
+  const backup = join(box.root, 'corrupt-backup');
+  const made = launcher(box, ['backup', '--install', box.install, '--instance', 'corrupt',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(made.code, 0, `corruption baseline backup failed: ${made.stderr}`);
+  writeFileSync(join(root, 'config', 'state.txt'), 'target\n', 'utf8');
+  writeFileSync(join(backup, 'config', 'state.txt'), 'tampered\n', 'utf8');
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'corrupt',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 2);
+  assert.match(restored.stderr, /SHA-256/);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
+});
+
+test('task-1828: restore rejects a different app version before touching target data', () => {
+  const box = sandbox('restore-cross-version');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'versioned',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'versioned');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'before\n', 'utf8');
+  const backup = join(box.root, 'versioned-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'versioned',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  const instanceFile = join(backup, 'instance.json');
+  const instance = JSON.parse(readFileSync(instanceFile, 'utf8'));
+  instance.versions.app = '2.0.0';
+  const instanceText = `${JSON.stringify(instance, null, 2)}\n`;
+  writeFileSync(instanceFile, instanceText, 'utf8');
+  const manifestFile = join(backup, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.appVersion = '2.0.0';
+  const item = manifest.items.find((entry) => entry.kind === 'instance-manifest');
+  item.sizeBytes = Buffer.byteLength(instanceText);
+  item.sha256 = createHash('sha256').update(instanceText).digest('hex');
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  writeFileSync(join(root, 'config', 'state.txt'), 'target\n', 'utf8');
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'versioned',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 2);
+  assert.match(restored.stderr, /版本不一致/);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
+});
+
+test('task-1828: restore maps a backup from another dataRoot onto the target instance paths', () => {
+  const box = sandbox('restore-remap-root');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'mapped',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'mapped');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'before\n', 'utf8');
+  const backup = join(box.root, 'mapped-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'mapped',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+  const instanceFile = join(backup, 'instance.json');
+  const instance = JSON.parse(readFileSync(instanceFile, 'utf8'));
+  instance.dataRoot = 'X:/moved/instance';
+  instance.storageRoots[0].path = 'X:/moved/blobs';
+  const instanceText = `${JSON.stringify(instance, null, 2)}\n`;
+  writeFileSync(instanceFile, instanceText, 'utf8');
+  const manifestFile = join(backup, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  const item = manifest.items.find((entry) => entry.kind === 'instance-manifest');
+  item.sizeBytes = Buffer.byteLength(instanceText);
+  item.sha256 = createHash('sha256').update(instanceText).digest('hex');
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  writeFileSync(join(root, 'config', 'state.txt'), 'target\n', 'utf8');
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'mapped',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(restored.code, 0, `remapped restore failed: ${restored.stderr}`);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'before\n');
+  assert.equal(manifestAt(root).dataRoot.replaceAll('\\', '/'),
+    root.replaceAll('\\', '/'), 'target dataRoot must not be replaced by the backup source path');
+});
+
+test('task-1828: restore rejects another instance and a running instance before mutation', () => {
+  const box = sandbox('restore-guards');
+  for (const id of ['guard-a', 'guard-b']) {
+    assert.equal(launcher(box, ['status', '--install', box.install, '--instance', id,
+      '--app-version', '1.0.0', '--no-browser']).code, 1);
+    mkdirSync(join(box.localAppData, 'Xihe', 'instances', id, 'config'), { recursive: true });
+  }
+  const rootA = join(box.localAppData, 'Xihe', 'instances', 'guard-a');
+  const rootB = join(box.localAppData, 'Xihe', 'instances', 'guard-b');
+  writeFileSync(join(rootA, 'config', 'state.txt'), 'a\n', 'utf8');
+  writeFileSync(join(rootB, 'config', 'state.txt'), 'b\n', 'utf8');
+  const backup = join(box.root, 'guard-backup');
+  const made = launcher(box, ['backup', '--install', box.install, '--instance', 'guard-a',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(made.code, 0, `guard backup failed: ${made.stderr}`);
+  const cross = launcher(box, ['restore', '--install', box.install, '--instance', 'guard-b',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(cross.code, 2);
+  assert.match(cross.stderr, /其他实例/);
+  assert.equal(readFileSync(join(rootB, 'config', 'state.txt'), 'utf8'), 'b\n');
+
+  assert.equal(launcher(box, ['instance', 'state', '--install', box.install,
+    '--instance', 'guard-a', '--desired-state', 'running', '--quiet']).code, 0);
+  writeFileSync(join(rootA, 'config', 'state.txt'), 'target\n', 'utf8');
+  const running = launcher(box, ['restore', '--install', box.install, '--instance', 'guard-a',
+    '--backup', backup, '--files-only', '--quiet']);
+  assert.equal(running.code, 2);
+  assert.match(running.stderr, /仍标记为 running/);
+  assert.equal(readFileSync(join(rootA, 'config', 'state.txt'), 'utf8'), 'target\n');
+});
+
+test('task-1828: default backups retain the latest three and move older ones to trash', () => {
+  const box = sandbox('backup-retention');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'retain',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  for (let i = 0; i < 4; i += 1) {
+    const made = launcher(box, ['backup', '--install', box.install, '--instance', 'retain',
+      '--files-only', '--quiet']);
+    assert.equal(made.code, 0, `retention backup ${i} failed: ${made.stderr}`);
+  }
+  const backupRoot = join(box.localAppData, 'Xihe', 'backups');
+  const kept = readdirSync(backupRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== '.trash');
+  const trashed = readdirSync(join(backupRoot, '.trash'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory());
+  assert.equal(kept.length, 3);
+  assert.equal(trashed.length, 1);
 });
 
 test('task-1825/1828: upgrade refuses sibling version mix before touching any manifest', () => {
@@ -980,14 +1204,17 @@ test('task-1825/1828: upgrade refuses sibling version mix before touching any ma
   assert.ok(!existsSync(backup), 'version policy must reject before creating a backup');
 });
 
-test('task-1828: NSIS defaults to instance-scoped data and never removes all Xihe data', () => {
+test('task-1828: NSIS uninstall removes program files and preserves every instance root', () => {
   const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
   assert.match(template, /DEFAULT_INSTANCE_ID "default"/);
   assert.match(template, /stop --all-instances --quiet/);
   assert.match(template, /start --instance \$\{DEFAULT_INSTANCE_ID\}/);
   assert.match(template, /启动 XH \(\$\{DEFAULT_INSTANCE_ID\} - production \$\{APP_VERSION\}\)\.lnk/);
   assert.match(template, /instance remove --instance \$\{DEFAULT_INSTANCE_ID\} --quiet/);
-  assert.match(template, /RMDir \/r "\$LOCALAPPDATA\\Xihe\\instances\\\$\{DEFAULT_INSTANCE_ID\}"/);
+  assert.ok(!/instance remove[^\r\n]*--purge/.test(template),
+    'uninstall must never purge instance data');
+  assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe\\instances'),
+    'uninstall must not remove an instance data root');
   assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe"'),
     'uninstall must not delete all instances');
 });

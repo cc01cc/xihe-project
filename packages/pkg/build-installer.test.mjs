@@ -8,8 +8,9 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   MCP_CATALOG_SOURCE,
@@ -18,6 +19,16 @@ import {
   resolvePortsDocument,
 } from './build-installer.mjs';
 import { parsePortsJson } from './ports-json.mjs';
+
+const PKG_DIR = dirname(fileURLToPath(import.meta.url));
+
+test('packaged PostgreSQL payload includes pinned backup tools', () => {
+  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
+  assert.match(source, /pgDumpSha256: '[0-9A-F]{64}'/);
+  assert.match(source, /pgRestoreSha256: '[0-9A-F]{64}'/);
+  assert.match(source, /'bin\/pg_dump\.exe'/);
+  assert.match(source, /'bin\/pg_restore\.exe'/);
+});
 
 test('curated MCP catalog exists and contains the first-install recommendations', () => {
   const catalog = JSON.parse(readFileSync(MCP_CATALOG_SOURCE, 'utf8'));

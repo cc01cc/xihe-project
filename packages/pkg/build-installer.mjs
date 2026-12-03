@@ -11,7 +11,8 @@
  *      unless --port-base or --ports-json supplies a packaged-install override;
  *   2. compile the Java launcher (scripts/pkg/launcher) with the JDK that built the package;
  *   3. assemble <stage>/app + <stage>/payload from the four service artifacts + PG payload
- *      (zonky server-only .txz, D32-15) + the pgvector ABI artifacts (D32-13/18) + a jlink JRE
+ *      (zonky server-only .txz, D32-15, with pinned pg_dump/pg_restore added for backup-v1)
+ *      + the pgvector ABI artifacts (D32-13/18) + a jlink JRE
  *      (D32-02: no GraalVM on this machine, so CP ships as fat jar + trimmed runtime);
  *   4. generate the NSIS script (finish-page text and NOT-INCLUDED.txt from capabilities.json);
  *   5. run makensis, then measure installer + installed-disk sizes and write dist/size-report.json.
@@ -81,6 +82,14 @@ const PINS = Object.freeze({
     txzName: 'pgsql-17.11.0.txz',
     // The txz entry name inside the zonky jar; extracted with bsdtar (Windows tar.exe reads zip).
     txzEntry: 'postgres-windows-x86_64.txz',
+  },
+  pgClient: {
+    zipUrl:
+      'https://get.enterprisedb.com/postgresql/postgresql-17.11-1-windows-x64-binaries.zip',
+    zipSha256: '6EABDF00D2893713B75DB4336A23C3FDF505F056E217EC6E2E95D901750CFEA3',
+    zipName: 'postgresql-17.11-1-windows-x64-binaries.zip',
+    pgDumpSha256: 'FF766351CC88B0EA2BC7B6E365777CB51F792B16000688A378F64124810FFA88',
+    pgRestoreSha256: 'AE002028451E79240EAAD9838D9EB0B644436A05DECB3888468A529BF881AC6C',
   },
   pgvector: {
     dllSha256: '871814F1FBB339DDDA953CA2C2C19C23CDF0334CED6F451692A1665D93574254',
@@ -492,7 +501,8 @@ function buildJre() {
 }
 
 function compileLauncher() {
-  const sources = ['Launcher.java', 'RuntimeCache.java', 'InstanceJson.java', 'InstanceSchema.java', 'ManagerState.java']
+  const sources = ['Launcher.java', 'RuntimeCache.java', 'InstanceJson.java', 'InstanceSchema.java',
+    'ManagerState.java', 'BackupArchive.java']
     .map((name) => join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc', 'xihe', 'pkg', name));
   const classes = join(WORK, 'launcher-classes');
   const jar = join(WORK, 'xihe-launcher.jar');
@@ -714,6 +724,31 @@ async function ensurePgPayload() {
   return ensurePgTxz(jar);
 }
 
+async function ensurePgClientPayload() {
+  const zip = await download(
+    PINS.pgClient.zipUrl,
+    join(CACHE, 'pg-client', PINS.pgClient.zipName),
+    PINS.pgClient.zipSha256,
+  );
+  const out = join(CACHE, 'pg-client', 'extracted');
+  const dump = join(out, 'pgsql', 'bin', 'pg_dump.exe');
+  const restore = join(out, 'pgsql', 'bin', 'pg_restore.exe');
+  if (!existsSync(dump) || !existsSync(restore)) {
+    mkdirSync(out, { recursive: true });
+    const result = run('tar.exe', [
+      '-xf', zip, '-C', out, 'pgsql/bin/pg_dump.exe', 'pgsql/bin/pg_restore.exe',
+    ], { allowFailure: true });
+    if (result.code !== 0) {
+      fail('could not extract pg_dump/pg_restore from the pinned PostgreSQL client zip');
+    }
+  }
+  if (sha256(dump) !== PINS.pgClient.pgDumpSha256 || sha256(restore) !== PINS.pgClient.pgRestoreSha256) {
+    fail('PostgreSQL client tool hash mismatch',
+      'delete the cached pg-client zip/extracted directory and rebuild');
+  }
+  return dirname(dump);
+}
+
 function ensurePgTxz(jar) {
   const txz = join(CACHE, 'pg', PINS.pg.txzName);
   if (existsSync(txz)) return txz;
@@ -772,10 +807,9 @@ function ensurePgTxz(jar) {
  * assertTrimmedPg(), and the installed product is first-run verified (extension vector 0.8.7
  * verified + SELECT 1 = 1 + TIMESTAMPTZ smoke) before this trim ships.
  */
-// v2 (task-187, 2026-11-18): keep ltree — CP Flyway V163 (PLAN-0773) creates it; v1 trimmed it and
-// first-run CP boot failed with `extension "ltree" is not available`. Bumping the version invalidates
-// the cached trimmed txz (stamp = input-sha + this version), forcing a re-trim with ltree kept.
-const PG_SHARE_TRIM_VERSION = 'pgshare-trim-v2';
+// v2 (task-187, 2026-11-18): keep ltree. v3 adds the official pg_dump/pg_restore executables that
+// the zonky server-only payload omits; backup-v1 cannot silently ship without them.
+const PG_SHARE_TRIM_VERSION = 'pgshare-trim-v3';
 const PG_EXTENSION_KEEP = new Set([
   'plpgsql.control', 'plpgsql--1.0.sql',
   // ltree default_version 1.3: base 1.1 script + the 1.1->1.2->1.3 upgrade chain (no direct 1.3 script).
@@ -784,7 +818,8 @@ const PG_EXTENSION_KEEP = new Set([
 
 function trimPgShareTxz(txz) {
   const stamp = createHash('sha256').update(readFileSync(txz)).digest('hex').slice(0, 16)
-    + `|${PG_SHARE_TRIM_VERSION}`;
+    + `|${PG_SHARE_TRIM_VERSION}`
+    + `|pg_dump:${PINS.pgClient.pgDumpSha256}|pg_restore:${PINS.pgClient.pgRestoreSha256}`;
   const outDir = join(CACHE, 'pg', 'trimmed');
   const outTxz = join(outDir, PINS.pg.txzName);
   const stampFile = join(outDir, '.trim-stamp');
@@ -832,10 +867,21 @@ function trimPgShareTxz(txz) {
     }
   }
 
-  assertTrimmedPg(tree);
-
   const after = dirStats(tree);
   log(`pg: trimmed ${human(before.bytes)} -> ${human(after.bytes)} (removed ${human(before.bytes - after.bytes)})`);
+  const clientBin = join(CACHE, 'pg-client', 'extracted', 'pgsql', 'bin');
+  for (const [name, expected] of [
+    ['pg_dump.exe', PINS.pgClient.pgDumpSha256],
+    ['pg_restore.exe', PINS.pgClient.pgRestoreSha256],
+  ]) {
+    const source = join(clientBin, name);
+    if (!existsSync(source) || sha256(source) !== expected) {
+      fail(`PostgreSQL client tool is missing or has the wrong sha256: ${name}`,
+        'run the package download phase again; do not ship without backup tools');
+    }
+    copyTree(source, join(tree, 'bin', name));
+  }
+  assertTrimmedPg(tree);
   run('tar.exe', ['-cJf', outTxz, '-C', tree, 'bin', 'lib', 'share'], { timeout: 600_000 });
   if (!existsSync(outTxz)) fail('trimmed PG payload was not created by tar');
   writeFileSync(stampFile, `${stamp}\n`, 'utf8');
@@ -848,6 +894,8 @@ function assertTrimmedPg(tree) {
   const required = [
     'bin/postgres.exe',
     'bin/initdb.exe',
+    'bin/pg_dump.exe',
+    'bin/pg_restore.exe',
     'share/postgres.bki',
     'share/system_views.sql',
     'share/system_functions.sql',
@@ -988,6 +1036,7 @@ async function main() {
 
   const inputs = resolveInputs();
   await ensurePgPayload();
+  await ensurePgClientPayload();
   stage(inputs, capabilities);
   const stageStats = dirStats(STAGE);
   log(`stage: ${human(stageStats.bytes)} in ${stageStats.files} files`);

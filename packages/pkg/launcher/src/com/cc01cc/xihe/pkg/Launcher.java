@@ -519,7 +519,7 @@ public final class Launcher {
 
     private static String usage() {
         return """
-                usage: Xihe.exe <start|stop|status|about|self-check> [options]
+                usage: Xihe.exe <start|stop|status|backup|restore|upgrade|about|self-check> [options]
 
                   --install <dir>        安装目录（默认从 launcher jar 的位置推导：<install>/app/..）
                   --scan-log <file>      self-check：额外扫描该日志文件里的安全默认签名
@@ -548,6 +548,9 @@ public final class Launcher {
                   --db-schema-version <v>写入清单的 DB schema 版本
                   --browser-origin <url> 追加浏览器精确 origin allowlist（可重复）
                   --all-instances        stop：停止全部实例
+                  --backup <dir>         backup/restore/upgrade 的备份目录
+                  --files-only           backup/restore 只处理文件（不含数据库，供诊断）
+                  --purge                instance remove：把目标实例移入可恢复 trash
                   --runtime-cache-root <dir> 共享只读 runtime cache 根（默认 %LOCALAPPDATA%\\Xihe\\runtimes）
                   cache import|verify|delete|status  内部维护入口（--kind/--version/--source/--required）
                   --help                 本帮助
@@ -880,7 +883,7 @@ public final class Launcher {
                 "}",
                 "Link (Join-Path $start ('启动 XH (' + $env:XH_LABEL + ').lnk')) $env:XH_START_ARGS",
                 "Link (Join-Path $start ('停止 XH (' + $env:XH_LABEL + ').lnk')) $env:XH_STOP_ARGS",
-                "Link (Join-Path $start ('卸载 XH 实例 (' + $env:XH_LABEL + ').lnk')) $env:XH_REMOVE_ARGS",
+                "Link (Join-Path $start ('移除 XH 实例入口 (' + $env:XH_LABEL + ').lnk')) $env:XH_REMOVE_ARGS",
                 "Link (Join-Path $desktop ('XH (' + $env:XH_LABEL + ').lnk')) $env:XH_START_ARGS",
                 "");
         ProcessResult result = runPowerShell(script, Map.of(
@@ -963,6 +966,14 @@ public final class Launcher {
             throw new LauncherException("备份目录不能与实例目录重叠：" + destination,
                     "选择实例目录之外的独立备份目录");
         }
+        for (StorageRoot root : instance.storageRoots) {
+            Path storage = root.path().toAbsolutePath().normalize();
+            if (destinationRoot.startsWith(storage) || storage.startsWith(destinationRoot)) {
+                throw new LauncherException("备份目录不能与 storage root 重叠：" + destination
+                        + " / " + storage,
+                        "选择 storage root 之外的独立备份目录");
+            }
+        }
         if (Files.exists(destination)) {
             try (var entries = Files.list(destination)) {
                 if (entries.findAny().isPresent()) {
@@ -973,30 +984,41 @@ public final class Launcher {
         }
         Files.createDirectories(destination);
         if (!args.filesOnly) {
+            ensurePostgresPayload();
             dumpDatabase(destination.resolve("db.dump"));
         }
-        copyDirectory(instance.path("config", configDir), destination.resolve("config"));
-        copyDirectory(instance.path("blobs", dataDir.resolve("blobs")), destination.resolve("blobs"));
-        Files.copy(dataRoot.resolve(INSTANCE_FILE), destination.resolve("manifest.json"),
-                StandardCopyOption.REPLACE_EXISTING);
-        if (Files.isRegularFile(runtimeFile())) {
-            Files.copy(runtimeFile(), destination.resolve("runtime.json"), StandardCopyOption.REPLACE_EXISTING);
+        for (StorageRoot root : instance.storageRoots) {
+            if (root.enabled() && "default".equals(root.rootId()) && !Files.isDirectory(root.path())) {
+                Files.createDirectories(root.path());
+            }
         }
-        String metadata = String.join(System.lineSeparator(),
-                "{",
-                "  \"schemaVersion\": 1,",
-                "  \"instanceId\": " + quote(instance.id) + ",",
-                "  \"appVersion\": " + quote(instance.appVersion) + ",",
-                "  \"pgVersion\": " + quote(instance.pgVersion) + ",",
-                "  \"nodeVersion\": " + quote(instance.nodeVersion) + ",",
-                "  \"mxcVersion\": " + quote(instance.mxcVersion) + ",",
-                "  \"dbDump\": " + !args.filesOnly + ",",
-                "  \"createdAt\": " + quote(Instant.now().toString()),
-                "}",
-                "");
-        atomicWriteUtf8(destination.resolve("backup.json"), metadata);
+        List<BackupArchive.StorageRoot> roots = instance.storageRoots.stream()
+                .map(root -> new BackupArchive.StorageRoot(root.rootId(), root.path(), root.enabled()))
+                .toList();
+        BackupArchive.Verified verified;
+        try {
+            verified = BackupArchive.create(new BackupArchive.Request(
+                    destination,
+                    dataRoot.resolve(INSTANCE_FILE),
+                    instance.path("config", configDir),
+                    instance.path("workspaces", dataDir.resolve("workspaces")),
+                    roots,
+                    instance.id,
+                    instance.appVersion,
+                    instance.pgVersion,
+                    instance.nodeVersion,
+                    instance.mxcVersion,
+                    instance.dbSchemaVersion));
+            if (args.backupDir == null) {
+                BackupArchive.prune(defaultBackupRoot(), instance.id, 3);
+            }
+        } catch (BackupArchive.ArchiveException error) {
+            throw new LauncherException(error.getMessage(), error.action());
+        }
         System.out.println("[launcher] backup id=" + instance.id + " path=" + destination
-                + " dbDump=" + !args.filesOnly);
+                + " format=" + BackupArchive.BACKUP_VERSION
+                + " dbDump=" + verified.includesDatabase()
+                + " files=" + verified.items().size());
         return 0;
     }
 
@@ -1004,8 +1026,18 @@ public final class Launcher {
         if (args.backupDir != null) {
             return args.backupDir;
         }
-        Path root = defaultInstancesRoot().getParent().resolve("backups");
-        return root.resolve(instance.id + "-" + Instant.now().toEpochMilli());
+        Path root = defaultBackupRoot();
+        String base = instance.slug + "-" + Instant.now().toEpochMilli();
+        Path candidate = root.resolve(base);
+        int suffix = 1;
+        while (Files.exists(candidate)) {
+            candidate = root.resolve(base + "-" + suffix++);
+        }
+        return candidate;
+    }
+
+    private static Path defaultBackupRoot() {
+        return defaultInstancesRoot().getParent().resolve("backups");
     }
 
     private void dumpDatabase(Path target) throws Exception {
@@ -1027,65 +1059,97 @@ public final class Launcher {
     }
 
     private int restore() throws Exception {
-        if (args.backupDir == null || !Files.isRegularFile(args.backupDir.resolve("manifest.json"))) {
-            throw new LauncherException("备份目录缺少 manifest.json：" + args.backupDir,
-                    "用 backup 生成的目录作为 --backup");
+        if (args.backupDir == null) {
+            throw new LauncherException("restore 需要 --backup <目录>", "指定 backup-v1 备份目录");
         }
-        String backupManifest = Files.readString(args.backupDir.resolve("manifest.json"), StandardCharsets.UTF_8);
-        Map<String, Object> backupJson;
+        BackupArchive.Verified backup;
         try {
-            backupJson = InstanceJson.parse(backupManifest);
-        } catch (IllegalArgumentException error) {
-            throw new LauncherException("备份 manifest 不是标准 JSON：" + error.getMessage(),
-                    "用 backup-v1/launcher 生成的 manifest");
+            backup = BackupArchive.verify(args.backupDir, instance.id);
+            BackupArchive.requireSameVersions(backup, instance.appVersion, instance.pgVersion,
+                    instance.nodeVersion, instance.mxcVersion, instance.dbSchemaVersion);
+        } catch (BackupArchive.ArchiveException error) {
+            throw new LauncherException(error.getMessage(), error.action());
         }
-        Map<String, Object> backupVersions = InstanceJson.object(backupJson, "versions");
-        requireSameRestoreVersion("app", instance.appVersion, InstanceJson.string(backupVersions, "app"));
-        requireSameRestoreVersion("PostgreSQL", instance.pgVersion, InstanceJson.string(backupVersions, "pg"));
-        String backupRoot = InstanceJson.string(backupJson, "dataRoot");
-        if (backupRoot != null && !Path.of(backupRoot).toAbsolutePath().normalize()
-                .equals(dataRoot.toAbsolutePath().normalize())) {
-            throw new LauncherException("备份 dataRoot 与目标实例不一致："
-                    + backupRoot + " != " + dataRoot,
-                    "恢复到同一路径的实例；不要跨实例覆盖");
+        if (!args.filesOnly && !backup.includesDatabase()) {
+            throw new LauncherException("备份不包含数据库：" + args.backupDir,
+                    "不要用 --files-only 备份执行完整恢复；重新生成完整备份");
         }
-        Path dump = args.backupDir.resolve("db.dump");
-        if (!args.filesOnly && !Files.isRegularFile(dump)) {
-            throw new LauncherException("备份缺少 db.dump：" + dump,
-                    "不要用 --files-only 备份覆盖数据库；重新生成完整备份");
+        ensureRestoreTargetStopped();
+        BackupArchive.PreparedRestore prepared;
+        try {
+            prepared = BackupArchive.prepareRestore(
+                    backup,
+                    instance.path("config", configDir),
+                    instance.path("workspaces", dataDir.resolve("workspaces")),
+                    instance.storageRoots.stream()
+                            .map(root -> new BackupArchive.StorageRoot(
+                                    root.rootId(), root.path(), root.enabled()))
+                            .toList());
+        } catch (BackupArchive.ArchiveException error) {
+            throw new LauncherException(error.getMessage(), error.action());
         }
-
-        int stopCode = stop();
-        if (stopCode != 0) {
-            return stopCode;
+        boolean committed = false;
+        try {
+            if (!args.filesOnly) {
+                restoreDatabase(backup.dump());
+            }
+            prepared.commit();
+            committed = true;
+            restoreManifestMetadata(backup);
+            writeRuntimeState(Map.of(), "stopped", null, 0, null);
+        } catch (BackupArchive.ArchiveException error) {
+            if (!committed) {
+                prepared.abort();
+            }
+            throw new LauncherException(error.getMessage(), error.action());
+        } catch (RuntimeException error) {
+            if (!committed) {
+                prepared.abort();
+            }
+            throw error;
         }
-        if (!args.filesOnly) {
-            restoreDatabase(dump);
-        }
-        copyDirectory(args.backupDir.resolve("config"), instance.path("config", configDir));
-        copyDirectory(args.backupDir.resolve("blobs"), instance.path("blobs", dataDir.resolve("blobs")));
-        Files.copy(args.backupDir.resolve("manifest.json"), dataRoot.resolve(INSTANCE_FILE),
-                StandardCopyOption.REPLACE_EXISTING);
-        InstanceManifest restored = readInstanceManifest(dataRoot.resolve(INSTANCE_FILE));
-        restored.desiredState = "stopped";
-        writeInstanceManifest(restored);
         System.out.println("[launcher] restore id=" + instance.id + " path=" + args.backupDir
-                + " dbRestore=" + !args.filesOnly + " autoStart=false");
+                + " format=" + BackupArchive.BACKUP_VERSION
+                + " dbRestore=" + (!args.filesOnly && backup.includesDatabase())
+                + " autoStart=false");
         return 0;
     }
 
-    private void requireSameRestoreVersion(String label, String current, String backup) {
-        if (backup == null || backup.isBlank() || current == null || current.isBlank()
-                || "unknown".equalsIgnoreCase(current) || "unknown".equalsIgnoreCase(backup)) {
-            return;
+    private void ensureRestoreTargetStopped() {
+        ManagerState.State state = manager.get(instance.id);
+        if ((state != null && "running".equalsIgnoreCase(state.desiredState()))
+                || "running".equalsIgnoreCase(instance.desiredState)) {
+            throw new LauncherException("实例仍标记为 running，拒绝覆盖恢复：" + instance.id,
+                    "先执行 stop --instance " + instance.slug + "，再重试 restore");
         }
-        if (!current.equalsIgnoreCase(backup)) {
-            throw new LauncherException("restore " + label + " 版本不一致：当前 " + current + "，备份 " + backup,
-                    "恢复到同版本实例；先按备份版本切换 manifest");
+        for (Map.Entry<String, ProcessRecord> entry : readPidFile().entrySet()) {
+            if (entry.getValue().pid > 0 && isAlive(entry.getValue().pid)) {
+                throw new LauncherException("实例进程仍在运行：" + entry.getKey()
+                        + " pid=" + entry.getValue().pid,
+                        "先执行 stop --instance " + instance.slug + "，再重试 restore");
+            }
         }
     }
 
+    private void restoreManifestMetadata(BackupArchive.Verified backup) throws IOException {
+        Path backedUpManifest = backup.directory().resolve("instance.json");
+        InstanceManifest metadata = readInstanceManifest(backedUpManifest);
+        if (!instance.id.equals(metadata.id)) {
+            throw new LauncherException("备份 instance.json 与目标实例不一致",
+                    "拒绝跨实例恢复");
+        }
+        instance.purpose = metadata.purpose;
+        instance.description = metadata.description;
+        instance.name = metadata.name;
+        instance.labels = new LinkedHashMap<>(metadata.labels);
+        instance.notes = new ArrayList<>(metadata.notes);
+        instance.desiredState = "stopped";
+        writeInstanceManifest(instance);
+    }
+
     private void restoreDatabase(Path dump) throws Exception {
+        ensurePostgresPayload();
+        ensurePostgresCluster();
         Path pgCtl = pgPayloadDir().resolve("bin").resolve("pg_ctl.exe");
         Path pgData = dataDir.resolve("pg");
         if (!Files.isRegularFile(pgCtl) || !Files.isDirectory(pgData)) {
@@ -1101,6 +1165,7 @@ public final class Launcher {
                     "检查 data/pg 和实例端口");
         }
         try {
+            bootstrapDatabase();
             ProcessResult restored = runProcess(List.of(
                     pgPayloadDir().resolve("bin").resolve("pg_restore.exe").toString(),
                     "--clean", "--if-exists", "--no-owner", "--role=xihe_migrator",
@@ -1176,24 +1241,6 @@ public final class Launcher {
         InstanceManifest previous = readInstanceManifest(dataRoot.resolve(INSTANCE_FILE));
         previous.desiredState = "stopped";
         writeInstanceManifest(previous);
-    }
-
-    private void copyDirectory(Path source, Path destination) throws IOException {
-        if (!Files.isDirectory(source)) {
-            return;
-        }
-        try (var walk = Files.walk(source)) {
-            for (Path entry : walk.toList()) {
-                Path relative = source.relativize(entry);
-                Path target = destination.resolve(relative);
-                if (Files.isDirectory(entry)) {
-                    Files.createDirectories(target);
-                } else if (!Files.isSymbolicLink(entry)) {
-                    Files.createDirectories(target.getParent());
-                    Files.copy(entry, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
-        }
     }
 
     private void applyInstancePaths() {
@@ -3009,6 +3056,7 @@ public final class Launcher {
         Path postgres = pgsqlDir.resolve("bin").resolve("postgres.exe");
         if (Files.isRegularFile(postgres)) {
             if (cached) {
+                ensurePostgresClientTools(pgsqlDir);
                 return;
             }
             if ("candidate".equals(instance.purpose)) {
@@ -3016,6 +3064,7 @@ public final class Launcher {
             } else {
                 installPgvector(pgsqlDir);
             }
+            ensurePostgresClientTools(pgsqlDir);
             activePgPayload = pgsqlDir;
             return;
         }
@@ -3039,6 +3088,33 @@ public final class Launcher {
         }
         activePgPayload = pgsqlDir;
         installPgvector(pgsqlDir);
+        ensurePostgresClientTools(pgsqlDir);
+    }
+
+    private void ensurePostgresClientTools(Path pgsqlDir) throws IOException, InterruptedException {
+        Path dump = pgsqlDir.resolve("bin").resolve("pg_dump.exe");
+        Path restore = pgsqlDir.resolve("bin").resolve("pg_restore.exe");
+        if (Files.isRegularFile(dump) && Files.isRegularFile(restore)) {
+            return;
+        }
+        if ("candidate".equals(instance.purpose)) {
+            throw new LauncherException("candidate 的 PostgreSQL payload 缺少 pg_dump/pg_restore：" + pgsqlDir,
+                    "由 manager 修复共享只读 payload；candidate 不直接改写共享版本");
+        }
+        Path archive = payloadDir.resolve("pgsql.txz");
+        if (!Files.isRegularFile(archive)) {
+            throw new LauncherException("PostgreSQL payload 缺少备份工具，且找不到 " + archive,
+                    "重新安装包含 pg_dump/pg_restore 的版本");
+        }
+        ProcessResult result = runProcess(List.of(
+                "tar.exe", "-xJf", archive.toString(), "-C", pgsqlDir.toString(),
+                "bin/pg_dump.exe", "bin/pg_restore.exe"), pgsqlDir, "tar pg-client");
+        if (result.exitCode != 0 || !Files.isRegularFile(dump) || !Files.isRegularFile(restore)) {
+            throw new LauncherException("PostgreSQL 备份工具补齐失败（tar exit="
+                    + result.exitCode + "）：" + tail(result.output),
+                    "确认 payload/pgsql.txz 包含 pg_dump/pg_restore，或重新安装");
+        }
+        log("first-run: restored pg_dump/pg_restore into existing PostgreSQL payload");
     }
 
     /**

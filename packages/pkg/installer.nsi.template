@@ -115,7 +115,7 @@ Section "快捷方式与卸载登记" SEC_SHORTCUTS
     '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}'
   CreateShortCut "$SMPROGRAMS\XH\停止 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVAW_EXE}" \
     '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} stop --instance ${DEFAULT_INSTANCE_ID} --quiet'
-  CreateShortCut "$SMPROGRAMS\XH\卸载 XH 实例 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVAW_EXE}" \
+  CreateShortCut "$SMPROGRAMS\XH\移除 XH 实例入口 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVAW_EXE}" \
     '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} instance remove --instance ${DEFAULT_INSTANCE_ID} --quiet'
   CreateShortCut "$SMPROGRAMS\XH\本版本未包含的能力.lnk" "$INSTDIR\app\NOT-INCLUDED.html"
   CreateShortCut "$DESKTOP\XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVA_EXE}" \
@@ -153,7 +153,7 @@ noInstanceRemove:
 
   Delete "$SMPROGRAMS\XH\启动 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
   Delete "$SMPROGRAMS\XH\停止 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
-  Delete "$SMPROGRAMS\XH\卸载 XH 实例 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
+  Delete "$SMPROGRAMS\XH\移除 XH 实例入口 (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
   Delete "$SMPROGRAMS\XH\本版本未包含的能力.lnk"
   RMDir "$SMPROGRAMS\XH"
   Delete "$DESKTOP\XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
@@ -165,16 +165,8 @@ noInstanceRemove:
   RMDir /r "$INSTDIR\logs"
   Delete "$INSTDIR\Uninstall.exe"
 
-  ; D32-09: local data is KEPT by default. It contains the PostgreSQL cluster, attachments, the
-  ; workspace tree and the generated secrets; deleting it is irreversible and there is no export
-  ; step in this version. /SD IDNO keeps silent uninstalls on the safe side.
-  MessageBox MB_YESNO|MB_ICONEXCLAMATION \
-    "是否同时删除默认实例 ${DEFAULT_INSTANCE_ID} 的本地数据？$\r$\n$\r$\n将删除：$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}（该实例的数据库、附件、工作区文件、密钥）$\r$\n其他实例和共享 runtimes 不会删除。保留数据可以重装后继续使用；删除后不可恢复。$\r$\n$\r$\n选择「否」= 保留数据（推荐）。" \
-    /SD IDNO IDYES deleteData
-  Goto dataKept
-deleteData:
-  RMDir /r "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}"
-dataKept:
+  ; D-2001: uninstall removes program files only. Instance data is deleted only through the
+  ; explicit recoverable purge command, which moves the target instance root to trash.
 
   ; Remove the directory only if empty (logs/data may live elsewhere).
   RMDir "$INSTDIR"
