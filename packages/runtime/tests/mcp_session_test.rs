@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use xihe_runtime::error::RuntimeError;
-use xihe_runtime::mcp_session::{McpSessionManager, SessionStateKind, StdioServerSpec};
+use xihe_runtime::mcp_session::{
+    McpExecutionLane, McpSessionManager, SessionStateKind, StdioServerSpec,
+};
 
 const LIFECYCLE: &str = r#"const fs = require('fs');
 const hangMarker = process.argv.length > 1 ? process.argv[process.argv.length - 1] : '';
@@ -152,6 +154,41 @@ async fn host_and_mxc_keep_one_long_lived_stdio_child() {
         );
     }
     manager.shutdown_all().await;
+}
+
+/// Structural assertion: both Windows execution modes select the same host
+/// process carrier, and no lane ever selects an MXC/sandbox carrier.
+#[test]
+fn windows_lanes_use_only_the_host_process_carrier() {
+    for mode in ["windows-host", "windows-mxc"] {
+        let lane = McpExecutionLane::from_execution_mode(mode);
+        assert_eq!(
+            lane.process_carrier(),
+            Some("windows-host"),
+            "mode={mode} must be carried by the host process"
+        );
+        let capability = lane.capability();
+        assert_eq!(capability["hostProcess"], true, "mode={mode}");
+        assert_eq!(
+            capability["entersMxcSandbox"], false,
+            "mode={mode} must not enter the MXC sandbox"
+        );
+    }
+    assert_eq!(
+        McpExecutionLane::from_execution_mode("windows-host").capability()
+            ["pathScopeAdvisoryOnly"],
+        true
+    );
+    assert_eq!(
+        McpExecutionLane::from_execution_mode("windows-mxc").capability()
+            ["pathScopeAdvisoryOnly"],
+        false
+    );
+    for mode in ["docker", "unsupported-mode"] {
+        let lane = McpExecutionLane::from_execution_mode(mode);
+        assert_eq!(lane.process_carrier(), None, "mode={mode}");
+        assert_eq!(lane.capability()["available"], false, "mode={mode}");
+    }
 }
 
 #[tokio::test]

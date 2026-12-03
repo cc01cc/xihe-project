@@ -54,13 +54,22 @@ class McpSessionStatusControllerTest {
     void mapsRuntimeWireToPublicCamelCaseAndKeepsLowercaseState() {
         when(runtimeMcpSessionClient.fetchServers("ws-1")).thenReturn(ok(
                 "{\"servers\":[{\"server_id\":\"fs\",\"state\":\"ready\",\"attempt\":0,"
-                        + "\"last_error\":null,\"since_ms\":1758182400000,\"epoch\":3}],\"count\":1}"));
+                        + "\"last_error\":null,\"since_ms\":1758182400000,\"epoch\":3}],\"count\":1,"
+                        + "\"executionMode\":\"windows-mxc\",\"hostLane\":{\"lane\":\"mxc\","
+                        + "\"processHost\":\"windows-host\",\"hostProcess\":true,"
+                        + "\"entersMxcSandbox\":false,\"pathScopeAdvisoryOnly\":false,"
+                        + "\"available\":true}}"));
 
         ResponseEntity<?> response = controller.mcpServers("ws-1");
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<?, ?> body = (Map<?, ?>) response.getBody();
         assertEquals(1, body.get("count"));
+        assertEquals("windows-mxc", body.get("executionMode"));
+        Map<?, ?> hostLane = (Map<?, ?>) body.get("hostLane");
+        assertEquals("windows-host", hostLane.get("processHost"));
+        assertEquals(true, hostLane.get("hostProcess"));
+        assertEquals(false, hostLane.get("entersMxcSandbox"));
         List<?> servers = (List<?>) body.get("servers");
         assertEquals(1, servers.size());
         Map<?, ?> server = (Map<?, ?>) servers.get(0);
@@ -144,6 +153,25 @@ class McpSessionStatusControllerTest {
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("WORKSPACE_NOT_FOUND", ((Map<?, ?>) response.getBody()).get("code"));
         Mockito.verifyNoInteractions(runtimeMcpSessionClient);
+    }
+
+    @Test
+    void hostLaneDeclarationKeepsHostCellsOutOfTheMxcSandbox() {
+        when(runtimeMcpSessionClient.fetchServers("ws-1")).thenReturn(ok(
+                "{\"servers\":[],\"count\":0,\"executionMode\":\"windows-host\","
+                        + "\"hostLane\":{\"lane\":\"host\",\"processHost\":\"windows-host\","
+                        + "\"hostProcess\":true,\"entersMxcSandbox\":false,"
+                        + "\"pathScopeAdvisoryOnly\":true,\"available\":true}}"));
+
+        Map<?, ?> body = (Map<?, ?>) controller.mcpServers("ws-1").getBody();
+        assertEquals(0, body.get("count"));
+        assertEquals("windows-host", body.get("executionMode"));
+        Map<?, ?> hostLane = (Map<?, ?>) body.get("hostLane");
+        assertEquals("host", hostLane.get("lane"));
+        assertEquals("windows-host", hostLane.get("processHost"));
+        assertEquals(true, hostLane.get("hostProcess"));
+        assertEquals(false, hostLane.get("entersMxcSandbox"));
+        assertEquals(true, hostLane.get("pathScopeAdvisoryOnly"));
     }
 
     @Test

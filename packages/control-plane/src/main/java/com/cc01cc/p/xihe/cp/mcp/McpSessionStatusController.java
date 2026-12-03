@@ -108,6 +108,10 @@ public class McpSessionStatusController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("servers", servers);
         body.put("count", servers.size());
+        body.put("executionMode", root.path("executionMode").asText(""));
+        if (root.path("hostLane").isObject()) {
+            body.put("hostLane", objectMapper.convertValue(root.get("hostLane"), Map.class));
+        }
         return body;
     }
 

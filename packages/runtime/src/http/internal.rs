@@ -437,13 +437,17 @@ pub(crate) async fn mcp_servers_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
 ) -> Result<AxumJson<serde_json::Value>, (StatusCode, AxumJson<serde_json::Value>)> {
-    app.ensure_workspace(&ws_id)
+    let instance = app
+        .ensure_workspace(&ws_id)
         .await
         .map_err(runtime_problem)?;
     let servers = app.mcp_sessions.servers(&ws_id).await;
+    let lane = mcp_session::McpExecutionLane::from_execution_mode(&instance.execution_mode);
     Ok(AxumJson(serde_json::json!({
         "servers": servers,
         "count": servers.len(),
+        "executionMode": instance.execution_mode,
+        "hostLane": lane.capability(),
     })))
 }
 

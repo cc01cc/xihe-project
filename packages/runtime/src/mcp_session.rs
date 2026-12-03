@@ -86,6 +86,56 @@ impl McpExecutionLane {
         }
     }
 
+    /// Read-only capability projection for the execution lane. It states where
+    /// the stdio MCP process runs; it does not alter the spawn path.
+    pub fn capability(&self) -> Value {
+        match self {
+            Self::Host => serde_json::json!({
+                "lane": "host",
+                "processHost": "windows-host",
+                "hostProcess": true,
+                "entersMxcSandbox": false,
+                "pathScopeAdvisoryOnly": true,
+                "available": true,
+            }),
+            Self::Mxc => serde_json::json!({
+                "lane": "mxc",
+                "processHost": "windows-host",
+                "hostProcess": true,
+                "entersMxcSandbox": false,
+                "pathScopeAdvisoryOnly": false,
+                "available": true,
+            }),
+            Self::DockerFrozen => serde_json::json!({
+                "lane": "docker-frozen",
+                "processHost": "windows-host",
+                "hostProcess": false,
+                "entersMxcSandbox": false,
+                "pathScopeAdvisoryOnly": false,
+                "available": false,
+                "reason": self.unsupported_reason(),
+            }),
+            Self::Unsupported => serde_json::json!({
+                "lane": "unsupported",
+                "processHost": "windows-host",
+                "hostProcess": false,
+                "entersMxcSandbox": false,
+                "pathScopeAdvisoryOnly": false,
+                "available": false,
+                "reason": self.unsupported_reason(),
+            }),
+        }
+    }
+
+    /// The only process carrier this lane supports. Both Windows execution
+    /// modes share the host child; Docker and unknown modes have none.
+    pub fn process_carrier(&self) -> Option<&'static str> {
+        match self {
+            Self::Host | Self::Mxc => Some("windows-host"),
+            Self::DockerFrozen | Self::Unsupported => None,
+        }
+    }
+
     pub fn is_host(&self) -> bool {
         matches!(self, Self::Host | Self::Mxc)
     }
@@ -806,7 +856,14 @@ impl SessionDriver {
     }
 
     async fn start_process(&mut self) -> std::result::Result<(), StartProcessFailure> {
-        self.start_host_process().await
+        match self.lane.process_carrier() {
+            Some("windows-host") => self.start_host_process().await,
+            _ => Err(StartProcessFailure::Other(
+                self.lane
+                    .unsupported_reason()
+                    .unwrap_or_else(|| "MCP session has no process carrier".to_string()),
+            )),
+        }
     }
 
     async fn start_host_process(&mut self) -> std::result::Result<(), StartProcessFailure> {
