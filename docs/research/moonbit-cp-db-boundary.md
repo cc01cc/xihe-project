@@ -13,7 +13,7 @@
 
 ## 冻结环境
 
-- A03 HEAD：`b8a6e792347bdbcccf225dd9460df71d3c535659`。
+- A03 HEAD：`a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`。
 - 工具链：`moon 0.1.20261126 (ccd306a 2026-11-26)`、
   `moonc v1.0.0-rc1+3c0520448`、`moonrun 0.1.20261126 (ccd306a 2026-11-26)`。
 - PostgreSQL：`17.10 (Debian 17.10-1.pgdg12+1)`，x86_64。

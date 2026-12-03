@@ -6,7 +6,7 @@
 
 ## 环境与证据
 
-- A03 HEAD：`b8a6e792347bdbcccf225dd9460df71d3c535659`。
+- A03 HEAD：`a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`。
 - MoonBit：`moon 0.1.20261126`、`moonc v1.0.0-rc1+3c0520448`。
 
 - PostgreSQL：17.10；pgvector：0.8.5；Windows x64。
@@ -45,7 +45,7 @@
 | 事务/RLS | JDBC + Flyway | 研究实现，未复测 | 最小探针 PASS | 仅探针 |
 | pgvector | 生产 schema | 研究实现，未复测 | 768 维探针 PASS | 仅探针 |
 | 打包 | JAR + JRE | 单二进制 | 624 KiB / 1.25 MiB | 不可发布 |
-| 工具链 | Maven/JDK | Go toolchain | moon + 373 MiB | 成本偏高 |
+| 工具链 | Maven/JDK | Go toolchain | moon + 356 MiB | 成本偏高 |
 
 运行边界：
 
@@ -54,40 +54,40 @@
 | 可观测性 | 日志/指标/追踪 | 研究切片 | 仅 stdout | 未支持 |
 | 并发/超时 | 成熟实现 | 未复测 | 单连接串行 | 未验证 |
 
-## 可复用
+## 设计
 
-- 共享 JWT fixture 的加载、拒绝原因比对和 `KNOWN_GAP` 分类。
-- HTTP ProblemDetails 的严格 JSON、header/body requestId 一致性和敏感字段断言。
-- Go HTTP manifest 的跨实现读取方式与 `KNOWN_DIFF` 白名单。
-- PostgreSQL 最小探针：事务提交/回滚、`FORCE RLS`、768 维向量与近邻查询。
-- PowerShell runner 的临时数据库前缀保护、`finally` 清理和机器可读结果。
+- 目标是用共享 fixture 验证可观察兼容性，不建设第二控制平面。
+- 代码只在 MoonBit 研究包内；PG 探针使用隔离 module 和临时数据库。
+- 不修改 Java/Go/UI/OpenAPI，不接入生产认证、生产连接池或安装器。
+- 结果统一写 `conformance/results/*.json`，差异必须显式分类。
 
-这些可复用于 conformance 工具和研究探针，不构成生产 CP 代码复用承诺。
+## 已落地
 
-## Auth 结论
+### Auth
 
+- 当前 HEAD `a169e373b`；主包 32/32 测试 PASS。
+- JWT fixture 26 total，24 PASS，2 KNOWN_GAP，0 FAIL。
 - HS256、签名、`exp`/`nbf` 边界、`tv`、`sv`、账号状态、UUID subject 与
-  `role` claim 忽略行为通过 fixture。
+  `role` claim 忽略行为通过。
 - `issuer/audience` 未校验，缺少 `exp` 仍接受；两项保持 `KNOWN_GAP`。
-- BCrypt、canonical atom、clock skew、密钥轮换、constant-time 比较未覆盖。
 - Bearer 研究门是普通字符串比较，不可用于生产认证。
 
-## HTTP 结论
+### HTTP
 
+- HTTP smoke 17 cases + 3 negatives 全 PASS。
+- Go HTTP parity 12 total，8 PASS，4 KNOWN_DIFF，0 FAIL。
 - health/status/version、Bearer scheme 大小写、ProblemDetails 和 requestId 通过。
 - 未生成 route catalog：非 GET 返回 405，未实现 GET 返回 404；Go 对应场景返回 501。
 - request ID 字符集保留 Java 口径；Go 会拒绝含空格值。
-- 没有 keep-alive、SSE、WebSocket、业务路由或 OpenAPI codegen。
 
-## 数据面结论
+### 数据面
 
+- PG17.10 + pgvector 0.8.5；探针 `PASS`。
 - 纯 MoonBit driver 可编译并连接 PG17.10；事务提交和回滚读数符合预期。
 - `FORCE RLS` 在 workspace A/B 隔离，跨 workspace 写入被拒绝。
 - 768 维 upsert、HNSW 索引存在和 `<->` 近邻查询 PASS。
-
-- RLS 使用同一连接 `SET ROLE`，不是独立非 superuser 登录。
-- TLS、SCRAM、连接池、取消、超时、重连、Flyway schema 和 audit 未验证。
-- pgvector 通过 SQL 文本 cast 构造，未验证原生 vector codec 或执行计划。
+- 当前结果：`commit=1`、`rollback=0`、`visible_a=1`、`visible_b=1`、
+  `cross_denied=true`、`vectors=2`、`dims=768`、`hnsw_index=1`、`nearest=one`。
 
 ## 成本读数
 
@@ -128,16 +128,14 @@
 - 当前没有安装器、服务托管、签名、升级或跨平台打包路径。
 - PG 探针需要 Docker 测试容器；HTTP 需要 PowerShell runner 和真实 listener。
 
-## 未支持与未验证
-
-`UNSUPPORTED`：
+## 不支持
 
 - 完整 OpenAPI route set、业务 handler、SSE、WebSocket。
 - 结构化日志、metrics、tracing、durable audit。
 - BCrypt、canonical atom、issuer/audience、强制 `exp`、密钥轮换。
 - 安装器、Windows 服务、签名、升级和跨平台发布。
 
-`UNVERIFIED`：
+## UNVERIFIED
 
 - TLS、SCRAM、独立非 superuser 登录。
 - 连接池并发、取消、超时、重连和错误分类。
@@ -154,9 +152,7 @@
 
 ## task-1768 卡面读数
 
-以下文本供 Lead 回填 `internal/A03-xihe/cards/active/task-1768.md`；本轮写域不含
-`internal/`。
-
+- HEAD：`a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`。
 - 结论：`NOT ADOPTED`，MoonBit 不作为生产 CP 等价实现。
 - auth：26 例，24 PASS，2 KNOWN_GAP，0 FAIL。
 - HTTP：17 cases + 3 negatives 全 PASS；Go parity 8 PASS + 4 KNOWN_DIFF。

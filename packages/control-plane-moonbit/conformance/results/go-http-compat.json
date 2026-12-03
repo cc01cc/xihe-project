@@ -3,9 +3,9 @@
   "version": 1,
   "implementation": "moonbit",
   "research": true,
-  "generatedAt": "2026-12-03T17:10:21.9891521Z",
+  "generatedAt": "2026-12-03T21:52:53.0954759Z",
   "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
-  "commit": "b8a6e792347bdbcccf225dd9460df71d3c535659",
+  "commit": "a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3",
   "fixture": "packages/control-plane-go/conformance/fixtures/http-basic.json",
   "cases": [
     {

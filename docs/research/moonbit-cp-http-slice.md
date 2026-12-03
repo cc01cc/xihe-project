@@ -153,7 +153,7 @@
 
 ## token/HTTP fixtures 与 DB 边界（task-1767 续）
 
-验证冻结 HEAD 为 `b8a6e792347bdbcccf225dd9460df71d3c535659`；该提交未改
+验证冻结 HEAD 为 `a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`；该提交未改
 `packages/control-plane-moonbit/**` 或本文件。结果文件绑定该 HEAD。
 本 lane 未提交、未触碰共享契约，也未修改 Java/Go/UI/OpenAPI。
 
