@@ -18,7 +18,10 @@
 //      this is byte-identical to the previous `cargo …` invocation (old contract, the
 //      "未设变量时行为逐字节不变" regression guarantee of this card).
 //   4. An already-set `CARGO_TARGET_DIR` always wins — `worktree-env.ps1`, a manual
-//      override, or `stack-run.mjs` must never be silently rewritten.
+//      override, or `stack-run.mjs` must never be silently rewritten. The one
+//      exception is WSL normalization: a Windows drive value is translated to its
+//      `/mnt/<drive>` form because Linux Cargo would otherwise treat `H:/...` as
+//      a relative path and create `A03-xihe/H:/...`.
 //   5. The target directory comes from `cargoTargetForStack()` — the ONE derivation in
 //      `scripts/lib/stack-cargo-target.mjs`; no second copy of the layout rules here.
 //      The default stack key is `<root>/main` (or `<root>/<worktree-dir>/main` in a lane),
@@ -26,12 +29,12 @@
 //   6. A set-but-unusable root (relative / missing) fails fast with exit 2 instead of
 //      quietly building on H: — same judgement as `check-runtime-target.mjs`.
 //
-// Not covered on purpose: IDE / rust-analyzer / any bare `cargo` that does not go through
-// here still resolves `.cargo/config.toml` (`target-dir = "../.tmp/cargo-target/main"`, H:).
-// That residual gap is documented in DEV-002 §6 and A03 AGENTS.md; this wrapper narrows it,
-// it does not remove it.
+// Bare Cargo resolves the generated `.cargo/config.toml`; `worktree-env.ps1` makes that
+// target workspace-relative so Windows and WSL resolve the same directory. WSLENV still
+// carries the explicit `/mnt/...` override when a shell was prepared by that script.
 import { spawnSync } from 'node:child_process';
 
+import { normalizeCargoTargetEnv } from '../lib/cargo-target-path.mts';
 import { DEFAULT_STACK_ID } from '../lib/stack-ports.mts';
 import { cargoTargetForStack } from '../lib/stack-cargo-target.mts';
 import { A03_ROOT } from "../paths.mts";
@@ -46,7 +49,13 @@ if (args.length === 0) {
   process.exit(2);
 }
 
-const env = { ...process.env };
+let env: Record<string, string | undefined>;
+try {
+  env = normalizeCargoTargetEnv({ env: process.env });
+} catch (err) {
+  console.error(`error: ${err.message}`);
+  process.exit(2);
+}
 let target;
 try {
   target = cargoTargetForStack({ stackId: DEFAULT_STACK_ID, projectRoot, env });
