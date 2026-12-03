@@ -1,6 +1,7 @@
 import { computed, shallowRef, watch } from "vue";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
+import { readTabWorkspaceId } from "../../../../lib/workspaceContext";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import type { SessionDerivedStateResponse } from "../../../../types";
@@ -88,7 +89,8 @@ export function useDerivedAnchors(options: {
 
     function ensurePrincipalNames(): void {
         const workspaceId = authStore.currentWorkspaceId;
-        if (!workspaceId || namesWorkspaceId === workspaceId || namesRequest) return;
+        if (!workspaceId || workspaceId !== readTabWorkspaceId()) return;
+        if (namesWorkspaceId === workspaceId || namesRequest) return;
         namesRequest = api
             .getWorkspaceAgents(workspaceId)
             .then((agents) => {

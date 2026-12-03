@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
-import { api, type WorkspaceAgentBinding } from "../../../../composables/api";
+import { api, apiAuthHeaders, type WorkspaceAgentBinding } from "../../../../composables/api";
+import { clearTabWorkspace, writeTabWorkspace } from "../../../../lib/workspaceContext";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import type { Session, SessionDerivedStateResponse } from "../../../../types";
@@ -75,11 +76,43 @@ function agents(): WorkspaceAgentBinding[] {
 describe("useDerivedAnchors (task-1 wiring)", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
+        clearTabWorkspace();
     });
 
     function seedAuth(): void {
         useAuthStore().workspace = { id: "ws-1" } as never;
+        writeTabWorkspace({ id: "ws-1" });
     }
+
+    it("waits for auth and tab workspace to converge before fetching the roster", async () => {
+        const pinia = createPinia();
+        setActivePinia(pinia);
+        const auth = useAuthStore();
+        auth.workspace = { id: "ws-a" } as never;
+        writeTabWorkspace({ id: "ws-b" });
+        useSessionStore().sessions = [session({ id: "parent" })];
+
+        const fetched: Array<{ workspaceId: string; header: string | undefined }> = [];
+        const getAgents = vi.spyOn(api, "getWorkspaceAgents").mockImplementation(async (id) => {
+            fetched.push({ workspaceId: id, header: apiAuthHeaders()["X-Workspace-Id"] });
+            return agents();
+        });
+
+        mount(Harness, {
+            props: { sessionId: "parent", derivedState: null },
+            global: { plugins: [pinia] },
+        });
+        await flushPromises();
+
+        expect(fetched, "tab=B/auth=A is not a settled workspace").toEqual([]);
+        expect(getAgents).not.toHaveBeenCalled();
+
+        auth.workspace = { id: "ws-b" } as never;
+        await flushPromises();
+
+        expect(fetched).toEqual([{ workspaceId: "ws-b", header: "ws-b" }]);
+        expect(getAgents).toHaveBeenCalledTimes(1);
+    });
 
     it("projects anchors from the session list, derived-state and the principal roster", async () => {
         const pinia = createPinia();
