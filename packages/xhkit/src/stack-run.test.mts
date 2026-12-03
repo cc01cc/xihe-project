@@ -1,15 +1,28 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { isAbsolute, resolve } from "node:path";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
 import { resolveHostRoot } from "./host-root.mts";
 import { A03_ROOT } from "./paths.mts";
 
 const scriptsDir = fileURLToPath(new URL(".", import.meta.url));
 const projectRoot = A03_ROOT;
 const stackRun = resolve(scriptsDir, "stack-run.mts");
+
+function envJsonAt(root, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
+  delete env.XIHE_STACK_ID;
+  if (!Object.hasOwn(extraEnv, "XIHE_INSTANCE_ID")) delete env.XIHE_INSTANCE_ID;
+  const result = spawnSync(process.execPath, [stackRun, "env-json", "--stack", "3"], {
+    cwd: root,
+    env,
+    encoding: "utf8",
+  });
+  return { result, env };
+}
 
 test("resolveHostRoot resolves relative values against the project root", () => {
   const result = resolveHostRoot(projectRoot, ".xihe-workspaces");
@@ -55,6 +68,41 @@ test("stack-run env-json resolves a relative env override against the checkout",
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout);
   assert.equal(parsed.hostRootResolved, resolve(projectRoot, ".custom-workspaces"));
+});
+
+test("stack-run env-json persists and injects one stable UUID per stack", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "stack-run-instance-id-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const first = envJsonAt(root);
+  assert.equal(first.result.status, 0, first.result.stderr);
+  const firstId = JSON.parse(first.result.stdout).env.XIHE_INSTANCE_ID;
+  assert.match(firstId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(
+    readFileSync(join(root, ".xihe-stacks", "3", "instance-id"), "utf8"),
+    `${firstId}\n`,
+  );
+  const second = envJsonAt(root);
+  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.equal(JSON.parse(second.result.stdout).env.XIHE_INSTANCE_ID, firstId);
+});
+
+test("stack-run env-json rejects a legacy/non-UUID identity file", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "stack-run-instance-bad-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, ".xihe-stacks", "3", "instance-id");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "zeoneo@h:/zeogit/one/a03-xihe\n", "utf8");
+  const { result } = envJsonAt(root);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /canonical lowercase UUID/);
+});
+
+test("both CP launch paths inject the resolved stack UUID into child env", () => {
+  const stackRunSource = readFileSync(stackRun, "utf8");
+  const devStackSource = readFileSync(resolve(scriptsDir, "dev-stack.mts"), "utf8");
+  assert.match(stackRunSource, /baseEnv\.XIHE_INSTANCE_ID = stackInstanceId/);
+  assert.match(stackRunSource, /XIHE_INSTANCE_ID: stackInstanceId/);
+  assert.match(devStackSource, /XIHE_INSTANCE_ID: stackInstanceId/);
 });
 
 // --- task-172 (D-1532 ④): dev lanes opt in to the seeded admin ----------------

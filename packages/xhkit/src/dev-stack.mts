@@ -115,6 +115,7 @@ import {
   resolveDevAdminPasswordSafe,
 } from './lib/dev-admin-password.mts';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mts';
+import { resolveStackInstanceId } from './lib/stack-instance-id.mts';
 import { parse } from '../../devkit-core/src/kernel/index.mts';
 // Windows + Node 24：`.mts`（类型剥离加载器）的异步句柄未收尾时 `process.exit()` 会撞
 // `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（task-1348 实测，重定向输出必现）。
@@ -512,6 +513,7 @@ const ports = derived.ports;
 // 真正的「构建后注入」是 A 案（`stack-run cp` mvn 结束后注入 + agent/runtime 重解析 `.current`），另案排期。
 const stackCpBuildAtStart = cpBuildFor(projectRoot);
 const stackBuildCommit = buildCommitForBoot({ cpBuild: stackCpBuildAtStart });
+let stackInstanceId = null;
 let childEnv = makeChildEnv({
   stackId: derived.stackId,
   env: process.env,
@@ -1268,6 +1270,15 @@ function formatDevAdminStatus(info) {
 }
 
 async function start() {
+  stackInstanceId = resolveStackInstanceId({ projectRoot, stackId: derived.stackId });
+  childEnv = makeChildEnv({
+    stackId: derived.stackId,
+    env: process.env,
+    extra: {
+      ...buildCommitEnv(stackBuildCommit),
+      XIHE_INSTANCE_ID: stackInstanceId,
+    },
+  });
   mkdirSync(logDir, { recursive: true });
   console.log(
     `[dev-stack] ${args.action} ${derived.stackId} cwd=${projectRoot} ports ui=${ports.ui} cp=${ports.cp} agent=${ports.agent} runtime=${ports.runtime} pg=${ports.postgres}`,
@@ -1276,6 +1287,7 @@ async function start() {
     console.log(`[dev-stack] database override ${PG_DATABASE_ENV}=${derived.database} (stack ${derived.stackId} default would be xihe_${derived.index})`);
   }
   console.log(`[dev-stack] logs: ${logDir}`);
+  console.log(`[dev-stack] XIHE_INSTANCE_ID=${stackInstanceId}`);
   // 卡面要求 3：起栈前只读扫一次历史栈，有 stale 就提示处置命令，但**不阻塞**启动。
   warnStaleBeforeStart();
 console.log(`[dev-stack] ${'XIHE_BUILD_COMMIT'}=${stackBuildCommit.value === '' ? '(空串)' : stackBuildCommit.value} — ${describeBuildCommit(stackBuildCommit)}（注入 cp/agent/runtime 三个子进程；env-first，项目侧只读 env；verdict=${stackCpBuildAtStart.verdict} ⇒ ${stackBuildCommit.status === 'ok' ? '不重建，注入的 sha 即将要运行的构建' : '本次可能重建，故不注入旧 sha（task-61 宁缺勿假）'}）`);

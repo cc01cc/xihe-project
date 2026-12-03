@@ -55,6 +55,7 @@ import {
   normalizeStackArg,
   stackEnvDefaults,
 } from "./lib/stack-ports.mts";
+import { resolveStackInstanceId } from "./lib/stack-instance-id.mts";
 
 const projectRoot = resolve(process.cwd());
 const xhkitSrc = join(projectRoot, "packages", "xhkit", "src");
@@ -303,6 +304,13 @@ try {
   console.error(`[stack] ERROR: ${error.message}`);
   process.exit(2);
 }
+let stackInstanceId;
+try {
+  stackInstanceId = resolveStackInstanceId({ projectRoot, stackId: derived.stackId });
+} catch (error) {
+  console.error(`[stack] ERROR: ${error.message}`);
+  process.exit(2);
+}
 
 // PLAN-0574 M4: `--set KEY=VALUE` bootstrap overrides. The base env (OS env +
 // derived stack defaults) is assembled first so the parser can tell launcher
@@ -311,6 +319,7 @@ try {
 // unsupported key/value/target combination exits without starting a process,
 // and error messages never echo the provided value.
 const baseEnv = { ...process.env, ...stackEnvDefaults(derived, process.env) };
+baseEnv.XIHE_INSTANCE_ID = stackInstanceId;
 applyDatabaseOverrideEnv(baseEnv, derived);
 if (derived.databaseSource === "env") {
   console.error(`[stack] database override ${PG_DATABASE_ENV}=${derived.database} (stack ${derived.stackId})`);
@@ -359,6 +368,7 @@ if (target === "env-json") {
     // task-172: same dev-lane seed default as baseEnv below, so the consumers of env-json
     // (reset-admin.ps1, ops scripts) read the same picture the spawned CP will get.
     XIHE_SEED_ADMIN: process.env.XIHE_SEED_ADMIN === undefined ? "true" : process.env.XIHE_SEED_ADMIN,
+    XIHE_INSTANCE_ID: stackInstanceId,
   };
   applyDatabaseOverrideEnv(env, derived);
   // PLAN-0770：附上 dev 管理员凭据的来源元数据（**非密**：身份 / 层级 / 相对路径 / 布尔），

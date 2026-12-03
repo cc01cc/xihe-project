@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -161,6 +161,16 @@ test('取不到任何活动时刻 ⇒ unknown，绝不按「很旧」回收', ()
      * 只要它不是 null 且不是 stale，就说明这条被正确挡住了。 */
     assert.ok(['activity-unknown', 'protected-slot'].includes(entry.skipReason), got.out);
   }
+});
+
+test('只读 gc 不创建实例身份，也不刷新栈目录活动时刻', () => {
+  clearLeases();
+  writeLease(3, { heartbeatAgoMs: 30 * 86400000 });
+  const before = statSync(join(root, '.xihe-stacks', '3')).mtimeMs;
+  const got = runGc(['--stacks', '--json']);
+  assert.equal(got.code, 0, got.out);
+  assert.equal(existsSync(join(root, '.xihe-stacks', '3', 'instance-id')), false, got.out);
+  assert.equal(statSync(join(root, '.xihe-stacks', '3')).mtimeMs, before, got.out);
 });
 
 test('--dry-run 零副作用：不出现任何 stop / docker rm 调用轨迹', () => {
