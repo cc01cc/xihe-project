@@ -72,7 +72,8 @@
 
 ## 代码与安全（Code & Safety）
 
-- 命名遵循语言惯例，术语 `DEV-032`；`catch` 必须记录/转换/重抛（`exception-audit`）。
+- 命名遵循语言惯例，术语见 `DEV-032`。
+- `catch` 必须记录、转换或重抛（`exception-audit`）。
 - UI 审查入口 `ui-review`（根池）：六维、交互模态、无障碍、布局、动效、证据分级与 audit playbook。
 - XH UI delta 见 `DEV-011` 与 `spec/ui/`；UI 组件/交互仍看 `DEV-010`/`packages/ui/AGENTS.md`。
 - Chat/Session 边界见 `DEV-013/014/017`。
