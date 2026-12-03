@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const SESSION_ID = "budget-exhausted-session";
 
@@ -109,11 +110,8 @@ test.describe("Run budget exhaustion surface", () => {
         });
 
         await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
-        // 390 视口下聊天在 `MobileChatSheet` 内：必须先点「Open chat」触发器，否则输入框根本不在可见层
-        // （与 `checkpoint-rollback.spec.ts` / `approval.spec.ts` 的移动端写法一致）。
-        if ((page.viewportSize()?.width ?? 1920) < 768) {
-            await page.getByTestId("mobile-chat-open").click();
-        }
+        // 390 视口下会话是内联 composer；编辑 drill-down 才回退到 FAB。
+        await ensureMobileChat(page, EXPECT_TIMEOUT_MS);
         const input = page.locator('[data-testid="chat-input"]');
         await expect(input).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await input.fill("long running task");

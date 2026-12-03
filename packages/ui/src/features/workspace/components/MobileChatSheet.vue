@@ -9,7 +9,7 @@ import SheetTitle from "../../../components/ui/sheet/SheetTitle.vue";
 import SheetDescription from "../../../components/ui/sheet/SheetDescription.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
 import MobileMembersSheet from "./MobileMembersSheet.vue";
-import { MessageCircle, Users } from "@lucide/vue";
+import { MessageCircle } from "@lucide/vue";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
@@ -227,10 +227,24 @@ defineExpose({ toggle, openMembers });
             :aria-expanded="membersOpen"
             @click="membersOpen = true"
         >
-            <Users class="size-4" aria-hidden="true" />
+            <span class="flex -space-x-1.5" aria-hidden="true">
+                <span
+                    v-for="(initial, index) in memberAvatarInitials"
+                    :key="`inline-avatar-${index}`"
+                    data-testid="members-entry-avatar"
+                    class="flex size-5 items-center justify-center rounded-full border bg-muted text-xs leading-none font-medium text-foreground/70"
+                    >{{ initial }}</span
+                >
+            </span>
             <span v-if="memberCount > 0" class="tabular-nums" data-testid="members-entry-count">
                 {{ memberCount }}
             </span>
+            <span
+                v-if="memberMentionTotal > 0"
+                class="rounded-full bg-primary px-1.5 py-0.5 text-xs leading-none text-primary-foreground"
+                data-testid="members-entry-mentions"
+                >@{{ memberMentionTotal }}</span
+            >
         </button>
         <!-- BL-317b：成员 sheet 是顶层独立浮层，不嵌在聊天 sheet 内，避免二层遮罩叠加。 -->
         <MobileMembersSheet

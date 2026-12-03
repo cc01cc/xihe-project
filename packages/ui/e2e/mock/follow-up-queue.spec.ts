@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111",
     SESSION_ID = "follow-up-session",
@@ -260,9 +261,7 @@ test("active desktop ChatRun queues the draft and keeps the transcript unchanged
         path: test.info().outputPath("follow-up-queue-active-desktop-1920x1080.png"),
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    const openChat = page.getByTestId("mobile-chat-open");
-    await expect(openChat).toBeVisible();
-    await openChat.click();
+    await ensureMobileChat(page);
     await expect(page.getByTestId("follow-up-queue")).toBeVisible();
     const queueButton = page.getByTestId("chat-queue-button");
     await queueButton.scrollIntoViewIfNeeded();
@@ -297,10 +296,7 @@ test("paused queue exposes explicit Continue and resumes in FIFO order on mobile
         waitUntil: "domcontentloaded",
     });
 
-    const openChat = page.getByTestId("mobile-chat-open");
-    await expect(openChat).toBeVisible();
-    await openChat.click();
-    await expect(page.getByTestId("chat-input")).toBeVisible();
+    await ensureMobileChat(page);
     await expect(page.getByTestId("follow-up-pause-reason")).toBeVisible();
     await expect(page.getByTestId("follow-up-continue-button")).toBeInViewport();
     await page.screenshot({

@@ -5,6 +5,7 @@ import { permissionAtomsWithout, setupMockAuth, setupMockSessions } from "./help
 import { pushMockApproval } from "./helpers/approval-registry";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { selectByLocator } from "../helpers/select";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const SESSION_ID = "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1",
     WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -613,10 +614,7 @@ test.describe("Policy management (mobile)", () => {
         const calls = installDecisionRoute(page);
 
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
-        await page.getByTestId("mobile-chat-open").click();
-        await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
+        await ensureMobileChat(page, EXPECT_TIMEOUT_MS);
         await pushApproval(page, unclassifiedApprovalEvent());
 
         const dialog = page.locator('[data-testid="modal-content"]');

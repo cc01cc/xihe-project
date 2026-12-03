@@ -91,12 +91,12 @@ async function openChat(page: Page, mobile = true) {
     await installRoster(page);
     await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
     if (mobile) {
-        // 390 下聊天在 `MobileChatSheet` 里（底栏文件树默认在前）—— 成员入口就在它的头里。
+        // 390 下会话本身就是主视图：成员入口与内联 composer 同屏，不经过聊天 sheet。
+        // FAB 只用于文件编辑 drill-down 返回聊天，不再作为移动会话入口。
         await expect(page.locator('[data-testid="workspace-toolbar-more-mobile"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await page.getByTestId("mobile-chat-open").click();
-        await expect(page.locator('[data-testid="mobile-chat-sheet"]')).toBeVisible({
+        await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
         await expect(page.locator('[data-testid="members-entry-mobile"]')).toBeVisible({
@@ -227,9 +227,7 @@ test.describe("BL-317b 移动端成员面板", () => {
         expect(await scrollOf()).toBe(before);
         // 回原聊天：输入框仍在（sheet 是覆盖层，不卸载聊天）。
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible();
-        // 旧入口仍可用（BL-317 兜底）：先关掉聊天 sheet（它盖住了工具栏），再走溢出菜单。
-        await page.keyboard.press("Escape");
-        await expect(page.locator('[data-testid="mobile-chat-sheet"]')).toHaveCount(0);
+        // 旧入口仍可用（BL-317 兜底）：内联会话不再有聊天 sheet 遮挡工具栏。
         await page.locator('[data-testid="workspace-toolbar-more-mobile"]').click();
         await page.locator('[data-testid="workspace-toolbar-more-members"]').click();
         await expect(page.locator('[data-testid="mobile-changes-sheet"]')).toBeVisible();

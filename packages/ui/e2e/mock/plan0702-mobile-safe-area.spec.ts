@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { test, expect } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { collectPageFailures, expectNoPageFailures } from "./helpers/page-failures";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const SESSION_ID = "plan0702-safe-area";
 const MOBILE = { width: 390, height: 844 };
@@ -32,20 +33,22 @@ test("390 composer stays inside viewport before and after the keyboard opens", a
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Safe area" }] });
     await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
 
-    // At 390px the chat lives in the bottom sheet; open it through the mobile entry.
-    await page.getByTestId("mobile-chat-open").first().click();
+    // At 390px the routed session is the inline chat surface; recover through the FAB
+    // only when an editor drill-down has replaced it.
+    await ensureMobileChat(page);
 
     // Wait for the sheet's open animation to settle before measuring boxes (a mid-slide
     // boundingBox would report a transient +40px offset).
     const sheet = page.getByTestId("mobile-chat-sheet");
-    await expect(sheet).toBeVisible();
-    await sheet.evaluate(async (el) => {
-        await Promise.all(
-            el
-                .getAnimations({ subtree: true })
-                .map((animation) => animation.finished.catch(() => undefined)),
-        );
-    });
+    if (await sheet.isVisible().catch(() => false)) {
+        await sheet.evaluate(async (el) => {
+            await Promise.all(
+                el
+                    .getAnimations({ subtree: true })
+                    .map((animation) => animation.finished.catch(() => undefined)),
+            );
+        });
+    }
 
     const composer = page.getByTestId("chat-composer");
     const input = page.getByTestId("chat-input");

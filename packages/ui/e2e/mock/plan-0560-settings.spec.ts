@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
-import { setupMockAuth } from "./helpers/auth";
+import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { stubSessionProjections } from "./helpers/session-projections";
 
 // PLAN-0560：工作区设置页 IA（B#6 不做兼容、VIEWER 只读、移动端入口）。
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -227,7 +228,13 @@ test.describe("PLAN-0560 workspace settings", () => {
 
     test("mobile toolbar collapses into ＋ and ⋯ overflow", async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(`/workbench/${WORKSPACE_ID}`, { waitUntil: "load" });
+        // Workspace root is the session index. The mobile toolbar belongs to the session
+        // container, so drive the authenticated session route to exercise it.
+        await setupMockSessions(page, {
+            sessions: [{ id: "session-1", title: "Mobile toolbar" }],
+        });
+        await stubSessionProjections(page, "session-1");
+        await page.goto(`/workbench/${WORKSPACE_ID}/session/session-1`, { waitUntil: "load" });
 
         const newChat = page.getByTestId("workspace-toolbar-new-chat-mobile");
         const more = page.getByTestId("workspace-toolbar-more-mobile");

@@ -4,6 +4,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     RUN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -205,12 +206,7 @@ async function installCheckpointRoutes(page: Page, state: MockState) {
 
 async function openChat(page: Page) {
     await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
-    // At mobile width the chat column lives inside `MobileChatSheet` and the composer is not in
-    // the DOM until the sheet is opened; the entry point is the「Open chat」trigger (same flow as
-    // `policy-management.spec.ts`'s mobile approval case). Desktop renders the composer inline.
-    if ((page.viewportSize()?.width ?? 1920) < 768) {
-        await page.getByTestId("mobile-chat-open").click();
-    }
+    await ensureMobileChat(page);
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 }
 

@@ -161,8 +161,9 @@ test.describe("mobile viewport", () => {
     test("runtime unavailable copy fits without overflow", async ({ page }) => {
         const pageErrors = watchPageErrors(page);
         await setupPage(page, RUNTIME_UNAVAILABLE);
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
-        // The file panel is collapsed on mobile until the toolbar toggle opens it.
+        // Workspace root is the session index. The toolbar's files entry lives on the
+        // session route, so the mobile overflow check must exercise that route.
+        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         await page.getByTestId("workspace-toolbar-files-mobile").click();
 
         const banner = page.getByTestId("mobile-files-sheet").getByText(/工作区运行时未就绪/);

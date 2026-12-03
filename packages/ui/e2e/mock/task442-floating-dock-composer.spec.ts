@@ -14,6 +14,7 @@ import { setupMockParticipants, setupMockProviderBinding } from "./helpers/sessi
 import { installContextEventStream } from "./helpers/context-events";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 const SESSION_ID = "test-session-442",
     RUN_ID = "run-442";
@@ -117,11 +118,8 @@ test.describe("task-442 dock 不压 composer（pinned 现行模式）", () => {
     test("390×844 移动端对照：composer 仍可发送", async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await prepare(page, false);
-        // 移动端 composer 在 Sheet 里，先点浮动按钮打开（`MobileChatSheet.vue` 的 mobile-chat-open）
-        const openChat = page.getByTestId("mobile-chat-open");
-        await expect(openChat).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await openChat.click({ timeout: ACTION_TIMEOUT_MS });
-        await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+        // 移动端会话主视图是内联 composer；只有编辑 drill-down 才需要 FAB 回到聊天。
+        await ensureMobileChat(page);
         await page.getByTestId("chat-input").fill("task-442 移动端发送");
         await page.getByTestId("chat-send-button").click({ timeout: ACTION_TIMEOUT_MS });
         await expect(page.getByText("task-442 移动端发送"), "user bubble rendered").toBeVisible({

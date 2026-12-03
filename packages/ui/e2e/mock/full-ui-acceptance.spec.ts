@@ -12,6 +12,7 @@ import {
     TEST_TIMEOUT_MS,
 } from "../timeouts";
 import { dockTab, openDockPanel } from "../helpers/dock";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 // BL-318：`invalid login keeps the form and renders a user-safe error` 故意桩 401 登录（验错误文案），
 // 逐条放行登录端点与该行 logger 输出；其它通道不放行。
@@ -214,7 +215,9 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         // 工作台只是全局模块；工作区内没有同名页签，根页是当前工作区的会话索引。
         await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
         await expect(page.getByTestId("workspace-sessions-index")).toBeVisible();
-        await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(8);
+        // The scratchpad tab was added to the workspace-level nav; this assertion follows
+        // the current IA rather than pinning the previous 8-tab count.
+        await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(9);
 
         // 选择器用 testid 而不是 `getByRole(name)`。
         // **这段注释在 task-30 后已过期并改写**（改前：折叠态下模块标签的 `<span>` 被
@@ -718,15 +721,14 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
     test("mobile workspace exposes Files and Chat Sheets without overflow", async ({ page }) => {
         await openMobileFilesSheet(page);
         await page.getByTestId("sheet-close").click();
-        await page.getByTestId("mobile-chat-open").click();
-        await expect(page.getByTestId("mobile-chat-sheet")).toBeVisible();
+        await ensureMobileChat(page);
 
         const overflow = await page.evaluate(() => {
             const doc = document.scrollingElement;
             return doc ? doc.scrollWidth - doc.clientWidth : 0;
         });
         expect(overflow).toBeLessThanOrEqual(2);
-        await expect(page.getByTestId("mobile-chat-sheet").getByTestId("chat-input")).toBeVisible();
+        await expect(page.getByTestId("chat-input")).toBeVisible();
         // `plan-269-mobile-chat-sheet.png` is stale: the chat sheet now carries the
         // policy-mode controls (uncommitted T1.13 UI). Refresh it in the baseline
         // follow-up (snapshots are not updated here); the sheet/overflow assertions

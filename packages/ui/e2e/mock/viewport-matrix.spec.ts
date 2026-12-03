@@ -3,6 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { openDockPanel } from "../helpers/dock";
+import { ensureMobileChat } from "./helpers/mobile-chat";
 
 async function setupViewportFixtures(page: Page) {
     await setupMockAuth(page);
@@ -178,10 +179,9 @@ test.describe("PLAN-269 viewport matrix: mobile", () => {
     test("Files and Chat sheets remain bounded on mobile", async ({ page }) => {
         await openMobileSheets(page);
         await page.getByTestId("sheet-close").click();
-        await page.getByTestId("mobile-chat-open").click();
-        await expect(page.getByTestId("mobile-chat-sheet")).toBeVisible();
+        await ensureMobileChat(page);
         await expectNoHorizontalOverflow(page);
-        await expect(page.getByTestId("mobile-chat-sheet").getByTestId("chat-input")).toBeVisible();
+        await expect(page.getByTestId("chat-input")).toBeVisible();
         // `plan-269-viewport-mobile-chat.png` is stale: the chat sheet now carries the
         // policy-mode controls (uncommitted T1.13 UI). Refresh it in the baseline
         // follow-up (snapshots are not updated here); the bounded-sheet assertions
