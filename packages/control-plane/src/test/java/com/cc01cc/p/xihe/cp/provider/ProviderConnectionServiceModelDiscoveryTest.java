@@ -68,6 +68,23 @@ class ProviderConnectionServiceModelDiscoveryTest extends ProviderConnectionServ
     }
 
     @Test
+    void createAcceptsAutoDiscoveryWithModelUrl() {
+        TenantContext.setUserId("user-1");
+        stubCatalogForCreate();
+        when(repository.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
+                "USER", "user-1", "deepseek", "model-url")).thenReturn(Optional.empty());
+        when(repository.findByOwnerTypeAndOwnerIdAndProviderId(
+                "USER", "user-1", "deepseek")).thenReturn(List.of());
+
+        ProviderConnection created = service.create(
+                modelUrlInput("auto", "https://models.example.com/list"));
+
+        assertEquals("auto", created.getModelDiscovery());
+        assertEquals("https://models.example.com/list", created.getModelDiscoveryUrl());
+        assertNull(created.getModelDiscoveryUrlIgnoredReason());
+    }
+
+    @Test
     void createRejectsNonHttpModelDiscoveryUrlWithFieldName() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
@@ -360,6 +377,60 @@ class ProviderConnectionServiceModelDiscoveryTest extends ProviderConnectionServ
             assertEquals(List.of(), authHeaders);
             verify(credentialAccess, never()).decryptForDelivery(any());
             verify(credentialAccess, never()).decryptForUse(any(), any(), any());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void verifyReportsAuthenticationFailureWhenProviderReturns401() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            TenantContext.setUserId("user-1");
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            ProviderConnection connection = connection("user-1", "deepseek", "Auth failure");
+            connection.setBaseUrl(base);
+            connection.setModelDiscovery("remote-models");
+            connection.setCredentialId(java.util.UUID.randomUUID());
+            when(catalog.requiresCredential("deepseek")).thenReturn(true);
+            when(credentialAccess.decryptForUse(any(), any(), any())).thenReturn("sk-wrong");
+            when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+            ProviderConnection verified = service.verify(connection.getId().toString());
+
+            assertEquals(ProviderConnection.STATUS_INVALID_CREDENTIALS, verified.getStatus());
+            assertEquals("LLM_CREDENTIALS_INVALID", verified.getLastErrorCode());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void verifyAutoFallsBackToManualModelsWhenModelsEndpointIsAbsent() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            TenantContext.setUserId("user-1");
+            ProviderConnection connection = connection("user-1", "ollama", "Auto fallback");
+            connection.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+            connection.setModelDiscovery("auto");
+            connection.setManualModels("[\"local-model\"]");
+            connection.setCredentialId(null);
+            when(catalog.requiresCredential("ollama")).thenReturn(false);
+            when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+            ProviderConnection verified = service.verify(connection.getId().toString());
+
+            assertEquals(ProviderConnection.STATUS_READY, verified.getStatus());
         } finally {
             server.stop(0);
         }

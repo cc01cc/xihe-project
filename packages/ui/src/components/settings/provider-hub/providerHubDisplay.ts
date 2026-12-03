@@ -10,6 +10,7 @@ export interface ProviderHubDiscoveryOption {
 
 export function providerHubDiscoveryOptions(t: Translate): ProviderHubDiscoveryOption[] {
     return [
+        { value: "auto", label: t("settings.providerHub.discoveryAuto") },
         { value: "remote-models", label: t("settings.providerHub.discoveryRemote") },
         { value: "curated", label: t("settings.providerHub.discoveryCurated") },
         { value: "manual", label: t("settings.providerHub.discoveryManual") },

@@ -410,7 +410,7 @@ defineExpose({
                             >
                         </div>
                     </label>
-                    <label v-if="props.form.modelDiscovery === 'remote-models'" class="mt-4 block">
+                    <label v-if="props.form.modelDiscovery === 'remote-models' || props.form.modelDiscovery === 'auto'" class="mt-4 block">
                         <span class="mb-1.5 block text-xs font-semibold"
                             >{{ t("settings.providerHub.fieldModelDiscoveryUrl") }}
                             <span class="font-normal text-muted-foreground">{{
@@ -476,7 +476,7 @@ defineExpose({
                         :readonly="props.readonly"
                         @update:limits="emit('update:limits', $event)"
                     />
-                    <label v-if="props.form.modelDiscovery === 'manual'" class="mt-4 block">
+                    <label v-if="props.form.modelDiscovery === 'manual' || props.form.modelDiscovery === 'auto'" class="mt-4 block">
                         <span class="mb-1.5 block text-xs font-semibold">{{
                             t("settings.providerHub.fieldManualModels")
                         }}</span>

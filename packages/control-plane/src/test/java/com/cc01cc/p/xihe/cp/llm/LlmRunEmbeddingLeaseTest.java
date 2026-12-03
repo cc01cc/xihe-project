@@ -66,7 +66,7 @@ class LlmRunEmbeddingLeaseTest {
         resolver = new LlmDispatchResolver(runs,
                 new LlmDispatchBindingAdapter(connections, mock(ProviderCredentialAccess.class),
                         leases, repository, types), new ObjectMapper(),
-                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("127.0.0.1", true));
         request = new LlmDispatchRequest(runId.toString(), "embed", 1, 1L,
                 Base64.getEncoder().encodeToString("{\"model\":\"model\"}".getBytes(StandardCharsets.UTF_8)),
                 "fixture-lease");

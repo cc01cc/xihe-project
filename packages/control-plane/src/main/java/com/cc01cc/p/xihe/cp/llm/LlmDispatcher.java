@@ -151,6 +151,7 @@ public class LlmDispatcher {
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("Content-Type", "application/json");
             headers.put("Accept", ctx.stream() ? "text/event-stream" : "application/json");
+            headers.putAll(ctx.transportHeaders());
             headers.putAll(ctx.authHeaders());
             response = httpExecutor.execute(ctx.target(), "POST", headers, payload,
                     Duration.ofSeconds(10), Duration.ofSeconds(timeoutSeconds));

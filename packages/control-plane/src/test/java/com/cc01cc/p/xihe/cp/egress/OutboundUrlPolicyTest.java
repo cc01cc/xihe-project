@@ -27,11 +27,23 @@ class OutboundUrlPolicyTest {
 
     @Test
     void allowsExplicitLoopbackDevelopment() {
-        OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("127.0.0.1:11434", true);
 
         URI uri = policy.requireSafe("http://127.0.0.1:11434/v1", "Base URL", true);
 
         assertEquals("127.0.0.1", uri.getHost());
+    }
+
+    @Test
+    void loopbackMustAlsoMatchTheHostPortAllowlist() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("127.0.0.1:18080", true);
+
+        assertEquals("127.0.0.1", policy.requireSafe(
+                "http://127.0.0.1:18080/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class, () -> policy.requireSafe(
+                "http://127.0.0.1:18081/v1", "Base URL", true));
+        assertThrows(IllegalArgumentException.class, () -> new OutboundUrlPolicy("", true)
+                .requireSafe("http://127.0.0.1:18080/v1", "Base URL", true));
     }
 
     @Test
@@ -55,17 +67,44 @@ class OutboundUrlPolicyTest {
     }
 
     @Test
-    void emptyConfigurationAllowsCatalogHostsButRejectsUnknownHosts() {
+    void catalogHostsDoNotBypassTheExplicitAllowlist() {
         OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
 
-        assertEquals("api.deepseek.com",
-                policy.requireSafe("https://api.deepseek.com/v1", "Base URL", true).getHost());
-        assertEquals("dashscope.aliyuncs.com",
-                policy.requireSafe("https://dashscope.aliyuncs.com/api/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://api.deepseek.com/v1", "Base URL", true));
+        assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("https://dashscope.aliyuncs.com/api/v1", "Base URL", true));
         assertThrows(IllegalArgumentException.class,
                 () -> policy.requireSafe("https://unapproved.example/v1", "Base URL", true));
-        assertThrows(IllegalArgumentException.class,
-                () -> policy.requireSafe("https://api.deepseek.com:8443/v1", "Base URL", true));
+
+        OutboundUrlPolicy configured = new OutboundUrlPolicy("https://api.deepseek.com", false);
+        assertEquals("api.deepseek.com", configured.requireSafe(
+                "https://api.deepseek.com/v1", "Base URL", true).getHost());
+        assertThrows(IllegalArgumentException.class, () -> configured.requireSafe(
+                "https://api.deepseek.com:8443/v1", "Base URL", true));
+    }
+
+    @Test
+    void metadataAndCloudReservedAddressesStayBlockedWithPrivateGrant() throws Exception {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy(
+                "100.100.100.200,fd00:ec2::254,100.64.0.1", false, true);
+
+        assertThrows(IllegalArgumentException.class, () -> policy.requireSafe(
+                "https://100.100.100.200/latest/meta-data", "Base URL", true));
+        assertThrows(IllegalArgumentException.class, () -> policy.requireSafe(
+                "https://[fd00:ec2::254]/latest/meta-data", "Base URL", true));
+        assertEquals("100.64.0.1", policy.requireSafe(
+                "https://100.64.0.1/v1", "Base URL", true).getHost());
+    }
+
+    @Test
+    void ipv6UlaIsPrivateAndBlockedByDefault() throws Exception {
+        InetAddress ula = InetAddress.getByName("fd00::1");
+        OutboundUrlPolicy policy = new OutboundUrlPolicy(
+                "ula.example", false, "", host -> List.of(ula));
+
+        assertThrows(IllegalArgumentException.class, () -> policy.requireSafe(
+                "https://ula.example/v1", "Base URL", true));
     }
 
     @Test

@@ -272,13 +272,15 @@ public class ProviderConnectionController {
             Long windowTokenBudget,
             Integer windowSeconds,
             JsonNode modelLimits,
-            String modelDiscoveryUrl) {
+            String modelDiscoveryUrl,
+            Map<String, String> transportHeaders,
+            CapabilityOverrideRequest capabilityOverride) {
         public ConnectionRequest(String providerId, String label, String scope, String apiKey, String baseUrl,
                                   String modelDiscovery, List<String> manualModels, Boolean enabled,
                                   JsonNode connectionKey, JsonNode apiTypeId, JsonNode apiTypeVersion, JsonNode operation) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
                     connectionKey, apiTypeId, apiTypeVersion, operation, null, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null);
         }
 
         String typeId() {
@@ -358,7 +360,16 @@ public class ProviderConnectionController {
             return new ProviderConnectionService.ConnectionInput(
                     providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels,
                     enabled, key, credentialId, maxInflight, maxQueue, windowTokenBudget, windowSeconds,
-                    parsedModelLimits(), modelDiscoveryUrl);
+                    parsedModelLimits(), modelDiscoveryUrl, transportHeaders,
+                    capabilityOverride == null ? null : capabilityOverride.toInput());
+        }
+    }
+
+    public record CapabilityOverrideRequest(
+            Boolean streaming, Boolean tools, Boolean vision, String evidence) {
+        ProviderConnectionService.CapabilityOverrideInput toInput() {
+            return new ProviderConnectionService.CapabilityOverrideInput(
+                    streaming, tools, vision, evidence);
         }
     }
 }

@@ -147,7 +147,8 @@ public class LlmDispatchResolver {
         return new AttemptContext(run, leaseIdentity, request.apiTypeId(),
                 request.apiTypeVersion(), shape, readString(payload, "model"),
                 readBoolean(payload, "stream"), payload, target,
-                scheme.headers(binding.apiKey()), scheme.token());
+                scheme.headers(binding.apiKey()), scheme.token(),
+                binding.transportHeaders());
     }
 
     private static String endpointPath(String path, String requiredSuffix) {
@@ -192,7 +193,8 @@ public class LlmDispatchResolver {
             byte[] payload,
             OutboundTarget target,
             Map<String, String> authHeaders,
-            String schemeToken) {}
+            String schemeToken,
+            Map<String, String> transportHeaders) {}
 
     public record LeaseIdentity(String userId, String workspaceId, String sessionId) {}
 }

@@ -71,10 +71,14 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         ProviderCatalogService providerCatalog = mock(ProviderCatalogService.class);
         com.cc01cc.p.xihe.cp.config.ConfigService configs =
                 mock(com.cc01cc.p.xihe.cp.config.ConfigService.class);
+        ProviderConnectionProfileService profiles = mock(ProviderConnectionProfileService.class);
+        when(profiles.capability(any())).thenReturn(
+                new ProviderCapabilityProfile(
+                        "openai-chat-basic", true, false, false, false, false, "catalog"));
         ProviderModelDescriptorService descriptorService = new ProviderModelDescriptorService(
                 visibleConnections, credentialAccess, providerCatalog, apiTypes,
-                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true), configs,
-                new ObjectMapper(), httpExecutor);
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("127.0.0.1", true), configs,
+                new ObjectMapper(), httpExecutor, profiles, new ProviderModelCatalogCache());
         when(configs.effective(
                 com.cc01cc.p.xihe.cp.config.ConfigService.MODEL_CONFIG_DOMAIN, null, null))
                 .thenReturn(new com.cc01cc.p.xihe.cp.config.ConfigService.EffectiveConfig(
@@ -502,7 +506,8 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         ProviderConnectionService pairService = new ProviderConnectionService(
                 repository, auditRepository, leaseRepository, realCatalog, apiTypes, credentialService,
                 credentialAccess, mapper, requestTemplates, configService, modelLimitRepository,
-                requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor);
+                requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor,
+                connectionProfiles);
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 

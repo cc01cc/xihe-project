@@ -333,6 +333,20 @@
     "supports": { "customBaseUrl": true, "streaming": true, "tools": false, "vision": false, "toolsPartial": false, "visionPartial": false }
   },
   {
+    "id": "magpie",
+    "displayName": "Magpie",
+    "category": "other",
+    "description": "本地 OpenAI 兼容模型网关（默认 http://127.0.0.1:3425/v1）。模型 id 常带 provider/ 或 group/ 前缀，允许可选 gateway key 与非敏感 transport header；实际地址仍须通过 CP egress allowlist。",
+    "adapter": "openai-compatible",
+    "litellmProvider": "openai",
+    "defaultBaseUrl": "http://127.0.0.1:3425/v1",
+    "modelDiscovery": "auto",
+    "supportedApiTypes": [{ "apiTypeId": "openai-chat-completions", "version": 1, "capability": { "tools": false, "vision": false } }],
+    "defaultApiType": { "apiTypeId": "openai-chat-completions", "version": 1 },
+    "credential": { "type": "api-key", "required": false, "placeholder": "可选 gateway key" },
+    "supports": { "customBaseUrl": true, "streaming": true, "tools": false, "vision": false, "toolsPartial": false, "visionPartial": false }
+  },
+  {
     "id": "custom-openai-compatible",
     "displayName": "自定义 OpenAI 兼容",
     "category": "custom",
@@ -340,7 +354,7 @@
     "adapter": "openai-compatible",
     "litellmProvider": "openai",
     "defaultBaseUrl": null,
-    "modelDiscovery": "manual",
+    "modelDiscovery": "auto",
     "supportedApiTypes": [{ "apiTypeId": "openai-chat-completions", "version": 1, "capability": { "tools": false, "vision": false } }],
     "defaultApiType": { "apiTypeId": "openai-chat-completions", "version": 1 },
     "credential": { "type": "api-key", "required": false, "placeholder": "可选 Bearer key" },

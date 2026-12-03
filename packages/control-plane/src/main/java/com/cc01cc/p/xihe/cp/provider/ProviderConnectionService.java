@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import com.cc01cc.p.xihe.cp.policy.LimitSpec;
 import java.util.Locale;
 import java.util.Optional;
@@ -48,9 +49,6 @@ public class ProviderConnectionService {
     private static final Duration VERIFY_TIMEOUT = Duration.ofSeconds(8);
     private static final Pattern CONNECTION_KEY_PATTERN =
             Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
-    private static final java.util.Set<String> MODEL_DISCOVERY_VALUES =
-            java.util.Set.of("remote-models", "curated", "manual");
-    private static final String MODEL_DISCOVERY_REMOTE = "remote-models";
     private static final int MODEL_DISCOVERY_URL_MAX_LENGTH = 2048;
     /** PLAN-0563: display names are short, single-line labels. */
     private static final int LABEL_MAX_CODE_POINTS = 40;
@@ -74,6 +72,7 @@ public class ProviderConnectionService {
     private final InstanceIdentityService instanceIdentity;
     private final OutboundUrlPolicy outboundUrlPolicy;
     private final OutboundHttpExecutor httpExecutor;
+    private final ProviderConnectionProfileService connectionProfiles;
 
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
@@ -90,7 +89,8 @@ public class ProviderConnectionService {
             RequesterAuthority requesterAuthority,
             InstanceIdentityService instanceIdentity,
             OutboundUrlPolicy outboundUrlPolicy,
-            OutboundHttpExecutor httpExecutor) {
+            OutboundHttpExecutor httpExecutor,
+            ProviderConnectionProfileService connectionProfiles) {
         this.repository = repository;
         this.auditRepository = auditRepository;
         this.leaseRepository = leaseRepository;
@@ -106,6 +106,7 @@ public class ProviderConnectionService {
         this.instanceIdentity = instanceIdentity;
         this.outboundUrlPolicy = outboundUrlPolicy;
         this.httpExecutor = httpExecutor;
+        this.connectionProfiles = connectionProfiles;
     }
 
     @Transactional(readOnly = true)
@@ -249,7 +250,7 @@ public class ProviderConnectionService {
         String modelDiscoveryUrl = null;
         String modelDiscoveryUrlIgnoredReason = null;
         if (input.modelDiscoveryUrl() != null && !input.modelDiscoveryUrl().isBlank()) {
-            if (MODEL_DISCOVERY_REMOTE.equals(modelDiscovery)) {
+            if (ModelDiscoveryProfile.parse(modelDiscovery).usesDiscoveryUrl()) {
                 modelDiscoveryUrl = requireModelDiscoveryUrl(input.modelDiscoveryUrl());
             } else {
                 modelDiscoveryUrlIgnoredReason = ignoredReason(modelDiscovery);
@@ -278,6 +279,8 @@ public class ProviderConnectionService {
         connection.setManualModels(serializeModels(input.manualModels()));
         ProviderConnection saved = saveAndFlushTranslatingLabelConflict(connection);
         audit(saved, "CREATED", null, saved.getStatus());
+        connectionProfiles.persistDerived(saved, input.transportHeaders(),
+                capabilityOverrides(input.capabilityOverride()));
         return saved;
     }
 
@@ -310,19 +313,21 @@ public class ProviderConnectionService {
         connection.setModelDiscoveryUrlIgnoredReason(null);
         if (input.modelDiscoveryUrl() != null) {
             if (input.modelDiscoveryUrl().isBlank()) {
-                if (MODEL_DISCOVERY_REMOTE.equals(connection.getModelDiscovery())) {
+                if (ModelDiscoveryProfile.parse(connection.getModelDiscovery()).usesDiscoveryUrl()) {
                     connection.setModelDiscoveryUrl(null);
                 } else if (connection.getModelDiscoveryUrl() != null) {
                     connection.setModelDiscoveryUrlIgnoredReason(
                             ignoredReason(connection.getModelDiscovery()));
                 }
-            } else if (MODEL_DISCOVERY_REMOTE.equals(connection.getModelDiscovery())) {
+            } else if (ModelDiscoveryProfile.parse(
+                    connection.getModelDiscovery()).usesDiscoveryUrl()) {
                 connection.setModelDiscoveryUrl(requireModelDiscoveryUrl(input.modelDiscoveryUrl()));
             } else {
                 connection.setModelDiscoveryUrlIgnoredReason(
                         ignoredReason(connection.getModelDiscovery()));
             }
-        } else if (!MODEL_DISCOVERY_REMOTE.equals(connection.getModelDiscovery())
+        } else if (!ModelDiscoveryProfile.parse(
+                connection.getModelDiscovery()).usesDiscoveryUrl()
                 && connection.getModelDiscoveryUrl() != null) {
             connection.setModelDiscoveryUrlIgnoredReason(ignoredReason(connection.getModelDiscovery()));
         }
@@ -378,6 +383,8 @@ public class ProviderConnectionService {
         }
         ProviderConnection saved = saveAndFlushTranslatingLabelConflict(connection);
         audit(saved, "UPDATED", null, saved.getStatus());
+        connectionProfiles.persistDerived(saved, input.transportHeaders(),
+                capabilityOverrides(input.capabilityOverride()));
         return saved;
     }
 
@@ -394,8 +401,18 @@ public class ProviderConnectionService {
         connection.setStatus(ProviderConnection.STATUS_VERIFYING);
         connection.setLastErrorCode(null);
         repository.saveAndFlush(connection);
+        try {
+            connectionProfiles.persistDerived(connection);
+        } catch (IllegalArgumentException invalidProfile) {
+            logger.warn("Provider profile rejected provider={} connectionId={} reason={}",
+                    connection.getProviderId(), connection.getId(), invalidProfile.getMessage());
+            return markVerificationFailure(
+                    connection, "LLM_PROVIDER_PROFILE_INVALID", previousStatus);
+        }
 
-        if ("manual".equals(connection.getModelDiscovery())) {
+        ModelDiscoveryProfile discovery =
+                ModelDiscoveryProfile.parse(connection.getModelDiscovery());
+        if (!discovery.remoteFirst()) {
             if (connection.getManualModels() == null || connection.getManualModels().isBlank()) {
                 return markVerificationFailure(connection, "LLM_MODEL_CATALOG_INVALID", previousStatus);
             }
@@ -406,16 +423,16 @@ public class ProviderConnectionService {
         if (baseUrl == null || baseUrl.isBlank()) {
             return markVerificationFailure(connection, "LLM_PROVIDER_BASE_URL_MISSING", previousStatus);
         }
-        String modelsUrl = MODEL_DISCOVERY_REMOTE.equals(connection.getModelDiscovery())
+        String modelsUrl = discovery.usesDiscoveryUrl()
                 && connection.getModelDiscoveryUrl() != null
                 ? connection.getModelDiscoveryUrl()
                 : baseUrl.replaceAll("/$", "") + "/models";
         URI modelsUri;
         OutboundTarget modelsTarget;
         try {
-            outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
-            modelsTarget = outboundUrlPolicy.resolveForConnection(
-                    modelsUrl, "modelDiscoveryUrl");
+            ProviderEndpointProfile.resolve(outboundUrlPolicy, baseUrl, "Base URL");
+            modelsTarget = ProviderEndpointProfile.resolve(
+                    outboundUrlPolicy, modelsUrl, "modelDiscoveryUrl").target();
             modelsUri = modelsTarget.uri();
         } catch (IllegalArgumentException invalidUrl) {
             logger.warn("Provider verification URL rejected provider={} connectionId={} reason={}",
@@ -436,13 +453,13 @@ public class ProviderConnectionService {
                         : credentialAccess.decryptForUse(connection.getCredentialId(),
                                 requireUserId(), TenantContext.getWorkspaceId());
         try {
-            java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
-            headers.put("Accept", "application/json");
             // A model-discovery URL may live on a different origin, but a
             // credential may only travel to the connection's own origin.
-            if (apiKey != null && sameOrigin) {
-                headers.put("Authorization", "Bearer " + apiKey);
-            }
+            java.util.Map<String, String> headers = ProviderTransportHeaders.withBearer(
+                    ProviderTransportHeaders.withCustom(
+                            ProviderTransportHeaders.acceptJson(),
+                            connectionProfiles.transportHeaders(connection)),
+                    sameOrigin ? apiKey : null);
             OutboundHttpResponse response = httpExecutor.execute(
                     modelsTarget, "GET", headers, null, Duration.ofSeconds(5), VERIFY_TIMEOUT);
             String responseBody;
@@ -454,11 +471,18 @@ public class ProviderConnectionService {
                         apiKey == null ? "LLM_PROVIDER_UNREACHABLE" : "LLM_CREDENTIALS_INVALID",
                         previousStatus);
             }
+            if ((response.statusCode() == 404 || response.statusCode() == 405)
+                    && discovery.manualFallback() && hasManualModels(connection)) {
+                return markReady(connection, previousStatus);
+            }
             if (response.statusCode() >= 400) {
                 return markVerificationFailure(connection, "LLM_PROVIDER_UNREACHABLE", previousStatus);
             }
             JsonNode body = objectMapper.readTree(responseBody);
             if (body == null || !body.path("data").isArray()) {
+                if (discovery.manualFallback() && hasManualModels(connection)) {
+                    return markReady(connection, previousStatus);
+                }
                 return markVerificationFailure(connection, "LLM_MODEL_CATALOG_INVALID", previousStatus);
             }
             return markReady(connection, previousStatus);
@@ -470,6 +494,11 @@ public class ProviderConnectionService {
                     connection.getProviderId(), connection.getId(), e.getClass().getSimpleName());
             return markVerificationFailure(connection, "LLM_PROVIDER_UNREACHABLE", previousStatus);
         }
+    }
+
+    private static boolean hasManualModels(ProviderConnection connection) {
+        return connection.getManualModels() != null
+                && !connection.getManualModels().isBlank();
     }
 
     @Transactional
@@ -760,10 +789,7 @@ public class ProviderConnectionService {
     }
 
     private String requireModelDiscovery(String value) {
-        if (!MODEL_DISCOVERY_VALUES.contains(value)) {
-            throw new IllegalArgumentException("Unsupported model discovery mode");
-        }
-        return value;
+        return ModelDiscoveryProfile.parse(value).wireValue();
     }
 
     /**
@@ -801,12 +827,12 @@ public class ProviderConnectionService {
 
     private static String ignoredReason(String modelDiscovery) {
         return "modelDiscoveryUrl is ignored because modelDiscovery is " + modelDiscovery
-                + "; it only applies to remote-models";
+                + "; it only applies to auto or remote-models";
     }
 
     /** Cross-origin is a warning, never a rejection: same-origin/unknown stay false. */
     private boolean isCrossOrigin(String modelDiscovery, String baseUrl, String url) {
-        if (!MODEL_DISCOVERY_REMOTE.equals(modelDiscovery)
+        if (!ModelDiscoveryProfile.parse(modelDiscovery).usesDiscoveryUrl()
                 || url == null || url.isBlank() || baseUrl == null || baseUrl.isBlank()) {
             return false;
         }
@@ -1108,6 +1134,16 @@ public class ProviderConnectionService {
     private ProviderConnectionView toView(ProviderConnection connection) {
         String operation = apiTypes.operation(connection.getApiTypeId(), connection.getApiTypeVersion());
         boolean hasKey = credentialAccess.isUsable(connection.getCredentialId());
+        ProviderCapabilityProfile capability = connectionProfiles.capability(connection);
+        if (capability == null) {
+            capability = ProviderCapabilityProfile.resolve(
+                    catalog, connection.getProviderId(), connection.getApiTypeId(),
+                    connection.getApiTypeVersion(), null);
+        }
+        Map<String, String> transportHeaders = connectionProfiles.transportHeaders(connection);
+        if (transportHeaders == null) {
+            transportHeaders = Map.of();
+        }
         return new ProviderConnectionView(
                 connection.getId().toString(), connection.getProviderId(), connection.getLabel(),
                 connection.getOwnerType(), connection.getOwnerId(), connection.getBaseUrl(),
@@ -1121,7 +1157,19 @@ public class ProviderConnectionService {
                 connection.getModelDiscoveryUrl(),
                 isCrossOrigin(connection.getModelDiscovery(), connection.getBaseUrl(),
                         connection.getModelDiscoveryUrl()),
-                connection.getModelDiscoveryUrlIgnoredReason());
+                connection.getModelDiscoveryUrlIgnoredReason(),
+                capability.id(), capability.chat(), capability.streaming(),
+                capability.tools(), capability.vision(), capability.embedding(),
+                capability.evidence(), transportHeaders);
+    }
+
+    private static ProviderConnectionProfileDocument.CapabilityOverrides capabilityOverrides(
+            CapabilityOverrideInput input) {
+        if (input == null) {
+            return null;
+        }
+        return new ProviderConnectionProfileDocument.CapabilityOverrides(
+                input.streaming(), input.tools(), input.vision());
     }
 
     /**
@@ -1209,12 +1257,14 @@ public class ProviderConnectionService {
             Long windowTokenBudget,
             Integer windowSeconds,
             List<ModelLimitInput> modelLimits,
-            String modelDiscoveryUrl) {
+            String modelDiscoveryUrl,
+            Map<String, String> transportHeaders,
+            CapabilityOverrideInput capabilityOverride) {
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels,
-                    enabled, connectionKey, null, null, null, null, null, null, null);
+                    enabled, connectionKey, null, null, null, null, null, null, null, null, null);
         }
 
         /** PLAN-0622 M1.5: {@code modelLimits == null} keeps the rows; any list replaces them. */
@@ -1225,7 +1275,7 @@ public class ProviderConnectionService {
                                Integer windowSeconds, List<ModelLimitInput> modelLimits) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
                     connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
-                    windowSeconds, modelLimits, null);
+                    windowSeconds, modelLimits, null, null, null);
         }
 
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
@@ -1234,29 +1284,16 @@ public class ProviderConnectionService {
                                Integer maxInflight, Integer maxQueue, Long windowTokenBudget,
                                Integer windowSeconds, List<ModelLimitInput> modelLimits,
                                String modelDiscoveryUrl) {
-            this.providerId = providerId;
-            this.label = label;
-            this.scope = scope;
-            this.apiKey = apiKey;
-            this.baseUrl = baseUrl;
-            this.modelDiscovery = modelDiscovery;
-            this.manualModels = manualModels;
-            this.enabled = enabled;
-            this.connectionKey = connectionKey;
-            this.credentialId = credentialId;
-            this.maxInflight = maxInflight;
-            this.maxQueue = maxQueue;
-            this.windowTokenBudget = windowTokenBudget;
-            this.windowSeconds = windowSeconds;
-            this.modelLimits = modelLimits;
-            this.modelDiscoveryUrl = modelDiscoveryUrl;
+            this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
+                    connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
+                    windowSeconds, modelLimits, modelDiscoveryUrl, null, null);
         }
 
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
-                    connectionKey, credentialId, null, null, null, null, null, null);
+                    connectionKey, credentialId, null, null, null, null, null, null, null, null);
         }
 
         /**
@@ -1266,7 +1303,8 @@ public class ProviderConnectionService {
         public boolean hasChanges() {
             return label != null || apiKey != null || credentialId != null || baseUrl != null
                     || modelDiscovery != null || modelDiscoveryUrl != null
-                    || manualModels != null || enabled != null;
+                    || manualModels != null || enabled != null
+                    || transportHeaders != null || capabilityOverride != null;
         }
 
         /** Any limit dimension supplied (scalar or model list) means the caller wants them written. */
@@ -1304,7 +1342,19 @@ public class ProviderConnectionService {
             List<ModelLimitView> modelLimits,
             String modelDiscoveryUrl,
             boolean modelDiscoveryUrlCrossOrigin,
-            String modelDiscoveryUrlIgnoredReason) {}
+            String modelDiscoveryUrlIgnoredReason,
+            String capabilityProfile,
+            boolean capabilityChat,
+            boolean capabilityStreaming,
+            boolean capabilityTools,
+            boolean capabilityVision,
+            boolean capabilityEmbedding,
+            String capabilityEvidence,
+            Map<String, String> transportHeaders) {}
+
+    /** Explicit, evidence-bearing capability override for one connection. */
+    public record CapabilityOverrideInput(
+            Boolean streaming, Boolean tools, Boolean vision, String evidence) {}
 
     /** PLAN-0622 M1.5: one per-model limit override as accepted on PATCH. */
     public record ModelLimitInput(String provider, String model, Integer maxInflight,

@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -51,8 +52,34 @@ public class ProviderCredentialLeaseService {
     private final ProviderCredentialAccess credentialAccess;
     private final ProviderConnectionModelLimitRepository modelLimitRepository;
     private final ResourceGovernor governor;
+    private final ProviderConnectionProfileService connectionProfiles;
     private final SecureRandom random = new SecureRandom();
 
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProviderCredentialLeaseService(
+            ProviderCredentialLeaseRepository repository,
+            ProviderConnectionRepository connectionRepository,
+            ProviderConnectionService connectionService,
+            ProviderCatalogService catalog,
+            ApiInputTypeService apiTypes,
+            ObjectMapper objectMapper,
+            ProviderCredentialAccess credentialAccess,
+            ProviderConnectionModelLimitRepository modelLimitRepository,
+            ResourceGovernor governor,
+            ProviderConnectionProfileService connectionProfiles) {
+        this.repository = repository;
+        this.connectionRepository = connectionRepository;
+        this.connectionService = connectionService;
+        this.catalog = catalog;
+        this.apiTypes = apiTypes;
+        this.objectMapper = objectMapper;
+        this.credentialAccess = credentialAccess;
+        this.modelLimitRepository = modelLimitRepository;
+        this.governor = governor;
+        this.connectionProfiles = connectionProfiles;
+    }
+
+    /** Test seam retained for callers that do not exercise connection profile overrides. */
     public ProviderCredentialLeaseService(
             ProviderCredentialLeaseRepository repository,
             ProviderConnectionRepository connectionRepository,
@@ -63,15 +90,8 @@ public class ProviderCredentialLeaseService {
             ProviderCredentialAccess credentialAccess,
             ProviderConnectionModelLimitRepository modelLimitRepository,
             ResourceGovernor governor) {
-        this.repository = repository;
-        this.connectionRepository = connectionRepository;
-        this.connectionService = connectionService;
-        this.catalog = catalog;
-        this.apiTypes = apiTypes;
-        this.objectMapper = objectMapper;
-        this.credentialAccess = credentialAccess;
-        this.modelLimitRepository = modelLimitRepository;
-        this.governor = governor;
+        this(repository, connectionRepository, connectionService, catalog, apiTypes,
+                objectMapper, credentialAccess, modelLimitRepository, governor, null);
     }
 
     @Transactional
@@ -369,19 +389,26 @@ public class ProviderCredentialLeaseService {
                 .path("litellmProvider").asText(connection.getProviderId());
         List<String> manualModels = parseManualModels(connection.getManualModels());
         String operation = apiTypes.operation(connection.getApiTypeId(), connection.getApiTypeVersion());
-        boolean toolsSupported =
-                catalog.toolsSupported(connection.getProviderId(), connection.getApiTypeId(),
+        ProviderCapabilityProfile capability = connectionProfiles == null
+                ? null : connectionProfiles.capability(connection);
+        boolean toolsSupported = capability != null
+                ? capability.tools()
+                : catalog.toolsSupported(connection.getProviderId(), connection.getApiTypeId(),
                         connection.getApiTypeVersion());
         // PLAN-0605: per-API-Type vision capability travels with the lease so the Agent
         // gate can fail closed before any transport attempt.
-        boolean visionSupported =
-                catalog.visionSupported(connection.getProviderId(), connection.getApiTypeId(),
+        boolean visionSupported = capability != null
+                ? capability.vision()
+                : catalog.visionSupported(connection.getProviderId(), connection.getApiTypeId(),
                         connection.getApiTypeVersion());
+        Map<String, String> transportHeaders = connectionProfiles == null
+                ? Map.of() : connectionProfiles.transportHeaders(connection);
         return new CredentialGrant(
                 connection.getProviderId(), routeProvider, request.model(), connection.getBaseUrl(),
                 apiKey, connection.getRevision(), connection.getModelDiscovery(), manualModels,
                 connection.getConnectionKey(), connection.getApiTypeId(),
-                connection.getApiTypeVersion(), operation, toolsSupported, visionSupported);
+                connection.getApiTypeVersion(), operation, toolsSupported, visionSupported,
+                transportHeaders);
     }
 
     /**
@@ -442,7 +469,33 @@ public class ProviderCredentialLeaseService {
             int apiTypeVersion,
             String operation,
             boolean toolsSupported,
-            boolean visionSupported) {}
+            boolean visionSupported,
+            Map<String, String> transportHeaders) {
+
+        public CredentialGrant {
+            transportHeaders = transportHeaders == null ? Map.of() : Map.copyOf(transportHeaders);
+        }
+
+        public CredentialGrant(
+                String provider,
+                String routeProvider,
+                String model,
+                String baseUrl,
+                String apiKey,
+                long connectionRevision,
+                String modelDiscovery,
+                List<String> manualModels,
+                String connectionKey,
+                String apiTypeId,
+                int apiTypeVersion,
+                String operation,
+                boolean toolsSupported,
+                boolean visionSupported) {
+            this(provider, routeProvider, model, baseUrl, apiKey, connectionRevision,
+                    modelDiscovery, manualModels, connectionKey, apiTypeId, apiTypeVersion,
+                    operation, toolsSupported, visionSupported, Map.of());
+        }
+    }
 
     private List<String> parseManualModels(String raw) {
         if (raw == null || raw.isBlank()) {

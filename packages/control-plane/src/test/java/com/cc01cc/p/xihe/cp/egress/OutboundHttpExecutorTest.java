@@ -122,7 +122,7 @@ class OutboundHttpExecutorTest {
 
     @Test
     void explicitLoopbackExceptionUsesTheValidatedAddresses() throws Exception {
-        OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("127.0.0.1,localhost", true);
         OutboundTarget target = policy.resolveForConnection(
                 "https://localhost:" + port + "/models", "Base URL");
         OutboundHttpExecutor executor = new OutboundHttpExecutor(clientContext.getSocketFactory());
@@ -135,7 +135,7 @@ class OutboundHttpExecutorTest {
 
     @Test
     void privateAddressIsRejectedBeforeAnyConnection() {
-        OutboundUrlPolicy policy = new OutboundUrlPolicy("", true);
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("127.0.0.1", true);
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> policy.resolveForConnection("https://10.0.0.1/v1", "Base URL"));

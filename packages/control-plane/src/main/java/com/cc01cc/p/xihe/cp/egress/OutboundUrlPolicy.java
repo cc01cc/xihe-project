@@ -1,13 +1,9 @@
 package com.cc01cc.p.xihe.cp.egress;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -32,9 +28,9 @@ public class OutboundUrlPolicy {
         List<InetAddress> resolve(String host) throws UnknownHostException;
     }
 
-    private final List<String> allowedHosts;
+    private final List<EndpointRule> allowedEndpoints;
     private final boolean allowLoopback;
-    private final List<String> catalogOrigins;
+    private final boolean allowPrivate;
     private final List<String> webFetchAllowedHosts;
     private final AddressResolver addressResolver;
 
@@ -42,21 +38,37 @@ public class OutboundUrlPolicy {
     public OutboundUrlPolicy(
             @Value("${cp.egress.allowed-hosts:}") String allowedHosts,
             @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback,
+            @Value("${cp.egress.allow-private:false}") boolean allowPrivate,
             @Value("${cp.egress.web-fetch-allowed-hosts:}") String webFetchAllowedHosts) {
-        this(allowedHosts, allowLoopback, webFetchAllowedHosts, OutboundUrlPolicy::resolveByName);
+        this(allowedHosts, allowLoopback, allowPrivate, webFetchAllowedHosts,
+                OutboundUrlPolicy::resolveByName);
     }
 
     OutboundUrlPolicy(String allowedHosts, boolean allowLoopback,
             String webFetchAllowedHosts, AddressResolver addressResolver) {
-        this.allowedHosts = parseHosts(allowedHosts);
+        this(allowedHosts, allowLoopback, false, webFetchAllowedHosts, addressResolver);
+    }
+
+    OutboundUrlPolicy(String allowedHosts, boolean allowLoopback, boolean allowPrivate,
+            String webFetchAllowedHosts, AddressResolver addressResolver) {
+        this.allowedEndpoints = parseEndpointRules(allowedHosts);
         this.allowLoopback = allowLoopback;
-        this.catalogOrigins = loadCatalogOrigins();
+        this.allowPrivate = allowPrivate;
         this.webFetchAllowedHosts = parseHosts(webFetchAllowedHosts);
         this.addressResolver = Objects.requireNonNull(addressResolver, "addressResolver");
     }
 
     public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback) {
-        this(allowedHosts, allowLoopback, "");
+        this(allowedHosts, allowLoopback, false, "");
+    }
+
+    public OutboundUrlPolicy(
+            String allowedHosts, boolean allowLoopback, String webFetchAllowedHosts) {
+        this(allowedHosts, allowLoopback, false, webFetchAllowedHosts);
+    }
+
+    public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback, boolean allowPrivate) {
+        this(allowedHosts, allowLoopback, allowPrivate, "");
     }
 
     /**
@@ -75,13 +87,24 @@ public class OutboundUrlPolicy {
      * without resolving the host again.
      */
     public OutboundTarget resolveForConnection(String value, String field) {
+        return resolveForEndpoint(value, field).target();
+    }
+
+    /**
+     * Resolve and classify a provider endpoint. The returned address list is
+     * frozen by the policy; the transport must not resolve the host again.
+     */
+    public EndpointResolution resolveForEndpoint(String value, String field) {
         Resolved resolved = resolve(value, field, false);
         if (resolved.addresses().isEmpty()) {
             throw new IllegalArgumentException(field + " DNS lookup returned no addresses");
         }
         URI uri = resolved.uri();
-        return new OutboundTarget(uri, normalizeHost(uri.getHost()), effectivePort(uri),
-                resolved.addresses(), resolved.loopback());
+        OutboundTarget target = new OutboundTarget(
+                uri, normalizeHost(uri.getHost()), effectivePort(uri),
+                resolved.addresses(),
+                resolved.endpointClass() == EndpointClass.LOOPBACK);
+        return new EndpointResolution(target, resolved.endpointClass());
     }
 
     /**
@@ -133,7 +156,11 @@ public class OutboundUrlPolicy {
                             field + " loopback host resolves to a non-loopback address");
                 }
             }
-            return new Resolved(uri, addresses, true);
+            if (!isHostAllowed(host, uri)) {
+                throw new IllegalArgumentException(
+                        field + " loopback host:port is not in the configured allowlist");
+            }
+            return new Resolved(uri, addresses, EndpointClass.LOOPBACK);
         }
 
         List<InetAddress> addresses = lookup(host, field, allowUnresolvable);
@@ -146,7 +173,9 @@ public class OutboundUrlPolicy {
         if (!isHostAllowed(host, uri)) {
             throw new IllegalArgumentException(field + " host is not in the configured allowlist");
         }
-        return new Resolved(uri, addresses, false);
+        EndpointClass endpointClass = addresses.stream().anyMatch(OutboundUrlPolicy::isPrivateAddress)
+                ? EndpointClass.PRIVATE : EndpointClass.PUBLIC;
+        return new Resolved(uri, addresses, endpointClass);
     }
 
     private List<InetAddress> lookup(String host, String field, boolean allowUnresolvable) {
@@ -173,45 +202,12 @@ public class OutboundUrlPolicy {
     }
 
     private boolean isHostAllowed(String host, URI uri) {
-        if (catalogOrigins.contains(origin(uri))) {
-            return true;
-        }
-        for (String allowed : allowedHosts) {
-            if (host.equals(allowed)
-                    || (allowed.startsWith("*.") && host.endsWith(allowed.substring(1)))) {
+        for (EndpointRule rule : allowedEndpoints) {
+            if (rule.matches(uri, host, effectivePort(uri))) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static List<String> loadCatalogOrigins() {
-        try (InputStream input = OutboundUrlPolicy.class.getClassLoader()
-                .getResourceAsStream("provider-catalog/providers.json")) {
-            if (input == null) {
-                throw new IllegalStateException("Provider catalog is missing");
-            }
-            List<String> hosts = new ArrayList<>();
-            collectCatalogHosts(new ObjectMapper().readTree(input), hosts);
-            return List.copyOf(hosts);
-        } catch (IOException invalid) {
-            throw new IllegalStateException("Cannot load provider catalog", invalid);
-        }
-    }
-
-    private static void collectCatalogHosts(JsonNode node, List<String> hosts) {
-        if (node.isObject()) {
-            JsonNode base = node.get("defaultBaseUrl");
-            if (base != null && base.isTextual()) {
-                URI uri = URI.create(base.asText());
-                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null) {
-                    hosts.add(origin(uri));
-                }
-            }
-            node.elements().forEachRemaining(child -> collectCatalogHosts(child, hosts));
-        } else if (node.isArray()) {
-            node.elements().forEachRemaining(child -> collectCatalogHosts(child, hosts));
-        }
     }
 
     private static String origin(URI uri) {
@@ -232,6 +228,83 @@ public class OutboundUrlPolicy {
             return uri.getPort();
         }
         return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
+    private static List<EndpointRule> parseEndpointRules(String raw) {
+        List<EndpointRule> rules = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return rules;
+        }
+        for (String part : raw.split(",")) {
+            String entry = part.trim();
+            if (entry.isEmpty()) {
+                continue;
+            }
+            try {
+                rules.add(parseEndpointRule(entry));
+            } catch (RuntimeException invalid) {
+                throw new IllegalArgumentException("Invalid egress allowlist entry: " + entry, invalid);
+            }
+        }
+        return List.copyOf(rules);
+    }
+
+    private static EndpointRule parseEndpointRule(String entry) {
+        if (entry.contains("://")) {
+            URI uri = URI.create(entry);
+            String host = normalizeHost(uri.getHost());
+            if (host.isBlank() || uri.getUserInfo() != null || uri.getQuery() != null
+                    || uri.getFragment() != null
+                    || (uri.getPath() != null && !uri.getPath().isBlank() && !"/".equals(uri.getPath()))) {
+                throw new IllegalArgumentException("origin entries must contain only scheme, host and port");
+            }
+            String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+            if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                throw new IllegalArgumentException("only http and https origins are supported");
+            }
+            return new EndpointRule(scheme, host, effectivePort(uri));
+        }
+
+        String host = entry;
+        Integer port = null;
+        if (entry.startsWith("[")) {
+            int end = entry.indexOf(']');
+            if (end < 0) {
+                throw new IllegalArgumentException("unterminated IPv6 host");
+            }
+            host = entry.substring(1, end);
+            String remainder = entry.substring(end + 1);
+            if (!remainder.isEmpty()) {
+                if (!remainder.startsWith(":")) {
+                    throw new IllegalArgumentException("invalid IPv6 authority");
+                }
+                port = parsePort(remainder.substring(1));
+            }
+        } else {
+            int firstColon = entry.indexOf(':');
+            int lastColon = entry.lastIndexOf(':');
+            if (firstColon > 0 && firstColon == lastColon) {
+                host = entry.substring(0, lastColon);
+                port = parsePort(entry.substring(lastColon + 1));
+            }
+        }
+        host = normalizeHost(host);
+        if (host.isBlank()) {
+            throw new IllegalArgumentException("host is required");
+        }
+        return new EndpointRule(null, host, port);
+    }
+
+    private static int parsePort(String value) {
+        try {
+            int port = Integer.parseInt(value);
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException("port is out of range");
+            }
+            return port;
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException("port must be numeric", invalid);
+        }
     }
 
     private static List<String> parseHosts(String raw) {
@@ -266,53 +339,126 @@ public class OutboundUrlPolicy {
                 || host.matches("127\\.(?:\\d{1,3}\\.){2}\\d{1,3}");
     }
 
-    private static boolean isBlockedAddress(InetAddress address) {
+    private boolean isBlockedAddress(InetAddress address) {
+        if (isAlwaysBlockedAddress(address)) {
+            return true;
+        }
+        return isPrivateAddress(address) && !allowPrivate;
+    }
+
+    private static boolean isAlwaysBlockedAddress(InetAddress address) {
         if (address.isAnyLocalAddress()
                 || address.isLoopbackAddress()
                 || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress()
                 || address.isMulticastAddress()) {
             return true;
         }
         byte[] bytes = address.getAddress();
         if (bytes.length == 4) {
-            return isBlockedIpv4(bytes);
+            return isAlwaysBlockedIpv4(bytes);
         }
         if (bytes.length == 16) {
-            // IPv6 unique-local fc00::/7.
-            if ((bytes[0] & 0xfe) == 0xfc) {
-                return true;
+            byte[] mapped = mappedIpv4(bytes);
+            if (mapped != null) {
+                return isAlwaysBlockedIpv4(mapped);
             }
-            // IPv4-mapped IPv6 (::ffff:a.b.c.d).
-            boolean mapped = true;
-            for (int i = 0; i < 10; i++) {
-                if (bytes[i] != 0) {
-                    mapped = false;
-                    break;
-                }
-            }
-            if (mapped && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
-                return isBlockedIpv4(new byte[]{bytes[12], bytes[13], bytes[14], bytes[15]});
-            }
+            return isAlwaysBlockedIpv6(bytes);
         }
         return false;
     }
 
-    private static boolean isBlockedIpv4(byte[] bytes) {
+    private static boolean isPrivateAddress(InetAddress address) {
+        if (address.isSiteLocalAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            return isPrivateIpv4(bytes);
+        }
+        if (bytes.length == 16) {
+            if ((bytes[0] & 0xfe) == 0xfc) {
+                return true;
+            }
+            byte[] mapped = mappedIpv4(bytes);
+            return mapped != null && isPrivateIpv4(mapped);
+        }
+        return false;
+    }
+
+    private static byte[] mappedIpv4(byte[] bytes) {
+        for (int i = 0; i < 10; i++) {
+            if (bytes[i] != 0) {
+                return null;
+            }
+        }
+        if ((bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
+            return new byte[]{bytes[12], bytes[13], bytes[14], bytes[15]};
+        }
+        return null;
+    }
+
+    private static boolean isAlwaysBlockedIpv4(byte[] bytes) {
         int first = bytes[0] & 0xff;
         int second = bytes[1] & 0xff;
+        int third = bytes[2] & 0xff;
+        int fourth = bytes[3] & 0xff;
         return first == 0
-                || first == 10
                 || first == 127
-                || (first == 100 && second >= 64 && second <= 127)
+                || (first == 100 && second == 100 && third == 100 && fourth == 200)
                 || (first == 169 && second == 254)
-                || (first == 172 && second >= 16 && second <= 31)
-                || (first == 192 && second == 168)
                 || (first == 192 && second == 0)
                 || (first == 198 && (second == 18 || second == 19))
                 || first >= 224;
     }
 
-    private record Resolved(URI uri, List<InetAddress> addresses, boolean loopback) {
+    /** AWS IPv6 IMDS lives in an otherwise private ULA range and stays blocked. */
+    private static boolean isAlwaysBlockedIpv6(byte[] bytes) {
+        return (bytes[0] & 0xff) == 0xfd
+                && (bytes[1] & 0xff) == 0x00
+                && (bytes[2] & 0xff) == 0x0e
+                && (bytes[3] & 0xff) == 0xc2;
+    }
+
+    private static boolean isPrivateIpv4(byte[] bytes) {
+        int first = bytes[0] & 0xff;
+        int second = bytes[1] & 0xff;
+        return first == 10
+                || (first == 100 && second >= 64 && second <= 127)
+                || (first == 172 && second >= 16 && second <= 31)
+                || (first == 192 && second == 168);
+    }
+
+    public enum EndpointClass {
+        PUBLIC,
+        LOOPBACK,
+        PRIVATE
+    }
+
+    public record EndpointResolution(OutboundTarget target, EndpointClass endpointClass) {
+        public EndpointResolution {
+            if (target == null || endpointClass == null) {
+                throw new IllegalArgumentException("endpoint resolution requires a target and class");
+            }
+        }
+    }
+
+    private record EndpointRule(String scheme, String host, Integer port) {
+        private boolean matches(URI uri, String candidateHost, int candidatePort) {
+            if (scheme != null && (uri.getScheme() == null
+                    || !scheme.equalsIgnoreCase(uri.getScheme()))) {
+                return false;
+            }
+            if (port != null && port != candidatePort) {
+                return false;
+            }
+            if (host.startsWith("*.")) {
+                String suffix = host.substring(1);
+                return candidateHost.length() > suffix.length() && candidateHost.endsWith(suffix);
+            }
+            return host.equals(candidateHost);
+        }
+    }
+
+    private record Resolved(URI uri, List<InetAddress> addresses, EndpointClass endpointClass) {
     }
 }

@@ -28,7 +28,28 @@ public interface LlmDispatchBindingPort {
             String apiKey,
             String userId,
             String workspaceId,
-            String sessionId) {
+            String sessionId,
+            Map<String, String> transportHeaders) {
+
+        public Binding {
+            transportHeaders = transportHeaders == null ? Map.of() : Map.copyOf(transportHeaders);
+        }
+
+        public Binding(
+                String providerConnectionId,
+                String providerId,
+                String baseUrl,
+                long connectionRevision,
+                String apiTypeId,
+                int apiTypeVersion,
+                Map<String, Object> definition,
+                String apiKey,
+                String userId,
+                String workspaceId,
+                String sessionId) {
+            this(providerConnectionId, providerId, baseUrl, connectionRevision, apiTypeId,
+                    apiTypeVersion, definition, apiKey, userId, workspaceId, sessionId, Map.of());
+        }
     }
 
     record LeaseBinding(

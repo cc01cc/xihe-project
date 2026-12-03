@@ -39,16 +39,25 @@ abstract class ProviderConnectionServiceTestSupport {
             mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
     final com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy =
             new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy(
-                    "evil.example,pair.example,models.example.com", true);
+                    "127.0.0.1,api.deepseek.com,evil.example,pair.example,models.example.com",
+                    true);
     final com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor httpExecutor =
             new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor();
+    final ProviderConnectionProfileService connectionProfiles =
+            mock(ProviderConnectionProfileService.class);
     final ProviderConnectionService service = new ProviderConnectionService(
             repository, auditRepository, leaseRepository, catalog, apiTypes, credentialService,
             credentialAccess, new ObjectMapper(), requestTemplates, configService, modelLimitRepository,
-            requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor);
+            requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor,
+            connectionProfiles);
 
     @BeforeEach
     void wireLockedConnectionDelegation() {
+        org.mockito.Mockito.lenient().when(connectionProfiles.capability(any()))
+                .thenReturn(new ProviderCapabilityProfile(
+                        "openai-chat-basic", true, true, false, false, false, "test"));
+        org.mockito.Mockito.lenient().when(connectionProfiles.transportHeaders(any()))
+                .thenReturn(java.util.Map.of());
         org.mockito.Mockito.lenient().when(repository.save(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         org.mockito.Mockito.lenient().when(repository.saveAndFlush(any(ProviderConnection.class)))

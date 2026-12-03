@@ -92,6 +92,7 @@ const credentialSectionRef = ref<HTMLElement | null>(null);
 const discoveryOptions = computed<
     Array<{ value: ProviderDefinition["modelDiscovery"]; label: string }>
 >(() => [
+    { value: "auto", label: t("settings.providerHub.discoveryAuto") },
     { value: "remote-models", label: t("settings.providerHub.discoveryRemote") },
     { value: "curated", label: t("settings.providerHub.discoveryCurated") },
     { value: "manual", label: t("settings.providerHub.discoveryManual") },

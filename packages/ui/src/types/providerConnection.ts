@@ -83,7 +83,7 @@ export interface ProviderDefinition {
     adapter: ProviderAdapter;
     litellmProvider?: string | null;
     defaultBaseUrl?: string | null;
-    modelDiscovery: "remote-models" | "curated" | "manual";
+    modelDiscovery: "auto" | "remote-models" | "curated" | "manual";
     credential: {
         type: ProviderCredentialType;
         required: boolean;
@@ -138,6 +138,16 @@ export interface ProviderConnection {
     windowSeconds?: number | null;
     /** 模型级限额（同一连接下不同模型配额可不同）。 */
     modelLimits?: ConnectionModelLimit[] | null;
+    /** Effective capability after catalog defaults and connection override. */
+    capabilityProfile?: string;
+    capabilityChat?: boolean;
+    capabilityStreaming?: boolean;
+    capabilityTools?: boolean;
+    capabilityVision?: boolean;
+    capabilityEmbedding?: boolean;
+    capabilityEvidence?: string;
+    /** Non-sensitive static headers; authentication headers are rejected by CP. */
+    transportHeaders?: Record<string, string>;
 }
 
 export interface ConnectionModelLimit {
@@ -172,4 +182,11 @@ export interface ProviderConnectionInput {
     windowTokenBudget?: number | null;
     windowSeconds?: number | null;
     modelLimits?: ConnectionModelLimit[] | null;
+    transportHeaders?: Record<string, string>;
+    capabilityOverride?: {
+        streaming?: boolean | null;
+        tools?: boolean | null;
+        vision?: boolean | null;
+        evidence?: string;
+    } | null;
 }

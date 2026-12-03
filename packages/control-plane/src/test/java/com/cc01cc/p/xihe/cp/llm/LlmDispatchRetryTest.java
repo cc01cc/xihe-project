@@ -126,7 +126,7 @@ class LlmDispatchRetryTest {
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs,
                 new LlmDispatchBindingAdapter(connections, credentials, null,
                         mock(ProviderCredentialLeaseRepository.class), apiTypes), MAPPER,
-                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("127.0.0.1", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L, settings,
                 new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());
         byte[] payload = payload();

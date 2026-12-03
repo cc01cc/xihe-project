@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmRunSnapshot;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
+import com.cc01cc.p.xihe.cp.provider.ProviderConnectionProfileService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
@@ -35,6 +36,8 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
     private final ProviderCredentialLeaseService leases;
     private final ProviderCredentialLeaseRepository leaseRepository;
     private final ApiInputTypeService apiTypes;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ProviderConnectionProfileService connectionProfiles;
 
     public LlmDispatchBindingAdapter(ProviderConnectionService connections,
                                      ProviderCredentialAccess credentials,
@@ -84,7 +87,8 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 apiKey,
                 run.userId(),
                 run.workspaceId(),
-                run.sessionId());
+                run.sessionId(),
+                headers(connection));
     }
 
     @Override
@@ -137,8 +141,14 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 grant.apiKey(),
                 lease.getUserId(),
                 lease.getWorkspaceId(),
-                lease.getSessionId());
+                lease.getSessionId(),
+                headers(connection));
         return new LeaseBinding(binding, grant.apiTypeId(), grant.apiTypeVersion());
+    }
+
+    private java.util.Map<String, String> headers(ProviderConnection connection) {
+        return connectionProfiles == null
+                ? java.util.Map.of() : connectionProfiles.transportHeaders(connection);
     }
 
     /** Mirrors ProviderCredentialLeaseService: sha256(token) as url-safe base64 without padding. */

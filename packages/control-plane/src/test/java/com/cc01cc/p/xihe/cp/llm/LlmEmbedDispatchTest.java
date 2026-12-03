@@ -134,7 +134,7 @@ class LlmEmbedDispatchTest {
         LlmDispatchRecorder recorder = mock(LlmDispatchRecorder.class);
         LlmDispatchResolver resolver = new LlmDispatchResolver(runs,
                 new LlmDispatchBindingAdapter(connections, credentials, null, leaseRepo, apiTypes), MAPPER,
-                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("", true));
+                new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy("127.0.0.1", true));
         LlmDispatcher dispatcher = new LlmDispatcher(resolver, recorder, MAPPER, 10L,
                 LlmRetrySettings.disabled(),
                 new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor());

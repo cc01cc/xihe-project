@@ -57,9 +57,6 @@ public class ProviderModelDescriptorService {
     private static final Pattern IMAGE_MODEL = Pattern.compile(
             "(?:^|[-_])(?:dall[-_]?e|image|imagen|flux|sdxl|kolors|midjourney)",
             Pattern.CASE_INSENSITIVE);
-    private static final String REMOTE_DISCOVERY = "remote-models";
-    private static final String MANUAL_DISCOVERY = "manual";
-
     private final ProviderConnectionService connectionService;
     private final ProviderCredentialAccess credentialAccess;
     private final ProviderCatalogService catalogService;
@@ -68,6 +65,8 @@ public class ProviderModelDescriptorService {
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
     private final OutboundHttpExecutor httpExecutor;
+    private final ProviderConnectionProfileService connectionProfiles;
+    private final ProviderModelCatalogCache catalogCache;
 
     @Autowired
     public ProviderModelDescriptorService(
@@ -78,7 +77,9 @@ public class ProviderModelDescriptorService {
             OutboundUrlPolicy outboundUrlPolicy,
             ConfigService configService,
             ObjectMapper objectMapper,
-            OutboundHttpExecutor httpExecutor) {
+            OutboundHttpExecutor httpExecutor,
+            ProviderConnectionProfileService connectionProfiles,
+            ProviderModelCatalogCache catalogCache) {
         this.connectionService = connectionService;
         this.credentialAccess = credentialAccess;
         this.catalogService = catalogService;
@@ -87,9 +88,16 @@ public class ProviderModelDescriptorService {
         this.configService = configService;
         this.objectMapper = objectMapper;
         this.httpExecutor = httpExecutor;
+        this.connectionProfiles = connectionProfiles;
+        this.catalogCache = catalogCache;
     }
 
     public Map<String, Object> scopedModelCatalog(String userId, String workspaceId) {
+        return scopedModelCatalog(userId, workspaceId, false);
+    }
+
+    public Map<String, Object> scopedModelCatalog(
+            String userId, String workspaceId, boolean refresh) {
         Map<String, Object> models = new LinkedHashMap<>();
         Map<String, Object> providers = new LinkedHashMap<>();
         if (userId == null || userId.isBlank()) {
@@ -105,9 +113,11 @@ public class ProviderModelDescriptorService {
                     || !seen.add(connection.getId().toString())) {
                 continue;
             }
-            CatalogEntry entry = inspect(connection, userId, workspaceId, revision);
+            CatalogEntry entry = inspect(connection, userId, workspaceId, revision, refresh);
             String key = connection.getId().toString();
-            models.put(key, entry.modelNames());
+            models.put(key, entry.models().stream()
+                    .map(ProviderModelDescriptor::id)
+                    .toList());
             providers.put(key, entry.provider());
         }
         return catalog(models, providers, revision);
@@ -124,26 +134,20 @@ public class ProviderModelDescriptorService {
     }
 
     private CatalogEntry inspect(ProviderConnection connection, String userId,
-                                 String workspaceId, String revision) {
+                                 String workspaceId, String revision, boolean refresh) {
         Map<String, Object> provider = providerView(connection, revision);
+        ProviderCapabilityProfile capability = connectionProfiles.capability(connection);
         try {
-            List<String> ids;
-            if (MANUAL_DISCOVERY.equals(connection.getModelDiscovery())) {
-                ids = readManualModels(connection);
-                if (ids.isEmpty()) {
-                    throw new CatalogRejected(REASON_CATALOG);
-                }
-            } else {
-                ids = fetchRemoteModels(connection, userId, workspaceId);
-            }
-            List<Map<String, Object>> models = ids.stream()
-                    .map(id -> modelView(id))
+            List<ProviderModelDescriptor> discovered =
+                    discover(connection, userId, workspaceId, refresh);
+            List<Map<String, Object>> models = discovered.stream()
+                    .map(model -> modelView(model, capability))
                     .toList();
             provider.put("status", READY);
             provider.put("reasonCode", null);
             provider.put("models", models);
             provider.put("verifiedAt", Instant.now().toString());
-            return new CatalogEntry(ids, provider);
+            return new CatalogEntry(discovered, provider);
         } catch (CatalogRejected rejected) {
             return failure(provider, connection, rejected.status, rejected.reason);
         } catch (CatalogInterrupted interrupted) {
@@ -165,6 +169,59 @@ public class ProviderModelDescriptorService {
         provider.put("models", List.of());
         provider.put("verifiedAt", null);
         return new CatalogEntry(List.of(), provider);
+    }
+
+    private List<ProviderModelDescriptor> discover(
+            ProviderConnection connection, String userId, String workspaceId, boolean refresh) {
+        ModelDiscoveryProfile discovery =
+                ModelDiscoveryProfile.parse(connection.getModelDiscovery());
+        if (!discovery.remoteFirst()) {
+            return requireManualModels(connection);
+        }
+        ProviderModelCatalogCache.Key cacheKey = new ProviderModelCatalogCache.Key(
+                connection.getId(),
+                connection.getRevision(),
+                cacheFingerprint(connection, userId, workspaceId));
+        if (!refresh) {
+            List<ProviderModelDescriptor> cached = catalogCache.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        try {
+            List<ProviderModelDescriptor> fetched =
+                    fetchRemoteModels(connection, userId, workspaceId);
+            catalogCache.put(cacheKey, fetched);
+            return fetched;
+        } catch (CatalogRejected rejected) {
+            if (!discovery.manualFallback()) {
+                throw rejected;
+            }
+            List<ProviderModelDescriptor> manual = readManualModels(connection);
+            if (manual.isEmpty()) {
+                throw rejected;
+            }
+            logger.info("Provider discovery fell back to manual models connectionId={} reason={}",
+                    connection.getId(), rejected.reason);
+            catalogCache.put(cacheKey, manual);
+            return manual;
+        }
+    }
+
+    private String cacheFingerprint(
+            ProviderConnection connection, String userId, String workspaceId) {
+        return String.join("\u0000",
+                nullToEmpty(connection.getBaseUrl()),
+                nullToEmpty(connection.getModelDiscovery()),
+                nullToEmpty(connection.getModelDiscoveryUrl()),
+                nullToEmpty(connection.getManualModels()),
+                connectionProfiles.transportHeaders(connection).toString(),
+                nullToEmpty(userId),
+                nullToEmpty(workspaceId));
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private Map<String, Object> providerView(ProviderConnection connection, String revision) {
@@ -196,7 +253,7 @@ public class ProviderModelDescriptorService {
         }
     }
 
-    private List<String> readManualModels(ProviderConnection connection) {
+    private List<ProviderModelDescriptor> readManualModels(ProviderConnection connection) {
         String raw = connection.getManualModels();
         if (raw == null || raw.isBlank()) {
             return List.of();
@@ -207,25 +264,37 @@ public class ProviderModelDescriptorService {
             return models == null ? List.of()
                     : models.stream()
                             .filter(model -> model != null && !model.isBlank())
+                            .map(ProviderModelDescriptor::manual)
                             .toList();
         } catch (IOException invalid) {
             throw new CatalogRejected(REASON_CATALOG);
         }
     }
 
-    private List<String> fetchRemoteModels(ProviderConnection connection,
-                                           String userId, String workspaceId) {
+    private List<ProviderModelDescriptor> requireManualModels(ProviderConnection connection) {
+        List<ProviderModelDescriptor> models = readManualModels(connection);
+        if (models.isEmpty()) {
+            throw new CatalogRejected(REASON_CATALOG);
+        }
+        return models;
+    }
+
+    private List<ProviderModelDescriptor> fetchRemoteModels(
+            ProviderConnection connection, String userId, String workspaceId) {
         String baseUrl = connection.getBaseUrl();
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new CatalogRejected(REASON_UNREACHABLE);
         }
-        String discoveryUrl = REMOTE_DISCOVERY.equals(connection.getModelDiscovery())
+        ModelDiscoveryProfile discovery =
+                ModelDiscoveryProfile.parse(connection.getModelDiscovery());
+        String discoveryUrl = discovery.usesDiscoveryUrl()
                 && connection.getModelDiscoveryUrl() != null
                 ? connection.getModelDiscoveryUrl()
                 : baseUrl.replaceAll("/+$", "") + "/models";
-        URI baseUri = outboundUrlPolicy.requireSafe(baseUrl, "Base URL", false);
-        OutboundTarget discoveryTarget = outboundUrlPolicy.resolveForConnection(
-                discoveryUrl, "modelDiscoveryUrl");
+        URI baseUri = ProviderEndpointProfile.resolve(
+                outboundUrlPolicy, baseUrl, "Base URL").target().uri();
+        OutboundTarget discoveryTarget = ProviderEndpointProfile.resolve(
+                outboundUrlPolicy, discoveryUrl, "modelDiscoveryUrl").target();
         URI discoveryUri = discoveryTarget.uri();
 
         boolean sameOrigin = outboundUrlPolicy.isSameOrigin(baseUri, discoveryUri);
@@ -237,11 +306,11 @@ public class ProviderModelDescriptorService {
                 throw new CatalogRejected(REASON_CREDENTIALS);
             }
         }
-        java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
-        headers.put("Accept", "application/json");
-        if (apiKey != null) {
-            headers.put("Authorization", "Bearer " + apiKey);
-        }
+        java.util.Map<String, String> headers = ProviderTransportHeaders.withBearer(
+                ProviderTransportHeaders.withCustom(
+                        ProviderTransportHeaders.acceptJson(),
+                        connectionProfiles.transportHeaders(connection)),
+                apiKey);
         try {
             OutboundHttpResponse response = httpExecutor.execute(
                     discoveryTarget, "GET", headers, null, CONNECT_TIMEOUT, REQUEST_TIMEOUT);
@@ -256,15 +325,15 @@ public class ProviderModelDescriptorService {
             if (!data.isArray()) {
                 throw new CatalogRejected(REASON_CATALOG);
             }
-            List<String> ids = new ArrayList<>(data.size());
+            List<ProviderModelDescriptor> models = new ArrayList<>(data.size());
             for (JsonNode item : data) {
                 String id = item.path("id").asText("");
                 if (id.isBlank()) {
                     throw new CatalogRejected(REASON_CATALOG);
                 }
-                ids.add(id);
+                models.add(ProviderModelDescriptor.remote(item));
             }
-            return List.copyOf(ids);
+            return List.copyOf(models);
         } catch (CatalogRejected rejected) {
             throw rejected;
         } catch (InterruptedException interrupted) {
@@ -302,12 +371,28 @@ public class ProviderModelDescriptorService {
         }
     }
 
-    private Map<String, Object> modelView(String id) {
+    private Map<String, Object> modelView(
+            ProviderModelDescriptor descriptor, ProviderCapabilityProfile capability) {
         Map<String, Object> capabilities = new LinkedHashMap<>();
-        capabilities.put("chat", !NON_CHAT_MODEL.matcher(id).find());
-        capabilities.put("image", IMAGE_MODEL.matcher(id).find());
+        capabilities.put("chat", !NON_CHAT_MODEL.matcher(descriptor.id()).find());
+        capabilities.put("image", IMAGE_MODEL.matcher(descriptor.id()).find());
+        capabilities.put("tools", capability.tools());
+        capabilities.put("vision", capability.vision());
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("name", id);
+        model.put("name", descriptor.id());
+        model.put("displayName", descriptor.displayName());
+        if (descriptor.contextWindow() != null) {
+            model.put("contextWindow", descriptor.contextWindow());
+        }
+        if (descriptor.maxOutputTokens() != null) {
+            model.put("maxOutputTokens", descriptor.maxOutputTokens());
+        }
+        if (descriptor.reasoning() != null) {
+            model.put("reasoning", descriptor.reasoning());
+        }
+        if (!descriptor.modalities().isEmpty()) {
+            model.put("modalities", descriptor.modalities());
+        }
         model.put("capabilities", capabilities);
         return model;
     }
@@ -326,7 +411,8 @@ public class ProviderModelDescriptorService {
         }
     }
 
-    private record CatalogEntry(List<String> modelNames, Map<String, Object> provider) {
+    private record CatalogEntry(
+            List<ProviderModelDescriptor> models, Map<String, Object> provider) {
     }
 
     private static final class CatalogRejected extends RuntimeException {
