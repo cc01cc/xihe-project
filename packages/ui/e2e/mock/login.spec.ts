@@ -19,6 +19,12 @@ test.describe("Authentication", () => {
                     contentType: "application/json",
                     body: JSON.stringify({ initialized: true }),
                 });
+            } else if (url.includes("/bootstrap/first-run-account/status")) {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ pending: false }),
+                });
             } else if (url.includes("/register")) {
                 await route.fulfill({
                     status: 200,

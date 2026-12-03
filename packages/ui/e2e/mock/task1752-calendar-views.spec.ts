@@ -184,7 +184,9 @@ test.describe("task-1752 calendar week/month read model", () => {
             "aria-label",
             "Month calendar",
         );
+        await page.getByTestId("calendar-layout-list").click({ timeout: ACTION_TIMEOUT_MS });
         const card = page.getByTestId("calendar-event-evt-en");
+        await expect(card).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(card).toContainText("Accepted");
         await expect(card).toContainText("Busy");
         await expect(card).toContainText("Async");
@@ -194,7 +196,7 @@ test.describe("task-1752 calendar week/month read model", () => {
         await expect(calendar).not.toContainText(/\p{Script=Han}/u);
     });
 
-    test("switches week/month with anchored single-day and cross-day events", async ({ page }) => {
+    test("switches week/month and keeps the month layout after a date click", async ({ page }) => {
         await stubCalendar(
             page,
             [
@@ -249,10 +251,21 @@ test.describe("task-1752 calendar week/month read model", () => {
         await page.getByTestId("calendar-month-day-2026-12-03").click({
             timeout: ACTION_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("calendar-week-view")).toBeVisible({
+        await expect(page.getByTestId("calendar-layout-month")).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+        await expect(page.getByTestId("calendar-month-view")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("calendar-period-label")).toContainText("12月");
+        await expect(page.getByTestId("calendar-week-view")).toHaveCount(0);
+        await expect(page.getByTestId("calendar-month-day-2026-12-03")).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+        await expect(page.getByTestId("calendar-day-peek")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
     });
 
     test("keeps empty and error states distinct in every schedule layout", async ({ page }) => {
@@ -273,8 +286,11 @@ test.describe("task-1752 calendar week/month read model", () => {
         await stubCalendar(page, [], { withWorkspace: false });
         await openCalendar(page, { withWorkspace: false, anchor: null });
 
-        const list = page.getByTestId("calendar-layout-list");
-        await list.focus();
+        const month = page.getByTestId("calendar-layout-month");
+        await month.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByTestId("calendar-layout-list")).toBeFocused();
+
         await page.keyboard.press("ArrowRight");
         await expect(page.getByTestId("calendar-week-view")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,

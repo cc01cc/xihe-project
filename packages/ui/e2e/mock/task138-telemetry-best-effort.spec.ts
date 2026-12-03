@@ -45,6 +45,7 @@ test.use({
         ...DEFAULT_MOCK_ALLOW,
         String.raw`/api/v1/workspaces`,
         String.raw`/api/v1/telemetry/logs`,
+        String.raw`Load workspaces failed`,
         String.raw`Load workspaces for the sidebar groups failed`,
     ],
 });
