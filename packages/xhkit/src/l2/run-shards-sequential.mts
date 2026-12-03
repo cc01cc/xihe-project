@@ -43,6 +43,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { mavenTargetDirArg } from '../lib/cp-build-info.mts';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -252,7 +253,7 @@ for (const shard of ['a', 'b']) {
   const targetDir = join(TARGET_ROOT, `${RUN_TAG}-${shard}`);
   mkdirSync(targetDir, { recursive: true });
   // Forward slashes and no quoting: `cmd /c` mangles nested double quotes ("-Dprop=H:\a\b" breaks).
-  const targetArg = targetDir.replaceAll('\\', '/');
+  const targetArg = mavenTargetDirArg(targetDir);
   console.log(`[shard ${shard}] compile -> ${targetDir}`);
   const compile = await run(
     `mvn -o -q -Dxihe.target.dir=${targetArg} clean test-compile`,

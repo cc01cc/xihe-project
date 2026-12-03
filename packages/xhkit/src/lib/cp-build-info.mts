@@ -41,6 +41,11 @@ export function cpTargetDir({ projectRoot, env = process.env }) {
  * launchers must hand Maven the one form it accepts. Keep this conversion at the argument
  * boundary so every consumer cannot drift back to `path.join()` output.
  *
+ * The accepted grammar is the pom's single regex (one owner, no second parser):
+ * forward-slash absolute directories, or one relative segment that does not start with `.`.
+ * Backslashes are converted for Windows callers; everything else the guard rejects is rejected
+ * here before Maven can create a repository-local tree.
+ *
  * @param {string} value absolute or single-segment relative target directory
  * @returns {string} forward-slash form accepted by the pom guard
  */
@@ -50,8 +55,22 @@ export function mavenTargetDirArg(value) {
   if (/[\u0000-\u001f\u007f-\u009f\uf000-\uf8ff]/u.test(raw)) {
     throw new Error(`xihe.target.dir contains a control or private-use character: ${JSON.stringify(raw)}`);
   }
-  return raw.replaceAll('\\', '/');
+  const normalized = raw.replaceAll('\\', '/');
+  if (!MAVEN_TARGET_DIR_PATTERN.test(normalized)) {
+    throw new Error(`xihe.target.dir is not a forward-slash absolute path or a single relative segment: ${JSON.stringify(raw)}`);
+  }
+  return normalized;
 }
+
+/**
+ * Same grammar as `packages/control-plane/pom.xml`'s `xihe-target-dir-explicit` regex (task-1754).
+ * It is built with `new RegExp` rather than a literal because Node's TypeScript stripper misreads
+ * `\p{C}` inside a regex literal; the string form keeps the same character class.
+ */
+const MAVEN_TARGET_DIR_PATTERN = new RegExp(
+  '^(?:(?:[A-Za-z]:/|/)(?:[^\\p{C}:\\\\/]+(?:/|$))+?|(?![.])[^\\p{C}:\\\\/]+)$',
+  'u',
+);
 
 /** @param {string} targetDir @returns {string} absolute path of the stamp file */
 export function buildInfoPath(targetDir) {

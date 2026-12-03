@@ -87,9 +87,27 @@ test('cpTargetDir follows XIHE_CP_TARGET_DIR and falls back to the pom default',
 test('mavenTargetDirArg normalizes Windows backslashes for the pom guard', () => {
   assert.equal(mavenTargetDirArg('H:\\zeotmp\\stack-3\\d900d716e0ea'), 'H:/zeotmp/stack-3/d900d716e0ea');
   assert.equal(mavenTargetDirArg('C:/xihe-build/cp/stack-3/d900d716e0ea'), 'C:/xihe-build/cp/stack-3/d900d716e0ea');
+  assert.equal(mavenTargetDirArg('/tmp/cp-build-a'), '/tmp/cp-build-a');
   assert.equal(mavenTargetDirArg('  target-lane  '), 'target-lane');
+});
+
+test('mavenTargetDirArg rejects empty, control/private-use, multi-segment and URI values', () => {
   assert.throws(() => mavenTargetDirArg(''), /cannot be empty/u);
+  assert.throws(() => mavenTargetDirArg('   '), /cannot be empty/u);
+  assert.throws(() => mavenTargetDirArg(undefined), /cannot be empty/u);
   assert.throws(() => mavenTargetDirArg('H:\uF03Azeotmp'), /control or private-use/u);
+  assert.throws(() => mavenTargetDirArg(`C:/x${String.fromCharCode(0x01)}`), /control or private-use/u);
+  assert.throws(() => mavenTargetDirArg('a/b'), /single relative segment/u);
+  assert.throws(() => mavenTargetDirArg('./a'), /single relative segment/u);
+  assert.throws(() => mavenTargetDirArg('../a'), /single relative segment/u);
+  assert.throws(() => mavenTargetDirArg('.hidden'), /single relative segment/u);
+  assert.throws(() => mavenTargetDirArg('C:'), /single relative segment|forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('C:/'), /forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('C:/a:b'), /forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('C://x'), /forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('http://evil.example/x'), /forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('https://evil.example/x'), /forward-slash absolute/u);
+  assert.throws(() => mavenTargetDirArg('file:///C:/x'), /forward-slash absolute/u);
 });
 
 test('buildInfoPath pins the classes/META-INF location', () => {

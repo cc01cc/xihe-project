@@ -24,6 +24,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { mavenTargetDirArg } from '../lib/cp-build-info.mts';
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -89,7 +90,7 @@ if (WHOLE_JSON && existsSync(WHOLE_JSON)) {
 function runOne(className) {
   const logPath = join(TARGET_ROOT, `solo-${className}.log`);
   // -D 用正斜杠、不加引号：cmd /c 会吃掉嵌套双引号（BL-326 自测实测）。
-  const command = `mvn -o -Dxihe.target.dir=${TARGET_ROOT.replaceAll('\\', '/')} -Dtest=${className} test`;
+  const command = `mvn -o -Dxihe.target.dir=${mavenTargetDirArg(TARGET_ROOT)} -Dtest=${className} test`;
   const startedAt = Date.now();
   return new Promise((done) => {
     const shell = process.platform === 'win32' ? (process.env.ComSpec || 'cmd.exe') : 'sh';

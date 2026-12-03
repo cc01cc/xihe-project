@@ -47,7 +47,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   isLockStale,
   readLockHolder,
@@ -58,8 +58,11 @@ import {
 import { processTable } from './lib/stack-identity.mts';
 import { pidIsAlive } from '../../xihe-cli/token-store.mts';
 import { parse } from '../../devkit-core/src/kernel/index.mts';
+import { mavenTargetDirArg } from './lib/cp-build-info.mts';
 
-export const ROOT = path.resolve(process.cwd());
+/** Resolve the A03 checkout from this module, not the caller's cwd: `src/` and `dist/` are both two
+ * directories below the package, and tests may be launched from `packages/xhkit`. */
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const PACKAGE_DIR = path.join(ROOT, 'packages', 'control-plane');
 /** 单树锁：放在解析出的 target 目录里 ⇒ 被 .gitignore 的 target/ 与 target-<suffix>/ 规则覆盖。 */
 export const LOCK_FILENAME = '.cp-test.lock';
@@ -87,7 +90,7 @@ const defaultLog = (...args) => console.log(...args);
 export function resolveTargetDir(args, packageDir = PACKAGE_DIR) {
   const explicit = flagValue(args, '-Dxihe.target.dir=');
   if (explicit) {
-    return { targetDir: path.resolve(packageDir, explicit), source: 'target-dir' };
+    return { targetDir: path.resolve(packageDir, mavenTargetDirArg(explicit)), source: 'target-dir' };
   }
   const suffix = flagValue(args, '-Dxihe.build.suffix=');
   if (suffix) {
@@ -191,7 +194,15 @@ export function looksLikeMaven(commandLine) {
 export function declaredTargetDir(commandLine, packageDir = PACKAGE_DIR) {
   const cmd = String(commandLine ?? '');
   const explicit = cmd.match(/-Dxihe\.target\.dir=(?:"([^"]+)"|([^\s"';]+))/);
-  if (explicit) return path.resolve(packageDir, (explicit[1] ?? explicit[2]).trim());
+  if (explicit) {
+    try {
+      return path.resolve(packageDir, mavenTargetDirArg(explicit[1] ?? explicit[2]));
+    } catch {
+      // An invalid value cannot be the tree Maven is writing (Maven rejects it before building),
+      // so this process's target is unknown rather than fatal to the probe.
+      return null;
+    }
+  }
   const fromClasspath = cmd.match(/packages[\\/]control-plane[\\/](target[^\\/;"'\s:]*)/i);
   if (fromClasspath) return path.resolve(packageDir, fromClasspath[1]);
   return null;
@@ -468,6 +479,18 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
   const dryRun = runner['dry-run'] === true;
   const args = argv.filter((arg) => !runnerFlags.includes(arg));
   const mvn = platform === 'win32' ? 'mvn.cmd' : 'mvn';
+  let mavenArgs;
+  try {
+    mavenArgs = args.map((arg) => {
+      const text = String(arg);
+      const prefix = '-Dxihe.target.dir=';
+      if (!text.startsWith(prefix)) return arg;
+      return prefix + mavenTargetDirArg(text.slice(prefix.length));
+    });
+  } catch (error) {
+    log(`[cp-test-run] 非法 -Dxihe.target.dir：${error?.message ?? error}`);
+    return 2;
+  }
 
   const runId =
     env.XIHE_E2E_RUN_ID ??
@@ -478,7 +501,7 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
       `，${enforceResidue ? 'enforce' : 'report-only'}`,
   );
 
-  const { targetDir, source } = resolveTargetDir(args, packageDir);
+  const { targetDir, source } = resolveTargetDir(mavenArgs, packageDir);
   log(`[cp-test-run] target 目录：${targetDir}（来源：${source}）`);
 
   let lock = null;
@@ -549,7 +572,7 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
       return 0;
     }
 
-    const maven = spawn(mvn, ['test', ...args], {
+    const maven = spawn(mvn, ['test', ...mavenArgs], {
       cwd: packageDir,
       stdio: 'inherit',
       shell: platform === 'win32',

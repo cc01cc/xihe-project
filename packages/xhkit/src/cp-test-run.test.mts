@@ -40,6 +40,48 @@ test('resolveTargetDir: 显式 -Dxihe.target.dir 优先于 -Dxihe.build.suffix',
   assert.equal(got.source, 'target-dir');
 });
 
+test('resolveTargetDir: 反斜杠与 POM guard 同口径；非法值拒绝而不是落成仓内相对树', () => {
+  const pkg = tmpTree('resolve-guard');
+  const absolute = 'H:/zeotmp/cp-build-a';
+  const slashed = 'H:\\zeotmp\\cp-build-a';
+  assert.equal(resolveTargetDir([`-Dxihe.target.dir=${slashed}`], pkg).targetDir, path.resolve(pkg, absolute));
+  assert.throws(() => resolveTargetDir(['-Dxihe.target.dir=a/b'], pkg), /single relative segment/u);
+  assert.throws(() => resolveTargetDir(['-Dxihe.target.dir=../x'], pkg), /single relative segment/u);
+  assert.throws(() => resolveTargetDir(['-Dxihe.target.dir=http://evil/x'], pkg), /forward-slash absolute/u);
+});
+
+test('主流程转发：-Dxihe.target.dir 先归一化/校验，再交给 Maven 与锁', () => {
+  const tree = tmpTree('forward-guard');
+  const slashed = 'H:\\zeotmp\\cp-build-a';
+  const calls = [];
+  const deps = {
+    fsImpl: fs,
+    spawn: (command, args) => {
+      calls.push([command, ...(args ?? [])]);
+      return { status: 0, stdout: '', stderr: '' };
+    },
+    table: () => [],
+    log: () => {},
+    now: () => Date.now(),
+    packageDir: tree,
+    env: {},
+    execPath: process.execPath,
+    root: path.resolve('.'),
+    platform: 'linux',
+  };
+  const code = main({ argv: ['--no-lock', `-Dxihe.target.dir=${slashed}`], deps });
+  assert.equal(code, 0, JSON.stringify(calls));
+  assert.ok(
+    calls.some((call) => call.join(' ').includes('-Dxihe.target.dir=H:/zeotmp/cp-build-a')),
+    JSON.stringify(calls),
+  );
+
+  const badCalls = [];
+  const badDeps = { ...deps, spawn: (command, args) => { badCalls.push([command, ...(args ?? [])]); return { status: 0, stdout: '', stderr: '' }; } };
+  assert.equal(main({ argv: ['--no-lock', '-Dxihe.target.dir=a/b'], deps: badDeps }), 2);
+  assert.equal(badCalls.length, 0, '非法值不得启动 Maven');
+});
+
 test('锁元数据自证「锁的是哪棵树」：targetDir / pid / startedAt / argv0', () => {
   const tree = tmpTree('meta');
   const lock = acquireTestLock({

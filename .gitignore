@@ -15,6 +15,12 @@ packages/ui/e2e/.mock-flaky-history.json
 # 上面的 `**/target-*/` 盖不住，会污染 git status 并可能被误提交。
 # pom.xml D32-26 注释本就要求「.gitignore must keep ignoring `target*/`」，此处补齐该口径。
 **/target*/
+# task-1794: Git Bash can turn `-Dxihe.target.dir=H:\zeotmp\x` into `H:` plus private-use
+# characters; that used to create `packages/control-plane/H<...>/` build trees. The CP POM guard
+# and `scripts/cp-mvn.ps1` now reject the input first; this ignore rule keeps a pre-fix residual
+# from polluting git status. Scope it to the package root: `src/**` names starting with H are source.
+/packages/control-plane/H*/
+/packages/control-plane/H:*
 **/build-*/
 **/dist-*/
 **/.cache/
