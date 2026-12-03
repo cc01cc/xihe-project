@@ -9,9 +9,15 @@ import {
     type SkillImportResultPayload,
 } from "../../composables/api";
 import { logger } from "../../lib/logger";
+import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../ui/collapsible";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
 import ShortIdText from "../ShortIdText.vue";
 import PersonalSkillCreateDialog from "../settings/PersonalSkillCreateDialog.vue";
@@ -45,7 +51,7 @@ const auth = useAuthStore();
 
 const skills = ref<SkillDefinitionSummary[]>([]);
 const loading = ref(false);
-const loadError = ref<string | null>(null);
+const loadError = ref<ErrorPresentation | null>(null);
 const importOpen = ref(false);
 /** `task-312` · 「新建」对话框（单条，裁定 A：复用 `POST /skills/import` 的 `type=user`）。 */
 const createOpen = ref(false);
@@ -116,7 +122,7 @@ async function load(): Promise<void> {
     } catch (cause) {
         // 失败必须说清"读不到"而不是"没有"：空列表会把接口挂了说成没有个人技能。
         skills.value = [];
-        loadError.value = cause instanceof Error ? cause.message : String(cause);
+        loadError.value = presentCauseError(t, cause, t("resources.skills.loadErrorTitle"));
         logger.warn("Failed to load personal skills: " + String(cause));
     } finally {
         loading.value = false;
@@ -228,7 +234,31 @@ onMounted(() => {
         >
             <AlertCircle class="size-6" aria-hidden="true" />
             <p>{{ t("resources.skills.loadErrorTitle") }}</p>
-            <p class="text-xs text-balance">{{ loadError }}</p>
+            <p class="text-xs text-balance">{{ loadError.copy }}</p>
+            <Collapsible v-if="loadError.code || loadError.technicalDetail">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="rounded text-xs text-muted-foreground underline underline-offset-2"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p v-if="loadError.code" class="mt-1 text-xs text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            >{{ loadError.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="loadError.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        >{{ loadError.technicalDetail }}</pre
+                    >
+                </CollapsibleContent>
+            </Collapsible>
             <p class="text-xs text-balance text-muted-foreground">
                 {{ t("resources.skills.loadErrorBody") }}
             </p>

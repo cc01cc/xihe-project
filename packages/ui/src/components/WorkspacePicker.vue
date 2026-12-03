@@ -23,11 +23,12 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { api, ApiError, type ApiWorkspace, type SessionResponse } from "../composables/api";
+import { api, type ApiWorkspace, type SessionResponse } from "../composables/api";
 import { standaloneChatPath, workspacePath } from "../lib/routes";
 import { shortId } from "../lib/shortId";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
+import { presentCauseError } from "../lib/errorMessages";
 import { Boxes, FolderPlus, MessageSquarePlus, Settings, Users } from "@lucide/vue";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "./ui/empty";
 import WorkspaceCreateDialog from "../features/workspace/components/WorkspaceCreateDialog.vue";
@@ -126,9 +127,8 @@ async function openWorkspace(workspace: ApiWorkspace): Promise<void> {
         writeTabWorkspace(workspace);
         await router.push(workspacePath(workspace.id));
     } catch (cause) {
-        const message = cause instanceof Error ? cause.message : "Failed to open workspace";
-        logger.error("Open workspace failed: " + message);
-        error.value = message;
+        logger.error("Open workspace failed", cause);
+        error.value = presentCauseError(t, cause, t("workspacePicker.openFailed")).copy;
     } finally {
         selecting.value = null;
     }
@@ -139,9 +139,8 @@ async function refreshWorkspaces(): Promise<void> {
     try {
         workspaces.value = await api.listWorkspaces();
     } catch (cause) {
-        const message = cause instanceof ApiError ? cause.message : "Failed to load workspaces";
-        logger.error("Load workspaces failed: " + message);
-        error.value = message;
+        logger.error("Load workspaces failed", cause);
+        error.value = presentCauseError(t, cause, t("workspacePicker.loadFailed")).copy;
     }
 }
 
@@ -336,7 +335,9 @@ onMounted(async () => {
             <p v-if="loading" class="text-sm text-muted-foreground">
                 {{ t("workspacePicker.loading") }}
             </p>
-            <p v-else-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
+            <div v-else-if="error" class="text-sm text-destructive" role="alert">
+                <p>{{ error }}</p>
+            </div>
             <template v-else>
                 <input
                     v-if="workspaces.length > 1"

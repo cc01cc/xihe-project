@@ -65,4 +65,26 @@ describe("WorkspaceSessionsIndex", () => {
         await wrapper.get('[data-testid="sessions-index-new"]').trigger("click");
         expect(wrapper.emitted("new")).toHaveLength(1);
     });
+
+    it("load failure: localized main copy; raw detail is present only inside technical details", async () => {
+        const store = useSessionStore();
+        vi.spyOn(store, "loadWorkspaceSessions").mockRejectedValue({
+            problem: { code: "WORKSPACE_BUSY", detail: "raw backend detail" },
+        });
+
+        const wrapper = mount(WorkspaceSessionsIndex, {
+            props: { workspaceId: WORKSPACE_ID },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const alert = wrapper.get('[role="alert"]');
+        expect(alert.text()).toContain("工作区繁忙，请稍后重试");
+        expect(alert.text()).toContain("技术详情");
+        expect(alert.text()).not.toContain("raw backend detail");
+
+        await wrapper.get('[data-testid="sessions-index-error-detail-toggle"]').trigger("click");
+        await flushPromises();
+        expect(alert.text()).toContain("WORKSPACE_BUSY");
+    });
 });

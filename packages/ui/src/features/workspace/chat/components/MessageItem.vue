@@ -5,6 +5,7 @@ import type { AttachmentFile, Message } from "../../../../types";
 import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import { participantDisplayName, participantInitials } from "../../components/participantInitials";
 import { formatTime } from "../../../../lib/dateFormat";
+import { formatFileSize } from "../../../../lib/fileSize";
 import { mappedErrorCopy } from "../../../../lib/errorMessages";
 import { terminalMarkerOf } from "../runStateView";
 import RunTerminalChip from "./RunTerminalChip.vue";
@@ -528,9 +529,7 @@ onUnmounted(() => {
                     </AttachmentMedia>
                     <AttachmentContent>
                         <AttachmentTitle>{{ attachment.name }}</AttachmentTitle>
-                        <AttachmentDescription
-                            >{{ (attachment.size / 1024).toFixed(1) }} KB</AttachmentDescription
-                        >
+                        <AttachmentDescription>{{ formatFileSize(attachment.size) }}</AttachmentDescription>
                     </AttachmentContent>
                     <AttachmentActions>
                         <AttachmentAction

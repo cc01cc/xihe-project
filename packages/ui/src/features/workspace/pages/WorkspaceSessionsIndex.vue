@@ -3,8 +3,14 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronRight, LoaderCircle, MessageSquarePlus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../../../components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { formatDateTime } from "../../../lib/dateFormat";
+import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { useSessionStore } from "../../../stores/session";
 import type { Session } from "../../../types";
 
@@ -13,7 +19,7 @@ const emit = defineEmits<{ open: [sessionId: string]; new: [] }>();
 const { t } = useI18n();
 const sessionStore = useSessionStore();
 const loading = ref(false);
-const error = ref("");
+const error = ref<ErrorPresentation | null>(null);
 
 const live = computed(() =>
     sessionStore.sessions.filter((session) => session.workspaceId === props.workspaceId),
@@ -29,11 +35,11 @@ const sessions = computed<Session[]>(() => {
 async function load(): Promise<void> {
     if (!props.workspaceId) return;
     loading.value = true;
-    error.value = "";
+    error.value = null;
     try {
         await sessionStore.loadWorkspaceSessions(props.workspaceId, true);
     } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : String(cause);
+        error.value = presentCauseError(t, cause, t("workspace.sessionsIndexLoadFailed"));
     } finally {
         loading.value = false;
     }
@@ -65,8 +71,37 @@ watch(() => props.workspaceId, load);
             <LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
             {{ t("sidebar.groupSessionsLoading") }}
         </div>
-        <div v-else-if="error" class="flex flex-wrap items-center gap-2 text-sm text-destructive">
-            <span>{{ t("workspace.sessionsIndexLoadFailed") }}</span>
+        <div
+            v-else-if="error"
+            class="flex flex-col gap-2 text-sm text-destructive"
+            role="alert"
+        >
+            <p>{{ error.copy }}</p>
+            <Collapsible v-if="error.code || error.technicalDetail">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        data-testid="sessions-index-error-detail-toggle"
+                        class="w-fit rounded text-xs text-muted-foreground underline underline-offset-2"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p v-if="error.code" class="mt-1 text-xs text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            >{{ error.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="error.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        >{{ error.technicalDetail }}</pre
+                    >
+                </CollapsibleContent>
+            </Collapsible>
             <Button variant="outline" size="sm" @click="load">
                 {{ t("common.retry") }}
             </Button>

@@ -502,7 +502,6 @@ onUnmounted(() => {
                     <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
                     <SseSubscriberLimitNotice
                         :state="sseNoticeState"
-                        :workspace-name="auth.workspace?.name"
                         :on-retry="workspaceConnection.requestRetry"
                     />
 

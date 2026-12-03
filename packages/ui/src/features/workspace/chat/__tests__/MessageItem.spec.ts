@@ -891,6 +891,44 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
 });
 
 describe("MessageItem attachment preview (PLAN-0683)", () => {
+    function attachmentMessage(size: number) {
+        return {
+            id: "message-attachment",
+            sessionId: "session-1",
+            role: "user" as const,
+            content: "",
+            timestamp: "2026-09-29T00:00:00Z",
+            attachments: [
+                {
+                    id: "att-1",
+                    name: "notes.txt",
+                    type: "text/plain",
+                    size,
+                    url: "/api/v1/files/att-1",
+                    state: "done" as const,
+                },
+            ],
+        };
+    }
+
+    it("formats a 33-byte attachment as bytes, not 0.0 KB", () => {
+        const wrapper = mount(MessageItem, {
+            props: { message: attachmentMessage(33) },
+            global: { plugins: [i18n, createPinia()] },
+        });
+        expect(wrapper.get('[data-testid="message-attachment"]').text()).toContain("33 B");
+        wrapper.unmount();
+    });
+
+    it("formats a kilobyte-scale attachment with one decimal KB", () => {
+        const wrapper = mount(MessageItem, {
+            props: { message: attachmentMessage(12 * 1024) },
+            global: { plugins: [i18n, createPinia()] },
+        });
+        expect(wrapper.get('[data-testid="message-attachment"]').text()).toContain("12.0 KB");
+        wrapper.unmount();
+    });
+
     function messageWithAttachment(): Message {
         return {
             id: "message-attachment",

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import ImagePreview from "../../components/ImagePreview.vue";
 import { logger } from "../../../../lib/logger";
+import { formatFileSize } from "../../../../lib/fileSize";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
 import {
     ATTACHMENT_PREVIEW_BUDGET_BYTES,
@@ -117,11 +118,6 @@ function isTextAttachment(mime: string, name: string): boolean {
 
 function formatMiB(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-}
-
-function formatSize(bytes: number): string {
-    if (bytes >= 1024 * 1024) return formatMiB(bytes);
-    return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -351,7 +347,7 @@ onBeforeUnmount(reset);
                     {{ props.attachment.name }}
                 </DialogTitle>
                 <DialogDescription>
-                    {{ formatSize(props.attachment.size) }}
+                    {{ formatFileSize(props.attachment.size) }}
                     <template v-if="props.attachment.type">
                         · {{ props.attachment.type }}
                     </template>

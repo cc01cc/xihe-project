@@ -2,9 +2,15 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { DiffView } from "@git-diff-view/vue";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import "@git-diff-view/vue/styles/diff-view.css";
 import type { DiffFile } from "@git-diff-view/core";
 import { diffFileFromHunks, diffFileFromText, assertDiffNotEmpty } from "@/composables/useDiffFile";
+import { presentCauseError, type ErrorPresentation } from "@/lib/errorMessages";
 
 export interface DiffFileMeta {
     path: string;
@@ -69,7 +75,7 @@ const totalDeleted = computed(() =>
 
 /** PLAN-0755 M6：diff 高亮唯一亮点 = hljs（@git-diff-view 内建 lowlight/highlight.js）。 */
 const diffFile = ref<DiffFile | null>(null);
-const diffError = ref<string | null>(null);
+const diffError = ref<ErrorPresentation | null>(null);
 
 function buildDiffFile(): void {
     diffError.value = null;
@@ -99,7 +105,7 @@ function buildDiffFile(): void {
         }
         if (diffFile.value) assertDiffNotEmpty(diffFile.value);
     } catch (error) {
-        diffError.value = error instanceof Error ? error.message : String(error);
+        diffError.value = presentCauseError(t, error, t("workspace.diffLoadFailed"));
     }
 }
 
@@ -142,7 +148,31 @@ watch(() => [props.original, props.modified, props.hunks, props.files], buildDif
         </div>
 
         <div v-if="diffError" data-testid="workspace-diff-error" class="p-4 text-red-400 text-sm">
-            {{ t("workspace.diffLoadFailed") }}
+            <p>{{ diffError.copy }}</p>
+            <Collapsible v-if="diffError.code || diffError.technicalDetail">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="mt-2 rounded text-xs text-muted-foreground underline underline-offset-2"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p v-if="diffError.code" class="mt-1 text-xs text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            >{{ diffError.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="diffError.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        >{{ diffError.technicalDetail }}</pre
+                    >
+                </CollapsibleContent>
+            </Collapsible>
         </div>
         <div v-else-if="diffFile" class="h-full overflow-auto">
             <DiffView :diffFile="diffFile" diffViewTheme="light" />

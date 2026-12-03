@@ -4,10 +4,16 @@ import { useI18n } from "vue-i18n";
 import { AlertCircle, LoaderCircle } from "@lucide/vue";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "../ui/collapsible";
 import ShortIdText from "../ShortIdText.vue";
 import { api, type AgentSkillSummary } from "../../composables/api";
 import ResourceDetailLink from "./ResourceDetailLink.vue";
 import { logger } from "../../lib/logger";
+import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 
 /**
  * PLAN-0772 M2（Lead 裁定一）：技能「本工作区」层的**只读**面板。
@@ -37,7 +43,7 @@ const { t } = useI18n();
 
 const skills = ref<AgentSkillSummary[]>([]);
 const loading = ref(false);
-const loadError = ref("");
+const loadError = ref<ErrorPresentation | null>(null);
 
 /**
  * 只显示**确实属于这个工作区**的行（`definitionScope` 是契约里判归属的唯一字段）。
@@ -71,13 +77,13 @@ function scopeLabel(skill: AgentSkillSummary): string {
 
 async function load(): Promise<void> {
     loading.value = true;
-    loadError.value = "";
+    loadError.value = null;
     try {
         skills.value = await api.getWorkspaceSkills(props.workspaceId);
     } catch (cause) {
-        // 失败要能说清"是读不到"而不是"没有"：文案 + 原始原因都留在页面上。
+        // 失败要能说清"是读不到"而不是"没有"：本地化主文案 + 折叠技术详情。
         skills.value = [];
-        loadError.value = cause instanceof Error ? cause.message : String(cause);
+        loadError.value = presentCauseError(t, cause, t("resources.workspaceSkillsErrorTitle"));
         logger.warn("Failed to load workspace skills", cause);
     } finally {
         loading.value = false;
@@ -157,7 +163,31 @@ watch(
         >
             <AlertCircle class="size-6" aria-hidden="true" />
             <p>{{ t("resources.workspaceSkillsErrorTitle") }}</p>
-            <p class="text-xs text-balance">{{ loadError }}</p>
+            <p class="text-xs text-balance">{{ loadError.copy }}</p>
+            <Collapsible v-if="loadError.code || loadError.technicalDetail">
+                <CollapsibleTrigger as-child>
+                    <button
+                        type="button"
+                        class="rounded text-xs text-muted-foreground underline underline-offset-2"
+                    >
+                        {{ t("errors.technicalDetail") }}
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <p v-if="loadError.code" class="mt-1 text-xs text-muted-foreground">
+                        {{ t("errors.errorCodeLabel") }}
+                        <code
+                            class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
+                            >{{ loadError.code }}</code
+                        >
+                    </p>
+                    <pre
+                        v-if="loadError.technicalDetail"
+                        class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                        >{{ loadError.technicalDetail }}</pre
+                    >
+                </CollapsibleContent>
+            </Collapsible>
             <Button variant="outline" size="sm" data-testid="workspace-skills-retry" @click="load">
                 {{ t("resources.workspaceSkillsRetry") }}
             </Button>

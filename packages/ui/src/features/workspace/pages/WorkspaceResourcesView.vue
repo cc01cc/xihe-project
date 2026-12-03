@@ -129,6 +129,8 @@ watch(
 const tabs = computed(() =>
     TAB_RESOURCE_IDS.map((id) => ({ id, label: t(resourceDef(id).labelKey) })),
 );
+/** 说明行的资源名与页签同一个派生源：迁走/新增资源时文案自动跟随，不再手写清单。 */
+const tabNames = computed(() => tabs.value.map((tab) => tab.label).join(" / "));
 
 function selectResource(id: ResourceId) {
     if (id === activeResource.value) return;
@@ -241,7 +243,7 @@ function referenceHref(id: ResourceId, layer: ResourceLayer): string {
             >
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs">
                     <span class="text-muted-foreground">{{
-                        t("resources.resourcesHintSummary")
+                        t("resources.resourcesHintSummary", { resources: tabNames })
                     }}</span>
                     <CollapsibleTrigger as-child>
                         <!--

@@ -36,7 +36,7 @@ const messages = {
         // 整块删除后夹具一并删除（留着夹具等于替已删除的文案背书）。
         resources: {
             // task-52 / batch-02 ③：说明合并成可折叠摘要（默认收起）。
-            resourcesHintSummary: "关于本页资源的层级与去处",
+            resourcesHintSummary: "{resources} 固定在本工作区层；平台 / 个人层的同类资源只读引用。",
             resourcesHintShow: "查看说明",
             resourcesHintHide: sourceI18n.global.t("resources.resourcesHintHide"),
             layerTab: {
@@ -332,6 +332,17 @@ describe("工作区资源页（M4-2 / task-210）", () => {
             wrapper.get('[data-testid="ws-resources-hints-toggle"]').attributes("aria-expanded"),
         ).toBe("true");
         expect(hints.text()).toContain("收起说明");
+    });
+
+    it("说明行资源名来自 tabs 派生：只列当前页签，不列已迁 MCP/技能或未落地的知识库", async () => {
+        const wrapper = await mountPage({ expandHints: false });
+        const summary = wrapper.get('[data-testid="ws-resources-hints"]').text();
+        // 当前页签只有凭据：说明行必须出现它的标签。
+        expect(summary).toContain(messages["zh-CN"].settings.ia.resourceCredentials);
+        // 旧手写五类清单中的已迁项与缺口项都不得出现。
+        expect(summary).not.toContain(messages["zh-CN"].settings.ia.resourceMcp);
+        expect(summary).not.toContain(messages["zh-CN"].settings.ia.resourceSkills);
+        expect(summary).not.toContain("知识库");
     });
 });
 

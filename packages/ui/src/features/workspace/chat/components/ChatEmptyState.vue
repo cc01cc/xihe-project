@@ -4,11 +4,14 @@ import { useI18n } from "vue-i18n";
 /**
  * 空会话首屏：标语 + 建议按钮（task-1098 从 `ChatPanel.vue` 逐字外移）。
  *
- * task-1528：欢迎语只在会话存在默认 TO 智能体时渲染；没有智能体时显示引导和添加入口。
+ * task-1528 / task-1796：欢迎语只在会话存在「可用 Agent」时出现；没有默认 TO 收件人时
+ * 换成「消息只保存、不会触发回复」的说明，避免与 composer 的接收人提示同屏矛盾。
  */
 defineProps<{
     suggestions: ReadonlyArray<string>;
-    hasDefaultToAgent: boolean;
+    hasAgentRecipient: boolean;
+    /** Whether the composer already has a default TO target for this session. */
+    hasDefaultTo: boolean;
 }>();
 
 defineEmits<{ send: [text: string]; addAgent: [] }>();
@@ -21,7 +24,15 @@ const { t } = useI18n();
         class="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-4 px-4"
     >
         <div class="text-2xl font-semibold text-muted-foreground">{{ t("chat.brandName") }}</div>
-        <template v-if="hasDefaultToAgent">
+        <!-- An agent exists, but no recipient is selected: explain the consequence without a reply promise. -->
+        <p
+            v-if="hasAgentRecipient && !hasDefaultTo"
+            class="max-w-md text-center text-sm text-muted-foreground"
+            data-testid="chat-empty-no-default-to"
+        >
+            {{ t("chat.emptyNoDefaultTo") }}
+        </p>
+        <template v-else-if="hasAgentRecipient">
             <p class="text-sm text-muted-foreground text-center max-w-md">
                 {{ t("chat.emptyGreeting", { brand: t("chat.brandName") }) }}
             </p>

@@ -69,10 +69,18 @@ const authStore = useAuthStore();
 const participantsStore = useSessionParticipantsStore();
 
 /**
- * task-1528：欢迎语只在存在默认 TO（未停用的 PRIMARY AGENT）时渲染；否则渲染「还没有智能体」空态。
+ * task-1528 / task-1796：欢迎语与接收人提示共用「是否有可用 Agent」这一条判定；
+ * 没有可用 Agent 时渲染「还没有智能体」空态，不再同时暗示会话可正常收发。
  * 名册尚未加载（或属于上一个会话）时保留既有欢迎语，避免正常会话首帧闪出「还没有智能体」。
  */
-const hasDefaultToAgent = computed(() =>
+const hasAgentRecipient = computed(() =>
+    participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
+        ? participantsStore.hasAgentRecipient
+        : true,
+);
+
+/** Welcome copy may only promise replies when this session really has a PRIMARY agent. */
+const hasDefaultTo = computed(() =>
     participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
         ? participantsStore.hasDefaultToAgent
         : true,
@@ -91,7 +99,7 @@ watch(
         () => props.autoFocusMembers,
         () => participantsStore.sessionId,
         () => participantsStore.participants,
-        hasDefaultToAgent,
+        hasAgentRecipient,
     ],
     ([sessionId, autoFocusMembers, rosterSessionId, participants, hasDefault]) => {
         if (!sessionId || rosterSessionId !== sessionId || participants === null) return;
@@ -417,7 +425,8 @@ watch(isStreaming, (streaming, previous) => {
         <ChatEmptyState
             v-else
             :suggestions="suggestions"
-            :has-default-to-agent="hasDefaultToAgent"
+            :has-agent-recipient="hasAgentRecipient"
+            :has-default-to="hasDefaultTo"
             @send="handleSend"
             @add-agent="emit('open-members-panel')"
         />

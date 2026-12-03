@@ -27,7 +27,7 @@ export const messages = {
             // 指路卡一起删除 —— 已迁层不再出现在页签与说明条，深链静默回落 INSTANCE / USER。
             // task-52 / batch-02 ③：把两条说明压成一条**可折叠摘要**（默认收起）。
             // 摘要行说明「这里有说明」，展开才给明细与直链 —— 导航说明不该压过功能主体。
-            resourcesHintSummary: "关于本页资源的层级与去处",
+            resourcesHintSummary: "{resources} 固定在本工作区层；平台 / 个人层的同类资源只读引用。",
             resourcesHintShow: "查看说明",
             resourcesHintHide: "收起说明",
             // 技能「本工作区」层只读面板（Lead 裁定一：读面补上，写面如实写明未接线）。
@@ -295,7 +295,8 @@ export const messages = {
             headerLabel: "Resources header",
             // task-145 / DSD-1511: the five "moved to workspace settings" notice strings were
             // deleted together with the notice card; the retired layer is no longer a tab here.
-            resourcesHintSummary: "Where this page's resources live",
+            resourcesHintSummary:
+                "{resources} are managed at this workspace layer; resources at the platform / personal layers are read-only references.",
             resourcesHintShow: "Show details",
             resourcesHintHide: "Hide details",
             workspaceSkillsTitle: "Workspace skills",

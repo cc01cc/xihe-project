@@ -139,6 +139,7 @@ export const shardMessages = {
         toolbarMore: "更多",
         environmentEyebrow: "工作区",
         environmentSubtitle: "查看当前执行配置、存储绑定和 Runtime 运行状态。",
+        environmentWorkspaceRequired: "无法识别当前工作区，请从工作台重新进入该工作区。",
         environmentLoading: "正在加载环境...",
         environmentWorkspaceId: "工作区 ID",
         environmentUnmaterializedTitle: "此工作区尚未物化",
@@ -425,6 +426,8 @@ export const shardMessages = {
         environmentEyebrow: "Workspace",
         environmentSubtitle:
             "View the current execution config, storage binding and Runtime status.",
+        environmentWorkspaceRequired:
+            "This workspace could not be identified. Re-enter it from the workbench.",
         environmentLoading: "Loading environment…",
         environmentWorkspaceId: "Workspace ID",
         environmentUnmaterializedTitle: "This workspace is not materialized yet",

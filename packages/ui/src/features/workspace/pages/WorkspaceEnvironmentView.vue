@@ -89,9 +89,7 @@ async function handleRelease() {
         releaseError.value =
             code === "WORKSPACE_BUSY"
                 ? t("workspace.releaseBusyError")
-                : cause instanceof ApiError
-                  ? cause.message
-                  : t("workspace.releaseFailed");
+                : causeErrorToastText(t, cause, t("workspace.releaseFailed"));
         toast.error(releaseError.value);
     } finally {
         releasing.value = false;
@@ -182,7 +180,7 @@ const storageModeFrozen = computed(() => environment.value?.storageMode === "man
 async function loadEnvironment() {
     const id = workspaceId.value;
     if (!id) {
-        error.value = "Workspace context is required";
+        error.value = t("workspace.environmentWorkspaceRequired");
         return;
     }
     loading.value = true;

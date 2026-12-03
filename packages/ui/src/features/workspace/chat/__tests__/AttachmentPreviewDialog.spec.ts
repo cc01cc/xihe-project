@@ -77,6 +77,19 @@ beforeEach(() => {
 });
 
 describe("AttachmentPreviewDialog", () => {
+    it("formats a 33-byte attachment as bytes instead of 0.0 KB", async () => {
+        previewMock.mockResolvedValueOnce(textPreview("abc"));
+        const wrapper = mountDialog({ file: attachment({ size: 33 }) });
+        await flushPromises();
+
+        const describedBy = wrapper.get('[data-testid="attachment-preview-dialog"]').attributes(
+            "aria-describedby",
+        );
+        expect(describedBy).toBeDefined();
+        expect(wrapper.find(`[id="${describedBy}"]`).text()).toContain("33 B");
+        wrapper.unmount();
+    });
+
     it("reads the attachment once when opened and renders the text prefix", async () => {
         previewMock.mockResolvedValueOnce(textPreview("col_a,col_b\n1,2\n"));
 
@@ -332,7 +345,7 @@ describe("AttachmentPreviewDialog modal a11y and focus", () => {
 
         const describedBy = dialog.getAttribute("aria-describedby");
         expect(describedBy).toBeTruthy();
-        expect(document.getElementById(describedBy!)?.textContent).toContain("12.0 MiB");
+        expect(document.getElementById(describedBy!)?.textContent).toContain("12.0 MB");
 
         wrapper.unmount();
     });

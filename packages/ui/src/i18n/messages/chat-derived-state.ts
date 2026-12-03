@@ -70,6 +70,8 @@ export const shardMessages = {
         runRecoveryDismiss: "知道了",
         brandName: "羲和",
         emptyGreeting: "你好，我是 {brand} Agent。有什么我可以帮你的？",
+        emptyNoDefaultTo:
+            "当前没有选择接收人：消息只会保存到会话，不会触发智能体回复；如需回复，请在下方选择接收人。",
         /* PLAN-0688：专属工具卡（command / patch / read）的可见文案。 */
         toolCard: {
             exitCode: "退出码",
@@ -147,6 +149,8 @@ export const shardMessages = {
         runRecoveryDismiss: "Got it",
         brandName: "XIHE",
         emptyGreeting: "Hi, I'm {brand} Agent. What can I help you with?",
+        emptyNoDefaultTo:
+            "No recipient is selected. Messages are saved to the session without an agent reply; choose a recipient below if you want one.",
         /* PLAN-0688: visible copy for the dedicated command/patch/read cards. */
         toolCard: {
             exitCode: "Exit code",

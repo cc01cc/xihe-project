@@ -447,6 +447,20 @@ describe("WorkspacePicker", () => {
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
+    it("workspace load failure: localized primary copy, never raw backend detail", async () => {
+        mocks.listWorkspaces.mockRejectedValue({
+            problem: { code: "WORKSPACE_BUSY", detail: "raw backend detail" },
+        });
+
+        const wrapper = mountPicker();
+        await flushPromises();
+
+        const alert = wrapper.get('[role="alert"]');
+        // WORKSPACE_BUSY has dedicated localized copy from mappedErrorCopy.
+        expect(alert.text()).toContain("工作区繁忙");
+        expect(alert.text()).not.toContain("raw backend detail");
+    });
+
     it("task-38: 全局跳转三入口给出 href 且点击走 SPA 路由", async () => {
         mocks.listWorkspaces.mockResolvedValue([]);
 

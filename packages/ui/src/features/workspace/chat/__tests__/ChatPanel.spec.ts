@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { useSessionStore } from "../../../../stores/session";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import ChatPanel from "../components/ChatPanel.vue";
+import ChatEmptyState from "../components/ChatEmptyState.vue";
 import ApprovalModal from "../components/ApprovalModal.vue";
 import SessionDerivedStatePanel from "../components/SessionDerivedStatePanel.vue";
 import SSEStream from "../components/SSEStream.vue";
@@ -167,6 +168,67 @@ function mountPanel(attachedTo?: HTMLElement) {
         },
     });
 }
+
+describe("ChatPanel empty-state recipient truth (task-1796)", () => {
+    /** Reuse the suite fixture, then replace its roster per case. */
+    const mountForEmptyState = () => mountPanel();
+
+    it("passes hasDefaultTo=false when the roster has an agent but no PRIMARY row", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            {
+                participantId: "p-worker",
+                principalKind: "AGENT",
+                principalId: "agent-worker",
+                displayName: "Agent Worker",
+                role: "MEMBER",
+                orderIndex: 10,
+                wakePolicy: "ALL_MESSAGES",
+                respondPolicy: "ALWAYS",
+                disabledAt: null,
+                defaultModelProvider: null,
+                defaultModelName: null,
+            },
+        ];
+
+        const wrapper = mountForEmptyState();
+        await flushPromises();
+        const empty = wrapper.getComponent(ChatEmptyState);
+        expect(empty.props("hasAgentRecipient")).toBe(true);
+        expect(empty.props("hasDefaultTo")).toBe(false);
+        expect(empty.text()).toContain(i18n.global.t("chat.emptyNoDefaultTo"));
+        wrapper.unmount();
+    });
+
+    it("renders the no-agent empty state when every AGENT row is disabled", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            {
+                participantId: "p-disabled",
+                principalKind: "AGENT",
+                principalId: "agent-disabled",
+                displayName: "Agent Disabled",
+                role: "PRIMARY",
+                orderIndex: 10,
+                wakePolicy: "ALL_MESSAGES",
+                respondPolicy: "ALWAYS",
+                disabledAt: "2026-12-01T00:00:00Z",
+                defaultModelProvider: null,
+                defaultModelName: null,
+            },
+        ];
+
+        const wrapper = mountForEmptyState();
+        await flushPromises();
+        const empty = wrapper.getComponent(ChatEmptyState);
+        expect(empty.props("hasAgentRecipient")).toBe(false);
+        expect(empty.find('[data-testid="chat-no-agent-greeting"]').exists()).toBe(true);
+        expect(empty.text()).not.toContain(i18n.global.t("chat.emptyGreeting", {
+            brand: i18n.global.t("chat.brandName"),
+        }));
+        wrapper.unmount();
+    });
+});
 
 beforeEach(() => {
     setActivePinia(createPinia());
