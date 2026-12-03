@@ -31,8 +31,6 @@
              SQL-compatibility upgrade target, so it is pinned as a property
              override instead of a per-dependency <version>. -->
         <h2.version>2.5.252</h2.version>
-        <testcontainers.version>2.0.5</testcontainers.version>
-        <testcontainers-junit.version>1.21.4</testcontainers-junit.version>
         <xihe.native.test.outputDirectory>${project.build.directory}/test-classes</xihe.native.test.outputDirectory>
         <!--
           PLAN-0632 D32-26 T2: per-runner build directory suffix.
@@ -300,23 +298,20 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Testcontainers（核心 2.x，junit/postgresql 仍为 1.x，BOM 未完全覆盖） -->
+        <!-- Testcontainers modules are coordinated by the BOM imported by spring-boot-dependencies. -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
-            <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>${testcontainers-junit.version}</version>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
-            <version>${testcontainers-junit.version}</version>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

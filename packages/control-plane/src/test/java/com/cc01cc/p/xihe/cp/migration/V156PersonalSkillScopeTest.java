@@ -5,7 +5,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 class V156PersonalSkillScopeTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("pgvector/pgvector:pg17")
             .withDatabaseName("xihe_cp_v156")
             .withUsername("test")
             .withPassword("test")

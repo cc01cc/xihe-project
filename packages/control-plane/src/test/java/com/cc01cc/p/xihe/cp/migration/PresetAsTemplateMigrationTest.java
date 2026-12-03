@@ -8,7 +8,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -66,7 +66,7 @@ class PresetAsTemplateMigrationTest {
     private static final String VERSION_BEFORE = "185";
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("pgvector/pgvector:pg17")
             .withDatabaseName("xihe_cp_v186")
             .withUsername("test")
             .withPassword("test")

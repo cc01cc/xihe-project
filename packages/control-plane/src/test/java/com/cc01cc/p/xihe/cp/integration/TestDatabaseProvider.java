@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.support.TestContainerLabels;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -69,7 +69,7 @@ public final class TestDatabaseProvider {
     /** 当前测试 JVM 的唯一标识：surefire 两个 fork 的 pid 不同，库名据此跨 fork 去重。 */
     private static final String JVM_ID = Long.toString(ProcessHandle.current().pid());
 
-    private static PostgreSQLContainer<?> container;
+    private static PostgreSQLContainer container;
     private static boolean templateReady;
 
     /**
@@ -158,7 +158,7 @@ public final class TestDatabaseProvider {
     private static void ensureStarted() {
         synchronized (LOCK) {
             if (container == null) {
-                PostgreSQLContainer<?> started = new PostgreSQLContainer<>(IMAGE)
+                PostgreSQLContainer started = new PostgreSQLContainer(IMAGE)
                         .withDatabaseName(BOOT_DATABASE)
                         .withUsername(USERNAME)
                         .withPassword(PASSWORD)
