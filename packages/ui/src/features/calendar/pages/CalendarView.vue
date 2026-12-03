@@ -15,7 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import CalendarEventCard from "../components/CalendarEventCard.vue";
 import CalendarEventForm from "../components/CalendarEventForm.vue";
+import CalendarEventList from "../components/CalendarEventList.vue";
 import CalendarDayPeek from "../components/CalendarDayPeek.vue";
+import CalendarLayoutSwitcher from "../components/CalendarLayoutSwitcher.vue";
 import CalendarMonthView from "../components/CalendarMonthView.vue";
 import CalendarSidebar from "../components/CalendarSidebar.vue";
 import CalendarWeekView from "../components/CalendarWeekView.vue";
@@ -39,13 +41,23 @@ import {
     type CalendarScheduleLayout,
 } from "../components/calendarTime";
 import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
+import { useCalendarFocus } from "./useCalendarFocus";
+
+function startsCompactViewport(): boolean {
+    if (typeof window === "undefined") return false;
+    if (typeof window.matchMedia === "function") {
+        return window.matchMedia("(max-width: 1023px)").matches;
+    }
+    return window.innerWidth < 1024;
+}
 
 const route = useRoute();
 const { t, locale } = useI18n();
+const compactCalendarViewport = startsCompactViewport();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
 const activeView = ref<CalendarViewKind>("schedule");
-const scheduleLayout = ref<CalendarScheduleLayout>("month");
-const actualLayout = ref<CalendarScheduleLayout>("month");
+const scheduleLayout = ref<CalendarScheduleLayout>(compactCalendarViewport ? "list" : "month");
+const actualLayout = ref<CalendarScheduleLayout>(compactCalendarViewport ? "list" : "month");
 const anchorDate = ref(initialAnchorDate());
 const actualSelectedDate = ref(startOfLocalDay(new Date()));
 const events = ref<CalendarEventRow[]>([]);
@@ -56,6 +68,7 @@ const formView = ref<CalendarViewKind>("schedule");
 const formBusy = ref(false);
 const formError = ref("");
 const actionBusy = ref("");
+const busyEventId = computed(() => actionBusy.value.split(":")[0] ?? "");
 const actionError = ref("");
 const selectedGridEventId = ref("");
 const busyBlocks = ref<CalendarBusyBlock[]>([]);
@@ -67,10 +80,6 @@ let loadSequence = 0;
 let busySequence = 0;
 const focusTarget = computed(() => parseFocusTarget(route.query));
 const focusedCalendarId = computed(() => focusIdFor(focusTarget.value, "calendar"));
-const focusedCalendarEvent = computed(
-    () => events.value.find((event) => event.id === focusedCalendarId.value) ?? null,
-);
-let focusApplied = false;
 
 const visibleEvents = computed(() => (showPersonal.value ? events.value : []));
 const visibleBusyBlocks = computed(() => (showTeam.value ? busyBlocks.value : []));
@@ -82,20 +91,28 @@ function initialAnchorDate(): Date {
 }
 
 function windowFor(view: CalendarViewKind): CalendarDateWindow {
-    const now = new Date();
+    const anchor = anchorDate.value;
     if (view === "actual") {
         if (actualLayout.value === "month") return monthLoadWindow(anchorDate.value);
         if (actualLayout.value === "week") return weekLoadWindow(anchorDate.value);
+        const from = new Date(anchor);
+        from.setDate(from.getDate() - 30);
+        const to = new Date(anchor);
+        to.setDate(to.getDate() + 1);
         return {
-            from: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-            to: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+            from: from.toISOString(),
+            to: to.toISOString(),
         };
     }
     if (scheduleLayout.value === "week") return weekLoadWindow(anchorDate.value);
     if (scheduleLayout.value === "month") return monthLoadWindow(anchorDate.value);
+    const from = new Date(anchor);
+    from.setDate(from.getDate() - 1);
+    const to = new Date(anchor);
+    to.setDate(to.getDate() + 30);
     return {
-        from: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(),
-        to: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        from: from.toISOString(),
+        to: to.toISOString(),
     };
 }
 
@@ -139,14 +156,6 @@ const busyWindowLabel = computed(() => {
     return t("workspaceNav.calendarPage.busyNext30Days");
 });
 
-const layoutOptions = computed((): Array<{ key: CalendarScheduleLayout; label: string }> => [
-    { key: "list", label: t("workspaceNav.calendarPage.layoutList") },
-    { key: "week", label: t("workspaceNav.calendarPage.layoutWeek") },
-    { key: "month", label: t("workspaceNav.calendarPage.layoutMonth") },
-]);
-const actualLayoutOptions = computed(
-    (): Array<{ key: CalendarScheduleLayout; label: string }> => layoutOptions.value,
-);
 const actualSelectedKey = computed(() => calendarDayKey(actualSelectedDate.value));
 const selectedGridKey = computed(() => calendarDayKey(anchorDate.value));
 const actualDayEvents = computed(() => {
@@ -191,8 +200,6 @@ const actualMonthAnchor = computed(() => {
         )
         .map(([, event]) => event)[0];
 });
-
-const scheduleLayoutOptions: CalendarScheduleLayout[] = ["list", "week", "month"];
 
 function shiftPeriod(amount: number): void {
     if (activeView.value === "actual") {
@@ -254,28 +261,36 @@ function openPeekEvent(eventId: string): void {
     actualLayout.value = "week";
 }
 
-/**
- * `?focus=calendar:<id>` is a cross-page deep link. Resolve it only after the
- * event list for the active view has loaded: switching views or guessing a
- * workspace before that would land on the wrong month or hide the entity.
- */
-function applyCalendarFocus(): void {
-    if (focusApplied) return;
-    const focused = focusedCalendarEvent.value;
-    if (!focused) return;
-    focusApplied = true;
-    const target = startOfLocalDay(new Date(focused.startsAt));
-    anchorDate.value = target;
-    actualSelectedDate.value = target;
-    selectedGridEventId.value = focused.id;
-    if (focused.view === "actual") {
-        activeView.value = "actual";
-        actualLayout.value = "week";
-    } else {
-        activeView.value = "schedule";
-        scheduleLayout.value = "week";
-    }
+async function requestCalendarEvents(
+    view: CalendarViewKind,
+    window: CalendarDateWindow,
+): Promise<CalendarEventRow[]> {
+    const query = new URLSearchParams({
+        view,
+        from: window.from,
+        to: window.to,
+    });
+    if (workspaceId.value) query.set("workspaceId", workspaceId.value);
+    const response = await request<{ events: CalendarEventRow[] }>(
+        `/calendar/events?${query.toString()}`,
+        { headers: headers() },
+    );
+    return Array.isArray(response.events) ? response.events : [];
 }
+
+const calendarFocus = useCalendarFocus({
+    compactViewport: compactCalendarViewport,
+    focusedId: focusedCalendarId,
+    events,
+    anchorDate,
+    actualSelectedDate,
+    selectedGridEventId,
+    showPersonal,
+    activeView,
+    scheduleLayout,
+    actualLayout,
+    requestEvents: requestCalendarEvents,
+});
 
 function syncMonthSelection(date: Date): void {
     const target = startOfLocalDay(date);
@@ -302,77 +317,23 @@ function syncActualSelection(): void {
         : startOfLocalDay(anchorDate.value);
 }
 
-function handleLayoutKeydown(event: KeyboardEvent): void {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-        return;
-    }
-    const current = scheduleLayoutOptions.indexOf(scheduleLayout.value);
-    let next = current;
-    if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = scheduleLayoutOptions.length - 1;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        next = (current - 1 + scheduleLayoutOptions.length) % scheduleLayoutOptions.length;
-    } else {
-        next = (current + 1) % scheduleLayoutOptions.length;
-    }
-    const layout = scheduleLayoutOptions[next];
-    if (!layout) return;
-    event.preventDefault();
-    selectLayout(layout);
-    const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '[data-testid^="calendar-layout-"]',
-    );
-    buttons[next]?.focus();
-}
-
-function handleActualLayoutKeydown(event: KeyboardEvent): void {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-        return;
-    }
-    const current = scheduleLayoutOptions.indexOf(actualLayout.value);
-    let next = current;
-    if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = scheduleLayoutOptions.length - 1;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        next = (current - 1 + scheduleLayoutOptions.length) % scheduleLayoutOptions.length;
-    } else {
-        next = (current + 1) % scheduleLayoutOptions.length;
-    }
-    const layout = scheduleLayoutOptions[next];
-    if (!layout) return;
-    event.preventDefault();
-    selectActualLayout(layout);
-    const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '[data-testid^="calendar-actual-layout-"]',
-    );
-    buttons[next]?.focus();
-}
-
 function headers(): Record<string, string> | undefined {
     return workspaceId.value ? workspaceHeaders(workspaceId.value) : undefined;
 }
 
 async function load(): Promise<void> {
     const sequence = ++loadSequence;
-    const view = activeView.value;
-    const window = windowFor(view);
     loading.value = true;
     error.value = null;
     actionError.value = "";
     try {
-        const query = new URLSearchParams({
-            view,
-            from: window.from,
-            to: window.to,
-        });
-        if (workspaceId.value) query.set("workspaceId", workspaceId.value);
-        const response = await request<{ events: CalendarEventRow[] }>(
-            `/calendar/events?${query.toString()}`,
-            { headers: headers() },
-        );
+        await calendarFocus.resolve();
         if (sequence !== loadSequence) return;
-        events.value = Array.isArray(response.events) ? response.events : [];
-        applyCalendarFocus();
+        const view = activeView.value;
+        const loaded = await requestCalendarEvents(view, windowFor(view));
+        if (sequence !== loadSequence) return;
+        events.value = loaded;
+        calendarFocus.applyLoaded(loaded);
         syncActualSelection();
         if (
             selectedGridEventId.value &&
@@ -636,31 +597,13 @@ onMounted(() => {
                     </div>
                     <TabsContent value="schedule" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-                            <div
-                                class="flex flex-wrap items-center gap-1"
-                                role="group"
-                                :aria-label="t('workspaceNav.calendarPage.layoutLabel')"
-                                data-testid="calendar-layout-switcher"
-                                @keydown="handleLayoutKeydown"
-                            >
-                                <button
-                                    v-for="option in layoutOptions"
-                                    :key="option.key"
-                                    type="button"
-                                    class="rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        scheduleLayout === option.key
-                                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                                            : 'border-border text-muted-foreground hover:bg-muted'
-                                    "
-                                    :aria-pressed="scheduleLayout === option.key"
-                                    :tabindex="scheduleLayout === option.key ? 0 : -1"
-                                    :data-testid="`calendar-layout-${option.key}`"
-                                    @click="selectLayout(option.key)"
-                                >
-                                    {{ option.label }}
-                                </button>
-                            </div>
+                            <CalendarLayoutSwitcher
+                                v-if="!compactCalendarViewport"
+                                :model-value="scheduleLayout"
+                                :label="t('workspaceNav.calendarPage.layoutLabel')"
+                                test-id-prefix="calendar-layout"
+                                @update:model-value="selectLayout"
+                            />
                             <div
                                 v-if="scheduleLayout !== 'list'"
                                 class="flex min-w-0 items-center gap-1"
@@ -751,21 +694,21 @@ onMounted(() => {
                             :focused-event-id="selectedGridEventId"
                             @open="openPeekEvent"
                         />
-                        <div v-else class="flex flex-col gap-2">
-                            <CalendarEventCard
-                                v-for="event in visibleEvents"
-                                :key="event.id"
-                                :event="event"
-                                :busy="eventBusy(event)"
-                                @accept="patchEvent(event, 'accept')"
-                                @decline="patchEvent(event, 'decline')"
-                                @cancel="patchEvent(event, 'cancel')"
-                                @reschedule="
-                                    (startsAt, endsAt, timezone) =>
-                                        reschedule(event, { startsAt, endsAt, timezone })
-                                "
-                            />
-                        </div>
+                        <CalendarEventList
+                            v-else
+                            :events="visibleEvents"
+                            :highlighted-id="selectedGridEventId"
+                            :busy-id="busyEventId"
+                            :test-id="
+                                compactCalendarViewport
+                                    ? 'calendar-mobile-agenda'
+                                    : 'calendar-schedule-list'
+                            "
+                            @accept="patchEvent($event, 'accept')"
+                            @decline="patchEvent($event, 'decline')"
+                            @cancel="patchEvent($event, 'cancel')"
+                            @reschedule="reschedule"
+                        />
                         <div
                             v-if="selectedGridEvent && scheduleLayout !== 'list'"
                             class="mt-3"
@@ -791,30 +734,13 @@ onMounted(() => {
                     </TabsContent>
                     <TabsContent value="actual" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-                            <div
-                                class="flex flex-wrap items-center gap-1"
-                                role="group"
-                                :aria-label="t('workspaceNav.calendarPage.actualLayoutLabel')"
-                                data-testid="calendar-actual-layout-switcher"
-                                @keydown="handleActualLayoutKeydown"
-                            >
-                                <button
-                                    v-for="option in actualLayoutOptions"
-                                    :key="option.key"
-                                    type="button"
-                                    class="rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    :class="
-                                        actualLayout === option.key
-                                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                                            : 'border-border text-muted-foreground hover:bg-muted'
-                                    "
-                                    :aria-pressed="actualLayout === option.key"
-                                    :data-testid="`calendar-actual-layout-${option.key}`"
-                                    @click="selectActualLayout(option.key)"
-                                >
-                                    {{ option.label }}
-                                </button>
-                            </div>
+                            <CalendarLayoutSwitcher
+                                v-if="!compactCalendarViewport"
+                                :model-value="actualLayout"
+                                :label="t('workspaceNav.calendarPage.actualLayoutLabel')"
+                                test-id-prefix="calendar-actual-layout"
+                                @update:model-value="selectActualLayout"
+                            />
                             <div
                                 v-if="actualLayout === 'month'"
                                 class="flex min-w-0 items-center gap-1"
@@ -937,7 +863,7 @@ onMounted(() => {
                                 />
                             </div>
                         </div>
-                        <div v-else class="flex flex-col gap-2">
+                        <template v-else>
                             <Empty
                                 v-if="visibleEvents.length === 0"
                                 data-testid="calendar-empty-actual"
@@ -951,13 +877,18 @@ onMounted(() => {
                                     }}</EmptyDescription>
                                 </EmptyHeader>
                             </Empty>
-                            <CalendarEventCard
-                                v-for="event in visibleEvents"
-                                :key="event.id"
-                                :event="event"
-                                :busy="eventBusy(event)"
+                            <CalendarEventList
+                                v-else
+                                :events="visibleEvents"
+                                :highlighted-id="selectedGridEventId"
+                                :busy-id="busyEventId"
+                                :test-id="
+                                    compactCalendarViewport
+                                        ? 'calendar-mobile-actual-agenda'
+                                        : 'calendar-actual-list'
+                                "
                             />
-                        </div>
+                        </template>
                     </TabsContent>
                 </Tabs>
             </div>

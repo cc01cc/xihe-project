@@ -86,7 +86,7 @@ function participantLabel(type: string, id: string, label: string | null): strin
         <div class="flex flex-wrap items-start gap-2">
             <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <h2 class="min-w-0 truncate text-sm font-semibold">{{ event.title }}</h2>
+                    <h2 class="min-w-0 break-words text-sm font-semibold">{{ event.title }}</h2>
                     <span
                         class="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                     >

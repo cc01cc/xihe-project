@@ -47,6 +47,53 @@ const emit = defineEmits<{
                 {{ t("workspaceNav.calendarSidebar.today") }}
             </Button>
         </div>
+        <div
+            class="flex min-w-0 gap-1.5 lg:hidden"
+            role="group"
+            :aria-label="t('workspaceNav.calendarSidebar.sourcesTitle')"
+            data-testid="calendar-mobile-source-filter"
+        >
+            <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                :class="
+                    showPersonal
+                        ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                        : 'text-muted-foreground'
+                "
+                :aria-pressed="showPersonal"
+                data-testid="calendar-source-personal-mobile"
+                @click="emit('update:showPersonal', !showPersonal)"
+            >
+                <span
+                    class="flex size-3.5 shrink-0 items-center justify-center rounded border border-border"
+                    :class="showPersonal ? 'bg-primary text-primary-foreground' : 'bg-background'"
+                >
+                    <Check v-if="showPersonal" class="size-2.5" aria-hidden="true" />
+                </span>
+                <span class="truncate">{{ t("workspaceNav.calendarSidebar.personal") }}</span>
+            </button>
+            <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                :class="
+                    showTeam
+                        ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                        : 'text-muted-foreground'
+                "
+                :aria-pressed="showTeam"
+                data-testid="calendar-source-team-mobile"
+                @click="emit('update:showTeam', !showTeam)"
+            >
+                <span
+                    class="flex size-3.5 shrink-0 items-center justify-center rounded border border-border"
+                    :class="showTeam ? 'bg-primary text-primary-foreground' : 'bg-background'"
+                >
+                    <Check v-if="showTeam" class="size-2.5" aria-hidden="true" />
+                </span>
+                <span class="truncate">{{ t("workspaceNav.calendarSidebar.team") }}</span>
+            </button>
+        </div>
 
         <div class="hidden lg:block">
             <CalendarMiniMonth

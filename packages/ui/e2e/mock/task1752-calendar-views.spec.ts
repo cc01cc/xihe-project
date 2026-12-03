@@ -20,6 +20,10 @@ interface CalendarEventSeed {
     title: string;
     startsAt: string;
     endsAt: string;
+    view?: "schedule" | "actual";
+    status?: "proposed" | "accepted" | "declined" | "cancelled" | "confirmed";
+    actualSource?: "human_confirmed" | "agent_reported" | "linked_run" | "system_observed" | null;
+    conclusion?: string | null;
 }
 
 function eventRow(seed: CalendarEventSeed): Record<string, unknown> {
@@ -73,10 +77,15 @@ async function stubCalendar(
             });
             return;
         }
+        const url = new URL(route.request().url());
+        const view = url.searchParams.get("view");
+        const visible = view
+            ? events.filter((event) => (event.view ?? "schedule") === view)
+            : events;
         await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ events: events.map(eventRow) }),
+            body: JSON.stringify({ events: visible.map(eventRow) }),
         });
     });
     await page.route(
@@ -109,11 +118,12 @@ async function stubCalendar(
 
 async function openCalendar(
     page: Page,
-    options: { withWorkspace?: boolean; anchor?: string | null } = {},
+    options: { withWorkspace?: boolean; anchor?: string | null; focus?: string } = {},
 ): Promise<void> {
     const query = new URLSearchParams();
     if (options.withWorkspace) query.set("workspaceId", MOCK_WORKSPACE_ID);
     if (options.anchor !== null) query.set("anchor", options.anchor ?? ANCHOR);
+    if (options.focus) query.set("focus", options.focus);
     const suffix = query.size > 0 ? `?${query.toString()}` : "";
     await page.goto(`/calendar${suffix}`, { waitUntil: "load" });
     await expect(page.getByTestId("calendar-page")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
@@ -268,6 +278,43 @@ test.describe("task-1752 calendar week/month read model", () => {
         });
     });
 
+    test("resolves an actual focus target before choosing the initial view", async ({ page }) => {
+        const startsAt = todayNoon().toISOString();
+        const endsAt = new Date(todayNoon().getTime() + 60 * 60 * 1000).toISOString();
+        await stubCalendar(
+            page,
+            [
+                {
+                    id: "evt-actual-focus",
+                    title: "Agent regression review",
+                    startsAt,
+                    endsAt,
+                    view: "actual",
+                    status: "confirmed",
+                    actualSource: "agent_reported",
+                    conclusion: "Regression suite completed with no new failures.",
+                },
+            ],
+            { withWorkspace: true },
+        );
+        await page.goto(
+            `/calendar?workspaceId=${encodeURIComponent(MOCK_WORKSPACE_ID)}&focus=${encodeURIComponent("calendar:evt-actual-focus")}`,
+            { waitUntil: "load" },
+        );
+        await expect(page.getByTestId("calendar-page")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+
+        await expect(page.getByTestId("calendar-tab-actual")).toHaveAttribute(
+            "aria-selected",
+            "true",
+        );
+        const selected = page.getByTestId("calendar-actual-grid-selected");
+        await expect(selected).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(selected).toContainText("Agent regression review");
+        await expect(selected.getByTestId("calendar-actual-source")).toHaveText("智能体上报");
+    });
+
     test("keeps empty and error states distinct in every schedule layout", async ({ page }) => {
         await stubCalendar(page, [], { withWorkspace: false });
         await openCalendar(page, { withWorkspace: false, anchor: null });
@@ -334,6 +381,92 @@ test.describe("task-1752 calendar week/month read model", () => {
             await expect(page.getByTestId("calendar-week-view")).toHaveCount(0);
             await expect(page.getByTestId("calendar-month-view")).toHaveCount(0);
         });
+    });
+});
+
+test.describe("task-1815 mobile calendar readability", () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+
+    test("uses a readable agenda and keeps source filters reachable", async ({ page }) => {
+        await stubCalendar(
+            page,
+            [
+                {
+                    id: "evt-mobile-agenda",
+                    title: "Final release readiness review with the full project team",
+                    startsAt: "2026-12-02T05:00:00Z",
+                    endsAt: "2026-12-02T06:00:00Z",
+                },
+            ],
+            { withWorkspace: true },
+        );
+        await page.goto(
+            `/calendar?workspaceId=${encodeURIComponent(MOCK_WORKSPACE_ID)}&anchor=${ANCHOR}`,
+            { waitUntil: "load" },
+        );
+
+        await expect(page.getByTestId("calendar-page")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expectNoHorizontalOverflow(page, "html");
+        await expect(page.getByTestId("calendar-mobile-agenda")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-month-grid")).toHaveCount(0);
+        await expect(page.getByTestId("calendar-layout-month")).toHaveCount(0);
+
+        const event = page.getByTestId("calendar-event-evt-mobile-agenda");
+        await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(event).toContainText(
+            "Final release readiness review with the full project team",
+        );
+        await expect(page.getByTestId("calendar-mobile-source-filter")).toBeVisible();
+
+        const personal = page.getByTestId("calendar-source-personal-mobile");
+        const team = page.getByTestId("calendar-source-team-mobile");
+        await expect(personal).toHaveAttribute("aria-pressed", "true");
+        await expect(team).toHaveAttribute("aria-pressed", "true");
+        await personal.click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(event).toHaveCount(0);
+        await personal.click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    });
+
+    test("keeps an actual record's title and source readable on mobile", async ({ page }) => {
+        await stubCalendar(
+            page,
+            [
+                {
+                    id: "evt-mobile-actual",
+                    title: "Agent completed the production smoke test",
+                    startsAt: "2026-12-02T05:00:00Z",
+                    endsAt: "2026-12-02T06:00:00Z",
+                    view: "actual",
+                    status: "confirmed",
+                    actualSource: "agent_reported",
+                    conclusion: "All smoke checks passed.",
+                },
+            ],
+            { withWorkspace: true },
+        );
+        await page.goto(
+            `/calendar?workspaceId=${encodeURIComponent(MOCK_WORKSPACE_ID)}&anchor=${ANCHOR}`,
+            { waitUntil: "load" },
+        );
+        await expect(page.getByTestId("calendar-page")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+
+        await page.getByTestId("calendar-tab-actual").click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("calendar-mobile-actual-agenda")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("calendar-month-grid")).toHaveCount(0);
+        const event = page.getByTestId("calendar-event-evt-mobile-actual");
+        await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(event).toContainText("Agent completed the production smoke test");
+        await expect(event.getByTestId("calendar-actual-source")).toHaveText("智能体上报");
+        await expect(page.getByTestId("calendar-mobile-source-filter")).toBeVisible();
     });
 });
 
