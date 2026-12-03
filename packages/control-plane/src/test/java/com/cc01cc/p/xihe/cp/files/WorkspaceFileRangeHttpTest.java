@@ -86,8 +86,9 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
                 userId, email, "USER", workspace.getId().toString(), 0);
 
         sessionId = UUID.randomUUID().toString();
-        Session session = new Session(workspace.getId().toString(), userId, "Range HTTP Test");
-        session.setId(UUID.fromString(sessionId));
+        Session session = ChatAttachmentTestData.sessionWithConfigSnapshot(
+                workspace.getId().toString(), userId, UUID.fromString(sessionId),
+                "Range HTTP Test");
         sessionRepository.save(session);
     }
 
@@ -110,6 +111,7 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
                 });
             }
         }
+        ChatAttachmentTestData.ensureBlobRoot(root);
     }
 
     @Test

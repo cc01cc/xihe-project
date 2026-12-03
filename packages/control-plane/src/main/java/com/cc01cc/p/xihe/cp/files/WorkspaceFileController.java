@@ -109,8 +109,7 @@ public class WorkspaceFileController {
             String contentType = content.mimeType() != null
                     ? content.mimeType() : "application/octet-stream";
             MediaType mediaType = MediaType.parseMediaType(contentType);
-            String etag = "\"" + content.sha256() + "\"";
-            if (etag.equals(ifNoneMatch)) {
+            if (matchesIfNoneMatch(ifNoneMatch, content.sha256())) {
                 return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
                         .eTag(content.sha256())
                         .header(HttpHeaders.ACCEPT_RANGES, "bytes")
@@ -131,6 +130,8 @@ public class WorkspaceFileController {
             return serveAttachmentRange(content, mediaType, rangeHeader);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (FileStorageException e) {
+            return FileStorageProblem.response(e);
         } catch (Exception e) {
             logger.error("Failed to serve attachment fileId={}", fileId, e);
             return ProblemDetailsHandler.problemResponse(
@@ -267,5 +268,25 @@ public class WorkspaceFileController {
                 ? ContentDisposition.attachment() : ContentDisposition.inline();
         return builder.filename(content.file().filename(), StandardCharsets.UTF_8)
                 .build().toString();
+    }
+
+    private static boolean matchesIfNoneMatch(String header, String sha256) {
+        if (header == null || header.isBlank()) {
+            return false;
+        }
+        String expected = "\"" + sha256 + "\"";
+        for (String candidate : header.split(",")) {
+            String value = candidate.trim();
+            if ("*".equals(value)) {
+                return true;
+            }
+            if (value.startsWith("W/")) {
+                value = value.substring(2).trim();
+            }
+            if (expected.equals(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

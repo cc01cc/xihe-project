@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,17 +28,22 @@ public class InternalAttachmentContentController {
     }
 
     @GetMapping("/{attachmentId}/content")
-    public ResponseEntity<Resource> content(
+    public ResponseEntity<?> content(
             @PathVariable String attachmentId,
             @RequestParam(name = "runId") String runId,
             @RequestHeader(name = "X-Workspace-Id", required = false) String workspaceId) {
-        AttachmentContentService.ResolvedContent resolved = service.resolve(attachmentId, runId, workspaceId);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(resolved.mimeType()))
-                .contentLength(resolved.sizeBytes())
-                .cacheControl(CacheControl.noStore())
-                .header("X-Content-Type-Options", "nosniff")
-                .body(new InputStreamResource(service.open(resolved)));
+        try {
+            AttachmentContentService.ResolvedContent resolved =
+                    service.resolve(attachmentId, runId, workspaceId);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(resolved.mimeType()))
+                    .contentLength(resolved.sizeBytes())
+                    .cacheControl(CacheControl.noStore())
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(new InputStreamResource(service.open(resolved)));
+        } catch (FileStorageException e) {
+            return FileStorageProblem.response(e);
+        }
     }
 
 }

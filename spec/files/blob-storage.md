@@ -180,6 +180,9 @@ orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可�
   与 regular-file 属性。
 - 符号链接、目录、越界路径 MUST 拒绝。
 - ETag 使用 SHA-256；下载保留 Range、MIME 与 Content-Disposition。
+- `If-None-Match` 支持 `*`、逗号分隔列表与弱验证器比较。
+- 下载命中当前 SHA-256 ETag 时返回 `304`，不得读取对象字节。
+- 对象所属 root 离线时返回 `503` + `BLOB_ROOT_UNAVAILABLE`，不得回退其他 root。
 - SVG 等主动内容不得同源内联执行。
 
 ### 4.7 迁移
