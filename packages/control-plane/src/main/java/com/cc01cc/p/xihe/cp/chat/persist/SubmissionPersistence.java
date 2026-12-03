@@ -229,6 +229,9 @@ public class SubmissionPersistence {
             // PLAN-0665 D3: the delivery audience is durable on the Message itself (nullable).
             userMessage.setDelivery(deliveryJson);
             messageRepository.save(userMessage);
+            // ChatAttachmentService resolves the message session through JdbcTemplate. Flush the
+            // JPA insert before that cross-ORM read, or the row is invisible until commit.
+            messageRepository.flush();
         } else {
             // task-931: the Message already committed in its own transaction. Admission only
             // binds it to the Run it finally admitted; a rollback leaves the row (and its old

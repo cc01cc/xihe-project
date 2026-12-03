@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * PLAN-0605: the dispatch `images[]` payload is built from the admitted message attachment
@@ -22,14 +23,24 @@ import static org.mockito.Mockito.mock;
  */
 class ChatAttachmentServiceAttachmentsJsonTest {
 
+    private final FileStorageService storage = mock(FileStorageService.class);
+    private final FileBindingService bindings = mock(FileBindingService.class);
     private final ChatAttachmentService service = new ChatAttachmentService(
             "png,jpg,jpeg,webp",
-            mock(FileStorageService.class),
-            mock(FileBindingService.class),
+            storage,
+            bindings,
             mock(com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService.class),
             mock(WorkspaceRepository.class),
             mock(WorkspaceMembershipService.class),
             new ObjectMapper());
+
+    @Test
+    void emptyAttachmentLinkIsANoOpBeforeMessageLookup() {
+        service.linkToMessage(List.of(), "not-a-uuid");
+        service.linkToMessage(null, "not-a-uuid");
+
+        verifyNoInteractions(storage, bindings);
+    }
 
     private String ref(String fileId, String type, long size) {
         return String.format("{\"fileId\":\"%s\",\"name\":\"fixture\",\"type\":\"%s\",\"size\":%d}", fileId, type, size);

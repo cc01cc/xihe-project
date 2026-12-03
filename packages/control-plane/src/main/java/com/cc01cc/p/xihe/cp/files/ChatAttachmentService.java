@@ -322,6 +322,9 @@ public class ChatAttachmentService {
 
     @Transactional
     public void linkToMessage(List<String> attachmentIds, String messageId) {
+        if (attachmentIds == null || attachmentIds.isEmpty()) {
+            return;
+        }
         UUID messageUuid;
         try {
             messageUuid = UUID.fromString(messageId);

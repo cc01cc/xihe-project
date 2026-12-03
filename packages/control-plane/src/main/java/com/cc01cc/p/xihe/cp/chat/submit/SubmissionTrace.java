@@ -151,6 +151,9 @@ public class SubmissionTrace {
         // No run_id yet: the Message is durable even if the Run never becomes admissible. The
         // successful admission (or the failed trace) links it below.
         messageRepository.save(userMessage);
+        // The Files binding reads messages through JdbcTemplate; flush this JPA insert first so
+        // the same transaction's attachment binding sees the row it is about to reference.
+        messageRepository.flush();
         if (Message.VISIBILITY_USER.equals(effectiveVisibility)) {
             sessionTitleDeriver.applyToFirstMessage(session, content);
         }
