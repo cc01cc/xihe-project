@@ -42,11 +42,18 @@ fixtureCases=60 probes=1 pass=58 knownGap=3 fail=0
 
 go run ./cmd/xh-go-cp-event-conformance -fixtures ../../spec/events
 total=25 pass=25 knownGap=0 skip=0 fail=0
+
+go test ./internal/eventconformance -run 'TestAutomationOutbox' -v
+6/6 PASS（共享 dedupe 夹具 / 成功幂等 / 8 次退避后 dead-letter / 取消 / 终态不可重开）
 ```
 
 RAG 本轮未跑：`XH_GO_CP_RAG_TEST_DSN` 不存在；已有结果文件是历史读数，
 不能当本轮复跑证据。当前 Go/MoonBit 分域状态见
 `conformance/results/moonbit-skip-matrix.json`。
+
+新增 `internal/eventconformance/automation.go` 是 `spec/events §9` 的纯内存参考模型，
+没有数据库、worker、clock 或 goroutine；测试只冻结契约语义，不接生产队列。
+它仍不是 producer/consumer/retry 的运行时验证。
 
 ## 与 Java 契约的差异
 
@@ -61,9 +68,9 @@ RAG 本轮未跑：`XH_GO_CP_RAG_TEST_DSN` 不存在；已有结果文件是历�
 
 - Go RAG 探针本轮未复跑（无隔离 DSN）。
 - 真实 OpenAPI 生成物与当前 HEAD 的漂移门未在本轮复跑。
-- 没有 producer/consumer/retry 的 event 运行时验证；event 读数是 schema 与
-  dedupe 夹具级。
-- MoonBit BCrypt、atom decisions 未覆盖；其 HTTP 结果中
+- 没有 producer/consumer/retry 的 event 运行时验证；event 读数是 schema、dedupe
+  夹具级，加上纯内存 outbox 语义测试。
+- MoonBit BCrypt 未覆盖；atom decisions 21 个非 canonical 语义用例已覆盖，canonical 仍未覆盖。其 HTTP 结果中
   `auth-lowercase-bearer` 是显式 SKIP，不是 PASS。
 
 ## 旧结论纠正

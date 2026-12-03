@@ -129,6 +129,18 @@
 - 仍未支持：JWT issuer/audience、clock skew、密钥轮换、constant-time Bearer 比较。
 - 本切片不接入生产认证，不新增阻断门，不阻塞 MVP。
 
+## atom-decisions 语义夹具
+
+- `atom_fixture.mbt` 做只读结构/计数校验：契约名、版本、22 个用例（21 个可评估
+  + 1 个 canonical）、10 个 action atom、3 个 capability atom、1 个 instance-only atom。
+- `atom_eval.mbt` 实现 21 个非 canonical 用例：层级求交、结构化 `*`/`**` glob、
+  `fs:` 前缀、credential 资源、scope/capability、grant-write 与 unknown action。
+- `atom_eval_test.mbt` 消费共享 `spec/fixtures/auth-policy/atom-decisions.json`，
+  21/21 语义用例 PASS，canonical 1 例显式 `skip`。
+- 两处测试都使用 `reject_duplicate_keys=true`；未知 gate 记为 `unknown_gate`。
+- canonical 用例（规范化 JSON + SHA256）未在 MoonBit 侧实现，不得把它写成语义通过。
+- BCrypt 仍未覆盖：需要纯 MoonBit Blowfish/BCrypt 实现或最小 FFI，本轮未引入。
+
 ## 不承诺项
 
 - 不实现 JWT、workspace、policy、数据库、RAG、Agent、Runtime、MCP、SSE 或业务 handler。

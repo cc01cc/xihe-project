@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub fn atom_results_json(Array[AtomCaseResult]) -> String
+
 pub fn base64url_decode(String) -> Bytes?
 
 pub fn base64url_encode(Bytes) -> String
@@ -24,9 +26,13 @@ pub fn handle_request(Config, @http.Request) -> Response
 
 pub fn hmac_sha256(String, String) -> Bytes
 
+pub fn inspect_atom_fixture(String) -> AtomFixtureSummary?
+
 pub fn parse_non_negative_int(String, Int32) -> Int32
 
 pub fn results_json(Array[JwtCaseResult]) -> String
+
+pub fn run_atom_fixture(String) -> Array[AtomCaseResult]
 
 pub fn run_fixture(String) -> Array[JwtCaseResult]
 
@@ -41,6 +47,33 @@ pub fn split_jwt(String) -> (String, String, String)?
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AtomCaseResult {
+  id : String
+  expected : String
+  actual : String
+  expected_code : String
+  actual_code : String
+}
+
+pub(all) struct AtomFixtureSummary {
+  contract : String
+  version : Int32
+  total_cases : Int32
+  evaluated_cases : Int32
+  canonical_cases : Int32
+  action_atoms : Int32
+  capability_atoms : Int32
+  instance_only_atoms : Int32
+  unknown_gate : String
+}
+
+pub(all) struct AtomFixtures {
+  action_atoms : Array[String]
+  capability_atoms : Array[String]
+  instance_only : Array[String]
+}
+
 pub(all) struct Config {
   token : String
   commit : String?

@@ -74,6 +74,13 @@ The JWT runner loads the shared auth-policy fixture through an absolute path,
 evaluates all cases, and writes `conformance/results/jwt-fixtures.json`. It
 exits non-zero if any expected verdict differs.
 
+The atom fixture tests read `spec/fixtures/auth-policy/atom-decisions.json`
+without copying constants. `atom_eval.mbt` covers all 21 non-canonical cases:
+level intersection, structured `*`/`**` globs, `fs:` prefixes, credential
+resources, scope/capability, grant-write and unknown actions. The canonical
+case (normalized JSON plus SHA-256) is explicitly skipped rather than counted as
+a pass. BCrypt vectors are not covered.
+
 Fixture runner command:
 
 ```powershell
@@ -92,6 +99,10 @@ The current HTTP/auth fixture intentionally marks one gap: `auth-lowercase-beare
 RFC 6750 says the auth scheme is case-insensitive; this slice only accepts the
 exact `Bearer ` prefix, so a lowercase `bearer` request is a 401 today. That is
 an explicit gap, not a compatibility claim.
+
+`moon test --target native` currently runs 16 tests. It includes the 26-case
+JWT fixture, the 22-case atom structure guard and the 21 non-canonical atom
+semantics cases; the canonical atom case and BCrypt remain unsupported.
 
 The bearer token is still plain equality, not constant-time comparison. Do not
 reuse this slice as production authentication.

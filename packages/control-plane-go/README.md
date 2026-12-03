@@ -124,3 +124,18 @@ Current result: 60 fixture cases (26 JWT, 12 BCrypt, 22 atom decisions) plus one
 BCrypt long-password probe. The two JWT known gaps (`iss`/`aud` not validated and
 missing `exp` accepted) are recorded as `KNOWN_GAP`; the BCrypt 73-byte match
 probe reproduces the manifest's truncation asymmetry.
+
+## Event automation semantics
+
+`internal/eventconformance/automation.go` is a pure in-memory reference model for
+`spec/events` §9. It has no database, worker, clock or goroutine. It freezes:
+
+- `(subscriptionId, dedupeKey)` identity and one side effect per delivery;
+- the same delivery id on claim/replay;
+- retry after 2s, 4s, 8s ... capped at 300s;
+- dead-letter on the eighth failure, with no automatic revival;
+- cancellation of pending deliveries without reopening terminal states.
+
+`automation_test.go` also runs the shared `dedupeCases` manifest through this
+model. The six outbox tests plus the existing 25-case catalog/schema/semantics
+suite do not establish producer/consumer runtime parity.
