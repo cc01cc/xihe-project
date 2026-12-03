@@ -1,0 +1,10 @@
+import {
+  "moonbit-community/postgres/client",
+  "moonbitlang/async",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
