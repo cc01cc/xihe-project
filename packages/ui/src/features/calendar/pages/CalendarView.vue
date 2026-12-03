@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import CalendarEventCard from "../components/CalendarEventCard.vue";
 import CalendarEventForm from "../components/CalendarEventForm.vue";
+import CalendarDayPeek from "../components/CalendarDayPeek.vue";
 import CalendarMonthView from "../components/CalendarMonthView.vue";
 import CalendarSidebar from "../components/CalendarSidebar.vue";
 import CalendarWeekView from "../components/CalendarWeekView.vue";
@@ -44,6 +45,7 @@ import {
     type CalendarDateWindow,
     type CalendarScheduleLayout,
 } from "../components/calendarTime";
+import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
 
 const route = useRoute();
 const { t, locale } = useI18n();
@@ -70,6 +72,12 @@ const showPersonal = ref(true);
 const showTeam = ref(true);
 let loadSequence = 0;
 let busySequence = 0;
+const focusTarget = computed(() => parseFocusTarget(route.query));
+const focusedCalendarId = computed(() => focusIdFor(focusTarget.value, "calendar"));
+const focusedCalendarEvent = computed(
+    () => events.value.find((event) => event.id === focusedCalendarId.value) ?? null,
+);
+let focusApplied = false;
 
 const visibleEvents = computed(() => (showPersonal.value ? events.value : []));
 const visibleBusyBlocks = computed(() => (showTeam.value ? busyBlocks.value : []));
@@ -247,6 +255,35 @@ function selectGridEventAt(eventId: string): void {
     if (selected) anchorDate.value = startOfLocalDay(new Date(selected.startsAt));
 }
 
+function openPeekEvent(eventId: string): void {
+    selectGridEventAt(eventId);
+    scheduleLayout.value = "week";
+    actualLayout.value = "week";
+}
+
+/**
+ * `?focus=calendar:<id>` is a cross-page deep link. Resolve it only after the
+ * event list for the active view has loaded: switching views or guessing a
+ * workspace before that would land on the wrong month or hide the entity.
+ */
+function applyCalendarFocus(): void {
+    if (focusApplied) return;
+    const focused = focusedCalendarEvent.value;
+    if (!focused) return;
+    focusApplied = true;
+    const target = startOfLocalDay(new Date(focused.startsAt));
+    anchorDate.value = target;
+    actualSelectedDate.value = target;
+    selectedGridEventId.value = focused.id;
+    if (focused.view === "actual") {
+        activeView.value = "actual";
+        actualLayout.value = "week";
+    } else {
+        activeView.value = "schedule";
+        scheduleLayout.value = "week";
+    }
+}
+
 function syncMonthSelection(date: Date): void {
     const target = startOfLocalDay(date);
     actualSelectedDate.value = target;
@@ -342,6 +379,7 @@ async function load(): Promise<void> {
         );
         if (sequence !== loadSequence) return;
         events.value = Array.isArray(response.events) ? response.events : [];
+        applyCalendarFocus();
         syncActualSelection();
         if (
             selectedGridEventId.value &&
@@ -715,6 +753,14 @@ onMounted(() => {
                             :selected-key="selectedGridKey"
                             @select="selectDate"
                         />
+                        <CalendarDayPeek
+                            v-if="scheduleLayout === 'month'"
+                            class="mt-2"
+                            :events="visibleEvents"
+                            :date="anchorDate"
+                            :focused-event-id="selectedGridEventId"
+                            @open="openPeekEvent"
+                        />
                         <div v-else class="flex flex-col gap-2">
                             <CalendarEventCard
                                 v-for="event in visibleEvents"
@@ -856,6 +902,12 @@ onMounted(() => {
                                 :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
                                 :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
                                 @select="syncMonthSelection"
+                            />
+                            <CalendarDayPeek
+                                :events="visibleEvents"
+                                :date="actualSelectedDate"
+                                :focused-event-id="focusedCalendarId ?? ''"
+                                @open="openPeekEvent"
                             />
                             <section
                                 v-if="actualDayEvents.length > 0"

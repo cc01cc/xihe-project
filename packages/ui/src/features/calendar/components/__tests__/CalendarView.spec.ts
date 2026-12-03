@@ -386,6 +386,17 @@ describe("CalendarView", () => {
         );
     });
 
+    it("resolves ?focus=calendar:<id> to the event's day and week view", async () => {
+        routeState.query = { workspaceId: "ws-1", focus: "calendar:evt-1" };
+        const view = await mountView();
+
+        expect(view.get('[data-testid="calendar-layout-week"]').attributes("aria-pressed")).toBe(
+            "true",
+        );
+        expect(view.get('[data-testid="calendar-period-label"]').text()).toContain("2026");
+        expect(view.get('[data-testid="calendar-event-evt-1"]').exists()).toBe(true);
+    });
+
     it("keeps one calendar sidebar and filters personal and team sources independently", async () => {
         const view = await mountView();
 
