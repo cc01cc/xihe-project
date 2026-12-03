@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -11,6 +13,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -42,17 +47,34 @@ public class CredentialTokenSubstitutionService {
     private final RunLeaseStatusPort runs;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
+    private final EgressDlpPolicy dlp;
+    private final EgressDlpPolicy.BindingResolver bindings;
+    private final boolean dlpBindingLookupEnabled;
 
+    @Autowired
     public CredentialTokenSubstitutionService(CredentialLeaseService leases,
             PolicyEngine policy,
             RunLeaseStatusPort runs,
             AuditLogger audit,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            EgressDlpPolicy dlp,
+            EgressDlpPolicy.BindingResolver bindings,
+            @Value("${cp.egress.dlp.binding-lookup-enabled:true}") boolean dlpBindingLookupEnabled) {
         this.leases = leases;
         this.policy = policy;
         this.runs = runs;
         this.audit = audit;
         this.objectMapper = objectMapper;
+        this.dlp = dlp == null ? EgressDlpPolicy.observeByDefault() : dlp;
+        this.bindings = bindings == null ? EgressDlpPolicy.BindingResolver.EMPTY : bindings;
+        this.dlpBindingLookupEnabled = dlpBindingLookupEnabled;
+    }
+
+    CredentialTokenSubstitutionService(CredentialLeaseService leases, PolicyEngine policy,
+            RunLeaseStatusPort runs, AuditLogger audit, ObjectMapper objectMapper,
+            EgressDlpPolicy dlp) {
+        this(leases, policy, runs, audit, objectMapper, dlp,
+                EgressDlpPolicy.BindingResolver.EMPTY, true);
     }
 
     /** Identity and correlation facts for one tool call. */
@@ -111,10 +133,15 @@ public class CredentialTokenSubstitutionService {
         if (!arguments.isObject()) {
             return unchanged(body);
         }
-        Work work = new Work(context, policyContext);
+        Work work = new Work(context, policyContext, toolName, (ObjectNode) arguments);
         substituteArguments(toolName, (ObjectNode) arguments, work);
 
         audit(work, toolName);
+        if (work.dlpViolation != null && work.dlpViolation.blocked()) {
+            throw new CpApiException(HttpStatus.FORBIDDEN,
+                    "EGRESS_CREDENTIAL_TARGET_UNBOUND",
+                    "Credential use is denied for an unbound or mismatched outbound target");
+        }
         if (work.replacements == 0) {
             return unchanged(body);
         }
@@ -241,6 +268,7 @@ public class CredentialTokenSubstitutionService {
                 }
             } else {
                 result.append(resolution.resolved().secretValue());
+                work.observeDlp(resolution.credentialId(), field);
                 work.replacements++;
                 String auditField = field == null || field.isBlank() ? "arguments" : field;
                 work.totalFields.merge(auditField, 1, Integer::sum);
@@ -293,6 +321,11 @@ public class CredentialTokenSubstitutionService {
                             + " credentialId=" + denied.getKey()
                             + " result=denied reason=" + denied.getValue());
         }
+        if (work.dlpAudit != null) {
+            audit.record(work.context.sessionId(), toolName,
+                    "egress_dlp_credential_target",
+                    work.dlpAudit);
+        }
     }
 
     private static String value(String value) {
@@ -309,6 +342,22 @@ public class CredentialTokenSubstitutionService {
 
     private static boolean isControlField(String field) {
         return field != null && CONTROL_FIELDS.contains(field.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private static String dlpTargetHost(ObjectNode arguments) {
+        if (arguments == null) {
+            return "";
+        }
+        for (String field : List.of("url", "uri", "targetUrl", "target_url", "endpoint", "baseUrl")) {
+            JsonNode value = arguments.get(field);
+            if (value != null && value.isTextual()) {
+                String host = EgressDlpPolicy.hostFromUrl(value.asText());
+                if (!host.isBlank()) {
+                    return host;
+                }
+            }
+        }
+        return "";
     }
 
     private static boolean isHeaderMap(String field) {
@@ -349,16 +398,23 @@ public class CredentialTokenSubstitutionService {
     private final class Work {
         private final Context context;
         private final PolicyContext policyContext;
+        private final String toolName;
+        private final ObjectNode arguments;
         private final Map<String, Resolution> resolutions = new LinkedHashMap<>();
         private final Map<String, Integer> totalFields = new LinkedHashMap<>();
         private final Map<String, Map<String, Integer>> byCredentialField =
                 new LinkedHashMap<>();
         private final Map<String, String> denied = new LinkedHashMap<>();
+        private EgressDlpPolicy.Decision dlpViolation;
+        private String dlpAudit;
         private int replacements;
 
-        private Work(Context context, PolicyContext policyContext) {
+        private Work(Context context, PolicyContext policyContext,
+                String toolName, ObjectNode arguments) {
             this.context = context;
             this.policyContext = policyContext;
+            this.toolName = toolName;
+            this.arguments = arguments;
         }
 
         private Resolution resolution(String token) {
@@ -387,6 +443,33 @@ public class CredentialTokenSubstitutionService {
                 return new Resolution(null, value.credentialId(), "credential_use_denied");
             }
             return new Resolution(value, value.credentialId(), null);
+        }
+
+        private void observeDlp(String credentialId, String field) {
+            if (dlpAudit != null || credentialId == null) {
+                return;
+            }
+            String target = dlpTargetHost(arguments);
+            if (target.isBlank()) {
+                return;
+            }
+            EgressDlpPolicy.BindingFacts facts = dlpBindingLookupEnabled
+                    ? bindings.find(credentialId).orElse(null) : null;
+            EgressDlpPolicy.Decision decision =
+                    dlp.evaluate(target, facts, credentialId, toolName);
+            String auditDetail = "runId=" + value(context.runId())
+                    + " toolCallId=" + value(context.toolCallId())
+                    + " credentialId=" + credentialId
+                    + " field=" + value(field)
+                    + " targetHost=" + value(decision.targetHost())
+                    + " bound=" + decision.credentialTargetBound()
+                    + " reason=" + decision.reason()
+                    + " mode=" + decision.mode().name().toLowerCase(java.util.Locale.ROOT)
+                    + " outcome=" + decision.outcome().name().toLowerCase(java.util.Locale.ROOT);
+            if (decision.blocked()) {
+                dlpViolation = decision;
+            }
+            dlpAudit = auditDetail;
         }
     }
 

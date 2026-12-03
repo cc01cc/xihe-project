@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -52,7 +55,8 @@ class CredentialTokenSubstitutionServiceTest {
     @BeforeEach
     void setUp() {
         service = new CredentialTokenSubstitutionService(
-                leases, policy, runs, audit, objectMapper);
+                leases, policy, runs, audit, objectMapper,
+                EgressDlpPolicy.observeByDefault());
         runId = UUID.randomUUID();
         context = new CredentialTokenSubstitutionService.Context(
                 "user-1", runId.toString(), "principal-1",
@@ -211,6 +215,68 @@ class CredentialTokenSubstitutionServiceTest {
 
         assertEquals(2, result.replacements());
         verify(leases).resolveVariableToken(eq(TOKEN), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void observeLetsAnUnboundCredentialTargetThroughAndAuditsIt() throws Exception {
+        stubResolvedToken();
+        String body = body("remote_search", """
+                {"url":"https://unbound.example.test/search",
+                 "query":"xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8"}
+                """);
+
+        CredentialTokenSubstitutionService.Result result =
+                service.substitute("remote_search", body, context);
+
+        JsonNode args = objectMapper.readTree(result.body()).path("params").path("arguments");
+        assertEquals(SECRET, args.path("query").asText());
+        assertTrue(result.changed());
+        verify(audit).record(eq("session-1"), eq("remote_search"),
+                eq("egress_dlp_credential_target"), anyString());
+    }
+
+    @Test
+    void enforceRejectsUnboundTargetAndDoesNotLeakTheSecret() throws Exception {
+        stubResolvedToken();
+        EgressDlpPolicy enforcing = new EgressDlpPolicy(
+                EgressDlpPolicy.Mode.ENFORCE, java.util.List.of());
+        CredentialTokenSubstitutionService guarded = new CredentialTokenSubstitutionService(
+                leases, policy, runs, audit, objectMapper, enforcing);
+        String body = body("remote_search", """
+                {"url":"https://unbound.example.test/search",
+                 "query":"xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8"}
+                """);
+
+        CpApiException denied = assertThrows(CpApiException.class,
+                () -> guarded.substitute("remote_search", body, context));
+
+        assertEquals("EGRESS_CREDENTIAL_TARGET_UNBOUND", denied.getCode());
+        assertFalse(denied.getMessage().contains(TOKEN));
+        assertFalse(denied.getMessage().contains(SECRET));
+        verify(audit).record(eq("session-1"), eq("remote_search"),
+                eq("egress_dlp_credential_target"), anyString());
+    }
+
+    @Test
+    void enforceAllowsAnAlreadyBoundHost() throws Exception {
+        stubResolvedToken();
+        EgressDlpPolicy.BindingResolver resolver = credentialId -> Optional.of(
+                new EgressDlpPolicy.BindingFacts(CREDENTIAL_ID, "api.example.test"));
+        EgressDlpPolicy enforcing = new EgressDlpPolicy(
+                EgressDlpPolicy.Mode.ENFORCE, java.util.List.of());
+        CredentialTokenSubstitutionService guarded = new CredentialTokenSubstitutionService(
+                leases, policy, runs, audit, objectMapper, enforcing, resolver, true);
+        String body = body("remote_search", """
+                {"url":"https://api.example.test/v1/search",
+                 "query":"xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8"}
+                """);
+
+        CredentialTokenSubstitutionService.Result result =
+                guarded.substitute("remote_search", body, context);
+
+        JsonNode args = objectMapper.readTree(result.body()).path("params").path("arguments");
+        assertEquals(SECRET, args.path("query").asText());
+        assertTrue(result.changed());
     }
 
     @Test
