@@ -60,11 +60,16 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // D-1229：左栏头改成区头（不再显示工作区名、也不再是导航按钮）⇒
-        // 「回到工作区页」的入口是全局 rail 的「工作台」模块。
+        // 最终层级是「工作台 > 工作区 > 会话」：全局 rail 的「工作台」落到选择面，
+        // 选择本工作区后进入会话索引。
         await page.getByTestId("global-rail-module-workbench").click();
+        await page.waitForURL("**/workbench");
+        await expect(page.getByTestId("workspace-picker")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await page.getByTestId(`workspace-picker-item-${workspaceId}`).click();
         await page.waitForURL(`**/workbench/${workspaceId}`);
-        await expect(page.getByTestId("workspace-workbench")).toBeVisible({
+        await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);

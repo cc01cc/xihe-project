@@ -44,7 +44,7 @@ import {
     RAIL_WIDTH,
 } from "../../src/composables/useWorkspaceLayout";
 
-const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
+const SESSION_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 
 interface Reading {
     /** nav 面板（splitter panel #1）的真实几何宽度（小数，别取整：取整会把 0.5px 的差别抹掉）。 */
@@ -169,7 +169,7 @@ async function dragHandle(page: Page, testid: string, deltas: number[]): Promise
 
 async function openWorkbench(page: Page): Promise<void> {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.goto(WORKSPACE_PATH);
+    await page.goto(SESSION_PATH);
     await page.waitForSelector('[data-testid="workspace-workbench"]', {
         state: "attached",
         timeout: EXPECT_TIMEOUT_MS,

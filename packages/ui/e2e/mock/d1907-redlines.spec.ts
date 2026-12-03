@@ -284,7 +284,8 @@ test.describe("task-125：D-1907 红线（现行 workbench 双容器）", () => 
         expect(await mainRowIds(page)).toEqual([]);
 
         await page.reload();
-        await page.locator('[data-testid="workspace-main"]').waitFor({
+        // 关闭最后一个主栏会话页签后回到工作区根页；根页现在是会话索引，不是旧容器页。
+        await page.locator('[data-testid="workspace-sessions-index"]').waitFor({
             state: "visible",
             timeout: EXPECT_TIMEOUT_MS,
         });

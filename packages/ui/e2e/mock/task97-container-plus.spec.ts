@@ -7,7 +7,7 @@
 // 判据原文（D-1754 ②，用户：「参考浏览器设计，就在标签页最右侧，但是不会被溢出挤掉或者消失」）：
 //   a. 位置 = 页签行**最右端**（浏览器 tab strip 的 + 语义），不是页签流末尾
 //   b. 溢出时 + **固定、不随滚动移动**（不与滚动容器同一滚动轴）
-//   c. 任何页签数量（0 / 1 / 多 / 溢出）下 + **恒可见**，不得被 flex 挤压成 0 宽
+//   c. e2e 覆盖 1 / 多 / 溢出页签下 + **恒可见**，不得被 flex 挤压成 0 宽
 //
 // 两处口径已由 Lead 裁（2026-11-17）：
 //   ① a 的「最右端」= **紧贴页签右侧、窗口控件（pin/focus/close）之前** —— 落在 close 右边是
@@ -23,16 +23,14 @@
 // 与本文件的关系：判据 a 只要求「+ 在窗口控件之前」，**不依赖 pin 按钮是否存在** ⇒ 断言取「控件族
 // 存在者最小 x」，pin 退场当天不会假红（写死 `dock-mode-toggle` 会在退场当天变成找不到元素的假红）。
 //
-// 0 页签态的诚实处理：`+` 恒可见要求行在 0 页签时也渲染（D-1757 裁③ 只给 main 传 allowEmpty），
-// 但该状态在产品路径是否可达尚未证实 ⇒ 用例先探针，不可达就 `test.skip` 并打印读数，
-// **不写成「满足」**（D-1782：没测到的判据不能算通过）。
+// 0 页签态已从 e2e 退役：工作区根页现在是会话索引，不再渲染旧容器行；
+// allowEmpty 由 WorkspaceContainerTabs.spec.ts 的组件级判据继续守护。
 import { expect, test, type Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { dockPlus, type DockPanelId } from "../helpers/dock";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const LAYOUT_KEY = "xihe-layout-ws:" + WORKSPACE_ID;
 /** 四个会话夹具：多页签/溢出两态都靠它的 openTabs 累积。 */
 const SESSIONS = ["task97-a", "task97-b", "task97-c", "task97-d"] as const;
 /** 右栏「窗口控件族」候选 testid：pin 正在随浮窗退场，故用「存在者取最小 x」而不是写死一个。 */
@@ -424,33 +422,6 @@ test.describe("task-97 容器页签行「+」（D-1754 ②）", () => {
         // WCAG 2.2 SC 2.5.8 的 24px 是仓内既有命中盒口径（close 按钮 min-h-7 = 28px，4px 栅格）。
         expect(multi.width, "多页签下 + 命中盒 ≥24px（不被挤压）").toBeGreaterThanOrEqual(24);
         await expect(plus(page, "main"), "多页签下 + 仍可见").toBeVisible();
-    });
-
-    test("判据 c-零：0 页签态下行在、+ 恒可见（2026-11-17 实测可达）", async ({ page }) => {
-        await setupMockAuth(page, {});
-        await setupMockSessions(page, {
-            sessions: [{ id: SESSIONS[0], title: SESSIONS[0] }],
-        });
-        // 真 0 态探针：直接落裸工作区入口，并清掉本 context 的布局持久化键 ——
-        // 不然任何先导航过会话的足迹都会残留在 openTabs 里，量到的不是 0 态。
-        await page.goto(`/workbench/${WORKSPACE_ID}`);
-        await page.evaluate((key) => localStorage.removeItem(key), LAYOUT_KEY);
-        await page.goto(`/workbench/${WORKSPACE_ID}`);
-        await page.locator('[data-testid="workspace-main"]').waitFor({
-            state: "visible",
-            timeout: EXPECT_TIMEOUT_MS,
-        });
-        const tabs = await row(page, "main").locator('[role="tab"]').count();
-        log("judgeC0", { mainTabs: tabs });
-        test.skip(
-            tabs > 0,
-            `0 页签态当前不可达（实测 main 行 ${tabs} 个页签）⇒ 本条判据未实测，不写「满足」`,
-        );
-        // 可达时才走到这里：行必须在（allowEmpty，D-1757 裁③ 只给 main），+ 必须可见。
-        await expect(row(page, "main"), "0 页签时 main 行仍须渲染（allowEmpty）").toBeVisible();
-        await expect(plus(page, "main"), "0 页签时 + 恒可见").toBeVisible({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
     });
 
     test("行为：点击 = 打开新面板（main → 新建会话流；right → 重开页签出现）", async ({ page }) => {
