@@ -95,7 +95,7 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     const active = computed(() => allItems.value.find((item) => item.name === route.name));
 
     /**
-     * 面包屑三段：`工作区`（根，可点）→ `<工作区名或 id>`（不可点，是当前容器）→ `<页>`（当前页）。
+     * 面包屑三段：`工作台`（全局 picker）→ `<工作区名或 id>`（工作区根页）→ `<页>`（当前页）。
      * 无独立页名的路由（如聊天页）不追加同义段，不出现「工作区 › 工作区」这种重复。
      *
      * <p><b>task-297 修的是「三段只渲染两段」</b>：本函数一直算 `container`，但

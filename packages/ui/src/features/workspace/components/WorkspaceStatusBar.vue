@@ -51,7 +51,7 @@ import { useCpConnectionStore } from "../../../stores/cpConnection";
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { WORKSPACE_PICKER_PATH } from "../../../lib/routes";
-import { clearTabWorkspace } from "../../../lib/workspaceContext";
+import { navigateToWorkspacePicker } from "../../../lib/workspacePickerNavigation";
 
 const { t } = useI18n();
 const agentStore = useAgentStore();
@@ -79,7 +79,7 @@ const cpConnection = useCpConnectionStore();
 const showSandboxReading = computed(() => auth.workspace?.executionMode === "windows-host");
 /**
  * 面包屑（task-160 从 `WorkspaceSecondaryNav` **整段搬来**，不是重写）：
- * 三段 `工作区（可点）→ 工作区名（不可点）→ 当前页（aria-current="page"）`。
+ * 三段 `工作台（全局 picker）→ 工作区名（工作区根页）→ 当前页（aria-current="page"）`。
  * 末段的 `aria-current="page"` 由 vendor 的 `BreadcrumbPage` 自带（`BreadcrumbPage.vue:16`），
  * 根段与中间段都不写 `aria-current`，否则属性计数会出现两个。
  */
@@ -105,9 +105,22 @@ const workbenchPickerPath = WORKSPACE_PICKER_PATH;
  * action: clear the tab context, then navigate to the picker entry.
  */
 const router = useRouter();
-function openWorkbenchPicker(): void {
-    clearTabWorkspace();
-    void router.push(workbenchPickerPath);
+function isPlainLeftClick(event: MouseEvent): boolean {
+    return (
+        event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+    );
+}
+
+function openWorkbenchPicker(event: MouseEvent): void {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    navigateToWorkspacePicker(router);
+}
+
+function openWorkspaceRoot(event: MouseEvent): void {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    void router.push(trail.value.container.path);
 }
 
 /**
@@ -251,7 +264,7 @@ const usageCostTitle = computed(() =>
         data-testid="workspace-status-bar"
         class="flex h-6 shrink-0 items-center gap-3 border-t bg-muted/20 px-3 text-xs text-muted-foreground max-md:hidden"
     >
-        <!-- 面包屑（task-160：从二级导航整段搬来；三段顺序与可点/不可点划分原样保留）。 -->
+        <!-- 面包屑（task-160：从二级导航整段搬来；三段分别承担 picker / 工作区 / 当前页）。 -->
         <Breadcrumb
             data-testid="workspace-breadcrumb"
             :aria-label="t('workspaceNav.breadcrumbLabel')"
@@ -261,31 +274,30 @@ const usageCostTitle = computed(() =>
                 <BreadcrumbItem>
                     <BreadcrumbLink as-child class="hover:text-foreground">
                         <!--
-                            根段不是当前页：不挂 `aria-current`。这里是 button，不是 RouterLink，
-                            不会再由 vue-router 自动注入；末段 `BreadcrumbPage` 保留唯一的 page。
+                            根段不是当前页：不挂 `aria-current`。点击仍由统一 picker
+                            导航动作处理，末段 `BreadcrumbPage` 保留唯一的 page。
                         -->
-                        <button
-                            type="button"
+                        <a
                             data-testid="workspace-breadcrumb-workbench"
+                            :href="workbenchPickerPath"
                             class="cursor-pointer"
                             @click="openWorkbenchPicker"
                         >
                             {{ moduleLabel }}
-                        </button>
+                        </a>
                     </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
-                <!--
-                    task-297：中间段 = **哪个工作区**（不可点：与第一段同址，两段相邻去同一处等于重复链接）。
-                    不用 `BreadcrumbPage`：它硬写 `aria-current="page"`，一页只能有一个且属于末段。
-                -->
+                <!-- 中间段 = 哪个工作区；可从任何工作区页或具体会话返回该工作区会话索引。 -->
                 <BreadcrumbItem>
-                    <span
+                    <a
                         data-testid="workspace-breadcrumb-container"
-                        class="max-w-[16rem] truncate"
+                        :href="trail.container.path"
+                        class="max-w-[16rem] cursor-pointer truncate hover:text-foreground"
+                        @click="openWorkspaceRoot"
                     >
                         {{ trail.container.label }}
-                    </span>
+                    </a>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator v-if="trail.page || sessionPageLabel" />
                 <BreadcrumbItem v-if="trail.page || sessionPageLabel">

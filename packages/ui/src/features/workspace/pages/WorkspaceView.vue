@@ -17,7 +17,7 @@ import {
 } from "../../../lib/errorMessages";
 import { clearTabWorkspace } from "../../../lib/workspaceContext";
 import { toast } from "vue-sonner";
-import { FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } from "@lucide/vue";
+import { ArrowLeft, FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
@@ -436,6 +436,21 @@ function openWorkspaceSession(targetSessionId: string): void {
     void router.push(workspaceSessionPath(workspaceId.value, targetSessionId));
 }
 
+function backToWorkspaceSessions(event: MouseEvent): void {
+    if (
+        !workspaceId.value ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+    ) {
+        return;
+    }
+    event.preventDefault();
+    void router.push(workspacePath(workspaceId.value));
+}
+
 async function confirmCreateAgentSession() {
     // task-1366：选择 agent 不是建会话的强制路径 —— 空选择 = 先建空会话，稍后发消息/再选 TO。
     const result = await submitAgentSession(selectedAgentPrincipalId.value, false);
@@ -580,6 +595,18 @@ watch(isMobileViewport, (mobile) => {
             data-testid="session-topbar"
             class="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/5 pl-3 pr-0 text-xs text-muted-foreground"
         >
+            <a
+                v-if="isMobileViewport && workspaceId"
+                data-testid="session-back-to-workspace"
+                :href="workspacePath(workspaceId)"
+                class="inline-flex min-h-7 shrink-0 items-center gap-1 rounded px-1 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="t('workspaceNav.sessionsIndex')"
+                :title="t('workspaceNav.sessionsIndex')"
+                @click="backToWorkspaceSessions"
+            >
+                <ArrowLeft class="size-3.5" aria-hidden="true" />
+                <span>{{ t("workspaceNav.sessionsIndex") }}</span>
+            </a>
             <span
                 data-testid="workspace-session-title"
                 class="sr-only"

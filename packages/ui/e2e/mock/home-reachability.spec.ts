@@ -9,7 +9,17 @@ import { MOCK_DEFAULT_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./h
  */
 const SESSION_ID = "33333333-3333-4333-8333-333333333333";
 
-const DESTINATIONS = [
+interface ReachableDestination {
+    name: string;
+    linkTestId: string;
+    /** The href rendered on the link; legacy aliases may differ from the canonical landing path. */
+    href?: string;
+    /** Canonical pathname after router redirects. */
+    path: string;
+    surfaceTestId: string;
+}
+
+const DESTINATIONS: readonly ReachableDestination[] = [
     {
         name: "calendar",
         linkTestId: "workspace-picker-link-calendar",
@@ -30,7 +40,7 @@ const DESTINATIONS = [
     },
 ] as const;
 
-const DRAWER_DESTINATIONS = [
+const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
     {
         name: "calendar",
         linkTestId: "sidebar-global-calendar",
@@ -52,7 +62,8 @@ const DRAWER_DESTINATIONS = [
     {
         name: "workspace-picker",
         linkTestId: "sidebar-all-workspaces",
-        path: "/workspace",
+        href: "/workspace",
+        path: "/workbench",
         surfaceTestId: "workspace-picker",
     },
 ] as const;
@@ -116,7 +127,7 @@ async function clickEveryDestinationFromHome(page: Page): Promise<void> {
     for (const destination of DESTINATIONS) {
         await openHome(page);
         const link = page.getByTestId(destination.linkTestId);
-        await expect(link).toHaveAttribute("href", destination.path);
+        await expect(link).toHaveAttribute("href", destination.href ?? destination.path);
         await link.click();
         await expect(page).toHaveURL((url) => url.pathname === destination.path, {
             timeout: 8_000,
@@ -195,7 +206,7 @@ test.describe("首页点击可达性", () => {
                 await expect(layer).toBeVisible();
                 const link = page.getByTestId(destination.linkTestId);
                 await expect(link).toBeVisible();
-                await expect(link).toHaveAttribute("href", destination.path);
+                await expect(link).toHaveAttribute("href", destination.href ?? destination.path);
 
                 // 普通 click：不使用 force，也不放宽 actionability。
                 await link.click();

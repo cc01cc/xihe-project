@@ -11,7 +11,13 @@ import {
     GLOBAL_RAIL_OPEN_WIDTH_MIN,
     useGlobalRailState,
 } from "./globalRailState";
-import { GLOBAL_MODULES, moduleForPath, type GlobalModuleId } from "../../lib/globalModules";
+import {
+    GLOBAL_MODULES,
+    WORKBENCH_PATH,
+    moduleForPath,
+    type GlobalModuleId,
+} from "../../lib/globalModules";
+import { navigateToWorkspacePicker } from "../../lib/workspacePickerNavigation";
 import {
     Sidebar,
     SidebarContent,
@@ -127,6 +133,10 @@ function isModuleActive(moduleId: GlobalModuleId) {
 }
 
 function navigate(path: string) {
+    if (path === WORKBENCH_PATH) {
+        navigateToWorkspacePicker(router);
+        return;
+    }
     void router.push(path);
 }
 

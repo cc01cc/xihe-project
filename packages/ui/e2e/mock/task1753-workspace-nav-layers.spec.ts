@@ -88,7 +88,7 @@ for (const width of [1440, 1920]) {
         await page.goto(`/workbench/${WS_A}`);
         await expect(navBand(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
-        // ① 工作台只存在于全局 rail；进入工作区后只有八个工作区能力页签。
+        // ① 工作台只存在于全局 rail；进入工作区后只有工作区能力页签。
         const toggle = page.getByTestId("global-rail-toggle");
         if ((await toggle.getAttribute("aria-expanded")) === "false") {
             await toggle.click();
@@ -97,17 +97,19 @@ for (const width of [1440, 1920]) {
         await expect(globalWorkbench).toContainText("工作台");
         await expect(page.getByTestId("workspace-nav-workbench")).toHaveCount(0);
         const tabs = navBand(page).getByRole("tab");
-        await expect(tabs).toHaveCount(8);
+        await expect(tabs).toHaveCount(9);
         await expect(tabs).toHaveText([
             "概览",
             "任务",
             "决策",
             "成员",
+            "个人记事本",
             "资源",
             "自动化任务",
             "环境",
             "设置",
         ]);
+        await expect(navBand(page).getByRole("tab", { name: "工作台" })).toHaveCount(0);
 
         // ② 面包屑三段：工作台 › Alpha 工作区 › 会话索引。
         await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话索引");
@@ -227,4 +229,96 @@ test("task-1753：会话页保留工作区名面包屑，但不挂工作区二�
     });
     await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
     await expect(page.getByTestId("workspace-breadcrumb-container")).toHaveText(WS_A_NAME);
+});
+
+test("task-1753：从工作区点击全局「工作台」回到 picker，不弹回原工作区", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await bootstrap(
+        page,
+        [
+            { id: WS_A, name: WS_A_NAME },
+            { id: WS_B, name: WS_B_NAME },
+        ],
+        [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    );
+
+    await page.goto(`/workbench/${WS_A}/session/s-a1`);
+    await expect(page.getByTestId("workspace-conversation")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+
+    const toggle = page.getByTestId("global-rail-toggle");
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+        await toggle.click({ timeout: ACTION_TIMEOUT_MS });
+    }
+    await page.getByTestId("global-rail-module-workbench").click({
+        timeout: ACTION_TIMEOUT_MS,
+    });
+
+    await expect(page).toHaveURL((url) => url.pathname === "/workbench", {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-picker")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
+});
+
+test("task-1753：面包屑工作区段从具体会话返回会话索引", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await bootstrap(
+        page,
+        [
+            { id: WS_A, name: WS_A_NAME },
+            { id: WS_B, name: WS_B_NAME },
+        ],
+        [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    );
+
+    await page.goto(`/workbench/${WS_A}`);
+    await page.getByTestId("sessions-index-item-s-a1").click({ timeout: ACTION_TIMEOUT_MS });
+    await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}/session/s-a1(?:[/?]|$)`), {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+
+    const workspaceCrumb = page.getByTestId("workspace-breadcrumb-container");
+    await expect(workspaceCrumb).toHaveAttribute("href", `/workbench/${WS_A}`);
+    await workspaceCrumb.click({ timeout: ACTION_TIMEOUT_MS });
+
+    await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}(?:[/?]|$)`), {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);
+});
+
+test("task-1753：移动端只读成员可从具体会话返回工作区会话索引", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupMockAuth(page, {
+        workspace: { id: WS_A, name: WS_A_NAME },
+        workspaceList: [{ id: WS_A, name: WS_A_NAME, workspaceRole: "VIEWER" }],
+        workspaceRole: "WS_VIEWER",
+        workspaceAdmin: false,
+    });
+    await setupMockSessions(page, {
+        sessions: [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
+    });
+    await stubWorkspaceDetail(page, WS_A, WS_A_NAME);
+
+    await page.goto(`/workbench/${WS_A}/session/s-a1`);
+    await expect(page.getByTestId("workspace-secondary-nav")).toHaveCount(0);
+    const back = page.getByTestId("session-back-to-workspace");
+    await expect(back).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+    await expect(back).toHaveAttribute("href", `/workbench/${WS_A}`);
+    await back.click({ timeout: ACTION_TIMEOUT_MS });
+
+    await expect(page).toHaveURL(new RegExp(`/workbench/${WS_A}(?:[/?]|$)`), {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+        timeout: EXPECT_TIMEOUT_MS,
+    });
+    await expect(page.getByTestId("workspace-conversation")).toHaveCount(0);
 });

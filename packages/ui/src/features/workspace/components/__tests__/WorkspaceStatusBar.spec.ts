@@ -221,8 +221,19 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
         await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
         const wrapper = await mountBar();
         const root = wrapper.get('[data-testid="workspace-breadcrumb-workbench"]');
-        expect(root.element.tagName).toBe("BUTTON");
+        expect(root.element.tagName).toBe("A");
         expect(root.text()).toBe(i18n.global.t("sidebar.workbench"));
+        expect(root.attributes("href")).toBe("/workspace");
+        wrapper.unmount();
+    });
+
+    it("第二段是可返回当前工作区会话索引的真实链接，不与全局 picker 同址", async () => {
+        await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
+        const wrapper = await mountBar();
+        const workspace = wrapper.get('[data-testid="workspace-breadcrumb-container"]');
+        expect(workspace.element.tagName).toBe("A");
+        expect(workspace.attributes("href")).toBe(`/workbench/${WORKSPACE_ID}`);
+        expect(workspace.attributes("href")).not.toBe("/workspace");
         wrapper.unmount();
     });
 
