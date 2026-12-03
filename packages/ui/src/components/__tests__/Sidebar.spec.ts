@@ -351,8 +351,8 @@ describe("Sidebar", () => {
         mockAuth();
         const wrapper = await mountSidebar({ isMobile: true, open: false });
 
-        // 宽度载体上移到 AppLayout 的 panel 层（dev-3 存量缺陷修法）⇒ aside 不再声明宽度；
-        // 「零宽」由壳层 `navPanelStyle` 的 `width: 0px` 持有（见 AppLayout.spec 移动端用例）。
+        // 移动抽屉在 AppLayout 中 Teleport 到 body，并由壳层传 `mobileWidth`；
+        // 直接挂载 Sidebar（未传 mobileWidth）时保持旧的 `width: 100%` 契约，不写 aside 宽度。
         expect(wrapper.find("aside").attributes("style")).toBeUndefined();
         expect(wrapper.find("aside").attributes("aria-hidden")).toBe("true");
         // PLAN-0762 T2.1：全局 rail 不在任何模块布局内（移动端也不渲染），移动端设置/工作台

@@ -223,13 +223,10 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         expect(wrapper.find("main").exists()).toBe(true);
     });
 
-    it("keeps the mobile drawer out of the flex flow (zero width footprint)", async () => {
-        // dev-3 carve-out A：移动端 panel #1 不得参与 split ⇒ 不得有占位宽度。
-        // jsdom 无布局引擎，用「不参与 flex 流」的等效判据（浏览器侧
-        // getBoundingClientRect().width===0 由 e2e/AB 轮取证）：
-        //   ① aside 的 computed class 是 fixed（position:fixed 的 flex 子项不参与 flex 布局）；
-        //   ② 该面板的 defaultSize 退化为 collapsedSize=56 且 handle 卸载（无拖拽面）；
-        //   ③ 主列（panel #2）是唯一 flex 项，独占整行。
+    it("renders the mobile drawer as a body-level layer outside the splitter", async () => {
+        // 移动抽屉不能再留在 SplitterGroup 内：主面板的绘制层会压住 fixed 抽屉，
+        // 链接虽然存在却收不到 click。这里锁结构：移动端只有一个 splitter panel
+        // （主列），抽屉整体 Teleport 到 body，并由壳层统一开关遮罩。
         vi.stubGlobal("matchMedia", ((query: string) => ({
             matches: true,
             media: query,
@@ -247,31 +244,50 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         await router.push("/workbench/workspace-1/session/current");
         await router.isReady();
         const wrapper = mount(FreshAppLayout, {
+            attachTo: document.body,
             global: {
                 plugins: [router, i18n],
                 stubs: {
                     Sidebar: FreshSidebar,
                     "router-view": { template: '<div data-testid="route-view" />' },
+                    teleport: false,
                 },
             },
         });
         await flushPromises();
 
-        const aside = wrapper.get('[data-testid="sidebar"]');
-        expect(aside.classes()).toContain("fixed");
-        // 宽度载体在 panel 层（dev-3 存量缺陷修法）：组件不再声明 aside 宽度，
-        // 改由 AppLayout 的 `navPanelStyle` 在 panel 载体上声明 `flex: none` + 显式宽度。
-        const panelStyle = aside.attributes("style") ?? "";
-        expect(panelStyle).toContain("flex: 0 0 auto");
-        expect(panelStyle).toContain("width: 0px");
-        // 抽屉面板的默认宽退化为 56（collapsedSize）⇒ 无内容宽度声明，不参与 flex 分配。
-        expect(aside.attributes("data-panel-size")).toBe("56.0");
         // handle 在移动端卸载（抽屉不进 split）。
         expect(wrapper.find('[data-testid="sidebar-resizer"]').exists()).toBe(false);
-        // 主列（panel #2）是唯一 flex 项，独占整行。
+        // 主列是唯一 splitter panel，独占整行。
         const panels = wrapper.findAll("[data-panel]");
-        expect(panels.length).toBe(2);
-        expect(panels[1].find("main").exists()).toBe(true);
+        expect(panels.length).toBe(1);
+        expect(panels[0].find("main").exists()).toBe(true);
+        // 抽屉不在 wrapper 的 DOM 子树内，而是 Teleport 到 body 的顶层浮层。
+        const layer = document.body.querySelector<HTMLElement>(
+            '[data-testid="mobile-sidebar-layer"]',
+        );
+        expect(layer).not.toBeNull();
+        expect(layer?.parentElement).toBe(document.body);
+        expect(wrapper.get("[data-panel-group]").element.contains(layer)).toBe(false);
+        expect(layer?.className).toContain("pointer-events-none");
+        const aside = layer?.querySelector<HTMLElement>('[data-testid="sidebar"]');
+        expect(aside).not.toBeNull();
+        expect(aside?.getAttribute("aria-hidden")).toBe("true");
+        const drawerPanel = aside?.querySelector<HTMLElement>('[data-testid="sidebar-panel"]');
+        expect(drawerPanel?.getAttribute("style") ?? "").toContain("width:");
+
+        await wrapper.get('[data-testid="mobile-sidebar-toggle"]').trigger("click");
+        await flushPromises();
+        expect(layer?.className).not.toContain("pointer-events-none");
+        expect(aside?.getAttribute("aria-hidden")).toBeNull();
+        expect(aside?.style.display).not.toBe("none");
+
+        document.body
+            .querySelector<HTMLElement>('[data-testid="mobile-sidebar-backdrop"]')
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await flushPromises();
+        expect(layer?.className).toContain("pointer-events-none");
+        expect(aside?.getAttribute("aria-hidden")).toBe("true");
         wrapper.unmount();
     });
 

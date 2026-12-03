@@ -150,24 +150,10 @@ const navPanelDefaultSize = computed(() =>
 );
 const navHandleVisible = computed(() => !isMobile.value && !navPanelCollapsed.value);
 /**
- * PLAN-0753 T3 / 移动端抽屉存量缺陷修复（task-181 复核）：reka 给 panel 内联
- * `flexGrow/flexBasis`，组件在 `aside` 上声明的 `width` 被内联 flex 压过；而
- * `position: fixed` 的 flex 子项不参与布局、收缩包裹 ⇒ 抽屉内容被裁。
- * 修法：**几何载体从 aside 上移到 panel 包裹层** —— 移动端把 panel#1 声明为
- * `flex: none`（不参与 split、零占位）+ 显式宽度（抽屉开=min(280,100vw-1rem) /
- * 关=0）。桌面不声明，宽度仍全归 reka。
+ * 移动抽屉已移出 SplitterGroup（见模板）：它会 Teleport 到 body，不能再依赖
+ * panel #1 的 flex 几何。宽度仍是同一个纯函数，作为 Sidebar 的显式宽度传入。
  */
-const navPanelStyle = computed(() => {
-    if (!isMobile.value) return undefined;
-    // D-1828：宽度算法本体是 useWorkspaceLayout 里的纯函数（守卫与判据见那里）；
-    // 这里只做「开 ⇒ 抽屉宽 / 关 ⇒ 0」的投影。
-    const drawerWidth = mobileDrawerWidth(navWidth.value, viewportWidth.value);
-    return {
-        flex: "none",
-        width: navOpen.value ? `${drawerWidth}px` : "0px",
-        overflow: "hidden",
-    } as Record<string, string>;
-});
+const mobileDrawerWidthPx = computed(() => mobileDrawerWidth(navWidth.value, viewportWidth.value));
 
 const sidebarRef = ref<{ bubbleRef: HTMLElement | null } | null>(null);
 /** Drag width bubble: filled imperatively by the bridge (no reactive width channel). */
@@ -226,6 +212,7 @@ function onSidebarExpand(): void {
 watch(
     navPanelCollapsed,
     (collapsed) => {
+        if (isMobile.value) return;
         if (collapsed) {
             navBridge.collapse();
             return;
@@ -459,8 +446,8 @@ onUnmounted(() => {
             handle 是相邻 flex 项（`-ml-1` 抵消自身 4px ⇒ 主列起始位与旧的
             fixed+margin 逐像素一致），panel #2 包 main。
             同一个 group 常驻是为了让 `<main>`（含唯一 router-view）跨断点不换实例
-            （BL-344）；移动端导航面板是 `position: fixed` 抽屉 ⇒ 不是 flex 项，
-            因此不参与 split、也不产生挤压。
+            （BL-344）；移动端不渲染导航 panel，抽屉改为 Teleport 到 body 的
+            `position: fixed` 浮层 ⇒ 不参与 split、也不产生挤压。
         -->
         <SplitterGroup
             direction="horizontal"
@@ -468,6 +455,8 @@ onUnmounted(() => {
             @keydown.capture="navBridge.onKeydownCapture"
         >
             <SplitterPanel
+                key="nav-panel"
+                v-if="!isMobile"
                 :ref="setNavPanel"
                 as-child
                 size-unit="px"
@@ -476,14 +465,13 @@ onUnmounted(() => {
                 :min-size="NAV_PANEL_MIN_SIZE"
                 :max-size="NAV_PANEL_MAX_SIZE"
                 :collapsed-size="RAIL_WIDTH"
-                :style="navPanelStyle"
                 @resize="navBridge.onResize"
             >
                 <Sidebar
                     ref="sidebarRef"
                     v-model:open="navOpen"
                     :width="navWidth"
-                    :is-mobile="isMobile"
+                    :is-mobile="false"
                     :force-collapsed="navYielded"
                     :resizing="navResizing"
                     @expand="onSidebarExpand"
@@ -514,7 +502,7 @@ onUnmounted(() => {
             >
                 <SashGrip testid="sidebar-resizer-grip" />
             </SplitterResizeHandle>
-            <SplitterPanel class="flex min-h-0 min-w-0 transition-none">
+            <SplitterPanel key="main-panel" class="flex min-h-0 min-w-0 transition-none">
                 <main
                     id="main-content"
                     tabindex="-1"
@@ -585,28 +573,47 @@ onUnmounted(() => {
                 </main>
             </SplitterPanel>
         </SplitterGroup>
+        <!--
+            移动导航抽屉必须是 body 层浮层：它是 fixed 定位，留在 SplitterGroup 内时
+            会被主面板的 flex 绘制层压住（实测入口可见但 click 被 workspace-sessions-index
+            拦截）。桌面仍由上面的 SplitterPanel 承载，移动端不渲染该 panel。
+        -->
+        <Teleport to="body">
+            <div
+                v-if="isMobile"
+                data-testid="mobile-sidebar-layer"
+                class="fixed inset-0 z-50"
+                :class="navOpen ? '' : 'pointer-events-none'"
+            >
+                <div
+                    v-show="navOpen"
+                    data-testid="mobile-sidebar-backdrop"
+                    class="absolute inset-0 bg-black/50"
+                    @click="navOpen = false"
+                />
+                <Sidebar
+                    v-show="navOpen"
+                    ref="sidebarRef"
+                    v-model:open="navOpen"
+                    :width="navWidth"
+                    :mobile-width="mobileDrawerWidthPx"
+                    :is-mobile="true"
+                    :force-collapsed="false"
+                    :resizing="false"
+                    @expand="onSidebarExpand"
+                />
+            </div>
+        </Teleport>
         <button
             v-if="!navOpen && isMobile"
             type="button"
             data-testid="mobile-sidebar-toggle"
             :aria-label="t('common.openNavigation')"
             :title="t('nav.open')"
-            class="fixed right-3 top-3 z-30 inline-flex size-9 items-center justify-center rounded-md border bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
+            class="fixed right-3 top-3 z-40 inline-flex size-9 items-center justify-center rounded-md border bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
             @click="navOpen = true"
         >
             <PanelLeftOpen class="size-4" />
         </button>
-        <!--
-            移动端抽屉遮罩：与 `navOpen` 成对。从 Sidebar 的 Teleport 挪到壳层，
-            因为 Sidebar 现在是 splitter panel 的单根 as-child 子节点（多根会丢
-            fallthrough attrs）。
-        -->
-        <Teleport to="body">
-            <div
-                v-if="isMobile && navOpen"
-                class="fixed inset-0 z-30 bg-black/50"
-                @click="navOpen = false"
-            />
-        </Teleport>
     </div>
 </template>

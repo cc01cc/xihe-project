@@ -67,6 +67,11 @@ const props = defineProps<{
     width: number;
     isMobile: boolean;
     /**
+     * 移动抽屉的显式宽度。抽屉在 AppLayout 中 Teleport 到 body，不再由
+     * SplitterPanel 提供宽度；不传时保持旧的 `width: 100%` 契约。
+     */
+    mobileWidth?: number;
+    /**
      * PLAN-0753 T3: the shell's splitter bridge owns the pointer/keyboard resize;
      * this is render-only state for transition suppression, layer promotion and the
      * live width bubble. Never a width channel of its own.
@@ -129,7 +134,14 @@ function expandSidebar() {
     emit("expand");
 }
 
-const panelStyle = computed(() => (props.isMobile ? { width: "100%" } : undefined));
+const panelStyle = computed(() =>
+    props.isMobile
+        ? { width: props.mobileWidth == null ? "100%" : `${props.mobileWidth}px` }
+        : undefined,
+);
+const drawerFrameStyle = computed(() =>
+    props.isMobile && props.mobileWidth != null ? { width: `${props.mobileWidth}px` } : undefined,
+);
 
 /**
  * task-352 / `D-1206`：分组头与会话项各自的「新建」都落到**那个工作区**，不是当前工作区。
@@ -269,6 +281,7 @@ function handleLogout() {
         :aria-label="t('sidebar.panelLabel')"
         :aria-hidden="isMobile && !open ? 'true' : undefined"
         :inert="isMobile && !open ? true : undefined"
+        :style="drawerFrameStyle"
         class="flex h-full overflow-hidden bg-surface-canvas border-r border-sidebar-border"
         :class="[
             isMobile ? 'fixed left-0 top-0 z-40' : 'relative min-w-0',

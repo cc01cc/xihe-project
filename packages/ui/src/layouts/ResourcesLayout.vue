@@ -200,37 +200,44 @@ watch(
             </div>
         </aside>
 
-        <div v-if="drawerOpen" class="fixed inset-0 z-40 lg:hidden">
+        <!-- 资源抽屉也是移动浮层：Teleport 到 body，避免被模块舞台的内容层压住。 -->
+        <Teleport to="body">
             <div
-                class="absolute inset-0 bg-background/70 backdrop-blur-sm"
-                @click="drawerOpen = false"
-            />
-            <div
-                role="dialog"
-                aria-modal="true"
-                data-testid="resources-drawer"
-                class="absolute inset-y-0 left-0 flex w-72 flex-col border-r bg-background shadow-lg"
+                v-if="drawerOpen"
+                data-testid="resources-drawer-layer"
+                class="fixed inset-0 z-50 lg:hidden"
             >
-                <div class="flex items-center justify-between border-b px-3 py-2">
-                    <span class="text-sm font-medium">{{ t("resources.navGroup") }}</span>
-                    <button
-                        type="button"
-                        class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        :aria-label="t('settings.ia.closeMenu')"
-                        @click="drawerOpen = false"
-                    >
-                        <X class="size-4" />
-                    </button>
-                </div>
-                <div class="min-h-0 flex-1 overflow-y-auto">
-                    <SettingsResourceNav
-                        group-label-key="resources.navGroup"
-                        :items="navItems"
-                        :active-id="resourceId ?? undefined"
-                    />
+                <div
+                    class="absolute inset-0 bg-background/70 backdrop-blur-sm"
+                    @click="drawerOpen = false"
+                />
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    data-testid="resources-drawer"
+                    class="absolute inset-y-0 left-0 flex w-72 flex-col border-r bg-background shadow-lg"
+                >
+                    <div class="flex items-center justify-between border-b px-3 py-2">
+                        <span class="text-sm font-medium">{{ t("resources.navGroup") }}</span>
+                        <button
+                            type="button"
+                            class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            :aria-label="t('settings.ia.closeMenu')"
+                            @click="drawerOpen = false"
+                        >
+                            <X class="size-4" />
+                        </button>
+                    </div>
+                    <div class="min-h-0 flex-1 overflow-y-auto">
+                        <SettingsResourceNav
+                            group-label-key="resources.navGroup"
+                            :items="navItems"
+                            :active-id="resourceId ?? undefined"
+                        />
+                    </div>
                 </div>
             </div>
-        </div>
+        </Teleport>
 
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
             <header

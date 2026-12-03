@@ -30,6 +30,33 @@ const DESTINATIONS = [
     },
 ] as const;
 
+const DRAWER_DESTINATIONS = [
+    {
+        name: "calendar",
+        linkTestId: "sidebar-global-calendar",
+        path: "/calendar",
+        surfaceTestId: "calendar-page",
+    },
+    {
+        name: "messages",
+        linkTestId: "sidebar-global-messages",
+        path: "/notifications",
+        surfaceTestId: "notifications-page",
+    },
+    {
+        name: "automations",
+        linkTestId: "sidebar-global-scheduled-tasks",
+        path: "/scheduled-tasks",
+        surfaceTestId: "scheduled-tasks-page",
+    },
+    {
+        name: "workspace-picker",
+        linkTestId: "sidebar-all-workspaces",
+        path: "/workspace",
+        surfaceTestId: "workspace-picker",
+    },
+] as const;
+
 async function installShellStubs(page: Page): Promise<void> {
     await page.route(/\/api\/v1\/calendar\/events(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -136,6 +163,51 @@ test.describe("首页点击可达性", () => {
 
         test("从首页点击到日历、消息、顶层自动化", async ({ page }) => {
             await clickEveryDestinationFromHome(page);
+        });
+
+        test("工作区根页移动抽屉四项用普通 click 可达", async ({ page }) => {
+            await setupMockAuth(page, {
+                workspaceEvents: "off",
+                workspaceList: [
+                    {
+                        id: MOCK_DEFAULT_WORKSPACE_ID,
+                        name: "Reachability",
+                        workspaceRole: "OWNER",
+                    },
+                ],
+            });
+            await setupMockSessions(page, {
+                workspaceId: MOCK_DEFAULT_WORKSPACE_ID,
+                sessions: [{ id: SESSION_ID, title: "Reachability session" }],
+            });
+            await installShellStubs(page);
+
+            for (const destination of DRAWER_DESTINATIONS) {
+                await page.goto(`/workbench/${MOCK_DEFAULT_WORKSPACE_ID}`, {
+                    waitUntil: "domcontentloaded",
+                });
+                await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
+                    timeout: 8_000,
+                });
+
+                await page.getByTestId("mobile-sidebar-toggle").click();
+                const layer = page.getByTestId("mobile-sidebar-layer");
+                await expect(layer).toBeVisible();
+                const link = page.getByTestId(destination.linkTestId);
+                await expect(link).toBeVisible();
+                await expect(link).toHaveAttribute("href", destination.path);
+
+                // 普通 click：不使用 force，也不放宽 actionability。
+                await link.click();
+                await expect(page).toHaveURL((url) => url.pathname === destination.path, {
+                    timeout: 8_000,
+                });
+                await expect(page.getByTestId(destination.surfaceTestId)).toBeVisible({
+                    timeout: 8_000,
+                });
+                // 导航后抽屉必须关闭，不能留下全屏遮罩挡住目标页。
+                await expect(page.getByTestId("sidebar")).toBeHidden();
+            }
         });
 
         test("移动抽屉提供返回工作区 picker 的站内入口", async ({ page }) => {
