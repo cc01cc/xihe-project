@@ -159,7 +159,7 @@ public class ScratchpadService {
         note.setRefs(refs);
         note.setRevision(0);
         int ttlDays = ttlDays(input, DEFAULT_TTL_DAYS);
-        note.setTtlDays(ttlDays);
+        note.setTtlDays((short) ttlDays);
         note.setExpiresAt(now.plus(ttlDays, ChronoUnit.DAYS));
         return ScratchpadWire.toView(repository.saveAndFlush(note));
     }
@@ -190,7 +190,7 @@ public class ScratchpadService {
         if (input.containsKey("refs")) {
             note.setRefs(refs(input.get("refs")));
         }
-        note.setTtlDays(ttlDays(input, note.getTtlDays()));
+        note.setTtlDays((short) ttlDays(input, note.getTtlDays()));
         note.setRevision(note.getRevision() + 1);
         note.setExpiresAt(now.plus(note.getTtlDays(), ChronoUnit.DAYS));
         return ScratchpadWire.toView(repository.saveAndFlush(note));
@@ -208,7 +208,7 @@ public class ScratchpadService {
                         now.minus(RECOVERY_DAYS, ChronoUnit.DAYS))
                 .orElseThrow(ScratchpadService::notFound);
         int ttlDays = ttlDays(input, note.getTtlDays());
-        note.setTtlDays(ttlDays);
+        note.setTtlDays((short) ttlDays);
         note.setExpiresAt(now.plus(ttlDays, ChronoUnit.DAYS));
         note.setRevision(note.getRevision() + 1);
         return ScratchpadWire.toView(repository.saveAndFlush(note));

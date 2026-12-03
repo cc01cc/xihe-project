@@ -19,7 +19,7 @@ final class ScratchpadWire {
         view.put("body", note.getBody());
         view.put("refs", note.getRefs());
         view.put("revision", note.getRevision());
-        view.put("ttlDays", note.getTtlDays());
+        view.put("ttlDays", (int) note.getTtlDays());
         view.put("expiresAt", note.getExpiresAt());
         view.put("createdAt", note.getCreatedAt());
         view.put("updatedAt", note.getUpdatedAt());

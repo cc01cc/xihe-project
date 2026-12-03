@@ -51,7 +51,7 @@ public class ScratchpadNote {
     private long revision;
 
     @Column(name = "ttl_days", nullable = false)
-    private int ttlDays = 7;
+    private short ttlDays = 7;
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
@@ -106,8 +106,8 @@ public class ScratchpadNote {
     public void setRefs(List<Map<String, String>> refs) { this.refs = refs; }
     public long getRevision() { return revision; }
     public void setRevision(long revision) { this.revision = revision; }
-    public int getTtlDays() { return ttlDays; }
-    public void setTtlDays(int ttlDays) { this.ttlDays = ttlDays; }
+    public short getTtlDays() { return ttlDays; }
+    public void setTtlDays(short ttlDays) { this.ttlDays = ttlDays; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Instant getCreatedAt() { return createdAt; }

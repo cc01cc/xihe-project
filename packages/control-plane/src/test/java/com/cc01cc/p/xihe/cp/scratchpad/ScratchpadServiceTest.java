@@ -178,7 +178,7 @@ class ScratchpadServiceTest {
     @Test
     void editingSlidesTheExpiryWindowButKeepsTheConfiguredTtl() {
         ScratchpadNote note = note(ScratchpadService.OWNER_USER, OWNER_A, WORKSPACE_A, 0);
-        note.setTtlDays(3);
+        note.setTtlDays((short) 3);
         note.setExpiresAt(Instant.now().plus(1, ChronoUnit.HOURS));
         when(repository.findOwnedForUpdate(
                 eq(NOTE_ID), eq(ScratchpadService.OWNER_USER), eq(OWNER_A), isNull(), any()))
@@ -197,7 +197,7 @@ class ScratchpadServiceTest {
     @Test
     void recoveryMovesAnExpiredNoteBackIntoTheActiveWindow() {
         ScratchpadNote note = note(ScratchpadService.OWNER_USER, OWNER_A, WORKSPACE_A, 2);
-        note.setTtlDays(3);
+        note.setTtlDays((short) 3);
         note.setExpiresAt(Instant.now().minus(1, ChronoUnit.DAYS));
         when(repository.findOwnedForRecoveryForUpdate(
                 eq(NOTE_ID), eq(ScratchpadService.OWNER_USER), eq(OWNER_A), any(), any()))
@@ -291,7 +291,7 @@ class ScratchpadServiceTest {
         note.setTitle("title");
         note.setBody("secret body");
         note.setRevision(revision);
-        note.setTtlDays(ScratchpadService.DEFAULT_TTL_DAYS);
+        note.setTtlDays((short) ScratchpadService.DEFAULT_TTL_DAYS);
         note.setExpiresAt(Instant.now().plus(1, ChronoUnit.DAYS));
         return note;
     }
