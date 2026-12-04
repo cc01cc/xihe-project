@@ -11,7 +11,7 @@
     {
       "id": "rag.isolation",
       "status": "PASS",
-      "detail": "created disposable database xh_go_cp_rag_20a237536365 and isolated app roles"
+      "detail": "created disposable database xh_go_cp_rag_7aadfbf446e9 and isolated app roles"
     },
     {
       "id": "rag.schema",
@@ -44,9 +44,39 @@
       "detail": "delete affected only the selected doc in workspace A"
     },
     {
+      "id": "rag.upsert",
+      "status": "PASS",
+      "detail": "same-id upsert replaced content and embedding without creating a second chunk"
+    },
+    {
+      "id": "rag.profile.partition",
+      "status": "PASS",
+      "detail": "same workspace chunks from another embedding profile are not visible"
+    },
+    {
+      "id": "rag.stats",
+      "status": "PASS",
+      "detail": "stats counted two profile-A docs and one profile-B doc independently"
+    },
+    {
+      "id": "rag.delete.cross-workspace",
+      "status": "PASS",
+      "detail": "workspace B/profile B delete could not remove workspace A data"
+    },
+    {
+      "id": "rag.lease.run-bound",
+      "status": "PASS",
+      "detail": "lease accepted only the issuing run/workspace/profile and rejected expiry"
+    },
+    {
+      "id": "rag.lease.hash-only",
+      "status": "PASS",
+      "detail": "credential lease row stores a 64-character SHA-256 hash, never the token"
+    },
+    {
       "id": "rag.audit.durable",
       "status": "PASS",
-      "detail": "audit role wrote rag.ingest and rag.search durable rows"
+      "detail": "audit role wrote rag.ingest/search/stats/delete durable rows"
     },
     {
       "id": "rag.audit.no-content",
@@ -66,7 +96,7 @@
     {
       "id": "rag.table.owner",
       "status": "PASS",
-      "detail": "owner=postgres"
+      "detail": "owner=xh_go_cp_rag_probe_owner_68c0f80bf84e; appRoleIsOwner=false"
     },
     {
       "id": "rag.app-role",
@@ -75,8 +105,8 @@
     }
   ],
   "summary": {
-    "total": 13,
-    "pass": 13,
+    "total": 19,
+    "pass": 19,
     "skip": 0,
     "fail": 0
   }

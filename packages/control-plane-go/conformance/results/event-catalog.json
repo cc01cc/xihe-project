@@ -41,56 +41,56 @@
         "id": "event.channel.approval-requested",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=advice actions=advise visibility=session",
+        "actual": "delivery=advice actions=advise visibility=session origin=control_plane",
         "status": "PASS"
       },
       {
         "id": "event.channel.calendar-event-starting-soon",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=participants",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=participants origin=calendar",
         "status": "PASS"
       },
       {
         "id": "event.channel.chat-run-terminal",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=session",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,wake_agent visibility=session origin=control_plane",
         "status": "PASS"
       },
       {
         "id": "event.channel.job-terminal",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace origin=control_plane",
         "status": "PASS"
       },
       {
         "id": "event.channel.schedule-due",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=owner",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=owner origin=scheduler",
         "status": "PASS"
       },
       {
         "id": "event.channel.webhook-received",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace origin=webhook",
         "status": "PASS"
       },
       {
         "id": "event.channel.workspace-file-changed",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job visibility=workspace origin=runtime",
         "status": "PASS"
       },
       {
         "id": "event.channel.workspace-task-completed",
         "category": "channel-matrix",
         "expected": "valid handler/action pair",
-        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=workspace",
+        "actual": "delivery=automation actions=notify_human,start_agent_run,start_workspace_job,wake_agent visibility=workspace origin=control_plane",
         "status": "PASS"
       }
     ]

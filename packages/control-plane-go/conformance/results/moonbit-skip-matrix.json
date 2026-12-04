@@ -1,27 +1,33 @@
 {
   "contract": "cross-language-domain-status",
-  "version": 1,
+  "version": 2,
   "generatedBy": "go-cp-research-lane",
-  "note": "Research-only projection. Java remains canonical; a SKIP is not a pass.",
+  "generatedAt": "2026-12-04T15:43:20Z",
+  "commit": "537d6b4d2179f17ef890052ccb4694a4fc60d5e9",
+  "note": "Research-only projection. Java remains canonical; a SKIP or PARTIAL is not a pass.",
   "implementations": [
     {
       "name": "go",
+      "version": "go1.27.3",
       "domains": [
-        {"domain": "http", "status": "PASS", "reference": "conformance/results/http-basic.json"},
-        {"domain": "auth-policy", "status": "PASS", "reference": "conformance/results/auth-policy.json"},
-        {"domain": "event", "status": "PASS", "reference": "conformance/results/event-catalog.json"},
-        {"domain": "rag", "status": "SKIP", "reference": "conformance/results/rag-data-plane.json", "reason": "XH_GO_CP_RAG_TEST_DSN absent in this run"}
+        {"domain": "http", "status": "PASS", "total": 12, "pass": 12, "reference": "conformance/results/http-basic.json"},
+        {"domain": "auth-policy", "status": "PASS", "total": 61, "pass": 58, "knownGap": 3, "fail": 0, "reference": "conformance/results/auth-policy.json", "note": "60 fixture cases + 1 bcrypt probe; JWT iss/aud and missing-exp gaps recorded as KNOWN_GAP"},
+        {"domain": "event", "status": "PASS", "total": 25, "pass": 25, "fail": 0, "reference": "conformance/results/event-catalog.json"},
+        {"domain": "rag", "status": "PASS", "total": 19, "pass": 19, "fail": 0, "reference": "conformance/results/rag-data-plane.json", "note": "disposable database on PostgreSQL 17.10 + pgvector 0.8.5; productionSchemaWritten=false"},
+        {"domain": "trigger-outbox", "status": "PASS", "total": 17, "pass": 17, "fail": 0, "reference": "conformance/results/trigger-outbox.json"},
+        {"domain": "trigger-runtime", "status": "PARTIAL", "total": 23, "pass": 21, "unsupported": 2, "reference": "conformance/results/trigger-runtime.json", "reason": "webhook ingress and file-event production are UNSUPPORTED in this slice"}
       ]
     },
     {
       "name": "moonbit",
+      "toolchain": "moon 0.1.20261126 (ccd306a)",
       "domains": [
-        {"domain": "http", "status": "PASS", "reference": "packages/control-plane-moonbit/conformance/results/http-basic.json", "note": "11 PASS, 1 SKIP; auth-lowercase-bearer is not parity"},
-        {"domain": "auth-policy/jwt", "status": "PASS", "reference": "packages/control-plane-moonbit/conformance/results/jwt-fixtures.json", "note": "JWT/HS256 only"},
+        {"domain": "http", "status": "PASS", "total": 17, "pass": 17, "fail": 0, "reference": "packages/control-plane-moonbit/conformance/results/http-basic.json"},
+        {"domain": "auth-policy/jwt", "status": "PASS", "total": 26, "pass": 24, "knownGap": 2, "fail": 0, "reference": "packages/control-plane-moonbit/conformance/results/jwt-fixtures.json", "note": "JWT/HS256 only; issuer/audience and missing-exp remain KNOWN_GAP"},
         {"domain": "auth-policy/bcrypt", "status": "SKIP", "reason": "no BCrypt fixture executor"},
         {"domain": "auth-policy/atoms", "status": "SKIP", "reason": "no atom decision executor"},
-        {"domain": "event", "status": "SKIP", "reason": "event schema/dedupe executor not implemented"},
-        {"domain": "rag", "status": "SKIP", "reason": "no PostgreSQL adapter"}
+        {"domain": "event", "status": "PARTIAL", "total": 9, "pass": 7, "skip": 2, "fail": 0, "reference": "packages/control-plane-moonbit/conformance/results/event-automation.json", "reason": "dedupe, retry, dead-letter and cancel are in-memory; postgres runtime and concurrent workers are SKIP"},
+        {"domain": "persistence/pgvector", "status": "PARTIAL", "reference": "packages/control-plane-moonbit/conformance/results/pg-probe.json", "note": "probe-level only: connect, tx commit/rollback, workspace RLS, 768-dim vectors, HNSW index, nearest match; no RAG ingest/search/stats/delete"}
       ]
     }
   ]

@@ -297,17 +297,22 @@ MoonBit 的暖态构建与测试很快，但工具链和依赖源码体积大；
 都有自己的 PowerShell 入口和结果格式。当前仍是“分语言 runner”，没有
 一套统一 manifest/executor 的跨语言 conformance。
 
-### 10.3 一个已确认的矩阵漂移
+### 10.3 矩阵漂移已修正（2026-12-04）
 
-`packages/control-plane-go/conformance/results/moonbit-skip-matrix.json`
-仍写着 MoonBit 没有 JWT/atom/RAG/PG，且 Go RAG 为 SKIP；但后面的
-`jwt-fixtures.json`、`pg-probe.json` 和 `rag-data-plane.json` 已经有
-更细的读数。该矩阵是过期投影，不能作为当前状态 SSOT，也不能拿它
-替代逐域结果文件。
+旧版矩阵把 MoonBit 记为"无 JWT/atom/RAG/PG"，并把 Go RAG 记为 SKIP，
+与逐域结果文件矛盾。该文件已刷新到 version 2，逐域引用结果 JSON 并标注
+`PASS`、`PARTIAL`、`SKIP`，不再用单一状态概括整条实现。
 
-同一类口径漂移还出现在 Go README：RAG 段落写 19 个 case，但
-`rag-data-plane.json` 的分域 total 是 13。本文以结果 JSON 的逐 case
-id 和 summary 为准；README 的旧数字只能作为待更新说明。
+刷新后的读数：Go 的 http `12/12`、auth-policy `58 PASS / 3 KNOWN_GAP`、
+event `25/25`、RAG `19/19`（PostgreSQL 17.10 + pgvector 0.8.5，一次性库）、
+trigger-outbox `17/17`、trigger-runtime `21 PASS / 2 UNSUPPORTED`。
+MoonBit 的 http `17/17`、JWT `24 PASS / 2 KNOWN_GAP`、event `7 PASS / 2 SKIP`、
+persistence/pgvector 为探针级 `PARTIAL`。
+
+RAG 的 `19` 是 `rag-data-plane.json` 的逐 case 数；旧文件是 13，差值为新增的
+upsert、embedding profile 分区、stats、跨 workspace delete、run-bound lease
+与 hash-only lease 六个 case。
+矩阵仍是研究投影，不能替代逐域结果文件，也不能作为 Java CP 等价证据。
 
 ## 11. 成本边界与建议
 

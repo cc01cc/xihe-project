@@ -80,10 +80,11 @@ observation remain `UNVERIFIED`.
 ## Minimal packaging baseline
 
 Observed on 2026-12-04 with Go 1.27.3 on Windows, using the console path and no
-trigger DSN:
+trigger DSN. The 2026-12-04 rerun after the RAG probe fix measured a 978 ms
+trimmed build; the earlier cold-build figure is kept as history:
 
-- `go build -trimpath -ldflags "-s -w" -o ... ./cmd/xh-go-cp`: 2,307 ms on
-  the first uncached build (680 ms cached), 13,781,504 bytes (13.14 MiB).
+- `go build -trimpath -ldflags "-s -w" -o ... ./cmd/xh-go-cp`: 978 ms rerun
+  (2,307 ms first uncached build, 680 ms cached), 13,781,504 bytes (13.14 MiB).
 - Default `go build ./cmd/xh-go-cp`: 19,810,816 bytes (18.89 MiB).
 - Time from process start to first successful `/api/v1/health`: 510, 526, and
   621 ms across three runs (median 526 ms).
@@ -123,13 +124,29 @@ applies a probe-local copy of the V235 `document_chunks` shape, creates
 drops the database and roles afterward.
 If PostgreSQL is reachable but the `vector` extension is absent, it also returns
 an explicit `rag.environment` `SKIP` instead of turning environment absence into
-a probe failure.
+a probe failure. The admin DSN only needs a role that can create the disposable
+database, its probe roles and the `vector` extension; the probe creates the
+extension inside the disposable database.
 
 ```powershell
-$env:XH_GO_CP_RAG_TEST_DSN = 'postgres://postgres@127.0.0.1:<isolated-port>/postgres?sslmode=disable'
+$env:XH_GO_CP_RAG_TEST_DSN = 'postgres://<admin-user>@127.0.0.1:<isolated-port>/<admin-database>?sslmode=disable'
 go test ./internal/ragprobe -run TestRagDataPlaneProbe -v
 go run ./cmd/xh-go-cp-rag-probe -out conformance/results/rag-data-plane.json
 ```
+
+Any disposable `pgvector/pgvector:pg17` container is enough; the probe never
+touches a stack database:
+
+```powershell
+docker run -d --rm --name xh-rag-probe -e POSTGRES_PASSWORD=<random> -p 127.0.0.1:55439:5432 pgvector/pgvector:pg17
+# wait for pg_isready, point the DSN at /postgres, then docker stop xh-rag-probe
+```
+
+The `pgvector/pgvector:pg17` image reports `vector` in
+`pg_available_extensions`; this is not the same as the extension being installed
+in the admin database. The probe's `CREATE EXTENSION` runs in the disposable
+database, so an admin connection to `/postgres` is valid when the role has the
+required create privileges.
 
 The probe checks 19 cases: isolated database creation, V235-shaped
 `vector(768)` schema with partition and HNSW cosine indexes, fail-closed and
@@ -142,6 +159,10 @@ text in audit details. It does not verify Java CP parity, the Java provider leas
 service or provider dispatch, HTTP `/api/v1/rag/*`, Flyway, or production
 migration ownership; those remain `UNSUPPORTED` or `UNVERIFIED` in this research
 lane.
+
+The 2026-12-04 rerun against the bundled stack PostgreSQL `17.10` and pgvector
+`0.8.5` is `19 PASS / 0 SKIP / 0 FAIL` after fixing the probe's chunk insert
+placeholder/expression mismatch.
 
 ## Auth policy conformance
 
@@ -185,6 +206,13 @@ probe reproduces the manifest's truncation asymmetry.
 `automation_test.go` also runs the shared `dedupeCases` manifest through this
 model. The six outbox tests plus the existing 25-case catalog/schema/semantics
 suite do not establish producer/consumer runtime parity.
+
+The 2026-12-04 catalog rerun also checks each channel's origin, visibility,
+advice/automation split, occurrence/source identity, and task CAS flags against
+the frozen AsyncAPI metadata. Subscription filter shape remains research-only;
+`origins`, `subjectTypes`, and typed `refs` are present in the shared
+subscription schema but are not yet exposed by the OpenAPI automation-filter
+face.
 
 ## Trigger outbox database probe
 

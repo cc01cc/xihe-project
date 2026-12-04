@@ -79,3 +79,23 @@ RAG 本轮未跑：`XH_GO_CP_RAG_TEST_DSN` 不存在；已有结果文件是历�
 JWT/RAG/event”，这对 RAG/event 仍成立，但对 JWT 已过期：MoonBit 的
 `conformance/results/jwt-fixtures.json` 本轮为 26/26 PASS。该文其余缺口结论
 （统一 manifest、SKIP 轴、RAG/event 运行时）仍有效。
+
+## 2026-12-04 复跑补充
+
+本节覆盖上面“RAG 本轮未跑”和“JWT 26/26 PASS”两条旧口径。
+
+- Go RAG：用一次性 `pgvector/pgvector:pg17` 容器取 DSN，探针自建自删随机库，
+  `19 PASS / 0 SKIP / 0 FAIL`；PostgreSQL `17.10`、pgvector `0.8.5`、
+  `productionSchemaWritten=false`。结果在
+  `conformance/results/rag-data-plane.json`。
+- Go event：`go run ./cmd/xh-go-cp-event-conformance` 为
+  `total=25 pass=25 knownGap=0 skip=0 fail=0`。
+- Go 全量：`go test ./...` 与 `go vet ./...` 均 exit 0。
+- MoonBit：`moon check --deny-warn` exit 0；`moon test` 为 `37/37`；
+  JWT 夹具是 `24 PASS + 2 KNOWN_GAP + 0 FAIL`，不是 26 PASS。
+- MoonBit event 已有内存实现：`7 PASS + 2 SKIP`，SKIP 是 Postgres runtime
+  与并发 worker；persistence/pgvector 只有探针级结果，不算完整 RAG。
+- `conformance/results/moonbit-skip-matrix.json` 已刷新为 version 2，
+  按域记录 `PASS`、`PARTIAL`、`SKIP` 并引用逐域结果文件。
+
+Java 仍是唯一主线；上述读数只证明研究切片可复现，不构成生产等价或替代结论。
