@@ -131,19 +131,21 @@ function dayAriaLabel(cell: { key: string; isToday: boolean }): string {
 function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSource | null): string {
     if (actualSource) {
         if (actualSource === "human_confirmed") {
-            return "bg-emerald-500/15 text-emerald-950 ring-emerald-500/30";
+            return "bg-emerald-500/15 text-emerald-900 dark:text-emerald-100 ring-emerald-500/30";
         }
         if (actualSource === "agent_reported") {
-            return "bg-sky-500/15 text-sky-950 ring-sky-500/30";
+            return "bg-sky-500/15 text-sky-900 dark:text-sky-100 ring-sky-500/30";
         }
         if (actualSource === "system_observed") {
-            return "bg-teal-500/15 text-teal-950 ring-teal-500/30";
+            return "bg-teal-500/15 text-teal-900 dark:text-teal-100 ring-teal-500/30";
         }
-        return "bg-violet-500/15 text-violet-950 ring-violet-500/30";
+        return "bg-violet-500/15 text-violet-900 dark:text-violet-100 ring-violet-500/30";
     }
-    if (eventStatus === "proposed") return "bg-amber-500/15 text-amber-950 ring-amber-500/30";
+    if (eventStatus === "proposed") {
+        return "bg-amber-500/15 text-amber-900 dark:text-amber-100 ring-amber-500/30";
+    }
     if (eventStatus === "declined" || eventStatus === "cancelled") {
-        return "bg-muted text-muted-foreground ring-border line-through";
+        return "bg-muted text-foreground ring-border line-through";
     }
     return "bg-primary/10 text-foreground ring-primary/25";
 }

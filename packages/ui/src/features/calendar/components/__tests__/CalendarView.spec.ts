@@ -114,6 +114,43 @@ afterEach(() => {
 });
 
 describe("CalendarView", () => {
+    it("uses a readable foreground for canceled and proposed month chips in both themes", async () => {
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return {
+                    events: [
+                        event({
+                            id: "cancelled-chip",
+                            status: "cancelled",
+                            title: "Cancelled chip",
+                        }),
+                        event({
+                            id: "proposed-chip",
+                            status: "proposed",
+                            title: "Proposed chip",
+                        }),
+                    ],
+                };
+            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const cancelled = view.get(
+            '[data-testid="calendar-month-event-2026-12-02-cancelled-chip"]',
+        );
+        const proposed = view.get('[data-testid="calendar-month-event-2026-12-02-proposed-chip"]');
+
+        expect(cancelled.classes()).toContain("text-foreground");
+        expect(cancelled.classes()).not.toContain("text-muted-foreground");
+        expect(cancelled.classes()).toContain("line-through");
+        expect(proposed.classes()).toContain("text-amber-900");
+        expect(proposed.classes()).toContain("dark:text-amber-100");
+        expect(proposed.classes()).not.toContain("text-amber-950");
+    });
+
     it("日历读面 pending 时使用共享 LoadingSurface，完成后恢复事件内容", async () => {
         let resolveEvents!: (value: { events: CalendarEventRow[] }) => void;
         mockedRequest.mockImplementation(((path: string) => {

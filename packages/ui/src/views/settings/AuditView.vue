@@ -296,12 +296,12 @@ onMounted(() => {
                 <p class="mb-1 text-xs tracking-widest text-muted-foreground">
                     {{ t("settings.eyebrow.audit") }}
                 </p>
-                <h1
+                <h2
                     data-testid="settings-audit-heading"
                     class="text-xl font-semibold tracking-tight"
                 >
                     {{ t("settings.auditTitle") }}
-                </h1>
+                </h2>
                 <p class="mt-1 text-sm text-muted-foreground">{{ t("settings.auditDesc") }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-sm">

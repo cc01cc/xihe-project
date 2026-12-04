@@ -613,15 +613,16 @@ watch(isMobileViewport, (mobile) => {
                 <ArrowLeft class="size-3.5" aria-hidden="true" />
                 <span>{{ t("workspaceNav.overview") }}</span>
             </a>
-            <span
+            <h1
                 data-testid="workspace-session-title"
                 class="sr-only"
                 :data-workspace-id="auth.workspace?.id"
                 :data-role="auth.workspaceRole"
                 :data-can-write="String(auth.canWriteWorkspace)"
                 :title="sessionTitle"
-                >{{ sessionTitle }}</span
             >
+                {{ sessionTitle }}
+            </h1>
             <span
                 v-if="!auth.canWriteWorkspace"
                 data-testid="workspace-viewer-badge"

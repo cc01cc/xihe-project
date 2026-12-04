@@ -345,6 +345,7 @@ watch(
             v-if="isWorkspace || isSession"
             :title="isSession ? t(K + 'sessionTitle') : t(K + 'workspaceTitle')"
             :description="isSession ? t(K + 'sessionDescription') : t(K + 'workspaceDescription')"
+            :heading-level="isWorkspace ? 1 : 2"
             data-testid="workspace-task-list-section"
         >
             <template v-if="isWorkspace" #actions>

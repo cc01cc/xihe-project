@@ -327,6 +327,14 @@ describe("AuditView policy verdict (PLAN-0328 T1.15)", () => {
 });
 
 describe("AuditView audit read surface (PLAN-0466)", () => {
+    it("keeps the audit page title as h2 because the settings layer owns the only h1", async () => {
+        const wrapper = await mountOnly();
+        expect(wrapper.findAll("h1")).toHaveLength(0);
+        const heading = wrapper.get('[data-testid="settings-audit-heading"]');
+        expect(heading.element.tagName).toBe("H2");
+        wrapper.unmount();
+    });
+
     it("renders an active MCP invocation as in progress, not successful", async () => {
         const wrapper = await mountOnly(),
             activeRow = wrapper.find('[data-testid="settings-audit-entry-inv-active"]'),

@@ -28,7 +28,7 @@ const props = withDefaults(
         /** 标题锚点（如 `aria-labelledby` 指向的 id）。 */
         titleId?: string;
         /** 保住原页面的标题语义层级，默认 h3。 */
-        headingLevel?: 2 | 3 | 4 | 5 | 6;
+        headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
         /** `nested` 是卡内二级分组：无阴影、无卡片底色。 */
         variant?: "card" | "nested";
         bodyClass?: string;

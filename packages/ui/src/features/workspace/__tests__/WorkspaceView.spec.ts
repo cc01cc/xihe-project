@@ -1257,6 +1257,10 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
     it("不再渲染连接态与沙箱提示（两者搬到底部状态栏）", async () => {
         const wrapper = await mountWithSession();
         expect(wrapper.find('[data-testid="workspace-session-title"]').exists()).toBe(true);
+        const headings = wrapper.findAll("h1");
+        expect(headings).toHaveLength(1);
+        expect(headings[0]?.attributes("data-testid")).toBe("workspace-session-title");
+        expect(headings[0]?.text()).toBe(workspaceSession(SESSION_A, "agent-default").title);
         expect(wrapper.find('[data-testid="workspace-event-status"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="session-sandbox-enforcement"]').exists()).toBe(false);
     });

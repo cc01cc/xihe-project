@@ -50,6 +50,12 @@ const apiMock = vi.mocked((await import("../../../../composables/api")).api, tru
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    const auth = useAuthStore();
+    auth.workspace = {
+        id: routeState.params.workspaceId,
+        name: "Overview workspace",
+        description: null,
+    } as never;
     vi.clearAllMocks();
     pushedPaths.length = 0;
     apiMock.getWorkspaceEnvironment.mockResolvedValue({
@@ -62,6 +68,23 @@ beforeEach(() => {
 });
 
 describe("WorkspaceOverviewView navigation", () => {
+    it("renders one page h1 and does not repeat the recent-sessions heading", async () => {
+        const wrapper = mount(WorkspaceOverviewView, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(wrapper.findAll("h1")).toHaveLength(1);
+        expect(wrapper.get('[data-testid="workspace-overview-title"]').element.tagName).toBe("H1");
+        const headings = wrapper.findAll("h2").map((heading) => heading.text());
+        expect(headings).toContain(i18n.global.t("workspace.overviewSessionsHeading"));
+        expect(headings).toContain(i18n.global.t("workspace.overviewRecentSessions"));
+        expect(
+            headings.filter((text) => text === i18n.global.t("workspace.overviewRecentSessions")),
+        ).toHaveLength(1);
+        wrapper.unmount();
+    });
+
     it("keeps the primary CTA as new-session and renders the recent-session section", async () => {
         const wrapper = mount(WorkspaceOverviewView, {
             global: { plugins: [i18n] },

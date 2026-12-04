@@ -98,6 +98,15 @@ beforeEach(() => {
 });
 
 describe("WorkspaceTaskPanel four states", () => {
+    it("workspace mode has exactly one page h1 and uses the task ledger title", async () => {
+        const wrapper = await mountPanel({ tasks: [wireTask()] });
+        const headings = wrapper.findAll("h1");
+        expect(headings).toHaveLength(1);
+        expect(headings[0]?.text()).toBe("工作区任务");
+        expect(wrapper.find('[data-testid="workspace-task-list-section"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
     it("renders only the data state when tasks exist", async () => {
         const wrapper = await mountPanel({ tasks: [wireTask()] });
         expect(wrapper.find('[data-testid="workspace-task-data"]').exists()).toBe(true);

@@ -63,6 +63,7 @@ import { describe, expect, it } from "vitest";
 import {
     compositeOver,
     contrastRatio,
+    oklchToRgba,
     parseOklch,
     round3,
     tokenSource,
@@ -533,6 +534,61 @@ describe("色彩数学自检（与浏览器实测对账）", () => {
 });
 
 describe("C1 层次：卡片阴影 + 可见边界（暗色档 dark / neutral）", () => {
+    it("calendar month status and actual-source chips ≥ 4.5 in both themes", () => {
+        // Tailwind 4 theme.css（amber/emerald/sky/teal/violet 500/900/100）。
+        // 月视图 chip 是 15% 的 500 色叠在 --card 上，前景见 CalendarMonthView#chipClass。
+        const chips: ReadonlyArray<readonly [string, string, string, string]> = [
+            [
+                "amber",
+                "oklch(76.9% 0.188 70.08)",
+                "oklch(41.4% 0.112 45.904)",
+                "oklch(96.2% 0.059 95.617)",
+            ],
+            [
+                "emerald",
+                "oklch(69.6% 0.17 162.48)",
+                "oklch(37.8% 0.077 168.94)",
+                "oklch(95% 0.052 163.051)",
+            ],
+            [
+                "sky",
+                "oklch(68.5% 0.169 237.323)",
+                "oklch(39.1% 0.09 240.876)",
+                "oklch(95.1% 0.026 236.824)",
+            ],
+            [
+                "teal",
+                "oklch(70.4% 0.14 182.503)",
+                "oklch(38.6% 0.063 188.416)",
+                "oklch(95.3% 0.051 180.801)",
+            ],
+            [
+                "violet",
+                "oklch(60.6% 0.25 292.717)",
+                "oklch(38% 0.189 293.745)",
+                "oklch(94.3% 0.029 294.588)",
+            ],
+        ] as const;
+        const lightCard = surface("--card", light);
+        const darkCard = surface("--card", dark);
+        for (const [name, fillRaw, lightFgRaw, darkFgRaw] of chips) {
+            const fill = { ...oklchToRgba(fillRaw)!, alpha: 0.15 };
+            for (const [theme, card, fgRaw] of [
+                ["light", lightCard, lightFgRaw],
+                ["dark", darkCard, darkFgRaw],
+            ] as const) {
+                const backdrop = compositeOver(fill, card);
+                const ratio = round3(
+                    contrastRatio(compositeOver(oklchToRgba(fgRaw)!, backdrop), backdrop),
+                );
+                expect(
+                    ratio,
+                    `calendar ${name} chip (${theme}) fell below 4.5: ${fgRaw} on ${fillRaw} @15% over --card`,
+                ).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+    });
+
     it("卡片可见边界（ring-foreground/10 对页面底 --background）≥ 1.20（今天 1.245；真机像素实测 1.223）", () => {
         const ratio = cardBoundary(dark);
         expect(
