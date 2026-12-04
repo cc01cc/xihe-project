@@ -20,6 +20,13 @@
 
 import { logger } from "@/lib/logger";
 import { handleUnauthorized as logoutOnUnauthorized } from "@/services/chatTransport";
+import {
+    useSharedEventLeader,
+    type SharedEventLeader,
+    type SharedLeaderDeps,
+    type SharedLeaderRole,
+} from "@/composables/useSharedEventLeader";
+import type { Ref } from "vue";
 import { SSE_SUBSCRIBER_LIMIT_CODES } from "../composables/sseSubscriberLimit";
 import { EventKeys } from "./eventKeys";
 
@@ -96,6 +103,10 @@ export interface UserChannelSseOptions {
     onUnauthorized?: () => void;
     /** `403` — authenticated but not allowed to keep this user-level channel. Stop, do not retry. */
     onForbidden?: (detail: string | null) => void;
+    /** Called when the HTTP stream opens, before the server's `connected` frame. */
+    onOpen?: () => void;
+    /** Called when the HTTP stream closes or fails and a reconnect is planned. */
+    onClose?: () => void;
     /** Test seams. */
     fetchImpl?: typeof fetch;
     schedule?: (callback: () => void, delayMs: number) => unknown;
@@ -249,6 +260,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             attempts = 0;
             // 新连接：`connected` 的去重代号随之推进（见 `dispatch` 与 `connectionSeq`）。
             connectionSeq += 1;
+            options.onOpen?.();
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             const parse = createSseFrameParser();
@@ -261,6 +273,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                     dispatch(frame);
                 }
             }
+            options.onClose?.();
             planReconnect();
         } catch (failure) {
             if (disposed) return;
@@ -268,6 +281,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             logger.warn("user_channel_sse_disconnected", {
                 reason: failure instanceof Error ? failure.message : String(failure),
             });
+            options.onClose?.();
             planReconnect();
         }
     }
@@ -289,6 +303,123 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
         attempts(): number {
             return attempts;
         },
+    };
+}
+
+type SharedUserChannelEvent =
+    | { type: "participant_notified"; sessionId: string; participantId: string }
+    | { type: "user_question"; questionId: string; sessionId: string; state: string }
+    | {
+          type: "announcement_changed";
+          announcementId: string;
+          channelId: string;
+          state: string;
+      }
+    | { type: "connected" }
+    | { type: "subscriber_limit"; code: string; detail: string | null };
+
+export interface UserChannelSseSharedOptions extends UserChannelSseOptions {
+    /** Same-user tabs must share one upstream. Include the authenticated user in the key. */
+    channelKey: string | (() => string | null | undefined) | Ref<string | null | undefined>;
+    /** Test seams for the cross-tab leader layer. */
+    leaderDeps?: SharedLeaderDeps;
+    leaderLogTag?: string;
+}
+
+export interface SharedUserChannelSse {
+    role: Ref<SharedLeaderRole>;
+    isConnected: Ref<boolean>;
+    start: () => void;
+    dispose: () => void;
+}
+
+/**
+ * Share one authenticated `/user-events` stream across same-user tabs.
+ *
+ * The raw client stays the wire owner for the leader tab. Followers receive the same parsed
+ * UserChannelSse events through BroadcastChannel and run the same callback surface locally.
+ * A follower promotes itself when the leader releases the lock, so refreshes and closed tabs
+ * cannot strand the remaining tab without a stream.
+ */
+export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedUserChannelSse {
+    const { channelKey, leaderDeps, leaderLogTag, ...clientOptions } = options;
+    let shared: SharedEventLeader<SharedUserChannelEvent> | null = null;
+
+    function publish(event: SharedUserChannelEvent): void {
+        shared?.publish(event);
+    }
+
+    function dispatch(event: SharedUserChannelEvent): void {
+        switch (event.type) {
+            case "participant_notified":
+                options.onNotified(event.sessionId, event.participantId);
+                return;
+            case "user_question":
+                options.onQuestion?.(event.questionId, event.sessionId, event.state);
+                return;
+            case "announcement_changed":
+                options.onAnnouncement?.(event.announcementId, event.channelId, event.state);
+                return;
+            case "connected":
+                options.onConnected?.();
+                return;
+            case "subscriber_limit":
+                options.onSubscriberLimit?.(event.code, event.detail);
+                return;
+        }
+    }
+
+    shared = useSharedEventLeader<SharedUserChannelEvent>(
+        channelKey,
+        (context) => {
+            const client = createUserChannelSse({
+                ...clientOptions,
+                onOpen: () => {
+                    context.setConnected(true);
+                    clientOptions.onOpen?.();
+                },
+                onClose: () => {
+                    context.setConnected(false);
+                    clientOptions.onClose?.();
+                },
+                onNotified: (sessionId, participantId) => {
+                    publish({ type: "participant_notified", sessionId, participantId });
+                },
+                onQuestion: (questionId, sessionId, state) => {
+                    publish({ type: "user_question", questionId, sessionId, state });
+                },
+                onAnnouncement: (announcementId, channelId, state) => {
+                    publish({ type: "announcement_changed", announcementId, channelId, state });
+                },
+                onConnected: () => {
+                    publish({ type: "connected" });
+                },
+                onSubscriberLimit: (code, detail) => {
+                    context.setConnected(false);
+                    publish({ type: "subscriber_limit", code, detail });
+                },
+            });
+            client.start();
+            return {
+                close: () => {
+                    context.setConnected(false);
+                    client.dispose();
+                },
+            };
+        },
+        {
+            sequenceOf: () => undefined,
+            onEvent: (event) => dispatch(event),
+            deps: leaderDeps,
+            logTag: leaderLogTag ?? "user_sse_leader",
+        },
+    );
+
+    return {
+        role: shared.role,
+        isConnected: shared.isConnected,
+        start: shared.start,
+        dispose: shared.stop,
     };
 }
 

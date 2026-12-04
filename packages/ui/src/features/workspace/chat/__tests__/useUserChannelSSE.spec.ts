@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createSseFrameParser, createUserChannelSse } from "../useUserChannelSSE";
+import {
+    createSseFrameParser,
+    createUserChannelSse,
+    useUserChannelSse,
+} from "../useUserChannelSSE";
 
 /**
  * PLAN-0660 T5.6 — the `user-events` client contract (`spec/session/user-channel.md` §4).
@@ -342,5 +346,213 @@ describe("useUserChannelSSE", () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(onConnected).toHaveBeenCalledTimes(1);
         client.dispose();
+    });
+});
+
+interface FakeChannel {
+    name: string;
+    onmessage: ((event: { data: unknown }) => void) | null;
+    postMessage: (value: unknown) => void;
+    close: () => void;
+}
+
+class ChannelBus {
+    readonly channels: FakeChannel[] = [];
+
+    factory = (name: string): FakeChannel => {
+        const peers = this.channels;
+        const channel: FakeChannel = {
+            name,
+            onmessage: null,
+            postMessage: (value: unknown) => {
+                queueMicrotask(() => {
+                    for (const peer of peers) {
+                        if (peer !== channel) peer.onmessage?.({ data: value });
+                    }
+                });
+            },
+            close: () => {
+                const index = peers.indexOf(channel);
+                if (index >= 0) peers.splice(index, 1);
+            },
+        };
+        peers.push(channel);
+        return channel;
+    };
+}
+
+class FakeStorage {
+    private readonly entries = new Map<string, string>();
+
+    getItem = (key: string) => this.entries.get(key) ?? null;
+    setItem = (key: string, value: string) => {
+        this.entries.set(key, value);
+    };
+    removeItem = (key: string) => {
+        this.entries.delete(key);
+    };
+}
+
+function openSseStreams() {
+    const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
+    const encoder = new TextEncoder();
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controllers.push(controller);
+                init?.signal?.addEventListener("abort", () => {
+                    try {
+                        controller.close();
+                    } catch {
+                        // Already closed by the test.
+                    }
+                });
+            },
+        });
+        return new Response(body, { status: 200 });
+    });
+    return {
+        fetchImpl,
+        push(chunk: string) {
+            const controller = controllers[controllers.length - 1];
+            controller?.enqueue(encoder.encode(chunk));
+        },
+    };
+}
+
+describe("useUserChannelSse shared leader", () => {
+    it("opens one upstream for two tabs and forwards leader frames to the follower", async () => {
+        const bus = new ChannelBus();
+        const storage = new FakeStorage();
+        const stream = openSseStreams();
+        const leaderNotified = vi.fn<(sessionId: string, participantId: string) => void>();
+        const followerNotified = vi.fn<(sessionId: string, participantId: string) => void>();
+        const leaderDeps = {
+            locks: null,
+            storage,
+            channelFactory: bus.factory,
+            delay: () => Promise.resolve(),
+        };
+        const a = useUserChannelSse({
+            channelKey: "user:u-1",
+            getToken: () => "token-1",
+            onNotified: leaderNotified,
+            fetchImpl: stream.fetchImpl,
+            leaderDeps,
+        });
+        const b = useUserChannelSse({
+            channelKey: "user:u-1",
+            getToken: () => "token-1",
+            onNotified: followerNotified,
+            fetchImpl: stream.fetchImpl,
+            leaderDeps,
+        });
+
+        a.start();
+        await vi.waitFor(() => expect(a.role.value).toBe("storage-leader"));
+        b.start();
+        await vi.waitFor(() => expect(b.role.value).toBe("follower"));
+        expect(stream.fetchImpl).toHaveBeenCalledTimes(1);
+
+        stream.push(
+            'event: participant_notified\ndata: {"sessionId":"s-1","participantId":"p-1"}\n\n',
+        );
+
+        await vi.waitFor(() => expect(followerNotified).toHaveBeenCalledTimes(1));
+        expect(followerNotified).toHaveBeenCalledWith("s-1", "p-1");
+        expect(leaderNotified).toHaveBeenCalledWith("s-1", "p-1");
+        a.dispose();
+        b.dispose();
+    });
+
+    it("promotes a follower when the leader releases its lock", async () => {
+        const bus = new ChannelBus();
+        const storage = new FakeStorage();
+        const stream = openSseStreams();
+        const leaderDeps = {
+            locks: null,
+            storage,
+            channelFactory: bus.factory,
+            delay: () => Promise.resolve(),
+        };
+        const leader = useUserChannelSse({
+            channelKey: "user:u-2",
+            getToken: () => "token-1",
+            onNotified: () => {},
+            fetchImpl: stream.fetchImpl,
+            leaderDeps,
+        });
+        const follower = useUserChannelSse({
+            channelKey: "user:u-2",
+            getToken: () => "token-1",
+            onNotified: () => {},
+            fetchImpl: stream.fetchImpl,
+            leaderDeps,
+        });
+
+        leader.start();
+        await vi.waitFor(() => expect(leader.role.value).toBe("storage-leader"));
+        follower.start();
+        await vi.waitFor(() => expect(follower.role.value).toBe("follower"));
+
+        leader.dispose();
+
+        await vi.waitFor(() => expect(follower.role.value).toBe("storage-leader"));
+        expect(stream.fetchImpl).toHaveBeenCalledTimes(2);
+        follower.dispose();
+    });
+
+    it("broadcasts a terminal 429 subscriber limit to followers without reconnecting", async () => {
+        const bus = new ChannelBus();
+        const storage = new FakeStorage();
+        let resolveResponse: ((response: Response) => void) | null = null;
+        const fetchImpl = vi.fn<typeof fetch>(
+            () =>
+                new Promise<Response>((resolve) => {
+                    resolveResponse = resolve;
+                }),
+        );
+        const leaderLimit = vi.fn<(code: string, detail: string | null) => void>();
+        const followerLimit = vi.fn<(code: string, detail: string | null) => void>();
+        const leaderDeps = {
+            locks: null,
+            storage,
+            channelFactory: bus.factory,
+            delay: () => Promise.resolve(),
+        };
+        const leader = useUserChannelSse({
+            channelKey: "user:u-3",
+            getToken: () => "token-1",
+            onNotified: () => {},
+            onSubscriberLimit: leaderLimit,
+            fetchImpl,
+            leaderDeps,
+        });
+        const follower = useUserChannelSse({
+            channelKey: "user:u-3",
+            getToken: () => "token-1",
+            onNotified: () => {},
+            onSubscriberLimit: followerLimit,
+            fetchImpl,
+            leaderDeps,
+        });
+
+        leader.start();
+        await vi.waitFor(() => expect(leader.role.value).toBe("storage-leader"));
+        follower.start();
+        await vi.waitFor(() => expect(follower.role.value).toBe("follower"));
+
+        resolveResponse?.(
+            new Response(JSON.stringify({ code: "USER_CHANNEL_FULL", detail: "too many tabs" }), {
+                status: 429,
+                headers: { "content-type": "application/problem+json" },
+            }),
+        );
+
+        await vi.waitFor(() => expect(followerLimit).toHaveBeenCalledTimes(1));
+        expect(leaderLimit).toHaveBeenCalledWith("USER_CHANNEL_FULL", "too many tabs");
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+        leader.dispose();
+        follower.dispose();
     });
 });

@@ -6,6 +6,10 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { i18n } from "../../i18n";
 import { api } from "../../composables/api";
 import type * as apiModule from "../../composables/api";
+import {
+    __resetSseSubscriberLimitForTests,
+    useSseSubscriberLimit,
+} from "../../features/workspace/composables/sseSubscriberLimit";
 import { useAuthStore } from "../../stores/auth";
 import { useSessionParticipantsStore } from "../../features/workspace/stores/sessionParticipants";
 import type {
@@ -92,6 +96,12 @@ function installSseFetch(): SseFetchHarness {
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof fetch>(async (input, init) => {
+            if (String(input) !== "/api/v1/user-events") {
+                return new Response("{}", {
+                    status: 200,
+                    headers: { "content-type": "application/json" },
+                });
+            }
             requests.push({
                 url: String(input),
                 headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}) },
@@ -127,7 +137,7 @@ async function mountLayout() {
         },
     });
     await flushPromises();
-    return wrapper;
+    return { wrapper, router };
 }
 
 beforeEach(async () => {
@@ -136,6 +146,7 @@ beforeEach(async () => {
     localStorage.clear();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    __resetSseSubscriberLimitForTests();
     const { writeTabWorkspaceId } = await import("../../lib/workspaceContext");
     writeTabWorkspaceId("workspace-1");
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
@@ -153,12 +164,13 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
     it("opens the user channel with the Bearer token once the shell mounts", async () => {
         const harness = installSseFetch();
 
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
 
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
-        expect(harness.requests[0].url).toBe("/api/v1/user-events");
-        expect(harness.requests[0].headers.Authorization).toBe("Bearer token-1");
-        expect(harness.requests[0].headers.Accept).toBe("text/event-stream");
+        const request = harness.requests[0]!;
+        expect(request.url).toBe("/api/v1/user-events");
+        expect(request.headers.Authorization).toBe("Bearer token-1");
+        expect(request.headers.Accept).toBe("text/event-stream");
 
         wrapper.unmount();
     });
@@ -169,7 +181,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         expect(getParticipants).toHaveBeenCalledTimes(1);
 
         const harness = installSseFetch();
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
 
         harness.push(
@@ -184,7 +196,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
 
     it("refetches the question projection on every handshake (T5.18: no replay, so reconnect ⇒ reload)", async () => {
         const harness = installSseFetch();
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
 
         // 通道不 replay：握手本身（首连与重连同一条路径）就是"现在把投影对齐"的信号。
@@ -196,7 +208,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
 
     it("feeds a user_question frame into the questions store (hint ⇒ one projection refetch)", async () => {
         const harness = installSseFetch();
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
 
         harness.push('event: connected\ndata: {"serverTime":"t"}\n\n');
@@ -215,7 +227,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
 
     it("aborts the stream when the shell unmounts (mount/unmount stay paired)", async () => {
         const harness = installSseFetch();
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
 
         wrapper.unmount();
@@ -228,10 +240,49 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         const harness = installSseFetch();
         useAuthStore().$patch({ token: null });
 
-        const wrapper = await mountLayout();
+        const { wrapper } = await mountLayout();
         await flushPromises();
 
         expect(harness.requests).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it("keeps the single user-channel stream across route changes", async () => {
+        const harness = installSseFetch();
+        const { wrapper, router } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        await router.push("/workspace");
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toBe("/workspace");
+        expect(harness.requests).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("surfaces USER_CHANNEL_FULL instead of silently reconnecting", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn<typeof fetch>(
+                async () =>
+                    new Response(
+                        JSON.stringify({
+                            code: "USER_CHANNEL_FULL",
+                            detail: "too many tabs",
+                        }),
+                        {
+                            status: 429,
+                            headers: { "content-type": "application/problem+json" },
+                        },
+                    ),
+            ),
+        );
+
+        const { wrapper } = await mountLayout();
+
+        await vi.waitFor(() =>
+            expect(useSseSubscriberLimit("user-channel").isActive.value).toBe(true),
+        );
         wrapper.unmount();
     });
 });

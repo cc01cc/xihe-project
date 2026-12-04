@@ -190,6 +190,7 @@ export function useSharedEventLeader<T>(
         leaderSince = 0,
         lastPeerAt = 0,
         peerSeqMax = 0,
+        lastPeerConnected = false,
         started = false,
         flapping = false,
         warnedFlap = false,
@@ -274,7 +275,7 @@ export function useSharedEventLeader<T>(
             },
         });
         heartbeatHandle = setTimer(() => {
-            post({ type: "heartbeat", seq: lastSeq.value });
+            post({ type: "heartbeat", seq: lastSeq.value, connected: isConnected.value });
         }, heartbeatMs);
         if (kind === "storage-leader") {
             renewHandle = setTimer(() => renewStorageLock(), Math.max(1, Math.floor(ttlMs / 3)));
@@ -421,7 +422,12 @@ export function useSharedEventLeader<T>(
     }
 
     function onChannelMessage(event: { data: unknown }) {
-        const message = event.data as { type?: string; seq?: number; payload?: unknown } | null;
+        const message = event.data as {
+            type?: string;
+            seq?: number;
+            payload?: unknown;
+            connected?: boolean;
+        } | null;
         if (!message || typeof message.type !== "string") {
             return;
         }
@@ -430,8 +436,9 @@ export function useSharedEventLeader<T>(
             peerSeqMax = message.seq;
         }
         if (message.type === "heartbeat") {
+            lastPeerConnected = message.connected !== false;
             if (!leaderLike()) {
-                isConnected.value = now() - lastPeerAt <= peerTimeoutMs;
+                isConnected.value = freshPeer();
             }
             return;
         }
@@ -455,13 +462,17 @@ export function useSharedEventLeader<T>(
         }
     }
 
+    function freshPeer(): boolean {
+        return lastPeerAt > 0 && now() - lastPeerAt <= peerTimeoutMs && lastPeerConnected;
+    }
+
     function tick() {
         if (leaderLike()) {
             leaderAgeMs.value = leaderSince > 0 ? now() - leaderSince : 0;
             return;
         }
         leaderAgeMs.value = 0;
-        const fresh = lastPeerAt > 0 && now() - lastPeerAt <= peerTimeoutMs;
+        const fresh = freshPeer();
         if (isConnected.value !== fresh) {
             isConnected.value = fresh;
         }
@@ -484,6 +495,7 @@ export function useSharedEventLeader<T>(
         role.value = "acquiring";
         lastPeerAt = 0;
         peerSeqMax = 0;
+        lastPeerConnected = false;
         try {
             channel = channelFactory(channelName());
         } catch (error) {

@@ -227,6 +227,35 @@ describe("useSharedEventLeader", () => {
         follower.stop();
     });
 
+    it("a follower treats a leader heartbeat with connected=false as no upstream", async () => {
+        const bus = new ChannelBus();
+        const storage = new FakeStorage();
+        const logger = fakeLogger();
+        const upstream = makeUpstream();
+        storage.setItem(
+            "xihe-sse-leader:ws:three-disconnected",
+            JSON.stringify({ tabId: "peer", nonce: "peer-nonce", expiresAt: Date.now() + 5000 }),
+        );
+
+        const follower = useSharedEventLeader(
+            "ws:three-disconnected",
+            upstream.connect,
+            makeOptions(bus, storage, logger),
+        );
+        follower.start();
+        await vi.advanceTimersByTimeAsync(50);
+        const peer = bus.channels[0];
+
+        bus.deliver(peer, { type: "heartbeat", seq: 0, connected: true });
+        await vi.advanceTimersByTimeAsync(10);
+        expect(follower.isConnected.value).toBe(true);
+
+        bus.deliver(peer, { type: "heartbeat", seq: 0, connected: false });
+        await vi.advanceTimersByTimeAsync(600);
+        expect(follower.isConnected.value).toBe(false);
+        follower.stop();
+    });
+
     it("two gaps produce exactly one flap warning (no log storm, but not silent either)", async () => {
         const bus = new ChannelBus();
         const storage = new FakeStorage();

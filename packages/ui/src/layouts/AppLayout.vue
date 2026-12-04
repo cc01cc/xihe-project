@@ -9,7 +9,7 @@ import Sidebar from "../components/sidebar/Sidebar.vue";
 import SashGrip from "../components/shared/SashGrip.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
 import SseSubscriberLimitNotice from "../features/workspace/components/SseSubscriberLimitNotice.vue";
-import { createUserChannelSse } from "../features/workspace/chat/useUserChannelSSE";
+import { useUserChannelSse } from "../features/workspace/chat/useUserChannelSSE";
 import {
     clearInactiveWorkspaceSseLimits,
     clearSseSubscriberLimit,
@@ -34,10 +34,11 @@ import {
     WORKSPACE_LAYOUT_KEY,
     clampNavWidth,
     clampNavWidthForViewport,
-    clearLayoutStorage,
+    legacyLayoutStorageKeys,
     mobileDrawerWidth,
     useWorkspaceLayout,
 } from "../composables/useWorkspaceLayout";
+import { useUserLayoutState } from "../composables/useUserLayout";
 import {
     useSplitterPanelBridge,
     type SplitterPanelExposed,
@@ -50,12 +51,22 @@ const mobileMediaQuery =
         : window.matchMedia("(max-width: 767px)");
 const isMobile = ref(mobileMediaQuery?.matches ?? false);
 /**
+ * The layout composables below read `auth.user` in a synchronous watch getter.
+ * Initialise the store first so setup cannot hit the temporal dead zone.
+ */
+const auth = useAuthStore();
+/**
  * task-1823：移动抽屉不能复用桌面 `navOpen`。桌面 `navOpen` 是
  * `storedNavOpen && globalRail.open` 的派生值；移动端没有 GlobalRail，
  * 默认折叠的 rail 会把抽屉永久短路成 `false`，点击按钮只写存储态。
  */
 const mobileNavOpen = ref(false);
-const workspaceLayout = useWorkspaceLayout({ isMobile });
+const globalLayout = useUserLayoutState({ scope: () => ({ kind: "global" }) });
+const workspaceLayout = useWorkspaceLayout({ isMobile, globalLayout });
+watch(
+    () => auth.user?.id ?? null,
+    () => void globalLayout.reload(),
+);
 const { navOpen, navWidth, effectiveNavWidth, navYielded } = workspaceLayout;
 // S5-W2: the workbench publishes its squeeze demand here (single geometry owner).
 provide(WORKSPACE_LAYOUT_KEY, workspaceLayout);
@@ -63,7 +74,6 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const agentStore = useAgentStore();
-const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const workspaceStore = useWorkspaceStore();
 const workspaceConnection = useWorkspaceConnectionStore();
@@ -364,7 +374,10 @@ watch(
 watch(
     () => auth.isAuthenticated,
     (isAuthenticated) => {
-        if (!isAuthenticated) clearLayoutStorage();
+        if (!isAuthenticated) {
+            void workspaceLayout.flush();
+            legacyLayoutStorageKeys().forEach((key) => localStorage.removeItem(key));
+        }
     },
 );
 
@@ -406,10 +419,13 @@ watch(
  * - 与下方 pending-approval 轮询同一形状（挂载开、卸载停），不用再造一套生命周期抽象。
  *
  * hint 只做一件事：交给 `sessionParticipants` store 的合并器，由它决定"是不是当前会话"并
- * 至多触发一次名单重读（顺序/去重/重连全在已有实现里，这里不重复判定）。因此重连时服务端重投
- * 同一帧是幂等的，多标签页也只是各自多读一次名单。
+ * 至多触发一次名单重读（顺序/去重/重连全在已有实现里，这里不重复判定）。用户级通道和
+ * workspace 通道一样走 `useSharedEventLeader`：同一用户多个标签页只有一个 leader 持有
+ * `/user-events`，follower 只消费 leader 扇出的事件，避免每个标签各占一条订阅额度。
  */
-const userChannel = createUserChannelSse({
+const userChannel = useUserChannelSse({
+    // 用户身份必须进 channel key：同一浏览器不同账号登录不能共享事件总线。
+    channelKey: () => (auth.user?.id ? `user:${auth.user.id}` : null),
     getToken: () => auth.token,
     onNotified: (sessionId, participantId) => {
         participantsStore.onUserChannelHint(sessionId, participantId);
@@ -423,6 +439,7 @@ const userChannel = createUserChannelSse({
     // T5.18 的另一半：通道**不 replay**，断线期间的事件不补发，所以每次握手成功（含重连）都要重拉
     // 投影。首连也走这里，因此挂载时不必再单独拉一次（通道连不上时徽标本就不该谎报旧状态）。
     onConnected: () => {
+        clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
         void userQuestionsStore.reload();
     },
     // BL-335：撞上 `429 USER_CHANNEL_FULL` 时通道自己停掉重连（上限是持续态），这里只负责
@@ -452,7 +469,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-    // PLAN-0660 T5.6：成对卸载 —— dispose 会 abort 在途 fetch 并清掉退避定时器，不留重连循环。
+    // PLAN-0660 T5.6：成对卸载 —— leader 释放后 follower 可接管，dispose 会 abort 在途 fetch
+    // 并清掉退避定时器，不留重连循环。
     userChannel.dispose();
     // PLAN-0660 T5.19：成对作废投影 —— 清合并窗 + 让在途响应失效 + 复位成「未加载」。
     // 只清 timer 不够：store 是进程级单例，快速换账号时旧请求回来会写进新账号的列表。
