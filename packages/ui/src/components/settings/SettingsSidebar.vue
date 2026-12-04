@@ -39,7 +39,6 @@ import { provideSidebarContext } from "@/components/ui/sidebar/utils";
 import { useMediaQuery } from "@vueuse/core";
 import SettingsNavRow from "./SettingsNavRow.vue";
 import { useAuthStore } from "../../stores/auth";
-import { readGlobalLayout, writeGlobalLayout } from "../../composables/useWorkspaceLayout";
 import {
     instanceOpsGroups,
     isSettingsLayer,
@@ -75,9 +74,9 @@ import {
  *   ③ **wrapper 写死宽度与高地**：`--sidebar-width: 16rem` + `flex min-h-svh w-full`
  *      （`SidebarProvider.vue:80-97`），会把设置左栏拉成整屏高地并顶掉本布局的单一宽度口径。
  *   因此本组件**手工** `provideSidebarContext`（形状见 `ui/sidebar/utils.ts:12-20` 的 7 字段），
- *   列宽由调用方注入（`SettingsLayout.vue` 的 `--sidebar-width`，本组件只读不写）。折叠态沿用
- *   全局布局键 `xihe-layout-global`（`useWorkspaceLayout` 是它的唯一 owner），这里**不新建第二份
- *   布局状态**。**条目不启用 tooltip**（代价见模板注释：`as-child` + tooltip 会丢
+ *   列宽由调用方注入（`SettingsLayout.vue` 的 `--sidebar-width`，本组件只读不写）。折叠态是
+ *   settings-rail 的页面内状态，不写 `user_layout_preferences`，也不新建第二份布局状态。
+ *   **条目不启用 tooltip**（代价见模板注释：`as-child` + tooltip 会丢
  *   `data-slot="sidebar-menu-button"` 这族标记，而 `collapsible="none"` 也用不到 tooltip）。
  *   vendor 升级时按 spike 文档 §「vendor 升级耦合点」五处 grep + 跑 `settings-sidebar-context.spec.ts`。
  *
@@ -121,8 +120,7 @@ const SettingsNavRowComponent = markRaw(SettingsNavRow);
  * <p>`Sidebar` 在 setup 里就 `useSidebar()`（`Sidebar.vue:20`），reka 的 `createContext`
  * **没有 fallback** ⇒ 不 provide 直接抛 `Injection "Sidebar" not found`。这里按
  * `ui/sidebar/utils.ts:12-20` 的 7 字段形状自建：</p>
- * - `open`：**不新建第二份布局状态** —— 初值取全局布局键 `xihe-layout-global`
- *   （`useWorkspaceLayout` 是它唯一 owner），`setOpen` 写回同一个键；
+ * - `open`：**不新建第二份布局状态** —— settings 左栏的折叠是页面内状态；
  * - `state` 由 `open` 派生（`expanded` / `collapsed`）；`Sidebar` 的 `collapsible="none"`
  *   分支不渲染它（`Sidebar.vue:24-33`），`SidebarMenuButton` 只在传 `tooltip` 时才消费它
  *   （`SidebarMenuButton.vue:42`）——本栏两者都不走，所以它是给下一档（icon 折叠）预置的合同字段；
@@ -132,13 +130,11 @@ const SettingsNavRowComponent = markRaw(SettingsNavRow);
  * - `toggleSidebar`：与 `setOpen` 同一写手，保证 cookie/快捷键两条旁路都不存在。
  */
 const isMobile = useMediaQuery("(max-width: 1023px)");
-const sidebarOpen = ref(!isMobile.value && readGlobalLayout().navOpen);
+const sidebarOpen = ref(!isMobile.value);
 const sidebarOpenMobile = ref(false);
 
 function setSidebarOpen(value: boolean): void {
     sidebarOpen.value = value;
-    // 写回同一持久键（只改 navOpen，不碰 navWidth —— 宽度归 SettingsLayout 的单一口径）。
-    writeGlobalLayout({ ...readGlobalLayout(), navOpen: value });
 }
 
 provideSidebarContext({
