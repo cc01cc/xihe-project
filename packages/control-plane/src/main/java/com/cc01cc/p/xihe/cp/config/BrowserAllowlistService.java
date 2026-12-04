@@ -120,10 +120,21 @@ public class BrowserAllowlistService {
         if (port != -1 && (port < 1 || port > 65535)) {
             throw new IllegalArgumentException("origin port is out of range: " + trimmed);
         }
+        // A loopback entry without a port would otherwise read as "this host, any port" once the
+        // runtime compares origins. That would let one instance reach another instance's loopback
+        // ports, so loopback entries must pin the exact port they are allowed to reach.
+        if (isLoopbackHost(host) && port == -1) {
+            throw new IllegalArgumentException(
+                    "loopback origin requires an explicit port: " + trimmed);
+        }
         String renderedHost = host.contains(":") ? "[" + host + "]" : host;
         return port == -1
                 ? scheme + "://" + renderedHost
                 : scheme + "://" + renderedHost + ":" + port;
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        return "localhost".equals(host) || "127.0.0.1".equals(host) || "::1".equals(host);
     }
 
     private static String stripBrackets(String host) {

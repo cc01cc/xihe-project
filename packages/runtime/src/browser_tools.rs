@@ -188,11 +188,12 @@ fn parse_origin(raw: &str) -> Option<OriginParts> {
     if host.is_empty() || host.contains('*') {
         return None;
     }
-    Some(OriginParts {
-        scheme,
-        host,
-        port: parsed.port(),
-    })
+    let port = parsed.port();
+    // Port 0 is never a usable TCP destination; CP rejects it at save time, runtime must too.
+    if port == Some(0) {
+        return None;
+    }
+    Some(OriginParts { scheme, host, port })
 }
 
 fn render_origin(origin: &OriginParts) -> String {
@@ -219,20 +220,31 @@ fn origin_matches(target: &OriginParts, rule: &OriginParts) -> bool {
     if target.scheme != rule.scheme || target.host != rule.host {
         return false;
     }
-    // A loopback entry without an explicit port intentionally covers every local port.
-    // That is the first-install default (`http://127.0.0.1,http://localhost`) and keeps
-    // local dev servers usable without a wildcard or a public-network default.
-    if rule.port.is_none() && is_loopback_host(&rule.host) {
-        return true;
-    }
+    // Exact origin match: host and scheme already match, now the effective ports must too.
+    // There is deliberately no "loopback entry without a port covers every local port"
+    // shortcut - that let instance A's browser surface reach instance B's loopback ports.
     let rule_port = rule.port.unwrap_or_else(|| default_port(&rule.scheme));
     let target_port = target.port.unwrap_or_else(|| default_port(&target.scheme));
     rule_port == target_port
 }
 
+/// Parse one allowlist entry and enforce the explicit-port rule for loopback hosts.
+///
+/// A loopback entry must pin the exact port it is allowed to reach. Without this, one
+/// administrator-typed `http://127.0.0.1` would allow every local port on the machine,
+/// including other Xihe instances. Non-loopback hosts keep normal origin semantics
+/// (an omitted port means the scheme default).
+fn parse_allowlist_origin(raw: &str) -> Option<OriginParts> {
+    let origin = parse_origin(raw)?;
+    if is_loopback_host(&origin.host) && origin.port.is_none() {
+        return None;
+    }
+    Some(origin)
+}
+
 /// Parse one allowlist entry (`scheme://host[:port]`) into its normalized origin.
 fn normalize_origin(raw: &str) -> Option<String> {
-    parse_origin(raw).map(|origin| render_origin(&origin))
+    parse_allowlist_origin(raw).map(|origin| render_origin(&origin))
 }
 
 /// Validate a navigation target against the configured origin allowlist.
@@ -267,7 +279,7 @@ pub fn check_origin(raw_url: &str, allowed_origins: &[String]) -> BrowserResult<
     }
     if !allowed_origins
         .iter()
-        .filter_map(|allowed| parse_origin(allowed))
+        .filter_map(|allowed| parse_allowlist_origin(allowed))
         .any(|allowed| origin_matches(&target, &allowed))
     {
         return Err(BrowserError::new(
@@ -992,21 +1004,63 @@ mod tests {
 
     #[test]
     fn empty_allowlist_blocks_everything() {
-        let err = check_origin("http://127.0.0.1/", &[]).unwrap_err();
+        let err = check_origin("http://127.0.0.1:12640/", &[]).unwrap_err();
         assert_eq!(err.code, ERROR_ORIGIN_BLOCKED);
         assert!(err.message.contains("allowlist is empty"));
-        assert!(err.message.contains("http://127.0.0.1"));
+        assert!(err.message.contains("http://127.0.0.1:12640"));
         assert!(err.message.contains("Settings > Instance > Browser Tools"));
     }
 
     #[test]
-    fn loopback_default_without_wildcard_covers_local_ports() {
-        let allow = origins(&["http://127.0.0.1", "http://localhost"]);
-        assert!(check_origin("http://127.0.0.1:5199/", &allow).is_ok());
+    fn loopback_allowlist_entries_require_an_explicit_port() {
+        for raw in [
+            "http://127.0.0.1",
+            "http://localhost",
+            "http://[::1]",
+            "http://127.0.0.1:0",
+        ] {
+            assert_eq!(normalize_origin(raw), None, "{raw} must not normalize");
+        }
+        // A portless entry is dropped; the pinned entry survives and is the only one enforced.
+        let allow = origins(&["http://127.0.0.1", "http://localhost:12641"]);
+        assert_eq!(allow, vec!["http://localhost:12641".to_string()]);
+        assert!(check_origin("http://127.0.0.1:5199/", &allow).is_err());
         assert!(check_origin("http://localhost:12641/", &allow).is_ok());
-        assert!(check_origin("https://localhost:12641/", &allow).is_err());
-        assert!(check_origin("http://example.com:5199/", &allow).is_err());
-        assert!(!allow.iter().any(|origin| origin.contains('*')));
+    }
+
+    #[test]
+    fn loopback_ports_are_exact_and_do_not_cover_other_instances() {
+        // Instance A binds 12640; instance B binds 12641 on the same machine.
+        let instance_a = origins(&["http://127.0.0.1:12640"]);
+        assert!(check_origin("http://127.0.0.1:12640/console", &instance_a).is_ok());
+        assert!(check_origin("http://127.0.0.1:12641/", &instance_a).is_err());
+        let err = check_origin("http://127.0.0.1:5199/", &instance_a).unwrap_err();
+        assert_eq!(err.code, ERROR_ORIGIN_BLOCKED);
+    }
+
+    #[test]
+    fn loopback_aliases_do_not_substitute_for_each_other() {
+        let ipv4 = origins(&["http://127.0.0.1:12640"]);
+        assert!(check_origin("http://localhost:12640/", &ipv4).is_err());
+        assert!(check_origin("http://[::1]:12640/", &ipv4).is_err());
+        let name = origins(&["http://localhost:12640"]);
+        assert!(check_origin("http://localhost:12640/", &name).is_ok());
+        assert!(check_origin("http://127.0.0.1:12640/", &name).is_err());
+    }
+
+    #[test]
+    fn malformed_loopback_ports_fail_closed() {
+        let allow = origins(&["http://127.0.0.1:12640"]);
+        for raw in [
+            "http://127.0.0.1:",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:65536",
+            "http://127.0.0.1:not-a-port",
+        ] {
+            assert_eq!(normalize_origin(raw), None, "{raw} must not normalize");
+        }
+        assert!(check_origin("http://127.0.0.1:99999/", &allow).is_err());
+        assert!(check_origin("http://127.0.0.1:/", &allow).is_err());
     }
 
     #[test]
