@@ -1,8 +1,10 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -33,6 +35,19 @@ public interface HarnessSourceAdapter {
     SessionPreview preview(String sourceSessionId) throws IOException;
 
     SessionPayload read(String sourceSessionId) throws IOException;
+
+    /**
+     * Optional byte source for an attachment that is still metadata-only.
+     *
+     * <p>Adapters return an empty value when the source only has a path, a
+     * remote URL, or an intentionally metadata-only reference. The importer
+     * never writes the source store; materialization is performed by CP's
+     * {@code FileStorageService}.</p>
+     */
+    default Optional<AttachmentContent> openAttachment(SourceAttachment attachment)
+            throws IOException {
+        return Optional.empty();
+    }
 
     record SessionDescriptor(
             String sourceSessionId,
@@ -75,5 +90,12 @@ public interface HarnessSourceAdapter {
             long sizeBytes,
             HarnessHistoryStore.AttachmentStatus status,
             UUID fileId) {
+    }
+
+    record AttachmentContent(
+            InputStream stream,
+            String filename,
+            String mimeType,
+            long sizeBytes) {
     }
 }

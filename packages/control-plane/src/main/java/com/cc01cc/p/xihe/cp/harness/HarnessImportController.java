@@ -32,16 +32,19 @@ public class HarnessImportController {
     private final HarnessAdapterRegistry adapters;
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
+    private final HarnessAttachmentMaterializer materializer;
 
     public HarnessImportController(
             HarnessHistoryStore store,
             HarnessAdapterRegistry adapters,
             RequesterAuthority requesterAuthority,
-            AuditLogger audit) {
+            AuditLogger audit,
+            HarnessAttachmentMaterializer materializer) {
         this.store = store;
         this.adapters = adapters;
         this.requesterAuthority = requesterAuthority;
         this.audit = audit;
+        this.materializer = materializer;
     }
 
     @PostMapping
@@ -63,7 +66,9 @@ public class HarnessImportController {
                         event.action(),
                         auditDetail(event),
                         workspaceId.toString(),
-                        event.ownerPrincipalId()));
+                        event.ownerPrincipalId()),
+                materializer,
+                java.time.Clock.systemUTC());
         return ResponseEntity.ok(service.run(owner, workspaceId, dryRun));
     }
 

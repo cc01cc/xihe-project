@@ -19,10 +19,10 @@ public class HarnessAdapterRegistry {
 
     private static final List<KnownSource> KNOWN_SOURCES = List.of(
             new KnownSource("codex", "Codex Desktop", "CODEX_SESSIONS_NOT_FOUND"),
-            new KnownSource("kilo", "Kilo", "SQLITE_READER_NOT_INTEGRATED"),
-            new KnownSource("mimo", "MiMo", "SQLITE_READER_NOT_INTEGRATED"),
-            new KnownSource("opencode", "OpenCode", "SQLITE_READER_NOT_INTEGRATED"),
-            new KnownSource("dsh", "DeepSeek Harness", "ZSTD_READER_NOT_INTEGRATED"),
+            new KnownSource("kilo", "Kilo", "KILO_DB_NOT_FOUND"),
+            new KnownSource("mimo", "MiMo Desktop", "MIMO_DB_NOT_FOUND"),
+            new KnownSource("opencode", "OpenCode", "OPENCODE_DB_NOT_FOUND"),
+            new KnownSource("dsh", "DeepSeek Harness", "DSH_SESSIONS_NOT_FOUND"),
             new KnownSource("pi", "Pi", "PI_SESSIONS_NOT_FOUND"));
 
     private final Map<String, HarnessSourceAdapter> adapters;

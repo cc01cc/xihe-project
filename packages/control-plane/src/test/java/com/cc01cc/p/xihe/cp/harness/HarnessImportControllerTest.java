@@ -128,7 +128,8 @@ class HarnessImportControllerTest {
     private MockMvc mvc(Stream<HarnessSourceAdapter> adapters) {
         HarnessAdapterRegistry registry = new HarnessAdapterRegistry(adapters.toList());
         return MockMvcBuilders
-                .standaloneSetup(new HarnessImportController(store, registry, authority, audit))
+                .standaloneSetup(new HarnessImportController(
+                        store, registry, authority, audit, null))
                 .setControllerAdvice(new ProblemDetailsHandler(5_000))
                 .build();
     }

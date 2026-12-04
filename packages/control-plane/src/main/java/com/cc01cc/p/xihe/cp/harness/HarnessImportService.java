@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.harness;
 
-import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.EventBatch;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessAttachmentLink;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEvent;
@@ -11,7 +10,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.Visibility;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionDescriptor;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionPayload;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionPreview;
-import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SourceAttachment;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SourceEvent;
 
 import java.io.IOException;
@@ -37,7 +35,6 @@ public final class HarnessImportService {
 
     public static final int CHUNK_CHARS = 2_000;
     public static final int MAX_EVENTS_PER_SESSION = 20_000;
-    public static final int MAX_ATTACHMENTS_PER_EVENT = 32;
     public static final int MAX_EVENT_CHARS = 2_000_000;
     public static final int MAX_SESSIONS_PER_RUN = 2_000;
 
@@ -45,6 +42,7 @@ public final class HarnessImportService {
     private final HarnessSourceAdapter adapter;
     private final HarnessImportHooks.Authorizer authorizer;
     private final HarnessImportHooks.AuditSink audit;
+    private final HarnessAttachmentMaterializer materializer;
     private final Clock clock;
 
     public HarnessImportService(
@@ -52,7 +50,7 @@ public final class HarnessImportService {
             HarnessSourceAdapter adapter,
             HarnessImportHooks.Authorizer authorizer,
             HarnessImportHooks.AuditSink audit) {
-        this(store, adapter, authorizer, audit, Clock.systemUTC());
+        this(store, adapter, authorizer, audit, null, Clock.systemUTC());
     }
 
     public HarnessImportService(
@@ -61,10 +59,21 @@ public final class HarnessImportService {
             HarnessImportHooks.Authorizer authorizer,
             HarnessImportHooks.AuditSink audit,
             Clock clock) {
+        this(store, adapter, authorizer, audit, null, clock);
+    }
+
+    public HarnessImportService(
+            HarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessImportHooks.Authorizer authorizer,
+            HarnessImportHooks.AuditSink audit,
+            HarnessAttachmentMaterializer materializer,
+            Clock clock) {
         this.store = Objects.requireNonNull(store, "store");
         this.adapter = Objects.requireNonNull(adapter, "adapter");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
         this.audit = Objects.requireNonNull(audit, "audit");
+        this.materializer = materializer;
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -198,6 +207,9 @@ public final class HarnessImportService {
                 ? List.of() : List.copyOf(payload.events());
         UUID sessionId = existing.map(HarnessSession::id).orElse(UUID.randomUUID());
         Instant now = clock.instant();
+        UUID ownerUserId = principalUuid(ownerPrincipalId);
+        HarnessAttachmentProcessor attachmentProcessor = new HarnessAttachmentProcessor(
+                store, adapter, materializer);
 
         HarnessSession session = new HarnessSession(
                 sessionId,
@@ -247,12 +259,13 @@ public final class HarnessImportService {
             Optional<HarnessEvent> existingEvent =
                     store.findEvent(workspaceId, sessionId, sourceEventId);
             HarnessEvent event = existingEvent.orElse(null);
+            UUID eventId = existingEvent.map(HarnessEvent::id).orElse(UUID.randomUUID());
             boolean eventChanged = event == null
                     || !Objects.equals(event.contentHash(), contentHash);
             List<HarnessEventChunk> chunkRows;
             if (eventChanged) {
                 event = new HarnessEvent(
-                        existingEvent.map(HarnessEvent::id).orElse(UUID.randomUUID()),
+                        eventId,
                         sessionId,
                         sourceEventId,
                         sourceEvent.sequence(),
@@ -273,21 +286,10 @@ public final class HarnessImportService {
             } else {
                 chunkRows = store.listChunks(workspaceId, event.id());
             }
-            List<HarnessAttachmentLink> attachmentRows = new ArrayList<>();
-            List<SourceAttachment> sourceAttachments = safeAttachments(
-                    workspaceId, sourceSessionId, sourceEvent, issues);
-            for (SourceAttachment attachment : sourceAttachments) {
-                attachmentRows.add(new HarnessAttachmentLink(
-                        UUID.randomUUID(),
-                        event.id(),
-                        attachment.fileId(),
-                        attachment.sourceKind(),
-                        attachment.sourceRef(),
-                        attachment.originalName(),
-                        attachment.mimeType(),
-                        attachment.sizeBytes(),
-                        attachment.status()));
-            }
+            HarnessAttachmentProcessor.Result attachmentResult = attachmentProcessor.process(
+                    workspaceId, ownerUserId, eventId, sourceSessionId, sourceEvent);
+            issues.addAll(attachmentResult.issues());
+            List<HarnessAttachmentLink> attachmentRows = attachmentResult.links();
             attachments += attachmentRows.size();
             eventBatches.add(new EventBatch(event, List.copyOf(chunkRows),
                     List.copyOf(attachmentRows)));
@@ -301,49 +303,6 @@ public final class HarnessImportService {
                 ownerPrincipalId, sourceKind, sourceSessionId,
                 outcome.status().name(), outcome));
         return outcome;
-    }
-
-    private List<SourceAttachment> safeAttachments(
-            UUID workspaceId,
-            String sourceSessionId,
-            SourceEvent event,
-            List<ImportIssue> issues) {
-        List<SourceAttachment> sourceAttachments = event.attachments() == null
-                ? List.of() : event.attachments();
-        if (sourceAttachments.size() > MAX_ATTACHMENTS_PER_EVENT) {
-            issues.add(issue(sourceSessionId, event.sourceEventId(),
-                    "ATTACHMENT_SCAN_LIMIT",
-                    "attachments were truncated to " + MAX_ATTACHMENTS_PER_EVENT));
-            sourceAttachments = sourceAttachments.subList(0, MAX_ATTACHMENTS_PER_EVENT);
-        }
-        List<SourceAttachment> safe = new ArrayList<>();
-        for (SourceAttachment attachment : sourceAttachments) {
-            if (attachment == null || attachment.sourceKind() == null
-                    || attachment.status() == null || blank(attachment.sourceRef())) {
-                issues.add(issue(sourceSessionId, event.sourceEventId(),
-                        "ATTACHMENT_INVALID", "invalid reference"));
-                continue;
-            }
-            long size = Math.max(0, attachment.sizeBytes());
-            UUID fileId = attachment.fileId();
-            AttachmentStatus status = attachment.status();
-            if (status == AttachmentStatus.MATERIALIZED
-                    && (fileId == null
-                    || !store.isMaterializedFileUsable(workspaceId, fileId))) {
-                issues.add(issue(sourceSessionId, event.sourceEventId(),
-                        "ATTACHMENT_FILE_REJECTED", "files.id is unavailable"));
-                status = AttachmentStatus.REJECTED;
-                fileId = null;
-            } else if (status != AttachmentStatus.MATERIALIZED && fileId != null) {
-                issues.add(issue(sourceSessionId, event.sourceEventId(),
-                        "ATTACHMENT_FILE_IGNORED", "non-materialized link has files.id"));
-                fileId = null;
-            }
-            safe.add(new SourceAttachment(
-                    attachment.sourceKind(), attachment.sourceRef(),
-                    attachment.originalName(), attachment.mimeType(), size, status, fileId));
-        }
-        return List.copyOf(safe);
     }
 
     private HarnessImportHooks.AuditEvent auditEvent(
@@ -435,6 +394,14 @@ public final class HarnessImportService {
             return java.util.HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException error) {
             throw new IllegalStateException("SHA-256 is unavailable", error);
+        }
+    }
+
+    private static UUID principalUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException | NullPointerException error) {
+            return null;
         }
     }
 

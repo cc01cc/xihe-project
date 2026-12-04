@@ -28,9 +28,9 @@ class HarnessAdapterRegistryTest {
         assertTrue(registry.status("codex").orElseThrow().available());
         assertTrue(registry.status("pi").orElseThrow().available());
         assertFalse(registry.status("kilo").orElseThrow().available());
-        assertEquals("SQLITE_READER_NOT_INTEGRATED",
+        assertEquals("KILO_DB_NOT_FOUND",
                 registry.status("kilo").orElseThrow().reason());
-        assertEquals("ZSTD_READER_NOT_INTEGRATED",
+        assertEquals("DSH_SESSIONS_NOT_FOUND",
                 registry.status("dsh").orElseThrow().reason());
         assertEquals(2, registry.availableAdapters().size());
     }

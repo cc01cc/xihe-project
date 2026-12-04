@@ -63,6 +63,21 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
     }
 
     @Override
+    public List<HarnessSession> listSessions(UUID workspaceId) {
+        String prefix = scope(workspaceId) + "\0";
+        return sessions.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(prefix))
+                .map(Map.Entry::getValue)
+                .sorted(Comparator.comparing(HarnessSession::sourceSessionId))
+                .toList();
+    }
+
+    @Override
+    public Optional<HarnessSession> findSession(UUID workspaceId, UUID sessionId) {
+        return Optional.ofNullable(sessions.get(sessionKey(workspaceId, sessionId)));
+    }
+
+    @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
         String scope = scope(workspaceId);
         sessions.put(sessionKey(workspaceId, batch.session().id()), batch.session());
@@ -164,6 +179,18 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
 
     void registerUsableFile(UUID workspaceId, UUID fileId) {
         usableFiles.add(fileKey(workspaceId, fileId));
+    }
+
+    void shareSession(UUID workspaceId, UUID sessionId) {
+        String key = sessionKey(workspaceId, sessionId);
+        HarnessSession session = sessions.get(key);
+        if (session != null) {
+            sessions.put(key, new HarnessSession(
+                    session.id(), session.sourceId(), session.sourceSessionId(),
+                    session.title(), session.cwdLabel(), session.startedAt(), session.endedAt(),
+                    session.sourceHash(), session.cursor(), session.ownerPrincipalId(),
+                    Visibility.WORKSPACE_SHARED, session.lastImportedAt()));
+        }
     }
 
     int sourceCount() {

@@ -23,6 +23,11 @@ public interface HarnessHistoryStore {
 
     List<HarnessSession> listSessions(UUID workspaceId, UUID sourceId);
 
+    /** Lists all imported sessions in one workspace for the visibility reader. */
+    List<HarnessSession> listSessions(UUID workspaceId);
+
+    Optional<HarnessSession> findSession(UUID workspaceId, UUID sessionId);
+
     Optional<HarnessEvent> findEvent(
             UUID workspaceId, UUID sessionId, String sourceEventId);
 

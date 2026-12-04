@@ -115,6 +115,34 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
     }
 
     @Override
+    public List<HarnessSession> listSessions(UUID workspaceId) {
+        requireWorkspace(workspaceId);
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT id, source_id, source_session_id, title, cwd_label, started_at, ended_at,"
+                        + " source_hash, cursor, owner_user_id, visibility, last_imported_at"
+                        + " FROM harness_sessions"
+                        + " WHERE workspace_id = ?"
+                        + " ORDER BY last_imported_at DESC NULLS LAST, source_session_id",
+                (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
+                workspaceId));
+    }
+
+    @Override
+    public Optional<HarnessSession> findSession(UUID workspaceId, UUID sessionId) {
+        requireWorkspace(workspaceId);
+        if (sessionId == null) {
+            return Optional.empty();
+        }
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT id, source_id, source_session_id, title, cwd_label, started_at, ended_at,"
+                        + " source_hash, cursor, owner_user_id, visibility, last_imported_at"
+                        + " FROM harness_sessions"
+                        + " WHERE workspace_id = ? AND id = ?",
+                (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
+                workspaceId, sessionId).stream().findFirst());
+    }
+
+    @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
         requireWorkspace(workspaceId);
         inWorkspace(workspaceId, ignored -> {
