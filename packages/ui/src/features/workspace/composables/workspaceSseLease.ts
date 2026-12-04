@@ -42,11 +42,29 @@ interface WorkspaceSseHub {
     scope: ReturnType<typeof effectScope> | null;
     disposed: boolean;
     disposeScheduled: boolean;
+    disposeTimer: ReturnType<typeof setTimeout> | null;
     attachOrder: number;
     connectionError: Ref<string | null>;
     connectionErrorCode: Ref<string | null>;
     pluginBindingRevision: Ref<number | null>;
     connectionStore: ReturnType<typeof useWorkspaceConnectionStore> | null;
+}
+
+/**
+ * Last-subscriber release grace.
+ *
+ * A workspace page handoff can outlive one microtask (route teardown, async setup, drawer
+ * transition). Disposing immediately makes the next page open a second upstream while CP
+ * still counts the first until its 15 s heartbeat notices the closed client. Rapid page
+ * switches then exhaust `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT` (8) even though only one tab
+ * is open. Keep the same hub (and upstream) briefly so the next page joins it instead.
+ */
+export const WORKSPACE_SSE_RELEASE_GRACE_MS = 20_000;
+let workspaceSseReleaseGraceMs = WORKSPACE_SSE_RELEASE_GRACE_MS;
+
+/** Test seam: set a short/zero grace without changing route/page code. */
+export function __setWorkspaceSseReleaseGraceMsForTests(ms: number): void {
+    workspaceSseReleaseGraceMs = Math.max(0, ms);
 }
 
 const workspaceSseHubs = new Map<string, WorkspaceSseHub>();
@@ -192,6 +210,7 @@ function acquireWorkspaceSseHub(id: string, subscriber: WorkspaceSseSubscriber):
             scope: null,
             disposed: false,
             disposeScheduled: false,
+            disposeTimer: null,
             attachOrder: 0,
             connectionError: ref<string | null>(null),
             connectionErrorCode: ref<string | null>(null),
@@ -199,6 +218,13 @@ function acquireWorkspaceSseHub(id: string, subscriber: WorkspaceSseSubscriber):
             connectionStore: pinia && appPinia ? useWorkspaceConnectionStore() : null,
         };
         workspaceSseHubs.set(id, hub);
+    }
+    if (hub.disposeScheduled) {
+        hub.disposeScheduled = false;
+    }
+    if (hub.disposeTimer !== null) {
+        clearTimeout(hub.disposeTimer);
+        hub.disposeTimer = null;
     }
     hub.subscribers.add(subscriber);
     hub.disposeScheduled = false;
@@ -230,6 +256,10 @@ function disposeWorkspaceSseHub(hub: WorkspaceSseHub): void {
             hub.connectionStore?.reset();
         }
     }
+    if (hub.disposeTimer !== null) {
+        clearTimeout(hub.disposeTimer);
+        hub.disposeTimer = null;
+    }
     clearSseSubscriberLimit(undefined, workspaceSseChannel(hub.id));
     hub.leader?.stop();
     hub.scope?.stop();
@@ -239,15 +269,23 @@ function disposeWorkspaceSseHub(hub: WorkspaceSseHub): void {
 function scheduleWorkspaceSseHubDispose(hub: WorkspaceSseHub): void {
     if (hub.disposeScheduled) return;
     hub.disposeScheduled = true;
-    queueMicrotask(() => {
+    const finalize = () => {
+        hub.disposeTimer = null;
         hub.disposeScheduled = false;
         if (hub.subscribers.size === 0) disposeWorkspaceSseHub(hub);
-    });
+    };
+    if (workspaceSseReleaseGraceMs <= 0) {
+        queueMicrotask(finalize);
+        return;
+    }
+    hub.disposeTimer = setTimeout(finalize, workspaceSseReleaseGraceMs);
 }
 
 function releaseWorkspaceSseHub(hub: WorkspaceSseHub, subscriber: WorkspaceSseSubscriber): void {
     if (!hub.subscribers.delete(subscriber)) return;
     if (hub.subscribers.size === 0) {
+        clearSseSubscriberLimit(undefined, workspaceSseChannel(hub.id));
+        if (activeWorkspaceSseHub === hub) hub.connectionStore?.reset();
         scheduleWorkspaceSseHubDispose(hub);
         return;
     }

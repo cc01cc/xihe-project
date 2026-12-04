@@ -12,6 +12,7 @@ import { chatTransport } from "@/services/chatTransport";
 import {
     PLUGIN_BINDING_EVENT_KIND,
     __resetWorkspaceSseHubsForTests,
+    __setWorkspaceSseReleaseGraceMsForTests,
     useWorkspaceSSE,
     type WorkspaceSSEOptions,
 } from "../composables/useWorkspaceSSE";
@@ -65,6 +66,7 @@ function mountSseProbe(workspaceId: string, extra: Partial<WorkspaceSSEOptions> 
 describe("useWorkspaceSSE", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        __setWorkspaceSseReleaseGraceMsForTests(0);
         __resetSseSubscriberLimitForTests();
         __resetWorkspaceSseHubsForTests();
         setActivePinia(createPinia());
@@ -295,6 +297,27 @@ describe("useWorkspaceSSE", () => {
         await flushPromises();
         expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-shared");
         expect(useWorkspaceConnectionStore().subscribed).toBe(false);
+    });
+
+    it("keeps the upstream for the next page during the release grace", async () => {
+        __setWorkspaceSseReleaseGraceMsForTests(20_000);
+        const first = mountSseProbe("ws-grace");
+        await flushPromises();
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
+
+        first.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
+
+        const second = mountSseProbe("ws-grace");
+        await flushPromises();
+        await flushPromises();
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
+        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
+
+        second.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
     });
 
     it("hands the same-workspace connection to the next page without aborting it", async () => {

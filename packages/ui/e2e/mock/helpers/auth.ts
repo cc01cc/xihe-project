@@ -1580,6 +1580,20 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // 顶层自动化任务页（`/scheduled-tasks`）读的是实例级列表：
+    // `GET /api/v1/scheduled-tasks?size=200`。同 tick 连点用例会先点 resources、再点
+    // scheduled-tasks，最后一次导航落在该页；缺这条桩会把合法页面读面记成 404，
+    // 从而让「最后一次点击获胜」的 URL 断言通过、三通道门却判红。只接 GET，
+    // 详情/rerun/remove/postpone 等写面继续走 fallback。
+    await page.route(/\/api\/v1\/scheduled-tasks(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ size: 200, hasMore: false, nextCursor: null, tasks: [] }),
+        });
+    });
+
     // `GET /workspaces/{id}/members` 是**裸数组**（`api.ts:5040-5046`：非数组按空集处理）。
     // 行只给与登录身份自洽的那一条（OWNER = `user-1`，与 `me/permissions` 的 WS_OWNER 同源），
     // 不虚构别的成员 —— 成员页的「改角色/移除」断言要用自己的夹具（spec 内 page.route 后注册优先）。

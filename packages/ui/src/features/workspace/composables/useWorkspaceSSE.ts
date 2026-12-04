@@ -35,7 +35,10 @@ import {
     type WorkspaceSseNoticeState,
 } from "./workspaceSseContract";
 
-export { __resetWorkspaceSseHubsForTests } from "./workspaceSseLease";
+export {
+    __resetWorkspaceSseHubsForTests,
+    __setWorkspaceSseReleaseGraceMsForTests,
+} from "./workspaceSseLease";
 export { PLUGIN_BINDING_EVENT_KIND } from "./workspaceSseContract";
 export type { WorkspaceSSEOptions, WorkspaceSseNoticeState } from "./workspaceSseContract";
 

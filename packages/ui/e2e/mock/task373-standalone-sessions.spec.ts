@@ -123,6 +123,13 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
             )
             .toBe(WS_ID);
         reads.length = 0;
+        const standaloneReadPromise = page.waitForRequest(
+            (request) =>
+                request.method() === "GET" &&
+                new URL(request.url()).pathname ===
+                    `/api/v1/sessions/${STANDALONE_A}/messages`,
+            { timeout: EXPECT_TIMEOUT_MS },
+        );
         await page.getByTestId("sidebar-standalone-group").getByText("独立会话甲").click({
             timeout: ACTION_TIMEOUT_MS,
         });
@@ -130,9 +137,11 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
+        const standaloneRequest = await standaloneReadPromise;
         const standaloneRead = reads.find((row) =>
             row.url.endsWith("/" + STANDALONE_A + "/messages"),
         );
+        expect(standaloneRequest, "独立会话读取确实发生（否则判据没被咬住）").toBeTruthy();
         expect(standaloneRead, "独立会话读取确实发生（否则判据没被咬住）").toBeTruthy();
         // 空串与「不存在」都等于「无工作区上下文」；有值即 CP 按 workspace 相等过滤 ⇒ 404。
         expect(standaloneRead?.workspaceHeader ?? "", "ws-less 会话读取不得携带 tab 工作区头").toBe(
