@@ -333,6 +333,82 @@ test('task-1825 D-2001: unknown keys, comments and non-standard JSON are rejecte
   assert.match(comment.stderr, /expected value|invalid value/);
 });
 
+test('task-1825 D-2001: instance edit requires an explicit manifest expectation', () => {
+  const box = sandbox('manifest-edit');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'editor',
+    '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'editor');
+  const file = join(root, 'instance.json');
+  const initial = readFileSync(file, 'utf8');
+  const revision = managerRow(box, 'editor').revision;
+
+  const readOnly = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'editor']);
+  assert.equal(readOnly.code, 0, readOnly.stderr);
+  assert.match(readOnly.stdout, new RegExp(`revision=${revision}`));
+  assert.equal(readFileSync(file, 'utf8'), initial, 'a read-only edit must not rewrite the manifest');
+
+  const missingExpect = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'editor', '--label', 'team=core', '--quiet']);
+  assert.equal(missingExpect.code, 2);
+  assert.match(missingExpect.stderr, /必须携带 --expect/);
+  assert.equal(readFileSync(file, 'utf8'), initial, 'a mutation without --expect must not write');
+
+  const staleRevision = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'editor', '--label', 'team=core', '--expect', String(revision - 1), '--quiet']);
+  assert.equal(staleRevision.code, 2);
+  assert.match(staleRevision.stderr, /revision 冲突/);
+  assert.equal(readFileSync(file, 'utf8'), initial, 'a stale revision must not write');
+
+  const staleSha = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'editor', '--label', 'team=core',
+    '--expect', `sha256:${'0'.repeat(64)}`, '--quiet']);
+  assert.equal(staleSha.code, 2);
+  assert.match(staleSha.stderr, /sha256 冲突/);
+  assert.equal(readFileSync(file, 'utf8'), initial, 'a stale hash must not write');
+
+  const committed = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'editor', '--label', 'team=core', '--note', 'manifest edit smoke',
+    '--expect', String(revision), '--quiet']);
+  assert.equal(committed.code, 0, committed.stderr);
+  const updated = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(updated.labels.team, 'core');
+  assert.equal(updated.notes.length, 1);
+  assert.equal(updated.notes[0].author, 'launcher');
+  assert.ok(existsSync(`${file}.bak`), 'a committed edit must preserve the previous bytes');
+  assert.equal(managerRow(box, 'editor').revision, revision + 1);
+
+  const currentSha = createHash('sha256').update(readFileSync(file, 'utf8')).digest('hex');
+  const removed = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'editor', '--remove-label', 'team', '--remove-note', updated.notes[0].id,
+    '--expect', `sha256:${currentSha}`, '--quiet']);
+  assert.equal(removed.code, 0, removed.stderr);
+  const cleared = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(cleared.labels, {});
+  assert.deepEqual(cleared.notes, []);
+});
+
+test('task-1825 D-2001: instanceId is read as a canonical lowercase UUID', () => {
+  const box = sandbox('canonical-uuid');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'uuid',
+    '--no-browser', '--quiet']).code, 1);
+  const file = join(box.localAppData, 'Xihe', 'instances', 'uuid', 'instance.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+
+  manifest.instanceId = manifest.instanceId.toUpperCase();
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const uppercase = launcher(box, ['status', '--install', box.install, '--instance', 'uuid',
+    '--no-browser', '--quiet']);
+  assert.equal(uppercase.code, 2);
+  assert.match(uppercase.stderr, /instanceId.*canonical UUID/);
+
+  manifest.instanceId = 'default';
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const slug = launcher(box, ['status', '--install', box.install, '--instance', 'uuid',
+    '--no-browser', '--quiet']);
+  assert.equal(slug.code, 2);
+  assert.match(slug.stderr, /instanceId.*canonical UUID/);
+});
+
 test('task-1825 D-2001: Windows separators are accepted on read and canonicalized to slash', () => {
   const box = sandbox('path-normalization');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'paths',

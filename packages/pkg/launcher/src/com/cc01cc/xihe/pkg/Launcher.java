@@ -330,7 +330,7 @@ public final class Launcher {
         }
         boolean requiresExisting = List.of("backup", "restore", "upgrade").contains(parsed.action)
                 || ("instance".equals(parsed.action)
-                        && List.of("shortcuts", "remove", "state").contains(parsed.instanceAction));
+                        && List.of("shortcuts", "remove", "state", "edit").contains(parsed.instanceAction));
         if (requiresExisting && !Files.isRegularFile(dataRoot.resolve(INSTANCE_FILE))) {
             throw new LauncherException("实例不存在：" + parsed.instanceId,
                     "先用 start --instance " + parsed.instanceId + " 创建，或检查 --instance / --data-root");
@@ -346,7 +346,7 @@ public final class Launcher {
         try {
             if (List.of("start", "stop", "backup", "restore", "upgrade").contains(parsed.action)
                     || ("instance".equals(parsed.action)
-                            && List.of("shortcuts", "remove", "state").contains(parsed.instanceAction))) {
+                            && List.of("shortcuts", "remove", "state", "edit").contains(parsed.instanceAction))) {
                 acquireInstanceLock();
             }
             return switch (parsed.action) {
@@ -408,6 +408,9 @@ public final class Launcher {
         List<String> storageRoots = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        List<String> removedLabels = new ArrayList<>();
+        List<String> removedNotes = new ArrayList<>();
+        String expectedManifest;
 
         static Args parse(String[] argv) {
             Args args = new Args();
@@ -480,6 +483,9 @@ public final class Launcher {
                     case "--storage-root" -> args.storageRoots.add(requireValue(argv, ++i, token));
                     case "--label" -> args.labels.add(requireValue(argv, ++i, token));
                     case "--note" -> args.notes.add(requireValue(argv, ++i, token));
+                    case "--remove-label" -> args.removedLabels.add(requireValue(argv, ++i, token));
+                    case "--remove-note" -> args.removedNotes.add(requireValue(argv, ++i, token));
+                    case "--expect" -> args.expectedManifest = requireValue(argv, ++i, token);
                     case "--help", "-h" -> args.help = true;
                     default -> throw new IllegalArgumentException("unknown argument " + token);
                 }
@@ -829,12 +835,25 @@ public final class Launcher {
             case "shortcuts" -> instanceShortcuts(parsed);
             case "remove" -> instanceRemove(parsed);
             case "state" -> instanceState(parsed);
+            case "edit" -> instanceEdit(parsed);
             default -> {
-                System.err.println("usage: Xihe.exe instance list|session|state|shortcuts|remove|remove-shortcuts "
+                System.err.println("usage: Xihe.exe instance list|session|state|edit|shortcuts|remove|remove-shortcuts "
                         + "[--instance <id>] [--all-instances] [--purge]");
                 yield 2;
             }
         };
+    }
+
+    private int instanceEdit(Args parsed) throws IOException {
+        if (parsed.expectedManifest != null && !parsed.expectedManifest.isBlank()) {
+            writeInstanceManifest(instance);
+        }
+        System.out.println("[launcher] instance edit id=" + instance.id + " slug=" + instance.slug
+                + " revision=" + instance.revision + " sha256=" + instance.manifestSha256
+                + " description=" + instance.description + " purpose=" + instance.purpose
+                + " labels=" + instance.labels.size() + " notes=" + instance.notes.size()
+                + " storageRoots=" + instance.storageRoots.size());
+        return 0;
     }
 
     private int instanceRemoveShortcuts(Args parsed) {
@@ -1470,6 +1489,13 @@ public final class Launcher {
                 this.instanceSlug = state.slug();
             }
             applyManagerState(existing, state);
+            requireExpectedManifest(existing, parsed);
+            if ("instance".equals(parsed.action) && "edit".equals(parsed.instanceAction)
+                    && hasManifestMutation(parsed)
+                    && (parsed.expectedManifest == null || parsed.expectedManifest.isBlank())) {
+                throw new LauncherException("instance edit 修改 manifest 必须携带 --expect",
+                        "先用 instance edit 读取 revision/sha256，再带 --expect <revision|sha256:...> 提交");
+            }
             if (parsed.runtimeCacheRoot != null
                     && !parsed.runtimeCacheRoot.equals(existing.runtimeCacheRoot.toAbsolutePath().normalize())) {
                 throw new LauncherException("实例清单 runtimeCacheRoot 不匹配：" + existing.runtimeCacheRoot,
@@ -1575,8 +1601,52 @@ public final class Launcher {
             existing.storageRoots.add(root);
         }
         validateStorageRoots(existing);
+        for (String key : parsed.removedLabels) {
+            existing.labels.remove(key);
+        }
         existing.labels.putAll(parseLabels(parsed.labels));
+        for (String id : parsed.removedNotes) {
+            existing.notes.removeIf(note -> note.id().equals(id));
+        }
         existing.notes.addAll(parseNotes(parsed.notes));
+    }
+
+    private static boolean hasManifestMutation(Args parsed) {
+        return parsed.description != null
+                || parsed.purpose != null
+                || !parsed.storageRoots.isEmpty()
+                || !parsed.labels.isEmpty()
+                || !parsed.removedLabels.isEmpty()
+                || !parsed.notes.isEmpty()
+                || !parsed.removedNotes.isEmpty();
+    }
+
+    private void requireExpectedManifest(InstanceManifest manifest, Args parsed) throws IOException {
+        if (parsed.expectedManifest == null || parsed.expectedManifest.isBlank()) {
+            return;
+        }
+        String expected = parsed.expectedManifest.trim();
+        String raw = Files.readString(manifest.source, StandardCharsets.UTF_8);
+        String actualSha = InstanceJson.sha256(raw);
+        long actualRevision = manifest.revision;
+        if (expected.matches("[0-9]{1,18}")) {
+            if (Long.parseLong(expected) != actualRevision) {
+                throw new LauncherException("instance.json revision 冲突：expected=" + expected
+                        + " actual=" + actualRevision,
+                        "重新读取 instance.json 后再提交；不要覆盖其他 launcher/manager 的更新");
+            }
+            return;
+        }
+        String expectedSha = expected.startsWith("sha256:") ? expected.substring("sha256:".length()) : expected;
+        if (!expectedSha.matches("[0-9a-f]{64}")) {
+            throw new LauncherException("--expect 只接受 revision 整数或 sha256:",
+                    "例如 --expect 3 或 --expect sha256:" + actualSha);
+        }
+        if (!expectedSha.equals(actualSha)) {
+            throw new LauncherException("instance.json sha256 冲突：expected=" + expectedSha
+                    + " actual=" + actualSha,
+                    "重新读取 instance.json 后再提交；.bak 保留上一次内容");
+        }
     }
 
     private ManagerState.State defaultState(InstanceManifest manifest, Args parsed) {
