@@ -470,19 +470,15 @@ afterEach(() => {
 });
 
 describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
-    it("/workbench/:id never adopts currentSession as page identity", async () => {
+    it("会话页不渲染工作区概览（根页已改由 workspace root host 承载）", async () => {
         useSessionStore().currentSessionId = SESSION_A;
-        const wrapper = mountView({ routeName: "workbench-workspace", sessionId: null });
+        const wrapper = mountView();
         await settle();
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="workspace-recent-sessions"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="sessions-index-new"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="workspace-overview-open-sessions"]').exists()).toBe(
-            true,
-        );
+        expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-overview-page"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-recent-sessions"]').exists()).toBe(false);
     });
 
     it("mobile editor drill-down exposes the FAB that returns to chat", async () => {
@@ -1265,7 +1261,7 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         expect(wrapper.find('[data-testid="session-sandbox-enforcement"]').exists()).toBe(false);
     });
 
-    it("头部子节点 ≤3（标题（sr-only）/ 只读徽标 / 右栏开关）", async () => {
+    it("头部子节点 ≤3（可见 h1 / 只读徽标 / 右栏开关）", async () => {
         const wrapper = await mountWithSession();
         const header = wrapper.get('[data-testid="workspace-session-title"]').element.parentElement;
         expect(header).not.toBeNull();
@@ -1274,9 +1270,12 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         );
         // 夹具里 canWriteWorkspace 为真 ⇒ 只读徽标不渲染，正常态就是 2（标题 + 右栏开关）。
         expect(children.length).toBeLessThanOrEqual(3);
-        // R66：可见标题唯一归属容器页签行 —— 会话头标题只在可访问树里。
-        expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).toContain(
+        // 会话页必须有唯一可见 h1；不能再用 sr-only 冒充页面标题。
+        expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).not.toContain(
             "sr-only",
+        );
+        expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).toContain(
+            "text-foreground",
         );
         // R67：会话头右侧是唯一右栏开关，语义为 button + aria-pressed。
         const toggle = wrapper.get('[data-testid="workspace-dock-toggle"]');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import WorkspaceView from "./WorkspaceView.vue";
+import WorkspaceRootView from "./WorkspaceRootView.vue";
 </script>
 
 <template>
-    <WorkspaceView mode="workbench" />
+    <WorkspaceRootView />
 </template>

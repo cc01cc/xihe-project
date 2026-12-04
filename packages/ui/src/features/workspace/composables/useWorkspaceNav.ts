@@ -76,21 +76,8 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
         })),
     );
 
-    /** 页签只渲染工作区层级的内容页；会话索引 `nav:false` 但仍要参与面包屑。 */
-    const items = computed<WorkspaceNavItem[]>(() =>
-        pages.value
-            .filter(({ page }) => page.nav !== false)
-            .map(({ record, page }) => ({
-                id: page.id,
-                labelKey: page.labelKey,
-                name: String(record.name),
-                path: router.resolve({
-                    name: record.name,
-                    params: { workspaceId: workspaceId.value },
-                }).href,
-                icon: page.icon,
-            })),
-    );
+    /** 页签只渲染工作区层级的内容页；具体会话页不属于二级导航。 */
+    const items = allItems;
 
     const active = computed(() => allItems.value.find((item) => item.name === route.name));
 

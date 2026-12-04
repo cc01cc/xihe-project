@@ -21,13 +21,11 @@ import { ArrowLeft, FolderTree, LayoutGrid, PanelRightClose, PanelRightOpen } fr
 import { useMediaQuery } from "@vueuse/core";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import WorkspaceCreateDialog from "../components/WorkspaceCreateDialog.vue";
-import WorkspaceOverviewView from "./WorkspaceOverviewView.vue";
 import WorkspaceAgentSessionNotices from "../components/WorkspaceAgentSessionNotices.vue";
 import MobileWorkspaceSheet from "../components/MobileWorkspaceSheet.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import MobileChangesSheet from "../components/MobileChangesSheet.vue";
 import FileImportDialog from "../components/FileImportDialog.vue";
-import WorkspaceSourceImportDialog from "../components/WorkspaceSourceImportDialog.vue";
 import ChatPanel from "../chat/components/ChatPanel.vue";
 import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import { requestNotesPanelForNextSession } from "../../scratchpad/lib/panelPreference";
@@ -47,7 +45,6 @@ const route = useRoute(),
     router = useRouter(),
     ws = useWorkspaceStore(),
     sessionStore = useSessionStore();
-const props = defineProps<{ mode?: "workbench" | "session" }>();
 const auth = useAuthStore(),
     chatStore = useChatStore();
 const { t } = useI18n();
@@ -58,17 +55,9 @@ const routeWorkspaceId = computed(() => {
     return value && value !== "new" ? value : "";
 });
 const routeSessionId = computed(() => (route.params.sessionId as string | undefined) ?? "");
-/**
- * task-1372（用户裁定）：只有会话路由由页级 topbar 承载右栏开关；工作区首页仍由
- * `WorkspaceWorkbench` 的容器页签行承担 —— 同一屏恒为 1 颗（两边互斥的 `v-if`）。
- */
-const onSessionRoute = computed(() =>
-    props.mode ? props.mode === "session" : route.name === "workbench-session",
-);
-
 // PLAN-0343: run-terminal usage line in the workspace conversation header.
-// Page identity comes only from the route; the workspace root shows the session index and has no usage line.
-const usageLineSessionId = computed(() => (onSessionRoute.value ? routeSessionId.value : ""));
+// Page identity comes only from the route; this view is the session page.
+const usageLineSessionId = computed(() => routeSessionId.value);
 const lastUsage = computed(() =>
     usageLineSessionId.value ? chatStore.getSessionLastUsage(usageLineSessionId.value) : null,
 );
@@ -89,8 +78,7 @@ watch(
 );
 
 const showCreateDialog = ref(false);
-const showSourceImportDialog = ref(false),
-    showMobileFiles = ref(false),
+const showMobileFiles = ref(false),
     showMobileChanges = ref(false),
     mobileChatOpen = ref(false),
     mobileAuxTab = ref<"monitor" | "changes" | "members" | "notes">("monitor");
@@ -264,9 +252,8 @@ function openProviderDefaultsSettings(): void {
 }
 
 const sessionId = computed(() => {
-    if (!onSessionRoute.value) return null;
     // A session route should always carry the route id; the store id is only a
-    // post-create hydration fallback and is never consulted by the workspace root.
+    // post-create hydration fallback.
     return routeSessionId.value || sessionStore.currentSessionId || null;
 });
 
@@ -437,11 +424,6 @@ async function createSessionForWorkspace() {
     return null;
 }
 
-function openWorkspaceSession(targetSessionId: string): void {
-    if (!workspaceId.value) return;
-    void router.push(workspaceSessionPath(workspaceId.value, targetSessionId));
-}
-
 function backToWorkspaceSessions(event: MouseEvent): void {
     if (
         !workspaceId.value ||
@@ -462,46 +444,6 @@ async function confirmCreateAgentSession() {
     const result = await submitAgentSession(selectedAgentPrincipalId.value, false);
     return result.id;
 }
-
-watch(
-    () => route.query.newChat,
-    (request) => {
-        if (request !== "1") return;
-        void createSessionForWorkspace().finally(() => {
-            void router.replace({ query: { ...route.query, newChat: undefined } });
-        });
-    },
-    { immediate: true },
-);
-
-/**
- * D-1220 ②（task-365 B）：导入源对话框的入口从左栏「工作区」区头来（`?importSource=1`），
- * 页内工具栏不再放这个按钮。消费后抹掉参数，与 `?newChat=1` 同形。
- */
-/**
- * `?create=1` 在**两个宿主**都要消费：无 tab 上下文时 `/workbench` 渲染 `WorkspacePicker`，
- * 有上下文时路由守卫把它重定向到 `/workbench/{id}`（query 原样带过来）
- * ⇒ 只在 Picker 里消费的话，「已经在工作区里点区头 +」会**点了没反应**（对话框根本不挂载）。
- */
-watch(
-    () => route.query.create,
-    (request) => {
-        if (request !== "1") return;
-        showCreateDialog.value = true;
-        void router.replace({ query: { ...route.query, create: undefined } });
-    },
-    { immediate: true },
-);
-
-watch(
-    () => route.query.importSource,
-    (request) => {
-        if (request !== "1") return;
-        showSourceImportDialog.value = true;
-        void router.replace({ query: { ...route.query, importSource: undefined } });
-    },
-    { immediate: true },
-);
 
 watch(
     () => sessionId.value,
@@ -587,8 +529,8 @@ watch(isMobileViewport, (mobile) => {
         <!--
             task-1372（用户裁定）：右栏开合开关放在**页级顶栏**，两栏之上 —— 它不再随中栏宽度
             移动（旧形态挂在中栏第一行，右栏开合/侧栏折叠/窗口缩放都会改 x）。
-            同一屏只有一颗 toggle 的结构性保证：本行 `v-if="onSessionRoute"`，
-            而 `WorkspaceWorkbench` 容器页签行那颗是 `v-if="!onSessionRoute"` ⇒ 两者互斥。
+            同一屏只有一颗 toggle：本行在会话页恒在，`WorkspaceWorkbench` 容器页签行那颗
+            `v-if="!onSessionRoute"` 从根页移出后不再出现。
             状态仍只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
             task-1437：移动壳（`isMobileViewport`）不渲染右栏开关 —— `WorkspaceWorkbench`
             在该形态渲染 `FileEditor` + sheets，右栏整列不存在；且壳层 `mobile-sidebar-toggle`
@@ -597,7 +539,6 @@ watch(isMobileViewport, (mobile) => {
             `WorkspaceToolbar` 的 files/monitor/changes 三个 sheet 入口。
         -->
         <div
-            v-if="onSessionRoute"
             data-testid="session-topbar"
             class="flex h-8 shrink-0 items-center gap-2 border-b bg-muted/5 pl-3 pr-0 text-xs text-muted-foreground"
         >
@@ -615,7 +556,7 @@ watch(isMobileViewport, (mobile) => {
             </a>
             <h1
                 data-testid="workspace-session-title"
-                class="sr-only"
+                class="min-w-0 truncate text-xs font-semibold text-foreground"
                 :data-workspace-id="auth.workspace?.id"
                 :data-role="auth.workspaceRole"
                 :data-can-write="String(auth.canWriteWorkspace)"
@@ -654,31 +595,7 @@ watch(isMobileViewport, (mobile) => {
                 <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
             </button>
         </div>
-        <template v-if="!onSessionRoute">
-            <WorkspaceOverviewView
-                @open-session="openWorkspaceSession"
-                @new-session="createSessionForWorkspace()"
-            />
-            <!--
-                task-1751 P0-01：索引分支以前不渲染任何建会话失败的可见解释 —— 「新建会话」的两个
-                入口都在这里，CP 的 400（PROVIDER_REQUIRED 等）只进 console/toast，用户读到的是
-                「点了没反应」。现在与会话分支共用 `WorkspaceAgentSessionNotices` 同一份实现。
-            -->
-            <WorkspaceAgentSessionNotices
-                :notice="agentSessionNotice"
-                :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
-                :unavailable-action-label="t('workspace.openAgentManagement')"
-                :action-label="agentSessionActionLabel"
-                :provider-setup-required="providerSetupRequired"
-                :provider-settings-label="t('workspace.openProviderSettings')"
-                :technical-detail-label="t('errors.technicalDetail')"
-                :error-code-label="t('errors.errorCodeLabel')"
-                @manage-agents="handleOpenAgentsPanel"
-                @recover="openAgentSessionRecovery"
-                @open-provider-settings="openProviderDefaultsSettings"
-            />
-        </template>
-        <div v-else class="flex min-h-0 min-w-0 flex-1">
+        <div class="flex min-h-0 min-w-0 flex-1">
             <WorkspaceWorkbench
                 ref="workbenchRef"
                 :workspace-id="workspaceId"
@@ -762,16 +679,6 @@ watch(isMobileViewport, (mobile) => {
         </div>
 
         <FileImportDialog v-if="ws.showImportDialog" />
-        <WorkspaceSourceImportDialog
-            :open="showSourceImportDialog"
-            :workspace-id="workspaceId"
-            @close="showSourceImportDialog = false"
-            @completed="
-                showSourceImportDialog = false;
-                void ws.refreshTree();
-            "
-        />
-
         <!-- task-124：结构性互斥 —— 桌面视口下这台替身**根本不存在**（原先只靠 `md:hidden`
              藏触发器，已打开的内容仍会留在 DOM 里）。`showMobileFiles` 只作打开状态。 -->
         <MobileWorkspaceSheet

@@ -24,7 +24,7 @@ export interface WorkspacePageMeta {
     /**
      * 稳定 id：导航锚点、图标映射与测试都用它，不用页面名。
      *
-     * <p>`overview` 是工作区根地址；会话索引不再是独立页。</p>
+     * <p>`overview` 是工作区根地址；具体会话不进入二级导航。</p>
      */
     id:
         | "overview"
@@ -41,12 +41,6 @@ export interface WorkspacePageMeta {
     order: number;
     /** 图标（`@lucide/vue` 组件）；缺省时导航用 `Circle` 兜底而不是留空。 */
     icon?: Component;
-    /**
-     * 是否作为工作区二级导航项显示。缺省 true。
-     *
-     * <p>`overview` 是工作区根页。具体会话页仍只由 `/session/:sessionId` 承载。</p>
-     */
-    nav?: boolean;
 }
 
 export interface WorkspaceNavItem {

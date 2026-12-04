@@ -3,5 +3,5 @@ import WorkspaceView from "./WorkspaceView.vue";
 </script>
 
 <template>
-    <WorkspaceView mode="session" />
+    <WorkspaceView />
 </template>
