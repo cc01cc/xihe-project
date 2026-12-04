@@ -151,6 +151,7 @@ function handleToggleMembers(): void {
 const {
     layout,
     blankTabs,
+    workspaceLayoutReady,
     createBlankTab,
     dockOpen,
     activeDockTab,
@@ -211,6 +212,11 @@ const {
     onMainDrop,
 } = tabDrag;
 const { membersUnread, onSessionRoute } = deepLinks;
+const mainRowTabsForDisplay = computed(() => {
+    const tabs = mainRowTabs.value;
+    if (tabs.length !== 1 || !tabs[0]?.id.startsWith("session:")) return tabs;
+    return [{ ...tabs[0], label: t("workspace.tabChatFallback") }];
+});
 
 function openPreferredNotesForSession(): void {
     if (!consumeNotesPanelRequest()) return;
@@ -322,7 +328,23 @@ defineExpose({
             :ref="setWorkbenchRoot"
             class="relative flex min-h-0 min-w-0 flex-1"
             data-testid="workspace-workbench"
+            :data-layout-ready="workspaceLayoutReady"
         >
+            <!--
+                task-1867: widths come from CP. Until the first GET resolves, keep the
+                default geometry out of sight instead of rendering it and jumping when
+                the stored row arrives. The containers stay mounted so task-1868's tab
+                state and the existing test selectors keep working.
+            -->
+            <div
+                v-if="!workspaceLayoutReady"
+                data-testid="workspace-layout-loading"
+                class="absolute inset-0 z-10 flex items-center justify-center bg-card/80 text-sm text-muted-foreground"
+                role="status"
+                aria-live="polite"
+            >
+                {{ t("common.loading") }}
+            </div>
             <!--
                 task-81（D-1796 同族）：focus 时**中栏整列退场**，不只是把里面那一列藏起来。
 
@@ -383,7 +405,7 @@ defineExpose({
                         -->
                         <WorkspaceContainerTabs
                             container-id="main"
-                            :tabs="mainRowTabs"
+                            :tabs="mainRowTabsForDisplay"
                             :active-id="mainContainerActiveId"
                             empty-row
                             :max-visible-tabs="8"
