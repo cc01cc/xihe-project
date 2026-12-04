@@ -49,6 +49,7 @@ import {
 } from "../ui/alert-dialog";
 import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 import { Alert, AlertDescription } from "../ui/alert";
+import ResourceDetailLink from "../resources/ResourceDetailLink.vue";
 
 const NODE_RUNTIME_PATH = "/instance/mcp/runtimes/node";
 
@@ -664,14 +665,25 @@ async function confirmDelete(): Promise<void> {
                                         class="border-t border-border"
                                     >
                                         <td class="py-2">
-                                            <span class="font-medium">{{ server.name }}</span>
-                                            <Badge
-                                                v-if="!server.enabled"
-                                                variant="outline"
-                                                class="ml-2 font-normal"
-                                            >
-                                                {{ t("settings.instanceResources.mcp.disabled") }}
-                                            </Badge>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="font-medium">{{ server.name }}</span>
+                                                <Badge
+                                                    v-if="!server.enabled"
+                                                    variant="outline"
+                                                    class="font-normal"
+                                                >
+                                                    {{
+                                                        t("settings.instanceResources.mcp.disabled")
+                                                    }}
+                                                </Badge>
+                                                <ResourceDetailLink
+                                                    resource-id="mcp"
+                                                    layer="INSTANCE"
+                                                    :pk="server.id"
+                                                    :name="server.name"
+                                                    :test-id="`instance-mcp-detail-${server.id}`"
+                                                />
+                                            </div>
                                         </td>
                                         <td class="py-2 text-xs text-muted-foreground">
                                             {{ transportLabel(server.transport) }}
@@ -688,7 +700,19 @@ async function confirmDelete(): Promise<void> {
                                         <td
                                             class="max-w-40 truncate py-2 text-xs text-muted-foreground"
                                         >
-                                            {{ credentialLabel(server.credentialId) }}
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                <span class="truncate">
+                                                    {{ credentialLabel(server.credentialId) }}
+                                                </span>
+                                                <ResourceDetailLink
+                                                    v-if="server.credentialId"
+                                                    resource-id="credentials"
+                                                    layer="INSTANCE"
+                                                    :pk="server.credentialId"
+                                                    :name="credentialLabel(server.credentialId)"
+                                                    :test-id="`instance-mcp-credential-detail-${server.id}`"
+                                                />
+                                            </div>
                                         </td>
                                         <td class="py-2 text-right">
                                             <div class="flex items-center justify-end gap-1">

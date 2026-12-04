@@ -108,8 +108,21 @@ describe("ToolDescriptorsView", () => {
         expect(wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').text()).toContain(
             "execute_command",
         );
+        expect(
+            wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').attributes("title"),
+        ).toBe("Run a foreground command.");
         await wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').trigger("click");
 
+        expect(
+            wrapper
+                .get('[data-testid="tool-descriptor-row-execute_command"]')
+                .attributes("aria-current"),
+        ).toBe("true");
+        expect(
+            wrapper
+                .get('[data-testid="tool-descriptor-row-execute_command"]')
+                .attributes("aria-controls"),
+        ).toBe("tool-descriptor-detail");
         expect(wrapper.get('[data-testid="tool-descriptor-detail"]').text()).toContain(
             "Timeout seconds",
         );

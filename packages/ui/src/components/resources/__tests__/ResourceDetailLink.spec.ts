@@ -38,6 +38,7 @@ describe("ResourceDetailLink — 详情 URL 与交互约束", () => {
     it("aria-label 用人类可读名；缺省回落 pk（键盘可达读屏有意义）", () => {
         const named = mountLink({ name: "部署令牌", pk: "abc" });
         expect(named.find("a").attributes("aria-label")).toContain("部署令牌");
+        expect(named.find("a").attributes("title")).toContain("部署令牌");
         const unnamed = mountLink({ pk: "abc" });
         expect(unnamed.find("a").attributes("aria-label")).toContain("abc");
     });
@@ -60,5 +61,29 @@ describe("ResourceDetailLink — 详情 URL 与交互约束", () => {
         });
         await w.find("a").trigger("click");
         expect(onParent).not.toHaveBeenCalled();
+    });
+
+    it("test id can be overridden when one view renders multiple links to the same resource", () => {
+        const w = mountLink({ testId: "mcp-credential-link-row-1" });
+        expect(w.find('[data-testid="mcp-credential-link-row-1"]').exists()).toBe(true);
+    });
+
+    it("empty pk is readable text, not a dead link", () => {
+        const w = mountLink({ pk: "", testId: "missing-pk-link" });
+        expect(w.find("a").exists()).toBe(false);
+        const fallback = w.get('[data-testid="missing-pk-link"]');
+        expect(fallback.element.tagName).toBe("SPAN");
+        expect(fallback.attributes("aria-label")).toContain("credentials");
+        expect(fallback.attributes("title")).toBe(fallback.attributes("aria-label"));
+    });
+
+    it("resource without a detail route is readable text, not a fabricated URL", () => {
+        const w = mountLink({
+            resourceId: "tool-descriptors",
+            pk: "execute_command",
+            testId: "tool-descriptor-detail-link",
+        });
+        expect(w.find("a").exists()).toBe(false);
+        expect(w.get('[data-testid="tool-descriptor-detail-link"]').element.tagName).toBe("SPAN");
     });
 });

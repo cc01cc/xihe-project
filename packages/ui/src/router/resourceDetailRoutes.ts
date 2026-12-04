@@ -1,5 +1,5 @@
 import type { RouteLocationNormalized } from "vue-router";
-import { resolveResourceLayer, RESOURCE_DEFS, type ResourceId } from "../lib/settingsIa";
+import { resolveResourceLayer, type ResourceId } from "../lib/settingsIa";
 
 /**
  * 资源详情单页的路由片段（PLAN-0772 M2 / task-228）。
@@ -15,9 +15,7 @@ import { resolveResourceLayer, RESOURCE_DEFS, type ResourceId } from "../lib/set
  * <p>"装到真 router 上还成立"（replace 真的改了地址栏）由 `e2e/mock/resource-detail.spec.ts`
  * 在浏览器里验 —— 纯函数证明不了地址栏。</p>
  */
-export const RESOURCE_DETAIL_IDS: readonly ResourceId[] = RESOURCE_DEFS.filter(
-    (def) => (def.gaps ?? []).length === 0,
-).map((def) => def.id);
+export { RESOURCE_DETAIL_IDS } from "../lib/resourceViews";
 
 /** 路由名：`resources-<id>-detail`（四个可管理资源 + 缺口资源 knowledge 各一条）。 */
 export function resourceDetailRouteName(id: ResourceId): string {

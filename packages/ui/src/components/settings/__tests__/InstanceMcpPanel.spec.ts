@@ -11,6 +11,11 @@ import SettingsLayerHeader from "../SettingsLayerHeader.vue";
 import InstanceMcpPanel from "../InstanceMcpPanel.vue";
 import type * as instanceResourcesModule from "../../../services/instanceResources";
 
+const RouterLinkStub = defineComponent({
+    props: ["to"],
+    template: '<a :href="to" v-bind="$attrs"><slot /></a>',
+});
+
 /**
  * task-165：实例层「MCP 注册表」面板。判据同凭据面板 —— 真列表 / 403 卡片 / 空态出口。
  *
@@ -89,7 +94,7 @@ function server(id: string, name: string): InstanceMcpServer {
 
 function mountPanel() {
     return mount(InstanceMcpPanel, {
-        global: { plugins: [i18n] },
+        global: { plugins: [i18n], stubs: { "router-link": RouterLinkStub } },
         attachTo: document.body,
     });
 }
@@ -114,11 +119,43 @@ describe("InstanceMcpPanel", () => {
         const row = wrapper.find('[data-testid="instance-mcp-row-mcp-1"]');
         expect(row.exists()).toBe(true);
         expect(row.text()).toContain("internal-docs");
+        const detail = row.get('[data-testid="instance-mcp-detail-mcp-1"]');
+        expect(detail.attributes("href")).toBe("/resources/mcp/mcp-1?layer=INSTANCE");
+        expect(detail.attributes("title")).toContain("internal-docs");
         // task-165 五维自审 P2：传输方式按语义显示（wire 的 "http" → 展示 "HTTP"），不再直出小写字面量。
         expect(row.text()).toContain("HTTP");
         expect(wrapper.text()).toContain("1 个服务");
         // 表单的凭据候选来自**实例**凭据端点。
         expect(mockedCredentials).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("bound credentials expose the existing credential detail route", async () => {
+        const bound = { ...server("mcp-1", "internal-docs"), credentialId: "cred-1" };
+        mockedList.mockResolvedValue({ servers: [bound], count: 1 });
+        mockedCredentials.mockResolvedValue({
+            credentials: [
+                {
+                    id: "cred-1",
+                    label: "Deploy token",
+                    kind: "token",
+                    deliveryTier: "lease",
+                    status: "active",
+                    fingerprint: "fp",
+                    referenceCount: 0,
+                    ownerType: "INSTANCE",
+                    createdAt: "2026-10-30T01:10:00Z",
+                },
+            ],
+            count: 1,
+        });
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const detail = wrapper.get('[data-testid="instance-mcp-credential-detail-mcp-1"]');
+        expect(detail.attributes("href")).toBe("/resources/credentials/cred-1?layer=INSTANCE");
+        expect(detail.attributes("title")).toContain("Deploy token");
 
         wrapper.unmount();
     });

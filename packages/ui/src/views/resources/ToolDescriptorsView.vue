@@ -267,6 +267,9 @@ onMounted(() => {
                             :key="descriptor.id"
                             type="button"
                             :data-testid="`tool-descriptor-row-${descriptor.id}`"
+                            :title="descriptor.description"
+                            :aria-current="selectedId === descriptor.id ? 'true' : undefined"
+                            aria-controls="tool-descriptor-detail"
                             class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
                             :class="selectedId === descriptor.id ? 'bg-muted' : ''"
                             @click="selectDescriptor(descriptor)"
@@ -288,7 +291,7 @@ onMounted(() => {
                 </CardContent>
             </Card>
 
-            <Card v-if="selected" data-testid="tool-descriptor-detail">
+            <Card v-if="selected" id="tool-descriptor-detail" data-testid="tool-descriptor-detail">
                 <CardHeader class="pb-2">
                     <div class="flex items-start justify-between gap-3">
                         <div>

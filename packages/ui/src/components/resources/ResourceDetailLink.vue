@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 
 import { type ResourceId, type ResourceLayer } from "../../lib/settingsIa";
 import { resourceDetailPath } from "../../lib/resourceDetail";
+import { hasResourceDetail } from "../../lib/resourceViews";
 
 /**
  * 资源列表行尾的**详情**入口（PLAN-0772 M2 / task-228）。
@@ -28,22 +29,42 @@ const props = defineProps<{
     pk: string;
     /** 可访问名里的人类可读名（缺省回落到 pk）。 */
     name?: string;
+    /** Optional stable test id when the same resource appears more than once in one view. */
+    testId?: string;
 }>();
 
 const { t } = useI18n();
 
-const to = computed(() => resourceDetailPath(props.resourceId, props.layer, props.pk));
-const aria = computed(() => t("resources.detail.linkAria", { name: props.name || props.pk }));
+const id = computed(() => props.pk.trim());
+const available = computed(() => id.value.length > 0 && hasResourceDetail(props.resourceId));
+const to = computed(() =>
+    available.value ? resourceDetailPath(props.resourceId, props.layer, id.value) : null,
+);
+const aria = computed(() =>
+    t("resources.detail.linkAria", { name: props.name?.trim() || id.value || props.resourceId }),
+);
+const testId = computed(() => props.testId || `resource-detail-link-${id.value}`);
 </script>
 
 <template>
     <router-link
+        v-if="to"
         :to="to"
         :aria-label="aria"
-        :data-testid="`resource-detail-link-${pk}`"
+        :title="aria"
+        :data-testid="testId"
         class="shrink-0 rounded-md border px-2 py-0.5 text-xs text-muted-foreground underline-offset-4 hover:bg-muted hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
         @click.stop
     >
         {{ t("resources.detail.link") }}
     </router-link>
+    <span
+        v-else
+        :aria-label="aria"
+        :title="aria"
+        :data-testid="testId"
+        class="shrink-0 rounded-md border border-dashed px-2 py-0.5 text-xs text-muted-foreground"
+    >
+        {{ t("resources.detail.link") }}
+    </span>
 </template>

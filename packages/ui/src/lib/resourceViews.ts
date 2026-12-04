@@ -1,5 +1,5 @@
 import type { Component } from "vue";
-import type { ResourceId } from "./settingsIa";
+import { RESOURCE_DEFS, type ResourceId } from "./settingsIa";
 
 /**
  * 资源 id → 页面宿主组件的**唯一**映射（PLAN-0773 M4-2 / task-210 从 `router/index.ts` 搬出）。
@@ -16,12 +16,27 @@ import type { ResourceId } from "./settingsIa";
  */
 export type ResourceViewLoader = () => Promise<{ default: Component }>;
 
+/**
+ * Resources that own a stable `/:pk` detail route. This is intentionally
+ * derived from the resource definitions rather than maintained as a second
+ * handwritten list.
+ */
+export const RESOURCE_DETAIL_IDS: readonly ResourceId[] = RESOURCE_DEFS.filter(
+    (def) => (def.gaps ?? []).length === 0,
+).map((def) => def.id);
+
+export function hasResourceDetail(id: ResourceId): boolean {
+    return (RESOURCE_DETAIL_IDS as readonly string[]).includes(id);
+}
+
 export const RESOURCE_VIEWS = {
     credentials: () => import("../views/resources/CredentialsResourceView.vue"),
     mcp: () => import("../views/resources/McpResourceView.vue"),
     skills: () => import("../views/resources/SkillsResourceView.vue"),
     scratchpad: () => import("../features/scratchpad/pages/ScratchpadView.vue"),
     knowledge: () => import("../views/resources/KnowledgeResourceView.vue"),
-    // task-1686：内置工具配置面复用既有 ToolFacesView；仅资源区宿主，不是资源实体详情页。
+    // task-1857 / D-2003: the primary built-in-tool surface is the schema-driven descriptor page.
+    "tool-descriptors": () => import("../views/resources/ToolDescriptorsView.vue"),
+    // Classification/approval shape remains a separate secondary surface.
     "tool-faces": () => import("../views/settings/ToolFacesView.vue"),
 } satisfies Record<ResourceId, ResourceViewLoader>;

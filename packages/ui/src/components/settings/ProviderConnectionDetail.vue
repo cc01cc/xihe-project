@@ -7,7 +7,6 @@ import Loader2 from "@/components/MotionStateIcon.vue";
 import { api } from "../../composables/api";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { logger } from "../../lib/logger";
-import { resourceDetailPath } from "../../lib/resourceDetail";
 import type { ResourceLayer } from "../../lib/settingsIa";
 import type { CredentialOwnerType, CredentialSummary } from "../../types";
 import type {
@@ -30,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import ApiTypeDetail from "./ApiTypeDetail.vue";
 import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderCredentialSource from "./ProviderCredentialSource.vue";
+import ResourceDetailLink from "../resources/ResourceDetailLink.vue";
 import { createProviderHubLabels } from "./providerHubUx";
 
 const props = defineProps<{
@@ -112,17 +112,19 @@ const credentialRequired = computed(() => {
     return !!credential && credential.type !== "none" && credential.required !== false;
 });
 const hasCredential = computed(() => props.connection.hasKey || !!props.connection.credentialId);
-const credentialLink = computed(() => {
-    const linkedId = props.connection.credentialId ?? "";
-    if (!linkedId) return "";
-    const layer: ResourceLayer =
-        props.connection.scope === "INSTANCE"
-            ? "INSTANCE"
-            : props.connection.scope === "WORKSPACE"
-              ? "WORKSPACE"
-              : "USER";
-    return resourceDetailPath("credentials", layer, linkedId);
-});
+const linkedCredentialId = computed(() => (props.connection.credentialId ?? "").trim());
+const credentialLayer = computed<ResourceLayer>(() =>
+    props.connection.scope === "INSTANCE"
+        ? "INSTANCE"
+        : props.connection.scope === "WORKSPACE"
+          ? "WORKSPACE"
+          : "USER",
+);
+const linkedCredentialLabel = computed(
+    () =>
+        credentialOptions.value.find((option) => option.id === linkedCredentialId.value)?.label ||
+        linkedCredentialId.value,
+);
 
 /** task-1464：横幅出口的落点 —— 滚到凭据块，把焦点交给「添加凭据」。 */
 async function focusCredential() {
@@ -464,12 +466,13 @@ watch(() => props.connection, resetDraft, { immediate: true });
                     @update:credential-id="credentialId = $event"
                     @save-key="saveCredentialKey"
                 />
-                <a
-                    v-if="connection.credentialId && credentialLink"
-                    class="text-xs text-primary underline-offset-2 hover:underline"
-                    :href="credentialLink"
-                    >{{ t("settings.providerHub.credentialReferences") }}</a
-                >
+                <ResourceDetailLink
+                    v-if="linkedCredentialId"
+                    resource-id="credentials"
+                    :layer="credentialLayer"
+                    :pk="linkedCredentialId"
+                    :name="linkedCredentialLabel"
+                />
             </template>
         </section>
 
