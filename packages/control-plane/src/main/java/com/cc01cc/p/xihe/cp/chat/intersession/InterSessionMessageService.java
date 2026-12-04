@@ -18,9 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * task-1880: durable inter-session messages inside one root session tree.
@@ -42,6 +45,8 @@ public class InterSessionMessageService {
     public static final int MAX_BODY_LENGTH = 8000;
     private static final int DEFAULT_LIST_LIMIT = 20;
     private static final int MAX_LIST_LIMIT = 100;
+    private static final Duration READ_AUDIT_WINDOW = Duration.ofMinutes(1);
+    private static final int MAX_READ_AUDIT_KEYS = 10_000;
 
     private static final RowMapper<MessageRow> ROW_MAPPER = (ResultSet rs, int rowNum) -> map(rs);
 
@@ -50,6 +55,7 @@ public class InterSessionMessageService {
     private final ChatRunRepository chatRuns;
     private final DelegationBudgetService delegationBudgetService;
     private final AuditLogger auditLogger;
+    private final ConcurrentHashMap<String, Instant> recentReadAudits = new ConcurrentHashMap<>();
 
     public InterSessionMessageService(JdbcTemplate jdbcTemplate, SessionRepository sessions,
                                       ChatRunRepository chatRuns,
@@ -109,8 +115,9 @@ public class InterSessionMessageService {
             throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_OUT_OF_TREE",
                     "Both Sessions must belong to the declared root session tree");
         }
+        ChatRun fromRun = null;
         if (fromRunUuid != null) {
-            ChatRun fromRun = chatRuns.findById(fromRunUuid)
+            fromRun = chatRuns.findById(fromRunUuid)
                     .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                             "INTER_SESSION_RUN_NOT_FOUND", "fromRunId does not exist"));
             if (!fromUuid.toString().equals(fromRun.getSessionId())) {
@@ -130,10 +137,14 @@ public class InterSessionMessageService {
         logger.info("[LIFECYCLE] service=cp event=inter_session_message_sent messageId={} "
                         + "fromSessionId={} toSessionId={} bodyLength={}", id, fromUuid, toUuid,
                 normalizedBody.length());
-        auditLogger.recordDurableChange(null, workspaceUuid.toString(), "inter_session_message_sent",
+        String actorUserId = fromRun == null ? null : fromRun.getUserId();
+        String fromRunJson = fromRunUuid == null ? "null" : "\"" + fromRunUuid + "\"";
+        auditLogger.recordDurableChange(actorUserId, workspaceUuid.toString(),
+                "inter_session_message_sent",
                 "inter_session_message", id.toString(),
                 "{\"messageId\":\"" + id + "\",\"fromSessionId\":\"" + fromUuid
-                        + "\",\"rootSessionId\":\"" + rootUuid
+                        + "\",\"fromRunId\":" + fromRunJson
+                        + ",\"rootSessionId\":\"" + rootUuid
                         + "\",\"toSessionId\":\"" + toUuid + "\",\"length\":"
                         + normalizedBody.length() + "}");
         return new MessageRow(id, workspaceUuid, rootUuid, fromUuid, fromRunUuid, toUuid,
@@ -159,10 +170,18 @@ public class InterSessionMessageService {
     public List<MessageRow> listForRun(String runId, int limit) {
         ChatRun run = requireRun(runId);
         List<MessageRow> rows = listForTarget(run.getSessionId(), limit);
-        auditLogger.recordDurableChange(run.getUserId(), run.getWorkspaceId(),
-                "inter_session_message_read", "inter_session_message", run.getSessionId(),
-                "{\"runId\":\"" + run.getId() + "\",\"targetSessionId\":\""
-                        + run.getSessionId() + "\",\"count\":" + rows.size() + "}");
+        String auditKey = run.getId() + ":" + run.getUserId();
+        if (reserveReadAudit(auditKey)) {
+            try {
+                auditLogger.recordDurableChange(run.getUserId(), run.getWorkspaceId(),
+                        "inter_session_message_read", "inter_session_message", run.getSessionId(),
+                        "{\"runId\":\"" + run.getId() + "\",\"targetSessionId\":\""
+                                + run.getSessionId() + "\",\"count\":" + rows.size() + "}");
+            } catch (RuntimeException failed) {
+                recentReadAudits.remove(auditKey);
+                throw failed;
+            }
+        }
         return rows;
     }
 
@@ -223,6 +242,27 @@ public class InterSessionMessageService {
         List<MessageRow> rows = jdbcTemplate.query(
                 "SELECT * FROM inter_session_messages WHERE id = ?", ROW_MAPPER, messageId);
         return rows.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(rows.getFirst());
+    }
+
+    private boolean reserveReadAudit(String auditKey) {
+        Instant now = Instant.now();
+        if (recentReadAudits.size() >= MAX_READ_AUDIT_KEYS) {
+            recentReadAudits.entrySet().removeIf(entry ->
+                    Duration.between(entry.getValue(), now).compareTo(READ_AUDIT_WINDOW) >= 0);
+            while (recentReadAudits.size() >= MAX_READ_AUDIT_KEYS) {
+                recentReadAudits.keySet().stream().findAny()
+                        .ifPresent(recentReadAudits::remove);
+            }
+        }
+        AtomicBoolean first = new AtomicBoolean(false);
+        recentReadAudits.compute(auditKey, (ignored, last) -> {
+            if (last == null || Duration.between(last, now).compareTo(READ_AUDIT_WINDOW) >= 0) {
+                first.set(true);
+                return now;
+            }
+            return last;
+        });
+        return first.get();
     }
 
     private Session requireSession(UUID sessionId, String field) {

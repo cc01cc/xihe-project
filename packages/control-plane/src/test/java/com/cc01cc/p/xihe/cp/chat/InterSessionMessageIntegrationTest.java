@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AuthResponse;
+import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.chat.intersession.InterSessionMessageService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
@@ -16,6 +18,11 @@ import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
@@ -100,6 +107,8 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, listed.size());
         assertNull(listed.getFirst().injectedAt(), "listing must not inject");
         assertNull(listed.getFirst().injectedRunId());
+        messages.listForRun(fixture.targetRun().getId().toString(), 20);
+        messages.listForRun(fixture.targetRun().getId().toString(), 20);
 
         assertTrue(messages.markInjectedForRun(fixture.targetRun().getId().toString(),
                 sent.id().toString()), "the first explicit pull records the run");
@@ -111,9 +120,48 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
                 UUID.class, sent.id());
         assertEquals(fixture.targetRun().getId(), injectedRunId);
         assertEquals(1, auditCount("inter_session_message_sent", sent.id().toString()));
+        assertEquals(fixture.ownerId(), jdbcTemplate.queryForObject(
+                "SELECT user_id FROM audit_logs WHERE action = 'inter_session_message_sent'"
+                        + " AND resource_id = ?", String.class, sent.id().toString()));
+        String sentDetail = jdbcTemplate.queryForObject(
+                "SELECT details FROM audit_logs WHERE action = 'inter_session_message_sent'"
+                        + " AND resource_id = ?", String.class, sent.id().toString());
+        assertTrue(sentDetail.contains("\"fromRunId\":\""
+                + fixture.sourceRun().getId() + "\",\"rootSessionId\""), sentDetail);
+        assertTrue(sentDetail.contains("\"length\":17"), sentDetail);
+        assertFalse(sentDetail.contains("inspect the build"), "the audit must not carry the body");
         assertEquals(1, auditCount("inter_session_message_injected", sent.id().toString()));
         assertEquals(1, auditCount("inter_session_message_read",
                 fixture.target().getId().toString()));
+    }
+
+    @Test
+    void userJwtWithoutInternalServiceCapCannotReadSendOrBypassWithMalformedRunPaths() {
+        AuthResponse registered = registerUser("inter-session-http");
+        String targetSessionId = UUID.randomUUID().toString();
+        String path = "/internal/v1/chat/runs/" + UUID.randomUUID()
+                + "/inter-session-messages";
+        String token = registered.getAccessToken();
+
+        ResponseEntity<String> list = exchange(token, HttpMethod.GET, path, null);
+        assertEquals(403, list.getStatusCode().value(), list.getBody());
+        assertTrue(list.getBody().contains("\"code\":\"FORBIDDEN\""), list.getBody());
+
+        ResponseEntity<String> send = exchange(token, HttpMethod.POST, path,
+                "{\"targetSessionId\":\"" + targetSessionId + "\",\"body\":\"nope\"}");
+        assertEquals(403, send.getStatusCode().value(), send.getBody());
+
+        ResponseEntity<String> malformed = exchange(token, HttpMethod.GET,
+                "/internal/v1/chat/runs/not-a-uuid/inter-session-messages", null);
+        assertEquals(403, malformed.getStatusCode().value(), malformed.getBody());
+
+        ResponseEntity<String> missing = exchange(token, HttpMethod.GET,
+                "/internal/v1/chat/runs/inter-session-messages", null);
+        assertEquals(403, missing.getStatusCode().value(), missing.getBody());
+
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inter_session_messages WHERE to_session_id = ?",
+                Integer.class, UUID.fromString(targetSessionId)));
     }
 
     @Test
@@ -156,6 +204,27 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
                 "SELECT count(*) FROM audit_logs WHERE action = ? AND resource_id = ?",
                 Integer.class, action, resourceId);
         return count == null ? 0 : count;
+    }
+
+    private AuthResponse registerUser(String prefix) {
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
+                url("/api/v1/auth/register"),
+                new RegisterRequest(prefix + "-" + UUID.randomUUID() + "@test.com",
+                        com.cc01cc.p.xihe.cp.integration.TestDataFactory.PASSWORD, prefix),
+                AuthResponse.class);
+        assertEquals(201, registered.getStatusCode().value());
+        AuthResponse body = registered.getBody();
+        return body;
+    }
+
+    private ResponseEntity<String> exchange(String token, HttpMethod method, String path,
+                                            String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        if (body != null) {
+            headers.setContentType(MediaType.APPLICATION_JSON);
+        }
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), String.class);
     }
 
     private Fixture fixture() {

@@ -24,7 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -86,6 +89,14 @@ class InterSessionMessageServiceTest {
         assertEquals("please inspect the build", row.body());
         assertEquals(to.getId(), row.toSessionId());
         assertEquals(root.getId(), row.rootSessionId());
+        org.mockito.ArgumentCaptor<String> detail = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(audit).recordDurableChange(eq(USER), eq(WORKSPACE),
+                eq("inter_session_message_sent"), eq("inter_session_message"),
+                eq(row.id().toString()), detail.capture());
+        assertTrue(detail.getValue().contains(
+                "\"fromRunId\":\"" + fromRun.getId() + "\",\"rootSessionId\""), detail.getValue());
+        assertTrue(detail.getValue().contains("\"length\":24"), detail.getValue());
+        assertFalse(detail.getValue().contains("please inspect the build"), detail.getValue());
     }
 
     @Test
@@ -150,6 +161,21 @@ class InterSessionMessageServiceTest {
         assertEquals(1, rows.size());
         assertEquals("to target", rows.getFirst().body());
         assertEquals(to.getId(), rows.getFirst().toSessionId());
+    }
+
+    @Test
+    void listForRunRecordsOnlyTheFirstReadInTheViewerWindow() {
+        InterSessionMessageService.MessageRow row = message(to, "poll safely");
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(row));
+
+        service.listForRun(toRun.getId().toString(), 20);
+        service.listForRun(toRun.getId().toString(), 20);
+        service.listForRun(toRun.getId().toString(), 20);
+
+        verify(audit, times(1)).recordDurableChange(eq(USER), eq(WORKSPACE),
+                eq("inter_session_message_read"), eq("inter_session_message"),
+                eq(to.getId().toString()), contains("\"runId\":\"" + toRun.getId() + "\""));
     }
 
     @Test
