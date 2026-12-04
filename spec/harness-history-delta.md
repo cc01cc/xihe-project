@@ -1,6 +1,8 @@
 # Harness History Import API Delta
 
 Status: proposed backend contract slice for task-1819/task-1839.
+Scope: minimal generic slice only; the versioned-domain target is defined in
+`spec/files/harness-history-import.md` and is not implemented here.
 
 This file records the public route delta that is implemented by CP but has not yet been
 projected into `spec/protocol/http/openapi.yaml` or generated UI types.
@@ -95,3 +97,38 @@ Errors use the existing Problem Details shape:
   thread validates the caller, and the scan runs on a bounded virtual-thread worker
   with a 60s budget. Cross-process recovery is still deferred.
 - History browse, search/read tool faces, OCR, semantic retrieval, sharing, and GC.
+
+## Versioned domain delta (planned, not implemented)
+
+The current `ImportReport` is source-agnostic and does not expose format or
+projection versions. The target contract adds these fields in the same response:
+
+| Field | Level | Meaning |
+| --- | --- | --- |
+| `harnessKind` | report | Source product, for example `dsh` |
+| `formatFamily` | report/session | Source storage family, for example `dsh.session` |
+| `formatVersion` | report/session | Detected source major/minor, for example `v4` |
+| `detectionConfidence` | report/session | `high`, `low`, or `unverified` |
+| `adapterVersion` | report/session | Parser/adapter build identity |
+| `normalizedSchemaVersion` | report/session | Projection table family version |
+| `completeness` | session | `full`, `partial`, or `metadata_only` |
+
+Planned routes, not present in the minimal slice:
+
+- `GET /api/v1/harness/sources` returns registered sources and detected versions.
+- `GET /api/v1/harness/sources/{sourceId}/sessions` returns session-level
+  completeness, detected version, and raw snapshot availability.
+- `POST /api/v1/harness/sessions/{sessionId}/replay` rebuilds projections from
+  the stored raw snapshot without reading the user source directory.
+
+Planned failure codes:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 422 | `HARNESS_FORMAT_UNSUPPORTED` | Detected major version has no registered domain |
+| 422 | `HARNESS_FORMAT_UNVERIFIED` | Detection confidence is too low to import |
+| 409 | `HARNESS_RAW_MISSING` | Replay requested but no raw snapshot is available |
+| 409 | `HARNESS_REPLAY_MISMATCH` | Replay output differs from the recorded projection |
+
+`HARNESS_FORMAT_UNSUPPORTED` and `HARNESS_FORMAT_UNVERIFIED` MUST be fail-closed:
+the importer records detection evidence but writes no projection rows.
