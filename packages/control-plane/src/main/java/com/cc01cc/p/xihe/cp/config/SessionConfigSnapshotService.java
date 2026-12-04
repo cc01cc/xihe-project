@@ -1,21 +1,18 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.Constraint;
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.KeyDecl;
+import com.cc01cc.p.xihe.cp.entity.SessionConfigOverrideEntity;
+import com.cc01cc.p.xihe.cp.repository.SessionConfigOverrideRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,70 +23,111 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * DEV-017 §3: the session's configuration snapshot.
+ * DEV-017 §3 / task-1859: the Session configuration snapshot.
  *
- * <p>At creation the effective values are merged from the database layers
- * ({@code instance → user → workspace-default → workspace}), the declared default is applied when
- * no layer has a value, and the declaration's constraint is applied. The whole document is written
- * to {@code sessions.config_snapshot}; the session read path returns that column and never
- * re-resolves the upper layers (requirement 4: no "recompute on read" compatibility branch).</p>
+ * <p>{@code sessions.config_snapshot} keeps the effective value, the desired value, the source
+ * layer, the clamp reason and the effective-bounds revision. Desired Session values are also
+ * written to {@code session_config_overrides}, so tightening then loosening an instance bound can
+ * restore the original intent without rewriting user/workspace rows.</p>
  *
- * <p>Session edits go through {@link #update(JsonNode, Map, String)}: same constraint application,
- * and a rejected value carries the key, the source layer and the allowed range.</p>
+ * <p>Only declared {@code session_surface} keys enter the document. Instance-only guardrails stay
+ * readable and are never accepted as a Session write.</p>
  */
 @Service
 public class SessionConfigSnapshotService {
 
-    private static final Logger log = LoggerFactory.getLogger(SessionConfigSnapshotService.class);
     private static final String CONTEXT_TEMPLATES = "context-templates";
-    private static final Set<String> NON_SCALAR_TYPES = Set.of("json", "array");
 
     private final ConfigKeyRegistry registry;
     private final ConfigService configService;
+    private final ConfigLayerBoundsService boundsService;
+    private final SessionConfigOverrideRepository overrides;
     private final ObjectMapper objectMapper;
 
     public SessionConfigSnapshotService(ConfigKeyRegistry registry, ConfigService configService,
+                                        ConfigLayerBoundsService boundsService,
+                                        SessionConfigOverrideRepository overrides,
                                         ObjectMapper objectMapper) {
         this.registry = registry;
         this.configService = configService;
+        this.boundsService = boundsService;
+        this.overrides = overrides;
         this.objectMapper = objectMapper;
     }
 
-    /** Builds the full snapshot for a new session. */
+    /** Builds the effective snapshot for a new session; no Session desired rows exist yet. */
     public JsonNode compute(String userId, String workspaceId) {
+        return compute(userId, workspaceId, null);
+    }
+
+    /** Builds the effective snapshot, applying the requested Session desired values. */
+    public JsonNode compute(String userId, String workspaceId, UUID sessionId) {
         if (registry.all().isEmpty()) {
             throw new IllegalStateException(
                     "config_keys is not loaded; cannot snapshot the session configuration");
         }
         UUID user = uuidOrNull(userId);
         UUID workspace = uuidOrNull(workspaceId);
+        Map<String, String> desired = sessionId == null
+                ? Map.of() : desiredValues(sessionId);
         TreeMap<String, String> canonical = new TreeMap<>();
+        TreeMap<String, String> boundRevisions = new TreeMap<>();
         ObjectNode values = objectMapper.createObjectNode();
+        ObjectNode effectiveBoundsNode = objectMapper.createObjectNode();
+        TreeMap<String, String> boundSignatures = new TreeMap<>();
         for (String domain : domains()) {
             Map<String, Map<String, String>> layers = layerEntries(domain, user, workspace);
-            Map<String, String> merged = mergedDomain(domain, user, workspace, layers);
+            Map<String, String> merged = mergedDomain(domain, user, workspace);
+            Map<String, ConfigEffectiveBounds> bounds =
+                    boundsService.effectiveForDomain(domain, user, workspace);
             for (String topLevel : new TreeSet<>(registry.topLevelKeys(domain))) {
-                String value = merged.get(topLevel);
-                if (value == null || value.isBlank()) {
-                    // DEV-017 §3: no layer and no default ⇒ not written at all.
+                if (!registry.sessionSurface(domain, topLevel)) {
                     continue;
                 }
-                String source = sourceLayer(topLevel, layers);
+                String key = domain + "." + topLevel;
+                ConfigEffectiveBounds effectiveBounds = bounds.getOrDefault(
+                        key, bounds.getOrDefault(
+                        topLevel, ConfigEffectiveBounds.declaredOnly(
+                                registry.declaration(domain, topLevel))));
+                boundRevisions.put(key, effectiveBounds.revision());
+                boolean overridable = registry.sessionOverridable(domain, topLevel);
+                ObjectNode boundsNode = boundsNode(effectiveBounds, overridable);
+                effectiveBoundsNode.set(key, boundsNode);
+                boundSignatures.put(key, effectiveBounds.revision()
+                        + (overridable ? ":overridable" : ":guardrail"));
+                String desiredValue = desired.get(key);
+                String value = desiredValue != null && !desiredValue.isBlank()
+                        ? desiredValue : merged.get(topLevel);
+                if (value == null || value.isBlank()) {
+                    continue;
+                }
+                String source = desiredValue != null ? "session" : sourceLayer(topLevel, layers);
                 if (source == null) {
                     String declaredDefault = defaultFor(domain, topLevel);
                     source = declaredDefault != null && declaredDefault.equals(value)
                             ? "default" : "env";
                 }
-                Clamped clamped = clampTopLevel(domain, topLevel, value, source, true);
-                canonical.put(domain + "." + topLevel, clamped.value());
-                values.set(domain + "." + topLevel, valueNode(clamped));
+                SessionConfigClampSupport.Clamped clamped =
+                        SessionConfigClampSupport.clampTopLevel(
+                                registry.declaration(domain, topLevel), effectiveBounds,
+                                value, desiredValue == null ? value : desiredValue, source, true,
+                                configBoundsByDeclaredKey(domain, bounds), objectMapper);
+                canonical.put(key, clamped.value());
+                ObjectNode entry = valueNode(clamped);
+                entry.set("bounds", boundsNode.deepCopy());
+                values.set(key, entry);
             }
         }
         ObjectNode root = objectMapper.createObjectNode();
         root.put("digest", digest(canonical));
+        root.put("boundsRevision", ConfigSnapshotDigest.sha256(boundRevisions.toString()));
+        root.put("boundsSignature", ConfigSnapshotDigest.sha256(
+                String.join("\n", boundSignatures.entrySet().stream()
+                        .map(entry -> entry.getKey() + "=" + entry.getValue()).toList())));
+        root.set("bounds", stringNode(boundRevisions));
+        root.set("effectiveBounds", effectiveBoundsNode);
         root.put("capturedAt", Instant.now().toString());
         root.set("values", values);
-        log.info("[LIFECYCLE] service=cp event=session_config_snapshot keys={}", values.size());
         return root;
     }
 
@@ -100,20 +138,7 @@ public class SessionConfigSnapshotService {
 
     /**
      * Subagent snapshot: the parent's frozen document, never re-merged from the upper layers
-     * (task-1520 ruling 3). Called by {@code SpawnSubmissionCoordinator} and
-     * {@code DelegationSubmissionCoordinator}; a fork calls {@link #inheritVerbatim} instead.
-     *
-     * <p>Re-resolving {@code instance → user → workspace} would let a subagent hold a value its
-     * parent never had, which is the widening 1522 models as
-     * {@code allowed(child) = declared constraint ∧ parent allowed}. Taking the parent document as
-     * the only input is the sound half of that rule before {@code session_allowed_config} exists;
-     * the narrowing itself (whitelist intersection, permission AND, remaining budget) is 1522's.</p>
-     *
-     * <p>No {@code v} changes, so the {@code digest} carries over unchanged: same values, same
-     * fingerprint. Only {@code src} becomes {@code inherited} (except instance-only keys, which are
-     * nobody's to change) and {@code capturedAt}/{@code inheritedFrom} are stamped.</p>
-     *
-     * @throws IllegalStateException when the parent has no snapshot (a broken V208 invariant)
+     * (task-1520 ruling 3); a fork calls {@link #inheritVerbatim} instead.
      */
     public JsonNode deriveForChild(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);
@@ -141,9 +166,7 @@ public class SessionConfigSnapshotService {
     }
 
     /**
-     * A fork keeps the source document byte-for-byte, including every {@code src} layer name: same
-     * owner, same history, branched — not a subagent being narrowed. The copy is independent from
-     * then on, so editing the fork never touches the source.
+     * A fork keeps the source document byte-for-byte: same owner, same history, branched.
      */
     public JsonNode inheritVerbatim(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);
@@ -159,105 +182,83 @@ public class SessionConfigSnapshotService {
     }
 
     /**
-     * Session-scoped edit: applies the declaration constraint and returns the updated snapshot.
-     * Keys are fully qualified ({@code domain.leaf}); nested leaves update their parent object.
+     * Session-scoped edits: persist the desired row, then re-render with the current effective
+     * bounds. Every out-of-range edit answers a readable 400; nothing is silently clamped.
      */
-    public JsonNode update(JsonNode current, Map<String, String> changes, String actorId) {
-        ObjectNode root = current == null || !current.isObject()
-                ? objectMapper.createObjectNode()
-                : (ObjectNode) current.deepCopy();
-        JsonNode existingValues = root.get("values");
-        ObjectNode values = existingValues instanceof ObjectNode object
-                ? object : root.putObject("values");
-        if (changes != null) {
-            for (Map.Entry<String, String> change : changes.entrySet()) {
-                applyChange(values, change.getKey(), change.getValue());
-            }
+    @Transactional
+    public JsonNode update(UUID sessionId, Map<String, String> changes,
+                           String actorId, UUID userId, UUID workspaceId) {
+        if (changes != null && !changes.isEmpty()) {
+            validateAndStoreDesired(sessionId, changes, actorId, userId, workspaceId);
         }
-        Map<String, String> canonical = new TreeMap<>();
-        values.properties().forEach(entry ->
-                canonical.put(entry.getKey(), entry.getValue().path("v").asText("")));
-        root.put("digest", digest(canonical));
-        root.put("capturedAt", Instant.now().toString());
-        root.put("updatedBy", actorId == null ? "" : actorId);
-        return root;
+        return compute(userId == null ? null : userId.toString(),
+                workspaceId == null ? null : workspaceId.toString(), sessionId);
     }
 
-    // ------------------------------------------------------------------ resolve
+    private void validateAndStoreDesired(UUID sessionId, Map<String, String> changes,
+                                         String actorId, UUID userId, UUID workspaceId) {
+        for (Map.Entry<String, String> change : changes.entrySet()) {
+            declareSessionKey(change.getKey());
+            KeyDecl declaration = declarationOf(change.getKey());
+            if (!registry.sessionOverridable(declaration.domain(), declaration.topLevelKey())) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_INSTANCE_ONLY",
+                        change.getKey() + " is a guardrail; it cannot be changed inside a session");
+            }
+            ConfigEffectiveBounds bounds = boundsService.effective(declaration, userId, workspaceId);
+            SessionConfigClampSupport.clamp(declaration, bounds, change.getValue(),
+                    change.getValue(), "session", false);
+        }
+        for (Map.Entry<String, String> change : changes.entrySet()) {
+            SessionConfigOverrideEntity row = overrides
+                    .findBySessionIdAndConfigKey(sessionId, change.getKey())
+                    .orElseGet(SessionConfigOverrideEntity::new);
+            if (row.getSessionId() == null) {
+                row.setSessionId(sessionId);
+                row.setConfigKey(change.getKey());
+            } else {
+                row.setRevision(row.getRevision() + 1);
+            }
+            row.setValue(change.getValue());
+            row.setUpdatedBy(actorId);
+            overrides.save(row);
+        }
+    }
 
-    private void applyChange(ObjectNode values, String key, String raw) {
+    private void declareSessionKey(String key) {
         int dot = key == null ? -1 : key.indexOf('.');
         if (dot < 0) {
-            throw invalidKey(key);
+            throw unknownKey(key);
         }
-        String domain = key.substring(0, dot);
-        String leaf = key.substring(dot + 1);
-        KeyDecl declaration = registry.declaration(domain, leaf);
+        KeyDecl declaration = registry.declaration(
+                key.substring(0, dot), key.substring(dot + 1));
+        if (declaration == null || !registry.sessionSurface(
+                declaration.domain(), declaration.topLevelKey())) {
+            throw unknownKey(key);
+        }
+    }
+
+    private KeyDecl declarationOf(String key) {
+        int dot = key.indexOf('.');
+        KeyDecl declaration = registry.declaration(
+                key.substring(0, dot), key.substring(dot + 1));
         if (declaration == null) {
-            throw invalidKey(key);
+            throw unknownKey(key);
         }
-        String topLevel = declaration.topLevelKey();
-        if (registry.isInstanceOnlyKey(domain, topLevel)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_INSTANCE_ONLY",
-                    key + " is instance-only; it cannot be changed inside a session");
-        }
-        String source = values.path(key).path("src")
-                .asText(values.path(domain + "." + topLevel).path("src").asText("session"));
-        if (leaf.indexOf('.') < 0) {
-            Clamped clamped = clamp(declaration, raw, source, false);
-            values.set(key, valueNode(clamped));
-            return;
-        }
-        ObjectNode parent = parentObject(values, domain, topLevel);
-        String childPath = leaf.substring(topLevel.length() + 1);
-        Clamped clamped = clamp(declaration, raw, source, false);
-        setPath(parent, childPath, clamped.value());
-        values.set(domain + "." + topLevel,
-                valueNode(new Clamped(parent.toString(), source, clamped.clamped(), clamped.clampedFrom())));
-        values.set(key, valueNode(clamped));
+        return declaration;
     }
 
-    private ObjectNode parentObject(ObjectNode values, String domain, String topLevel) {
-        JsonNode entry = values.path(domain + "." + topLevel).path("v");
-        if (entry.isTextual()) {
-            try {
-                JsonNode parsed = objectMapper.readTree(entry.asText());
-                if (parsed instanceof ObjectNode object) {
-                    return object;
-                }
-            } catch (Exception malformed) {
-                log.warn("[LIFECYCLE] service=cp event=session_config_parent_unparsable key={} reason={}",
-                        domain + "." + topLevel, malformed.getClass().getSimpleName());
-            }
+    private Map<String, String> desiredValues(UUID sessionId) {
+        Map<String, String> desired = new LinkedHashMap<>();
+        for (SessionConfigOverrideEntity row : overrides.findBySessionIdOrderByConfigKeyAsc(sessionId)) {
+            desired.put(row.getConfigKey(), row.getValue());
         }
-        return objectMapper.createObjectNode();
+        return desired;
     }
 
-    private static void setPath(ObjectNode root, String path, String value) {
-        int dot = path.indexOf('.');
-        if (dot < 0) {
-            root.put(path, value);
-            return;
-        }
-        String head = path.substring(0, dot);
-        JsonNode existing = root.get(head);
-        ObjectNode child = existing instanceof ObjectNode object ? object : root.objectNode();
-        root.set(head, child);
-        setPath(child, path.substring(dot + 1), value);
-    }
-
-    private Map<String, String> mergedDomain(String domain, UUID user, UUID workspace,
-                                             Map<String, Map<String, String>> layers) {
+    private Map<String, String> mergedDomain(String domain, UUID user, UUID workspace) {
         if (CONTEXT_TEMPLATES.equals(domain)) {
             Map<String, String> merged = new LinkedHashMap<>();
-            for (String layer : ConfigLayerResolver.DB_LAYERS_LOW_TO_HIGH) {
-                layers.getOrDefault(layer, Map.of()).forEach((key, value) -> {
-                    if (value != null && !value.isBlank()) {
-                        merged.put(key, value);
-                    }
-                });
-            }
-            registry.defaults(domain).forEach(merged::putIfAbsent);
+            registry.defaults(domain).forEach(merged::put);
             return merged;
         }
         return configService.resolveDomain(domain, user, workspace);
@@ -285,201 +286,78 @@ public class SessionConfigSnapshotService {
         return registry.defaults(domain).get(topLevel);
     }
 
+    private static Map<String, ConfigEffectiveBounds> configBoundsByDeclaredKey(
+            String domain, Map<String, ConfigEffectiveBounds> bounds) {
+        Map<String, ConfigEffectiveBounds> declared = new LinkedHashMap<>();
+        bounds.forEach((topLevel, effective) ->
+                declared.put(domain + "." + topLevel, effective));
+        return declared;
+    }
+
     private List<String> domains() {
         Set<String> domains = new LinkedHashSet<>();
         registry.all().forEach(row -> domains.add(row.domain()));
         return new ArrayList<>(domains);
     }
 
-    // ------------------------------------------------------------------ clamp
-
-    private Clamped clampTopLevel(String domain, String topLevel, String value, String source,
-                                  boolean creating) {
-        KeyDecl declaration = registry.declaration(domain, topLevel);
-        if (declaration == null) {
-            return new Clamped(value, source, false, null);
-        }
-        Clamped clamped = clamp(declaration, value, source, creating);
-        if (!NON_SCALAR_TYPES.contains(declaration.type())) {
-            return clamped;
-        }
-        // Nested declarations own the leaf values; clamp them inside the parent document too.
-        List<KeyDecl> children = registry.rows(domain).stream()
-                .filter(row -> row.key().startsWith(domain + "." + topLevel + "."))
-                .toList();
-        if (children.isEmpty() || !clamped.value().trim().startsWith("{")) {
-            return clamped;
-        }
-        try {
-            JsonNode parsed = objectMapper.readTree(clamped.value());
-            if (!(parsed instanceof ObjectNode object)) {
-                return clamped;
-            }
-            boolean anyClamped = clamped.clamped();
-            String clampedFrom = clamped.clampedFrom();
-            for (KeyDecl child : children) {
-                String childPath = child.key().substring(domain.length() + topLevel.length() + 2);
-                JsonNode existing = path(object, childPath);
-                if (existing == null || existing.isNull()) {
-                    continue;
-                }
-                Clamped childClamped = clamp(child, existing.asText(), source, creating);
-                if (childClamped.clamped()) {
-                    setPath(object, childPath, childClamped.value());
-                    anyClamped = true;
-                    clampedFrom = child.key();
-                }
-            }
-            return new Clamped(object.toString(), source, anyClamped, clampedFrom);
-        } catch (Exception malformed) {
-            log.warn("[LIFECYCLE] service=cp event=session_config_object_unparsable key={} reason={}",
-                    domain + "." + topLevel, malformed.getClass().getSimpleName());
-            return clamped;
-        }
-    }
-
-    private Clamped clamp(KeyDecl declaration, String raw, String source, boolean creating) {
-        if (raw == null || raw.isBlank()) {
-            return new Clamped(raw, source, false, null);
-        }
-        Constraint constraint = declaration.constraint();
-        if (constraint == null) {
-            return new Clamped(raw, source, false, null);
-        }
-        if (("int".equals(declaration.type()) || "number".equals(declaration.type()))
-                && (constraint.min() != null || constraint.max() != null)) {
-            BigDecimal value;
-            try {
-                value = new BigDecimal(raw.trim());
-            } catch (NumberFormatException notNumeric) {
-                return rejectOrKeep(declaration, raw, source, creating,
-                        "is not a number; allowed " + range(constraint));
-            }
-            if (constraint.min() != null && value.compareTo(constraint.min()) < 0) {
-                return outOfRange(declaration, raw, source, creating, constraint.min(), "min");
-            }
-            if (constraint.max() != null && value.compareTo(constraint.max()) > 0) {
-                return outOfRange(declaration, raw, source, creating, constraint.max(), "max");
-            }
-        }
-        if (constraint.enumValues() != null && !constraint.enumValues().isEmpty()
-                && !constraint.enumValues().contains(raw)) {
-            if ("clamp".equals(constraint.mode()) || creating) {
-                String fallback = defaultFor(declaration.domain(), declaration.topLevelKey());
-                String chosen = fallback != null && constraint.enumValues().contains(fallback)
-                        ? fallback : constraint.enumValues().get(0);
-                return new Clamped(chosen, source, true, raw);
-            }
-            throw outOfRangeError(declaration, raw, source, null,
-                    "one of " + constraint.enumValues());
-        }
-        if ("array".equals(declaration.type()) && constraint.max() != null
-                && raw.trim().startsWith("[")) {
-            try {
-                JsonNode array = objectMapper.readTree(raw);
-                int max = constraint.max().intValue();
-                if (array.isArray() && array.size() > max) {
-                    if ("clamp".equals(constraint.mode()) || creating) {
-                        var trimmed = objectMapper.createArrayNode();
-                        for (int i = 0; i < max; i++) {
-                            trimmed.add(array.get(i));
-                        }
-                        return new Clamped(trimmed.toString(), source, true, raw);
-                    }
-                    throw outOfRangeError(declaration, raw, source, constraint.max(),
-                            "maxItems");
-                }
-            } catch (CpApiException rejected) {
-                throw rejected;
-            } catch (Exception malformed) {
-                return new Clamped(raw, source, false, null);
-            }
-        }
-        return new Clamped(raw, source, false, null);
-    }
-
-    private Clamped outOfRange(KeyDecl declaration, String raw, String source, boolean creating,
-                               BigDecimal limit, String bound) {
-        if (limit != null
-                && ("clamp".equals(declaration.constraint().mode()) || creating)) {
-            String clamped = limit.stripTrailingZeros().toPlainString();
-            return new Clamped(clamped, source, true, raw);
-        }
-        return rejectOrKeep(declaration, raw, source, false,
-                "is outside " + range(declaration.constraint()) + " (" + bound + ")");
-    }
-
-    private static CpApiException outOfRangeError(KeyDecl declaration, String raw, String source,
-                                                  BigDecimal limit, String bound) {
-        String allowed = limit == null ? bound : bound + "=" + limit.stripTrailingZeros().toPlainString();
-        return new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_OUT_OF_RANGE",
-                declaration.key() + "=" + raw + " is outside the allowed " + allowed
-                        + "; source layer=" + source + ", allowed range="
-                        + range(declaration.constraint()) + ", mode=" + declaration.constraint().mode());
-    }
-
-    private Clamped rejectOrKeep(KeyDecl declaration, String raw, String source, boolean creating,
-                                 String reason) {
-        if (creating || "clamp".equals(declaration.constraint().mode())) {
-            return new Clamped(raw, source, false, null);
-        }
-        throw new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_OUT_OF_RANGE",
-                declaration.key() + "=" + raw + " " + reason
-                        + "; source layer=" + source + ", mode=" + declaration.constraint().mode());
-    }
-
-    private static String range(Constraint constraint) {
-        List<String> parts = new ArrayList<>();
-        if (constraint.min() != null) {
-            parts.add("min=" + constraint.min().stripTrailingZeros().toPlainString());
-        }
-        if (constraint.max() != null) {
-            parts.add("max=" + constraint.max().stripTrailingZeros().toPlainString());
-        }
-        if (constraint.enumValues() != null && !constraint.enumValues().isEmpty()) {
-            parts.add("enum=" + constraint.enumValues());
-        }
-        return parts.isEmpty() ? "declared constraint" : String.join(", ", parts);
-    }
-
-    private static JsonNode path(ObjectNode root, String path) {
-        JsonNode node = root;
-        for (String part : path.split("\\.")) {
-            if (node == null || !node.isObject()) {
-                return null;
-            }
-            node = node.get(part);
-        }
-        return node;
-    }
-
-    private ObjectNode valueNode(Clamped clamped) {
+    private ObjectNode valueNode(SessionConfigClampSupport.Clamped clamped) {
         ObjectNode node = objectMapper.createObjectNode();
         node.put("v", clamped.value());
+        node.put("desired", clamped.desired());
         node.put("src", clamped.source());
         node.put("clamped", clamped.clamped());
+        node.put("boundsRevision", clamped.boundsRevision());
+        if (clamped.clampedBy() != null) {
+            node.put("clampedBy", clamped.clampedBy());
+        }
         if (clamped.clampedFrom() != null) {
             node.put("clampedFrom", clamped.clampedFrom());
         }
         return node;
     }
 
-    private static String digest(Map<String, String> values) {
-        try {
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            values.forEach((key, value) -> {
-                sha.update(key.getBytes(StandardCharsets.UTF_8));
-                sha.update((byte) 0);
-                sha.update(value.getBytes(StandardCharsets.UTF_8));
-                sha.update((byte) 0);
-            });
-            return HexFormat.of().formatHex(sha.digest());
-        } catch (Exception unavailable) {
-            throw new IllegalStateException("SHA-256 is unavailable", unavailable);
+    private ObjectNode boundsNode(ConfigEffectiveBounds bounds, boolean overridable) {
+        ObjectNode node = objectMapper.createObjectNode();
+        if (bounds.min() != null) {
+            node.put("min", bounds.min());
         }
+        if (bounds.max() != null) {
+            node.put("max", bounds.max());
+        }
+        if (bounds.enumValues() != null) {
+            ArrayNode enums = node.putArray("enumValues");
+            bounds.enumValues().forEach(enums::add);
+        }
+        if (bounds.allowlist() != null) {
+            ArrayNode allowlist = node.putArray("allowlist");
+            bounds.allowlist().forEach(allowlist::add);
+        }
+        if (bounds.pattern() != null && !bounds.pattern().isBlank()) {
+            node.put("pattern", bounds.pattern());
+        }
+        node.put("mode", bounds.mode());
+        node.put("revision", bounds.revision());
+        node.put("overridable", overridable);
+        node.put("instanceOnly", !overridable);
+        ArrayNode sources = node.putArray("sources");
+        bounds.sources().forEach(sources::add);
+        return node;
     }
 
-    private static CpApiException invalidKey(String key) {
+    private ObjectNode stringNode(Map<String, String> values) {
+        ObjectNode node = objectMapper.createObjectNode();
+        values.forEach(node::put);
+        return node;
+    }
+
+    private static String digest(Map<String, String> values) {
+        StringBuilder canonical = new StringBuilder();
+        values.forEach((key, value) -> canonical.append(key).append('\0')
+                .append(value).append('\0'));
+        return ConfigSnapshotDigest.sha256(canonical.toString());
+    }
+
+    private static CpApiException unknownKey(String key) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_UNKNOWN_KEY",
                 "Unknown config key: " + key);
     }
@@ -494,6 +372,5 @@ public class SessionConfigSnapshotService {
             return null;
         }
     }
-
-    private record Clamped(String value, String source, boolean clamped, String clampedFrom) {}
 }
+

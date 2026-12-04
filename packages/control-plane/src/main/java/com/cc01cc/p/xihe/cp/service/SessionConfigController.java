@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -82,6 +83,7 @@ public class SessionConfigController {
     @PreAuthorize("isAuthenticated()")
     @PatchMapping
     public ResponseEntity<?> patchConfig(@PathVariable String sessionId,
+                                         @RequestHeader(value = "If-Match", required = false) String ifMatch,
                                          @RequestBody(required = false) Map<String, Object> body) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
@@ -101,13 +103,29 @@ public class SessionConfigController {
             }
             changes.put(key, textOf(entry.getValue()));
         }
+        Object rawDigest = body.get("digest");
+        if (rawDigest != null && !(rawDigest instanceof String)) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "digest must be a string");
+        }
+        String expectedDigest;
+        if (rawDigest instanceof String digest && !digest.isBlank()) {
+            expectedDigest = normalizedDigest(digest);
+        } else {
+            expectedDigest = normalizedDigest(ifMatch);
+        }
+        if (expectedDigest == null || expectedDigest.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST",
+                    "digest or If-Match is required to prevent a lost update");
+        }
         try {
             writeGuard.require(userId, workspaceId, sessionId);
         } catch (CpApiException e) {
             return problem(e);
         }
         try {
-            JsonNode updated = writeService.apply(sessionId, changes, userId);
+            JsonNode updated = writeService.apply(sessionId, changes, userId, expectedDigest);
             return ResponseEntity.ok(asPlainMap(updated));
         } catch (CpApiException e) {
             return problem(e);
@@ -146,4 +164,20 @@ public class SessionConfigController {
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
+
+    /**
+     * task-1859: accepts the body digest or the standard If-Match header (quoted ETag form is
+     * normalized). A missing precondition is a 400 rather than an implicit last-write-wins.
+     */
+    private static String normalizedDigest(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
 }
+

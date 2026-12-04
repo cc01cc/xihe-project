@@ -27,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -444,21 +443,6 @@ public class SessionService {
     }
 
     /**
-     * DEV-017 §3: a session-scoped edit goes through the same declaration constraint path as
-     * creation. Out-of-range values answer a readable 400 naming the key, source layer and range.
-     */
-    @Transactional
-    public JsonNode updateConfigSnapshot(String sessionId, String userId, String workspaceId,
-                                         Map<String, String> changes, String actorId) {
-        Session session = sessionReadAccess.requireOwned(userId, workspaceId, sessionId);
-        JsonNode updated = sessionConfigSnapshotService.update(
-                session.getConfigSnapshot(), changes, actorId);
-        session.setConfigSnapshot(updated);
-        sessionRepository.save(session);
-        return updated;
-    }
-
-    /**
      * task-1723 (D-1982): switch the Session's isolation mode. The row is re-read inside the
      * write transaction; the authorization decision happened in the controller's
      * {@code SessionConfigWriteGuard}. Only the next Run will freeze this value.
@@ -799,3 +783,4 @@ public class SessionService {
         return title == null || title.isBlank() ? "Untitled" : title.trim();
     }
 }
+

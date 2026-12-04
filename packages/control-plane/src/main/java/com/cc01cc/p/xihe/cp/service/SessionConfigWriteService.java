@@ -19,9 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>It exists as its own bean for one reason: authorization happens <b>before</b> the write
  * transaction opens ({@code SessionConfigWriteGuard} is called by the controller), so the write
- * must not re-derive an owner predicate. Reusing {@code SessionService#updateConfigSnapshot}
- * would run {@code requireOwned} a second time — a second owner rule that only needs to disagree
- * once with the guard's (owner OR atom) to produce "the UI says I can edit, the API says 403".</p>
+ * must not re-derive an owner predicate. The old owner-only write path was removed so that the
+ * write side cannot grow a second owner rule: one rule that only needs to disagree once with the
+ * guard's (owner OR atom) would produce "the UI says I can edit, the API says 403".</p>
  *
  * <p>The row is re-read <b>inside</b> this transaction rather than handed in: the guard loaded it
  * in a read-only transaction, so a passed entity would arrive detached and its snapshot could
@@ -49,17 +49,34 @@ public class SessionConfigWriteService {
     }
 
     @Transactional
-    public JsonNode apply(String sessionId, Map<String, String> changes, String actorId) {
+    public JsonNode apply(String sessionId, Map<String, String> changes, String actorId,
+                          String expectedDigest) {
         Session session = sessionRepository.findById(parseUuid(sessionId))
                 .filter(found -> !found.isArchived())
                 .orElseThrow(SessionConfigWriteService::sessionNotFound);
+        requireDigest(session, expectedDigest);
         if (session.getSpawnedFromSessionId() != null) {
             allowedConfigService.requireWithinAllowed(session.getId(), changes);
         }
-        JsonNode updated = snapshotService.update(session.getConfigSnapshot(), changes, actorId);
+        JsonNode updated = snapshotService.update(session.getId(), changes, actorId,
+                parseUuid(session.getUserId()), parseOptionalUuid(session.getWorkspaceId()));
         session.setConfigSnapshot(updated);
         sessionRepository.save(session);
         return updated;
+    }
+
+    /**
+     * task-1859: PATCH carries the snapshot digest; a stale write must not overwrite a concurrent
+     * edit. The check sits before any desired-row write so a conflict leaves both stores untouched.
+     */
+    private static void requireDigest(Session session, String expectedDigest) {
+        String current = session.getConfigSnapshot() == null
+                ? "" : session.getConfigSnapshot().path("digest").asText("");
+        if (expectedDigest == null || expectedDigest.isBlank() || !expectedDigest.equals(current)) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SESSION_CONFIG_CONFLICT",
+                    "The session configuration changed concurrently; re-read GET"
+                            + " /api/v1/sessions/{sessionId}/config and retry with its digest");
+        }
     }
 
     /** The guard already authorized this id; a row that disappeared still answers the same 404. */
@@ -80,4 +97,9 @@ public class SessionConfigWriteService {
                     "sessionId must be a UUID");
         }
     }
+
+    private static UUID parseOptionalUuid(String value) {
+        return value == null || value.isBlank() ? null : UUID.fromString(value);
+    }
 }
+
