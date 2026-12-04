@@ -21,16 +21,20 @@ interface HealthPage {
 const pages: HealthPage[] = [
     {
         path: "/workspace",
-        name: "workspace",
+        // task-1655：`/workspace` 已是 legacy 入口，redirect 到 `/workbench` 的 picker；
+        // 不再落 composer（那是旧模块页的假设），锚点改用 picker 根节点。
+        name: "workspace-picker-legacy-entry",
         requiresAuth: true,
-        keySelector: "textarea",
+        keySelector: '[data-testid="workspace-picker"]',
         benign: [] as string[],
     },
     {
         path: "/settings/user/model-config",
         name: "settings-user-llm-provider",
         requiresAuth: true,
-        keySelector: '[data-testid="settings-domain-title"]',
+        // task-1435：model-config 域刻意不渲染重复的 `settings-domain-title`（由左栏承担），
+        // 域页根节点才是稳定的“已加载”锚点。
+        keySelector: '[data-testid="settings-domain-view"]',
         benign: [] as string[],
     },
     {
@@ -57,14 +61,14 @@ const pages: HealthPage[] = [
         keySelector: '[data-testid="settings-monitoring-heading"]',
         benign: [] as string[],
     },
-    // PLAN-0369: was a hardcoded `/workspace/ws-e2e-1` (a foreign workspace id)
-    // → `/api/v1/mcp` answered 400. Use the freshly registered user's own
-    // workspace id, resolved in the test body.
+    // PLAN-0369: use the freshly registered user's own workspace id (resolved in the
+    // test body). task-1655：旧 `/workspace/:workspaceId/**` 已不存在，会落 404 但 SPA
+    // 文档仍是 200 ⇒ 旧写法是“假绿”；工作区容器现在在 `/workbench/:workspaceId`。
     {
-        path: "/workspace/{workspaceId}",
-        name: "workspace",
+        path: "/workbench/{workspaceId}",
+        name: "workbench-workspace-root",
         requiresAuth: true,
-        keySelector: null,
+        keySelector: '[data-testid="workspace-root-page"]',
         benign: [] as string[],
         hostOnly: true,
     },
@@ -86,7 +90,8 @@ const pages: HealthPage[] = [
 
 test.describe("UI Health — Console, Overflow, Hit-Test", () => {
     let authToken = "",
-        workspaceId = "";
+        workspaceId = "",
+        sessionId = "";
 
     test.beforeAll(async ({ request }) => {
         const r = await request.post(`${CP_URL}/api/v1/auth/register`, {
@@ -101,11 +106,14 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
         // PLAN-0614: registration no longer creates a workspace — create one explicitly.
         workspaceId = await ensureWorkspace(request, authToken);
         // Workspace-first landing never auto-creates a Session (PLAN-0328 M3 T3.7);
-        // seed one so the health key selector (textarea) exists on every visit.
-        await request.post(`${CP_URL}/api/v1/sessions`, {
+        // seed one so the chat hit-test has a real session route to open.
+        const sessionResp = await request.post(`${CP_URL}/api/v1/sessions`, {
             headers: { Authorization: `Bearer ${authToken}`, "X-Workspace-Id": workspaceId },
             data: {},
         });
+        expect(sessionResp.status(), await sessionResp.text()).toBe(201);
+        sessionId = ((await sessionResp.json()) as { id?: string }).id ?? "";
+        expect(sessionId, "beforeAll must create a session for the chat route").toBeTruthy();
     });
 
     for (const p of pages) {
@@ -129,6 +137,10 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
                     ({ token, wsId }) => {
                         localStorage.setItem("xihe-token", token);
                         localStorage.setItem("xihe-user", JSON.stringify({ workspaceId: wsId }));
+                        sessionStorage.setItem(
+                            "xihe-workspace",
+                            JSON.stringify({ id: wsId, name: "Default Workspace" }),
+                        );
                     },
                     { token: authToken, wsId: workspaceId },
                 );
@@ -184,12 +196,25 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
     }
 
     test("chat key controls are clickable via elementFromPoint hit-test", async ({ page }) => {
-        await page.addInitScript((t) => localStorage.setItem("xihe-token", t), authToken);
-        await page.goto("/workspace", { waitUntil: "load" });
-        await page.locator("textarea").waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS });
+        await page.addInitScript(
+            ({ token, wsId }) => {
+                localStorage.setItem("xihe-token", token);
+                localStorage.setItem("xihe-user", JSON.stringify({ workspaceId: wsId }));
+                // workspace 上下文在 sessionStorage（lib/workspaceContext.ts），不是 localStorage。
+                sessionStorage.setItem(
+                    "xihe-workspace",
+                    JSON.stringify({ id: wsId, name: "Default Workspace" }),
+                );
+            },
+            { token: authToken, wsId: workspaceId },
+        );
+        await page.goto(`/workbench/${workspaceId}/session/${sessionId}`, { waitUntil: "load" });
+        await page
+            .locator('[data-testid="chat-input"]')
+            .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS });
 
         const targets = [
-            { name: "send textarea", locator: page.locator("textarea") },
+            { name: "send textarea", locator: page.locator('[data-testid="chat-input"]') },
             {
                 name: "new session button",
                 locator: page
