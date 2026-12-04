@@ -30,9 +30,12 @@ final class DshV4DomainReader {
     private final ObjectMapper mapper = new ObjectMapper();
 
     DshV4Domain read(Path file, String sourceSessionId) throws IOException {
-        List<byte[]> frames = HarnessZstd.decompressFrames(
+        return readFrames(HarnessZstd.decompressFrames(
                 file, DshHarnessSourceAdapter.MAX_COMPRESSED_BYTES,
-                DshHarnessSourceAdapter.MAX_OUTPUT_BYTES);
+                DshHarnessSourceAdapter.MAX_OUTPUT_BYTES), sourceSessionId);
+    }
+
+    DshV4Domain readFrames(List<byte[]> frames, String sourceSessionId) throws IOException {
         Header header = null;
         String title = "";
         List<DshV4Domain.Event> events = new ArrayList<>();

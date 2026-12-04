@@ -115,6 +115,51 @@ final class HarnessZstd {
         }
     }
 
+    static byte[] decompressBytes(byte[] input, long maxOutputBytes) throws IOException {
+        return decompress(input, maxOutputBytes, false);
+    }
+
+    /** Returns compressed frame ranges and their decompressed payloads. */
+    static List<Frame> frames(byte[] input, long maxOutputBytes) throws IOException {
+        if (!LIBRARY.available()) {
+            throw new IOException(LIBRARY.reason());
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment source = arena.allocate(input.length);
+            source.asSlice(0, input.length).copyFrom(MemorySegment.ofArray(input));
+            List<Frame> frames = new ArrayList<>();
+            int offset = 0;
+            int frameNo = 1;
+            long output = 0;
+            while (offset < input.length) {
+                long frameSize = (long) LIBRARY.frameSize.invoke(
+                        source.asSlice(offset), input.length - offset);
+                check(frameSize, "ZSTD_FRAME_SIZE_FAILED");
+                if (frameSize <= 0 || offset + frameSize > input.length) {
+                    throw new IOException("ZSTD_FRAME_BOUNDARY_INVALID");
+                }
+                byte[] compressed = new byte[(int) frameSize];
+                System.arraycopy(input, offset, compressed, 0, (int) frameSize);
+                byte[] uncompressed = decompressFrame(
+                        source.asSlice(offset), frameSize, maxOutputBytes);
+                output += uncompressed.length;
+                if (output > maxOutputBytes) {
+                    throw new IOException("ZSTD_OUTPUT_LIMIT");
+                }
+                frames.add(new Frame(frameNo++, offset, compressed, uncompressed));
+                offset += (int) frameSize;
+            }
+            return List.copyOf(frames);
+        } catch (IOException error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IOException("ZSTD_DECOMPRESS_FAILED", error);
+        }
+    }
+
+    record Frame(int frameNo, int byteOffset, byte[] compressed, byte[] uncompressed) {
+    }
+
     private static byte[] decompress(byte[] input, long maxOutputBytes, boolean firstFrameOnly)
             throws IOException {
         if (!LIBRARY.available()) {

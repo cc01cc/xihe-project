@@ -34,6 +34,43 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
         }
     }
 
+    @Override
+    public ProjectionStats stats(UUID workspaceId, String sourceSessionId) {
+        return inWorkspace(workspaceId, () -> jdbc.queryForObject(
+                "SELECT"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_sessions s"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS sessions,"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_session_edges e"
+                        + "  JOIN harness_dsh_v4_sessions s ON s.id = e.session_id"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS edges,"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_events ev"
+                        + "  JOIN harness_dsh_v4_sessions s ON s.id = ev.session_id"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS events,"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_tasks t"
+                        + "  JOIN harness_dsh_v4_sessions s ON s.id = t.session_id"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS tasks,"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_todos td"
+                        + "  JOIN harness_dsh_v4_sessions s ON s.id = td.session_id"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS todos,"
+                        + " (SELECT COUNT(*) FROM harness_dsh_v4_subagents sa"
+                        + "  JOIN harness_dsh_v4_sessions s ON s.id = sa.session_id"
+                        + "  WHERE s.workspace_id = ? AND s.source_session_id = ?) AS subagents",
+                (rs, rowNum) -> new ProjectionStats(
+                        rs.getInt("sessions"), rs.getInt("edges"), rs.getInt("events"),
+                        rs.getInt("tasks"), rs.getInt("todos"), rs.getInt("subagents")),
+                workspaceId, sourceSessionId, workspaceId, sourceSessionId,
+                workspaceId, sourceSessionId, workspaceId, sourceSessionId,
+                workspaceId, sourceSessionId, workspaceId, sourceSessionId));
+    }
+
+    @Override
+    public void deleteDshV4(UUID workspaceId, String sourceSessionId) {
+        inWorkspace(workspaceId, () -> jdbc.update(
+                "DELETE FROM harness_dsh_v4_sessions"
+                        + " WHERE workspace_id = ? AND source_session_id = ?",
+                workspaceId, sourceSessionId));
+    }
+
     private void applyDshV4(UUID workspaceId, UUID sourceRowId, DshV4Domain domain) {
         transactions.execute(status -> {
             setWorkspace(workspaceId);
@@ -215,6 +252,18 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
         jdbc.queryForObject(
                 "SELECT set_config('app.workspace_id', ?, true)",
                 String.class, workspaceId.toString());
+    }
+
+    private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
+        return transactions.execute(status -> {
+            setWorkspace(workspaceId);
+            return work.run();
+        });
+    }
+
+    @FunctionalInterface
+    private interface JdbcWork<T> {
+        T run();
     }
 
     private static String emptyToNull(String value) {

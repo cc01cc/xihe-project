@@ -73,6 +73,12 @@ public interface HarnessSourceAdapter {
         return Optional.empty();
     }
 
+    /** Returns the original source bytes and frame boundaries for replay. */
+    default Optional<RawSnapshot> readRawSnapshot(String sourceSessionId)
+            throws IOException {
+        return Optional.empty();
+    }
+
     List<SessionDescriptor> listSessions() throws IOException;
 
     SessionPreview preview(String sourceSessionId) throws IOException;
@@ -140,5 +146,21 @@ public interface HarnessSourceAdapter {
             String filename,
             String mimeType,
             long sizeBytes) {
+    }
+
+    record RawSnapshot(
+            byte[] bytes,
+            String byteHash,
+            String headerJson,
+            List<RawFrame> frames) {
+    }
+
+    record RawFrame(
+            int frameNo,
+            int byteOffset,
+            int compressedSize,
+            String compressedHash,
+            int uncompressedSize,
+            int recordCount) {
     }
 }

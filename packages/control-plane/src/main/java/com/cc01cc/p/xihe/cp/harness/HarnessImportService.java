@@ -36,6 +36,7 @@ public final class HarnessImportService {
     private final HarnessFormatRegistry formats;
     private final HarnessIngressStore ingress;
     private final HarnessDomainStore domainStore;
+    private final HarnessRawSnapshotStore rawSnapshots;
     private final Clock clock;
     private final long runBudgetMillis;
 
@@ -88,7 +89,7 @@ public final class HarnessImportService {
             Clock clock,
             long runBudgetMillis) {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota,
-                clock, runBudgetMillis, null, null);
+                clock, runBudgetMillis, null, null, null);
     }
 
     public HarnessImportService(
@@ -102,7 +103,7 @@ public final class HarnessImportService {
             long runBudgetMillis,
             HarnessIngressStore ingress) {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota,
-                clock, runBudgetMillis, ingress, null);
+                clock, runBudgetMillis, ingress, null, null);
     }
 
     public HarnessImportService(
@@ -116,6 +117,22 @@ public final class HarnessImportService {
             long runBudgetMillis,
             HarnessIngressStore ingress,
             HarnessDomainStore domainStore) {
+        this(store, adapter, authorizer, audit, materializer, attachmentQuota,
+                clock, runBudgetMillis, ingress, domainStore, null);
+    }
+
+    public HarnessImportService(
+            HarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessImportHooks.Authorizer authorizer,
+            HarnessImportHooks.AuditSink audit,
+            HarnessAttachmentMaterializer materializer,
+            HarnessImportHooks.AttachmentQuota attachmentQuota,
+            Clock clock,
+            long runBudgetMillis,
+            HarnessIngressStore ingress,
+            HarnessDomainStore domainStore,
+            HarnessRawSnapshotStore rawSnapshots) {
         this.store = Objects.requireNonNull(store, "store");
         this.adapter = Objects.requireNonNull(adapter, "adapter");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
@@ -125,6 +142,7 @@ public final class HarnessImportService {
         this.formats = HarnessFormatRegistry.of(List.of(adapter));
         this.ingress = ingress;
         this.domainStore = domainStore;
+        this.rawSnapshots = rawSnapshots;
         this.clock = Objects.requireNonNull(clock, "clock");
         this.runBudgetMillis = Math.max(1, runBudgetMillis);
     }
@@ -358,7 +376,8 @@ public final class HarnessImportService {
             Detection detection,
             Resolution resolution) throws IOException {
         return new HarnessSessionImporter(
-                store, adapter, materializer, attachmentQuota, audit, clock, domainStore)
+                store, adapter, materializer, attachmentQuota, audit, clock, domainStore,
+                rawSnapshots)
                 .run(ownerPrincipalId, workspaceId, sourceKind, source, descriptor,
                         dryRun, issues, deadline, detection, resolution);
     }

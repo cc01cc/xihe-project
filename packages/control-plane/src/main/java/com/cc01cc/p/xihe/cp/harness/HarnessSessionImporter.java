@@ -43,6 +43,7 @@ final class HarnessSessionImporter {
     private final HarnessImportHooks.AuditSink audit;
     private final Clock clock;
     private final HarnessDomainStore domainStore;
+    private final HarnessRawSnapshotStore rawSnapshots;
 
     HarnessSessionImporter(
             HarnessHistoryStore store,
@@ -51,7 +52,8 @@ final class HarnessSessionImporter {
             HarnessImportHooks.AttachmentQuota attachmentQuota,
             HarnessImportHooks.AuditSink audit,
             Clock clock,
-            HarnessDomainStore domainStore) {
+            HarnessDomainStore domainStore,
+            HarnessRawSnapshotStore rawSnapshots) {
         this.store = store;
         this.adapter = adapter;
         this.materializer = materializer;
@@ -59,6 +61,7 @@ final class HarnessSessionImporter {
         this.audit = audit;
         this.clock = clock;
         this.domainStore = domainStore;
+        this.rawSnapshots = rawSnapshots;
     }
 
     SessionOutcome run(
@@ -204,10 +207,15 @@ final class HarnessSessionImporter {
                         resolution.normalizedSchemaVersion(),
                         resolution.completeness().name().toLowerCase(Locale.ROOT),
                         resolution.projectionDomain())));
+        HarnessDomainPayload domainPayload = null;
         if (domainStore != null && source != null) {
-            adapter.readDomain(sourceSessionId).ifPresent(
-                    domainPayload -> domainStore.apply(
-                            workspaceId, source.id(), domainPayload));
+            domainPayload = adapter.readDomain(sourceSessionId).orElse(null);
+            if (domainPayload != null) {
+                domainStore.apply(workspaceId, source.id(), domainPayload);
+            }
+        }
+        if (rawSnapshots != null && source != null && ownerUserId != null) {
+            saveRawSnapshot(workspaceId, source, sourceSessionId, ownerUserId, domainPayload);
         }
         discardStaleRawFiles(workspaceId, ownerUserId, sourceSessionId, staleRawFiles, issues);
         SessionOutcome outcome = new SessionOutcome(
@@ -215,6 +223,27 @@ final class HarnessSessionImporter {
                 null, null);
         audit.record(auditEvent(ownerPrincipalId, sourceKind, sourceSessionId, outcome));
         return outcome;
+    }
+
+    private void saveRawSnapshot(
+            UUID workspaceId,
+            HarnessHistoryStore.HarnessSource source,
+            String sourceSessionId,
+            UUID ownerUserId,
+            HarnessDomainPayload domainPayload) throws IOException {
+        var raw = adapter.readRawSnapshot(sourceSessionId).orElse(null);
+        if (raw == null) {
+            return;
+        }
+        DshV4Domain dsh = domainPayload instanceof DshV4Domain domain ? domain : null;
+        rawSnapshots.save(new HarnessRawSnapshotStore.SaveRequest(
+                workspaceId, source.id(), ownerUserId, sourceSessionId, adapter.format(), raw,
+                dsh == null ? 0 : dsh.events().size(),
+                dsh == null ? 0 : dsh.edges().size(),
+                dsh == null ? 0 : dsh.tasks().size(),
+                dsh == null ? 0 : dsh.todos().size(),
+                dsh == null ? 0 : dsh.subagents().size(),
+                dsh == null ? null : HarnessProjectionHash.dshV4(dsh)));
     }
 
     private void discardStaleRawFiles(

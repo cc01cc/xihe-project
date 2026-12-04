@@ -197,7 +197,7 @@ class HarnessImportControllerTest {
         return MockMvcBuilders
                 .standaloneSetup(new HarnessImportController(
                         store, registry, authority, audit, null,
-                   mock(MultiuserUsageService.class), null, null))
+                   mock(MultiuserUsageService.class), null, null, null))
                 .setControllerAdvice(new ProblemDetailsHandler(5_000))
                 .build();
     }

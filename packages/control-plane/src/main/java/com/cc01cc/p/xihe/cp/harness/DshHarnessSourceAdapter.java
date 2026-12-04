@@ -114,6 +114,36 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
     }
 
     @Override
+    public java.util.Optional<RawSnapshot> readRawSnapshot(String sourceSessionId)
+            throws IOException {
+        Path file = file(sourceSessionId);
+        byte[] bytes = Files.readAllBytes(file);
+        java.util.List<HarnessZstd.Frame> frames =
+                HarnessZstd.frames(bytes, MAX_OUTPUT_BYTES);
+        java.util.List<RawFrame> rawFrames = new ArrayList<>();
+        String header = "";
+        for (HarnessZstd.Frame frame : frames) {
+            java.util.List<String> lines = java.util.Arrays.stream(
+                            new String(frame.uncompressed(), StandardCharsets.UTF_8)
+                                    .split("\n", -1))
+                    .map(String::stripTrailing)
+                    .filter(line -> !line.isBlank())
+                    .toList();
+            if (header.isBlank()) {
+                header = lines.stream()
+                        .filter(line -> line.contains("\"type\":\"session\""))
+                        .findFirst().orElse("");
+            }
+            rawFrames.add(new RawFrame(
+                    frame.frameNo(), frame.byteOffset(), frame.compressed().length,
+                    sha256(frame.compressed()), frame.uncompressed().length,
+                    lines.size()));
+        }
+        return java.util.Optional.of(new RawSnapshot(
+                bytes, sha256(bytes), header, java.util.List.copyOf(rawFrames)));
+    }
+
+    @Override
     public boolean available() {
         return HarnessZstd.available()
                 && sessionsRoot != null
@@ -394,9 +424,13 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
     }
 
     private static String sha256(String value) {
+        return sha256(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8));
+                    .digest(bytes);
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException error) {
             throw new IllegalStateException("SHA-256 is unavailable", error);

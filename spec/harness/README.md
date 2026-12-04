@@ -117,6 +117,36 @@ V256 建立独立域，统一前缀 `harness_dsh_v4_`：
 - 最小 generic 事件仍由 `HarnessEventBodyStore` 在超过 inline 阈值时写入
   CP files/blob，并回填 `harness_events.raw_file_id`。
 
+## Raw snapshot 与 replay（task-1886）
+
+V258 新增两张接入层表：
+
+| 表 | 内容 |
+| --- | --- |
+| `harness_raw_snapshots` | 原始 zstd 字节的 CP file 引用、byte hash、frame 数、header、投影 hash 与计数 |
+| `harness_raw_frames` | 每个压缩 frame 的 offset、compressed size/hash、解压大小与 record 数 |
+
+语义约束：
+
+- raw 字节只进 CP `files/blob_objects`；PostgreSQL 只存元数据、逐 frame
+  hash 与 `storage_file_id`，不存全文。
+- 快照保留原始多 frame 顺序；`byte_hash` 覆盖整个源文件，`frame_hash`
+  覆盖单个压缩 frame。
+- `harness_raw_snapshots.projection_hash` 是规范化投影的确定性 hash，
+  replay 必须与它一致。
+- replay 只读 CP raw 快照，不访问用户源目录。
+- raw 快照缺失或字节 hash 不符：`HARNESS_RAW_MISSING`。
+- 投影 hash 或既有投影计数不一致：`HARNESS_REPLAY_MISMATCH`，且在任何
+  投影替换前失败。
+- replay 成功后才删除并重建 `harness_dsh_v4_*`；源 `sessions/messages/
+  chat_runs/workspace_tasks/team_tasks` 始终零写入。
+- 审计记录 source、session、format version、outcome 与计数，不记录正文。
+- 仅 `harness_events.raw_file_id`（归一化正文 blob）不构成会话级 raw
+  snapshot；replay 必须以 `harness_raw_snapshots` 为准。
+
+当前交付为 `HarnessReplayService` 服务层入口；HTTP 路由投影仍归 OpenAPI
+owner，避免在未同步 OpenAPI 时新增未契约化端点。
+
 ## 相关卡
 
 | 卡 | 范围 |

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -30,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * V243/JDBC contract tests. The class is skipped only when Docker is not
@@ -42,6 +44,7 @@ class HarnessHistoryPostgresTest {
     private static JdbcHarnessHistoryStore store;
     private static JdbcHarnessIngressStore ingress;
     private static JdbcHarnessDomainStore domainStore;
+    private static InMemoryHarnessRawSnapshotStore rawSnapshots;
     private static String appRole;
     private static String appPassword;
 
@@ -81,7 +84,8 @@ class HarnessHistoryPostgresTest {
                     + " harness_dsh_v4_sessions, harness_dsh_v4_session_edges,"
                     + " harness_dsh_v4_events, harness_dsh_v4_tasks,"
                     + " harness_dsh_v4_todos, harness_dsh_v4_subagents,"
-                    + " harness_dsh_v4_attachments TO \"" + appRole + "\"");
+                    + " harness_dsh_v4_attachments,"
+                    + " harness_raw_snapshots, harness_raw_frames TO \"" + appRole + "\"");
             statement.execute("GRANT SELECT ON TABLE files, blob_objects TO \"" + appRole + "\"");
         }
 
@@ -96,11 +100,13 @@ class HarnessHistoryPostgresTest {
         domainStore = new JdbcHarnessDomainStore(
                 new JdbcTemplate(appDataSource),
                 new DataSourceTransactionManager(appDataSource));
+        rawSnapshots = new InMemoryHarnessRawSnapshotStore();
     }
 
     @BeforeEach
     void seedWorkspaceAndCleanHistory() {
-        adminJdbc.execute("TRUNCATE harness_dsh_v4_attachments,"
+        adminJdbc.execute("TRUNCATE harness_raw_frames, harness_raw_snapshots,"
+                + " harness_dsh_v4_attachments,"
                 + " harness_dsh_v4_subagents, harness_dsh_v4_todos,"
                 + " harness_dsh_v4_tasks, harness_dsh_v4_events,"
                 + " harness_dsh_v4_session_edges, harness_dsh_v4_sessions,"
@@ -332,6 +338,53 @@ class HarnessHistoryPostgresTest {
         assertEquals(0, count("team_tasks"));
     }
 
+    @Test
+    void replayRebuildsDeletedProjectionAndMissingRawFails() throws Throwable {
+        Path root = temp.resolve("sessions/--H-test--/replay-root");
+        HarnessZstdFixture.write(root.resolve("session.v4.jsonl.zstd"),
+                "{\"type\":\"session\",\"version\":4,\"id\":\"replay-root\","
+                        + "\"delegationDepth\":0,\"createdAt\":1000}",
+                "{\"type\":\"team/task\",\"seq\":1,\"data\":{\"version\":2,"
+                        + "\"teamId\":\"team-1\",\"task\":{\"id\":\"t1\","
+                        + "\"revision\":1,\"subject\":\"S\",\"status\":\"in_progress\","
+                        + "\"blockedBy\":[],\"writeScopes\":[]}}}",
+                "{\"type\":\"todo/write\",\"seq\":2,\"data\":{\"todos\":["
+                        + "{\"content\":\"todo\",\"status\":\"pending\"}]}}",
+                "{\"type\":\"approval/asked\",\"seq\":3,\"data\":{\"id\":\"a1\"}}",
+                "{\"type\":\"approval/decided\",\"seq\":4,\"data\":{\"id\":\"a1\"}}",
+                "{\"type\":\"job/registered\",\"seq\":5,\"data\":{\"id\":\"j1\"}}",
+                "{\"type\":\"job/settled\",\"seq\":6,\"data\":{\"id\":\"j1\"}}");
+        HarnessImportService.ImportReport report =
+                service(new DshHarnessSourceAdapter(temp)).run(owner.toString(), workspace, false);
+        assertEquals(1, report.imported());
+        HarnessRawSnapshotStore.Snapshot before =
+                rawSnapshots.find(workspace, "replay-root").orElseThrow();
+        assertEquals(2, before.frameCount());
+        assertTrue(before.byteSize() > 0);
+        assertEquals(7, before.eventCount());
+
+        domainStore.deleteDshV4(workspace, "replay-root");
+        assertEquals(0, domainStore.stats(workspace, "replay-root").events());
+
+        HarnessReplayService replay = new HarnessReplayService(
+                rawSnapshots, domainStore, mock(AuditLogger.class));
+        HarnessReplayService.ReplayResult result =
+                replay.replay(workspace, "replay-root", owner.toString());
+        assertEquals(7, result.events());
+        assertEquals(1, result.tasks());
+        assertEquals(1, result.todos());
+        assertEquals(before.projectionHash(), result.projectionHash());
+        assertEquals(7, domainStore.stats(workspace, "replay-root").events());
+        assertEquals(0, count("sessions"));
+        assertEquals(0, count("workspace_tasks"));
+        assertEquals(0, count("team_tasks"));
+
+        rawSnapshots.remove(workspace, "replay-root");
+        HarnessReplayException missing = assertThrows(HarnessReplayException.class,
+                () -> replay.replay(workspace, "replay-root", owner.toString()));
+        assertEquals("HARNESS_RAW_MISSING", missing.code());
+    }
+
     private HarnessImportService service(HarnessSourceAdapter adapter) {
         return new HarnessImportService(
                 store,
@@ -345,7 +398,8 @@ class HarnessHistoryPostgresTest {
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC),
                 60_000L,
                 ingress,
-                domainStore);
+                domainStore,
+                rawSnapshots);
     }
 
     private void seedMaterializedFile(UUID fileWorkspace) {
