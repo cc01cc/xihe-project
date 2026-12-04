@@ -13,9 +13,11 @@ import {
     buildStageArgs,
     choosePortBase,
     firstInstallSpecEnv,
+    instanceSecretPath,
     isFirstRunPending,
     launcherChildEnv,
     parsePackagedPorts,
+    resolveInstanceDataRoot,
     type PackagedLaneOptions,
     type PackagedPorts,
 } from "./lib/packaged-first-install.mts";
@@ -518,9 +520,14 @@ async function main(argv: string[]): Promise<number> {
         );
         if (!isFirstRunPending(status))
             throw new Error("first-run status did not report pending=true");
+        const instanceDataRoot = resolveInstanceDataRoot(localAppData);
+        result.dataRoot = instanceDataRoot;
+        requireFile(instanceSecretPath(instanceDataRoot, "first-run.pending"), "first-run.pending");
+        requireFile(
+            instanceSecretPath(instanceDataRoot, "admin-credentials.json"),
+            "admin-credentials.json",
+        );
         result.firstRunPending = true;
-        requireFile(join(dataRoot, "secrets", "first-run.pending"), "first-run.pending");
-        requireFile(join(dataRoot, "secrets", "admin-credentials.json"), "admin-credentials.json");
 
         process.stdout.write(
             `[first-install] ready cp=http://127.0.0.1:${portsDocument.ports.cp} firstRunPending=true\n`,

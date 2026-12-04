@@ -40,6 +40,28 @@ final class InstanceJson {
         return result;
     }
 
+    /** Strict reader for a top-level array; the provider catalog is the only such document. */
+    static List<Object> parseArray(String text) {
+        if (text == null) {
+            throw new IllegalArgumentException("JSON is null");
+        }
+        if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+            throw new IllegalArgumentException("JSON must not start with a BOM");
+        }
+        Parser parser = new Parser(text);
+        Object value = parser.value();
+        parser.whitespace();
+        if (!parser.done()) {
+            throw parser.error("trailing content");
+        }
+        if (!(value instanceof List<?> list)) {
+            throw new IllegalArgumentException("JSON root must be an array");
+        }
+        @SuppressWarnings("unchecked")
+        List<Object> result = (List<Object>) list;
+        return result;
+    }
+
     static Object get(Map<String, Object> object, String key) {
         return object == null ? null : object.get(key);
     }

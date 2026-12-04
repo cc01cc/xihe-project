@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseCliOptions } from "../src/first-install-packaged.mts";
@@ -7,9 +10,11 @@ import {
     buildStageArgs,
     choosePortBase,
     firstInstallSpecEnv,
+    instanceSecretPath,
     isFirstRunPending,
     launcherChildEnv,
     parsePackagedPorts,
+    resolveInstanceDataRoot,
     type PackagedLaneOptions,
 } from "../src/lib/packaged-first-install.mts";
 
@@ -113,6 +118,28 @@ test("first-run status must be explicitly pending=true", () => {
     assert.equal(isFirstRunPending({ pending: false }), false);
     assert.equal(isFirstRunPending({}), false);
     assert.equal(isFirstRunPending(null), false);
+});
+
+test("instance data root and first-run secrets resolve from instance.json", (t) => {
+    const localAppData = mkdtempSync(join(tmpdir(), "xh-instance-root-"));
+    t.after(() => rmSync(localAppData, { recursive: true, force: true }));
+    const instanceRoot = join(localAppData, "Xihe", "instances", "default");
+    mkdirSync(instanceRoot, { recursive: true });
+    writeFileSync(
+        join(instanceRoot, "instance.json"),
+        `${JSON.stringify({ dataRoot: instanceRoot }, null, 2)}\n`,
+        { encoding: "utf8", flag: "w" },
+    );
+
+    assert.equal(resolveInstanceDataRoot(localAppData), instanceRoot);
+    assert.equal(
+        instanceSecretPath(instanceRoot, "first-run.pending"),
+        join(instanceRoot, "secrets", "first-run.pending"),
+    );
+    assert.equal(
+        instanceSecretPath(instanceRoot, "admin-credentials.json"),
+        join(instanceRoot, "secrets", "admin-credentials.json"),
+    );
 });
 
 test("CLI reuses a stage without inventing a new port base", () => {

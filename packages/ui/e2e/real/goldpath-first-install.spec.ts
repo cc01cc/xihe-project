@@ -17,6 +17,7 @@ import {
     sendChatMessage,
     waitForFirstRunSeed,
     waitForSseConnected,
+    measureOnboardingLayout,
 } from "./helpers/first-install";
 import {
     enterPreparedWorkbench,
@@ -195,9 +196,31 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
 
             trace.enter(6, "DeepSeek first-run provider wizard");
             await completeFirstRunProviderWizard(page, deepseekKey, ledger, {
-                beforeFinish: INSTALL_PLAYWRIGHT
-                    ? () => installPlaywrightMcpFromOnboarding(page, ledger)
-                    : undefined,
+                beforeFinish: async () => {
+                    const onboardingLayout = await measureOnboardingLayout(page);
+                    if (onboardingLayout.viewport.width >= 1440) {
+                        expect(
+                            onboardingLayout.shell.width,
+                            "first-run must use the wide provider shell instead of a 512px column",
+                        ).toBeGreaterThanOrEqual(1024);
+                    }
+                    await test.info().attach("onboarding-layout.json", {
+                        body: JSON.stringify(onboardingLayout, null, 2),
+                        contentType: "application/json",
+                    });
+                    if (INSTALL_PLAYWRIGHT) {
+                        await installPlaywrightMcpFromOnboarding(
+                            page,
+                            ledger,
+                            async (measurement) => {
+                                await test.info().attach("onboarding-runtime-dialog-layout.json", {
+                                    body: JSON.stringify(measurement, null, 2),
+                                    contentType: "application/json",
+                                });
+                            },
+                        );
+                    }
+                },
             });
 
             trace.enter(7, "provider connection, profile, and workspace landing");

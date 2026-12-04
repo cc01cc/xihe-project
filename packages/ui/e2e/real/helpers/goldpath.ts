@@ -198,11 +198,15 @@ export async function enterPreparedWorkbench(page: Page, workspaceId: string): P
         });
         return;
     }
-    // `/workbench/:workspaceId` is the workspace root's session-index page (D-1978);
-    // the conversation panel only exists under `/session/:sessionId`.
-    await expect(page.getByTestId("workspace-sessions-index")).toBeVisible({
-        timeout: LONG_TIMEOUT_MS,
-    });
+    // `/workbench/:workspaceId` is the workspace overview (工作台 > 工作区 > 会话). It exposes
+    // the recent-session index and the new-session CTA; the conversation panel only exists under
+    // `/session/:sessionId`.
+    await expect(
+        page
+            .getByTestId("workspace-overview-page")
+            .or(page.getByTestId("workspace-recent-sessions"))
+            .first(),
+    ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 }
 
 export async function createSessionThroughUi(

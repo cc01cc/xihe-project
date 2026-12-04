@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 
 export const PACKAGED_PORT_KEYS = ["ui", "cp", "agent", "runtime", "postgres"] as const;
@@ -183,4 +184,41 @@ export function isFirstRunPending(payload: unknown): boolean {
         "pending" in payload &&
         (payload as { pending?: unknown }).pending === true
     );
+}
+
+/**
+ * The packaged launcher writes credentials and the first-run marker under the resolved
+ * instance directory (`instances/<slug>/secrets`), not the global LOCALAPPDATA/Xihe root.
+ * Read the manifest so the lane proves the real write location instead of a stale path.
+ */
+export function resolveInstanceDataRoot(
+    localAppData: string,
+): string {
+    const instancesRoot = resolve(localAppData, "Xihe", "instances");
+    if (!existsSync(instancesRoot)) {
+        throw new Error(`instances root missing: ${instancesRoot}`);
+    }
+    const entries = readdirSync(instancesRoot, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => resolve(instancesRoot, entry.name))
+        .filter((candidate) => existsSync(resolve(candidate, "instance.json")));
+    if (entries.length === 0) {
+        throw new Error(`no instance manifest under ${instancesRoot}`);
+    }
+    return entries.find((candidate) => candidate.endsWith("default")) ?? entries[0]!;
+}
+
+export function instanceSecretPath(
+    dataRoot: string,
+    name: "first-run.pending" | "admin-credentials.json",
+): string {
+    const manifestPath = resolve(dataRoot, "instance.json");
+    if (!existsSync(manifestPath)) {
+        throw new Error(`instance manifest missing: ${manifestPath}`);
+    }
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { dataRoot?: unknown };
+    if (typeof manifest.dataRoot !== "string" || manifest.dataRoot.trim() === "") {
+        throw new Error(`instance manifest ${manifestPath} has no dataRoot`);
+    }
+    return resolve(manifest.dataRoot, "secrets", name);
 }

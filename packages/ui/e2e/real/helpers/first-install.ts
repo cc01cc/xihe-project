@@ -53,6 +53,53 @@ interface LastResponse {
     at: string;
 }
 
+export interface OnboardingLayoutMeasurement {
+    viewport: { width: number; height: number };
+    shell: { width: number; height: number };
+    dialog: { width: number; height: number } | null;
+    dialogBodyScrollable: boolean;
+    groupCount: number;
+}
+
+/**
+ * task-1878: the first-install journey must bind visual density to real geometry.
+ * Returns only layout numbers so the spec can assert width tiers without screenshots
+ * becoming the sole evidence.
+ */
+export async function measureOnboardingLayout(
+    page: Page,
+    options: { dialog?: boolean; groups?: boolean } = {},
+): Promise<OnboardingLayoutMeasurement> {
+    return page.evaluate(
+        ({ dialog, groups }) => {
+            const rect = (element: Element | null) => {
+                const box = element?.getBoundingClientRect();
+                return box
+                    ? { width: Math.round(box.width), height: Math.round(box.height) }
+                    : null;
+            };
+            const shell = document.querySelector('[data-testid="onboarding-shell"]');
+            const dialogElement = dialog
+                ? document.querySelector('[data-testid="onboarding-mcp-runtime-confirm"]')
+                : null;
+            const body = dialog
+                ? document.querySelector('[data-testid="onboarding-mcp-runtime-body"]')
+                : null;
+            return {
+                viewport: { width: window.innerWidth, height: window.innerHeight },
+                shell: rect(shell) ?? { width: 0, height: 0 },
+                dialog: rect(dialogElement),
+                dialogBodyScrollable: Boolean(body && body.scrollHeight > body.clientHeight + 1),
+                groupCount: groups
+                    ? document.querySelectorAll('[data-testid^="instance-mcp-catalog-group-"]')
+                          .length
+                    : 0,
+            };
+        },
+        { dialog: options.dialog === true, groups: options.groups === true },
+    );
+}
+
 /**
  * Failure evidence for task-1691. The spec must name the step, the last HTTP
  * response and the latest seed snapshot without dumping credentials or auth
@@ -339,10 +386,17 @@ export async function completeFirstRunProviderWizard(
 export async function installPlaywrightMcpFromOnboarding(
     page: Page,
     ledger: GoldPathLedger,
+    onBeforeConfirm?: (measurement: OnboardingLayoutMeasurement) => Promise<void> | void,
 ): Promise<void> {
     await page.getByTestId("onboarding-mcp-recommendations-toggle").click();
     const entry = page.getByTestId("instance-mcp-catalog-entry-playwright");
     await expect(entry).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
+    await expect(page.getByTestId("onboarding-mcp-recommendations")).toBeVisible();
+    const catalogLayout = await measureOnboardingLayout(page, { groups: true });
+    expect(
+        catalogLayout.groupCount,
+        "the compact catalog must expose grouped sections",
+    ).toBeGreaterThan(0);
 
     const runtimeInstall = entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
     if (await runtimeInstall.count()) {
@@ -350,6 +404,25 @@ export async function installPlaywrightMcpFromOnboarding(
         await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
+        await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toHaveAttribute(
+            "data-dialog-width",
+            "config",
+        );
+        const measurement = await measureOnboardingLayout(page, {
+            dialog: true,
+            groups: true,
+        });
+        expect(
+            measurement.dialog?.width ?? 0,
+            "runtime dialog must not fall back to the 384px confirm tier",
+        ).toBeGreaterThanOrEqual(512);
+        if (measurement.viewport.width >= 1440) {
+            expect(
+                measurement.shell.width,
+                "the provider wizard must not collapse below a third of a wide viewport",
+            ).toBeGreaterThanOrEqual(1024);
+        }
+        await onBeforeConfirm?.(measurement);
         await expect(page.getByTestId("onboarding-mcp-runtime-enable")).toHaveAttribute(
             "data-state",
             "checked",
@@ -501,7 +574,9 @@ export async function createDefaultAgentSessionThroughUi(
     ledger: GoldPathLedger,
 ): Promise<string> {
     const selector = page.getByTestId("workspace-agent-principal-select");
-    const create = page.getByTestId("sessions-index-new");
+    // Current IA: the workspace root is the overview, where the primary CTA opens the seeded
+    // default Agent's session without the manual picker.
+    const create = page.getByTestId("workspace-overview-open-sessions");
     await expect(create).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
     await expect(
         selector,
