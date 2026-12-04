@@ -363,6 +363,12 @@ function mountView(options: { routeName?: string; sessionId?: string | null } = 
     return wrapper;
 }
 
+function unmountView(wrapper: VueWrapper): void {
+    const index = mountedWrappers.indexOf(wrapper);
+    if (index >= 0) mountedWrappers.splice(index, 1);
+    wrapper.unmount();
+}
+
 /**
  * task-137（D-1907 图标簇收敛）：打开右栏面板的**唯一入口** —— 主列行尾开合图标
  * `workspace-dock-toggle` → 右栏页签行「+」→ 类型项 `dock-reopen-item-<id>`。
@@ -1258,8 +1264,31 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         expect(headings).toHaveLength(1);
         expect(headings[0]?.attributes("data-testid")).toBe("workspace-session-title");
         expect(headings[0]?.text()).toBe(workspaceSession(SESSION_A, "agent-default").title);
+        expect(headings[0]?.attributes("title")).toBe(headings[0]?.text());
+        expect(headings[0]?.attributes("aria-label")).toBe(headings[0]?.text());
         expect(wrapper.find('[data-testid="workspace-event-status"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="session-sandbox-enforcement"]').exists()).toBe(false);
+        const pageTab = wrapper.get(
+            '[data-testid="workspace-container-tabs"][data-container="main"] [data-tab-id^="session:"]',
+        );
+        expect(pageTab.text()).toBe("Chat");
+    });
+
+    it("sets a dynamic document title and restores it on unmount", async () => {
+        const previous = document.title;
+        const wrapper = await mountWithSession();
+        expect(document.title).toBe("New Chat · Mock Workspace · XIHE");
+
+        unmountView(wrapper);
+        expect(document.title).toBe(previous);
+    });
+
+    it("includes the workspace name in the document title when no session is selected", async () => {
+        useSessionStore().currentSessionId = null;
+        mountView({ sessionId: null, routeName: "workbench-workspace" });
+        await settle();
+        await flushPromises();
+        expect(document.title).toBe("Mock Workspace · XIHE");
     });
 
     it("头部子节点 ≤3（可见 h1 / 只读徽标 / 右栏开关）", async () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -19,10 +19,12 @@ import { useAuthStore } from "../../../../stores/auth";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useGlobalRailState } from "../../../../components/sidebar/globalRailState";
 import { DOCK_WIDTH_DEFAULT } from "../../../../lib/workbenchGeometry";
+import { patchTabSessionView } from "../../../../composables/useTabWorkspaceView";
 import {
     __getWorkbenchTabModelForTests,
     __resetWorkbenchTabModelForTests,
 } from "../workbench/useWorkbenchTabModel";
+import { registerWorkspaceTabBar, workspaceTabBarState } from "../workspaceTabBarContext";
 import {
     __getWorkspaceRuntimeLayoutForTests,
     __resetWorkspaceRuntimeLayoutForTests,
@@ -1671,6 +1673,69 @@ describe("WorkspaceWorkbench task-158 (focus must not re-allocate the row)", () 
 });
 
 describe("WorkspaceWorkbench · task-1738 会话级页签", () => {
+    function registerSessionTab(label: string): () => void {
+        const id = "session:session-1:chat";
+        return registerWorkspaceTabBar({
+            tabs: computed(() => [
+                { id, label, closable: true, testid: "workspace-tab-session-session-1" },
+            ]),
+            activeId: computed(() => id),
+            select: () => undefined,
+            close: () => undefined,
+        });
+    }
+
+    function releaseSessionTab(release: () => void): void {
+        release();
+        const clear = registerWorkspaceTabBar({
+            tabs: computed(() => []),
+            activeId: computed(() => null),
+            select: () => undefined,
+            close: () => undefined,
+        });
+        clear();
+    }
+
+    it("uses the generic Chat label for a single page tab", async () => {
+        const release = registerSessionTab("Session Alpha");
+        try {
+            const wrapper = mountWorkbench();
+            await flushPromises();
+            expect(
+                wrapper
+                    .get('[data-testid="workspace-container-tab-main-session:session-1:chat"]')
+                    .text(),
+            ).toBe("Chat");
+        } finally {
+            releaseSessionTab(release);
+        }
+    });
+
+    it("keeps the real page label once another main tab is open", async () => {
+        const release = registerSessionTab("Session Alpha");
+        try {
+            expect(workspaceTabBarState().tabs.value.map((tab) => tab.label)).toEqual([
+                "Session Alpha",
+            ]);
+            patchTabSessionView("user-1", "workspace-1", "session-1", {
+                mainTabs: ["session:session-1:chat", "pane:main:code"],
+                activeMainTab: "pane:main:code",
+                rightTabs: [],
+                activeRightTab: null,
+                dockCollapsed: true,
+            });
+            const wrapper = mountWorkbench();
+            await flushPromises();
+            expect(
+                wrapper
+                    .get('[data-testid="workspace-container-tab-main-session:session-1:chat"]')
+                    .text(),
+            ).toBe("Session Alpha");
+        } finally {
+            releaseSessionTab(release);
+        }
+    });
+
     it("无会话时主区不渲染会话页签", async () => {
         seedDesktopDock();
         const wrapper = mountWorkbench({ sessionId: null });

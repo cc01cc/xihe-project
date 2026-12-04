@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useWorkspaceStore } from "../stores/workspace";
@@ -48,7 +48,7 @@ const route = useRoute(),
     sessionStore = useSessionStore();
 const auth = useAuthStore(),
     chatStore = useChatStore();
-const { t } = useI18n();
+const { t, te, locale } = useI18n();
 const isMobileViewport = useMediaQuery("(max-width: 767px)");
 const mobileFileEditing = computed(() => !!(ws.activeFilePath || ws.activeDirPath));
 const routeWorkspaceId = computed(() => {
@@ -267,6 +267,30 @@ const sessionTitle = computed(() => {
 });
 
 const workspaceId = computed(() => routeWorkspaceId.value || auth.currentWorkspaceId || "");
+const workspaceTitle = computed(() => {
+    const activeName = auth.workspace?.id === workspaceId.value ? auth.workspace.name?.trim() : "";
+    return activeName || workspaceId.value || t("workspace.noWorkspaceTitle");
+});
+const brandTitle = computed(() => {
+    if (te("chat.brandName")) return t("chat.brandName");
+    return locale.value.toLowerCase().startsWith("en") ? "XIHE" : "羲和";
+});
+const documentTitle = computed(() =>
+    [sessionId.value ? sessionTitle.value : "", workspaceTitle.value, brandTitle.value]
+        .filter(Boolean)
+        .join(" · "),
+);
+const previousDocumentTitle = typeof document === "undefined" ? "" : document.title;
+watch(
+    documentTitle,
+    (title) => {
+        if (typeof document !== "undefined" && title) document.title = title;
+    },
+    { immediate: true, flush: "post" },
+);
+onBeforeUnmount(() => {
+    if (typeof document !== "undefined") document.title = previousDocumentTitle;
+});
 
 const workspaceEvents = useWorkspaceSSE(workspaceId, {
     onEvent: (event) => ws.applyWorkspaceEvent(event),
@@ -564,6 +588,7 @@ watch(isMobileViewport, (mobile) => {
                 :data-role="auth.workspaceRole"
                 :data-can-write="String(auth.canWriteWorkspace)"
                 :title="sessionTitle"
+                :aria-label="sessionTitle"
             >
                 {{ sessionTitle }}
             </h1>
