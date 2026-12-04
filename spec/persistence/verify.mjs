@@ -143,14 +143,27 @@ for (const table of manifest.tables) {
       || table.workspaceScope.keys.includes('id'), `${table.name}: direct scope lacks workspace key`);
   }
   if (table.workspaceScope.kind === 'mixed') {
-    check(table.workspaceScope.keys.includes('workspace_id'),
-      `${table.name}: mixed scope lacks workspace_id`);
+    const keys = table.workspaceScope.keys;
+    check(new Set(keys).size === keys.length, `${table.name}: duplicate mixed scope key`);
+    check(
+      keys.includes('workspace_id') || (keys.includes('layer') && keys.includes('scope_id')),
+      `${table.name}: mixed scope must branch on workspace_id or layer+scope_id`,
+    );
+  }
+  if (table.versioning) {
+    for (const [field, value] of Object.entries(table.versioning)) {
+      check(typeof value === 'string' && value.length > 0,
+        `${table.name}: versioning.${field} must be a non-empty string`);
+    }
   }
 }
 
-check(manifest.tables.length === 122, 'manifest must cover 122 contract tables');
-check(manifest.migrationInventory.retiredTableCount === 11, 'retiredTableCount must be 11');
-check(manifest.migrationInventory.renameCount === 8, 'renameCount must be 8');
+check(manifest.migrationInventory.retiredTables.length
+  === manifest.migrationInventory.retiredTableCount,
+  'retiredTables must match retiredTableCount');
+for (const retired of manifest.migrationInventory.retiredTables) {
+  check(!tableNames.has(retired), `retired table ${retired} must not be live`);
+}
 check(manifest.roles.agent.exists === false, 'agent must have no PostgreSQL role');
 check(manifest.roles.runtime.exists === false, 'runtime must have no PostgreSQL role');
 check(manifest.roles.xihe_cp_app.superuser === false, 'xihe_cp_app must not be superuser');
@@ -178,6 +191,51 @@ if (documentChunks) {
   if (hnsw) {
     check(hnsw.method === 'hnsw', 'document_chunks HNSW method');
     check(hnsw.columns.some(column => column.includes('embedding')), 'HNSW embedding column');
+  }
+}
+
+const requiredTableContracts = new Map([
+  ['calendars', ['collaboration', 'owner', 'not-applicable']],
+  ['config_layer_bounds', ['config', 'mixed', 'not-applicable']],
+  ['session_config_overrides', ['session', 'derived', 'parent']],
+  ['inter_session_messages', ['session', 'direct', 'force']],
+  ['tool_descriptors', ['security', 'instance', 'not-applicable']],
+  ['tool_settings', ['security', 'mixed', 'not-applicable']],
+  ['user_layout_preferences', ['config', 'mixed', 'not-applicable']],
+]);
+for (const [name, [domain, scopeKind, rlsTarget]] of requiredTableContracts) {
+  const table = manifest.tables.find(candidate => candidate.name === name);
+  check(Boolean(table), `${name} must be present`);
+  if (!table) continue;
+  check(table.domain === domain, `${name}.domain`);
+  check(table.workspaceScope.kind === scopeKind, `${name}.workspaceScope`);
+  check(table.rls.target === rlsTarget, `${name}.rls.target`);
+}
+
+const harnessVersionContracts = new Map([
+  ['harness_sources', { formatVersionColumn: 'detected_format_version' }],
+  ['harness_sessions', { formatVersionColumn: 'source_format_version' }],
+  ['harness_imports', { formatVersionColumn: 'format_version' }],
+  ['harness_import_items', { formatVersionColumn: 'format_version' }],
+  ['harness_dsh_v4_sessions', { domainVersion: 'v4', formatVersionColumn: 'format_version' }],
+  ['harness_dsh_v4_session_edges', { domainVersion: 'v4' }],
+  ['harness_dsh_v4_events', { domainVersion: 'v4' }],
+  ['harness_dsh_v4_tasks', { domainVersion: 'v4' }],
+  ['harness_dsh_v4_todos', { domainVersion: 'v4' }],
+  ['harness_dsh_v4_subagents', { domainVersion: 'v4' }],
+  ['harness_dsh_v4_attachments', { domainVersion: 'v4' }],
+  ['harness_raw_snapshots', { formatVersionColumn: 'format_version' }],
+  ['harness_raw_frames', {}],
+]);
+for (const [name, expected] of harnessVersionContracts) {
+  const table = manifest.tables.find(candidate => candidate.name === name);
+  check(Boolean(table), `${name} must be present`);
+  if (!table) continue;
+  check(table.domain === 'harness', `${name}.domain`);
+  check(table.workspaceScope.kind === 'direct', `${name}.workspaceScope`);
+  check(table.rls.target === 'force', `${name}.rls.target`);
+  for (const [field, value] of Object.entries(expected)) {
+    check(table.versioning?.[field] === value, `${name}.versioning.${field}`);
   }
 }
 

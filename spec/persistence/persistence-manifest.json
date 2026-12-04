@@ -4,7 +4,7 @@
   "status": "current-plus-target",
   "generatedFrom": {
     "repository": "A03-xihe",
-    "head": "d0f36af9d",
+    "head": "291e8e7c1",
     "sourceDir": "packages/control-plane/src/main/resources/db/migration"
   },
   "database": {
@@ -57,11 +57,24 @@
     }
   },
   "migrationInventory": {
-    "count": 230,
-    "latest": "V245__file_multi_storage_roots.sql",
-    "liveTableCount": 122,
+    "count": 242,
+    "latest": "V258__task1886_harness_raw_replay.sql",
+    "liveTableCount": 140,
     "retiredTableCount": 11,
     "renameCount": 8,
+    "retiredTables": [
+      "diagnostic_artifacts",
+      "ledger_operations",
+      "legacy_chat_attachment_files",
+      "operation_attempts",
+      "operation_events",
+      "operation_extensions",
+      "operation_items",
+      "runtime_jobs",
+      "workspace_snapshot_files",
+      "workspace_snapshots",
+      "workspace_users"
+    ],
     "files": [
       {
         "name": "V1__init_schema.sql",
@@ -777,7 +790,7 @@
       },
       {
         "name": "V187__task935_clone_atom.sql",
-        "sha256": "e9d3a9c8cca07aafa4df3b49e6b5b53111ad9ca8e1bec50d0ae2b83bd1351e8e"
+        "sha256": "6de9597063bf04e30a906f559f1446a3a8a168c7407d0f9459d604f291af9282"
       },
       {
         "name": "V188__task975_model_discovery_url.sql",
@@ -982,6 +995,54 @@
       {
         "name": "V245__file_multi_storage_roots.sql",
         "sha256": "11adab22a062599f83ce527e65b5309d6b738431b633f07fd08a197a1f4a4be9"
+      },
+      {
+        "name": "V246__multiuser_policy.sql",
+        "sha256": "a78c1223551ab9b9634214d88c3390d4666b0a3fc8442e1439d265fbedfef2d1"
+      },
+      {
+        "name": "V247__agent_owner.sql",
+        "sha256": "3017c44ee67b70e1ff26858436827ece9c521149a369dc4449ed70a9bac60f7a"
+      },
+      {
+        "name": "V249__tool_descriptors.sql",
+        "sha256": "90e6593fd6cd9d7fec116bbde35c3eee1f414f4ad4d45e9895a8d1c48cf4ce25"
+      },
+      {
+        "name": "V250__config_layer_bounds.sql",
+        "sha256": "b5caa0d89eb618678edd09949f3c04b621a63c6411695a8bd25cd9c8975fa34b"
+      },
+      {
+        "name": "V251__user_layout_preferences.sql",
+        "sha256": "b7744e5d9d4fd1d14d2f183075b12f3e948cf97e5d0b62b38480260a9ae05329"
+      },
+      {
+        "name": "V252__calendar_subjects.sql",
+        "sha256": "151522e7f477b01963367b14ab54acc7cfd7889fe3ba019e10d92bbb2bb7c8df"
+      },
+      {
+        "name": "V253__task1839_harness_raw_blob_and_event_upsert.sql",
+        "sha256": "efe8b96b1ed7d0281b311a2f1a737ecfb142fe48c4a882d335d606a2d010d93f"
+      },
+      {
+        "name": "V254__team_inter_session_messages.sql",
+        "sha256": "797d0d65c6b1d0ce83acf3de1a97c42cd926f4eb04db9f6876f58813fbfc16cc"
+      },
+      {
+        "name": "V255__task1884_harness_format_ingress.sql",
+        "sha256": "3cbed627b7efb378554f06a7bcdefec38639f59b1def2af2b96462bfab10a156"
+      },
+      {
+        "name": "V256__task1885_harness_dsh_v4.sql",
+        "sha256": "d44c3ad13815bb0c33056c2e25efc9490f133adb375ab28140b2048c80ba0e3d"
+      },
+      {
+        "name": "V257__agent_owner_and_clone_preset_parity.sql",
+        "sha256": "508f8b2b1873d9a6f99df07f0a311b93724d93ff4fe86eef8548c6a685851353"
+      },
+      {
+        "name": "V258__task1886_harness_raw_replay.sql",
+        "sha256": "c8b15382155f80dfc3f6953453f27efaf794ad2aad05185ec71956a82110c2c6"
       }
     ]
   },
@@ -1119,7 +1180,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "229 Flyway files produce 122 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "242 Flyway files produce 140 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -1133,9 +1194,9 @@
     {
       "id": "rls-not-yet-table-wide",
       "status": "observed-gap",
-      "observed": "Before task-1819 only document_chunks had ENABLE + FORCE RLS and a policy; V243 adds the same policy shape to the five harness tables.",
+      "observed": "V243 added FORCE RLS to the five original harness tables; V255/V256/V258 add the same policy shape to harness ingress, DSH projects and raw replay.",
       "exactPath": "packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql",
-      "currentFact": "Other workspace-scoped tables still rely on the intended force/parent split; this is not a claim that every target policy already exists.",
+      "currentFact": "18 tables currently have current.forced=true; other workspace-scoped tables still rely on the intended force/parent split.",
       "followUp": "Keep the two-workspace probe in the harness PostgreSQL test and add equivalent probes as other tables receive policies."
     }
   ],
@@ -1440,6 +1501,16 @@
         "target": "not-applicable"
       },
       "indexes": [
+        {
+          "name": "idx_agent_principals_agent_owner",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "agent_owner_user_id"
+          ],
+          "predicate": null,
+          "source": "V247__agent_owner.sql"
+        },
         {
           "name": "idx_agent_principals_created_by_user",
           "unique": false,
@@ -1956,6 +2027,18 @@
       },
       "indexes": [
         {
+          "name": "idx_calendar_events_calendar_window",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "calendar_id",
+            "starts_at",
+            "ends_at"
+          ],
+          "predicate": null,
+          "source": "V252__calendar_subjects.sql"
+        },
+        {
           "name": "idx_calendar_events_linked_run",
           "unique": false,
           "method": "btree",
@@ -2083,6 +2166,69 @@
       "transactionBoundaries": [
         "calendar-reminder-projection"
       ]
+    },
+    {
+      "name": "calendars",
+      "domain": "collaboration",
+      "createdIn": "V252__calendar_subjects.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "owner",
+        "keys": [
+          "owner_principal_kind",
+          "owner_principal_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_calendars_owner",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "owner_principal_kind",
+            "owner_principal_id",
+            "status"
+          ],
+          "predicate": null,
+          "source": "V252__calendar_subjects.sql"
+        },
+        {
+          "name": "idx_calendars_workspace",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "status"
+          ],
+          "predicate": "workspace_id IS NOT NULL",
+          "source": "V252__calendar_subjects.sql"
+        },
+        {
+          "name": "uq_calendars_default_owner",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "owner_principal_kind",
+            "owner_principal_id"
+          ],
+          "predicate": "is_default",
+          "source": "V252__calendar_subjects.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
     },
     {
       "name": "chat_run_guidance",
@@ -2665,6 +2811,57 @@
       },
       "indexes": [],
       "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "config_layer_bounds",
+      "domain": "config",
+      "createdIn": "V250__config_layer_bounds.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "layer",
+          "scope_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_config_layer_bounds_lookup",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "config_key",
+            "layer",
+            "scope_id"
+          ],
+          "predicate": null,
+          "source": "V250__config_layer_bounds.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_config_layer_bounds_scope",
+          "columns": [
+            "layer",
+            "scope_id",
+            "config_key"
+          ],
+          "source": "V250__config_layer_bounds.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {
@@ -3463,6 +3660,409 @@
       ]
     },
     {
+      "name": "harness_dsh_v4_attachments",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_attachments_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_attachments_key",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "event_seq",
+            "source_ref"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_events",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_events_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_dsh_v4_events_session_seq",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "source_seq"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        },
+        {
+          "name": "idx_dsh_v4_events_type",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "event_type"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_events_key",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "source_seq"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_session_edges",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_session_edges_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_dsh_v4_edges_child",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "child_session_id"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_edges_key",
+          "columns": [
+            "workspace_id",
+            "parent_session_id",
+            "child_session_id",
+            "relation_type"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_sessions",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4",
+        "formatVersionColumn": "format_version",
+        "adapterVersionColumn": "adapter_version",
+        "normalizedSchemaVersionColumn": "normalized_schema_version"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_sessions_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_dsh_v4_sessions_parent",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "parent_session_id"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_sessions_key",
+          "columns": [
+            "workspace_id",
+            "source_session_id"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        },
+        {
+          "name": "uq_dsh_v4_sessions_scope_id",
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_subagents",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_subagents_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_dsh_v4_subagents_child",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "child_session_id"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_subagents_key",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "child_session_id",
+            "kind"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_tasks",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_tasks_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_dsh_v4_tasks_board",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "status",
+            "task_id"
+          ],
+          "predicate": null,
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_tasks_key",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "team_id",
+            "task_id"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_dsh_v4_todos",
+      "domain": "harness",
+      "createdIn": "V256__task1885_harness_dsh_v4.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "domainVersion": "v4"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_dsh_v4_todos_workspace_isolation",
+              "source": "V256__task1885_harness_dsh_v4.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [],
+      "uniqueConstraints": [
+        {
+          "name": "uq_dsh_v4_todos_key",
+          "columns": [
+            "workspace_id",
+            "session_id",
+            "position"
+          ],
+          "source": "V256__task1885_harness_dsh_v4.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
       "name": "harness_event_chunks",
       "domain": "harness",
       "createdIn": "V243__task1819_harness_history.sql",
@@ -3547,6 +4147,16 @@
       },
       "indexes": [
         {
+          "name": "idx_harness_events_raw_file",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "raw_file_id"
+          ],
+          "predicate": "raw_file_id IS NOT NULL",
+          "source": "V253__task1839_harness_raw_blob_and_event_upsert.sql"
+        },
+        {
           "name": "idx_harness_events_session_sequence",
           "unique": false,
           "method": "btree",
@@ -3583,6 +4193,273 @@
       ]
     },
     {
+      "name": "harness_import_items",
+      "domain": "harness",
+      "createdIn": "V255__task1884_harness_format_ingress.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "formatFamilyColumn": "format_family",
+        "formatVersionColumn": "format_version",
+        "adapterVersionColumn": "adapter_version",
+        "normalizedSchemaVersionColumn": "normalized_schema_version",
+        "projectionDomainColumn": "projection_domain"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_import_items_workspace_isolation",
+              "source": "V255__task1884_harness_format_ingress.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_harness_import_items_import_status",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "import_id",
+            "status"
+          ],
+          "predicate": null,
+          "source": "V255__task1884_harness_format_ingress.sql"
+        },
+        {
+          "name": "idx_harness_import_items_workspace_session",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "source_session_id",
+            "started_at DESC"
+          ],
+          "predicate": null,
+          "source": "V255__task1884_harness_format_ingress.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_harness_import_items_key",
+          "columns": [
+            "workspace_id",
+            "import_id",
+            "source_session_id"
+          ],
+          "source": "V255__task1884_harness_format_ingress.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_imports",
+      "domain": "harness",
+      "createdIn": "V255__task1884_harness_format_ingress.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "formatFamilyColumn": "format_family",
+        "formatVersionColumn": "format_version",
+        "adapterVersionColumn": "adapter_version",
+        "normalizedSchemaVersionColumn": "normalized_schema_version",
+        "projectionDomainColumn": "projection_domain"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_imports_workspace_isolation",
+              "source": "V255__task1884_harness_format_ingress.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_harness_imports_workspace_started",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "started_at DESC"
+          ],
+          "predicate": null,
+          "source": "V255__task1884_harness_format_ingress.sql"
+        },
+        {
+          "name": "idx_harness_imports_workspace_status",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "status",
+            "started_at DESC"
+          ],
+          "predicate": null,
+          "source": "V255__task1884_harness_format_ingress.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_harness_imports_scope_id",
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "source": "V255__task1884_harness_format_ingress.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_raw_frames",
+      "domain": "harness",
+      "createdIn": "V258__task1886_harness_raw_replay.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_raw_frames_workspace_isolation",
+              "source": "V258__task1886_harness_raw_replay.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_raw_frames_snapshot",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "snapshot_id",
+            "frame_no"
+          ],
+          "predicate": null,
+          "source": "V258__task1886_harness_raw_replay.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_raw_frames_key",
+          "columns": [
+            "workspace_id",
+            "snapshot_id",
+            "frame_no"
+          ],
+          "source": "V258__task1886_harness_raw_replay.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "harness_raw_snapshots",
+      "domain": "harness",
+      "createdIn": "V258__task1886_harness_raw_replay.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "versioning": {
+        "formatFamilyColumn": "format_family",
+        "formatVersionColumn": "format_version",
+        "adapterVersionColumn": "adapter_version"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "harness_raw_snapshots_workspace_isolation",
+              "source": "V258__task1886_harness_raw_replay.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_raw_snapshots_workspace_created",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "created_at DESC"
+          ],
+          "predicate": null,
+          "source": "V258__task1886_harness_raw_replay.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_raw_snapshots_scope_id",
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "source": "V258__task1886_harness_raw_replay.sql"
+        },
+        {
+          "name": "uq_raw_snapshots_session",
+          "columns": [
+            "workspace_id",
+            "source_session_id"
+          ],
+          "source": "V258__task1886_harness_raw_replay.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
       "name": "harness_sessions",
       "domain": "harness",
       "createdIn": "V243__task1819_harness_history.sql",
@@ -3596,6 +4473,12 @@
         "keys": [
           "workspace_id"
         ]
+      },
+      "versioning": {
+        "formatVersionColumn": "source_format_version",
+        "adapterVersionColumn": "adapter_version",
+        "normalizedSchemaVersionColumn": "normalized_schema_version",
+        "projectionDomainColumn": "projection_domain"
       },
       "rls": {
         "current": {
@@ -3660,6 +4543,11 @@
         "keys": [
           "workspace_id"
         ]
+      },
+      "versioning": {
+        "formatFamilyColumn": "format_family",
+        "formatVersionColumn": "detected_format_version",
+        "adapterVersionColumn": "adapter_version"
       },
       "rls": {
         "current": {
@@ -3859,6 +4747,56 @@
         "target": "not-applicable"
       },
       "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "inter_session_messages",
+      "domain": "session",
+      "createdIn": "V254__team_inter_session_messages.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_inter_session_messages_root",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "root_session_id",
+            "created_at DESC"
+          ],
+          "predicate": null,
+          "source": "V254__team_inter_session_messages.sql"
+        },
+        {
+          "name": "idx_inter_session_messages_target",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "to_session_id",
+            "created_at DESC"
+          ],
+          "predicate": null,
+          "source": "V254__team_inter_session_messages.sql"
+        }
+      ],
       "uniqueConstraints": [],
       "transactionBoundaries": []
     },
@@ -5669,6 +6607,31 @@
       "transactionBoundaries": []
     },
     {
+      "name": "session_config_overrides",
+      "domain": "session",
+      "createdIn": "V250__config_layer_bounds.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "sessions.workspace_id"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "parent"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
       "name": "session_draft_files",
       "domain": "security",
       "createdIn": "V239__cp_file_blob_store.sql",
@@ -6546,6 +7509,30 @@
       "transactionBoundaries": []
     },
     {
+      "name": "tool_descriptors",
+      "domain": "security",
+      "createdIn": "V249__tool_descriptors.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
       "name": "tool_faces",
       "domain": "security",
       "createdIn": "V15__policy_rules_and_tool_faces.sql",
@@ -6588,6 +7575,46 @@
           ],
           "predicate": null,
           "source": "V15__policy_rules_and_tool_faces.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "tool_settings",
+      "domain": "security",
+      "createdIn": "V249__tool_descriptors.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "layer",
+          "scope_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "ix_tool_settings_scope",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "layer",
+            "scope_id"
+          ],
+          "predicate": null,
+          "source": "V249__tool_descriptors.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -6871,6 +7898,66 @@
         "workspace-task-completion",
         "calendar-reminder-projection"
       ]
+    },
+    {
+      "name": "user_layout_preferences",
+      "domain": "config",
+      "createdIn": "V251__user_layout_preferences.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "user_id",
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_user_layout_workspace",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id"
+          ],
+          "predicate": "scope_kind = 'workspace'",
+          "source": "V251__user_layout_preferences.sql"
+        },
+        {
+          "name": "uq_user_layout_global",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "user_id"
+          ],
+          "predicate": "scope_kind = 'global'",
+          "source": "V251__user_layout_preferences.sql"
+        },
+        {
+          "name": "uq_user_layout_workspace",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "user_id",
+            "workspace_id"
+          ],
+          "predicate": "scope_kind = 'workspace'",
+          "source": "V251__user_layout_preferences.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
     },
     {
       "name": "user_questions",

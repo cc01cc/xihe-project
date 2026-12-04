@@ -84,6 +84,7 @@ assignDomain('session', [
   'sessions',
   'session_allowed_config',
   'session_branches',
+  'session_config_overrides',
   'session_follow_up_items',
   'session_fork_requests',
   'session_operations',
@@ -112,12 +113,14 @@ assignDomain('session', [
   'task_items',
   'team_tasks',
   'conversation_threads',
+  'inter_session_messages',
   'user_questions',
 ]);
 assignDomain('collaboration', [
   'announcements',
   'announcement_reads',
   'announcement_subscriptions',
+  'calendars',
   'calendar_events',
   'calendar_reminder_configs',
   'collab_decisions',
@@ -139,12 +142,25 @@ assignDomain('harness', [
   'harness_sessions',
   'harness_events',
   'harness_event_chunks',
+  'harness_imports',
+  'harness_import_items',
+  'harness_dsh_v4_sessions',
+  'harness_dsh_v4_session_edges',
+  'harness_dsh_v4_events',
+  'harness_dsh_v4_tasks',
+  'harness_dsh_v4_todos',
+  'harness_dsh_v4_subagents',
+  'harness_dsh_v4_attachments',
+  'harness_raw_snapshots',
+  'harness_raw_frames',
 ]);
 assignDomain('config', [
   'config',
   'config_audit',
+  'config_layer_bounds',
   'config_keys',
   'config_locks',
+  'user_layout_preferences',
 ]);
 assignDomain('mcp', [
   'mcp_attempts',
@@ -196,6 +212,8 @@ assignDomain('security', [
   'skills',
   'skill_bindings',
   'policy_revision',
+  'tool_descriptors',
+  'tool_settings',
 ]);
 
 const direct = (keys = ['workspace_id']) => ({ kind: 'direct', keys });
@@ -215,6 +233,17 @@ assignScope(direct(), [
   'harness_events',
   'harness_event_chunks',
   'harness_attachment_links',
+  'harness_imports',
+  'harness_import_items',
+  'harness_dsh_v4_sessions',
+  'harness_dsh_v4_session_edges',
+  'harness_dsh_v4_events',
+  'harness_dsh_v4_tasks',
+  'harness_dsh_v4_todos',
+  'harness_dsh_v4_subagents',
+  'harness_dsh_v4_attachments',
+  'harness_raw_snapshots',
+  'harness_raw_frames',
   'human_notifications',
   'mcp_budget_entries',
   'mcp_invocations',
@@ -233,6 +262,7 @@ assignScope(direct(), [
   'terminal_sandboxes',
   'trigger_events',
   'trigger_subscriptions',
+  'inter_session_messages',
   'workspace_agents',
   'workspace_execution_specs',
   'workspace_imports',
@@ -244,10 +274,17 @@ assignScope(direct(), [
   'workspace_tasks',
 ]);
 assignScope({ kind: 'mixed', keys: ['layer', 'user_id', 'workspace_id'] }, ['config']);
+assignScope({ kind: 'mixed', keys: ['layer', 'scope_id'] }, ['config_layer_bounds']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['calendar_events']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['files']);
 assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['audit_logs']);
+assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['user_layout_preferences']);
+assignScope({ kind: 'mixed', keys: ['layer', 'scope_id'] }, ['tool_settings']);
 assignScope({ kind: 'direct', keys: ['id'] }, ['workspaces']);
+assignScope(
+  { kind: 'owner', keys: ['owner_principal_kind', 'owner_principal_id'] },
+  ['calendars'],
+);
 assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, [
   'agent_graph_checkpoint_lineages',
   'approval_history',
@@ -262,6 +299,7 @@ assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, [
   'messages',
   'session_allowed_config',
   'session_branches',
+  'session_config_overrides',
   'session_follow_up_items',
   'session_fork_requests',
   'session_operations',
@@ -338,6 +376,7 @@ assignScope({ kind: 'instance' }, [
   'plugins',
   'policy_rules',
   'tool_faces',
+  'tool_descriptors',
   'users',
   'skills',
   'policy_revision',
@@ -359,6 +398,17 @@ assignRls('force', [
   'harness_events',
   'harness_event_chunks',
   'harness_attachment_links',
+  'harness_imports',
+  'harness_import_items',
+  'harness_dsh_v4_sessions',
+  'harness_dsh_v4_session_edges',
+  'harness_dsh_v4_events',
+  'harness_dsh_v4_tasks',
+  'harness_dsh_v4_todos',
+  'harness_dsh_v4_subagents',
+  'harness_dsh_v4_attachments',
+  'harness_raw_snapshots',
+  'harness_raw_frames',
   'human_notifications',
   'mcp_budget_entries',
   'mcp_invocations',
@@ -377,6 +427,7 @@ assignRls('force', [
   'terminal_sandboxes',
   'trigger_events',
   'trigger_subscriptions',
+  'inter_session_messages',
   'workspace_agents',
   'workspace_execution_specs',
   'workspace_imports',
@@ -400,6 +451,7 @@ assignRls('parent', [
   'messages',
   'session_allowed_config',
   'session_branches',
+  'session_config_overrides',
   'session_follow_up_items',
   'session_fork_requests',
   'session_operations',
@@ -432,10 +484,12 @@ assignRls('not-applicable', [
   'agent_lineage_invocations',
   'agent_run_tokens',
   'audit_logs',
+  'calendars',
   'calendar_events',
   'blob_objects',
   'config',
   'config_audit',
+  'config_layer_bounds',
   'config_keys',
   'config_locks',
   'credential_events',
@@ -463,7 +517,10 @@ assignRls('not-applicable', [
   'provider_connection_model_limits',
   'provider_connection_profiles',
   'provider_connections',
+  'tool_descriptors',
   'tool_faces',
+  'tool_settings',
+  'user_layout_preferences',
   'users',
 ]);
 
@@ -725,7 +782,7 @@ function parseTablesAndIndexes() {
       events.push({ pos: match.index, type: 'rename-table', match });
     }
     for (const match of sql.matchAll(
-      /ALTER\s+TABLE(?:\s+IF\s+EXISTS)?\s+(?:"public"\.)?"?([A-Za-z0-9_]+)"?\s+ADD\s+COLUMN(?:\s+IF\s+NOT\s+EXISTS)?\s+"?([A-Za-z0-9_]+)"?/gi,
+      /ALTER\s+TABLE(?:\s+IF\s+EXISTS)?\s+(?:"public"\.)?"?([A-Za-z0-9_]+)"?\s+ADD\s+COLUMN(?:\s+IF\s+NOT\s+EXISTS)?\s+/gi,
     )) {
       events.push({ pos: match.index, type: 'add-column', match });
     }
@@ -845,7 +902,20 @@ function parseTablesAndIndexes() {
       }
 
       if (event.type === 'add-column') {
-        table.columns.add(unquoteIdentifier(match[2]).toLowerCase());
+        const end = sql.indexOf(';', match.index + match[0].length);
+        const body = sql.slice(match.index + match[0].length, end >= 0 ? end : undefined);
+        for (const definition of splitTopLevel(body)) {
+          const parsed = tableColumnsFromDefinition(
+            table.name,
+            definition.replace(/^ADD\s+COLUMN(?:\s+IF\s+NOT\s+EXISTS)?\s+/i, ''),
+          );
+          if (parsed.column) {
+            table.columns.add(parsed.column);
+          }
+          if (parsed.uniqueConstraint) {
+            table.uniqueConstraints.push({ ...parsed.uniqueConstraint, source: file });
+          }
+        }
         continue;
       }
       if (event.type === 'drop-column') {
@@ -930,6 +1000,29 @@ function scopeFor(name, columns) {
   return { kind: 'instance' };
 }
 
+function versioningFor(table) {
+  const domainVersion = table.name.match(/_v(\d+)_/)?.[1];
+  const versioning = {
+    ...(domainVersion ? { domainVersion: `v${domainVersion}` } : {}),
+    ...(table.columns.has('format_family') ? { formatFamilyColumn: 'format_family' } : {}),
+    ...(table.columns.has('detected_format_version')
+      ? { formatVersionColumn: 'detected_format_version' }
+      : table.columns.has('source_format_version')
+        ? { formatVersionColumn: 'source_format_version' }
+        : table.columns.has('format_version')
+          ? { formatVersionColumn: 'format_version' }
+          : {}),
+    ...(table.columns.has('adapter_version') ? { adapterVersionColumn: 'adapter_version' } : {}),
+    ...(table.columns.has('normalized_schema_version')
+      ? { normalizedSchemaVersionColumn: 'normalized_schema_version' }
+      : {}),
+    ...(table.columns.has('projection_domain')
+      ? { projectionDomainColumn: 'projection_domain' }
+      : {}),
+  };
+  return Object.keys(versioning).length > 0 ? versioning : undefined;
+}
+
 function rlsTargetFor(name) {
   return RLS_TARGET_BY_TABLE.get(name) ?? 'not-applicable';
 }
@@ -941,36 +1034,44 @@ function txFor(name) {
 export function buildManifest() {
   const parsed = parseTablesAndIndexes();
   const tables = [...parsed.tables.values()]
-    .map(table => ({
-      name: table.name,
-      domain: domainFor(table.name),
-      createdIn: table.createdIn,
-      renamedFrom: table.renamedFrom,
-      renamedIn: table.renamedIn,
-      ownerRole: 'xihe_migrator',
-      runtimeRole: 'xihe_cp_app',
-      dataPlane: 'cp',
-      workspaceScope: scopeFor(table.name, table.columns),
-      rls: {
-        current: {
-          enabled: table.rls.enabled,
-          forced: table.rls.forced,
-          policies: table.rls.policies,
+    .map(table => {
+      const versioning = versioningFor(table);
+      return {
+        name: table.name,
+        domain: domainFor(table.name),
+        createdIn: table.createdIn,
+        renamedFrom: table.renamedFrom,
+        renamedIn: table.renamedIn,
+        ownerRole: 'xihe_migrator',
+        runtimeRole: 'xihe_cp_app',
+        dataPlane: 'cp',
+        workspaceScope: scopeFor(table.name, table.columns),
+        ...(versioning ? { versioning } : {}),
+        rls: {
+          current: {
+            enabled: table.rls.enabled,
+            forced: table.rls.forced,
+            policies: table.rls.policies,
+          },
+          target: rlsTargetFor(table.name),
         },
-        target: rlsTargetFor(table.name),
-      },
-      indexes: table.indexes.sort((left, right) => left.name.localeCompare(right.name)),
-      uniqueConstraints: table.uniqueConstraints.sort(
-        (left, right) => left.name.localeCompare(right.name),
-      ),
-      transactionBoundaries: txFor(table.name),
-    }))
+        indexes: table.indexes.sort((left, right) => left.name.localeCompare(right.name)),
+        uniqueConstraints: table.uniqueConstraints.sort(
+          (left, right) => left.name.localeCompare(right.name),
+        ),
+        transactionBoundaries: txFor(table.name),
+      };
+    })
     .sort((left, right) => left.name.localeCompare(right.name));
 
   const unclassified = tables.filter(table => table.domain === 'unclassified').map(table => table.name);
   if (unclassified.length > 0) {
     throw new Error(`unclassified tables: ${unclassified.join(', ')}`);
   }
+  const retiredTables = [...parsed.dropped]
+    .filter(name => !parsed.tables.has(name))
+    .sort((left, right) => left.localeCompare(right));
+  const forcedTables = tables.filter(table => table.rls.current.forced).map(table => table.name);
 
   const fixtureFiles = {
     seed: path.join(ragFixtureDir, 'seed.sql'),
@@ -993,7 +1094,7 @@ export function buildManifest() {
     status: 'current-plus-target',
     generatedFrom: {
       repository: 'A03-xihe',
-      head: 'd0f36af9d',
+      head: '291e8e7c1',
       sourceDir: 'packages/control-plane/src/main/resources/db/migration',
     },
     database: {
@@ -1039,8 +1140,9 @@ export function buildManifest() {
       count: files.length,
       latest: files.at(-1)?.name ?? null,
       liveTableCount: tables.length,
-      retiredTableCount: [...parsed.dropped].filter(name => !parsed.tables.has(name)).length,
+      retiredTableCount: retiredTables.length,
       renameCount: parsed.renameEvents.length,
+      retiredTables,
       files,
     },
     invariants: {
@@ -1102,7 +1204,7 @@ export function buildManifest() {
           'DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.',
         exactPath: 'docs/i18n/zh-Hans/DEV-019-database-schema.md',
         currentFact:
-          '229 Flyway files produce 122 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.',
+          `${files.length} Flyway files produce ${tables.length} contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.`,
         followUp: 'Docs owner must refresh DEV-019; this contract does not edit it.',
       },
       {
@@ -1119,10 +1221,10 @@ export function buildManifest() {
         id: 'rls-not-yet-table-wide',
         status: 'observed-gap',
         observed:
-          'Before task-1819 only document_chunks had ENABLE + FORCE RLS and a policy; V243 adds the same policy shape to the five harness tables.',
+          'V243 added FORCE RLS to the five original harness tables; V255/V256/V258 add the same policy shape to harness ingress, DSH projects and raw replay.',
         exactPath: 'packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql',
         currentFact:
-          'Other workspace-scoped tables still rely on the intended force/parent split; this is not a claim that every target policy already exists.',
+          `${forcedTables.length} tables currently have current.forced=true; other workspace-scoped tables still rely on the intended force/parent split.`,
         followUp: 'Keep the two-workspace probe in the harness PostgreSQL test and add equivalent probes as other tables receive policies.',
       },
     ],

@@ -3,7 +3,7 @@
 > Contract status: `active`; implementation status: `partial`.
 > Canonical owner: CP persistence owner.
 > Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
-> Source: task-1758; frozen against A03 `d0f36af9d`.
+> Source: task-1758/task-1892; generated against A03 `291e8e7c1`.
 
 本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界、
 RLS 目标态、事务边界和 RAG seed 样例。
@@ -13,20 +13,21 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 | 文件 | 内容 |
 | --- | --- |
-| `persistence-manifest.json` | 118 张契约表、224 个迁移哈希、角色、索引、唯一约束、RLS 与事务边界 |
+| `persistence-manifest.json` | 当前迁移集的表清单、迁移哈希、角色、索引、唯一约束、版本语义、RLS 与事务边界 |
 | `persistence-manifest.schema.json` | manifest 的 JSON Schema |
 | `generate-manifest.mjs` | 从 `V*.sql` 静态派生 manifest；不连接数据库 |
 | `verify.mjs` | 无第三方依赖的 freshness、引用、枚举、哈希与 fixture 自检 |
 | `../fixtures/rag/` | RAG canonical IDs、seed SQL、正反例与 fixture schema |
 
-`liveTableCount=118` 是 `V*.sql` 中最终存活的业务表数。
-`flyway_schema_history` 由 Flyway 自建，不计入该数；因此隔离库总表数通常是 119。
+`liveTableCount` 从当前 `V*.sql` 最终存活表推导，以 `verify.mjs` 输出为准。
+`flyway_schema_history` 由 Flyway 自建，不计入该数。
 
 ## 2. 读取约定
 
 - manifest 是当前事实与目标态的组合；`rls.current` 是迁移事实，`rls.target` 是契约目标。
 - `createdIn` 是首次创建该表的迁移；后续列、索引和约束的迁移记在各自条目。
 - `renamedFrom`/`renamedIn` 保留改名链；旧表名不得作为新的查询入口。
+- `versioning` 记录表内声明的 domain/format/adapter/normalized-schema 版本列，不表示运行时已完成版本切换。
 - `ownerRole=xihe_migrator` 是全部契约表的 owner；`runtimeRole=xihe_cp_app` 只有 DML。
 - `dataPlane=cp` 表示 CP 是唯一数据面；Agent/Runtime 不持有 PostgreSQL 角色或 DSN。
 - `workspaceScope.kind=direct` 表示表上有直接 workspace key。
@@ -57,9 +58,9 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 ## 4. RLS 目标态
 
-当前迁移只对 `document_chunks` 同时执行 `ENABLE ROW LEVEL SECURITY` 与
-`FORCE ROW LEVEL SECURITY`，并创建 `document_chunks_workspace_isolation` policy。
-其他 workspace 表目前主要依赖 CP 应用层过滤；`rls.target=force` 是目标，不是已落地声明。
+当前已对 `document_chunks`、V243 的五个 harness 基础表、V255 的 ingress 表、
+V256 的 DSH v4 投影表和 V258 的 raw replay 表执行 `ENABLE + FORCE ROW LEVEL SECURITY`。
+其他 workspace 表仍主要依赖 CP 应用层过滤；`rls.target=force` 是目标，不是已落地声明。
 
 RLS 不变式：
 
@@ -83,6 +84,7 @@ RLS 不变式：
 | `schedule-occurrence` | 认领 `scheduled_tasks`、写 occurrence、发布 `schedule.due`、推进 `next_fire_at` |
 | `workspace-task-completion` | CAS `in_progress -> completed`、audit、route 投影与事件 fact 同事务 |
 | `calendar-reminder-projection` | 日历权威行、提醒投影、时间源与订阅；改期/取消必须收口旧投影 |
+| `harness-session-import` | source/session/event/chunk/attachment 投影按 workspace 事务替换 |
 
 `workspace_task.completed` 的 `event_key` 必须包含 task id 与 CAS 后 revision。
 `calendar.event.starting_soon` 的 `occurrence_key` 必须包含日历 occurrence 与 offset。
@@ -122,11 +124,11 @@ node spec/persistence/verify.mjs
 
 `persistence-manifest.json#knownGaps` 是机器可读的差集清单。
 
-- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实是 118 张契约表、
-  CP 建表与 768 维。
+- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实以
+  `persistence-manifest.json` 与 `verify.mjs` 的迁移集读数、CP 建表与 768 维为准。
 - `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
   但本轮 fixture 固定使用 user 层，不把未落地层写成事实。
-- 除 `document_chunks` 外，workspace 表的 `FORCE RLS` 仍是目标态；在后续迁移与双 workspace
-  探针落地前，不得宣称表级 RLS 已全覆盖。
+- 除 `document_chunks` 与 V243/V255/V256/V258 的 harness 表外，其他 workspace 表的
+  `FORCE RLS` 仍是目标态；在后续迁移与双 workspace 探针落地前，不得宣称表级 RLS 已全覆盖。
 
 这些差集不阻塞 manifest/fixture 作为跨语言基线，但改变任一条都属于契约变更。
