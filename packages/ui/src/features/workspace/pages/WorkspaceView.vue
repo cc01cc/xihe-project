@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useWorkspaceStore } from "../stores/workspace";
 import { useSessionStore } from "../../../stores/session";
+import { sessionDisplayTitle } from "../lib/sessionTitle";
 import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
 import { useAuthStore } from "../../../stores/auth";
 import { useChatStore } from "../chat/stores/chat";
@@ -260,7 +261,9 @@ const sessionId = computed(() => {
 /** P1-2: the center header shows the session, never the workspace name again. */
 const sessionTitle = computed(() => {
     const session = sessionStore.sessions.find((item) => item.id === sessionId.value);
-    return session?.title ?? t("workspace.chatHeader");
+    return session
+        ? sessionDisplayTitle(session.title, t("workspace.sessionDefaultTitle"))
+        : t("workspace.chatHeader");
 });
 
 const workspaceId = computed(() => routeWorkspaceId.value || auth.currentWorkspaceId || "");

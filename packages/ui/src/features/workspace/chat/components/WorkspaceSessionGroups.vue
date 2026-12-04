@@ -35,10 +35,8 @@ import { api, type ApiWorkspace } from "../../../../composables/api";
 import type { Session } from "../../../../types";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
-import {
-    readStandaloneSessionOrder,
-    writeStandaloneSessionOrder,
-} from "../../../../composables/useWorkspaceLayout";
+import { sessionDisplayTitle } from "../../lib/sessionTitle";
+import { useUserLayoutState } from "../../../../composables/useUserLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
 import { workspaceDisplayName } from "../../../../lib/workspaceName";
 import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
@@ -60,15 +58,14 @@ const sessionStore = useSessionStore();
 /**
  * task-152 / `D-1221` ④：独立会话（L3）的用户顺序。
  *
- * <p>读一次、改一次都走 `xihe-layout-global` 的那两个 accessor（单一 writer 在
- * `useWorkspaceLayout`，本组件不直接碰 localStorage）。**跨 tab 不同步是已知边界**
- * （布局状态没有 storage/BroadcastChannel 通道），切 tab / 刷新重读即可。</p>
+ * <p>读一次、改一次都走 CP 的 global `sessionOrder`（`useUserLayout` 是唯一写手，
+ * 本组件不碰 localStorage）。其他标签通过 BroadcastChannel 的 revision 重新读取。</p>
  */
-const standaloneOrder = ref<string[]>(readStandaloneSessionOrder());
+const globalLayout = useUserLayoutState({ scope: () => ({ kind: "global" }) });
+const standaloneOrder = computed(() => globalLayout.values.value?.sessionOrder ?? []);
 
 function persistStandaloneOrder(next: string[]): void {
-    standaloneOrder.value = next;
-    writeStandaloneSessionOrder(next);
+    void globalLayout.commit({ expectedRevision: globalLayout.revision.value, sessionOrder: next });
 }
 
 const emit = defineEmits<{
@@ -123,7 +120,15 @@ function groupSessions(workspaceId: string): Session[] {
 function visibleSessions(workspaceId: string): Session[] {
     const all = groupSessions(workspaceId);
     if (!isSearching.value) return all;
-    return all.filter((session) => session.title.toLowerCase().includes(searchQuery.value));
+    return all.filter((session) => searchableTitle(session).includes(searchQuery.value));
+}
+
+/** 匹配用户实际看到的标题，避免默认标题在其他语言下搜不到。 */
+function searchableTitle(session: Session): string {
+    return sessionDisplayTitle(
+        session.title,
+        t("workspace.sessionDefaultTitle"),
+    ).toLowerCase();
 }
 
 /**
@@ -176,7 +181,7 @@ const standaloneSessions = computed(() => sessionStore.workspacelessSessions);
 const visibleStandalone = computed(() => {
     if (!isSearching.value) return standaloneSessions.value;
     return standaloneSessions.value.filter((session) =>
-        session.title.toLowerCase().includes(searchQuery.value),
+        searchableTitle(session).includes(searchQuery.value),
     );
 });
 const showStandalone = computed(

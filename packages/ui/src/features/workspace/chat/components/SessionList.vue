@@ -16,6 +16,7 @@ import { standaloneChatPath, workspaceSessionPath } from "../../../../lib/routes
 import BaseModal from "../../../../components/shared/BaseModal.vue";
 import { VueDraggable } from "vue-draggable-plus";
 import { moveInList, orderIds, type MoveAction } from "../orderPure";
+import { sessionDisplayTitle } from "../../lib/sessionTitle";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -494,7 +495,12 @@ async function confirmDelete() {
                 {{ t("sidebar.deleteChildWarning") }}
             </p>
             <p class="mt-3 truncate rounded-md bg-muted/50 px-2 py-1 text-sm text-foreground">
-                {{ pendingDeleteSession.title }}
+                {{
+                    sessionDisplayTitle(
+                        pendingDeleteSession.title,
+                        t("workspace.sessionDefaultTitle"),
+                    )
+                }}
             </p>
             <div class="mt-5 flex justify-end gap-2">
                 <button

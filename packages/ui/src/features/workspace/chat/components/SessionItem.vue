@@ -12,6 +12,7 @@ import {
 import { standaloneChatPath, workspaceSessionPath } from "../../../../lib/routes";
 import type { Session } from "../../../../types";
 import type { DelegationUsageView } from "../../../../composables/api";
+import { sessionDisplayTitle } from "../../lib/sessionTitle";
 
 const props = withDefaults(
     defineProps<{
@@ -53,6 +54,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const router = useRouter();
+const displayTitle = computed(() =>
+    sessionDisplayTitle(props.session.title, t("workspace.sessionDefaultTitle")),
+);
 
 /**
  * task-1467 / task-1492：会话行 ⋯ 的「会话设置」= 打开**这条会话**的会话配置页签。
@@ -111,7 +115,7 @@ function handleContextMenu(e: MouseEvent) {
 }
 
 function startRename() {
-    renameValue.value = props.session.title;
+    renameValue.value = displayTitle.value;
     isRenaming.value = true;
     showContextMenu.value = false;
 }
@@ -153,7 +157,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
         role="button"
         tabindex="0"
         :aria-current="isActive ? 'page' : undefined"
-        :aria-label="session.title"
+        :aria-label="displayTitle"
         @click="handleClick"
         @keydown="handleKeydown"
         @contextmenu="canOpenActions && handleContextMenu($event)"
@@ -176,7 +180,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
         </div>
         <div v-else class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
-                <span class="truncate text-sm">{{ session.title }}</span>
+                <span class="truncate text-sm">{{ displayTitle }}</span>
                 <span
                     v-if="delegated"
                     data-testid="session-delegated-badge"

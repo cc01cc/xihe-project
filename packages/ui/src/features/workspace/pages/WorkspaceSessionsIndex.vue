@@ -14,6 +14,7 @@ import { formatDateTime } from "../../../lib/dateFormat";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { useSessionStore } from "../../../stores/session";
 import type { Session } from "../../../types";
+import { sessionDisplayTitle } from "../lib/sessionTitle";
 import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSessionProjection";
 
 const props = withDefaults(defineProps<{ workspaceId: string; limit?: number }>(), { limit: 10 });
@@ -35,17 +36,8 @@ const sessions = computed<Session[]>(() => {
     return projection.value.mainSessions;
 });
 const visibleSessions = computed(() => sessions.value.slice(0, props.limit));
-/**
- * Both the API normalizer and the store materialize a missing title as the literal
- * `"Untitled"` (the CP uses the same sentinel). That wire sentinel is not a product title:
- * render the localized default in every locale so a Chinese UI never shows English text.
- * A user-authored title that happens to be `"Untitled"` is indistinguishable on this wire,
- * so this view treats the sentinel as "missing" by design.
- */
-const sessionTitle = (session: Session): string => {
-    const title = session.title?.trim();
-    return title && title !== "Untitled" ? title : defaultSessionTitle.value;
-};
+const sessionTitle = (session: Session): string =>
+    sessionDisplayTitle(session.title, defaultSessionTitle.value);
 
 async function load(): Promise<void> {
     if (!props.workspaceId) return;

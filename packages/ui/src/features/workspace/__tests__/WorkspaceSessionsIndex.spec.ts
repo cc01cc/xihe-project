@@ -107,6 +107,30 @@ describe("WorkspaceSessionsIndex", () => {
         expect(row.attributes("aria-label")).toBe(i18n.global.t("workspace.sessionDefaultTitle"));
     });
 
+    it("renders the English default when a Chinese default title survives a locale switch", async () => {
+        const store = useSessionStore();
+        const untitled = session({ title: "未命名会话" });
+        vi.spyOn(store, "loadWorkspaceSessions").mockResolvedValue([untitled]);
+        store.sessions = [untitled];
+
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        try {
+            const wrapper = mount(WorkspaceSessionsIndex, {
+                props: { workspaceId: WORKSPACE_ID },
+                global: { plugins: [i18n] },
+            });
+            await flushPromises();
+
+            const row = wrapper.get(`[data-testid="recent-sessions-item-${untitled.id}"]`);
+            expect(row.text()).toContain("Untitled session");
+            expect(row.text()).not.toContain("未命名会话");
+            expect(row.attributes("aria-label")).toBe("Untitled session");
+        } finally {
+            i18n.global.locale.value = previousLocale;
+        }
+    });
+
     it("overview reuses the sidebar projection and omits a second new-chat CTA", async () => {
         const store = useSessionStore();
         const cached = session({ id: "44444444-4444-4444-8444-444444444444" });
