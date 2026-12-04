@@ -6817,6 +6817,162 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/tools:
+    get:
+      tags: [config]
+      operationId: listInstanceTools
+      summary: List tool descriptors with instance defaults and hard bounds
+      description: |
+        task-1857 / D-2003. Returns every materialized tool descriptor (Runtime built-ins plus
+        live MCP aliases) with its parameter JSON Schema, instance defaults, hard bounds,
+        configurable levels, capability atom and effective values. The instance defaults are
+        the lowest layer; a workspace or session may only narrow or override inside them.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid } }
+        - { in: query, name: sessionId, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Tool descriptors with three-layer effective values
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/tools/{toolId}:
+    put:
+      tags: [config]
+      operationId: putInstanceTool
+      summary: Write instance defaults and hard bounds for one tool
+      description: |
+        task-1857. The instance administrator defines the hard bounds and defaults. A hard bound
+        may be narrowed by a workspace but never widened; a value outside the bound is rejected
+        with a 4xx and never silently truncated.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: toolId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToolDescriptorWriteRequest' }
+      responses:
+        '200':
+          description: Resolved tool descriptor after the write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/tools:
+    get:
+      tags: [workspace]
+      operationId: listWorkspaceTools
+      summary: List tool descriptors with workspace defaults and narrower bounds
+      description: |
+        task-1857. Workspace values and bounds may only narrow the instance hard bounds. The
+        response carries each effective value with its source layer (`instance`, `workspace`,
+        `session`) and whether it came from a value or a default.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: sessionId, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Tool descriptors with workspace-scoped effective values
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/workspaces/{workspaceId}/tools/{toolId}:
+    put:
+      tags: [workspace]
+      operationId: putWorkspaceTool
+      summary: Write a workspace default and/or narrower bounds for one tool
+      description: |
+        task-1857. A workspace writer must not widen an instance hard bound. The workspace layer
+        may only tighten the min/max/allowed values supplied by the instance descriptor.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: toolId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToolDescriptorWriteRequest' }
+      responses:
+        '200':
+          description: Resolved tool descriptor after the write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/sessions/{sessionId}/tools:
+    get:
+      tags: [config]
+      operationId: listSessionTools
+      summary: List tool descriptors with session actual values
+      description: |
+        task-1857. The session layer only sets actual values; it never defines new bounds. Values
+        outside the effective workspace/instance bound are rejected with a 4xx.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Tool descriptors with session-scoped effective values
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/sessions/{sessionId}/tools/{toolId}:
+    put:
+      tags: [config]
+      operationId: putSessionTool
+      summary: Set session actual values for one tool
+      description: |
+        task-1857. Only concrete values are accepted at the session layer; the body must not
+        carry bounds. The session owner (or a caller holding MANAGE_SESSION_CONFIG) may write.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: toolId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToolDescriptorWriteRequest' }
+      responses:
+        '200':
+          description: Resolved tool descriptor after the write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ToolDescriptorView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/users:
     get:
       tags: [admin]
@@ -11578,6 +11734,83 @@ components:
         tool: { type: string, minLength: 1, maxLength: 128 }
         actionClass: { type: string, minLength: 1, maxLength: 64 }
         shape: { type: string, enum: [structured, interpreter, opaque] }
+    ToolDescriptorView:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, description, source, parameterSchema, instanceDefaults,
+                 hardBounds, configurableLevels, capabilityAtom, enabled, revision, layers,
+                 effectiveValues]
+      properties:
+        id: { type: string, minLength: 1, description: Tool instance id / built-in tool id }
+        displayName: { type: string, minLength: 1 }
+        description: { type: string, minLength: 1 }
+        source: { type: string, enum: [RUNTIME, MCP], description: 'RUNTIME = real Runtime handler; MCP = live MCP alias' }
+        parameterSchema:
+          type: object
+          description: JSON Schema of the configurable parameter object (not the tool call arguments).
+        instanceDefaults:
+          type: object
+          additionalProperties: true
+          description: Instance-default values from the descriptor, before any layer override.
+        hardBounds:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ToolBound'
+        configurableLevels:
+          type: array
+          items: { type: string, enum: [instance, workspace, session] }
+        capabilityAtom: { type: string, minLength: 1 }
+        enabled: { type: boolean }
+        revision: { type: integer, minimum: 1 }
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/ToolLayerState' }
+        effectiveValues:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ToolEffectiveValue' }
+    ToolBound:
+      type: object
+      additionalProperties: false
+      properties:
+        min: { type: [integer, 'null'] }
+        max: { type: [integer, 'null'] }
+        allowed:
+          type: array
+          items: { type: string }
+        workspaceConfigurable: { type: boolean }
+        sessionConfigurable: { type: boolean }
+        unit: { type: [string, 'null'] }
+    ToolLayerState:
+      type: object
+      additionalProperties: false
+      required: [layer, values, bounds, revision]
+      properties:
+        layer: { type: string, enum: [instance, workspace, session] }
+        values: { type: object, additionalProperties: true }
+        bounds: { type: object, additionalProperties: { $ref: '#/components/schemas/ToolBound' } }
+        revision: { type: integer, minimum: 0 }
+    ToolEffectiveValue:
+      type: object
+      additionalProperties: false
+      required: [toolId, parameter, value, sourceLayer, valueSource]
+      properties:
+        toolId: { type: string }
+        parameter: { type: string }
+        value: {}
+        sourceLayer: { type: string, enum: [instance, workspace, session] }
+        valueSource: { type: string, enum: [instanceValue, instanceDefault, workspaceDefault, sessionValue] }
+    ToolDescriptorWriteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          additionalProperties: true
+          description: Concrete parameter values; unknown parameters are rejected.
+        bounds:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ToolBound' }
+          description: Instance/workspace narrower bounds; session writes must omit it.
     ChatApprovalRequest:
       type: object
       additionalProperties: false
