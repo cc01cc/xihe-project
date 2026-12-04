@@ -75,7 +75,7 @@ async function fill(testid: string, value: string): Promise<void> {
 }
 
 async function mountDialog() {
-    const refresh = vi.fn(async () => undefined);
+    const refresh = vi.fn<() => Promise<void>>(async () => undefined);
     const wrapper = mount(OrgUnitMemberCreateDialog, {
         props: { unit: UNIT, open: true, refresh },
         global: { plugins: [i18n] },

@@ -92,7 +92,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             bindSessionDefaults: vi
                 .fn<typeof actual.api.bindSessionDefaults>()
                 .mockResolvedValue({} as never),
-            getSessionContext: vi.fn().mockResolvedValue({} as never),
+            getSessionContext: vi.fn<() => Promise<unknown>>().mockResolvedValue({} as never),
         },
     };
 });

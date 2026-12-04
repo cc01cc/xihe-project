@@ -7,6 +7,12 @@ import {
     updateProviderConnection,
     verifyProviderConnection,
 } from "../providerConnectionService";
+import type {
+    ProviderCatalogResponse,
+    ProviderConnectionListResponse,
+    ProviderVerifyResponse,
+} from "../providerConnectionService";
+import type { ProviderConnection, ProviderConnectionInput } from "../../types/providerConnection";
 import { completeFirstRunProviderSetup } from "../../components/settings/provider-hub/firstRunProviderSetup";
 
 const requestMock = vi.hoisted(() =>
@@ -18,11 +24,15 @@ vi.mock("../../composables/api", async (importOriginal) => {
     return { ...actual, request: requestMock };
 });
 vi.mock("../providerConnectionService", () => ({
-    createProviderConnection: vi.fn(),
-    listProviderConnections: vi.fn(),
-    listProviderCatalog: vi.fn(),
-    updateProviderConnection: vi.fn(),
-    verifyProviderConnection: vi.fn(),
+    createProviderConnection:
+        vi.fn<(input: ProviderConnectionInput) => Promise<ProviderConnection>>(),
+    listProviderConnections: vi.fn<() => Promise<ProviderConnectionListResponse>>(),
+    listProviderCatalog: vi.fn<() => Promise<ProviderCatalogResponse>>(),
+    updateProviderConnection:
+        vi.fn<
+            (id: string, input: Partial<ProviderConnectionInput>) => Promise<ProviderConnection>
+        >(),
+    verifyProviderConnection: vi.fn<(id: string) => Promise<ProviderVerifyResponse>>(),
 }));
 
 const connection = {
@@ -47,17 +57,25 @@ function configStore(profileModel = "deepseek-flash") {
                 },
             },
         },
-        loadLayerDomains: vi.fn(async (layer: "instance" | "user") => {
+        loadLayerDomains: vi.fn<(layer: "instance" | "user") => Promise<void>>(async (layer) => {
             store.layerConfig[layer]["model-config"].profile = JSON.stringify({
                 providerId: "deepseek",
                 connectionKey: "default",
                 model: profileModel,
             });
         }),
-        putLayerConfig: vi.fn(async () => undefined),
-        fetchModels: vi.fn(async () => undefined),
-        ensureWorkspaceAgentDefaults: vi.fn(async () => undefined),
-        invalidateWorkspaceAgentDefaults: vi.fn(),
+        putLayerConfig: vi.fn<
+            (
+                layer: "instance" | "user",
+                domain: string,
+                entries: Record<string, string>,
+            ) => Promise<void>
+        >(async () => undefined),
+        fetchModels: vi.fn<() => Promise<void>>(async () => undefined),
+        ensureWorkspaceAgentDefaults: vi.fn<(workspaceId: string | null) => Promise<void>>(
+            async () => undefined,
+        ),
+        invalidateWorkspaceAgentDefaults: vi.fn<(workspaceId?: string) => void>(),
     };
     return store;
 }
