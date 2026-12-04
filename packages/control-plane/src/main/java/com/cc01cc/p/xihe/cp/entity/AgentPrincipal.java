@@ -38,6 +38,10 @@ public class AgentPrincipal {
     @Convert(converter = UuidStringConverter.class)
     private String createdByUserId;
 
+    /** D-2002: the one accountable human. Provenance ({@link #createdByUserId}) is not ownership. */
+    @Column(name = "agent_owner_user_id", nullable = false, columnDefinition = "uuid")
+    private UUID agentOwnerUserId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -130,6 +134,9 @@ public class AgentPrincipal {
 
     public String getCreatedByUserId() { return createdByUserId; }
     public void setCreatedByUserId(String createdByUserId) { this.createdByUserId = createdByUserId; }
+
+    public UUID getAgentOwnerUserId() { return agentOwnerUserId; }
+    public void setAgentOwnerUserId(UUID agentOwnerUserId) { this.agentOwnerUserId = agentOwnerUserId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

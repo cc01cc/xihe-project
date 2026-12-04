@@ -2,10 +2,13 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -43,15 +46,30 @@ public class RequesterAuthority {
     private final GrantIntersectionEvaluator evaluator;
     private final AuthzContext authzContext;
     private final OrgUnitGrants orgUnitGrants;
+    private final AgentPrincipalRepository agentPrincipals;
 
+    @Autowired
     public RequesterAuthority(AuthorizationGrantRepository grantRepository,
                               GrantIntersectionEvaluator evaluator,
                               AuthzContext authzContext,
-                              OrgUnitGrants orgUnitGrants) {
+                              OrgUnitGrants orgUnitGrants,
+                              AgentPrincipalRepository agentPrincipals) {
         this.grantRepository = grantRepository;
         this.evaluator = evaluator;
         this.authzContext = authzContext;
         this.orgUnitGrants = orgUnitGrants;
+        this.agentPrincipals = agentPrincipals;
+    }
+
+    /**
+     * Test seam for the long-standing four-collaborator wiring. Production always injects the
+     * owner repository; a test that does not exercise ownership passes {@code null} deliberately.
+     */
+    public RequesterAuthority(AuthorizationGrantRepository grantRepository,
+                              GrantIntersectionEvaluator evaluator,
+                              AuthzContext authzContext,
+                              OrgUnitGrants orgUnitGrants) {
+        this(grantRepository, evaluator, authzContext, orgUnitGrants, null);
     }
 
     /**
@@ -196,6 +214,49 @@ public class RequesterAuthority {
     }
 
     /**
+     * String-subject form used by task-1855 lifecycle tests and by services that only have the
+     * authenticated actor as text. Delegates to the same resource-aware read.
+     */
+    public boolean holdsActionAtom(String subjectId, String actionClass, String resource,
+                                   UUID workspaceId) {
+        UUID subject = parse(subjectId);
+        if (subject == null) {
+            return false;
+        }
+        return holdsActionAtom(subject, actionClass, resource, workspaceId);
+    }
+
+    /**
+     * Resource-aware form for concrete governance objects (for example
+     * {@code AGENT_OWNER_READ @ agent:<id>}). The atom-only form must not be used for a
+     * per-Agent decision: ownership of Agent A must never answer a question about Agent B.
+     */
+    public boolean holdsActionAtom(UUID subjectId, String actionClass, String resource,
+                                   UUID workspaceId) {
+        if (subjectId == null || actionClass == null || resource == null) {
+            return false;
+        }
+        String canonical = AtomNames.action(actionClass);
+        for (GrantIntersectionEvaluator.PermissionAtom atom :
+                actionPermissions(subjectId, workspaceId)) {
+            if (atom.actionClass().equals(canonical)
+                    && evaluator.matchesResource(atom.resource(), resource, ToolShape.OPAQUE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * D-2002: owner-derived atoms are read from the field, not from a stored role row.
+     * The caller already resolved the principal's owner; this method only maps the ownership
+     * relation onto the three owner-scoped action atoms.
+     */
+    public boolean isAgentOwner(UUID subjectId, UUID agentOwnerUserId) {
+        return subjectId != null && agentOwnerUserId != null && agentOwnerUserId.equals(subjectId);
+    }
+
+    /**
      * PLAN-0651 T1.5 (A1, Lead-approved): the <b>shared kernel entry</b> for a user-driven policy
      * decision — the same "read the scoped grant rows, then let the evaluator decide" sequence that
      * {@code AgentPrincipalService#requireUserAction} used to implement locally.
@@ -257,9 +318,7 @@ public class RequesterAuthority {
         }
         Set<GrantIntersectionEvaluator.PermissionAtom> atoms;
         try {
-            atoms = evaluator.union(withOrgUnitGrants(AuthzContext.SUBJECT_USER, subjectId,
-                    grantRepository.findScopedGrants(AuthzContext.SUBJECT_USER,
-                            subjectId, GrantSources.EVALUATION_SOURCES, workspaceId)));
+            atoms = effectiveActionPermissions(subjectId, workspaceId);
         } catch (RuntimeException e) {
             // task-213 (fail-closed, Lead ruling A): an unreadable grant store must never widen
             // authority, and it must not masquerade as "the subject holds nothing" either - a 403
@@ -270,6 +329,50 @@ public class RequesterAuthority {
         Set<String> names = new LinkedHashSet<>();
         atoms.forEach(atom -> names.add(atom.actionClass()));
         return Set.copyOf(names);
+    }
+
+    /**
+     * D-2002: the owner field is the grant. The persisted role rows never carry an
+     * {@code AGENT_OWNER_*} atom; the read path derives one concrete {@code agent:<id>} row for
+     * every principal the subject owns. Keeping the concrete resource (instead of {@code *}) is
+     * what stops one owner's atom from authorizing a different Agent.
+     */
+    public Set<GrantIntersectionEvaluator.PermissionAtom> agentOwnershipPermissions(UUID subjectId) {
+        if (subjectId == null || agentPrincipals == null) {
+            return Set.of();
+        }
+        List<AgentPrincipal> owned = agentPrincipals.findByAgentOwnerUserId(subjectId);
+        if (owned.isEmpty()) {
+            return Set.of();
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> rows = new LinkedHashSet<>();
+        for (AgentPrincipal principal : owned) {
+            String resource = ResourceNamespaces.agentResource(principal.getId());
+            rows.add(new GrantIntersectionEvaluator.PermissionAtom(
+                    ToolFaceRegistry.ACTION_AGENT_OWNER_READ, resource));
+            rows.add(new GrantIntersectionEvaluator.PermissionAtom(
+                    ToolFaceRegistry.ACTION_AGENT_OWNER_CONFIGURE, resource));
+            rows.add(new GrantIntersectionEvaluator.PermissionAtom(
+                    ToolFaceRegistry.ACTION_AGENT_OWNER_STOP, resource));
+        }
+        return Set.copyOf(rows);
+    }
+
+    /** The persisted grant rows plus the field-derived ownership rows at one request scope. */
+    private Set<GrantIntersectionEvaluator.PermissionAtom> effectiveActionPermissions(
+            UUID subjectId, UUID workspaceId) {
+        Set<GrantIntersectionEvaluator.PermissionAtom> granted = evaluator.union(
+                withOrgUnitGrants(AuthzContext.SUBJECT_USER, subjectId,
+                        grantRepository.findScopedGrants(AuthzContext.SUBJECT_USER,
+                                subjectId, GrantSources.EVALUATION_SOURCES, workspaceId)));
+        Set<GrantIntersectionEvaluator.PermissionAtom> ownership =
+                agentOwnershipPermissions(subjectId);
+        if (ownership.isEmpty()) {
+            return granted;
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> union = new LinkedHashSet<>(granted);
+        union.addAll(ownership);
+        return Set.copyOf(union);
     }
 
     /**
@@ -365,9 +468,7 @@ public class RequesterAuthority {
             return Set.of();
         }
         try {
-            return evaluator.union(withOrgUnitGrants(AuthzContext.SUBJECT_USER, subjectId,
-                    grantRepository.findScopedGrants(AuthzContext.SUBJECT_USER,
-                            subjectId, GrantSources.EVALUATION_SOURCES, workspaceId)));
+            return effectiveActionPermissions(subjectId, workspaceId);
         } catch (RuntimeException e) {
             // task-213 (Lead ruling A): this was the swallow that made task-202's 27 reds look like
             // "the caller holds nothing" at GrantabilityGuard (403 "Cannot grant atoms the caller does

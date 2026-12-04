@@ -75,6 +75,22 @@ public final class PermissionAtomLabels {
                 "写入自己的智能体记忆", "Write own agent memory");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
                 "管理智能体主体（实例）", "Manage agent principals (instance)");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_OWNER_READ,
+                "查看 Agent 责任人可见记录", "Read Agent Owner-visible records");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_GOVERNANCE_READ,
+                "查看 Agent 治理摘要", "Read Agent governance summary");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_OWNER_CONFIGURE,
+                "配置 Agent 本体（责任人）", "Configure Agent (owner)");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_CONFIGURE,
+                "配置 Agent（可委派）", "Configure Agent (delegable)");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_OWNER_STOP,
+                "停用/启用 Agent（责任人）", "Stop or enable Agent (owner)");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_LIFECYCLE_MANAGE,
+                "管理 Agent 生命周期", "Manage Agent lifecycle");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_OWNER_TRANSFER,
+                "转移 Agent 责任人", "Transfer Agent Owner");
+        put(labels, ToolFaceRegistry.ACTION_AGENT_OWNER_BREAK_GLASS,
+                "破窗读取 Agent 私有正文", "Break-glass read of Agent private content");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS,
                 "管理工作区成员", "Manage workspace members");
         put(labels, PermissionAtomCatalog.CAP_INSTANCE_SUPER, "实例超级管理员", "Instance super admin");

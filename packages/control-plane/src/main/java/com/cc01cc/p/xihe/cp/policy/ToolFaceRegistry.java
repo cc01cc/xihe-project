@@ -60,6 +60,17 @@ public class ToolFaceRegistry {
     // creator). Re-introduction is deliberate: PermissionAtomCatalog.atom(...) still fails closed for
     // any name that is not in the catalog, so this constant alone does not resurrect anything.
     public static final String ACTION_CREATE_OWN_AGENT = "CREATE_OWN_AGENT";
+
+    // D-2002 Agent Owner atoms. They are field-derived from agent_principals.agent_owner_user_id,
+    // never granted by role name; an agent principal may never hold any of them.
+    public static final String ACTION_AGENT_OWNER_READ = "AGENT_OWNER_READ";
+    public static final String ACTION_AGENT_GOVERNANCE_READ = "AGENT_GOVERNANCE_READ";
+    public static final String ACTION_AGENT_OWNER_CONFIGURE = "AGENT_OWNER_CONFIGURE";
+    public static final String ACTION_AGENT_CONFIGURE = "AGENT_CONFIGURE";
+    public static final String ACTION_AGENT_OWNER_STOP = "AGENT_OWNER_STOP";
+    public static final String ACTION_AGENT_LIFECYCLE_MANAGE = "AGENT_LIFECYCLE_MANAGE";
+    public static final String ACTION_AGENT_OWNER_TRANSFER = "AGENT_OWNER_TRANSFER";
+    public static final String ACTION_AGENT_OWNER_BREAK_GLASS = "AGENT_OWNER_BREAK_GLASS";
     // PLAN-0629 M1 (D29-24/34): the seventeenth action atom — writing an agent subject's memory
     // through the agent tool channel. Default-deny by construction: it is stored in the catalog
     // but seeded into NO default role (USER/ADMIN included), so an account can only use it after
@@ -504,6 +515,12 @@ public class ToolFaceRegistry {
                 // entry, label and seed rows — GrantIntersectionEvaluator validates against this
                 // vocabulary, and MemoryWriteAtomTest asserts actionAtoms() == this set.
                 ACTION_MANAGE_SESSION_CONFIG,
+                // D-2002 (task-1855): the Agent Owner governance vocabulary must be visible to
+                // GrantIntersectionEvaluator before any role seed can reference it.
+                ACTION_AGENT_OWNER_READ, ACTION_AGENT_GOVERNANCE_READ,
+                ACTION_AGENT_OWNER_CONFIGURE, ACTION_AGENT_CONFIGURE,
+                ACTION_AGENT_OWNER_STOP, ACTION_AGENT_LIFECYCLE_MANAGE,
+                ACTION_AGENT_OWNER_TRANSFER, ACTION_AGENT_OWNER_BREAK_GLASS,
                 ACTION_ANNOUNCEMENT_PUBLISH, ACTION_DECISION_PROPOSE,
                 ACTION_DECISION_EFFECTIVE, ACTION_WORKSPACE_TASK_MANAGE,
                 ACTION_CALENDAR_WRITE,

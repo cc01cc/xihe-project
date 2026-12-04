@@ -86,6 +86,12 @@ public final class ResourceNamespaces {
      * persisted as a grant.
      */
     public static final String AGENT_UNIT = "agent-unit";
+    /**
+     * D-2002: a concrete Agent principal as a governance resource ({@code agent:<principalId>}).
+     * The namespace is evaluation-only — the owner relation lives on
+     * {@code agent_principals.agent_owner_user_id}, never in a persisted role grant.
+     */
+    public static final String AGENT = "agent";
 
     public static final String WILDCARD = "*";
     /**
@@ -103,6 +109,7 @@ public final class ResourceNamespaces {
     public static final String MCP_PREFIX = MCP + ":";
     public static final String MCP_WILDCARD = MCP_PREFIX + WILDCARD;
     public static final String AGENT_UNIT_PREFIX = AGENT_UNIT + ":";
+    public static final String AGENT_PREFIX = AGENT + ":";
 
     /**
      * The CP-owned gateway ids. They are not MCP servers a user can grant: they address the
@@ -131,6 +138,7 @@ public final class ResourceNamespaces {
         register(namespaces, SKILL, Matcher.PREFIX, Grantability.GRANTABLE);
         register(namespaces, MCP, Matcher.EXACT, Grantability.GRANTABLE);
         register(namespaces, AGENT_UNIT, Matcher.TREE, Grantability.EVALUATION_ONLY);
+        register(namespaces, AGENT, Matcher.EXACT, Grantability.EVALUATION_ONLY);
         return Collections.unmodifiableMap(namespaces);
     }
 
@@ -245,6 +253,11 @@ public final class ResourceNamespaces {
             return null;
         }
         return AGENT_UNIT_PREFIX + ltreePath.trim().replace('.', '/');
+    }
+
+    /** The concrete governance resource of one Agent principal. */
+    public static String agentResource(java.util.UUID principalId) {
+        return principalId == null ? null : AGENT_PREFIX + principalId;
     }
 
     /**

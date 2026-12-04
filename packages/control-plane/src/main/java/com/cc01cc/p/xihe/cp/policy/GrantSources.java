@@ -58,6 +58,13 @@ public final class GrantSources {
     public static final String PLUGIN_BINDING = "plugin_binding";
 
     /**
+     * D-2002: the owner-derived grant source. The atom is not a stored role grant; it is
+     * materialized from {@code agent_principals.agent_owner_user_id} at read time so a principal
+     * transfer takes effect immediately and an agent can never hold its own governance atoms.
+     */
+    public static final String AGENT_OWNERSHIP = "agent_ownership";
+
+    /**
      * task-124 / DSD-1509: the atoms of a live {@code session_temporary_grants} row. It is not in
      * {@link #EVALUATION_SOURCES} or {@link #WRITABLE_SOURCES} on purpose — this source never lives in
      * {@code grants} (the temporary token has its own table, see V180) and it must never be reconciled
@@ -101,7 +108,7 @@ public final class GrantSources {
      */
     public static final List<String> PROVENANCE_SOURCES = List.of(
             ASSIGNED, PRESET, SPAWN, TEMPLATE, CREDENTIAL_BINDING, AGENT_DEFAULT, PLUGIN_BINDING,
-            ORG_UNIT);
+            ORG_UNIT, AGENT_OWNERSHIP);
 
     /**
      * task-87: normalise a stored/expanded {@code source} into a {@link #PROVENANCE_SOURCES} label.

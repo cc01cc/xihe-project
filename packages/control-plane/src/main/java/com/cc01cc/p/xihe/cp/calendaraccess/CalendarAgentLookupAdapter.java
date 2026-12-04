@@ -13,18 +13,26 @@ import java.util.UUID;
 public class CalendarAgentLookupAdapter implements CalendarAgentLookup {
 
     private final AgentPrincipalRepository principals;
+    private final com.cc01cc.p.xihe.cp.repository.UserRepository users;
 
-    public CalendarAgentLookupAdapter(AgentPrincipalRepository principals) {
+    public CalendarAgentLookupAdapter(AgentPrincipalRepository principals,
+                                      com.cc01cc.p.xihe.cp.repository.UserRepository users) {
         this.principals = principals;
+        this.users = users;
     }
 
     @Override
     public Optional<AgentRef> find(UUID principalId) {
-        return principals.findById(principalId).map(CalendarAgentLookupAdapter::toRef);
+        return principals.findById(principalId).map(this::toRef);
     }
 
-    private static AgentRef toRef(AgentPrincipal principal) {
-        return new AgentRef(principal.getId(), uuid(principal.getCreatedByUserId()),
+    private AgentRef toRef(AgentPrincipal principal) {
+        UUID owner = principal.getAgentOwnerUserId();
+        // D-2002: createdByUserId is provenance only. An owner that does not resolve to an ACTIVE
+        // human fails closed, so a calendar proposal can never fall back to the creator.
+        boolean ownerUsable = owner != null
+                && users.findById(owner).filter(com.cc01cc.p.xihe.cp.entity.User::isUsable).isPresent();
+        return new AgentRef(principal.getId(), ownerUsable ? owner : null,
                 principal.getDisabledAt() != null);
     }
 

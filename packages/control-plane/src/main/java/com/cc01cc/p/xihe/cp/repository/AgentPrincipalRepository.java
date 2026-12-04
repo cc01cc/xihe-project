@@ -22,4 +22,8 @@ public interface AgentPrincipalRepository extends JpaRepository<AgentPrincipal, 
      * V42 index usable. Visibility only — authorization is still atoms + memberships + bindings.
      */
     List<AgentPrincipal> findByCreatedByUserId(String createdByUserId);
+
+    /** D-2002: the owner field is the visibility/governance relation, never the creator audit. */
+    List<AgentPrincipal> findByAgentOwnerUserId(UUID agentOwnerUserId);
+
 }

@@ -1,0 +1,191 @@
+package com.cc01cc.p.xihe.cp.service.principal;
+
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
+import com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService;
+import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.policy.AuthzContext;
+import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
+import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
+import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
+import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class AgentLifecycleServiceTest {
+
+    private final AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
+    private final ChatRunRepository runs = mock(ChatRunRepository.class);
+    private final SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
+    private final AgentRunTokenService runTokens = mock(AgentRunTokenService.class);
+    private final ChatRunCancellationService cancellations = mock(ChatRunCancellationService.class);
+    private final WakeScheduleProjectionService wakeProjections =
+            mock(WakeScheduleProjectionService.class);
+    private final ScheduledTaskRepository scheduledTasks =
+            mock(ScheduledTaskRepository.class);
+    private final TriggerDeliveryStore triggerDeliveries = mock(TriggerDeliveryStore.class);
+    private final SseEmitterManager sse = mock(SseEmitterManager.class);
+    private final AuthzContext authz = mock(AuthzContext.class);
+    private final RequesterAuthority requesterAuthority = mock(RequesterAuthority.class);
+    private final AuditLogger audit = mock(AuditLogger.class);
+    private final AgentLifecycleService service = new AgentLifecycleService(
+            principals, runs, participants, runTokens, cancellations, wakeProjections,
+            scheduledTasks, triggerDeliveries, sse,
+            authz, requesterAuthority, audit, new ObjectMapper());
+
+    @Test
+    void disableStopsEveryParticipantRowAndRevokesTheLiveToken() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        SessionParticipant sessionRow = new SessionParticipant();
+        sessionRow.setSessionId(UUID.randomUUID());
+        sessionRow.setPrincipalKind(SessionParticipant.KIND_AGENT);
+        sessionRow.setPrincipalId(principalId);
+        ChatRun run = mock(ChatRun.class);
+        when(run.getId()).thenReturn(UUID.randomUUID());
+        when(run.getSessionId()).thenReturn(sessionRow.getSessionId().toString());
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(
+                SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(sessionRow));
+        when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
+                ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        when(runTokens.revokeForRun(run.getId())).thenReturn(1);
+        when(cancellations.cancelSerialized(run.getId().toString(), run.getSessionId(),
+                null, null, "agent_disabled"))
+                .thenReturn(new ChatRunCancellationService.CancelClaim(
+                        ChatRunCancellationService.CancelOutcome.CLAIMED, "cancelling"));
+        ScheduledTask scheduled = ScheduledTask.create();
+        scheduled.setId(UUID.randomUUID());
+        scheduled.setAgentPrincipalId(principalId);
+        scheduled.setStatus(ScheduledTask.STATUS_SCHEDULED);
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
+                List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
+                        ScheduledTask.STATUS_MISSED))).thenReturn(List.of(scheduled));
+        when(scheduledTasks.markCancelled(scheduled.getId(),
+                List.of(ScheduledTask.STATUS_SCHEDULED), "agent_disabled")).thenReturn(1);
+
+        assertTrue(service.disable(actor, principalId));
+        assertNotNull(principal.getDisabledAt());
+        assertNotNull(sessionRow.getDisabledAt());
+        verify(wakeProjections).cancelProjection(sessionRow);
+        verify(cancellations).cancelSerialized(run.getId().toString(), run.getSessionId(),
+                null, null, "agent_disabled");
+        verify(scheduledTasks).markCancelled(scheduled.getId(),
+                List.of(ScheduledTask.STATUS_SCHEDULED), "agent_disabled");
+        verify(runTokens).revokeForRun(run.getId());
+        verify(triggerDeliveries).cancelPendingForAgentOwner(principalId, "agent_disabled");
+        verify(triggerDeliveries).cancelPendingWakeForAgent(principalId, "agent_disabled");
+        verify(sse).send(sessionRow.getSessionId().toString(), "agent_principal_disabled",
+                java.util.Map.of("principalId", principalId.toString(),
+                        "sessionId", sessionRow.getSessionId().toString(),
+                        "reason", "agent_disabled"));
+        verify(audit).recordDurableChange(org.mockito.ArgumentMatchers.eq(actor.toString()),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent_principal_disabled"),
+                org.mockito.ArgumentMatchers.eq("agent_principal"),
+                org.mockito.ArgumentMatchers.eq(principalId.toString()), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void enableOnlyRestoresAdmissionAndNeverRevivesOldRunOrToken() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        principal.setDisabledAt(java.time.Instant.now());
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(
+                SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of());
+        when(runs.findByAgentPrincipalIdAndStatusIn(any(UUID.class), any())).thenReturn(List.of());
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(UUID.class), any()))
+                .thenReturn(List.of());
+
+        assertTrue(service.enable(actor, principalId));
+        assertNull(principal.getDisabledAt());
+        verify(runTokens, org.mockito.Mockito.never()).revokeForRun(any());
+    }
+
+    @Test
+    void aSecondDisableIsIdempotent() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        principal.setDisabledAt(java.time.Instant.now());
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+
+        assertFalse(service.disable(actor, principalId));
+    }
+
+    @Test
+    void aNonOwnerWithoutSuperAuthorityCannotDisableOrEnable() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, UUID.randomUUID());
+        when(authz.isInstanceSuper(actor)).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(), any(), any(), any())).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(), any(), any())).thenReturn(false);
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+
+        var refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> service.disable(actor, principalId));
+        org.junit.jupiter.api.Assertions.assertEquals("AGENT_LIFECYCLE_FORBIDDEN", refused.getCode());
+    }
+
+    @Test
+    void aLifecycleManagerCanDisableWithoutBeingOwnerOrSuper() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, UUID.randomUUID());
+        when(authz.isInstanceSuper(actor)).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(actor,
+                ToolFaceRegistry.ACTION_AGENT_LIFECYCLE_MANAGE, null)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
+        when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+
+        assertTrue(service.disable(actor, principalId));
+    }
+
+    private static AgentPrincipal principal(UUID id, UUID owner) {
+        AgentPrincipal principal = new AgentPrincipal();
+        principal.setId(id);
+        principal.setAgentOwnerUserId(owner);
+        return principal;
+    }
+}
