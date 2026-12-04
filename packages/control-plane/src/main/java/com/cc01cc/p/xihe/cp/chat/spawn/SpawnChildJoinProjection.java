@@ -95,4 +95,30 @@ public class SpawnChildJoinProjection {
                         + "WHERE child_run_id = ? AND state = 'waiting'",
                 terminalStatus, UUID.fromString(childRunId));
     }
+
+    /**
+     * Atomically claim the single parent wake after the last child has settled.
+     *
+     * <p>The listener transactions for two terminal children can both observe "no live child"
+     * before either commits. This UPDATE is the decision point: PostgreSQL serialises the parent
+     * row update, and the second transaction's {@code status = 'awaiting_child'} predicate is
+     * re-evaluated after the lock is released. A caller must publish the queued event only when
+     * this returns {@code 1}; it must never use an earlier read as the publication permission.</p>
+     */
+    public boolean claimLastChildWake(UUID parentRunId) {
+        if (parentRunId == null) {
+            return false;
+        }
+        int updated = jdbcTemplate.update("UPDATE chat_runs p "
+                        + "SET status = 'queued', awaiting_child_run_id = NULL, "
+                        + "awaiting_child_tool_call_id = NULL, updated_at = CURRENT_TIMESTAMP "
+                        + "WHERE p.id = ? AND p.status = 'awaiting_child' "
+                        + "AND NOT EXISTS (SELECT 1 FROM chat_run_child_joins j "
+                        + "JOIN chat_runs c ON c.id = j.child_run_id "
+                        + "WHERE j.parent_run_id = p.id AND j.state = 'waiting' "
+                        + "AND c.status NOT IN (?, ?, ?, ?, ?))",
+                parentRunId, TERMINAL_STATUSES.get(0), TERMINAL_STATUSES.get(1),
+                TERMINAL_STATUSES.get(2), TERMINAL_STATUSES.get(3), TERMINAL_STATUSES.get(4));
+        return updated == 1;
+    }
 }

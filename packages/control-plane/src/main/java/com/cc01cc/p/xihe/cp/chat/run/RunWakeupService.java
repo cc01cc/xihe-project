@@ -152,6 +152,25 @@ public class RunWakeupService {
     /** Moves a verified {@code awaiting_child} parent back to {@code queued} and announces it. */
     private WakeOutcome wake(ChatRun parent) {
         /*
+         * task-1905: the durable projection owns the single-winner decision. Both child terminal
+         * listeners run in independent REQUIRES_NEW transactions and can see "no live child" at
+         * the same time. The UPDATE in claimLastChildWake is a database CAS on the parent row; only
+         * the transaction that changes exactly one row may publish the queued event. This also
+         * works across CP instances and after a restart because it does not rely on an in-memory
+         * lock or a stale entity snapshot.
+         */
+        if (childJoins != null && childJoins.hasProjection(parent.getId())) {
+            if (childJoins.hasLiveChildren(parent.getId())) {
+                return WakeOutcome.STILL_WAITING;
+            }
+            String toolCallId = parent.getAwaitingChildToolCallId();
+            if (!childJoins.claimLastChildWake(parent.getId())) {
+                return WakeOutcome.NO_WAKEUP;
+            }
+            announceWoken(parent, toolCallId);
+            return WakeOutcome.WOKEN;
+        }
+        /*
          * task-1880: serialise the final join decision on the parent row. Two child terminal
          * events can arrive together; both would otherwise observe "no live child" and publish
          * two wakeups. The lock also re-reads the status, so a replay after the first wake is a
@@ -175,12 +194,18 @@ public class RunWakeupService {
         locked.setAwaitingChildToolCallId(null);
         chatRuns.save(locked);
 
+        announceWoken(locked, toolCallId);
+        return WakeOutcome.WOKEN;
+    }
+
+    private void announceWoken(ChatRun run, String toolCallId) {
+        String sessionId = run.getSessionId();
+        String parentRunId = run.getId().toString();
         // The existing terminal-event consumers (queue drain, wake fan-out) only need the session.
         eventPublisher.publishEvent(new com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent(
                 sessionId, parentRunId, "queued", null));
         logger.info("[LIFECYCLE] service=cp event=spawn_parent_woken runId={} sessionId={} toolCallId={}",
                 parentRunId, sessionId, toolCallId);
-        return WakeOutcome.WOKEN;
     }
 
     /**
