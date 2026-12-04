@@ -57,9 +57,9 @@
     }
   },
   "migrationInventory": {
-    "count": 242,
-    "latest": "V258__task1886_harness_raw_replay.sql",
-    "liveTableCount": 140,
+    "count": 244,
+    "latest": "V261__agent_owner_and_clone_preset_parity.sql",
+    "liveTableCount": 141,
     "retiredTableCount": 11,
     "renameCount": 8,
     "retiredTables": [
@@ -1037,12 +1037,20 @@
         "sha256": "d44c3ad13815bb0c33056c2e25efc9490f133adb375ab28140b2048c80ba0e3d"
       },
       {
-        "name": "V257__agent_owner_and_clone_preset_parity.sql",
-        "sha256": "508f8b2b1873d9a6f99df07f0a311b93724d93ff4fe86eef8548c6a685851353"
-      },
-      {
         "name": "V258__task1886_harness_raw_replay.sql",
         "sha256": "c8b15382155f80dfc3f6953453f27efaf794ad2aad05185ec71956a82110c2c6"
+      },
+      {
+        "name": "V259__task1886_harness_raw_gc.sql",
+        "sha256": "2c8afd9014a4f4a04af9f49fd3b8efb43941f6f70de35134d5a11dbf4563fb03"
+      },
+      {
+        "name": "V260__task1880_spawn_child_join.sql",
+        "sha256": "10314de18effdb55f10f4152a57479d83c378823c90cf76b87a9e6088cbd98a6"
+      },
+      {
+        "name": "V261__agent_owner_and_clone_preset_parity.sql",
+        "sha256": "233ca75296cac4ebdd12fba0b8645555d160f16618e5fe9db14201fd0f0e5049"
       }
     ]
   },
@@ -1180,7 +1188,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "242 Flyway files produce 140 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "244 Flyway files produce 141 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -2228,6 +2236,72 @@
         }
       ],
       "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "chat_run_child_joins",
+      "domain": "session",
+      "createdIn": "V260__task1880_spawn_child_join.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_chat_run_child_joins_parent_state",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "parent_run_id",
+            "state"
+          ],
+          "predicate": null,
+          "source": "V260__task1880_spawn_child_join.sql"
+        },
+        {
+          "name": "idx_chat_run_child_joins_workspace",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "created_at DESC"
+          ],
+          "predicate": null,
+          "source": "V260__task1880_spawn_child_join.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_chat_run_child_joins_child",
+          "columns": [
+            "child_run_id"
+          ],
+          "source": "V260__task1880_spawn_child_join.sql"
+        },
+        {
+          "name": "uq_chat_run_child_joins_tool",
+          "columns": [
+            "parent_run_id",
+            "tool_call_id"
+          ],
+          "source": "V260__task1880_spawn_child_join.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {
@@ -4427,6 +4501,17 @@
         "target": "force"
       },
       "indexes": [
+        {
+          "name": "idx_raw_snapshots_retention",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "retain_until"
+          ],
+          "predicate": "deletion_state = 'retained'",
+          "source": "V259__task1886_harness_raw_gc.sql"
+        },
         {
           "name": "idx_raw_snapshots_workspace_created",
           "unique": false,
