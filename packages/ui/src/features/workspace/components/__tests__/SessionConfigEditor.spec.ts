@@ -78,6 +78,20 @@ const CLAMPED_SNAPSHOT: SessionConfigSnapshotView = {
     },
 };
 
+const SNAPSHOT_WITH_MCP: SessionConfigSnapshotView = {
+    ...SNAPSHOT,
+    digest: "sha256:with-mcp",
+    values: {
+        ...SNAPSHOT.values,
+        "mcp.toolAllowlist": {
+            v: "read_file",
+            desired: "read_file",
+            src: "instance",
+            clamped: false,
+        },
+    },
+};
+
 function metaBody() {
     return {
         keys: [
@@ -119,6 +133,29 @@ beforeEach(() => {
 });
 
 describe("task-1861 SessionConfigEditor", () => {
+    it("does not request meta for a session-surface domain without UI metadata", async () => {
+        const wrapper = mount(SessionConfigEditor, {
+            props: { sessionId: SESSION_ID, snapshot: SNAPSHOT_WITH_MCP },
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const metaPaths = requestMock.mock.calls
+            .map(([path]) => path)
+            .filter((path) => path.includes("/meta"));
+        expect(metaPaths).toEqual([
+            "/config/agent-config/meta?layer=instance",
+            "/config/rag/meta?layer=instance",
+        ]);
+        expect(metaPaths.some((path) => path.includes("/config/mcp/"))).toBe(false);
+        // No meta row for `mcp`: the key must stay visible but read-only, never editable.
+        const row = wrapper.get('[data-testid="session-config-editor-row-mcp.toolAllowlist"]');
+        expect(row.attributes("data-overridable")).toBe("false");
+        expect(
+            wrapper.find('[data-testid="session-config-editor-draft-mcp.toolAllowlist"]').exists(),
+        ).toBe(false);
+    });
+
     it("renders the snapshot values with source, desired, range and bounds revision", async () => {
         const wrapper = mountEditor();
         await flushPromises();

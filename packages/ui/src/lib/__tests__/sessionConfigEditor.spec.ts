@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
     buildSessionConfigRows,
     changedDrafts,
+    configMetaDomains,
+    CONFIG_META_DOMAINS,
     declaredBoundFor,
     declaredRangeText,
     draftTestId,
@@ -9,6 +11,7 @@ import {
     filterRows,
     groupForConfigKey,
     guardrailReasonFor,
+    isConfigMetaUnreadable,
     isSessionConfigConflict,
     resetTestId,
     valueKindOf,
@@ -74,6 +77,29 @@ describe("task-1861 session config editor helpers", () => {
         expect(groupForConfigKey("job-policy.defaultTimeoutSecs")).toBe("run");
         expect(groupForConfigKey("rag.topK")).toBe("rag");
         expect(groupForConfigKey("new-domain.unknownKey")).toBe("other");
+    });
+
+    it("requests meta only for domains that declare UI metadata", () => {
+        expect(CONFIG_META_DOMAINS.has("mcp")).toBe(false);
+        expect(CONFIG_META_DOMAINS.has("context-templates")).toBe(false);
+        expect(
+            configMetaDomains([
+                "mcp.toolAllowlist",
+                "rag.topK",
+                "agent-config.runMaxTurns",
+                "context-templates.defaultTemplate",
+                "mystery.unknownKey",
+                "rag.scoreFloor",
+            ]),
+        ).toEqual(["agent-config", "rag"]);
+        expect(configMetaDomains(["mcp.toolAllowlist"])).toEqual([]);
+    });
+
+    it("treats only 401/403 meta failures as unreadable, not every error", () => {
+        expect(isConfigMetaUnreadable({ problem: { status: 403 } })).toBe(true);
+        expect(isConfigMetaUnreadable({ problem: { status: 401 } })).toBe(true);
+        expect(isConfigMetaUnreadable({ problem: { status: 400 } })).toBe(false);
+        expect(isConfigMetaUnreadable(new Error("boom"))).toBe(false);
     });
 
     it("marks a key editable only when CP's meta says overridable", () => {

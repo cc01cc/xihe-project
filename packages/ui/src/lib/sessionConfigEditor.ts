@@ -111,6 +111,53 @@ export interface SessionConfigEditorMeta {
     keys: Record<string, SessionConfigKeyMeta>;
 }
 
+/**
+ * Domains whose `GET /config/{domain}/meta` endpoint exists.
+ *
+ * Mirrors CP's `ConfigPolicy.UI_DOMAINS`. The snapshot only tells us which domains carry
+ * `session_surface` keys; it does not tell us whether a domain has UI metadata. `mcp` is the
+ * counter-example: `mcp.toolAllowlist` is session-surface, but `mcp` is not a UI domain, so
+ * asking for its meta answers `400 INVALID_DOMAIN`.
+ *
+ * Keep this list fail-closed. A domain that is not listed here is never requested and its
+ * keys stay read-only (`meta-unavailable`), which is the safe behaviour for an unknown domain.
+ */
+export const CONFIG_META_DOMAINS: ReadonlySet<string> = new Set([
+    "model-config",
+    "embedding",
+    "rag",
+    "agent-config",
+    "agent-profile",
+    "user-preference",
+    "logging",
+    "approval-policy",
+    "job-policy",
+]);
+
+/**
+ * Task-1861: the meta endpoints to fetch for a snapshot.
+ *
+ * Only domains that both appear in the snapshot and declare UI metadata are requested.
+ * The result is sorted so the request list (and its tests) is deterministic.
+ */
+export function configMetaDomains(keys: readonly string[]): string[] {
+    const domains = new Set<string>();
+    for (const key of keys) {
+        const domain = key.split(".")[0] ?? "";
+        if (domain && CONFIG_META_DOMAINS.has(domain)) domains.add(domain);
+    }
+    return [...domains].sort();
+}
+
+/**
+ * A meta request the caller is not allowed to read is expected for non-admins: the row stays
+ * read-only instead of turning into a global editor error. Any other failure is surfaced.
+ */
+export function isConfigMetaUnreadable(cause: unknown): boolean {
+    const status = (cause as { problem?: { status?: number } } | null)?.problem?.status;
+    return status === 401 || status === 403;
+}
+
 const GROUP_ORDER: readonly SessionConfigGroupId[] = [
     "model",
     "context",

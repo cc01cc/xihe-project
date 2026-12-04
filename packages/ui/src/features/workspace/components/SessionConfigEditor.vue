@@ -22,10 +22,12 @@ import { presentCauseError } from "@/lib/errorMessages";
 import {
     buildSessionConfigRows,
     changedDrafts,
+    configMetaDomains,
     draftTestId,
     effectiveRangeText,
     effectiveSourcesText,
     filterRows,
+    isConfigMetaUnreadable,
     isSessionConfigConflict,
     resetTestId,
     rowTestId,
@@ -100,9 +102,10 @@ async function loadMeta(sessionId: string | null): Promise<void> {
     meta.value = { keys: {} };
     metaError.value = "";
     if (!sessionId || !props.snapshot) return;
-    const domains = [
-        ...new Set(Object.keys(props.snapshot.values).map((key) => key.split(".")[0] ?? "")),
-    ].filter(Boolean);
+    // Only ask domains that actually declare UI metadata. The snapshot can contain
+    // session-surface keys from domains without a meta endpoint (e.g. `mcp`), and a blind
+    // request there answers 400 INVALID_DOMAIN. Unknown domains stay read-only instead.
+    const domains = configMetaDomains(Object.keys(props.snapshot.values));
     if (domains.length === 0) return;
     metaLoading.value = true;
     try {
@@ -113,8 +116,16 @@ async function loadMeta(sessionId: string | null): Promise<void> {
                         `/config/${domain}/meta?layer=instance`,
                     );
                     return body.keys ?? [];
-                } catch {
-                    // A domain the current user cannot read stays read-only, not "editable".
+                } catch (cause) {
+                    // A user who can read the session but not instance config keeps read-only
+                    // rows. Anything else is a real failure, not a silent empty domain.
+                    if (!isConfigMetaUnreadable(cause)) {
+                        metaError.value = presentCauseError(
+                            t,
+                            cause,
+                            t("sessionSettings.configSnapshotReadFailed"),
+                        ).copy;
+                    }
                     return [];
                 }
             }),
