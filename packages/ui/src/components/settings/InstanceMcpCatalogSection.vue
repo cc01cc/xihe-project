@@ -356,8 +356,15 @@ onMounted(() => {
 </script>
 
 <template>
-    <section data-testid="instance-mcp-catalog" class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+    <section
+        data-testid="instance-mcp-catalog"
+        :class="compact ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'space-y-3'"
+    >
+        <div
+            data-testid="instance-mcp-catalog-heading"
+            class="flex shrink-0 flex-wrap items-center justify-between gap-2"
+            :class="compact ? 'sticky top-0 z-10 bg-background' : ''"
+        >
             <div class="min-w-0">
                 <h3 class="text-sm font-medium">
                     {{ t("settings.mcpCatalog.title") }}

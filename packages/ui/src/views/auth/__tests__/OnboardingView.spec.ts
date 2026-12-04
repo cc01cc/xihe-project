@@ -303,15 +303,34 @@ describe("OnboardingView validation (BL-151)", () => {
 });
 
 describe("OnboardingView managed MCP runtime", () => {
-    it("宽屏完成态使用双列主容器，不再固定 512px 窄柱", async () => {
+    it("完成态固定在视口内，完成动作不随 MCP 目录滚动", async () => {
         const wrapper = await reachProviderSuccess();
-
-        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-5xl");
-        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("w-full");
-        expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
-            "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]",
+        await wrapper
+            .find('[data-testid="onboarding-mcp-recommendations-toggle"]')
+            .trigger("click");
+        await settle();
+        const main = wrapper.get("main");
+        const shell = wrapper.get('[data-testid="onboarding-shell"]');
+        const providerBody = wrapper.get('[data-testid="onboarding-provider-body"]');
+        const finish = wrapper.get('[data-testid="onboarding-provider-finish"]');
+        const recommendations = wrapper.get('[data-testid="onboarding-mcp-recommendations"]');
+        const catalogScroll = wrapper.get('[data-testid="instance-mcp-catalog"]');
+        expect(recommendations.exists()).toBe(true);
+        expect(catalogScroll.classes()).toEqual(
+            expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]),
         );
+        expect(catalogScroll.element.contains(finish.element)).toBe(false);
+        expect(finish.element.closest('[data-testid="onboarding-mcp-recommendations"]')).toBeNull();
+
+        expect(main.classes()).toContain("h-dvh");
+        expect(main.classes()).toContain("overflow-hidden");
+        expect(shell.classes()).toContain("h-full");
+        expect(shell.classes()).toContain("max-w-6xl");
+        expect(providerBody.classes()).toContain("grid-rows-[auto_minmax(0,1fr)]");
+        expect(providerBody.classes()).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]");
         expect(wrapper.get('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        await finish.trigger("click");
+        expect(pushMock).toHaveBeenCalledWith("/workbench");
         wrapper.unmount();
     });
 
@@ -327,23 +346,17 @@ describe("OnboardingView managed MCP runtime", () => {
         wrapper.unmount();
     });
     it.each([
-        ["1972", "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"],
         ["1440", "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"],
-        ["1024", "space-y-4"],
-    ])("%s 视口按 Tailwind 断点选择列布局，不产生横向溢出", async (width, expectedClass) => {
+        ["1024", "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"],
+        ["390", "grid-rows-[auto_minmax(0,1fr)]"],
+    ])("%s 布局类保留桌面双列与窄屏单列结构", async (_width, expectedClass) => {
         const wrapper = await reachProviderSuccess();
         expect(wrapper.get("main").classes()).toContain("px-4");
         expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("w-full");
-        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-5xl");
-        if (Number(width) >= 1024) {
-            expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
-                "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]",
-            );
-        } else {
-            expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
-                expectedClass,
-            );
-        }
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-6xl");
+        expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
+            expectedClass,
+        );
         wrapper.unmount();
     });
 

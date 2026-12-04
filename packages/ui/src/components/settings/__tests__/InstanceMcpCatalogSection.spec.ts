@@ -97,6 +97,24 @@ beforeEach(() => {
 });
 
 describe("InstanceMcpCatalogSection", () => {
+    it("紧凑模式将条目放进独立滚动区，标题与刷新入口保持固定", async () => {
+        const wrapper = mountSection({ compact: true });
+        await flushPromises();
+
+        const catalog = wrapper.get('[data-testid="instance-mcp-catalog"]');
+        const title = catalog.get("h3");
+        const refresh = catalog.get('[data-testid="instance-mcp-catalog-refresh"]');
+        const heading = catalog.get('[data-testid="instance-mcp-catalog-heading"]');
+
+        expect(catalog.classes()).toEqual(
+            expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]),
+        );
+        expect(heading.classes()).toEqual(expect.arrayContaining(["sticky", "top-0"]));
+        expect(heading.element.contains(title.element)).toBe(true);
+        expect(heading.element.contains(refresh.element)).toBe(true);
+        wrapper.unmount();
+    });
+
     it("紧凑模式按分类分组，并折叠非运行时组避免文字墙", async () => {
         mockedRequest.mockImplementation(async (path) => {
             if (path === "/instance/mcp/catalog") {

@@ -322,13 +322,26 @@ async function installMcpRuntime(): Promise<void> {
     <!-- task-81：页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
          （W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          auth 面无侧栏，故不套 SidebarInset（它带 sidebar 布局语义，产品代码里也零引用）。 -->
-    <main class="flex items-center justify-center min-h-screen bg-muted/30 px-4 py-8">
+    <main
+        class="flex justify-center bg-muted/30 px-4"
+        :class="
+            providerModel
+                ? 'h-dvh min-h-0 items-stretch overflow-hidden py-4'
+                : 'min-h-screen items-center py-8'
+        "
+    >
         <div
             data-testid="onboarding-shell"
-            class="w-full p-8 bg-background rounded-xl shadow-sm border"
-            :class="providerSetupMode ? (providerModel ? 'max-w-5xl' : 'max-w-lg') : 'max-w-md'"
+            class="w-full rounded-xl border bg-background shadow-sm"
+            :class="
+                providerModel
+                    ? 'flex h-full min-h-0 max-w-6xl flex-col overflow-hidden p-4 sm:p-6'
+                    : providerSetupMode
+                      ? 'max-w-lg p-8'
+                      : 'max-w-md p-8'
+            "
         >
-            <div class="text-center mb-6">
+            <div class="mb-4 shrink-0 text-center sm:mb-6">
                 <div class="mb-2 text-3xl"><Sun class="mx-auto size-8" aria-hidden="true" /></div>
                 <h1 class="text-2xl font-bold">
                     {{
@@ -354,11 +367,11 @@ async function installMcpRuntime(): Promise<void> {
                 data-testid="onboarding-provider-body"
                 :class="
                     providerModel
-                        ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start'
+                        ? 'grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:gap-6'
                         : 'space-y-4'
                 "
             >
-                <div class="space-y-4">
+                <div class="min-h-0 space-y-4">
                     <template v-if="providerModel">
                         <div
                             data-testid="onboarding-provider-summary"
@@ -370,6 +383,7 @@ async function installMcpRuntime(): Promise<void> {
                         </div>
                         <button
                             type="button"
+                            data-testid="onboarding-provider-finish"
                             class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground"
                             @click="finishProviderSetup"
                         >
@@ -435,7 +449,7 @@ async function installMcpRuntime(): Promise<void> {
                 <div
                     v-if="providerModel"
                     data-testid="onboarding-mcp-recommendations"
-                    class="space-y-2 rounded-md border p-3"
+                    class="flex min-h-0 flex-col gap-2 rounded-md border p-3"
                 >
                     <button
                         type="button"
@@ -528,6 +542,7 @@ async function installMcpRuntime(): Promise<void> {
                         </p>
                         <InstanceMcpCatalogSection
                             ref="mcpCatalog"
+                            class="min-h-0 flex-1"
                             compact
                             :servers="[]"
                             :runtime-installed="mcpRuntimeInstalled"
@@ -540,7 +555,7 @@ async function installMcpRuntime(): Promise<void> {
                         <a
                             href="/resources/mcp"
                             data-testid="onboarding-mcp-manage-link"
-                            class="inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline"
+                            class="inline-flex shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
                         >
                             {{ t("onboarding.providerWizardMcpManage") }}
                         </a>
