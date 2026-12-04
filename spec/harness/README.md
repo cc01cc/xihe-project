@@ -144,8 +144,29 @@ V258 新增两张接入层表：
 - 仅 `harness_events.raw_file_id`（归一化正文 blob）不构成会话级 raw
   snapshot；replay 必须以 `harness_raw_snapshots` 为准。
 
-当前交付为 `HarnessReplayService` 服务层入口；HTTP 路由投影仍归 OpenAPI
-owner，避免在未同步 OpenAPI 时新增未契约化端点。
+HTTP 入口（OpenAPI `replayHarnessSession`）：
+
+```text
+POST /api/v1/harness/sessions/{sourceSessionId}/replay
+```
+
+- 与导入共用 `action:WRITE_WORKSPACE_CONTENT`，workspace 只从
+  TenantContext 推导。
+- `200` 返回 `HarnessReplayResult`：`projectionHash`、session/edge/event/
+  task/todo/subagent 计数与 `frameCount`。
+- `409 HARNESS_RAW_MISSING`：快照或 blob 缺失，不生成部分投影。
+- `409 HARNESS_REPLAY_MISMATCH`：字节 hash、投影 hash 或既有计数不一致。
+
+保留与清理（V259）：
+
+- `harness_raw_snapshots` 记录 `owner_user_id`、`retain_until`、
+  `deletion_state`、`purged_at`。
+- 默认保留 30 天；`HarnessRawRetentionService` 在 `retain_until` 前拒绝
+  非 force 清理，返回 `HARNESS_RAW_RETENTION_ACTIVE`。
+- 规范化投影不存在时拒绝清理，返回
+  `HARNESS_RAW_REQUIRED_FOR_REBUILD`，避免把唯一重建源删掉。
+- 清理会删除 raw 元数据并将 CP file 软删；审计记录
+  `harness.raw.purged`，不含正文。
 
 ## 相关卡
 

@@ -11,6 +11,7 @@ final class InMemoryHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
 
     private final Map<String, Snapshot> snapshots = new LinkedHashMap<>();
     private final Map<UUID, byte[]> bytes = new LinkedHashMap<>();
+    private final Map<String, Retention> retention = new LinkedHashMap<>();
 
     @Override
     public void save(SaveRequest request) {
@@ -27,6 +28,9 @@ final class InMemoryHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                 request.taskCount(), request.todoCount(), request.subagentCount(),
                 Instant.now());
         snapshots.put(key(request.workspaceId(), request.sourceSessionId()), snapshot);
+        retention.put(key(request.workspaceId(), request.sourceSessionId()),
+                new Retention(snapshot.id(), fileId, request.ownerUserId(),
+                        Instant.now().plusSeconds(86_400), "retained"));
     }
 
     @Override
@@ -70,6 +74,21 @@ final class InMemoryHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
     void replaceBytes(UUID workspaceId, String sourceSessionId, byte[] replacement) {
         Snapshot snapshot = snapshots.get(key(workspaceId, sourceSessionId));
         bytes.put(snapshot.storageFileId(), replacement);
+    }
+
+    @Override
+    public Optional<Retention> retention(UUID workspaceId, String sourceSessionId) {
+        return Optional.ofNullable(retention.get(key(workspaceId, sourceSessionId)));
+    }
+
+    @Override
+    public boolean purge(UUID workspaceId, String sourceSessionId) {
+        Snapshot removed = snapshots.remove(key(workspaceId, sourceSessionId));
+        if (removed != null) {
+            bytes.remove(removed.storageFileId());
+            retention.remove(key(workspaceId, sourceSessionId));
+        }
+        return removed != null;
     }
 
     Snapshot snapshot(UUID workspaceId, String sourceSessionId) {

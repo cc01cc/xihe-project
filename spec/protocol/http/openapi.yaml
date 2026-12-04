@@ -44,6 +44,8 @@ tags:
     description: "Skills and skill bindings"
   - name: rag
     description: "Retrieval-augmented generation: ingest, search, documents and stats"
+  - name: harness
+    description: "External harness history import, raw snapshots and replay"
   - name: attachment
     description: "Uploaded files and session attachments"
   - name: job
@@ -9344,6 +9346,35 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  /api/v1/harness/sessions/{sourceSessionId}/replay:
+    post:
+      tags: [harness]
+      operationId: replayHarnessSession
+      summary: Replay one imported harness session from its CP raw snapshot
+      description: >-
+        Rebuilds the normalized versioned projection from the CP-owned raw
+        zstd snapshot. The source directory is not read. Requires the same
+        workspace write atom as harness import. Returns 409 with
+        HARNESS_RAW_MISSING when no raw snapshot exists and
+        HARNESS_REPLAY_MISMATCH when byte/projection hashes or counts differ.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sourceSessionId, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Projection rebuilt from the raw snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessReplayResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: 'HARNESS_RAW_MISSING or HARNESS_REPLAY_MISMATCH'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -13401,6 +13432,32 @@ components:
         reason: { type: string, description: 'PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).' }
         outcome: { type: string, enum: [success, error, partial, ambiguous] }
         branch: { type: string, description: 'task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.' }
+    HarnessReplayResult:
+      type: object
+      required:
+        - sourceSessionId
+        - formatFamily
+        - formatVersion
+        - projectionHash
+        - sessions
+        - edges
+        - events
+        - tasks
+        - todos
+        - subagents
+        - frameCount
+      properties:
+        sourceSessionId: { type: string }
+        formatFamily: { type: string, example: dsh.session }
+        formatVersion: { type: integer, example: 4 }
+        projectionHash: { type: string, description: Deterministic hash of the rebuilt projection. }
+        sessions: { type: integer }
+        edges: { type: integer }
+        events: { type: integer }
+        tasks: { type: integer }
+        todos: { type: integer }
+        subagents: { type: integer }
+        frameCount: { type: integer }
     McpBudgetCapExceededProblem:
       type: object
       description: '429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.'

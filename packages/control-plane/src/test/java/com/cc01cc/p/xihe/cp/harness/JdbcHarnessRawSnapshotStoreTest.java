@@ -62,7 +62,7 @@ class JdbcHarnessRawSnapshotStoreTest {
         ArgumentCaptor<FileStorageService.NewFile> newFile =
                 ArgumentCaptor.forClass(FileStorageService.NewFile.class);
         verify(files).store(any(InputStream.class), newFile.capture(), eq((long) bytes.length));
-        assertEquals("harness_raw_snapshot", newFile.getValue().kind());
+        assertEquals("harness_attachment", newFile.getValue().kind());
         assertEquals("application/zstd", newFile.getValue().mimeType());
 
         ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);

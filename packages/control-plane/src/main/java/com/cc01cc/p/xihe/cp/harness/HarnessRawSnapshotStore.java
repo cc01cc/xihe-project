@@ -16,6 +16,11 @@ public interface HarnessRawSnapshotStore {
 
     void markReplayed(UUID workspaceId, String sourceSessionId, Instant at);
 
+    Optional<Retention> retention(UUID workspaceId, String sourceSessionId);
+
+    /** Removes metadata and soft-deletes the CP file after the caller checked safety. */
+    boolean purge(UUID workspaceId, String sourceSessionId);
+
     record SaveRequest(
             UUID workspaceId,
             UUID sourceId,
@@ -62,6 +67,14 @@ public interface HarnessRawSnapshotStore {
             String compressedHash,
             int uncompressedSize,
             int recordCount) {
+    }
+
+    record Retention(
+            UUID snapshotId,
+            UUID storageFileId,
+            UUID ownerUserId,
+            Instant retainUntil,
+            String deletionState) {
     }
 
     static List<Frame> frames(HarnessSourceAdapter.RawSnapshot raw) {

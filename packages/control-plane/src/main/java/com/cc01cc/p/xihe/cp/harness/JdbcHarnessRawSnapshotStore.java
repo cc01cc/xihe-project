@@ -50,7 +50,7 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         request.ownerUserId(),
                         request.workspaceId(),
                         filename(request.sourceSessionId()),
-                        "harness_raw_snapshot",
+                        "harness_attachment",
                         "application/zstd",
                         Map.of(
                                 "source", "harness_raw_snapshot",
@@ -66,9 +66,10 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                             + " format_family, format_version, adapter_version, compression,"
                             + " byte_size, byte_hash, frame_count, session_header_json,"
                             + " storage_file_id, projection_hash, event_count, edge_count,"
-                            + " task_count, todo_count, subagent_count, status, updated_at)"
+                            + " task_count, todo_count, subagent_count, status, owner_user_id,"
+                            + " updated_at)"
                             + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'zstd-multiframe', ?, ?, ?, ?, ?,"
-                            + " ?, ?, ?, ?, ?, ?, 'current', NOW())"
+                            + " ?, ?, ?, ?, ?, ?, 'current', ?, NOW())"
                             + " ON CONFLICT (workspace_id, source_session_id) DO UPDATE SET"
                             + " source_id = EXCLUDED.source_id,"
                             + " harness_kind = EXCLUDED.harness_kind,"
@@ -86,6 +87,7 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                             + " task_count = EXCLUDED.task_count,"
                             + " todo_count = EXCLUDED.todo_count,"
                             + " subagent_count = EXCLUDED.subagent_count,"
+                            + " owner_user_id = EXCLUDED.owner_user_id,"
                             + " status = 'current', updated_at = NOW()"
                             + " RETURNING id",
                     UUID.class, snapshotId, request.workspaceId(), request.sourceId(),
@@ -95,7 +97,7 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                     request.raw().byteHash(), request.raw().frames().size(),
                     request.raw().headerJson(), fileId, request.projectionHash(),
                     request.eventCount(), request.edgeCount(), request.taskCount(),
-                    request.todoCount(), request.subagentCount());
+                    request.todoCount(), request.subagentCount(), request.ownerUserId());
             jdbc.update("DELETE FROM harness_raw_frames"
                     + " WHERE workspace_id = ? AND snapshot_id = ?",
                     request.workspaceId(), id);
@@ -175,6 +177,37 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                 "UPDATE harness_raw_snapshots SET last_replayed_at = ?, updated_at = NOW()"
                         + " WHERE workspace_id = ? AND source_session_id = ?",
                 Timestamp.from(at), workspaceId, sourceSessionId));
+    }
+
+    @Override
+    public Optional<Retention> retention(UUID workspaceId, String sourceSessionId) {
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT id, storage_file_id, owner_user_id, retain_until, deletion_state"
+                        + " FROM harness_raw_snapshots"
+                        + " WHERE workspace_id = ? AND source_session_id = ?",
+                (rs, rowNum) -> new Retention(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("storage_file_id", UUID.class),
+                        rs.getObject("owner_user_id", UUID.class),
+                        instant(rs, "retain_until"),
+                        rs.getString("deletion_state")),
+                workspaceId, sourceSessionId).stream().findFirst());
+    }
+
+    @Override
+    public boolean purge(UUID workspaceId, String sourceSessionId) {
+        Retention retention = retention(workspaceId, sourceSessionId).orElse(null);
+        if (retention == null) {
+            return false;
+        }
+        inWorkspace(workspaceId, ignored -> jdbc.update(
+                "DELETE FROM harness_raw_snapshots"
+                        + " WHERE workspace_id = ? AND source_session_id = ?",
+                workspaceId, sourceSessionId));
+        if (retention.storageFileId() != null && retention.ownerUserId() != null) {
+            files.softDelete(retention.storageFileId(), retention.ownerUserId());
+        }
+        return true;
     }
 
     private static String filename(String sourceSessionId) {
