@@ -145,14 +145,21 @@ materializable into a session/saved rule, regardless of mode.
 | `browser_click` | Click a snapshot ref or a CSS selector | **target** | may navigate; refs are invalidated by navigation |
 | `browser_take_screenshot` | PNG under the workspace `.xihe/browser-artifacts/` + small JPEG preview | — | writes one artifact file |
 
-Origin control is an **instance-level** allowlist. The launcher injects a loopback-only default
-(`http://127.0.0.1`, `http://localhost`) on first install; there is no wildcard and no public
-default. A loopback entry without an explicit port matches any local port. The Settings page
-(`Settings > Instance > Browser Tools`) saves the same allowlist atomically to
-`<runtime-state>/browser-tools/allowed-origins.json`; Runtime rereads that file on every browser
-call, so a save applies without a restart. The saved file wins over the env default, and an empty
-saved list is an explicit fail-closed state. `file:`/`about:`/`chrome:` are always rejected.
-After a blocked navigation, the tool error names the exact origin and points to that Settings page.
+Origin control is an **instance-level** allowlist. The launcher injects a single default on first
+install: this instance's own CP origin with its explicit port (for example
+`http://127.0.0.1:12651`); there is no wildcard and no public default. Origins match exactly on
+scheme + host + port — `localhost`, `127.0.0.1`, and `::1` are not interchangeable, default ports
+are normalized (`https://example.com` matches `:443`), and redirects are re-checked after landing.
+Loopback entries must pin an explicit port: `http://127.0.0.1` / `http://localhost` without a port
+are rejected at save and load time (fail closed), and port `0`, out-of-range ports, and malformed
+ports are rejected too. Because ports are exact, one instance cannot reach another instance's
+loopback port even though both are loopback. LAN/private hosts get no implicit trust; only a
+matching allowlist entry unlocks them. The Settings page (`Settings > Instance > Browser Tools`)
+saves the allowlist atomically to `<runtime-state>/browser-tools/allowed-origins.json`; Runtime
+rereads that file on every browser call, so a save applies without a restart. The saved file wins
+over the env default, and an empty saved list is an explicit fail-closed state.
+`file:`/`about:`/`chrome:` are always rejected. After a blocked navigation, the tool error names
+the exact origin and points to that Settings page.
 
 ## 4. CP-owned tools (service face only, +6)
 
