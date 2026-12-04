@@ -71,6 +71,24 @@ RLS 不变式：
 5. 表 owner 是 `xihe_migrator`；`FORCE RLS` 不能靠 owner 豁免。
 6. CP 运行账号必须是 `xihe_cp_app`，不能是 superuser 或 `BYPASSRLS`。
 
+### 主体数据分区目标（task-1908）
+
+每实例数据库是持久化隔离边界，沿用 D-1999/D-2000。实例内按资源的权威 owner
+执行行级授权；Agent Owner 只表达问责，不作为读取用户正文的替代授权。
+
+Agent 数据分区目标为 `principal | acting_user | workspace`：
+
+- `principal` 行只属于指定 Agent principal。
+- `acting_user` 行必须绑定认证上下文派生的用户身份。
+- `workspace` 行必须绑定当前 Workspace 并校验成员和 grant。
+- 请求体不得自报 `acting_for_user_id`。
+- 用户分区正文需用户授权或 break-glass。
+
+统一记忆目标归属为 `user | agent | agent_user`。其身份键、生命周期和 refs
+由 [Agent Context 与 Tool 边界](../agent/context-tool.md) 定义；本文件只约束
+持久化隔离，不复制记忆业务 schema。上述 RLS/所有权规则仍是目标态；
+除 manifest 已列明的表外，不代表当前已对所有表启用 FORCE RLS。
+
 不要用 `scheduled_tasks`、`calendar_events` 或任何业务表充当通用事件总线。
 `trigger_events` 是事件 outbox；`trigger_deliveries` 是投递账本；业务状态仍留在各自权威表。
 

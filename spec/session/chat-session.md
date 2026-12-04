@@ -30,6 +30,21 @@ Session 负责连续对话上下文、消息、附件引用、模型绑定和 Ch
 4. Session 删除前 MUST 通过 CP 取消/收口非终态 ChatRun，并在有界等待后完成删除；不能只删除 UI 状态。
 5. Chat SSE 按 `sessionId` 订阅；Workspace SSE 按 `workspaceId` 订阅，两者不能互充。
 
+### Acting-user 认证上下文（task-1910）
+
+`sessions.user_id` 表示 Session 的人类 owner/可见性上下文，不单独授予 Agent
+代表该用户读取或写入个人数据的权限。
+
+当 Agent 的 `data_partition=acting_user` 时，CP 必须从已验证的 Agent 凭证、
+当前 Session/Run 与显式有效代理关系派生 `acting_for_user_id`。客户端请求体、
+工具参数和模型输出不得提供或覆盖该身份。派生失败、关系无效或用户不匹配时，
+请求必须 fail closed。
+
+代用户执行的 durable audit 记录被代表用户的身份，不记录正文。该上下文只对
+当前被授权的 Session/Run 生效，不改变 Session owner、Agent Owner 或 Workspace
+membership。语义承接 task-1910；主体与实例边界分别沿用 D-2002、
+D-1999/D-2000。
+
 ## 投递语义（投递 = 通知 / 唤醒）
 
 > 来源：PLAN-0660。本节点冻结「一次 @/cc 投递成立」的判据与失败收口；实施与验收证据见该 PLAN。

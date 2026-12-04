@@ -48,6 +48,51 @@
 
 本文其他领域的状态不因 PLAN-0416 局部契约冻结而整体晋升；tool-call/result durable message shape、artifact TTL 及 Runtime source/env provenance 仍由各领域 canonical owner 管理。
 
+## MVP 记忆归属与生命周期（task-1908）
+
+记忆是 CP 持有的主体数据。当前实现只有以 Agent principal 为键的
+`agent_memories`，且只包含 `candidate` / `active`；以下是 task-1916 承接的
+MVP 目标契约，不应据此宣称三层记忆已实现。
+
+### 三层归属
+
+| 归属 | 唯一身份键 | 数据边界 |
+| --- | --- | --- |
+| `user` | `user_id` | 用户本人跨 Agent 的个人记忆 |
+| `agent` | `principal_id` | Agent 自身记忆 |
+| `agent_user` | `principal_id` + `subject_user_id` | Agent 为特定用户维护的记忆 |
+
+`agent_user` 同时属于该用户的数据边界。Agent 只能在认证上下文派生出匹配的
+`acting_for_user_id` 后读取或写入；不得由请求体指定用户。`agent_owner_user_id`
+允许 Owner 管理 Agent 私有记忆，但不能让其读取用户记忆正文。
+
+每条记忆必须有结构化来源引用 `refs`，包括可验证的资源类型、资源 ID、
+相关 Workspace/Session/Run 与定位信息。引用用于来源追踪与权限复核，
+不得退化为无法验证的自由文本来源。
+
+### 生命周期与冲突
+
+目标生命周期为 `candidate → active → stale → superseded → invalidated`。
+只有有效且经授权的 `active` 记忆可被检索；候选、过期、被取代或失效记忆
+不得注入上下文。检索预算、来源 refs 与内容权限必须分别校验。
+
+冲突写入不得静默覆盖或丢弃旧断言。冲突成员通过稳定的冲突组关联；
+明确采纳的新断言可取代旧断言，但旧记录和来源仍可审计。来源资源被删除
+或权限撤销时，相关记忆转为 stale/invalidated，不再参与注入。
+
+用户可导出和删除其 `user` 与 `agent_user` 记忆。删除使用可审计的生命周期
+状态；审计只保留必要元数据，不记录记忆正文。Agent 私有记忆由 Agent
+Owner 按主体治理权限管理；用户分区内容仍受用户授权与 break-glass 规则约束。
+
+### 上下文注入边界
+
+记忆引用不等于内容授权。默认上下文只携带满足预算的引用与必要元数据；
+读取正文必须再次按记忆归属、来源资源权限和当前 acting user 授权。
+任何一层拒绝都必须 fail closed，不得回退到跨用户或跨 Workspace 读取。
+
+三层记忆承接 task-1916，acting-user 解析承接 task-1910，Owner 可见性沿用
+D-2002/task-1855；所有记忆仍受 D-1999/D-2000 的实例边界约束。
+
 ## 当前实现差距
 
 - `AgentContext.apply_event()` 与 Python `EventType` literal 均覆盖 `context.prune` 与 `context.env_updated`；CP Event Store 仍接收自由字符串，跨层机器校验 gap 见下一条。

@@ -23,7 +23,7 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 
 | 实体 | 关键字段 | 约束 |
 |---|---|---|
-| `agent_principals` | `id UUID PK, name, template_id?, template_snapshot JSONB?, created_by_user_id FK users, disabled_at` | 稳定授权主体；可多 Session/Workspace。新建必须冻结所选或 default snapshot；V42 legacy 无可信模板来源时 template 字段可 NULL |
+| `agent_principals` | `id, name, origin, template_id?, template_snapshot?, created_by_user_id, agent_owner_user_id, accepts_delegation, disabled_at` | 主体稳定；创建来源不等于 Owner；新建冻结配置 |
 | `agent-templates`（config 域） | `templates[].roleId` 引用同层 `roles[]` | 一个模板可建多个 principal；修改不回溯既有 snapshot；不存 provider secret |
 | `sessions` | `agent_permissions_snapshot JSONB NULL` | 会话身份由 `session_participants` PRIMARY 承载；`agent_principal_id` 已由 V133 删除。snapshot 是 PRIMARY 绑定时刻冻结的 instance cap；Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
 | `workspace_agents` | PK `(principal_id, workspace_id)`，`permissions_snapshot JSONB NOT NULL`，双 FK RESTRICT | 该 Workspace 的 binding cap；principal grants 子集 |
@@ -31,6 +31,69 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 principal grants、Workspace binding cap、Session instance cap 是三个独立约束面；不引入 `users.type` Agent 身份或 polymorphic membership。
 
 Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root 不变量；fork API、child Session producer 与复制流程由 PLAN-0409 唯一实现。
+
+## MVP 主体责任、数据分区与模板边界（task-1908）
+
+本节是既有主体绑定契约的 MVP amendment。它冻结目标边界，不表示尚未落地的
+数据分区、模板或记忆能力已实现。
+
+### Agent Owner 与数据分区
+
+`agent_owner_user_id` 是 Agent 唯一的人类问责关系；`created_by_user_id`
+只记录创建来源。Owner 不是 Workspace Owner、资源 owner 或默认权限角色。
+Owner 权限按 D-2002 从该字段派生，不按角色名称判断。
+
+Agent 的 `data_partition` 只有以下值：
+
+| 值 | 数据归属 | 代操作要求 |
+| --- | --- | --- |
+| `principal` | Agent principal | 不要求 acting user |
+| `acting_user` | 当前被授权服务的用户 | 必须有认证派生的 `acting_for_user_id` |
+| `workspace` | 当前 Workspace | 必须通过该 Workspace 的成员与 grant 检查 |
+
+默认分区为 `principal`。`acting_for_user_id` 必须由已验证的认证主体、
+有效 Session/Run 与显式代理关系共同派生；请求体、工具参数和模型输出均不得
+自报该值。该上下文只允许访问对应用户的数据，不得借用另一用户的 grant。
+Agent Owner 对用户分区默认只读治理元数据；正文需要用户授权或 break-glass。
+
+### Owner 可见性
+
+- Agent 私有分区归 Agent principal；其 Owner 可读该分区正文。
+- 用户分区归用户；Agent Owner 默认只读治理元数据。
+- 用户授权可开放指定正文；break-glass 必须填写原因、留 durable audit 并通知用户。
+- Workspace 分区按 Workspace membership、资源授权与 grant 判定。
+- `agent_owner_user_id` 本身不扩大 Workspace 或用户分区的内容可见性。
+
+该边界承接 D-2002 与 task-1855；实例隔离沿用 D-1999/D-2000；
+代操作上下文由 task-1910 定义，用户停用与保留由 task-1853 定义。
+
+### Agent 模板与克隆
+
+模板只承载可复用配置，不承载运行或用户数据。配置快照可包括 persona、
+模型意图、工具/技能、hooks、context policy、delegation policy 与默认 grants。
+模板及快照不得包含记忆、日历、便签、token、Run、Session、凭据或审计。
+
+MVP 创建路径固定为：
+
+1. 从模板创建 Agent。
+2. 复制现有 Agent。
+3. Agent 配置另存为模板。
+
+复制只复制获准的配置字段，不复制上述状态与数据。新 Agent 的 Owner 必须按
+D-2002 重新解析；模板来源或被复制 Agent 的 Owner 不自动继承。
+已创建 Agent 的配置快照不随模板后续修改而改变。
+
+本节承接 task-1914；不复制其表字段、API 或迁移清单。
+
+### 守卫 Agent
+
+守卫是带 `origin=SYSTEM_PRESET` 来源的 Agent，分类由模板承载，能力由 grant
+定义，触发由 hooks 决定，启停沿用 Agent 生命周期。系统预置来源与守卫模板
+本身均不授予额外权限。
+
+守卫不得进入组织汇报链或成为可分派目标。旧审批守卫退役由 task-1907 承接；
+四类守卫的模板、grant 与触发实现由对应任务承接。不得新增
+`guard_policy`、`guard_kind` 或通用 `assignable` 主体字段。
 
 ## scope 三档与三段授权（PLAN-0622 增补，实现状态 `partial`）
 

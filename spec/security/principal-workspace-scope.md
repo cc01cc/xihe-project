@@ -49,6 +49,75 @@ CP 当前仍使用 User JWT 作为 API caller 身份；Agent runtime 已有 stab
 
 - **通信作用域与授权作用域分离（PLAN-0646 MVP）**：`conversation_threads.scope_type` 的 `user|agent|workspace` 是**通信寻址**，不是授权 scope；不新增授权原子、不进入 `role_bindings`/`grants`。MVP 只解析 `user`/`agent` 两档（按线/主体归属），`workspace` 档在服务层 fail-closed（`403 THREAD_SCOPE_UNRESOLVED`），能力受众（`workspace:message:receive`）与快照/审计审计面属 V4/V5，延后到全量 thread 语义。
 
+## 5. MVP 主体与组织边界（task-1908）
+
+本节冻结人类、普通 Agent 与守卫 Agent 的主体边界。主体类型和组织位置本身
+不授予能力；具体授权仍按本文件与 `authorization.md` 的 grant 判据执行。
+
+### 主体能力矩阵
+
+| 维度 | 人类 | 普通 Agent | 守卫 Agent |
+| --- | --- | --- | --- |
+| `CLONE` | 人类操作不检查 Agent 自我派生原子 | 新建同主体实例需 `SPAWN_AGENT` 与 `CLONE` | 不接受派生或任务分派 |
+| 多用户服务 | 默认以本人身份行动 | 由 `data_partition` 限定服务对象 | 与普通 Agent 相同，不因守卫身份扩权 |
+| 问责 | 认证主体与操作审计 | `agent_owner_user_id` 是责任人 | Owner 规则相同，`SYSTEM_PRESET` 只记来源 |
+| 组织位置 | 按成员关系加入组织单元 | 显式组织位置，不从层级自动获得权限 | 可在中枢组呈现，不进入汇报链 |
+| 可被分派 | 不作为 Agent spawn 目标 | 目标侧允许时可被分派 | 不可被分派，不接团队任务 |
+| 代决 | 按本人 grant 与授权上下文行动 | 仅按显式 grant、scope 与审批策略 | 只在模板、grant 与触发条件共同允许时决策 |
+| 数据可见性 | 本人数据及逐项授权资源 | 按主体、acting user 或 workspace 分区 | 不因守卫身份读取额外正文 |
+
+人类发起的 Agent 创建、复制或委派使用相应的人类授权原子；
+不检查 Agent 自我派生的 `CLONE`。Agent 对其他 Agent 的委派仍按
+`SPAWN_AGENT` 与目标授权判定。
+
+Agent 无 target 或 target 等于自身时，新建同主体实例都要求
+`SPAWN_AGENT + CLONE`；target 是其他 Agent 时按目标授权判定，不检查
+调用者的 `CLONE`。复用已有子会话不消耗 `CLONE`。
+
+`agent_owner_user_id` 表示 Agent 的问责关系，不等同于资源 owner、
+Workspace Owner 或自动读取用户数据的权限。目标侧接受委派由独立治理判定；
+普通 Agent 的接受状态沿用 task-1889 的 `accepts_delegation`，不引入通用
+`assignable` 主体字段。
+
+### 中枢组
+
+`org_units.kind` 的枚举为 `root | central | team`。MVP 的中枢组是组织内
+业务总容器，不是系统资产仓库，也不是授权角色。
+
+- 每个实例一棵组织树，含一个 `root` 与一个 `central`；`team` 表示具体业务组。
+- 中枢组可显式持有 grant；其 grant 不自动向子 team 继承。
+- 组织树只提供可见范围与授权上下文；组成员关系或树深度不自动授予 action。
+- 守卫 Agent 可在中枢组出现以便识别，但不属于任何 team 的上级、
+  不进入 `reports_to`，也不接受组织任务分派。
+
+该模型承接 task-1909；Owner 与 Workspace Owner 的区别沿用 D-2002。
+
+### 授权与数据边界
+
+组织树回答“哪些组织对象处于本次授权上下文”，不回答“允许执行什么”。
+能力只由已认证主体的 grant atom、资源与适用 scope 求值；主体派生链仍逐级
+求交。Owner、组织位置、系统预置来源和模板分类均不能代替 grant。
+
+禁止新增 `guard_policy`、`guard_kind` 或通用 `assignable` 主体字段。
+守卫分类归 Agent 模板；目标侧接受委派沿 task-1889 的专门治理面；
+权限仍由 grant 求值，触发仍由 hooks 与既有生命周期处理。
+
+### 追溯关系
+
+| 冻结事项 | 既有裁定与实现卡 |
+| --- | --- |
+| 主体矩阵与问责 | D-2002、task-1855、task-1889 |
+| 中枢组与组织位置 | D-2002、task-1909 |
+| Grant 与组织 scope | `authorization.md`、task-1909 |
+| 实例数据边界 | D-1999、D-2000 |
+| 用户生命周期与配额 | task-1853 |
+| Agent 数据分区 | D-2002、task-1855、task-1910 |
+| 模板与守卫分类 | task-1907、task-1914 |
+| 三层记忆 | D-2002、task-1910、task-1916 |
+
+D-1999/D-2000 定义实例部署与持久数据边界；D-2002 定义 Agent Owner。
+本节不重编号、不替代上述裁定，也不把目标态描述成已完成实现。
+
 ## 决策
 
 ### communication-scope-is-not-authorization
@@ -61,6 +130,6 @@ CP 当前仍使用 User JWT 作为 API caller 身份；Agent runtime 已有 stab
 ### scope-columns-retired
 
 - 裁定：`agent_principals.scope` 三档列与 CHECK 已整体删除，不复活。
-- 边界：存量 `PERSONAL` 档形状只作历史记录；归属与可见性由 `owner_user_id` / `created_by_user_id` 表达。
+- 边界：存量 `PERSONAL` 档形状只作历史记录；`agent_owner_user_id` 表达问责，`created_by_user_id` 表达来源，数据分区与可见性按 task-1910 和本文件执行。
 - 反例：重新引入 `scope` 列，或按档位名做授权特判。
 - 被否掉的替代方案：保留档位列——同一语义会有列与绑定两个出处。
