@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../timeouts";
 import {
     addressParticipant,
+    captureOnboardingScreenshot,
     completeFirstRunProviderWizard,
     createDefaultAgentSessionThroughUi,
     exercisePlaywrightMcp,
@@ -208,6 +209,9 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                         body: JSON.stringify(onboardingLayout, null, 2),
                         contentType: "application/json",
                     });
+                    await test
+                        .info()
+                        .attach("onboarding-layout.png", await captureOnboardingScreenshot(page));
                     if (INSTALL_PLAYWRIGHT) {
                         await installPlaywrightMcpFromOnboarding(
                             page,
@@ -217,6 +221,12 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                                     body: JSON.stringify(measurement, null, 2),
                                     contentType: "application/json",
                                 });
+                                await test
+                                    .info()
+                                    .attach(
+                                        "onboarding-runtime-dialog-layout.png",
+                                        await captureOnboardingScreenshot(page),
+                                    );
                             },
                         );
                     }

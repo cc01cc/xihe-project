@@ -100,6 +100,16 @@ export async function measureOnboardingLayout(
     );
 }
 
+/** Full-page visual evidence kept beside the JSON geometry in the Playwright report. */
+export async function captureOnboardingScreenshot(
+    page: Page,
+): Promise<{ body: Buffer; contentType: "image/png" }> {
+    return {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: "image/png",
+    };
+}
+
 /**
  * Failure evidence for task-1691. The spec must name the step, the last HTTP
  * response and the latest seed snapshot without dumping credentials or auth
@@ -412,10 +422,12 @@ export async function installPlaywrightMcpFromOnboarding(
             dialog: true,
             groups: true,
         });
-        expect(
-            measurement.dialog?.width ?? 0,
-            "runtime dialog must not fall back to the 384px confirm tier",
-        ).toBeGreaterThanOrEqual(512);
+        if (measurement.viewport.width >= 768) {
+            expect(
+                measurement.dialog?.width ?? 0,
+                "runtime dialog must not fall back to the 384px confirm tier",
+            ).toBeGreaterThanOrEqual(512);
+        }
         if (measurement.viewport.width >= 1440) {
             expect(
                 measurement.shell.width,

@@ -65,6 +65,7 @@ function mountSection(
         runtimeInstalledBytes?: number;
         runtimeBusy?: boolean;
         runtimeInstallAction?: boolean;
+        compact?: boolean;
     } = {},
 ) {
     return mount(InstanceMcpCatalogSection, {
@@ -96,6 +97,68 @@ beforeEach(() => {
 });
 
 describe("InstanceMcpCatalogSection", () => {
+    it("紧凑模式按分类分组，并折叠非运行时组避免文字墙", async () => {
+        mockedRequest.mockImplementation(async (path) => {
+            if (path === "/instance/mcp/catalog") {
+                return {
+                    version: 1,
+                    updatedAt: "2026-12-01",
+                    entries: [
+                        runtimeEntry,
+                        remoteEntry,
+                        { ...remoteEntry, id: "github", name: "GitHub", category: "Code" },
+                    ],
+                    count: 3,
+                } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mountSection({ runtimeInstalled: false, compact: true });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-group-Browser"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-group-Docs"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-group-Code"]').exists()).toBe(true);
+        const docsToggle = wrapper.get('[data-testid="instance-mcp-catalog-group-toggle-Docs"]');
+        expect(docsToggle.attributes("aria-expanded")).toBe("false");
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-context7"]').exists()).toBe(
+            false,
+        );
+
+        await docsToggle.trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-context7"]').exists()).toBe(
+            true,
+        );
+        wrapper.unmount();
+    });
+
+    it("非紧凑模式保留分组标题但全部展开，避免设置页多一次点击", async () => {
+        mockedRequest.mockImplementation(async (path) => {
+            if (path === "/instance/mcp/catalog") {
+                return {
+                    version: 1,
+                    updatedAt: "2026-12-01",
+                    entries: [runtimeEntry, remoteEntry],
+                    count: 2,
+                } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mountSection({ runtimeInstalled: false });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-context7"]').exists()).toBe(
+            true,
+        );
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-group-toggle-Docs"]').exists(),
+        ).toBe(false);
+        wrapper.unmount();
+    });
+
     it("runtime 未安装时只提供安装动作，不复制 Node 安装请求", async () => {
         const wrapper = mountSection({ runtimeInstalled: false });
         await flushPromises();

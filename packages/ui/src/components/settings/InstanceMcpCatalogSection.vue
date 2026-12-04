@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { BookOpen, Globe2, KeyRound, Plus, RefreshCw, ShieldAlert, Terminal } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
+import { DisclosureChevron } from "@/components/ui/disclosure";
 
 import { ApiError, request } from "../../composables/api";
 import { formatFileSize } from "../../lib/fileSize";
@@ -95,6 +96,8 @@ const props = withDefaults(
         runtimeInstalledBytes?: number;
         runtimeBusy?: boolean;
         runtimeInstallAction?: boolean;
+        /** Onboarding: group, summarise and collapse instead of a flat text wall. */
+        compact?: boolean;
     }>(),
     {
         runtimeInstalled: false,
@@ -102,6 +105,7 @@ const props = withDefaults(
         runtimeInstalledBytes: 0,
         runtimeBusy: false,
         runtimeInstallAction: false,
+        compact: false,
     },
 );
 const emit = defineEmits<{ added: []; installRuntime: [entryId: string] }>();
@@ -122,6 +126,51 @@ const locallyAddedIds = ref<Set<string>>(new Set());
  * verification; `verifiedIds` is populated only after the backend accepted that enabled add.
  */
 const startupVerifiedIds = ref<Set<string>>(new Set());
+const collapsedGroups = ref<Set<string>>(new Set());
+const manuallyExpandedGroups = ref<Set<string>>(new Set());
+
+interface CatalogGroup {
+    id: string;
+    label: string;
+    entries: CatalogEntry[];
+}
+
+const groups = computed<CatalogGroup[]>(() => {
+    const byCategory = new Map<string, CatalogEntry[]>();
+    for (const entry of entries.value) {
+        const key = entry.category?.trim() || "Other";
+        const bucket = byCategory.get(key);
+        if (bucket) bucket.push(entry);
+        else byCategory.set(key, [entry]);
+    }
+    return [...byCategory.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([id, items]) => ({ id, label: id, entries: items }));
+});
+
+/** Compact mode keeps runtime/default groups open and collapses the rest into summaries. */
+function groupExpanded(group: CatalogGroup): boolean {
+    if (!props.compact) return true;
+    if (collapsedGroups.value.has(group.id)) return false;
+    return (
+        manuallyExpandedGroups.value.has(group.id) ||
+        group.entries.some((entry) => entry.runtime || entry.defaultEnabled)
+    );
+}
+
+function toggleGroup(group: CatalogGroup): void {
+    const next = new Set(collapsedGroups.value);
+    const expandedNext = new Set(manuallyExpandedGroups.value);
+    if (groupExpanded(group)) {
+        next.add(group.id);
+        expandedNext.delete(group.id);
+    } else {
+        next.delete(group.id);
+        expandedNext.add(group.id);
+    }
+    collapsedGroups.value = next;
+    manuallyExpandedGroups.value = expandedNext;
+}
 
 const addedIds = computed(() => {
     const ids = new Set<string>();
@@ -365,150 +414,190 @@ onMounted(() => {
             {{ t("settings.mcpCatalog.emptyBody") }}
         </p>
 
-        <div v-else class="grid gap-3 md:grid-cols-2">
-            <Card
-                v-for="entry in entries"
-                :key="entry.id"
-                :data-testid="`instance-mcp-catalog-entry-${entry.id}`"
-                class="min-w-0"
+        <div v-else class="space-y-3">
+            <section
+                v-for="group in groups"
+                :key="group.id"
+                :data-testid="`instance-mcp-catalog-group-${group.id}`"
+                class="rounded-md border border-border"
             >
-                <CardContent class="flex h-full flex-col gap-2 pt-4">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="truncate text-sm font-medium">{{ entry.name }}</span>
-                                <Badge variant="outline" class="font-normal">
-                                    {{ entry.category }}
-                                </Badge>
-                                <Badge :variant="riskVariant(entry.risk)" class="font-normal">
-                                    {{ riskLabel(entry.risk) }}
-                                </Badge>
-                            </div>
-                            <p class="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                                {{ entry.description }}
-                            </p>
-                        </div>
-                        <BookOpen
-                            class="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span class="inline-flex items-center gap-1">
-                            <Globe2 class="size-3.5" aria-hidden="true" />
-                            {{ transportLabel(entry.transport) }}
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                            <ShieldAlert class="size-3.5" aria-hidden="true" />
-                            {{ sideEffectLabel(entry.sideEffect) }}
-                        </span>
-                        <span v-if="entry.runtime" class="inline-flex items-center gap-1">
-                            <Terminal class="size-3.5" aria-hidden="true" />
-                            {{
-                                runtimeVersion
-                                    ? `Node ${runtimeVersion}`
-                                    : t("settings.mcpCatalog.runtimeNode", {
-                                          version: entry.runtime.minVersion || "?",
-                                      })
-                            }}
-                            <span v-if="entry.installSizeBytes">
-                                · {{ formatFileSize(entry.installSizeBytes) }}
-                            </span>
-                            <span v-if="runtimeInstalled && runtimeInstalledBytes">
-                                · {{ formatFileSize(runtimeInstalledBytes) }}
-                            </span>
-                        </span>
-                        <span v-if="entry.browser" class="inline-flex items-center gap-1">
-                            <Globe2 class="size-3.5" aria-hidden="true" />
-                            {{ browserLabel(entry.browser) }}
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                            <KeyRound class="size-3.5" aria-hidden="true" />
-                            {{ credentialLabel(entry) }}
-                        </span>
-                    </div>
-
-                    <p v-if="entry.browser" class="text-xs text-muted-foreground">
-                        {{ t("settings.mcpCatalog.browserPrerequisite") }}
-                    </p>
-                    <ul
-                        v-if="startupVerifiedIds.has(entry.id)"
-                        role="status"
-                        class="text-xs text-muted-foreground"
+                <button
+                    v-if="compact"
+                    type="button"
+                    class="flex w-full items-center gap-2 px-3 py-2 text-left"
+                    :aria-expanded="groupExpanded(group)"
+                    :data-testid="`instance-mcp-catalog-group-toggle-${group.id}`"
+                    @click="toggleGroup(group)"
+                >
+                    <DisclosureChevron :expanded="groupExpanded(group)" />
+                    <span class="text-sm font-medium">{{ group.label }}</span>
+                    <span class="ml-auto text-xs text-muted-foreground">
+                        {{ group.entries.length }}
+                    </span>
+                </button>
+                <div v-else class="flex items-center gap-2 border-b px-3 py-2">
+                    <span class="text-sm font-medium">{{ group.label }}</span>
+                    <span class="ml-auto text-xs text-muted-foreground">
+                        {{ group.entries.length }}
+                    </span>
+                </div>
+                <div v-if="groupExpanded(group)" class="grid gap-3 p-3 md:grid-cols-2">
+                    <Card
+                        v-for="entry in group.entries"
+                        :key="entry.id"
+                        :data-testid="`instance-mcp-catalog-entry-${entry.id}`"
+                        class="min-w-0"
                     >
-                        <li>{{ t("settings.mcpCatalog.startupRegistered") }}</li>
-                        <li>{{ t("settings.mcpCatalog.startupRuntime") }}</li>
-                        <li>{{ t("settings.mcpCatalog.startupVerified") }}</li>
-                        <li>{{ t("settings.mcpCatalog.startupEnabled") }}</li>
-                    </ul>
+                        <CardContent class="flex h-full flex-col gap-2 pt-4">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="truncate text-sm font-medium">{{
+                                            entry.name
+                                        }}</span>
+                                        <Badge variant="outline" class="font-normal">
+                                            {{ entry.category }}
+                                        </Badge>
+                                        <Badge
+                                            :variant="riskVariant(entry.risk)"
+                                            class="font-normal"
+                                        >
+                                            {{ riskLabel(entry.risk) }}
+                                        </Badge>
+                                    </div>
+                                    <p
+                                        class="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground"
+                                    >
+                                        {{ entry.description }}
+                                    </p>
+                                </div>
+                                <BookOpen
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                            </div>
 
-                    <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span class="text-xs text-muted-foreground">
-                            {{ t("settings.mcpCatalog.toolAllowlist") }}:
-                            {{ toolsLabel(entry) }}
-                        </span>
-                        <div class="flex items-center gap-2">
-                            <template v-if="needsRuntime(entry)">
-                                <Badge variant="outline" class="font-normal">
-                                    {{ availabilityLabel(entry) }}
-                                </Badge>
-                                <Button
-                                    v-if="runtimeInstallAction"
-                                    size="sm"
-                                    :disabled="runtimeBusy"
-                                    :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
-                                    @click="requestRuntimeInstall(entry)"
-                                >
-                                    <Loader2
-                                        v-if="runtimeBusy"
-                                        class="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                    <Plus v-else class="size-3.5" aria-hidden="true" />
-                                    {{ t("settings.mcpCatalog.add") }} Node.js
-                                </Button>
-                                <a
-                                    v-else
-                                    href="/resources/mcp"
-                                    class="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                                    :data-testid="`instance-mcp-catalog-runtime-link-${entry.id}`"
-                                >
-                                    Node.js · /resources/mcp
-                                </a>
-                            </template>
-                            <template v-else>
-                                <Badge
-                                    v-if="
-                                        entry.availability !== 'ready' &&
-                                        entry.availability !== 'runtime_required'
-                                    "
-                                    variant="outline"
-                                    class="font-normal"
-                                >
-                                    {{ availabilityLabel(entry) }}
-                                </Badge>
-                                <Badge
-                                    v-else-if="isAdded(entry)"
-                                    variant="secondary"
-                                    class="font-normal"
-                                >
-                                    {{ t("settings.mcpCatalog.added") }}
-                                </Badge>
-                                <Button
-                                    size="sm"
-                                    :disabled="!canAdd(entry)"
-                                    :data-testid="`instance-mcp-catalog-add-${entry.id}`"
-                                    @click="openConfirm(entry)"
-                                >
-                                    <Plus class="size-3.5" aria-hidden="true" />
-                                    {{ t("settings.mcpCatalog.add") }}
-                                </Button>
-                            </template>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+                            <div
+                                class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <span class="inline-flex items-center gap-1">
+                                    <Globe2 class="size-3.5" aria-hidden="true" />
+                                    {{ transportLabel(entry.transport) }}
+                                </span>
+                                <span class="inline-flex items-center gap-1">
+                                    <ShieldAlert class="size-3.5" aria-hidden="true" />
+                                    {{ sideEffectLabel(entry.sideEffect) }}
+                                </span>
+                                <span v-if="entry.runtime" class="inline-flex items-center gap-1">
+                                    <Terminal class="size-3.5" aria-hidden="true" />
+                                    {{
+                                        runtimeVersion
+                                            ? `Node ${runtimeVersion}`
+                                            : t("settings.mcpCatalog.runtimeNode", {
+                                                  version: entry.runtime.minVersion || "?",
+                                              })
+                                    }}
+                                    <span v-if="entry.installSizeBytes">
+                                        · {{ formatFileSize(entry.installSizeBytes) }}
+                                    </span>
+                                    <span v-if="runtimeInstalled && runtimeInstalledBytes">
+                                        · {{ formatFileSize(runtimeInstalledBytes) }}
+                                    </span>
+                                </span>
+                                <span v-if="entry.browser" class="inline-flex items-center gap-1">
+                                    <Globe2 class="size-3.5" aria-hidden="true" />
+                                    {{ browserLabel(entry.browser) }}
+                                </span>
+                                <span class="inline-flex items-center gap-1">
+                                    <KeyRound class="size-3.5" aria-hidden="true" />
+                                    {{ credentialLabel(entry) }}
+                                </span>
+                            </div>
+
+                            <p v-if="entry.browser" class="text-xs text-muted-foreground">
+                                {{ t("settings.mcpCatalog.browserPrerequisite") }}
+                            </p>
+                            <ul
+                                v-if="startupVerifiedIds.has(entry.id)"
+                                role="status"
+                                class="text-xs text-muted-foreground"
+                            >
+                                <li>{{ t("settings.mcpCatalog.startupRegistered") }}</li>
+                                <li>{{ t("settings.mcpCatalog.startupRuntime") }}</li>
+                                <li>{{ t("settings.mcpCatalog.startupVerified") }}</li>
+                                <li>{{ t("settings.mcpCatalog.startupEnabled") }}</li>
+                            </ul>
+
+                            <div
+                                class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1"
+                            >
+                                <span class="text-xs text-muted-foreground">
+                                    {{ t("settings.mcpCatalog.toolAllowlist") }}:
+                                    {{ toolsLabel(entry) }}
+                                </span>
+                                <div class="flex items-center gap-2">
+                                    <template v-if="needsRuntime(entry)">
+                                        <Badge variant="outline" class="font-normal">
+                                            {{ availabilityLabel(entry) }}
+                                        </Badge>
+                                        <Button
+                                            v-if="runtimeInstallAction"
+                                            size="sm"
+                                            :disabled="runtimeBusy"
+                                            :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
+                                            @click="requestRuntimeInstall(entry)"
+                                        >
+                                            <Loader2
+                                                v-if="runtimeBusy"
+                                                class="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            <Plus v-else class="size-3.5" aria-hidden="true" />
+                                            {{ t("settings.mcpCatalog.add") }} Node.js
+                                        </Button>
+                                        <a
+                                            v-else
+                                            href="/resources/mcp"
+                                            class="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                                            :data-testid="`instance-mcp-catalog-runtime-link-${entry.id}`"
+                                        >
+                                            Node.js · /resources/mcp
+                                        </a>
+                                    </template>
+                                    <template v-else>
+                                        <Badge
+                                            v-if="
+                                                entry.availability !== 'ready' &&
+                                                entry.availability !== 'runtime_required'
+                                            "
+                                            variant="outline"
+                                            class="font-normal"
+                                        >
+                                            {{ availabilityLabel(entry) }}
+                                        </Badge>
+                                        <Badge
+                                            v-else-if="isAdded(entry)"
+                                            variant="secondary"
+                                            class="font-normal"
+                                        >
+                                            {{ t("settings.mcpCatalog.added") }}
+                                        </Badge>
+                                        <Button
+                                            size="sm"
+                                            :disabled="!canAdd(entry)"
+                                            :data-testid="`instance-mcp-catalog-add-${entry.id}`"
+                                            @click="openConfirm(entry)"
+                                        >
+                                            <Plus class="size-3.5" aria-hidden="true" />
+                                            {{ t("settings.mcpCatalog.add") }}
+                                        </Button>
+                                    </template>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </section>
         </div>
 
         <AlertDialog :open="Boolean(confirming)" @update:open="closeConfirm">

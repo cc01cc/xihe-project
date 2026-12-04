@@ -190,11 +190,28 @@ async function openRecommendations() {
     return wrapper;
 }
 
+async function reachProviderSuccess() {
+    routeMock.query = { providerSetup: "1" };
+    const wrapper = mountView();
+    await settle();
+    await wrapper.find("#first-run-provider-key").setValue("sk-test");
+    await wrapper.find("form").trigger("submit");
+    await settle();
+    return wrapper;
+}
+
 function requestsFor(path: string): number {
     return mockedRequest.mock.calls.filter(([candidate]) => candidate === path).length;
 }
 
 describe("OnboardingView validation (BL-151)", () => {
+    it("布局标志只在 providerSetup 完成态出现，不改变首登表单语义", () => {
+        const wrapper = mountView();
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-md");
+        expect(wrapper.find('[data-testid="onboarding-provider-body"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(false);
+    });
+
     it("uses the existing onboarding shell for the first-run entry", () => {
         routeMock.query = { firstRun: "1" };
         const wrapper = mountView();
@@ -286,6 +303,50 @@ describe("OnboardingView validation (BL-151)", () => {
 });
 
 describe("OnboardingView managed MCP runtime", () => {
+    it("宽屏完成态使用双列主容器，不再固定 512px 窄柱", async () => {
+        const wrapper = await reachProviderSuccess();
+
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-5xl");
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("w-full");
+        expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
+            "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]",
+        );
+        expect(wrapper.get('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("凭据表单阶段保持紧凑单列，避免未完成时铺开成工作台", async () => {
+        routeMock.query = { providerSetup: "1" };
+        const wrapper = mountView();
+        await settle();
+
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-lg");
+        expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
+            "space-y-4",
+        );
+        wrapper.unmount();
+    });
+    it.each([
+        ["1972", "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"],
+        ["1440", "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"],
+        ["1024", "space-y-4"],
+    ])("%s 视口按 Tailwind 断点选择列布局，不产生横向溢出", async (width, expectedClass) => {
+        const wrapper = await reachProviderSuccess();
+        expect(wrapper.get("main").classes()).toContain("px-4");
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("w-full");
+        expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-5xl");
+        if (Number(width) >= 1024) {
+            expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
+                "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]",
+            );
+        } else {
+            expect(wrapper.get('[data-testid="onboarding-provider-body"]').classes()).toContain(
+                expectedClass,
+            );
+        }
+        wrapper.unmount();
+    });
+
     it("surfaces an Agent-binding failure as its own 智能体配置存在问题 copy", async () => {
         routeMock.query = { providerSetup: "1" };
         setupProviderMock.mockResolvedValue({
@@ -393,6 +454,16 @@ describe("OnboardingView managed MCP runtime", () => {
         await settle();
 
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-confirm"]').exists()).toBe(true);
+        expect(
+            wrapper
+                .get('[data-testid="onboarding-mcp-runtime-confirm"]')
+                .attributes("data-dialog-width"),
+        ).toBe("config");
+        expect(wrapper.get('[data-testid="onboarding-mcp-runtime-body"]').classes()).toContain(
+            "overflow-y-auto",
+        );
+        expect(wrapper.get('[data-testid="onboarding-mcp-runtime-summary"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="onboarding-mcp-runtime-consent"]').exists()).toBe(true);
         expect(wrapper.text()).not.toContain("installDir");
         expect(wrapper.text()).not.toContain("C:\\Users");
         expect(wrapper.text()).not.toContain("NODE_RUNTIME_MISSING");
