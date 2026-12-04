@@ -10,14 +10,20 @@ import ReasoningPart from "../components/parts/ReasoningPart.vue";
 const i18n = createI18n({
     legacy: false,
     locale: "zh",
-    messages: { zh: { chat: { reasoning: "思考" } } },
+    messages: {
+        zh: { chat: { reasoning: "思考", followUpStatusCancelled: "已取消" } },
+    },
 });
 
 function mountPart(
     content: string,
     actor?: { name: string; initials: string; kind?: "HUMAN" | "AGENT"; principalId?: string },
+    extra: Record<string, unknown> = {},
 ) {
-    return mount(ReasoningPart, { props: { content, actor }, global: { plugins: [i18n] } });
+    return mount(ReasoningPart, {
+        props: { content, actor, ...extra },
+        global: { plugins: [i18n] },
+    });
 }
 
 describe("ReasoningPart", () => {
@@ -45,6 +51,19 @@ describe("ReasoningPart", () => {
     it("renders empty content without crashing", () => {
         const wrapper = mountPart("");
         expect(wrapper.find('[data-testid="process-reasoning"]').exists()).toBe(true);
+    });
+
+    it("uses a run-state summary instead of a partial cancelled token", () => {
+        const wrapper = mountPart("The", undefined, {
+            runStatus: "cancelled",
+            terminalOutcome: "cancelled",
+        });
+
+        expect(wrapper.get('[data-testid="process-row-summary"]').text()).toBe("已取消");
+        expect(wrapper.text()).not.toContain("The");
+        expect(
+            wrapper.get('[data-testid="process-reasoning"]').attributes("data-process-kind"),
+        ).toBe("reasoning");
     });
 
     it("renders the actor badge when an actor is given (BL-286)", () => {

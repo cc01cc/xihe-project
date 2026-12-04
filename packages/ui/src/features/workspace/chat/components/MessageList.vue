@@ -20,6 +20,7 @@ import ContextTruncationNotice from "./ContextTruncationNotice.vue";
 import MessageSearch from "./MessageSearch.vue";
 import RunGroupHeader from "./RunGroupHeader.vue";
 import RunTerminalChip from "./RunTerminalChip.vue";
+import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import RunAnchorItem from "./RunAnchorItem.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import { terminalMarkerOf, type TerminalMarker } from "../runStateView";
@@ -185,9 +186,8 @@ const entries = computed<Entry[]>(() => {
 });
 
 /**
- * PLAN-0659 T1.1：按 `runId` 把消息切成相邻段（消息本身即时间序；同一 run 的思考/命令/工具行
- * 都挂在它的 assistant 消息里，所以分组只需切消息）。**run 数 ≤1 时不分组**（design 反证：
- * 单 run 不增噪音，现有观感不变）。
+ * 按 `runId` 把消息切成相邻段。run 容器是终态、checkpoint、恢复/重试的唯一 owner；
+ * 单 run 和多 run 都走同一条路径，避免消息行各自重复渲染同一 run 的状态。
  */
 const runsById = computed(() => {
     const map = new Map<string, SessionRunSummary>();
@@ -207,24 +207,48 @@ function runOutcomeOf(runId: string, groupMessages: Message[]): string | undefin
     return groupMessages.find((message) => message.terminalOutcome)?.terminalOutcome ?? undefined;
 }
 
-/** 失败/取消默认折叠成只剩 run 头（用户只需要知道失败，不需要重看过程）。 */
-function defaultCollapsed(runId: string, groupMessages: Message[]): boolean {
+/** 多 run 时失败/取消默认折叠；单 run 保持原内容可见。 */
+function defaultCollapsed(
+    runId: string,
+    groupMessages: Message[],
+    collapseTerminal: boolean,
+): boolean {
+    if (!collapseTerminal) return false;
     const status = runStatusOf(runId, groupMessages);
     if (status === "failed" || status === "cancelled") return true;
     const outcome = runOutcomeOf(runId, groupMessages);
     return outcome === "error" || outcome === "cancelled";
 }
 
+function retryMessageId(groupMessages: Message[]): string | undefined {
+    for (let index = groupMessages.length - 1; index >= 0; index -= 1) {
+        const message = groupMessages[index];
+        if (
+            message &&
+            message.role === "assistant" &&
+            message.terminalOutcome !== "ambiguous" &&
+            message.error &&
+            message.retryable
+        ) {
+            return message.id;
+        }
+    }
+    return undefined;
+}
+
 /** 用户手动切换的折叠覆盖（组件内 Map，不落 localStorage；跨会话切换自然失效）。 */
 const collapsedOverrides = ref(new Map<string, boolean>());
 
-function isCollapsed(runId: string, groupMessages: Message[]): boolean {
-    return collapsedOverrides.value.get(runId) ?? defaultCollapsed(runId, groupMessages);
+function isCollapsed(runId: string, groupMessages: Message[], collapseTerminal: boolean): boolean {
+    return (
+        collapsedOverrides.value.get(runId) ??
+        defaultCollapsed(runId, groupMessages, collapseTerminal)
+    );
 }
 
-function toggleRun(runId: string, groupMessages: Message[]): void {
+function toggleRun(runId: string, groupMessages: Message[], collapseTerminal: boolean): void {
     const next = new Map(collapsedOverrides.value);
-    next.set(runId, !isCollapsed(runId, groupMessages));
+    next.set(runId, !isCollapsed(runId, groupMessages, collapseTerminal));
     collapsedOverrides.value = next;
 }
 
@@ -254,13 +278,20 @@ interface RunHeaderModel {
     terminalAt?: string | null;
     principalName?: string;
     collapsed: boolean;
+    collapseTerminal: boolean;
 }
 
 type Row =
     | { type: "date"; date: string; id: string; key: string }
     | { type: "anchor"; anchor: DerivedRunAnchor; key: string }
     | { type: "header"; header: RunHeaderModel; groupMessages: Message[]; key: string }
-    | { type: "message"; msg: Message; indented: boolean; key: string };
+    | {
+          type: "message";
+          msg: Message;
+          indented: boolean;
+          retryOwnerId?: string;
+          key: string;
+      };
 
 /**
  * task-1 / D-1846：一行的**时间读数**（anchor 排序与插入点用）。
@@ -359,15 +390,14 @@ const rows = computed<Row[]>(() => {
         else groups.push({ runId, entries: [entry] });
     }
 
-    const distinctRuns = new Set(groups.map((group) => group.runId).filter(Boolean));
-    const groupingEnabled = distinctRuns.size >= 2;
-
+    const collapseTerminal = new Set(groups.map((group) => group.runId).filter(Boolean)).size > 1;
     const result: Row[] = [];
     for (const group of groups) {
         const groupMessages = group.entries
             .filter((entry): entry is { type: "message"; msg: Message } => entry.type === "message")
             .map((entry) => entry.msg);
-        if (groupingEnabled && group.runId) {
+        const retryOwnerId = retryMessageId(groupMessages);
+        if (group.runId) {
             const runId = group.runId;
             const summary = runsById.value.get(runId);
             const status = runStatusOf(runId, groupMessages) ?? null;
@@ -380,7 +410,8 @@ const rows = computed<Row[]>(() => {
                 createdAt: summary?.createdAt ?? null,
                 terminalAt: summary?.terminalAt ?? null,
                 principalName: principalNameOf(groupMessages),
-                collapsed: isCollapsed(runId, groupMessages),
+                collapsed: isCollapsed(runId, groupMessages, collapseTerminal),
+                collapseTerminal,
             };
             result.push({ type: "header", header, groupMessages, key: `header-${runId}` });
             if (header.collapsed) continue;
@@ -392,7 +423,8 @@ const rows = computed<Row[]>(() => {
                 result.push({
                     type: "message",
                     msg: entry.msg,
-                    indented: groupingEnabled && Boolean(group.runId),
+                    indented: Boolean(group.runId),
+                    retryOwnerId,
                     key: entry.msg.id,
                 });
             }
@@ -774,17 +806,23 @@ watch(
                                     :terminal-at="row.header.terminalAt"
                                     :principal-name="row.header.principalName"
                                     :collapsed="row.header.collapsed"
-                                    @toggle="toggleRun(row.header.runId, row.groupMessages)"
+                                    @toggle="
+                                        toggleRun(
+                                            row.header.runId,
+                                            row.groupMessages,
+                                            row.header.collapseTerminal,
+                                        )
+                                    "
                                 />
-                                <!--
-                                    BL-406：折叠壳之外（run 头摘要行下方）也要有终态芯片 ——
-                                    判据要求「常显」，而折叠时消息行整体不渲染，芯片会一起消失。
-                                    与消息行尾用同一组件（同 testid/文案/色阶/`data-run-outcome`）。
-                                -->
                                 <RunTerminalChip
-                                    v-if="row.header.collapsed && row.header.terminalMarker"
+                                    v-if="row.header.terminalMarker"
                                     :outcome="row.header.terminalMarker"
                                     class="ml-1"
+                                />
+                                <RunCheckpointMarker
+                                    :run-id="row.header.runId"
+                                    :session-id="row.groupMessages[0]?.sessionId"
+                                    @revert="emit('revert', $event)"
                                 />
                                 <ContextTruncationNotice
                                     :truncation="truncationFor(row.header.runId)"
@@ -838,12 +876,12 @@ watch(
                                         :show-actor="multiActor"
                                         :is-streaming="row.msg.isStreaming"
                                         :branch-busy="branchBusy"
+                                        :show-retry="row.msg.id === row.retryOwnerId"
                                         @approve="emit('approve', $event)"
                                         @reject="emit('reject', $event)"
                                         @delete="emit('delete', $event)"
                                         @retry="emit('retry', $event)"
                                         @branch="emit('branch', $event)"
-                                        @revert="emit('revert', $event)"
                                     />
                                 </div>
                             </MessageScrollerItem>

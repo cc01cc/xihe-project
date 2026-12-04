@@ -477,11 +477,12 @@ describe("MessageItem responder identity", () => {
     });
 });
 
-// ── PLAN-0631 M1-C (D31-02) ────────────────────────────────────────────────
-describe("MessageItem terminal markers", () => {
-    function mountTerminal(message: Partial<Message>) {
+// Run-level status is owned by MessageList; a message row must never re-render it.
+describe("MessageItem run-level ownership", () => {
+    function mountMessage(message: Partial<Message>, showRetry = true) {
         return mount(MessageItem, {
             props: {
+                showRetry,
                 message: {
                     id: "message-terminal",
                     sessionId: "session-1",
@@ -495,51 +496,38 @@ describe("MessageItem terminal markers", () => {
         });
     }
 
-    it("marks a partial run at the row end, with label + title from the resolver", () => {
-        const wrapper = mountTerminal({ runStatus: "partial", terminalOutcome: "partial" });
-
-        const marker = wrapper.get('[data-testid="message-terminated"]');
-        expect(marker.attributes("data-run-outcome")).toBe("partial");
-        expect(marker.text()).toBe(i18n.global.t("chat.derivedStateOutcome.partial"));
-        // Screen reader + hover get the same sentence; the icon is the only colour cue.
-        expect(marker.attributes("aria-label")).toBe(marker.text());
-        expect(marker.attributes("title")).toBe(marker.text());
-        expect(marker.find("svg").exists()).toBe(true);
-        wrapper.unmount();
-    });
-
-    it("marks a cancelled run at the row end", () => {
-        const wrapper = mountTerminal({ runStatus: "cancelled", terminalOutcome: "cancelled" });
-
-        const marker = wrapper.get('[data-testid="message-terminated"]');
-        expect(marker.attributes("data-run-outcome")).toBe("cancelled");
-        expect(marker.text()).toBe(i18n.global.t("chat.followUpStatusCancelled"));
-        expect(marker.attributes("title")).toBe(marker.text());
-        wrapper.unmount();
-    });
-
-    it("stays silent for a succeeded run and defers to the error box for a failed one", () => {
-        const succeeded = mountTerminal({ runStatus: "succeeded", terminalOutcome: "success" });
-        expect(succeeded.find('[data-testid="message-terminated"]').exists()).toBe(false);
-        succeeded.unmount();
-
-        const failed = mountTerminal({
+    it("does not render run terminal or checkpoint markers", () => {
+        const wrapper = mountMessage({
+            runId: "run-a",
             runStatus: "failed",
             terminalOutcome: "error",
             error: "provider failed",
             errorCode: "AGENT_STREAM_FAILED",
+            retryable: true,
         });
-        expect(failed.find('[data-testid="message-terminated"]').exists()).toBe(false);
-        expect(failed.find('[data-testid="message-error"]').exists()).toBe(true);
-        failed.unmount();
+
+        expect(wrapper.find('[data-testid="message-terminated"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="run-checkpoint-marker"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="message-error"]').exists()).toBe(true);
+        wrapper.unmount();
     });
 
-    it("renders no marker for a run that is still live or has no status", () => {
-        for (const runStatus of ["streaming", "awaiting_approval", undefined] as const) {
-            const wrapper = mountTerminal({ runStatus });
-            expect(wrapper.find('[data-testid="message-terminated"]').exists()).toBe(false);
-            wrapper.unmount();
-        }
+    it("can suppress the retry action when MessageList assigns it to another message", () => {
+        const message = {
+            runId: "run-a",
+            runStatus: "failed" as const,
+            terminalOutcome: "error" as const,
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            retryable: true,
+        };
+        const owner = mountMessage(message);
+        expect(owner.find('[data-testid="message-retry-button"]').exists()).toBe(true);
+        owner.unmount();
+
+        const suppressed = mountMessage(message, false);
+        expect(suppressed.find('[data-testid="message-retry-button"]').exists()).toBe(false);
+        suppressed.unmount();
     });
 });
 

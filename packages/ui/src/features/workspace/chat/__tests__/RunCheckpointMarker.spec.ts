@@ -134,10 +134,37 @@ describe("RunCheckpointMarker", () => {
                 .find('[data-testid="run-checkpoint-marker"]')
                 .attributes("data-checkpoint-kind"),
         ).toBe("degraded");
+        expect(
+            wrapper
+                .find('[data-testid="run-checkpoint-marker"]')
+                .attributes("data-checkpoint-level"),
+        ).toBe("secondary");
         expect(wrapper.find('[data-testid="run-checkpoint-revert-entry"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="run-checkpoint-unavailable"]').text()).toContain(
             "Git unavailable",
         );
+    });
+
+    it("keeps a partial revert as the warning level", () => {
+        useCheckpointStore().mergeEvent({
+            runId: RUN_ID,
+            sessionId: SESSION_ID,
+            state: "captured" as const,
+            changedCount: 3,
+            sliceRef: SLICE_REF,
+            revert: {
+                state: "partial" as const,
+                at: "2026-12-04T00:00:00Z",
+                counts: { restored: 2, deleted: 0, failed: 1 },
+                ref: null,
+            },
+        });
+        const wrapper = mountMarker();
+        expect(
+            wrapper
+                .find('[data-testid="run-checkpoint-marker"]')
+                .attributes("data-checkpoint-level"),
+        ).toBe("warning");
     });
 
     it.each([

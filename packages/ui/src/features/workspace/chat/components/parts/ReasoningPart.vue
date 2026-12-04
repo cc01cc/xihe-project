@@ -17,21 +17,35 @@ const props = defineProps<{
      */
     actor?: ProcessRowActor;
     motionState?: MotionState;
+    runStatus?: string | null;
+    terminalOutcome?: string | null;
 }>();
 
 const { t } = useI18n();
 
+const cancelled = computed(
+    () =>
+        props.runStatus === "cancelled" ||
+        props.runStatus === "interrupted" ||
+        props.terminalOutcome === "cancelled",
+);
+
 /** 折叠行摘要 = 第一段非空文本（再截断，交给 ProcessRow 的 truncate）。 */
 const summary = computed(() => {
+    if (cancelled.value) return t("chat.followUpStatusCancelled");
     const line = props.content.split("\n").find((item) => item.trim());
     return line ? line.trim().slice(0, 80) : "";
 });
+
+const motionState = computed<MotionState>(() =>
+    cancelled.value ? "cancelled" : (props.motionState ?? "thinking"),
+);
 </script>
 
 <template>
     <ProcessRow
         kind="reasoning"
-        :motion-state="props.motionState ?? 'thinking'"
+        :motion-state="motionState"
         :label="t('chat.reasoning')"
         :summary="summary"
         expandable

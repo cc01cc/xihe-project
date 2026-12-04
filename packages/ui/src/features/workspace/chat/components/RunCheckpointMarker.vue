@@ -111,6 +111,13 @@ watch(
         v-if="record"
         data-testid="run-checkpoint-marker"
         :data-checkpoint-kind="kind"
+        :data-checkpoint-level="
+            kind === 'degraded' || kind === 'expired'
+                ? 'secondary'
+                : isPartialRevert
+                  ? 'warning'
+                  : undefined
+        "
         class="mt-1.5 flex flex-wrap items-center gap-2 text-xs"
     >
         <template
@@ -204,9 +211,9 @@ watch(
             <span
                 data-testid="run-checkpoint-unavailable"
                 :title="unrollableTitle"
-                class="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-foreground"
+                class="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-muted-foreground"
             >
-                <CircleAlert class="size-3.5 shrink-0" aria-hidden="true" />
+                <CircleAlert class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 {{
                     kind === "expired"
                         ? t("chat.checkpointReasonExpired")

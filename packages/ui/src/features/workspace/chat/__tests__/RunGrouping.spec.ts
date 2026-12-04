@@ -75,8 +75,12 @@ function mountList(messages: Message[], runs: SessionRunSummary[]) {
                 MessageSearch: true,
                 Marker: { template: "<div><slot /></div>" },
                 MessageItem: {
-                    props: ["message"],
-                    template: `<div data-testid="stub-message">{{ message.id }}</div>`,
+                    props: ["message", "showRetry"],
+                    template: `<div data-testid="stub-message" :data-retry="showRetry ? 'true' : 'false'">{{ message.id }}</div>`,
+                },
+                RunCheckpointMarker: {
+                    props: ["runId", "sessionId"],
+                    template: `<div data-testid="stub-checkpoint" :data-run-id="runId" />`,
                 },
             },
         },
@@ -194,17 +198,63 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(wrapper.findAll('[data-testid="run-group-body"]')).toHaveLength(3);
     });
 
-    it("does not group (no header, no indent) when the session has a single run", () => {
+    it("uses one run container even when the session has a single run", () => {
         const wrapper = mountList(
             [message("a-user", RUN_A, "user"), message("a-assistant", RUN_A, "assistant")],
             [runSummary(RUN_A, "succeeded", "success")],
         );
 
-        expect(wrapper.find('[data-testid="run-header"]').exists()).toBe(false);
-        expect(
-            wrapper.find('[data-testid="run-group-body"]').attributes("class") ?? "",
-        ).not.toContain("border-l");
+        expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="run-group-body"]').attributes("class") ?? "").toContain(
+            "border-l",
+        );
         expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(2);
+    });
+
+    it("keeps exactly one terminal chip and one checkpoint shell per run", () => {
+        const wrapper = mountList(
+            [
+                message("a-user", RUN_A, "user"),
+                message("a-assistant", RUN_A, "assistant"),
+                message("a-assistant-2", RUN_A, "assistant"),
+            ],
+            [runSummary(RUN_A, "cancelled", "cancelled")],
+        );
+
+        expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="message-terminated"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="stub-checkpoint"]')).toHaveLength(1);
+        // 单 run 仍保留原内容可见性；折叠只属于多 run 的既有语义。
+        expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(3);
+    });
+
+    it("assigns retry to one message when several messages carry the same run error", () => {
+        const failedA = {
+            ...message("a-failed-1", RUN_A, "assistant"),
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            retryable: true,
+            runStatus: "failed" as const,
+            terminalOutcome: "error" as const,
+        };
+        const failedB = {
+            ...message("a-failed-2", RUN_A, "assistant"),
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            retryable: true,
+            runStatus: "failed" as const,
+            terminalOutcome: "error" as const,
+        };
+        const wrapper = mountList(
+            [message("a-user", RUN_A, "user"), failedA, failedB],
+            [runSummary(RUN_A, "failed", "error")],
+        );
+
+        const messages = wrapper.findAll('[data-testid="stub-message"]');
+        expect(messages.filter((node) => node.attributes("data-retry") === "true")).toHaveLength(1);
+        expect(messages.find((node) => node.attributes("data-retry") === "true")?.text()).toBe(
+            "a-failed-2",
+        );
     });
 });
 
@@ -257,11 +307,11 @@ describe("MessageList terminal chip under default collapse (BL-406)", () => {
             "折叠摘要行属于该 run 的 block",
         ).not.toBeNull();
 
-        // 展开后由消息行尾的芯片接手（MessageItem.spec 覆盖行尾语义），摘要行不再重复渲染。
+        // run header 始终是终态 owner；展开只显示正文，不新增第二枚芯片。
         await cancelledHeader.get('[data-testid="run-header-toggle"]').trigger("click");
         expect(
-            wrapper.find(`[data-run-block="${RUN_B}"] [data-testid="message-terminated"]`).exists(),
-        ).toBe(false);
+            wrapper.findAll(`[data-run-block="${RUN_B}"] [data-testid="message-terminated"]`),
+        ).toHaveLength(1);
         wrapper.unmount();
     });
 

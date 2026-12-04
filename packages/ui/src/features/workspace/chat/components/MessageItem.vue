@@ -7,15 +7,12 @@ import { participantDisplayName, participantInitials } from "../../components/pa
 import { formatTime } from "../../../../lib/dateFormat";
 import { formatFileSize } from "../../../../lib/fileSize";
 import { mappedErrorCopy } from "../../../../lib/errorMessages";
-import { terminalMarkerOf } from "../runStateView";
-import RunTerminalChip from "./RunTerminalChip.vue";
 import TextPart from "./parts/TextPart.vue";
 import ReasoningPart from "./parts/ReasoningPart.vue";
 import ArtifactPart from "./parts/ArtifactPart.vue";
 import CitationPart from "./parts/CitationPart.vue";
 import ToolCallHost from "./ToolCallHost.vue";
 import ShortIdText from "../../../../components/ShortIdText.vue";
-import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import VoiceOutput from "../../../../components/multimodal/VoiceOutput.vue";
 import {
     Attachment,
@@ -48,30 +45,37 @@ import AttachmentPreviewDialog from "./AttachmentPreviewDialog.vue";
 import { actorOf } from "../actorView";
 import type { ResolvedDelivery } from "../deliveryView";
 
-const props = defineProps<{
-    message: Message;
-    isStreaming?: boolean;
-    branchBusy?: boolean;
-    /**
-     * PLAN-0631 D31-09: the session participant CP attributed this message to, resolved by
-     * the list from the roster. `undefined` = no attribution (history has none, BL-197)
-     * and then **no** identity row is rendered — PRIMARY is never assumed.
-     */
-    responder?: SessionParticipantView;
-    /**
-     * PLAN-0659 T1.2：给**过程行**挂 actor 徽标。只在混主体线程为 true（单主体线程重复
-     * 标注同一个人是噪音）；消息身份行不受此开关影响（它一直按服务端归因渲染）。
-     */
-    showActor?: boolean;
-    /**
-     * PLAN-0659 T1.3：消息头投递语义（发送/抄送/被 @），由列表按 durable `delivery`
-     * + 花名册解析成**显示名**后传入；`undefined` = 不渲染投递行。
-     *
-     * TO/CC 已在 `messages.delivery` jsonb 持久（V120 / PLAN-0665 D3），跨刷新仍在
-     * （BL-239 已关账）；@ 仍从正文 + 花名册重建、不入库。
-     */
-    delivery?: ResolvedDelivery;
-}>();
+const props = withDefaults(
+    defineProps<{
+        message: Message;
+        isStreaming?: boolean;
+        branchBusy?: boolean;
+        /**
+         * PLAN-0631 D31-09: the session participant CP attributed this message to, resolved by
+         * the list from the roster. `undefined` = no attribution (history has none, BL-197)
+         * and then **no** identity row is rendered — PRIMARY is never assumed.
+         */
+        responder?: SessionParticipantView;
+        /**
+         * PLAN-0659 T1.2：给**过程行**挂 actor 徽标。只在混主体线程为 true（单主体线程重复
+         * 标注同一个人是噪音）；消息身份行不受此开关影响（它一直按服务端归因渲染）。
+         */
+        showActor?: boolean;
+        /**
+         * PLAN-0659 T1.3：消息头投递语义（发送/抄送/被 @），由列表按 durable `delivery`
+         * + 花名册解析成**显示名**后传入；`undefined` = 不渲染投递行。
+         *
+         * TO/CC 已在 `messages.delivery` jsonb 持久（V120 / PLAN-0665 D3），跨刷新仍在
+         * （BL-239 已关账）；@ 仍从正文 + 花名册重建、不入库。
+         */
+        delivery?: ResolvedDelivery;
+        /** Run 级重试只由 MessageList 选中的一条消息承载，避免同一 run 多次出现。 */
+        showRetry?: boolean;
+    }>(),
+    {
+        showRetry: true,
+    },
+);
 const { t } = useI18n();
 
 /**
@@ -135,7 +139,6 @@ const emit = defineEmits<{
     delete: [id: string];
     retry: [id: string];
     branch: [id: string];
-    revert: [sliceRef: string];
 }>();
 
 /**
@@ -241,23 +244,6 @@ const hasBubbleContent = computed(
     () => Boolean(props.message.content) || Boolean(props.message.parts?.length),
 );
 
-/**
- * PLAN-0631 D31-02 (M1-C) / BL-406: the two end states that left the transcript without any
- * visible conclusion. A `partial` or `cancelled` run keeps whatever it produced and then
- * just stops, so the message row used to read like a finished answer.
- *
- * Deliberately only these two:
- *  - `succeeded` stays silent (no news is good news, D31-02);
- *  - `failed` / `ambiguous` already have the error box + recovery banner (D31-02/05).
- *
- * The resolver (`terminalMarkerOf`) is shared with the collapsed run shell in `MessageList`,
- * so both surfaces mark exactly the same runs. Wording/colour live in `RunTerminalChip`
- * (`runStateLabelKey`, D31-01): no new status names and no new colour values.
- */
-const terminalMarker = computed(() =>
-    terminalMarkerOf(props.message.runStatus, props.message.terminalOutcome),
-);
-
 function isImage(type: string) {
     return type.startsWith("image/");
 }
@@ -305,6 +291,7 @@ const canDelete = computed(() => !isMarker.value && props.message.role !== "syst
  * that sets `retryable:true` on an ambiguous outcome must not re-open the button.
  */
 const canRetry = computed(() => {
+    if (!props.showRetry) return false;
     if (props.message.terminalOutcome === "ambiguous") return false;
     return Boolean(props.message.error && props.message.retryable);
 });
@@ -593,6 +580,8 @@ onUnmounted(() => {
                                 v-if="part.type === 'reasoning'"
                                 :content="part.content"
                                 :actor="actorForRows"
+                                :run-status="message.runStatus"
+                                :terminal-outcome="message.terminalOutcome"
                             />
                             <ArtifactPart v-if="part.type === 'artifact'" :part="part" />
                             <CitationPart v-if="part.type === 'citation'" :index="part.index" />
@@ -776,26 +765,6 @@ onUnmounted(() => {
                     @reject="emit('reject', $event)"
                 />
             </div>
-
-            <!-- Workspace slice status and restore entry stay beside the message. -->
-            <RunCheckpointMarker
-                v-if="!isUser && !isSystem && message.runId"
-                :run-id="message.runId"
-                :session-id="message.sessionId"
-                @revert="emit('revert', $event)"
-            />
-
-            <!--
-                PLAN-0631 M1-C / BL-406: visible row-end conclusion for a run that stopped
-                without being an error and without being a success. The chip is a shared
-                component so the collapsed run shell in `MessageList` renders the same DOM
-                (same testid/outcome/wording); hover-only meta stays hover-only.
-            -->
-            <RunTerminalChip
-                v-if="terminalMarker"
-                :outcome="terminalMarker"
-                :class="isOwnMessage ? 'self-end' : 'self-start'"
-            />
 
             <div
                 class="invisible mt-0.5 flex items-center gap-2 opacity-0 transition-opacity group-hover/message:visible group-hover/message:opacity-100 group-focus-within/message:visible group-focus-within/message:opacity-100"
