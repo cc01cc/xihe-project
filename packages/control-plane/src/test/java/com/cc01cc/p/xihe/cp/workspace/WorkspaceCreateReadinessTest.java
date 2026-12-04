@@ -8,6 +8,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * is pinned in {@link WorkspaceEnvironmentControllerTest}.
  */
 class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @org.springframework.test.context.DynamicPropertySource
     static void runtimeUrl(org.springframework.test.context.DynamicPropertyRegistry registry) {
@@ -74,6 +80,7 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
                 "name", "ws-readiness-" + UUID.randomUUID(),
                 "storageMode", "direct_attach",
                 "executionMode", "windows-host",
+                "acknowledgeNoIsolation", true,
                 "roots", List.of(Map.of("path", hostPath)));
         ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.POST, entityWithAuth(body, token), String.class);
@@ -112,5 +119,39 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
         }
         assertTrue(match != null, "created workspace must be listed: " + entries);
         assertFalse(match.has("status"), "status is an environment projection, not a list field: " + match);
+    }
+
+    @Test
+    void workspaceCreateQuotaIsEnforcedThroughHttp() throws IOException {
+        createWorkspace();
+        jdbc.update("DELETE FROM config WHERE layer = 'instance'"
+                + " AND domain = 'multiuser-policy' AND config_key = 'maxWorkspacesPerUser'");
+        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value,"
+                        + " updated_by, updated_at, created_at)"
+                        + " VALUES (?, 'instance', 'multiuser-policy', 'maxWorkspacesPerUser',"
+                        + " '1', 'test', now(), now())",
+                UUID.randomUUID());
+
+        String hostPath = Files.createTempDirectory("ws-quota-" + UUID.randomUUID())
+                .toAbsolutePath().toString();
+        Map<String, Object> body = Map.of(
+                "name", "ws-quota-refused-" + UUID.randomUUID(),
+                "storageMode", "direct_attach",
+                "executionMode", "windows-host",
+                "acknowledgeNoIsolation", true,
+                "roots", List.of(Map.of("path", hostPath)));
+        int before = jdbc.queryForObject("SELECT count(*) FROM workspaces", Integer.class);
+        HttpClientErrorException.Conflict refused = org.junit.jupiter.api.Assertions.assertThrows(
+                HttpClientErrorException.Conflict.class,
+                () -> restClient.exchange(url("/api/v1/workspaces"),
+                        HttpMethod.POST, entityWithAuth(body, token), String.class));
+
+        assertEquals(409, refused.getStatusCode().value());
+        assertTrue(refused.getResponseBodyAsString().contains("PRINCIPAL_QUOTA_EXCEEDED"),
+                refused.getResponseBodyAsString());
+        assertTrue(refused.getResponseBodyAsString().contains("maxWorkspacesPerUser"),
+                refused.getResponseBodyAsString());
+        assertEquals(before, jdbc.queryForObject("SELECT count(*) FROM workspaces", Integer.class),
+                "quota refusal must not persist a workspace");
     }
 }
