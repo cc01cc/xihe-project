@@ -46,7 +46,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// XIHE_INSTANCE_ID is launcher-owned (InstanceIdentityInitializer fails fast without it); the H2
+// lane supplies one fixed value until the instance-identity lane sets it for every test context.
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "XIHE_INSTANCE_ID=11111111-1111-4111-8111-111111111111")
 @ActiveProfiles("h2")
 class ChatAttachmentControllerTest extends AbstractH2Test {
 
@@ -73,6 +77,9 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @LocalServerPort
     private int serverPort;
@@ -158,6 +165,54 @@ class ChatAttachmentControllerTest extends AbstractH2Test {
 
         assertTrue(fileStorageService.find(UUID.fromString(String.valueOf(file.get("id"))))
                 .isPresent());
+    }
+
+    @Test
+    void uploadAttachments_overBlobQuota_returnsPartialFailureAndPersistsNothing()
+            throws IOException {
+        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value,"
+                        + " updated_by, updated_at, created_at)"
+                        + " VALUES (?, 'instance', 'multiuser-policy', 'maxBlobBytesPerUser',"
+                        + " '4', 'test', now(), now())",
+                UUID.randomUUID());
+        try {
+            Path tempDir = Files.createTempDirectory("attach-quota");
+            Path tempFile = tempDir.resolve("too-big.txt");
+            Files.write(tempFile, "eight...".getBytes());
+            int blobsBefore = jdbc.queryForObject(
+                    "SELECT count(*) FROM blob_objects", Integer.class);
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("files", new FileSystemResource(tempFile));
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(authToken);
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            ResponseEntity<Map> response = restClient.exchange(
+                    baseUrl + "/api/v1/sessions/" + sessionId + "/attachments",
+                    HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            Map<String, Object> result = response.getBody();
+            assertNotNull(result);
+            assertEquals(0, ((List<?>) result.get("success")).size());
+            List<?> failed = (List<?>) result.get("failed");
+            assertEquals(1, failed.size());
+            String reason = String.valueOf(((Map<?, ?>) failed.get(0)).get("reason"));
+            assertTrue(reason.contains("PRINCIPAL_QUOTA_EXCEEDED"), reason);
+            assertTrue(reason.contains("Principal quota exceeded"), reason);
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM files WHERE owner_user_id = ?",
+                    Integer.class, UUID.fromString(userId)));
+            assertEquals(blobsBefore, jdbc.queryForObject(
+                    "SELECT count(*) FROM blob_objects", Integer.class));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM session_draft_files WHERE session_id = ?",
+                    Integer.class, UUID.fromString(sessionId)));
+        } finally {
+            jdbc.update("DELETE FROM config WHERE layer = 'instance'"
+                    + " AND domain = 'multiuser-policy' AND config_key = 'maxBlobBytesPerUser'");
+        }
     }
 
     @Test

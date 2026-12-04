@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.files.dto.BatchUploadResult;
 import com.cc01cc.p.xihe.cp.files.dto.UploadFailure;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
 import com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -84,6 +85,8 @@ public class ChatAttachmentService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final ObjectMapper objectMapper;
+    /** MULTIUSER-001: per-owner byte gate; {@code 0 = unlimited} never blocks. */
+    private final MultiuserUsageService multiuserUsage;
 
     public ChatAttachmentService(
             @Value("${cp.attachments.allowed-extensions:png,jpg,jpeg,gif,webp,svg,bmp,pdf,doc,docx,txt,md,json,csv,xls,xlsx,ppt,pptx,mp3,wav,m4a,ogg,flac,aac,mp4,webm,mov,avi,mkv}")
@@ -93,7 +96,8 @@ public class ChatAttachmentService {
             SessionAttachmentAnchorService sessionAnchor,
             WorkspaceRepository workspaceRepository,
             WorkspaceMembershipService memberships,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            MultiuserUsageService multiuserUsage) {
         this.allowedExtensions = parseAllowedExtensions(allowedExtensionsConfig);
         this.storage = storage;
         this.bindings = bindings;
@@ -101,6 +105,7 @@ public class ChatAttachmentService {
         this.workspaceRepository = workspaceRepository;
         this.memberships = memberships;
         this.objectMapper = objectMapper;
+        this.multiuserUsage = multiuserUsage;
     }
 
     public BatchUploadResult upload(String sessionId, List<MultipartFile> files, String userId,
@@ -113,23 +118,13 @@ public class ChatAttachmentService {
         for (MultipartFile file : files) {
             String originalName = file.getOriginalFilename();
             try {
-                validateUpload(file);
-                String mimeType = resolveMimeType(
-                        getExtension(originalName).toLowerCase(Locale.ROOT), file.getContentType());
-                FileStorageService.NewFile request = new FileStorageService.NewFile(
-                        UUID.fromString(userId), UUID.fromString(workspaceId), originalName,
-                        "chat_attachment", mimeType, Map.of());
-                try (InputStream input = file.getInputStream()) {
-                    FileRecord stored = storage.storeSessionDraft(
-                            input, request, UUID.fromString(sessionId), MAX_FILE_SIZE);
-                    FileStorageService.FileContent content = storage.findContent(stored.id())
-                            .orElseThrow(() -> new FileStorageException(
-                                    FileStorageException.Code.FILE_NOT_FOUND,
-                                    "Stored attachment content disappeared"));
-                    success.add(info(content));
-                    logger.info("Attachment uploaded session={} fileId={} name={} size={}",
-                            sessionId, stored.id(), originalName, content.sizeBytes());
-                }
+                success.add(uploadOne(file, sessionId, userId, workspaceId));
+            } catch (CpApiException refusal) {
+                String reason = refusal.getCode() + ": " + refusal.getMessage();
+                logger.warn("Attachment upload refused session={} file={} reason={}",
+                        sessionId, originalName, reason);
+                failed.add(new UploadFailure(
+                        originalName == null ? "unknown" : originalName, reason));
             } catch (Exception e) {
                 String reason = e.getMessage() == null ? "Upload failed" : e.getMessage();
                 logger.warn("Attachment upload failed session={} file={} reason={}",
@@ -139,6 +134,44 @@ public class ChatAttachmentService {
             }
         }
         return new BatchUploadResult(success, failed);
+    }
+
+    /**
+     * MULTIUSER-001: one short transaction per file, fixed lock order {@code users} then
+     * {@code sessions}.
+     *
+     * <p>{@link MultiuserUsageService#withBlobBytesAllowed} opens the transaction, locks the
+     * owner's {@code users} row, re-counts the authoritative {@code files JOIN blob_objects}
+     * bytes and only then runs the draft write. A concurrent upload therefore blocks on the same
+     * row lock and re-counts after the winner commits, so the check cannot be overtaken. A
+     * refusal happens before any bytes are staged; a failure after the bytes are staged leaves
+     * only a GC-able object, never a {@code files}/{@code blob_objects} row that points at absent
+     * content ({@link FileStorageService} contract). No network I/O runs under the lock.</p>
+     */
+    private AttachmentInfo uploadOne(MultipartFile file, String sessionId, String userId,
+                                     String workspaceId) throws IOException {
+        String originalName = file.getOriginalFilename();
+        validateUpload(file);
+        String mimeType = resolveMimeType(
+                getExtension(originalName).toLowerCase(Locale.ROOT), file.getContentType());
+        UUID ownerId = UUID.fromString(userId);
+        FileStorageService.NewFile request = new FileStorageService.NewFile(
+                ownerId, UUID.fromString(workspaceId), originalName,
+                "chat_attachment", mimeType, Map.of());
+        FileRecord stored;
+        try {
+            stored = multiuserUsage.withBlobBytesAllowed(
+                    ownerId, file.getSize(), () -> storeDraft(file, request, sessionId));
+        } catch (UploadIOException failure) {
+            throw failure.ioError;
+        }
+        FileStorageService.FileContent content = storage.findContent(stored.id())
+                .orElseThrow(() -> new FileStorageException(
+                        FileStorageException.Code.FILE_NOT_FOUND,
+                        "Stored attachment content disappeared"));
+        logger.info("Attachment uploaded session={} fileId={} name={} size={}",
+                sessionId, stored.id(), originalName, content.sizeBytes());
+        return info(content);
     }
 
     @Transactional
@@ -505,6 +538,29 @@ public class ChatAttachmentService {
         if (contentType != null && !contentType.isBlank()
                 && !isKnownContentType(contentType)) {
             throw new IllegalArgumentException("MIME type not allowed: " + contentType);
+        }
+    }
+
+    /**
+     * Streams one upload into the draft store. A checked IOException cannot escape a lambda, so
+     * the wrapper carries it back to the upload loop's existing catch block unchanged.
+     */
+    private FileRecord storeDraft(MultipartFile file, FileStorageService.NewFile request,
+                                  String sessionId) {
+        try (InputStream input = file.getInputStream()) {
+            return storage.storeSessionDraft(
+                    input, request, UUID.fromString(sessionId), MAX_FILE_SIZE);
+        } catch (IOException failure) {
+            throw new UploadIOException(failure);
+        }
+    }
+
+    private static final class UploadIOException extends RuntimeException {
+        private final IOException ioError;
+
+        private UploadIOException(IOException ioError) {
+            super(ioError);
+            this.ioError = ioError;
         }
     }
 
