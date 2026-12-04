@@ -14,7 +14,46 @@ import {
     reportSseSubscriberLimit,
 } from "../../features/workspace/composables/sseSubscriberLimit";
 import { NAV_WIDTH_MAX, NAV_WIDTH_MIN } from "../../composables/useWorkspaceLayout";
+import { useGlobalRailState } from "../../components/sidebar/globalRailState";
 import AppLayout from "../AppLayout.vue";
+
+const layoutBackend = vi.hoisted(() => ({
+    navWidth: null as number | null,
+    revision: 0,
+}));
+
+vi.mock("../../composables/useUserLayout", async () => {
+    const { ref } = await import("vue");
+    return {
+        useUserLayoutState: () => ({
+            values: ref({
+                navWidth: layoutBackend.navWidth,
+                treeWidth: null,
+                dockWidth: null,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+            }),
+            revision: ref(layoutBackend.revision),
+            loading: ref(false),
+            ready: ref(true),
+            preview: (patch: { navWidth?: number | null }) => {
+                if (typeof patch.navWidth === "number") {
+                    layoutBackend.navWidth = patch.navWidth;
+                    layoutBackend.revision += 1;
+                }
+            },
+            commit: async () => undefined,
+            saveNow: async () => undefined,
+            flush: async () => undefined,
+            reload: async () => undefined,
+            reset: () => undefined,
+            destroy: () => undefined,
+            scope: () => ({ kind: "global" }),
+        }),
+    };
+});
 
 vi.mock("../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -98,6 +137,8 @@ async function mountLayout(
 beforeEach(async () => {
     setActivePinia(createPinia());
     localStorage.clear();
+    layoutBackend.navWidth = null;
+    layoutBackend.revision = 0;
     // PLAN-0660 T5.6：AppLayout 现在挂载时就会订阅 user-channel。本套用例考的是布局与审批 IA，
     // 所以这里把 `fetch` 停在一个**永不完结**的请求上：既不真的出网，也不触发退避重连定时器，
     // 输出里就不会混进与本套件无关的连接噪音（`AppLayoutUserChannel.spec.ts` 专测那条链路）。
@@ -125,7 +166,6 @@ beforeEach(async () => {
     // The global rail is a visibility prerequisite for the stored workbench nav.
     // These shell-geometry cases exercise the expanded nav panel, so seed the rail
     // open explicitly instead of depending on its product default (collapsed).
-    const { useGlobalRailState } = await import("../../components/sidebar/globalRailState");
     useGlobalRailState().value = { open: true, width: 192 };
 });
 
@@ -134,6 +174,20 @@ afterEach(() => {
 });
 
 describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", () => {
+    it("mounts a cold authenticated shell without hitting the auth TDZ", async () => {
+        useAuthStore().$patch({
+            token: "token",
+            user: { id: "user-1", email: "test@xihe.local" },
+            workspace: { id: "workspace-1", name: "Workspace" },
+        });
+
+        const wrapper = await mountLayout(createTestRouter());
+
+        expect(wrapper.find("[data-panel-group]").exists()).toBe(true);
+        expect(wrapper.find("main").exists()).toBe(true);
+        expect(wrapper.find("main").attributes("style") ?? "").not.toContain("margin");
+    });
+
     it("renders nav|main as splitter panels with the resize handle between them", async () => {
         localStorage.setItem(
             "xihe-layout-global",
@@ -217,10 +271,9 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     });
 
     it("collapses the nav panel to the rail button when the stored state is closed", async () => {
-        localStorage.setItem(
-            "xihe-layout-global",
-            JSON.stringify({ railCollapsed: false, navOpen: false, navWidth: 300 }),
-        );
+        // The rail-open state is separate from the CP nav width. A collapsed rail
+        // is the current shell's equivalent of the old `navOpen:false` payload.
+        useGlobalRailState().value.open = false;
         const wrapper = await mountLayout(createTestRouter());
 
         // R-D: 收起只发生在 panel 内（collapsible + collapsedSize = 56px rail），
@@ -231,6 +284,24 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         expect(wrapper.find('[data-testid="sidebar-resizer"]').exists()).toBe(false);
         // 主列仍然渲染（面板收起不等于主列退场）。
         expect(wrapper.find("main").exists()).toBe(true);
+    });
+
+    /**
+     * task-1890：会话页要拿到「视口 − 顶栏」的有界高度，链路必须是真实的 flex 盒子。
+     * `display:contents` 会让 `flex-1/min-h-0` 失效，`main` 不是 flex 列时子级拿不到剩余高度
+     * —— 两者叠加就是 390×844 下 composer 被内容顶出视口（y=784.67 / bottom=976.99）。
+     */
+    it("keeps the route viewport a bounded flex column", async () => {
+        const wrapper = await mountLayout(createTestRouter());
+        const main = wrapper.get("main");
+        expect(main.classes()).toContain("flex");
+        expect(main.classes()).toContain("flex-col");
+
+        const viewport = wrapper.get('[data-testid="workspace-route-viewport"]');
+        expect(viewport.classes()).toContain("flex-1");
+        expect(viewport.classes()).toContain("min-h-0");
+        expect(viewport.classes()).toContain("flex-col");
+        expect(viewport.classes()).not.toContain("contents");
     });
 
     it("renders the mobile drawer as a body-level layer outside the splitter", async () => {
@@ -303,17 +374,10 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     });
 
     it("commits keyboard and double-click widths through the shell bridge", async () => {
-        localStorage.setItem(
-            "xihe-layout-global",
-            JSON.stringify({ navOpen: true, navWidth: 340 }),
-        );
+        layoutBackend.navWidth = 340;
+        layoutBackend.revision = 3;
         const wrapper = await mountLayout(createTestRouter());
-        const readNavWidth = () =>
-            (
-                JSON.parse(localStorage.getItem("xihe-layout-global") ?? "{}") as {
-                    navWidth?: number;
-                }
-            ).navWidth;
+        const readNavWidth = () => layoutBackend.navWidth;
 
         // 键盘纪律：ArrowRight = +16（夹到 220–360），一次按键恰一次存储写。
         await wrapper.get('[data-testid="sidebar-resizer"]').trigger("keydown", {

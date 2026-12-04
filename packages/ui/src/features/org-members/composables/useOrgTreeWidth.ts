@@ -1,15 +1,15 @@
-import { onBeforeUnmount, ref, type Ref } from "vue";
+import { onBeforeUnmount, ref, watch, type Ref } from "vue";
+import { useUserLayoutState } from "../../../composables/useUserLayout";
 
 /**
  * task-1511：成员页左树的宽度状态（拖拽 / 键盘 / 双击复位 / 本地记忆）。
  *
- * 持久键：`xihe-org-members:tree-width`（与工作台 dock 的 `xihe-layout-ws:*` 区分，
- * 互不污染；改名会让用户已调好的宽度丢失，改动需写迁移）。
+ * 持久面：task-1867 起走 CP `user_layout_preferences.orgTreeWidth`；旧浏览器键
+ * 只在登出时清除，不再读回。
  *
  * 边界：像素区间 [240, 520]，且不超过容器宽 40%。两条同时生效，
  * 取更紧的一条；`<1024` 走上下堆叠，不渲染分隔条，也不应用该宽度。
  */
-export const ORG_TREE_WIDTH_KEY = "xihe-org-members:tree-width";
 export const ORG_TREE_MIN_WIDTH = 240;
 export const ORG_TREE_MAX_WIDTH = 520;
 export const ORG_TREE_DEFAULT_WIDTH = 300;
@@ -35,6 +35,14 @@ export function useOrgTreeWidth(options: OrgTreeWidthOptions) {
     const width = ref(ORG_TREE_DEFAULT_WIDTH);
     const containerWidth = ref(0);
     const dragging = ref(false);
+    const layout = useUserLayoutState({ scope: () => ({ kind: "global" }) });
+    watch(
+        () => layout.values.value?.orgTreeWidth,
+        (stored) => {
+            if (typeof stored === "number") apply(stored);
+        },
+        { immediate: true },
+    );
 
     const ratioMax = () =>
         containerWidth.value > 0
@@ -53,28 +61,12 @@ export function useOrgTreeWidth(options: OrgTreeWidthOptions) {
     }
 
     function persist(): void {
-        try {
-            localStorage.setItem(ORG_TREE_WIDTH_KEY, String(width.value));
-        } catch {
-            // 隐私模式/配额满：宽度只影响本次会话，不阻断交互。
-        }
-    }
-
-    function load(): void {
-        try {
-            const raw = localStorage.getItem(ORG_TREE_WIDTH_KEY);
-            if (raw === null) return;
-            const parsed = Number.parseInt(raw, 10);
-            if (Number.isFinite(parsed)) apply(parsed);
-        } catch {
-            // 读不到就用默认宽度。
-        }
+        void layout.commit({ expectedRevision: layout.revision.value, orgTreeWidth: width.value });
     }
 
     let resizeObserver: ResizeObserver | null = null;
     function attach(): void {
         refreshBounds();
-        load();
         if (typeof ResizeObserver === "undefined") return;
         resizeObserver = new ResizeObserver(() => refreshBounds());
         if (options.containerRef.value) resizeObserver.observe(options.containerRef.value);

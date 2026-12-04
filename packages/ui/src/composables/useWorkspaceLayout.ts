@@ -187,16 +187,6 @@ export function mobileDrawerWidth(navWidth: number, viewportWidth: number): numb
     return Math.max(Math.min(stored, available), Math.min(MOBILE_DRAWER_MIN_WIDTH, available));
 }
 
-export function hasWorkspaceLayoutKey(_workspaceId: string): boolean {
-    return false;
-}
-
-export function hasWorkspaceLayout(_workspaceId: string): boolean {
-    return false;
-}
-
-export function writeWorkspaceOpenTabs(_workspaceId: string, _openTabs: WorkTabId[]): void {}
-
 export function defaultWorkspaceLayoutForViewport(viewportWidth: number): WorkspaceLayoutState {
     const defaults = defaultWorkspaceLayout();
     const tabs: WorkspaceLayoutState["dockTabs"] = ["files", "monitor"];
@@ -225,11 +215,6 @@ export function defaultGlobalLayout(): GlobalLayoutState {
 export function defaultOpenTabs(): WorkTabId[] {
     return [];
 }
-
-export function writeWorkspaceActiveDockTabs(
-    _workspaceId: string,
-    _next: ActiveDockTabs,
-): void {}
 
 export function defaultWorkspaceLayout(): WorkspaceLayoutState {
     return {
@@ -264,23 +249,7 @@ export function sanitizeSessionOrder(value: unknown): string[] {
     return order;
 }
 
-export function readWorkspaceLayout(_workspaceId: string): WorkspaceLayoutState {
-    return defaultWorkspaceLayout();
-}
-
-export function writeWorkspaceLayout(_workspaceId: string, _state: WorkspaceLayoutState): void {}
-
-/**
- * tab-1867: legacy writer entrypoints remain as names because task-1868 will replace their
- * storage backend. Until that card lands they are no-ops; no localStorage key is written.
- */
-export function createWorkspaceLayoutWriter(
-    _workspaceId: string,
-    _delayMs = 250,
-): { schedule: (state: WorkspaceLayoutState) => void; flush: () => void } {
-    return { schedule: () => {}, flush: () => {} };
-}
-
+/** Retired browser keys, used only by logout cleanup. Product code never reads or writes them. */
 export function legacyLayoutStorageKeys(): string[] {
     if (typeof localStorage === "undefined") return [];
     try {
@@ -292,7 +261,13 @@ export function legacyLayoutStorageKeys(): string[] {
         ];
         for (let index = 0; index < localStorage.length; index += 1) {
             const key = localStorage.key(index);
-            if (key?.startsWith(LEGACY_WORKSPACE_LAYOUT_STORAGE_PREFIX)) keys.push(key);
+            if (
+                key?.startsWith(LEGACY_WORKSPACE_LAYOUT_STORAGE_PREFIX) ||
+                key?.startsWith("xihe-layout-session-main:") ||
+                key?.startsWith("xihe-layout-session-right:")
+            ) {
+                keys.push(key);
+            }
         }
         return [...new Set(keys)];
     } catch {

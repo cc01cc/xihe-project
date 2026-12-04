@@ -74,7 +74,25 @@ function sanitizeStrings(value: readonly string[]): string[] {
 }
 
 function changedFieldsOf(patch: UserLayoutPatch): UserLayoutChangedFields {
-    return DURABLE_FIELDS.filter((field) => patch[field] !== undefined);
+    return DURABLE_FIELDS.filter((field) => {
+        if (patch[field] === undefined) return false;
+        if (
+            field === "navWidth" ||
+            field === "treeWidth" ||
+            field === "dockWidth" ||
+            field === "orgTreeWidth"
+        ) {
+            return patch[field] !== null;
+        }
+        if (field === "sessionOrder" || field === "pinnedPanelViews") {
+            return patch[field] !== null;
+        }
+        return true;
+    });
+}
+
+function hasOnlyRevertingNulls(patch: UserLayoutPatch): boolean {
+    return DURABLE_FIELDS.some((field) => patch[field] === null);
 }
 
 function sanitizePatch(patch: UserLayoutPatch): UserLayoutPatch {
@@ -157,6 +175,10 @@ function hasUsableScope(scope: UserLayoutScope): boolean {
     return scope.kind === "global" || scope.workspaceId.trim().length > 0;
 }
 
+function sameScopeKey(left: string, right: string): boolean {
+    return left === right;
+}
+
 /**
  * CP-backed layout preference for one user scope.
  *
@@ -164,10 +186,9 @@ function hasUsableScope(scope: UserLayoutScope): boolean {
  * one-time hint. Per-tab view state (open/active tabs, collapsed columns, focus,
  * current column) belongs to task-1868 and is never sent here.</p>
  *
- * <p>Writes coalesce for 250ms into one partial PATCH carrying the revision read
- * before the first field changed. A 409 re-reads once, merges still-dirty fields and
- * retries once. Broadcast revision gaps trigger a re-read; fields this tab is editing
- * are not overwritten.</p>
+ * <p>Writes coalesce for 250ms into one partial PATCH carrying the revision of the
+ * scope that created the batch. A 409 re-reads once and retries the same fields.
+ * Broadcast revision gaps trigger a re-read; dirty fields are not overwritten.</p>
  */
 export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState {
     const scopeKey = userLayoutScopeKey(options.scope());
@@ -180,10 +201,14 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
     const ready = ref(false);
     const dirty = new Set<UserLayoutDurableField>();
     let pending: UserLayoutPatch | null = null;
+    let pendingScope: UserLayoutScope | null = null;
+    let pendingRevision = LAYOUT_DEFAULT_REVISION;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let writeChain: Promise<void> = Promise.resolve();
     let requestSequence = 0;
     let channel: BroadcastChannel | null = null;
+    let activeScopeKey = scopeKey;
+    let state: UserLayoutState | null = null;
 
     function destroy(): void {
         if (timer !== null) {
@@ -201,6 +226,8 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
         loading.value = false;
         dirty.clear();
         pending = null;
+        pendingScope = null;
+        pendingRevision = LAYOUT_DEFAULT_REVISION;
         if (timer !== null) {
             clearTimeout(timer);
             timer = null;
@@ -231,8 +258,18 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
     }
 
     async function reload(): Promise<void> {
-        if (!hasUsableScope(options.scope())) {
-            const currentScope = options.scope();
+        const currentScope = options.scope();
+        const currentScopeKey = userLayoutScopeKey(currentScope);
+        if (!sameScopeKey(currentScopeKey, activeScopeKey) && pending !== null) {
+            await flush();
+        }
+        if (!sameScopeKey(currentScopeKey, activeScopeKey)) {
+            dirty.clear();
+        }
+        activeScopeKey = currentScopeKey;
+        if (!hasUsableScope(currentScope)) {
+            requestSequence += 1;
+            loading.value = false;
             applyView({
                 scope: currentScope.kind,
                 workspaceId: currentScope.kind === "workspace" ? currentScope.workspaceId : null,
@@ -246,7 +283,12 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
         loading.value = true;
         try {
             const view = await getUserLayout(options.scope());
-            if (sequence !== requestSequence) return;
+            if (
+                sequence !== requestSequence ||
+                userLayoutScopeKey(options.scope()) !== currentScopeKey
+            ) {
+                return;
+            }
             applyView({ ...view, ...overlayDirty(valuesFrom(view)) });
         } catch (cause) {
             if (sequence !== requestSequence) return;
@@ -258,19 +300,21 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
         }
     }
 
-    async function writePatch(patch: UserLayoutPatch): Promise<UserLayoutPreferenceView> {
+    async function writePatch(
+        patch: UserLayoutPatch,
+        scope: UserLayoutScope,
+    ): Promise<UserLayoutPreferenceView> {
         let sent = sanitizePatch(patch);
         try {
-            return await patchUserLayout(options.scope(), sent);
+            return await patchUserLayout(scope, sent);
         } catch (cause) {
             if (!isLayoutRevisionConflict(cause)) throw cause;
-            const current = await getUserLayout(options.scope());
+            const current = await getUserLayout(scope);
             sent = sanitizePatch({
                 ...sent,
-                ...pending,
                 expectedRevision: current.revision,
             });
-            return patchUserLayout(options.scope(), sent);
+            return patchUserLayout(scope, sent);
         }
     }
 
@@ -280,23 +324,33 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
             timer = null;
         }
         const batch = pending;
+        const batchScope = pendingScope ?? options.scope();
+        const batchScopeKey = userLayoutScopeKey(batchScope);
+        const batchRevision = pendingRevision;
         pending = null;
+        pendingScope = null;
+        pendingRevision = LAYOUT_DEFAULT_REVISION;
         if (!batch) return writeChain;
+        activeScopeKey = batchScopeKey;
         const fields = changedFieldsOf(batch);
         if (fields.length === 0) return writeChain;
-        const expectedRevision = revision.value;
+        const expectedRevision = batchRevision;
         writeChain = writeChain.then(async () => {
             try {
-                const view = await writePatch({ ...batch, expectedRevision });
-                applyView(view);
-                for (const field of fields) dirty.delete(field);
-                if (fields.length > 0) {
-                    broadcastUserLayoutChange({
-                        scope: userLayoutScopeKey(options.scope()),
-                        revision: view.revision,
-                        changedFields: fields,
-                    });
+                const view = await writePatch({ ...batch, expectedRevision }, batchScope);
+                const currentScopeKey = userLayoutScopeKey(options.scope());
+                if (sameScopeKey(currentScopeKey, batchScopeKey)) {
+                    const newerFields = pending ? changedFieldsOf(pending) : [];
+                    for (const field of fields) {
+                        if (!newerFields.includes(field)) dirty.delete(field);
+                    }
+                    applyView({ ...view, ...overlayDirty(valuesFrom(view)) });
                 }
+                broadcastUserLayoutChange({
+                    scope: batchScopeKey,
+                    revision: view.revision,
+                    changedFields: fields,
+                });
             } catch (cause) {
                 logger.warn("Failed to persist the user layout", cause);
             }
@@ -305,8 +359,26 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
     }
 
     function preview(patch: UserLayoutPatch): void {
+        const currentScope = options.scope();
+        const currentScopeKey = userLayoutScopeKey(currentScope);
+        if (pending !== null && pendingScope !== null) {
+            const pendingKey = userLayoutScopeKey(pendingScope);
+            if (!sameScopeKey(pendingKey, currentScopeKey)) {
+                void flush();
+                dirty.clear();
+            }
+        }
+        if (hasOnlyRevertingNulls(patch)) {
+            for (const field of DURABLE_FIELDS) {
+                if (patch[field] === null) dirty.delete(field);
+            }
+        }
         const normalized = sanitizePatch({ ...patch, expectedRevision: revision.value });
         const base = pending ?? sanitizePatch({ expectedRevision: LAYOUT_DEFAULT_REVISION });
+        if (!pending) {
+            pendingScope = currentScope;
+            pendingRevision = revision.value;
+        }
         pending = mergePatch(base, normalized);
         for (const field of changedFieldsOf(normalized)) dirty.add(field);
         values.value = applyPatch(values.value ?? defaultValues(), normalized);
@@ -342,13 +414,11 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
         try {
             channel = new BroadcastChannel(LAYOUT_BROADCAST_CHANNEL);
             channel.onmessage = (event: MessageEvent<unknown>) => {
-                const message = event.data as
-                    | {
-                          scope?: unknown;
-                          revision?: unknown;
-                          changedFields?: unknown;
-                      }
-                    | null;
+                const message = event.data as {
+                    scope?: unknown;
+                    revision?: unknown;
+                    changedFields?: unknown;
+                } | null;
                 if (
                     !message ||
                     typeof message.scope !== "string" ||
@@ -361,7 +431,11 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
                     (field): field is UserLayoutDurableField =>
                         DURABLE_FIELDS.includes(field as UserLayoutDurableField),
                 );
-                receive({ scope: message.scope, revision: message.revision, changedFields: fields });
+                receive({
+                    scope: message.scope,
+                    revision: message.revision,
+                    changedFields: fields,
+                });
             };
         } catch {
             channel = null;
@@ -375,14 +449,12 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
     if (options.autoLoad !== false) {
         watch(
             () => userLayoutScopeKey(options.scope()),
-            () => {
-                void reload();
-            },
+            () => void reload(),
             { immediate: true },
         );
     }
 
-    const state: UserLayoutState = {
+    state = {
         values,
         revision,
         loading,
@@ -396,11 +468,14 @@ export function useUserLayoutState(options: UserLayoutOptions): UserLayoutState 
         flush,
         destroy,
     };
-    SHARED_STATES.set(scopeKey, state);
+    const createdState = state;
+    SHARED_STATES.set(scopeKey, createdState);
     if (getCurrentScope()) {
         onScopeDispose(() => {
-            if (SHARED_STATES.get(scopeKey) === state) SHARED_STATES.delete(scopeKey);
+            if (SHARED_STATES.get(scopeKey) === createdState) {
+                SHARED_STATES.delete(scopeKey);
+            }
         });
     }
-    return state;
+    return createdState;
 }
