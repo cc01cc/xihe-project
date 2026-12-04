@@ -1,6 +1,8 @@
 export const messages = {
     "zh-Hans": {
         workspaceNav: {
+            scrollForward: "更多页面",
+            scrollBack: "返回前面的页面",
             // PLAN-0773 M4-4（task-190）：工作区内部二级导航与面包屑的文案。
             // 页面清单不在这里 —— 标签 key 挂在路由 `meta.workspacePage.labelKey` 上。
             ariaLabel: "工作区导航",
@@ -69,14 +71,24 @@ export const messages = {
             },
             calendarSidebar: {
                 newEvent: "新建日程",
-                sourcesTitle: "日历",
-                personal: "我的日程",
+                sourcesTitle: "日历订阅",
+                personal: "我的日历",
                 team: "团队忙闲",
                 teamHint: "只显示时间块、归属与忙闲，不显示标题或参与者。",
+                availabilityHint:
+                    "左侧只分“我的日历 / 我负责的 Agent / 成员”三组；取消订阅只隐藏该日历的事件，团队忙闲仍只显示时间块与忙闲。",
+                identityFallback: "成员 {id}",
                 teamLoading: "团队忙闲加载中…",
                 today: "今天",
+                sourcesTrigger: "日历订阅",
                 todayLabel: "{date}，今天",
                 localTime: "本地",
+                group: {
+                    personal: "我的日历",
+                    agent: "我负责的 Agent",
+                    member: "成员",
+                    empty: "暂无可见日历",
+                },
             },
             calendarPage: {
                 title: "日历",
@@ -108,6 +120,10 @@ export const messages = {
                 busyNext30Days: "未来 30 天",
                 actualHint:
                     "实际视图展示已发生的活动，并按来源标注：本人确认、智能体上报、关联运行或系统观测。",
+                filters: {
+                    statusLabel: "状态筛选",
+                    proposedOnly: "仅看待确认",
+                },
                 emptyScheduleTitle: "还没有安排",
                 emptyScheduleBody: "新建一个日程，或接受智能体或他人提出的时间。",
                 emptyActualTitle: "还没有实际活动",
@@ -231,6 +247,8 @@ export const messages = {
     },
     en: {
         workspaceNav: {
+            scrollForward: "More pages",
+            scrollBack: "Back to earlier pages",
             ariaLabel: "Workspace navigation",
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
@@ -298,14 +316,24 @@ export const messages = {
             },
             calendarSidebar: {
                 newEvent: "New event",
-                sourcesTitle: "Calendars",
-                personal: "My calendar",
+                sourcesTitle: "Calendar subscriptions",
+                personal: "My calendars",
                 team: "Team availability",
                 teamHint: "Shows time blocks and status only, never titles or participants.",
+                availabilityHint:
+                    "The sidebar only groups calendars into My calendars / Agents I own / Members. Unsubscribing hides that calendar's events; team availability still shows time blocks only.",
+                identityFallback: "Member {id}",
                 teamLoading: "Loading team availability…",
                 today: "Today",
+                sourcesTrigger: "Calendars",
                 todayLabel: "{date}, today",
                 localTime: "Local",
+                group: {
+                    personal: "My calendars",
+                    agent: "Agents I own",
+                    member: "Members",
+                    empty: "No visible calendars",
+                },
             },
             calendarPage: {
                 title: "Calendar",
@@ -338,6 +366,10 @@ export const messages = {
                 busyNext30Days: "Next 30 days",
                 actualHint:
                     "Actual shows what happened, labeled as confirmed by you, reported by an Agent, linked to a run, or observed by the system.",
+                filters: {
+                    statusLabel: "Status filter",
+                    proposedOnly: "Awaiting confirmation",
+                },
                 emptyScheduleTitle: "No scheduled events",
                 emptyScheduleBody:
                     "Create an event, or accept a time proposed by an Agent or teammate.",

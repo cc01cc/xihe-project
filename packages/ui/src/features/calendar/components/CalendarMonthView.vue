@@ -8,12 +8,22 @@ import {
     weekdayLabels,
 } from "./calendarTime";
 import {
+    ACTUAL_SOURCE_ICON,
+    calendarIdentityOf,
+    calendarStatusStyle,
+    identityChipClass,
+    identityDotClass,
+    sourceIcon,
+} from "./calendarIdentity";
+import {
     ACTUAL_SOURCE_LABEL_KEYS,
     STATUS_LABEL_KEYS,
     type CalendarActualSource,
     type CalendarEventRow,
-    type CalendarStatus,
 } from "./calendarTypes";
+import EntityPeekPopover from "../../../components/EntityPeekPopover.vue";
+import type { EntityPeekProjection } from "../../../lib/entityPeek";
+import { wireEntityRef } from "../../../lib/entityRoutes";
 
 const { t, locale } = useI18n();
 
@@ -29,6 +39,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     select: [date: Date];
+    open: [eventId: string];
 }>();
 
 const cells = computed(() => calendarMonthCells(props.anchor));
@@ -39,70 +50,77 @@ const layouts = computed(() =>
     ),
 );
 const weekdayShortLabels = computed(() => weekdayLabels(locale.value, "narrow"));
+const SOURCE_ORDER = Object.keys(ACTUAL_SOURCE_ICON) as CalendarActualSource[];
+
+interface MonthEventRow {
+    id: string;
+    label: string;
+    mobileLabel: string;
+    status: string;
+    statusBadgeClass: string;
+    source: string;
+    sourceIcon: string;
+    identityDotClass: string;
+    identityChipClass: string;
+    statusClass: string;
+    statusMark: string;
+    event: CalendarEventRow;
+}
 
 function segmentsFor(key: string) {
     return layouts.value.find((layout) => layout.key === key)?.segments ?? [];
 }
 
-function eventSummary(key: string): Array<{
-    id: string;
-    label: string;
-    mobileLabel: string;
-    status: string;
-    source: string;
-    statusCode: CalendarStatus;
-    sourceCode: CalendarActualSource | null;
-}> {
-    const rows = new Map<
-        string,
-        {
-            id: string;
-            label: string;
-            mobileLabel: string;
-            status: string;
-            source: string;
-            statusCode: CalendarStatus;
-            sourceCode: CalendarActualSource | null;
-        }
-    >();
+function eventSummary(key: string): MonthEventRow[] {
+    const rows = new Map<string, MonthEventRow>();
     for (const segment of segmentsFor(key)) {
         if (rows.has(segment.event.id)) continue;
-        const label = props.showEventTime
-            ? `${eventClockLabel(segment.event)} · ${segment.event.title}`
-            : segment.event.title;
-        rows.set(segment.event.id, {
-            id: segment.event.id,
-            label,
-            mobileLabel: segment.event.title,
-            status: t(STATUS_LABEL_KEYS[segment.event.status]),
-            source: segment.event.actualSource
-                ? t(ACTUAL_SOURCE_LABEL_KEYS[segment.event.actualSource])
-                : "",
-            statusCode: segment.event.status,
-            sourceCode: segment.event.actualSource,
-        });
+        rows.set(segment.event.id, rowFor(segment.event));
     }
     return [...rows.values()];
 }
 
-const SOURCE_ORDER: readonly CalendarActualSource[] = [
-    "human_confirmed",
-    "agent_reported",
-    "linked_run",
-    "system_observed",
-];
+function rowFor(event: CalendarEventRow): MonthEventRow {
+    const identity = calendarIdentityOf(event);
+    const statusStyle = calendarStatusStyle(event.status);
+    return {
+        id: event.id,
+        label: props.showEventTime ? `${eventClockLabel(event)} · ${event.title}` : event.title,
+        mobileLabel: event.title,
+        status: t(STATUS_LABEL_KEYS[event.status]),
+        statusBadgeClass: statusStyle.badgeClass,
+        source: event.actualSource ? t(ACTUAL_SOURCE_LABEL_KEYS[event.actualSource]) : "",
+        sourceIcon: sourceIcon(event.actualSource),
+        identityDotClass: identityDotClass(identity),
+        identityChipClass: identityChipClass(identity),
+        statusClass: statusStyle.chipClass,
+        statusMark: statusStyle.mark,
+        event,
+    };
+}
 
-function sourceDotClass(source: CalendarActualSource): string {
-    switch (source) {
-        case "human_confirmed":
-            return "bg-emerald-500";
-        case "agent_reported":
-            return "bg-sky-500";
-        case "system_observed":
-            return "bg-teal-500";
-        default:
-            return "bg-violet-500";
-    }
+function eventPeek(event: CalendarEventRow): EntityPeekProjection {
+    const sourceLabel = event.actualSource ? t(ACTUAL_SOURCE_LABEL_KEYS[event.actualSource]) : null;
+    return {
+        kind: "calendar",
+        id: event.id,
+        workspaceId: event.workspaceId,
+        title: event.title,
+        subtitle: sourceLabel,
+        status: event.status,
+        statusLabel: t(STATUS_LABEL_KEYS[event.status]),
+        summary: event.conclusion ?? event.description,
+        timeLabel: `${eventClockLabel(event)} · ${event.timezone}`,
+        participants: event.participants.map(
+            (participant) =>
+                participant.label ?? t("workspaceNav.calendarPage.event.memberFallback"),
+        ),
+        refs: event.refs
+            .map((ref) =>
+                wireEntityRef({ type: ref.type, id: ref.id, workspaceId: event.workspaceId }),
+            )
+            .filter((ref): ref is NonNullable<typeof ref> => ref !== null),
+    };
 }
 
 const sourceLegend = computed(() => {
@@ -114,7 +132,7 @@ const sourceLegend = computed(() => {
     return SOURCE_ORDER.filter((source) => present.has(source)).map((source) => ({
         source,
         label: t(ACTUAL_SOURCE_LABEL_KEYS[source]),
-        dotClass: sourceDotClass(source),
+        icon: ACTUAL_SOURCE_ICON[source],
     }));
 });
 
@@ -126,28 +144,6 @@ function dayAriaLabel(cell: { key: string; isToday: boolean }): string {
         .map((row) => [row.mobileLabel, row.status, row.source].filter(Boolean).join(" · "))
         .join("; ");
     return events ? `${base}: ${events}` : base;
-}
-
-function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSource | null): string {
-    if (actualSource) {
-        if (actualSource === "human_confirmed") {
-            return "bg-emerald-500/15 text-emerald-900 dark:text-emerald-100 ring-emerald-500/30";
-        }
-        if (actualSource === "agent_reported") {
-            return "bg-sky-500/15 text-sky-900 dark:text-sky-100 ring-sky-500/30";
-        }
-        if (actualSource === "system_observed") {
-            return "bg-teal-500/15 text-teal-900 dark:text-teal-100 ring-teal-500/30";
-        }
-        return "bg-violet-500/15 text-violet-900 dark:text-violet-100 ring-violet-500/30";
-    }
-    if (eventStatus === "proposed") {
-        return "bg-amber-500/15 text-amber-900 dark:text-amber-100 ring-amber-500/30";
-    }
-    if (eventStatus === "declined" || eventStatus === "cancelled") {
-        return "bg-muted text-foreground ring-border line-through";
-    }
-    return "bg-primary/10 text-foreground ring-primary/25";
 }
 </script>
 
@@ -174,7 +170,7 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
                 :key="item.source"
                 class="inline-flex items-center gap-1"
             >
-                <span class="size-1.5 rounded-full" :class="item.dotClass" aria-hidden="true" />
+                <span class="font-medium" aria-hidden="true">{{ item.icon }}</span>
                 <span>{{ item.label }}</span>
             </span>
         </div>
@@ -195,10 +191,9 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
                 </span>
             </div>
             <div class="grid grid-cols-7">
-                <button
+                <div
                     v-for="cell in cells"
                     :key="cell.key"
-                    type="button"
                     class="flex min-h-24 min-w-0 flex-col gap-1 border-b border-r border-border p-1.5 text-left transition-colors last:border-r-0 hover:bg-muted/40 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="[
                         cell.inMonth
@@ -210,38 +205,68 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
                     ]"
                     :data-testid="`calendar-month-day-${cell.key}`"
                     :data-in-month="cell.inMonth ? 'true' : 'false'"
-                    :aria-pressed="selectedKey === cell.key"
-                    :aria-label="dayAriaLabel(cell)"
                     @click="emit('select', cell.date)"
                 >
-                    <span
-                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                    <button
+                        type="button"
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         :class="cell.isToday ? 'bg-primary text-primary-foreground' : ''"
+                        :data-testid="`calendar-month-date-${cell.key}`"
+                        :aria-current="selectedKey === cell.key ? 'date' : undefined"
+                        :aria-label="dayAriaLabel(cell)"
+                        @click.stop="emit('select', cell.date)"
                     >
                         {{ cell.date.getDate() }}
-                    </span>
-                    <span
+                    </button>
+                    <EntityPeekPopover
                         v-for="row in eventSummary(cell.key).slice(0, 2)"
                         :key="row.id"
-                        class="block w-full min-w-0 rounded px-1 py-0.5 text-[10px] ring-1 ring-inset"
-                        :class="chipClass(row.statusCode, row.sourceCode)"
-                        :data-testid="`calendar-month-event-${cell.key}-${row.id}`"
-                        :aria-label="
-                            [row.label, row.status, row.source].filter(Boolean).join(' · ')
-                        "
-                        :title="[row.label, row.status, row.source].filter(Boolean).join(' · ')"
+                        :ref-value="{
+                            kind: 'calendar',
+                            id: row.id,
+                            workspaceId: row.event.workspaceId,
+                        }"
+                        :projection="eventPeek(row.event)"
                     >
-                        <span class="block truncate sm:hidden">{{ row.mobileLabel }}</span>
-                        <span class="hidden truncate sm:block">
-                            {{ row.label }}
-                            <span v-if="showEventStatus" class="ml-1 font-medium opacity-80">{{
-                                row.status
-                            }}</span>
-                            <span v-if="showEventSource && row.source" class="ml-1 opacity-80"
-                                >· {{ row.source }}</span
+                        <button
+                            type="button"
+                            class="block w-full min-w-0 rounded border px-1 py-0.5 text-left text-[10px]"
+                            :class="[row.identityChipClass, row.statusClass]"
+                            :data-testid="`calendar-month-event-${cell.key}-${row.id}`"
+                            :aria-label="
+                                [row.label, row.status, row.source].filter(Boolean).join(' · ')
+                            "
+                            :title="[row.label, row.status, row.source].filter(Boolean).join(' · ')"
+                            data-entity-peek-trigger
+                            @click.stop="emit('open', row.id)"
+                        >
+                            <span class="flex min-w-0 items-center gap-1">
+                                <span
+                                    class="size-1.5 shrink-0 rounded-full"
+                                    :class="row.identityDotClass"
+                                    aria-hidden="true"
+                                />
+                                <span class="block truncate sm:hidden">{{ row.mobileLabel }}</span>
+                                <span class="hidden min-w-0 flex-1 truncate sm:block">
+                                    {{ row.label }}
+                                </span>
+                                <span class="shrink-0 text-muted-foreground" aria-hidden="true">{{
+                                    row.statusMark
+                                }}</span>
+                            </span>
+                            <span
+                                class="mt-0.5 flex min-w-0 flex-wrap items-center gap-1 text-[9px] text-muted-foreground"
                             >
-                        </span>
-                    </span>
+                                <span class="truncate rounded border border-border bg-card px-1">
+                                    {{ row.status }}
+                                </span>
+                                <span v-if="showEventSource && row.source">
+                                    <span aria-hidden="true">{{ row.sourceIcon }}</span>
+                                    {{ row.source }}
+                                </span>
+                            </span>
+                        </button>
+                    </EntityPeekPopover>
                     <span
                         v-if="eventSummary(cell.key).length > 2"
                         class="text-[10px] text-muted-foreground"
@@ -249,7 +274,7 @@ function chipClass(eventStatus: CalendarStatus, actualSource: CalendarActualSour
                         +{{ eventSummary(cell.key).length - 2 }}
                         {{ t("workspaceNav.calendarPage.month.more") }}
                     </span>
-                </button>
+                </div>
             </div>
         </div>
     </div>

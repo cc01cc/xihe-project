@@ -37,10 +37,19 @@ export interface CalendarBusySegment extends CalendarBusyBlock {
     endMinute: number;
 }
 
+export interface CalendarWeekScrollTarget {
+    minute: number;
+    reason: "now" | "event" | "workday";
+    eventId?: string;
+}
+
 const MINUTE_MS = 60_000;
 const MONTH_CELL_COUNT = 42;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_START = new Date(2024, 0, 1);
+const WORKDAY_START_MINUTE = 8 * 60;
+const NOW_SCROLL_WINDOW = { start: 7 * 60, end: 21 * 60 };
+const SCROLL_PADDING_MINUTES = 30;
 
 function intlLocale(locale: string): string {
     return locale.startsWith("zh") ? "zh-Hans" : "en";
@@ -145,19 +154,24 @@ export function calendarRangeLabel(start: Date, end: Date, locale: string): stri
 }
 
 export function clockLabel(minuteOfDay: number): string {
-    const normalized = Math.max(0, Math.min(24 * 60 - 1, Math.round(minuteOfDay)));
+    const normalized = Math.max(0, Math.min(24 * 60, Math.round(minuteOfDay)));
     return `${pad(Math.floor(normalized / 60))}:${pad(normalized % 60)}`;
+}
+
+export function minuteIntoDay(dayStart: Date, instant: Date): number {
+    return Math.max(0, Math.floor((instant.getTime() - dayStart.getTime()) / MINUTE_MS));
 }
 
 export function eventClockLabel(event: CalendarEventRow): string {
     const start = new Date(event.startsAt);
     const end = new Date(event.endsAt);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
-    const startMinute = start.getHours() * 60 + start.getMinutes();
+    const startDay = startOfLocalDay(start);
+    const startMinute = minuteIntoDay(startDay, start);
     const endMinute =
-        sameCalendarDay(start, end) && end.getHours() === 0 && end.getMinutes() === 0
+        end.getTime() === addCalendarDays(startDay, 1).getTime()
             ? 24 * 60
-            : end.getHours() * 60 + end.getMinutes();
+            : minuteIntoDay(startOfLocalDay(end), end);
     return `${clockLabel(startMinute)}–${clockLabel(endMinute)}`;
 }
 
@@ -182,11 +196,11 @@ export function buildCalendarDayLayouts(
                 const clampedEnd = Math.min(end.getTime(), dayEnd.getTime());
                 const startMinute = Math.max(
                     0,
-                    Math.round((clampedStart - dayStartMs) / MINUTE_MS),
+                    minuteIntoDay(dayStart, new Date(clampedStart)),
                 );
                 const endMinute = Math.min(
                     Math.round(dayMinutes),
-                    Math.round((clampedEnd - dayStartMs) / MINUTE_MS),
+                    minuteIntoDay(dayStart, new Date(clampedEnd)),
                 );
                 if (endMinute <= startMinute) return null;
                 return {
@@ -261,11 +275,11 @@ export function buildCalendarBusySegments(
             if (end.getTime() <= dayStartMs || start.getTime() >= dayEnd.getTime()) continue;
             const startMinute = Math.max(
                 0,
-                Math.round((Math.max(start.getTime(), dayStartMs) - dayStartMs) / MINUTE_MS),
+                minuteIntoDay(dayStart, new Date(Math.max(start.getTime(), dayStartMs))),
             );
             const endMinute = Math.min(
                 Math.round(dayMinutes),
-                Math.round((Math.min(end.getTime(), dayEnd.getTime()) - dayStartMs) / MINUTE_MS),
+                minuteIntoDay(dayStart, new Date(Math.min(end.getTime(), dayEnd.getTime()))),
             );
             if (endMinute <= startMinute) continue;
             segments.push({
@@ -277,4 +291,71 @@ export function buildCalendarBusySegments(
         }
     }
     return segments;
+}
+
+function clampScrollMinute(minute: number): number {
+    return Math.max(0, Math.min(24 * 60 - 60, Math.round(minute)));
+}
+
+export function resolveWeekInitialScrollTarget(
+    events: CalendarEventRow[],
+    weekDays: Date[],
+    now: Date = new Date(),
+): CalendarWeekScrollTarget {
+    const layouts = buildCalendarDayLayouts(events, weekDays);
+    const segments = layouts.flatMap((layout, dayIndex) =>
+        layout.segments.map((segment) => ({ ...segment, dayIndex })),
+    );
+    const earliest = [...segments].sort(
+        (left, right) =>
+            left.dayIndex - right.dayIndex ||
+            left.startMinute - right.startMinute ||
+            left.event.id.localeCompare(right.event.id),
+    )[0];
+    const todayIndex = weekDays.findIndex((day) => sameCalendarDay(day, now));
+    const nowMinute = minuteIntoDay(startOfLocalDay(now), now);
+    const clampedNow = clampScrollMinute(nowMinute - SCROLL_PADDING_MINUTES);
+
+    if (todayIndex >= 0) {
+        const todaySegments = segments
+            .filter((segment) => segment.dayIndex === todayIndex)
+            .sort((left, right) => left.startMinute - right.startMinute);
+        const upcoming = todaySegments.find((segment) => segment.endMinute >= nowMinute);
+        if (upcoming) {
+            const minute = Math.min(clampedNow, clampScrollMinute(upcoming.startMinute));
+            return {
+                minute,
+                reason: minute <= upcoming.startMinute ? "now" : "event",
+                eventId: upcoming.event.id,
+            };
+        }
+        const lastToday = todaySegments[todaySegments.length - 1];
+        if (lastToday) {
+            return {
+                minute: clampScrollMinute(lastToday.startMinute - SCROLL_PADDING_MINUTES),
+                reason: "event",
+                eventId: lastToday.event.id,
+            };
+        }
+        if (earliest && (nowMinute < NOW_SCROLL_WINDOW.start || nowMinute > NOW_SCROLL_WINDOW.end)) {
+            return {
+                minute: clampScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
+                reason: "event",
+                eventId: earliest.event.id,
+            };
+        }
+        if (nowMinute < NOW_SCROLL_WINDOW.start || nowMinute > NOW_SCROLL_WINDOW.end) {
+            return { minute: WORKDAY_START_MINUTE, reason: "workday" };
+        }
+        return { minute: clampedNow, reason: "now" };
+    }
+
+    if (earliest) {
+        return {
+            minute: clampScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
+            reason: "event",
+            eventId: earliest.event.id,
+        };
+    }
+    return { minute: WORKDAY_START_MINUTE, reason: "workday" };
 }

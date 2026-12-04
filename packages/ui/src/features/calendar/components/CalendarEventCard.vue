@@ -3,7 +3,10 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CalendarClock, Check, Clock3, Link2, X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
+import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import { formatDateTime } from "../../../lib/dateFormat";
+import { wireEntityRef } from "../../../lib/entityRoutes";
+import { sourceIcon } from "./calendarIdentity";
 import {
     ACTUAL_SOURCE_LABEL_KEYS,
     AVAILABILITY_LABEL_KEYS,
@@ -46,6 +49,16 @@ const actualSource = computed(() =>
     props.event.actualSource
         ? t(ACTUAL_SOURCE_LABEL_KEYS[props.event.actualSource])
         : t("workspaceNav.calendarPage.event.actualNotHuman"),
+);
+const refLinks = computed(() =>
+    props.event.refs.map((ref) => ({
+        raw: ref,
+        entity: wireEntityRef({
+            type: ref.type,
+            id: ref.id,
+            workspaceId: props.event.workspaceId,
+        }),
+    })),
 );
 
 function toInputValue(date: Date): string {
@@ -101,9 +114,9 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     <span
                         v-if="event.view === 'actual'"
                         class="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px]"
-                        data-testid="calendar-actual-source"
                     >
-                        {{ actualSource }}
+                        <span aria-hidden="true">{{ sourceIcon(event.actualSource ?? null) }}</span>
+                        <span data-testid="calendar-actual-source">{{ actualSource }}</span>
                     </span>
                 </div>
                 <p class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -204,13 +217,18 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     {{ t("workspaceNav.calendarPage.event.refs") }}
                 </p>
                 <p class="mt-0.5 flex flex-wrap gap-1">
-                    <span
-                        v-for="ref in event.refs"
-                        :key="`${ref.type}:${ref.id}`"
-                        class="rounded bg-muted px-1.5 py-0.5"
-                    >
-                        {{ ref.type }}:{{ ref.id.slice(0, 8) }}
-                    </span>
+                    <template v-for="ref in refLinks" :key="`${ref.raw.type}:${ref.raw.id}`">
+                        <EntityPeekTrigger
+                            v-if="ref.entity"
+                            :ref-value="ref.entity"
+                            class="rounded bg-muted px-1.5 py-0.5"
+                        >
+                            {{ ref.raw.type }}:{{ ref.raw.id.slice(0, 8) }}
+                        </EntityPeekTrigger>
+                        <span v-else class="rounded bg-muted px-1.5 py-0.5">
+                            {{ ref.raw.type }}:{{ ref.raw.id.slice(0, 8) }}
+                        </span>
+                    </template>
                 </p>
             </div>
         </div>

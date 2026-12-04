@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from "@lucide/vue";
 import LoadingSurface from "@/components/LoadingSurface.vue";
@@ -26,8 +26,18 @@ import {
     type CalendarBusyBlock,
     type CalendarEventInput,
     type CalendarEventRow,
+    type CalendarStatus,
     type CalendarViewKind,
 } from "../components/calendarTypes";
+import {
+    CALENDAR_STATUSES,
+    CALENDAR_STATUS_LABEL_KEYS,
+    mergeCalendarSubscriptions,
+    parseStatusQuery,
+    statusQueryValue,
+    visibleForSubscriptions,
+    type CalendarSubscription,
+} from "../components/calendarIdentity";
 import {
     addCalendarDays,
     buildCalendarDayLayout,
@@ -53,6 +63,7 @@ function startsCompactViewport(): boolean {
 }
 
 const route = useRoute();
+const router = useRouter();
 const { t, locale } = useI18n();
 const compactCalendarViewport = startsCompactViewport();
 const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim());
@@ -75,15 +86,21 @@ const selectedGridEventId = ref("");
 const busyBlocks = ref<CalendarBusyBlock[]>([]);
 const busyLoading = ref(false);
 const busyError = ref("");
-const showPersonal = ref(true);
-const showTeam = ref(true);
+const statusFilter = ref<CalendarStatus[]>(parseStatusQuery(route.query.status));
+const subscriptions = ref<CalendarSubscription[]>([]);
 let loadSequence = 0;
 let busySequence = 0;
 const focusTarget = computed(() => parseFocusTarget(route.query));
 const focusedCalendarId = computed(() => focusIdFor(focusTarget.value, "calendar"));
 
-const visibleEvents = computed(() => (showPersonal.value ? events.value : []));
-const visibleBusyBlocks = computed(() => (showTeam.value ? busyBlocks.value : []));
+const visibleEvents = computed(() =>
+    events.value.filter(
+        (event) =>
+            visibleForSubscriptions(event, subscriptions.value) &&
+            (statusFilter.value.length === 0 || statusFilter.value.includes(event.status)),
+    ),
+);
+const visibleBusyBlocks = computed(() => busyBlocks.value);
 
 function initialAnchorDate(): Date {
     const requested = String(route.query.anchor ?? "").trim();
@@ -288,7 +305,7 @@ const calendarFocus = useCalendarFocus({
     anchorDate,
     actualSelectedDate,
     selectedGridEventId,
-    showPersonal,
+    subscriptions,
     activeView,
     scheduleLayout,
     actualLayout,
@@ -336,6 +353,7 @@ async function load(): Promise<void> {
         const loaded = await requestCalendarEvents(view, windowFor(view));
         if (sequence !== loadSequence) return;
         events.value = loaded;
+        subscriptions.value = mergeCalendarSubscriptions(subscriptions.value, loaded);
         calendarFocus.applyLoaded(loaded);
         syncActualSelection();
         if (
@@ -351,6 +369,33 @@ async function load(): Promise<void> {
     } finally {
         if (sequence === loadSequence) loading.value = false;
     }
+}
+
+function toggleSubscription(key: string): void {
+    const subscription = subscriptions.value.find((item) => item.identity.key === key);
+    if (subscription) subscription.visible = !subscription.visible;
+}
+
+function toggleStatus(status: string): void {
+    const typed = status as CalendarStatus;
+    const next = statusFilter.value.includes(typed)
+        ? statusFilter.value.filter((item) => item !== typed)
+        : [...statusFilter.value, typed];
+    statusFilter.value = next;
+    const query = { ...route.query };
+    const value = statusQueryValue(next);
+    if (value) query.status = value;
+    else delete query.status;
+    void router.replace({ query });
+}
+
+function toggleProposedOnly(): void {
+    statusFilter.value = statusFilter.value.includes("proposed") ? [] : ["proposed"];
+    const query = { ...route.query };
+    const value = statusQueryValue(statusFilter.value);
+    if (value) query.status = value;
+    else delete query.status;
+    void router.replace({ query });
 }
 
 async function loadBusy(): Promise<void> {
@@ -532,8 +577,7 @@ onMounted(() => {
                 :busy-loading="busyLoading"
                 :busy-error="busyError"
                 :busy-window-label="busyWindowLabel"
-                :show-personal="showPersonal"
-                :show-team="showTeam"
+                :subscriptions="subscriptions"
                 @select-date="selectDate"
                 @new-event="openForm"
                 :new-event-label="
@@ -541,8 +585,7 @@ onMounted(() => {
                         ? t('workspaceNav.calendarPage.addActual')
                         : t('workspaceNav.calendarPage.addSchedule')
                 "
-                @update:show-personal="showPersonal = $event"
-                @update:show-team="showTeam = $event"
+                @toggle-subscription="toggleSubscription"
             />
 
             <div class="min-w-0">
@@ -607,6 +650,48 @@ onMounted(() => {
                         <p v-if="activeView === 'actual'" class="text-xs text-muted-foreground">
                             {{ t("workspaceNav.calendarPage.actualHint") }}
                         </p>
+                    </div>
+                    <div
+                        class="mt-2 flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        :aria-label="t('workspaceNav.calendarPage.filters.statusLabel')"
+                        data-testid="calendar-status-filter"
+                    >
+                        <span class="text-xs text-muted-foreground">
+                            {{ t("workspaceNav.calendarPage.filters.statusLabel") }}
+                        </span>
+                        <button
+                            v-for="status in CALENDAR_STATUSES"
+                            :key="status"
+                            type="button"
+                            class="rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                statusFilter.includes(status)
+                                    ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                    : 'border-border text-muted-foreground hover:bg-muted'
+                            "
+                            :aria-pressed="statusFilter.includes(status)"
+                            :data-testid="`calendar-status-${status}`"
+                            @click="toggleStatus(status)"
+                        >
+                            {{ t(CALENDAR_STATUS_LABEL_KEYS[status]) }}
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                statusFilter.length === 1 && statusFilter[0] === 'proposed'
+                                    ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                    : ''
+                            "
+                            :aria-pressed="
+                                statusFilter.length === 1 && statusFilter[0] === 'proposed'
+                            "
+                            data-testid="calendar-status-proposed-only"
+                            @click="toggleProposedOnly"
+                        >
+                            {{ t("workspaceNav.calendarPage.filters.proposedOnly") }}
+                        </button>
                     </div>
                     <TabsContent value="schedule" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -697,6 +782,7 @@ onMounted(() => {
                             :anchor="anchorDate"
                             :selected-key="selectedGridKey"
                             @select="selectDate"
+                            @open="selectGridEventAt"
                         />
                         <CalendarDayPeek
                             v-if="scheduleLayout === 'month'"
@@ -816,6 +902,7 @@ onMounted(() => {
                                 :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
                                 :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
                                 @select="syncMonthSelection"
+                                @open="selectGridEventAt"
                             />
                             <section
                                 v-if="actualDayEvents.length > 0"

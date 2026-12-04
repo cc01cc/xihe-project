@@ -5,6 +5,8 @@ import {
     type CalendarDateWindow,
     type CalendarScheduleLayout,
 } from "../components/calendarTime";
+import type { CalendarSubscription } from "../components/calendarIdentity";
+import { calendarIdentityOf } from "../components/calendarIdentity";
 
 interface CalendarFocusOptions {
     compactViewport: boolean;
@@ -13,7 +15,7 @@ interface CalendarFocusOptions {
     anchorDate: Ref<Date>;
     actualSelectedDate: Ref<Date>;
     selectedGridEventId: Ref<string>;
-    showPersonal: Ref<boolean>;
+    subscriptions: Ref<CalendarSubscription[]>;
     activeView: Ref<CalendarViewKind>;
     scheduleLayout: Ref<CalendarScheduleLayout>;
     actualLayout: Ref<CalendarScheduleLayout>;
@@ -41,7 +43,11 @@ export function useCalendarFocus(options: CalendarFocusOptions) {
         options.anchorDate.value = target;
         options.actualSelectedDate.value = target;
         options.selectedGridEventId.value = focused.id;
-        options.showPersonal.value = true;
+        const identityKey = calendarIdentityOf(focused).key;
+        const subscription = options.subscriptions.value.find(
+            (item) => item.identity.key === identityKey,
+        );
+        if (subscription) subscription.visible = true;
         options.activeView.value = focused.view;
         if (options.compactViewport) {
             options.scheduleLayout.value = "list";

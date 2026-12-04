@@ -1,28 +1,39 @@
 <script setup lang="ts">
-import { CalendarPlus, Check } from "@lucide/vue";
+import { ref } from "vue";
+import { CalendarPlus } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "../../../components/ui/button";
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from "../../../components/ui/sheet";
 import CalendarMiniMonth from "./CalendarMiniMonth.vue";
+import CalendarSubscriptionList from "./CalendarSubscriptionList.vue";
 import type { CalendarBusyBlock } from "./calendarTypes";
+import type { CalendarSubscription } from "./calendarIdentity";
 
 const { t } = useI18n();
 
-defineProps<{
+const props = defineProps<{
     anchor: Date;
     busyBlocks: CalendarBusyBlock[];
     busyLoading: boolean;
     busyError: string;
     busyWindowLabel: string;
-    showPersonal: boolean;
-    showTeam: boolean;
+    subscriptions: CalendarSubscription[];
     newEventLabel?: string;
 }>();
 const emit = defineEmits<{
     selectDate: [date: Date];
     newEvent: [];
-    "update:showPersonal": [value: boolean];
-    "update:showTeam": [value: boolean];
+    "toggle-subscription": [key: string];
 }>();
+
+const sourcesOpen = ref(false);
 </script>
 
 <template>
@@ -46,59 +57,50 @@ const emit = defineEmits<{
             >
                 {{ t("workspaceNav.calendarSidebar.today") }}
             </Button>
-        </div>
-        <div
-            class="flex min-w-0 gap-1.5 lg:hidden"
-            role="group"
-            :aria-label="t('workspaceNav.calendarSidebar.sourcesTitle')"
-            data-testid="calendar-mobile-source-filter"
-        >
-            <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                :class="
-                    showPersonal
-                        ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                        : 'text-muted-foreground'
-                "
-                :aria-pressed="showPersonal"
-                data-testid="calendar-source-personal-mobile"
-                @click="emit('update:showPersonal', !showPersonal)"
-            >
-                <span
-                    class="flex size-3.5 shrink-0 items-center justify-center rounded border border-border"
-                    :class="showPersonal ? 'bg-primary text-primary-foreground' : 'bg-background'"
-                >
-                    <Check v-if="showPersonal" class="size-2.5" aria-hidden="true" />
-                </span>
-                <span class="truncate">{{ t("workspaceNav.calendarSidebar.personal") }}</span>
-            </button>
-            <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                :class="
-                    showTeam
-                        ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                        : 'text-muted-foreground'
-                "
-                :aria-pressed="showTeam"
-                data-testid="calendar-source-team-mobile"
-                @click="emit('update:showTeam', !showTeam)"
-            >
-                <span
-                    class="flex size-3.5 shrink-0 items-center justify-center rounded border border-border"
-                    :class="showTeam ? 'bg-primary text-primary-foreground' : 'bg-background'"
-                >
-                    <Check v-if="showTeam" class="size-2.5" aria-hidden="true" />
-                </span>
-                <span class="truncate">{{ t("workspaceNav.calendarSidebar.team") }}</span>
-            </button>
+            <Sheet v-model:open="sourcesOpen">
+                <SheetTrigger as-child>
+                    <Button
+                        class="flex-1 justify-center"
+                        size="sm"
+                        variant="outline"
+                        data-testid="calendar-sidebar-sources-mobile"
+                        :aria-expanded="sourcesOpen"
+                    >
+                        {{ t("workspaceNav.calendarSidebar.sourcesTrigger") }}
+                    </Button>
+                </SheetTrigger>
+                <SheetContent side="right" width="confirm" data-testid="calendar-sources-sheet">
+                    <SheetHeader>
+                        <SheetTitle>{{
+                            t("workspaceNav.calendarSidebar.sourcesTitle")
+                        }}</SheetTitle>
+                        <SheetDescription>
+                            {{ t("workspaceNav.calendarSidebar.availabilityHint") }}
+                        </SheetDescription>
+                    </SheetHeader>
+                    <div class="min-h-0 flex-1 overflow-y-auto px-4">
+                        <CalendarSubscriptionList
+                            :subscriptions="subscriptions"
+                            @toggle-subscription="emit('toggle-subscription', $event)"
+                        />
+                        <p v-if="busyLoading" class="mt-1 text-[11px] text-muted-foreground">
+                            {{ t("workspaceNav.calendarSidebar.teamLoading") }}
+                        </p>
+                        <p v-else-if="busyError" class="mt-1 text-[11px] text-destructive">
+                            {{ busyError }}
+                        </p>
+                        <p v-else class="mt-1 text-[11px] text-muted-foreground">
+                            {{ busyWindowLabel }}
+                        </p>
+                    </div>
+                </SheetContent>
+            </Sheet>
         </div>
 
         <div class="hidden lg:block">
             <CalendarMiniMonth
                 :anchor="anchor"
-                :busy-blocks="showTeam ? busyBlocks : []"
+                :busy-blocks="busyBlocks"
                 @select="emit('selectDate', $event)"
             />
         </div>
@@ -110,46 +112,14 @@ const emit = defineEmits<{
             <h2 id="calendar-sources-title" class="text-xs font-medium text-muted-foreground">
                 {{ t("workspaceNav.calendarSidebar.sourcesTitle") }}
             </h2>
-            <div class="mt-2 space-y-1">
-                <button
-                    type="button"
-                    class="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :aria-pressed="showPersonal"
-                    data-testid="calendar-source-personal"
-                    @click="emit('update:showPersonal', !showPersonal)"
-                >
-                    <span
-                        class="flex size-4 items-center justify-center rounded border border-border"
-                        :class="
-                            showPersonal ? 'bg-primary text-primary-foreground' : 'bg-background'
-                        "
-                    >
-                        <Check v-if="showPersonal" class="size-3" aria-hidden="true" />
-                    </span>
-                    <span class="min-w-0 flex-1 truncate">
-                        {{ t("workspaceNav.calendarSidebar.personal") }}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    class="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :aria-pressed="showTeam"
-                    data-testid="calendar-source-team"
-                    @click="emit('update:showTeam', !showTeam)"
-                >
-                    <span
-                        class="flex size-4 items-center justify-center rounded border border-border"
-                        :class="showTeam ? 'bg-primary text-primary-foreground' : 'bg-background'"
-                    >
-                        <Check v-if="showTeam" class="size-3" aria-hidden="true" />
-                    </span>
-                    <span class="min-w-0 flex-1 truncate">
-                        {{ t("workspaceNav.calendarSidebar.team") }}
-                    </span>
-                </button>
+            <div class="mt-2">
+                <CalendarSubscriptionList
+                    :subscriptions="subscriptions"
+                    @toggle-subscription="emit('toggle-subscription', $event)"
+                />
             </div>
             <p class="mt-2 text-[11px] leading-snug text-muted-foreground">
-                {{ t("workspaceNav.calendarSidebar.teamHint") }}
+                {{ t("workspaceNav.calendarSidebar.availabilityHint") }}
             </p>
             <p v-if="busyLoading" class="mt-1 text-[11px] text-muted-foreground">
                 {{ t("workspaceNav.calendarSidebar.teamLoading") }}
