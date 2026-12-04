@@ -52,10 +52,6 @@
       },
       {
         "role": "button",
-        "name": "工作台"
-      },
-      {
-        "role": "button",
         "name": "关闭 监控"
       },
       {
@@ -188,7 +184,15 @@
       },
       {
         "role": "link",
+        "name": "工作台"
+      },
+      {
+        "role": "link",
         "name": "跳到主内容"
+      },
+      {
+        "role": "link",
+        "name": "Mock Workspace"
       },
       {
         "role": "tab",
@@ -381,16 +385,20 @@
         "name": "Workbench"
       },
       {
-        "role": "button",
-        "name": "Workbench"
-      },
-      {
         "role": "combobox",
         "name": "Send"
       },
       {
         "role": "link",
+        "name": "Mock Workspace"
+      },
+      {
+        "role": "link",
         "name": "Skip to main content"
+      },
+      {
+        "role": "link",
+        "name": "Workbench"
       },
       {
         "role": "tab",

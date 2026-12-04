@@ -8,7 +8,15 @@
     "zh-CN": [
       {
         "role": "button",
-        "name": "更多操作"
+        "name": "编辑名称与描述"
+      },
+      {
+        "role": "button",
+        "name": "查看明细"
+      },
+      {
+        "role": "button",
+        "name": "查看明细"
       },
       {
         "role": "button",
@@ -20,7 +28,7 @@
       },
       {
         "role": "button",
-        "name": "工作台"
+        "name": "更多操作"
       },
       {
         "role": "button",
@@ -92,7 +100,15 @@
       },
       {
         "role": "link",
+        "name": "工作台"
+      },
+      {
+        "role": "link",
         "name": "跳到主内容"
+      },
+      {
+        "role": "link",
+        "name": "Mock Workspace"
       },
       {
         "role": "tab",
@@ -101,10 +117,6 @@
       {
         "role": "tab",
         "name": "概览"
-      },
-      {
-        "role": "tab",
-        "name": "个人记事本"
       },
       {
         "role": "tab",
@@ -162,6 +174,10 @@
       },
       {
         "role": "button",
+        "name": "Edit name and description"
+      },
+      {
+        "role": "button",
         "name": "Logout"
       },
       {
@@ -214,7 +230,11 @@
       },
       {
         "role": "button",
-        "name": "Workbench"
+        "name": "View details"
+      },
+      {
+        "role": "button",
+        "name": "View details"
       },
       {
         "role": "button",
@@ -222,7 +242,15 @@
       },
       {
         "role": "link",
+        "name": "Mock Workspace"
+      },
+      {
+        "role": "link",
         "name": "Skip to main content"
+      },
+      {
+        "role": "link",
+        "name": "Workbench"
       },
       {
         "role": "tab",
@@ -247,10 +275,6 @@
       {
         "role": "tab",
         "name": "Resources"
-      },
-      {
-        "role": "tab",
-        "name": "Scratchpad"
       },
       {
         "role": "tab",
