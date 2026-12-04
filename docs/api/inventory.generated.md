@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**479** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 378 · 服务间 101
+- 规模：**480** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 379 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（474 / 479 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（475 / 480 个操作带 tag）。
 
-## public（359 operations · 公开 · 17 tags）
+## public（360 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -152,7 +152,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（31）
+### agent（32）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -161,6 +161,7 @@
 | `GET /api/v1/agent-principals/{principalId}` | `getAgentPrincipal` | `bearerAuth` | Read one Agent principal visible to the caller | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}` | `updateAgentPrincipalDocuments` | `bearerAuth` | Replace an Agent principal's hook subscriptions and/or memory policy | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/disable` | `disableAgentPrincipal` | `bearerAuth` | Disable an Agent principal (bodies are never hard-deleted) | 公开 |
+| `POST /api/v1/agent-principals/{principalId}/enable` | `enableAgentPrincipal` | `bearerAuth` | Re-enable a disabled Agent principal | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/memories` | `listAgentMemories` | `bearerAuth` | List one agent's memory (subject-level, V107) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/memories` | `createAgentMemory` | `bearerAuth` | Write one agent memory assertion (subject-level, V107) | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `updateAgentMemory` | `bearerAuth` | Edit one agent memory assertion (subject-level, V107) | 公开 |

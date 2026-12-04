@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.Session;
@@ -181,7 +182,7 @@ public class WorkspacelessDefaultRoster {
         if (principal == null) {
             throw new IllegalArgumentException("agent principal does not exist");
         }
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw new IllegalArgumentException("agent principal is disabled");
         }
     }

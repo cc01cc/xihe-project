@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.scheduled;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -584,7 +585,7 @@ public class ScheduledTaskApiService {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Agent principal is disabled");
         }

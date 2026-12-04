@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,11 +41,14 @@ public class AgentPrincipalController {
     }
 
     private final AgentPrincipalService agentPrincipalService;
+    private final AgentOwnerResolver agentOwnerResolver;
     private final ObjectMapper objectMapper;
 
     public AgentPrincipalController(AgentPrincipalService agentPrincipalService,
+                                     AgentOwnerResolver agentOwnerResolver,
                                      ObjectMapper objectMapper) {
         this.agentPrincipalService = agentPrincipalService;
+        this.agentOwnerResolver = agentOwnerResolver;
         this.objectMapper = objectMapper;
     }
 
@@ -107,6 +111,53 @@ public class AgentPrincipalController {
         }
         try {
             agentPrincipalService.disablePrincipal(actorUserId, parseUuid(principalId));
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-1855 / D-2002: the symmetric lifecycle door. Enable clears {@code disabled_at} and the
+     * participant projection only; runs and run tokens that were stopped by disable stay dead and
+     * must be minted again by a new run.
+     */
+    @PostMapping("/api/v1/agent-principals/{principalId}/enable")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> enable(@PathVariable String principalId) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        try {
+            agentPrincipalService.enablePrincipal(actorUserId, parseUuid(principalId));
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-1855: {@code POST /api/v1/agent-principals/{principalId}/owner} → 204.
+     *
+     * <p>Only an instance {@code SUPER_ADMIN} may transfer the Agent Owner. The service owns
+     * the authority check, the ACTIVE-human target check and the durable audit; this method
+     * supplies the actor, validates the exact wire shape, and translates domain failures into
+     * the shared problem shape.</p>
+     */
+    @PostMapping("/api/v1/agent-principals/{principalId}/owner")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> transferOwner(@PathVariable String principalId,
+                                           @RequestBody(required = false) Map<String, Object> body) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        try {
+            UUID newOwnerId = AgentPrincipalWireBody.parseOwnerTransfer(body);
+            agentOwnerResolver.transfer(parseUuid(actorUserId), parseUuid(principalId), newOwnerId);
             return ResponseEntity.noContent().build();
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());

@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ConversationThread;
@@ -168,14 +169,15 @@ public class ThreadAccessService {
     private void requireCreatedAgent(UUID actor, UUID agentPrincipalId) {
         AgentPrincipal principal = principals.findById(agentPrincipalId)
                 .orElseThrow(() -> invalid("scopeId does not name an agent principal"));
-        if (principal.getDisabledAt() != null || !createdBy(actor, principal)) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal) || !createdBy(actor, principal)) {
             throw forbidden("Only the creator of the agent principal can scope a thread to it");
         }
     }
 
     private boolean createdAgent(UUID actor, UUID agentPrincipalId) {
         return principals.findById(agentPrincipalId)
-                .map(principal -> principal.getDisabledAt() == null && createdBy(actor, principal))
+                .map(principal -> AgentAvailabilityGuard.isActivelyUsable(principal)
+                        && createdBy(actor, principal))
                 .orElse(false);
     }
 

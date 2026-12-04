@@ -61,6 +61,8 @@ public class AgentRunTokenService {
         REVOKED,
         /** Not revoked, not expired, but the run already reached a terminal status. */
         RUN_TERMINAL,
+        /** The run is live but its Agent principal was disabled after the token was issued. */
+        AGENT_DISABLED,
         /** Usable. */
         VALID
     }
@@ -177,9 +179,11 @@ public class AgentRunTokenService {
                                 + " case when t.revoked_at is not null then 'REVOKED'"
                                 + "      when t.expires_at <= CURRENT_TIMESTAMP then 'EXPIRED'"
                                 + "      when r.status in (" + TERMINAL_IN_LIST + ") then 'RUN_TERMINAL'"
+                                + "      when p.disabled_at is not null then 'AGENT_DISABLED'"
                                 + "      else 'VALID' end"
                                 + " from agent_run_tokens t"
                                 + " join chat_runs r on r.id = t.run_id"
+                                + " left join agent_principals p on p.id = t.agent_principal_id"
                                 + " where t.token_hash = :hash")
                 .setParameter("hash", hash)
                 .getResultList();

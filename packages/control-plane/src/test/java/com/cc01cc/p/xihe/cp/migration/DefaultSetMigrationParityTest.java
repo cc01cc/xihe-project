@@ -9,6 +9,8 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -43,6 +45,51 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * catalog into the DB, making the comparison self-fulfilling.</p>
  */
 class DefaultSetMigrationParityTest {
+
+    @Test
+    void migrationVersionsAreUniqueAndTheCloneCorrectionStaysForwardOnly() throws Exception {
+        Path migrationDirectory = Path.of(DefaultSetMigrationParityTest.class.getClassLoader()
+                .getResource("db/migration").toURI());
+        Map<Integer, String> versions = new LinkedHashMap<>();
+        try (var migrations = Files.list(migrationDirectory)) {
+            for (Path migration : migrations.filter(Files::isRegularFile).toList()) {
+                var match = java.util.regex.Pattern.compile("^V(\\d+)__.*\\.sql$")
+                        .matcher(migration.getFileName().toString());
+                if (match.matches()) {
+                    int version = Integer.parseInt(match.group(1));
+                    assertTrue(versions.putIfAbsent(version, migration.getFileName().toString()) == null,
+                            "Flyway version must be unique: V" + version);
+                }
+            }
+        }
+
+        assertTrue(Files.exists(migrationDirectory.resolve("V261__agent_owner_and_clone_preset_parity.sql")),
+                "the owner and clone parity migration must follow the applied V260");
+        assertFalse(Files.exists(migrationDirectory.resolve("V257__agent_owner_and_clone_preset_parity.sql")),
+                "the out-of-order V257 migration must not remain in the directory");
+
+        // V187 is shipped history: the delegator and the super-admin mirror carry clone, and the
+        // ordinary agent presets do not. The correction for databases that materialized the
+        // historical all-agent projection must be a forward migration, never an edit of V187.
+        String v187 = Files.readString(migrationDirectory.resolve("V187__task935_clone_atom.sql"));
+        assertTrue(v187.contains("('00000000-0000-4000-8000-000000000007', 'action:clone', '*')"),
+                "V187 seeds clone for AGENT_DELEGATOR");
+        assertTrue(v187.contains("('00000000-0000-4000-8000-000000000001', 'action:clone', '*')"),
+                "V187 seeds clone for the SUPER_ADMIN mirror");
+        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000008', 'action:clone', '*')"),
+                "V187 must not seed clone for AGENT_USER");
+        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000009', 'action:clone', '*')"),
+                "V187 must not seed clone for AGENT_READER");
+        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000010', 'action:clone', '*')"),
+                "V187 must not seed clone for AGENT_WORKER");
+
+        String v261 = Files.readString(
+                migrationDirectory.resolve("V261__agent_owner_and_clone_preset_parity.sql"));
+        assertTrue(v261.contains("DELETE FROM grants g"),
+                "V261 must revoke already-materialized ordinary-agent clone rows");
+        assertTrue(v261.contains("origin_preset_id IS NULL"),
+                "the revoke must also cover historical rows without provenance");
+    }
 
     /** PLAN-eff/task-13 M1（A1）：空库由 JVM 单例容器下发；本类自行 Flyway 到 head。 */
     // empty-db-required: 本类断言要求 Flyway-only 库；快照克隆含启动期 seed（admin/SUPER_ADMIN/instance_owner）会污染 catalog 对比

@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -94,6 +95,9 @@ class AgentOwnerResolverTest {
                 org.mockito.ArgumentMatchers.eq("agent_principal"),
                 org.mockito.ArgumentMatchers.eq(principalId.toString()),
                 org.mockito.ArgumentMatchers.anyString());
+        assertTrue(saved.getAgentOwnerUserId().equals(newOwner),
+                "the transfer persists the resolved active human owner");
+        verify(principals).saveAndFlush(principal);
     }
 
     @Test

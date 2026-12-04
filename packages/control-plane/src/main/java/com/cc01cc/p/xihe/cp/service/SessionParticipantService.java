@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
@@ -778,7 +779,7 @@ public class SessionParticipantService {
         }
         AgentPrincipal principal = agentPrincipalRepository.findById(row.getPrincipalId())
                 .orElseThrow(SessionParticipantService::principalNotFound);
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_DISABLED",
                     "The agent principal of this participant is disabled");
         }
@@ -899,7 +900,7 @@ public class SessionParticipantService {
             return actor.equals(row.getPrincipalId());
         }
         AgentPrincipal agent = agents.get(row.getPrincipalId());
-        if (agent == null || agent.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(agent)) {
             return false;
         }
         return true;
@@ -919,7 +920,7 @@ public class SessionParticipantService {
         }
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(SessionParticipantService::principalNotFound);
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_PRINCIPAL_DISABLED",
                     "A disabled agent principal cannot join a session");
         }

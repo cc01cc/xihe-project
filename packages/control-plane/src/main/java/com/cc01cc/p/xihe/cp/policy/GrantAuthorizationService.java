@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
@@ -122,7 +123,7 @@ public class GrantAuthorizationService {
                     request.userId(), request.workspaceId(), request.sessionId(),
                     request.responderPrincipalId(), request.responderParticipantId());
             AgentPrincipal principal = agentPrincipalRepository.findById(path.principalId())
-                    .filter(candidate -> candidate.getDisabledAt() == null)
+                    .filter(AgentAvailabilityGuard::isActivelyUsable)
                     .orElseThrow(() -> new IllegalArgumentException("Agent principal is unavailable"));
             WorkspaceAgent binding = workspaceAgentRepository.findById(
                     new WorkspaceAgentId(principal.getId(), workspaceId)).orElse(null);

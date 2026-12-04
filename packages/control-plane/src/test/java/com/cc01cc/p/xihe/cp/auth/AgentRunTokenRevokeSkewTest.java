@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
 
@@ -54,6 +55,7 @@ class AgentRunTokenRevokeSkewTest extends AbstractIntegrationTest {
                 TestDataFactory.directAttachWorkspace("skew-" + UUID.randomUUID().toString().substring(0, 8)));
         Session session = new Session(workspace.getId().toString(), user.getId().toString(), "skew session");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(new ObjectMapper().createObjectNode());
         sessions.saveAndFlush(session);
 
         UUID runId = UUID.randomUUID();

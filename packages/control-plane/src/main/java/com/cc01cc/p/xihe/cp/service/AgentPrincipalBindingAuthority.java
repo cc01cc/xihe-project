@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -160,7 +161,7 @@ public class AgentPrincipalBindingAuthority {
     public AgentPrincipal requireActivePrincipal(UUID principalId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(AgentPrincipalBindingAuthority::principalNotFound);
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw principalNotFound();
         }
         return principal;

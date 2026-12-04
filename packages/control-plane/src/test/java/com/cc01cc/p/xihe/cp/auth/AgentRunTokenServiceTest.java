@@ -129,6 +129,30 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
         assertEquals(AgentRunTokenService.Status.RUN_TERMINAL, service.verify(token).status());
     }
 
+    /**
+     * task-1855: lifecycle disable revokes live tokens in the same transaction, but a token issued
+     * for a still-running row must also be refused by verification itself. Otherwise a revocation
+     * write that never landed would keep the credential usable.
+     */
+    @Test
+    void liveRunTokenIsRefusedWhenItsAgentPrincipalIsDisabled() {
+        UUID principalId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        entityManager.createNativeQuery("insert into agent_principals"
+                        + " (id, name, created_by_user_id, agent_owner_user_id, created_at,"
+                        + "  origin, disabled_at)"
+                        + " values (:id, 'disabled-agent', :createdBy, :owner,"
+                        + "  current_timestamp, 'USER', current_timestamp)")
+                .setParameter("id", principalId)
+                .setParameter("createdBy", ownerId.toString())
+                .setParameter("owner", ownerId)
+                .executeUpdate();
+
+        String token = service.issue(runId, sessionId, workspaceId, principalId, null).token();
+
+        assertEquals(AgentRunTokenService.Status.AGENT_DISABLED, service.verify(token).status());
+    }
+
     @Test
     void reissueRotatesTheDigestInsteadOfAddingASecondRow() {
         String first = service.issue(runId, sessionId, workspaceId, null, null).token();

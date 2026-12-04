@@ -1395,6 +1395,25 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/enable:
+    post:
+      tags: [agent]
+      operationId: enableAgentPrincipal
+      summary: Re-enable a disabled Agent principal
+      description: >-
+        task-1855 / D-2002: the symmetric lifecycle door. Idempotent 204; clears disabled_at and
+        the participant projection so new sessions can address the Agent. Runs and run tokens that
+        disable stopped are NOT revived; a new run must mint a new token. Authority is the same as
+        disable: AGENT_LIFECYCLE_MANAGE, MANAGE_AGENT_PRINCIPALS, AGENT_OWNER_STOP on the agent
+        resource, or instance SUPER_ADMIN.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: principalId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Principal enabled }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/agent-principals/{principalId}/owner:
     post:
       tags: [agent]

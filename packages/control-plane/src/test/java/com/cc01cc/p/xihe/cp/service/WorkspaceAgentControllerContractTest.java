@@ -219,6 +219,8 @@ class WorkspaceAgentControllerContractTest extends AbstractReusableIntegrationTe
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("ResearchAgent");
         principal.setCreatedByUserId(userId.toString());
+        // D-2002 / V247: ownership is a mandatory ACTIVE-human relation, separate from provenance.
+        principal.setAgentOwnerUserId(userId);
         principal.setTemplateId("template-1");
         principal.setTemplateSnapshot(objectMapper.readTree(
                 "{\"templateId\":\"template-1\",\"templateName\":\"Research\","

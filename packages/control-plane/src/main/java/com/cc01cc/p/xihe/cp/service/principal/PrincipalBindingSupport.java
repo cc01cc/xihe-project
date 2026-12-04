@@ -199,12 +199,7 @@ class PrincipalBindingSupport {
         if (principalId == null) {
             return false;
         }
-        AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId).orElse(null);
-        if (principal == null || principal.getDisabledAt() != null) {
-            return false;
-        }
-        return workspaceId == null
-                || s.workspaceAgentRepository.findById(new WorkspaceAgentId(principalId, workspaceId)).isPresent();
+        return s.availabilityGuard.isActiveBinding(principalId, workspaceId);
     }
 
     public void requireActiveWorkspaceBinding(String principalIdValue, String workspaceIdValue) {
@@ -213,17 +208,10 @@ class PrincipalBindingSupport {
     }
 
     AgentPrincipalService.ActiveWorkspaceBinding requireActiveWorkspaceBinding(UUID principalId, UUID workspaceId) {
-        AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
+        AgentPrincipal principal = s.availabilityGuard.requireActiveBinding(principalId, workspaceId);
         WorkspaceAgent binding = s.workspaceAgentRepository
                 .findById(new WorkspaceAgentId(principalId, workspaceId))
                 .orElse(null);
-        // task-58: existence probe, not "list the whole workspace then contains" (see
-        // GrantPresetBindingRepository#existsBySubjectTypeAndSubjectIdAndScopeTypeAndScopeId).
-        if (binding == null && !s.roleBindingRepository.existsBySubjectTypeAndSubjectIdAndScopeTypeAndScopeId(
-                GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId, "workspace", workspaceId)) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Agent principal holds no role binding for this Workspace");
-        }
         return new AgentPrincipalService.ActiveWorkspaceBinding(principal, binding);
     }
 

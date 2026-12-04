@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
@@ -128,7 +129,7 @@ class PrincipalCapSupport {
         return new AgentPrincipalService.EffectiveCapResult(principalId, workspaceId, toJson(eval.effective()),
                 eval.bindingSource(), eval.principalGrantIds(), eval.bindingGrantIds(),
                 eval.grantSources(), eval.binding().workspaceAgent() != null,
-                principal.getDisabledAt() != null);
+                !AgentAvailabilityGuard.isActivelyUsable(principal));
     }
 
     Set<GrantIntersectionEvaluator.PermissionAtom> principalEffectiveAtoms(UUID principalId,

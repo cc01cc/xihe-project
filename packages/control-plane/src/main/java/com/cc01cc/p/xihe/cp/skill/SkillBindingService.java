@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.skill;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.User;
@@ -186,7 +187,7 @@ public class SkillBindingService {
             return;
         }
         Optional<AgentPrincipal> principal = principalRepository.findById(command.subjectId());
-        if (principal.isEmpty() || principal.get().getDisabledAt() != null) {
+        if (principal.isEmpty() || !AgentAvailabilityGuard.isActivelyUsable(principal.get())) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, ERR_SUBJECT_INVALID,
                     "agent principal subject does not exist or is disabled");
         }

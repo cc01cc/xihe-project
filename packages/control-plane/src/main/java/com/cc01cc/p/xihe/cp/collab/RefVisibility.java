@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.collab;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
@@ -77,7 +78,7 @@ public class RefVisibility {
         AgentPrincipal principal = agents.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "REF_ACTOR_NOT_FOUND", "Ref actor not found"));
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "REF_ACTOR_DISABLED",
                     "Ref actor is disabled");
         }

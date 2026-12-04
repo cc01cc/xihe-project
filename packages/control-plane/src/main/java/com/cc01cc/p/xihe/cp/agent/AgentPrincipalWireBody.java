@@ -19,6 +19,9 @@ import java.util.UUID;
  */
 public final class AgentPrincipalWireBody {
 
+    /** {@code AgentOwnerTransferInput.additionalProperties:false} key set. */
+    private static final Set<String> OWNER_TRANSFER_KEYS = Set.of("newOwnerUserId");
+
     /** {@code AgentPrincipalCreateRequest.additionalProperties:false} key set. */
     private static final Set<String> CREATE_KEYS = Set.of(
             "name", "templateId", "defaultModelProvider", "defaultModelName", "allowedModels",
@@ -122,6 +125,23 @@ public final class AgentPrincipalWireBody {
                 // the service's single write-side gate.
                 body.get("systemPrompt") instanceof String systemPrompt ? systemPrompt : null,
                 body.containsKey("systemPrompt"));
+    }
+
+    /**
+     * task-1855: the owner-transfer body is exactly {@code {newOwnerUserId}} — an extra key is a
+     * 400 at the wire edge, before any authorization or lookup, so a malformed caller cannot learn
+     * whether the target principal exists.
+     */
+    public static UUID parseOwnerTransfer(Map<String, Object> body) {
+        if (body == null || body.size() != 1 || !body.containsKey("newOwnerUserId")
+                || !(body.get("newOwnerUserId") instanceof String ownerId) || ownerId.isBlank()) {
+            throw invalidRequest("Body must contain newOwnerUserId only");
+        }
+        try {
+            return UUID.fromString(ownerId);
+        } catch (IllegalArgumentException notAUuid) {
+            throw invalidRequest("newOwnerUserId must be a UUID");
+        }
     }
 
     /** {@code presetIds} is a plain array of uuids; anything else is a 400 at the wire edge. */

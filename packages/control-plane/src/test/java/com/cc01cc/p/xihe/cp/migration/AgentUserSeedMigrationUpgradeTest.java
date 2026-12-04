@@ -92,11 +92,14 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         // agent seed is now BASE_ATOMS minus exec (SystemGrantPresetCatalog.AGENT_BASE_ATOMS), so
         // AGENT_USER went 7 -> 6 while the human USER default is untouched. This is the assertion
         // that makes "exec is back in the agent default" fail loudly instead of silently.
-        // task-935 / D-1935 (V187): action:clone joins the agent default stack, so AGENT_USER's
-        // seed grows by one (6 -> 7). Human presets deliberately do not carry clone.
-        assertEquals(7, permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.AGENT_USER_ID).size(),
-                "AGENT_USER seeds exactly the seven base atoms (V172 added TEAM_TASK_MANAGE: 6 -> 7;"
-                        + " DSD-1500/V179 removed exec: 7 -> 6; task-935/V187 added clone: 6 -> 7)");
+        // V187 historically added clone to all agent presets. The current catalog keeps clone only
+        // on AGENT_DELEGATOR, so AGENT_USER is exactly AGENT_BASE_ATOMS: read/write/delete/network,
+        // spawn, plugin invoke, team task, decision propose, calendar write, automation self-manage
+        // and scratchpad self-manage. V261 only revokes materialized legacy rows; it does not add
+        // or remove a fresh catalog atom.
+        assertEquals(catalogAtomCount(SystemGrantPresetCatalog.AGENT_USER_ID),
+                permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.AGENT_USER_ID).size(),
+                "AGENT_USER seeds exactly AGENT_BASE_ATOMS (no exec, no self-clone)");
         assertEquals(0, permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.AGENT_USER_ID).stream()
                         .filter(row -> ToolFaceRegistry.ACTION_EXEC.equals(row.getId().getActionClass()))
                         .count(),
@@ -111,13 +114,14 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         // PLAN-0750 M1 (G1, 2026-11-10) restored it with user-level semantics (8 at that point);
         // V156 (task-221 / D-1019, 2026-11-12) then seeded MANAGE_PERSONAL_SKILLS onto USER
         // (V156:83-85) because every account owns a personal skill library, so the human USER seed
-        // is 6 base + SELF + CREATE_OWN_AGENT + MANAGE_PERSONAL_SKILLS = 9. AGENT_USER stays at six:
-        // all three extras are agent-principal-forbidden (PermissionAtomCatalog.java:96-139), which
-        // is exactly why the two roles differ again.
-        assertEquals(10, permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.USER_ID).size(),
-                "human USER keeps its registration atoms + the V129 SELF atom + the PLAN-0750 M1"
-                        + " own-agent atom + the V156 personal-library atom + the V172 team-task atom"
-                        + " (7 base + SELF + CREATE_OWN_AGENT + MANAGE_PERSONAL_SKILLS)");
+        // is 7 base + SELF + CREATE_OWN_AGENT + MANAGE_PERSONAL_SKILLS = 10. AGENT_USER keeps its
+        // own eleven-atom AGENT_BASE_ATOMS; the three human extras are agent-principal-forbidden
+        // (PermissionAtomCatalog.java:96-139), which is exactly why the two roles differ.
+        assertEquals(catalogAtomCount(SystemGrantPresetCatalog.USER_ID),
+                permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.USER_ID).size(),
+                "human USER seeds exactly its registration set (base + SELF + CREATE_OWN_AGENT"
+                        + " + MANAGE_PERSONAL_SKILLS); the exact DB-vs-catalog parity is pinned by"
+                        + " DefaultSetMigrationParityTest");
         assertTrue(permissionRepository.findByIdRoleId(SystemGrantPresetCatalog.USER_ID).stream()
                         .anyMatch(row -> com.cc01cc.p.xihe.cp.policy.AtomNames.action("CREATE_OWN_AGENT")
                                 .equals(row.getId().getActionClass())),
@@ -151,6 +155,8 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
             agent.setName("v127-agent-" + i + "-" + UUID.randomUUID().toString().substring(0, 8));
             agent.setTemplateSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
             agent.setCreatedByUserId(granter.getId().toString());
+            // V247: an Agent Owner is a mandatory ACTIVE-human relation; provenance is not enough.
+            agent.setAgentOwnerUserId(granter.getId());
             UUID agentId = principalRepository.saveAndFlush(agent).getId();
             principals.add(agentId);
             agentIds.add(agentId);
@@ -199,13 +205,15 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         assertEquals(0, forbiddenGrantCount(agentIds),
                 "the agent-forbidden grant is stripped");
         for (UUID agentId : agentIds) {
-            // AGENT_USER at HEAD carries 7 atoms: BASE_ATOMS minus exec (V179) plus clone (V187).
-            assertEquals(7, jdbcTemplate.queryForObject("SELECT count(*) FROM grants"
+            // The current AGENT_USER preset has eleven atoms: AGENT_BASE_ATOMS minus nothing
+            // else. Clone is not part of the ordinary-agent catalog, so a fresh materialization
+            // can never add it; V261 is the forward revoke for legacy materialized rows only.
+            assertEquals(catalogAtomCount(SystemGrantPresetCatalog.AGENT_USER_ID),
+                    jdbcTemplate.queryForObject("SELECT count(*) FROM grants"
                             + " WHERE subject_type='agent_principal' AND subject_id=CAST(? AS UUID)"
                             + " AND source='assigned' AND scope_type='instance'", Integer.class,
-                    agentId.toString()), "each agent materializes exactly AGENT_USER's seed atoms"
-                    + " (V172 added TEAM_TASK_MANAGE; DSD-1500 R2/V179 removed exec; task-935/V187"
-                    + " added clone)");
+                    agentId.toString()), "newly materialized agents receive exactly AGENT_USER's"
+                    + " seed atoms; ordinary-agent clone is not in the catalog");
         }
         // BL-367 处置③: no upgraded agent may hold any AGENT_FORBIDDEN_ATOMS atom. This is the
         // structural guard against a future migration re-materializing SELF (or another forbidden atom).
@@ -228,6 +236,70 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         // human USER: zero change (bindings and grants both).
         assertEquals(humanGrantsBefore, grantCountForUser(granter.getId()),
                 "human USER grants are untouched by V127");
+    }
+
+    /**
+     * task-1855: V261's forward revoke. A database that materialized the historical all-agent
+     * clone projection has ordinary agents holding a single-atom {@code action:clone} grant with
+     * no origin. Deleting the preset atom cannot remove it; the migration must revoke exactly
+     * those rows while keeping the delegator's legitimate clone.
+     */
+    @Test
+    void v261RevokesMaterializedOrdinaryAgentCloneButKeepsTheDelegatorClone() throws Exception {
+        User granter = newHuman("v261-granter");
+        UUID ordinaryAgent = saveAgentBoundToPreset(granter, SystemGrantPresetCatalog.AGENT_USER_ID);
+        UUID delegator = saveAgentBoundToPreset(granter, SystemGrantPresetCatalog.AGENT_DELEGATOR_ID);
+        insertCloneGrant(ordinaryAgent, granter.getId());
+        insertCloneGrant(delegator, granter.getId());
+
+        assertEquals(1, cloneGrantCount(ordinaryAgent), "fixture: historical ordinary-agent clone");
+        assertEquals(1, cloneGrantCount(delegator), "fixture: legitimate delegator clone");
+
+        runMigration("V261__agent_owner_and_clone_preset_parity.sql");
+
+        assertEquals(0, cloneGrantCount(ordinaryAgent),
+                "V261 must revoke the materialized ordinary-agent clone grant");
+        assertEquals(1, cloneGrantCount(delegator),
+                "the AGENT_DELEGATOR clone grant must survive the revoke");
+    }
+
+    private UUID saveAgentBoundToPreset(User owner, UUID presetId) {
+        AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal();
+        agent.setName("v261-agent-" + UUID.randomUUID().toString().substring(0, 8));
+        agent.setTemplateSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
+        agent.setCreatedByUserId(owner.getId().toString());
+        agent.setAgentOwnerUserId(owner.getId());
+        UUID agentId = principalRepository.saveAndFlush(agent).getId();
+        principals.add(agentId);
+        bindingRepository.save(new GrantPresetBinding(presetId, "agent_principal",
+                agentId, AccessScope.INSTANCE, null, owner.getId()));
+        return agentId;
+    }
+
+    private void insertCloneGrant(UUID agentId, UUID granterId) {
+        jdbcTemplate.update("INSERT INTO grants (id, granter_type, granter_id, subject_type,"
+                        + " subject_id, permissions, source, scope_type, scope_id, read_state)"
+                        + " VALUES (gen_random_uuid(), 'user', CAST(? AS UUID), 'agent_principal',"
+                        + " CAST(? AS UUID), '[{\"actionClass\": \"action:clone\","
+                        + " \"resource\": \"*\"}]'::jsonb, 'assigned', 'instance', NULL, 'read')",
+                granterId.toString(), agentId.toString());
+    }
+
+    private int cloneGrantCount(UUID agentId) {
+        Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM grants"
+                        + " WHERE subject_type='agent_principal' AND subject_id=CAST(? AS UUID)"
+                        + " AND source='assigned' AND jsonb_array_length(permissions) = 1"
+                        + " AND permissions->0->>'actionClass' = 'action:clone'",
+                Integer.class, agentId.toString());
+        return count == null ? 0 : count;
+    }
+
+    private int catalogAtomCount(UUID presetId) {
+        return SystemGrantPresetCatalog.presetSeeds().stream()
+                .filter(seed -> seed.id().equals(presetId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("unknown preset " + presetId))
+                .atoms().size();
     }
 
     private void runMigration(String resource) throws Exception {

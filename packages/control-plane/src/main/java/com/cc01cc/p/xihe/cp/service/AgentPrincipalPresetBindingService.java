@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
@@ -251,7 +252,7 @@ public class AgentPrincipalPresetBindingService {
     public AgentPrincipal requirePrincipal(UUID principalId) {
         AgentPrincipal principal = principals.findById(principalId)
                 .orElseThrow(AgentPrincipalPresetBindingService::principalNotFound);
-        if (principal.getDisabledAt() != null) {
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
             throw principalNotFound();
         }
         return principal;
