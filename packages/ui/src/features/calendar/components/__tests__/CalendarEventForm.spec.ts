@@ -18,6 +18,15 @@ function mountActualForm() {
 }
 
 describe("CalendarEventForm", () => {
+    it("gives every form control a programmatic accessible name", () => {
+        const wrapper = mountActualForm();
+        const controls = wrapper.findAll("input, textarea, select");
+        expect(controls.length).toBeGreaterThan(0);
+        for (const control of controls) {
+            expect(control.attributes("aria-label")).toBeTruthy();
+        }
+    });
+
     it("saves a user-authored actual immediately without a second confirmation", async () => {
         const wrapper = mountActualForm();
         await wrapper.get('[data-testid="calendar-form-title"]').setValue("系统巡检");

@@ -139,6 +139,11 @@ onMounted(() => {
                         type="checkbox"
                         :checked="selectedIds.includes(credential.id)"
                         :data-testid="`credential-role-option-${credential.id}`"
+                        :aria-label="`${credential.label} · ${
+                            credential.deliveryTier === 'lease'
+                                ? t('credentials.tierLease')
+                                : t('credentials.tierReveal')
+                        }`"
                         @change="toggle(credential.id)"
                     />
                     <span>{{ credential.label }}</span>

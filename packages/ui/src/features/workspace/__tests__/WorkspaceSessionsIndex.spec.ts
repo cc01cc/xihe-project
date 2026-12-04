@@ -52,6 +52,8 @@ describe("WorkspaceSessionsIndex", () => {
         });
         await flushPromises();
 
+        expect(wrapper.find("h1").exists()).toBe(false);
+        expect(wrapper.get("h2").text()).toBe(i18n.global.t("workspace.overviewRecentSessions"));
         expect(load).toHaveBeenCalledWith(WORKSPACE_ID, true);
         const rows = wrapper.findAll('[data-testid^="recent-sessions-item-"]');
         expect(rows).toHaveLength(2);

@@ -418,6 +418,7 @@ function cancelPresetEdit() {
                     v-model="name"
                     required
                     maxlength="120"
+                    :aria-label="t('settings.agentTemplateName')"
                     data-testid="agent-template-name"
                     class="w-full rounded-md border bg-background px-3 py-2"
                 />
@@ -427,6 +428,7 @@ function cancelPresetEdit() {
                 <input
                     v-model="description"
                     maxlength="500"
+                    :aria-label="t('settings.agentTemplateDescription')"
                     data-testid="agent-template-description"
                     class="w-full rounded-md border bg-background px-3 py-2"
                 />
@@ -437,6 +439,7 @@ function cancelPresetEdit() {
                     v-model="systemPrompt"
                     required
                     rows="5"
+                    :aria-label="t('settings.agentTemplatePrompt')"
                     data-testid="agent-template-prompt"
                     class="w-full rounded-md border bg-background px-3 py-2"
                 />
@@ -451,6 +454,7 @@ function cancelPresetEdit() {
                         "
                     >
                         <SelectTrigger
+                            :aria-label="t('settings.agentTemplateToolMode')"
                             data-testid="agent-template-tool-mode"
                             class="w-full rounded-md border bg-background px-3 py-2"
                         >
@@ -475,6 +479,7 @@ function cancelPresetEdit() {
                         "
                     >
                         <SelectTrigger
+                            :aria-label="t('settings.agentTemplateRole')"
                             data-testid="agent-template-role"
                             class="w-full rounded-md border bg-background px-3 py-2"
                         >
@@ -503,6 +508,7 @@ function cancelPresetEdit() {
                     <span>{{ t("settings.agentTemplateProvider") }}</span>
                     <input
                         v-model="provider"
+                        :aria-label="t('settings.agentTemplateProvider')"
                         data-testid="agent-template-provider"
                         class="w-full rounded-md border bg-background px-3 py-2"
                     />
@@ -511,6 +517,7 @@ function cancelPresetEdit() {
                     <span>{{ t("settings.agentTemplateModel") }}</span>
                     <input
                         v-model="model"
+                        :aria-label="t('settings.agentTemplateModel')"
                         data-testid="agent-template-model"
                         class="w-full rounded-md border bg-background px-3 py-2"
                     />

@@ -167,4 +167,17 @@ describe("BaseModal", () => {
         expect(document.activeElement).toBe(first);
         expect(wrapper.text()).toContain("first");
     });
+
+    it("moves initial focus into the card when initialFocus is first", async () => {
+        mountModal({
+            props: { show: true, title: "Focus", initialFocus: "first" },
+            slots: { default: '<button id="first">first</button>' },
+        });
+        await nextTick();
+        await nextTick();
+
+        const content = document.querySelector<HTMLElement>('[data-testid="modal-content"]');
+        expect(content?.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement?.getAttribute("data-testid")).toBe("modal-close");
+    });
 });

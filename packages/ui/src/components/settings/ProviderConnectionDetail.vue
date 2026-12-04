@@ -387,6 +387,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 }}</span>
                 <input
                     v-model="draft.label"
+                    :aria-label="t('settings.providerHub.fieldLabel')"
                     data-testid="provider-connection-detail-label"
                     class="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     maxlength="40"
@@ -402,6 +403,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 </span>
                 <input
                     v-model="draft.baseUrl"
+                    :aria-label="t('settings.providerHub.fieldBaseUrl')"
                     data-testid="provider-connection-detail-base-url"
                     class="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     type="url"
@@ -520,6 +522,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 }}</span>
                 <textarea
                     v-model="draft.manualModels"
+                    :aria-label="t('settings.providerHub.fieldManualModels')"
                     data-testid="provider-connection-detail-manual-models"
                     class="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     :placeholder="t('settings.providerHub.manualModelsPlaceholder')"

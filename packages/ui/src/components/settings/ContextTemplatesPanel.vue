@@ -644,6 +644,7 @@ async function save(publish: boolean) {
                     >{{ t("settings.apiRequest.name")
                     }}<input
                         v-model="selected.name"
+                        :aria-label="t('settings.apiRequest.name')"
                         data-testid="api-request-name"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
@@ -652,6 +653,7 @@ async function save(publish: boolean) {
                     >{{ t("settings.apiRequest.description")
                     }}<input
                         v-model="selected.description"
+                        :aria-label="t('settings.apiRequest.description')"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
                 /></label>

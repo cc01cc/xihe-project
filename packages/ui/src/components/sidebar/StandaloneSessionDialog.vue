@@ -103,6 +103,7 @@ watch(
         :show="show"
         :title="t('standaloneDialog.title')"
         trap-focus
+        initial-focus="first"
         @close="emit('close')"
     >
         <div class="space-y-3" data-testid="standalone-dialog">

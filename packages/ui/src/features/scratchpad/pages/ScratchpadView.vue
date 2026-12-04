@@ -464,6 +464,7 @@ onScopeDispose(() => {
             <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <Checkbox
                     :model-value="preferringPanel"
+                    :aria-label="t('workspaceNav.scratchpadPage.openInNewSessions')"
                     data-testid="scratchpad-prefer-panel"
                     @update:model-value="setPreferPanel"
                 />

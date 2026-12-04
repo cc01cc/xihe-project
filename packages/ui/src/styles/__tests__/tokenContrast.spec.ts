@@ -91,8 +91,8 @@ interface Block {
     lines: Map<string, number>;
 }
 
-/** 解出 neutral 色板的 light / dark 两块；解析不到就抛（跳过 = 又一个不会红的门）。 */
-function parseNeutral(): { light: Block; dark: Block } {
+/** 解出色板文件的 light / dark 两块；解析不到就抛（跳过 = 又一个不会红的门）。 */
+function parseTheme(fileName: string): { light: Block; dark: Block } {
     const base = createRequire(import.meta.url);
     let postcss: any;
     try {
@@ -103,7 +103,7 @@ function parseNeutral(): { light: Block; dark: Block } {
     if (typeof postcss?.parse !== "function") {
         throw new Error("postcss 解析不可用：拒绝静默跳过本门（D-1162 ③）");
     }
-    const root = postcss.parse(readFileSync(join(THEMES, "color-shadcn-neutral.css"), "utf8"));
+    const root = postcss.parse(readFileSync(join(THEMES, fileName), "utf8"));
     const light: Block = { decls: new Map(), lines: new Map() };
     const dark: Block = { decls: new Map(), lines: new Map() };
     root.walkRules((rule: any) => {
@@ -149,7 +149,7 @@ function shadowCards(): { light: string | undefined; dark: string | undefined } 
     return { light, dark };
 }
 
-const { light, dark } = parseNeutral();
+const { light, dark } = parseTheme("color-shadcn-neutral.css");
 
 const SURFACES = ["--background", "--card", "--popover", "--muted", "--sidebar"] as const;
 
@@ -579,5 +579,32 @@ describe("C1 层次：卡片阴影 + 可见边界（暗色档 dark / neutral）"
                 " < " +
                 MIN_MUTED_FG,
         ).toBeGreaterThanOrEqual(MIN_MUTED_FG);
+    });
+
+    it("calendar mini-month out-of-month text（muted-foreground / card）在全部暗色色板 ≥ 4.5", () => {
+        for (const palette of ["neutral", "gray", "slate", "stone", "zinc"]) {
+            const block = parseTheme(`color-shadcn-${palette}.css`).dark;
+            const card = surface("--card", block);
+            const fg = tokenToRgb(block.decls, "--muted-foreground");
+            const ratio = round3(contrastRatio(fg, card));
+            expect(
+                ratio,
+                `${palette} 暗色档月外日期掉到正文标准以下。读数：` +
+                    tokenSource(block.decls, "--muted-foreground") +
+                    " 对 " +
+                    tokenSource(block.decls, "--card") +
+                    " = " +
+                    ratio +
+                    " < " +
+                    MIN_MUTED_FG,
+            ).toBeGreaterThanOrEqual(MIN_MUTED_FG);
+
+            const half = { ...tokenToRgba(block.decls, "--muted-foreground"), alpha: 0.5 };
+            const halfRatio = round3(contrastRatio(compositeOver(half, card), card));
+            expect(
+                halfRatio,
+                `${palette} 暗色档用 50% muted-foreground 反而应低于 4.5；若不是，这个门没有咬住原缺陷`,
+            ).toBeLessThan(MIN_MUTED_FG);
+        }
     });
 });

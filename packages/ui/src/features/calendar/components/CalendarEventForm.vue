@@ -200,6 +200,7 @@ function submit(): void {
                 <input
                     v-model="form.title"
                     maxlength="200"
+                    :aria-label="t('workspaceNav.calendarPage.form.title')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-title"
                 />
@@ -209,6 +210,7 @@ function submit(): void {
                 <textarea
                     v-model="form.description"
                     maxlength="20000"
+                    :aria-label="t('workspaceNav.calendarPage.form.description')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                 />
             </label>
@@ -217,6 +219,7 @@ function submit(): void {
                 <input
                     v-model="form.startsAt"
                     type="datetime-local"
+                    :aria-label="t('workspaceNav.calendarPage.form.startsAt')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-start"
                 />
@@ -226,6 +229,7 @@ function submit(): void {
                 <input
                     v-model="form.endsAt"
                     type="datetime-local"
+                    :aria-label="t('workspaceNav.calendarPage.form.endsAt')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-end"
                 />
@@ -234,6 +238,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.availability") }}</span>
                 <select
                     v-model="form.availability"
+                    :aria-label="t('workspaceNav.calendarPage.form.availability')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in AVAILABILITY_OPTIONS" :key="value" :value="value">
@@ -245,6 +250,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.disturbance") }}</span>
                 <select
                     v-model="form.disturbance"
+                    :aria-label="t('workspaceNav.calendarPage.form.disturbance')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in DISTURBANCE_OPTIONS" :key="value" :value="value">
@@ -256,6 +262,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.agentQuestions") }}</span>
                 <select
                     v-model="form.agentQuestionPolicy"
+                    :aria-label="t('workspaceNav.calendarPage.form.agentQuestions')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in QUESTION_OPTIONS" :key="value" :value="value">
@@ -267,6 +274,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.visibility") }}</span>
                 <select
                     v-model="form.visibility"
+                    :aria-label="t('workspaceNav.calendarPage.form.visibility')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option value="private">
@@ -282,6 +290,7 @@ function submit(): void {
                 <input
                     v-model="form.occurrenceKey"
                     maxlength="200"
+                    :aria-label="t('workspaceNav.calendarPage.form.occurrence')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
                 />
             </label>
@@ -289,6 +298,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.scheduledTask") }}</span>
                 <input
                     v-model="form.scheduledTaskId"
+                    :aria-label="t('workspaceNav.calendarPage.form.scheduledTask')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
                 />
             </label>
@@ -296,6 +306,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.linkedRun") }}</span>
                 <input
                     v-model="form.linkedRunId"
+                    :aria-label="t('workspaceNav.calendarPage.form.linkedRun')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
                 />
             </label>
@@ -303,6 +314,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.participants") }}</span>
                 <textarea
                     v-model="form.participants"
+                    :aria-label="t('workspaceNav.calendarPage.form.participants')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                 />
             </label>
@@ -310,6 +322,7 @@ function submit(): void {
                 <span>{{ t("workspaceNav.calendarPage.form.refs") }}</span>
                 <textarea
                     v-model="form.refs"
+                    :aria-label="t('workspaceNav.calendarPage.form.refs')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                 />
             </label>
@@ -324,6 +337,7 @@ function submit(): void {
                 <textarea
                     v-model="form.conclusion"
                     maxlength="20000"
+                    :aria-label="t('workspaceNav.calendarPage.form.conclusion')"
                     class="min-h-20 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                     data-testid="calendar-form-conclusion"
                 />
@@ -331,7 +345,11 @@ function submit(): void {
         </div>
 
         <label v-if="!isActual" class="flex items-center gap-2 text-xs">
-            <input v-model="form.preparationEnabled" type="checkbox" />
+            <input
+                v-model="form.preparationEnabled"
+                type="checkbox"
+                :aria-label="t('workspaceNav.calendarPage.form.preparation')"
+            />
             <span>{{ t("workspaceNav.calendarPage.form.preparation") }}</span>
         </label>
         <p v-if="formError || errorText" class="text-xs text-destructive" role="alert">

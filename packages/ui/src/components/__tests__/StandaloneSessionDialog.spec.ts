@@ -61,6 +61,7 @@ async function mountDialog() {
     await router.isReady();
     const wrapper = mount(StandaloneSessionDialog, {
         props: { show: true },
+        attachTo: document.body,
         global: { plugins: [i18n, router], stubs: { Teleport: true } },
     });
     await flushPromises();
@@ -68,6 +69,21 @@ async function mountDialog() {
 }
 
 describe("StandaloneSessionDialog (task-373)", () => {
+    it("opens with focus inside the dialog card", async () => {
+        vi.spyOn(api, "listMyAgentPrincipals").mockResolvedValue([
+            principal("p-1", "甲"),
+            principal("p-2", "乙"),
+        ] as never);
+        const wrapper = await mountDialog();
+        await flushPromises();
+        await flushPromises();
+
+        const content = document.querySelector<HTMLElement>('[data-testid="modal-content"]');
+        expect(content).not.toBeNull();
+        expect(content?.contains(document.activeElement)).toBe(true);
+        wrapper.unmount();
+    });
+
     it("offers a way out when the account has no personal agent", async () => {
         vi.spyOn(api, "listMyAgentPrincipals").mockResolvedValue([] as never);
         const create = vi.spyOn(api, "createStandaloneSession");

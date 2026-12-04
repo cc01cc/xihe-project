@@ -98,8 +98,9 @@ function shiftMonth(amount: number): void {
                         ? cell.isToday
                             ? 'bg-primary text-primary-foreground'
                             : 'text-foreground'
-                        : 'text-muted-foreground/50'
+                        : 'calendar-mini-day-outside'
                 "
+                :data-out-of-month="cell.inMonth ? 'false' : 'true'"
                 :data-testid="`calendar-mini-day-${cell.key}`"
                 :aria-label="
                     cell.isToday
@@ -126,3 +127,15 @@ function shiftMonth(amount: number): void {
         </button>
     </aside>
 </template>
+
+<style scoped>
+/*
+ * Out-of-month dates are still readable controls, not disabled text. The old
+ * `text-muted-foreground/50` produced #555d6b on #101828 (2.67:1) in dark slate;
+ * the full muted token keeps the hierarchy while staying above 4.5:1 on every
+ * palette (see tokenContrast.spec.ts).
+ */
+.calendar-mini-day-outside {
+    color: var(--muted-foreground);
+}
+</style>

@@ -104,6 +104,15 @@ afterEach(() => {
 });
 
 describe("ScratchpadView", () => {
+    it("names the preferred-panel toggle with the visible action copy", async () => {
+        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
+        const wrapper = await mountView();
+
+        expect(
+            wrapper.get('[data-testid="scratchpad-prefer-panel"]').attributes("aria-label"),
+        ).toBe(i18n.global.t("workspaceNav.scratchpadPage.openInNewSessions"));
+    });
+
     it("shows the owner's notes from multiple workspace contexts", async () => {
         requestMock.mockResolvedValueOnce(noteList([NOTE_A, NOTE_B]));
 

@@ -11,6 +11,28 @@ describe("AgentTemplatesPanel (PLAN-0374 T3.3)", () => {
         setActivePinia(createPinia());
     });
 
+    it("gives every template form control a real accessible name", () => {
+        const wrapper = mount(AgentTemplatesPanel, {
+            props: { entries: {} },
+            global: { plugins: [i18n] },
+        });
+
+        for (const testId of [
+            "agent-template-name",
+            "agent-template-description",
+            "agent-template-prompt",
+            "agent-template-tool-mode",
+            "agent-template-role",
+            "agent-template-provider",
+            "agent-template-model",
+        ]) {
+            expect(
+                wrapper.get(`[data-testid="${testId}"]`).attributes("aria-label"),
+                testId + " must not rely on a wrapping label or placeholder",
+            ).toBeTruthy();
+        }
+    });
+
     it("persists only the frozen template fields and canonical role permission atoms", async () => {
         const wrapper = mount(AgentTemplatesPanel, {
             props: { entries: {} },

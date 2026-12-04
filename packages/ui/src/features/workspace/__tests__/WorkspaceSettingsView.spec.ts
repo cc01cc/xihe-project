@@ -393,6 +393,17 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
         const wrapper = await mountOwner();
 
         await wrapper.find('[data-testid="ws-settings-delete"]').trigger("click");
+        await vi.waitFor(() =>
+            expect(document.body.querySelector("#ws-delete-confirm-input")).toBeTruthy(),
+        );
+        expect(
+            document.body
+                .querySelector("#ws-delete-confirm-input")!
+                .getAttribute("aria-labelledby"),
+        ).toBe("ws-delete-confirm-label");
+        expect(
+            document.getElementById("ws-delete-confirm-label")?.textContent?.trim(),
+        ).toBeTruthy();
         await setBodyInput("ws-delete-confirm-input", "Wrong Name");
         const confirmBtn = () =>
             document.body.querySelector(

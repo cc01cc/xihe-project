@@ -73,6 +73,16 @@ afterEach(() => {
 });
 
 describe("CredentialRoleBlock (PLAN-0498 T2.1)", () => {
+    it("names each candidate checkbox with its label and delivery tier", async () => {
+        const wrapper = await mountBlock();
+        const option = wrapper.get(
+            '[data-testid="credential-role-option-11111111-2222-3333-4444-555555555555"]',
+        );
+        const name = option.attributes("aria-label");
+        expect(name).toContain("OpenAI key");
+        expect(name).toContain(i18n.global.t("credentials.tierLease"));
+    });
+
     it("lists credentials and filters by label search", async () => {
         const wrapper = await mountBlock();
         expect(wrapper.find('[data-testid="credential-role-candidates"]').exists()).toBe(true);

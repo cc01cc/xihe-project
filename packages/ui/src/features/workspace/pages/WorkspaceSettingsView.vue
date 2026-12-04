@@ -676,11 +676,16 @@ onMounted(async () => {
                     · {{ t("workspace.settingsDeleteImpactSessions") }}
                 </div>
                 <div class="grid gap-2">
-                    <label class="text-sm font-medium" for="ws-delete-confirm-input">
+                    <label
+                        id="ws-delete-confirm-label"
+                        class="text-sm font-medium"
+                        for="ws-delete-confirm-input"
+                    >
                         {{ t("workspace.settingsDeleteInputLabel") }}
                     </label>
                     <Input
                         id="ws-delete-confirm-input"
+                        aria-labelledby="ws-delete-confirm-label"
                         v-model="deleteConfirmName"
                         :placeholder="auth.workspace?.name ?? ''"
                         data-testid="ws-delete-confirm-input"

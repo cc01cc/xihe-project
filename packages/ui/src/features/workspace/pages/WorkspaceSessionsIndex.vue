@@ -69,7 +69,7 @@ watch(() => props.workspaceId, load);
     <section class="flex w-full flex-col gap-3" data-testid="workspace-recent-sessions">
         <header class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-                <h1 class="text-lg font-semibold">{{ t("workspace.overviewRecentSessions") }}</h1>
+                <h2 class="text-lg font-semibold">{{ t("workspace.overviewRecentSessions") }}</h2>
                 <p class="mt-1 text-sm text-muted-foreground">
                     {{ t("workspace.overviewRecentSessionsHint") }}
                 </p>

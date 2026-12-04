@@ -54,8 +54,18 @@ const props = withDefaults(
          * and text fields in this dialog could not be typed into.
          */
         trapFocus?: boolean;
+        /**
+         * Explicit initial focus entry point for dialogs that own interaction.
+         *
+         * <p>Default stays `none`: existing callers choose focus themselves. A dialog
+         * opened from a trigger otherwise leaves focus on the trigger, so its Tab
+         * sequence can walk the page behind the backdrop even though the focus scope
+         * is trapped. `first` moves focus to the first focusable control inside the
+         * card after the open transition has rendered.</p>
+         */
+        initialFocus?: "none" | "first" | "container";
     }>(),
-    { trapFocus: false, ariaLabel: "Dialog" },
+    { trapFocus: false, initialFocus: "none", ariaLabel: "Dialog" },
 );
 
 const emit = defineEmits<{
@@ -137,10 +147,38 @@ function syncOpenState(show: boolean): void {
     else registerClose();
 }
 
-watch(() => props.show, syncOpenState, { immediate: true });
+watch(
+    () => props.show,
+    async (show) => {
+        syncOpenState(show);
+        if (show) await focusInitialEntry();
+    },
+    { immediate: true },
+);
 onBeforeUnmount(() => syncOpenState(false));
 
-/** Each dialog keeps its own explicit focus entry point; no implicit first-tabbable. */
+const FOCUSABLE_SELECTOR = [
+    "a[href]",
+    "button:not([disabled])",
+    "input:not([disabled]):not([type='hidden'])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    "[tabindex]:not([tabindex='-1'])",
+].join(",");
+
+async function focusInitialEntry(): Promise<void> {
+    if (props.initialFocus === "none") return;
+    await nextTick();
+    if (!isOpen.value || contentRef.value === null) return;
+    if (props.initialFocus === "container") {
+        contentRef.value.focus({ preventScroll: true });
+        return;
+    }
+    const first = contentRef.value.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    (first ?? contentRef.value).focus({ preventScroll: true });
+}
+
+/** Callers opt in through `initialFocus`; focus is never stolen implicitly. */
 function preventMountAutoFocus(event: Event) {
     event.preventDefault();
 }
@@ -170,6 +208,7 @@ function preventMountAutoFocus(event: Event) {
                         aria-modal="true"
                         :aria-labelledby="labelledBy"
                         :aria-label="labelFallback"
+                        tabindex="-1"
                         class="relative z-10 max-h-[85vh] w-full overflow-y-auto rounded-xl border bg-card p-6 shadow-lg"
                         :class="dialogWidthClass(width)"
                     >
