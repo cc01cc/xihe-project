@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.config;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -15,7 +14,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -81,7 +79,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
 
     /** One {@code config_keys} row. */
     public record KeyDecl(String key, String topLevelKey, String type, JsonNode defaultValue, Constraint constraint,
-                          Set<String> layers, boolean lockable, boolean explicitOnly) {
+                          Set<String> layers, boolean lockable, boolean explicitOnly,
+                          boolean sessionSurface, boolean sessionOverridable) {
         public String domain() {
             int dot = key.indexOf('.');
             return dot < 0 ? key : key.substring(0, dot);
@@ -104,7 +103,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         List<String> constraintProblems = new ArrayList<>();
         List<KeyDecl> rows = jdbc.query(
-                "SELECT \"key\", \"type\", \"default\"::text, \"constraint\"::text, layers, lockable, explicit_only "
+                "SELECT \"key\", \"type\", \"default\"::text, \"constraint\"::text, layers, lockable, explicit_only, "
+                        + "session_surface, session_overridable "
                         + "FROM config_keys ORDER BY \"key\"",
                 (rs, index) -> {
                     String key = rs.getString(1);
@@ -122,13 +122,14 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                     // such as user-preference.layout.global distinct from nested model-config.defaults.*.
                     String topLevel = leaf;
                     return new KeyDecl(key, topLevel, type,
-                            defaultText == null ? null : readJson(defaultText, key + ".default"),
+                            defaultText == null ? null
+                                    : ConfigKeySchemaSupport.readJson(defaultText, key + ".default", objectMapper),
                             parseConstraint(constraintText, key, constraintProblems),
                             Set.copyOf(List.of(layers)),
-                            rs.getBoolean(6), rs.getBoolean(7));
+                            rs.getBoolean(6), rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9));
                 });
         for (int index = 0; index < rows.size(); index++) {
-            rows.set(index, withResolvedTopLevel(rows, rows.get(index)));
+            rows.set(index, ConfigKeySchemaSupport.withResolvedTopLevel(rows, rows.get(index)));
         }
         validate(rows, constraintProblems);
 
@@ -139,7 +140,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             grouped.computeIfAbsent(row.domain(), ignored -> new ArrayList<>()).add(row);
         }
         Map<String, Map<String, String>> defaults = new LinkedHashMap<>();
-        grouped.forEach((domain, declarations) -> defaults.put(domain, assembleDefaults(domain, declarations)));
+        grouped.forEach((domain, declarations) -> defaults.put(domain,
+                ConfigKeySchemaSupport.assembleDefaults(domain, declarations, objectMapper)));
 
         this.byKey = Map.copyOf(keyed);
         Map<String, List<KeyDecl>> immutable = new LinkedHashMap<>();
@@ -165,32 +167,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             load();
         }
         return this;
-    }
-
-    /**
-     * task-1537 item 1: the top-level storage key is derived from the declaration table itself, so
-     * {@code config-schemas/*.json} is not consulted. The shortest declared strict prefix wins
-     * ({@code model-config.defaults.softThresholdPct} → {@code defaults}); a dotted key with no
-     * declared ancestor is stored under its full dotted name
-     * ({@code user-preference.layout.global}).
-     */
-    private KeyDecl withResolvedTopLevel(List<KeyDecl> rows, KeyDecl row) {
-        Set<String> declared = new LinkedHashSet<>();
-        rows.forEach(candidate -> declared.add(candidate.key()));
-        String domain = row.domain();
-        String leaf = row.key().substring(domain.length() + 1);
-        String topLevel = leaf;
-        int dot = leaf.indexOf('.');
-        while (dot >= 0) {
-            String prefix = leaf.substring(0, dot);
-            if (declared.contains(domain + "." + prefix)) {
-                topLevel = prefix;
-                break;
-            }
-            dot = leaf.indexOf('.', dot + 1);
-        }
-        return new KeyDecl(row.key(), topLevel, row.type(), row.defaultValue(), row.constraint(),
-                row.layers(), row.lockable(), row.explicitOnly());
     }
 
     public KeyDecl declaration(String domain, String topLevelKey) {
@@ -358,6 +334,18 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         return row != null && row.lockable();
     }
 
+    /** task-1859: does this top-level key belong in the Session configuration document? */
+    public boolean sessionSurface(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        return row != null && row.sessionSurface();
+    }
+
+    /** task-1859: may a Session keep its own desired value for this top-level key? */
+    public boolean sessionOverridable(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        return row != null && row.sessionOverridable();
+    }
+
     /** {@code constraint.locked=clear} means a whole-row clear is forbidden. */
     public String blockedClearReason(String domain, String topLevelKey) {
         for (KeyDecl row : rows(domain)) {
@@ -392,7 +380,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             if (row.constraint() == null) {
                 problems.add(row.key() + ": constraint is required (may be empty)");
             } else {
-                validateConstraint(row, problems);
+                ConfigKeySchemaSupport.validateConstraint(row, problems);
             }
             String domain = row.domain();
             if (!ConfigPolicy.DOMAINS.contains(domain) && !DECLARED_ONLY_KEYS.containsKey(row.key())) {
@@ -416,80 +404,12 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
     }
 
-    private void validateConstraint(KeyDecl row, List<String> problems) {
-        Constraint constraint = row.constraint();
-        // task-1537 item 2: mode membership was already rejected in parseConstraint; here we only
-        // need cross-field sanity. Every member-type violation is reported there with key + field.
-        if (constraint.min() != null && constraint.max() != null
-                && constraint.min().compareTo(constraint.max()) > 0) {
-            problems.add(row.key() + ": constraint.min is greater than constraint.max");
-        }
-        if (row.type().equals("enum") && (constraint.enumValues() == null || constraint.enumValues().isEmpty())) {
-            problems.add(row.key() + ": enum type requires constraint.enum");
-        }
-        if (row.type().equals("array") && row.topLevelKey().equals("defaultParticipants")
-                && (constraint.max() == null || constraint.max().intValue() != 20)) {
-            problems.add(row.key() + ": defaultParticipants constraint.max must be 20");
-        }
-    }
-
     /** task-1537 item 2: member-type validation lives in {@link ConfigKeyValueValidator#parse}. */
     private Constraint parseConstraint(String text, String key, List<String> problems) {
         return valueValidator.parse(text, key, problems);
     }
 
     private Map<String, String> assembleDefaults(String domain, List<KeyDecl> declarations) {
-        Map<String, String> flat = new LinkedHashMap<>();
-        Map<String, ObjectNode> nested = new LinkedHashMap<>();
-        declarations.stream()
-                .sorted(Comparator.comparing(KeyDecl::key))
-                .forEach(row -> {
-                    if (row.defaultValue() == null || row.defaultValue().isNull()) {
-                        return;
-                    }
-                    String leaf = row.key().substring(domain.length() + 1);
-                    int dot = leaf.indexOf('.');
-                    if (dot < 0) {
-                        flat.put(leaf, render(row.defaultValue(), row.type()));
-                    } else {
-                        String parent = leaf.substring(0, dot);
-                        String child = leaf.substring(dot + 1);
-                        setPath(nested.computeIfAbsent(parent, ignored -> objectMapper.createObjectNode()),
-                                child, row.defaultValue());
-                    }
-                });
-        nested.forEach((key, value) -> flat.put(key, value.toString()));
-        return Map.copyOf(flat);
-    }
-
-    private void setPath(ObjectNode root, String path, JsonNode value) {
-        int dot = path.indexOf('.');
-        if (dot < 0) {
-            root.set(path, value);
-            return;
-        }
-        String head = path.substring(0, dot);
-        JsonNode existing = root.get(head);
-        ObjectNode child = existing instanceof ObjectNode object ? object : objectMapper.createObjectNode();
-        root.set(head, child);
-        setPath(child, path.substring(dot + 1), value);
-    }
-
-    private String render(JsonNode value, String type) {
-        return switch (type) {
-            case "json", "array" -> value.toString();
-            case "int" -> value.asLong() + "";
-            case "number" -> value.decimalValue().stripTrailingZeros().toPlainString();
-            case "bool" -> value.asBoolean() + "";
-            default -> value.asText();
-        };
-    }
-
-    private JsonNode readJson(String text, String key) {
-        try {
-            return objectMapper.readTree(text);
-        } catch (Exception malformed) {
-            throw new IllegalStateException(key + ": invalid JSON in config_keys", malformed);
-        }
+        return ConfigKeySchemaSupport.assembleDefaults(domain, declarations, objectMapper);
     }
 }
