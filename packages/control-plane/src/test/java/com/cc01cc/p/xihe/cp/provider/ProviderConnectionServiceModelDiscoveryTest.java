@@ -287,6 +287,98 @@ class ProviderConnectionServiceModelDiscoveryTest extends ProviderConnectionServ
     }
 
     @Test
+    void workspaceWriterCannotMoveDiscoveryUrlToAnotherOrigin() {
+        TenantContext.setUserId("user-1");
+        TenantContext.setWorkspaceId("workspace-1");
+        TenantContext.setWorkspaceRole("EDITOR");
+        ProviderConnection connection = connection("workspace-1", "deepseek", "Shared");
+        connection.setOwnerType(ProviderConnection.OWNER_WORKSPACE);
+        connection.setOwnerId("workspace-1");
+        connection.setBaseUrl("https://api.deepseek.com/v1");
+        connection.setModelDiscovery("remote-models");
+        connection.setModelDiscoveryUrl("https://api.deepseek.com/models");
+        when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.update(connection.getId().toString(),
+                        new ProviderConnectionService.ConnectionInput(
+                                null, null, null, null, null, null, null, null, null, null,
+                                null, null, null, null, null,
+                                "https://models.example.com/list")));
+
+        assertEquals(403, error.getStatus().value());
+        assertTrue(error.getMessage().contains("instance administrator"));
+    }
+
+    @Test
+    void baseUrlOriginChangeInvalidatesPreviousVerification() {
+        TenantContext.setUserId("user-1");
+        ProviderConnection connection = connection("user-1", "deepseek", "Personal");
+        connection.setBaseUrl("https://api.deepseek.com/v1");
+        connection.setStatus(ProviderConnection.STATUS_READY);
+        connection.setLastVerifiedAt(java.time.Instant.parse("2026-12-01T00:00:00Z"));
+        long revision = connection.getRevision();
+        when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
+
+        ProviderConnection updated = service.update(connection.getId().toString(),
+                new ProviderConnectionService.ConnectionInput(
+                        null, null, null, null, "https://pair.example/v1",
+                        null, null, null, null));
+
+        assertEquals("https://pair.example/v1", updated.getBaseUrl());
+        assertEquals(ProviderConnection.STATUS_VERIFYING, updated.getStatus());
+        assertNull(updated.getLastVerifiedAt());
+        assertEquals(revision + 1, updated.getRevision());
+    }
+
+    @Test
+    void staleVerifyCannotOverwriteConcurrentConfigurationChange() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = "{\"data\":[{\"id\":\"m1\"}]}"
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        server.start();
+        try {
+            TenantContext.setUserId("user-1");
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            ProviderConnection connection = connection("user-1", "deepseek", "Raced");
+            connection.setBaseUrl(base);
+            connection.setModelDiscovery("remote-models");
+
+            ProviderConnection concurrent = connection("user-1", "deepseek", "Raced");
+            concurrent.setId(connection.getId());
+            concurrent.setConnectionKey(connection.getConnectionKey());
+            concurrent.setBaseUrl("https://pair.example/v1");
+            concurrent.setModelDiscovery("remote-models");
+            concurrent.setRevision(connection.getRevision() + 1);
+            concurrent.setStatus(ProviderConnection.STATUS_VERIFYING);
+
+            java.util.concurrent.atomic.AtomicInteger reads =
+                    new java.util.concurrent.atomic.AtomicInteger();
+            when(repository.findById(connection.getId())).thenAnswer(invocation ->
+                    reads.getAndIncrement() == 0
+                            ? Optional.of(connection)
+                            : Optional.of(concurrent));
+
+            ProviderConnection result = service.verify(connection.getId().toString());
+
+            assertEquals("https://pair.example/v1", result.getBaseUrl());
+            assertEquals(ProviderConnection.STATUS_VERIFYING, result.getStatus());
+            assertNull(result.getLastVerifiedAt());
+            verify(auditRepository).save(org.mockito.ArgumentMatchers.argThat(entry ->
+                    entry != null && "VERIFY_SUPERSEDED".equals(entry.getAction())));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void verifyIgnoresCustomModelDiscoveryUrlOutsideRemoteMode() throws Exception {
         var paths = new java.util.concurrent.CopyOnWriteArrayList<String>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

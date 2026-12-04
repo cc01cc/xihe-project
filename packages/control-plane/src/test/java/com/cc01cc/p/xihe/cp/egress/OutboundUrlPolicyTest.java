@@ -35,6 +35,16 @@ class OutboundUrlPolicyTest {
     }
 
     @Test
+    void rejectsPlainHttpForNonLoopbackHostsEvenWithLoopbackEnabled() {
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("api.example.com", true);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> policy.requireSafe("http://api.example.com/v1", "Base URL", true));
+
+        assertTrue(error.getMessage().contains("HTTPS"));
+    }
+
+    @Test
     void loopbackMustAlsoMatchTheHostPortAllowlist() {
         OutboundUrlPolicy policy = new OutboundUrlPolicy("127.0.0.1:18080", true);
 

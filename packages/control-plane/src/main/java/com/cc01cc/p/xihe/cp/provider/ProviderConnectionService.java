@@ -957,23 +957,59 @@ public class ProviderConnectionService {
     }
 
     private ProviderConnection markReady(ProviderConnection connection, String previousStatus) {
-        connection.setStatus(ProviderConnection.STATUS_READY);
-        connection.setLastVerifiedAt(Instant.now());
-        connection.setLastErrorCode(null);
-        ProviderConnection saved = repository.save(connection);
+        ProviderConnection target = currentVerificationTarget(connection);
+        if (target == null) {
+            return discardSupersededVerification(connection, previousStatus);
+        }
+        target.setStatus(ProviderConnection.STATUS_READY);
+        target.setLastVerifiedAt(Instant.now());
+        target.setLastErrorCode(null);
+        ProviderConnection saved = repository.save(target);
         audit(saved, "VERIFIED", previousStatus, saved.getStatus());
         return saved;
     }
 
     private ProviderConnection markVerificationFailure(
             ProviderConnection connection, String code, String previousStatus) {
-        connection.setStatus(code.endsWith("CREDENTIALS_INVALID")
+        ProviderConnection target = currentVerificationTarget(connection);
+        if (target == null) {
+            return discardSupersededVerification(connection, previousStatus);
+        }
+        target.setStatus(code.endsWith("CREDENTIALS_INVALID")
                 ? ProviderConnection.STATUS_INVALID_CREDENTIALS
                 : ProviderConnection.STATUS_UNREACHABLE);
-        connection.setLastErrorCode(code);
-        ProviderConnection saved = repository.save(connection);
+        target.setLastErrorCode(code);
+        ProviderConnection saved = repository.save(target);
         audit(saved, "VERIFY_FAILED", previousStatus, saved.getStatus());
         return saved;
+    }
+
+    /**
+     * Verification runs outside a transaction: the outbound call can take seconds, so the
+     * connection may be edited meanwhile. Re-read before publishing the result and refuse to
+     * overwrite a newer address, credential or enablement. update() bumps the revision on every
+     * such change, so a stale READY/UNREACHABLE write can never resurrect an old origin or a
+     * rotated credential.
+     */
+    private ProviderConnection currentVerificationTarget(ProviderConnection connection) {
+        ProviderConnection current = repository.findById(connection.getId()).orElse(null);
+        if (current == null
+                || current.getRevision() != connection.getRevision()
+                || current.isEnabled() != connection.isEnabled()
+                || !java.util.Objects.equals(current.getBaseUrl(), connection.getBaseUrl())
+                || !java.util.Objects.equals(
+                        current.getCredentialId(), connection.getCredentialId())) {
+            return null;
+        }
+        return current;
+    }
+
+    private ProviderConnection discardSupersededVerification(
+            ProviderConnection connection, String previousStatus) {
+        ProviderConnection current = repository.findById(connection.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
+        audit(current, "VERIFY_SUPERSEDED", previousStatus, current.getStatus());
+        return current;
     }
 
     private void audit(ProviderConnection connection, String action, String fromStatus, String toStatus) {
