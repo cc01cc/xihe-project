@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { ArrowLeft, ChevronRight, SlidersHorizontal, Wrench } from "@lucide/vue";
 import { toast } from "vue-sonner";
 
@@ -49,6 +50,7 @@ const props = withDefaults(
 );
 
 const { t } = useI18n();
+const route = useRoute();
 const auth = useAuthStore();
 
 const explicitWorkspaceId = computed(() => {
@@ -56,7 +58,23 @@ const explicitWorkspaceId = computed(() => {
     if (typeof value !== "string") return "";
     return value.trim();
 });
-const workspaceId = computed(() => explicitWorkspaceId.value || readTabWorkspaceId() || "");
+/**
+ * The global resources page has an `?layer=` tab. Only the workspace layer may use the
+ * tab workspace; the instance layer must not silently inherit it. Workspace hosts pass an
+ * explicit id and session hosts pass a session id, so both keep their existing semantics.
+ */
+const requestedLayer = computed<"instance" | "workspace" | null>(() => {
+    const raw = route.query.layer;
+    if (typeof raw !== "string") return null;
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === "instance" || normalized === "workspace") return normalized;
+    return null;
+});
+const workspaceId = computed(
+    () =>
+        explicitWorkspaceId.value ||
+        (requestedLayer.value === "workspace" ? readTabWorkspaceId() || "" : ""),
+);
 const sessionId = computed(() => (props.sessionId ?? "").trim());
 
 const descriptors = ref<ToolDescriptorView[]>([]);
@@ -81,9 +99,10 @@ const scope = computed<ToolScope>(() => ({
 
 const writeLayer = computed<ToolLayer>(() => {
     if (sessionId.value) return "session";
-    if (workspaceId.value) return "workspace";
-    return "instance";
+    if (explicitWorkspaceId.value) return "workspace";
+    return requestedLayer.value ?? "instance";
 });
+const workspaceRequired = computed(() => writeLayer.value === "workspace" && !workspaceId.value);
 
 const writeAllowed = computed(() => {
     if (writeLayer.value === "session") return canWriteSession.value;
@@ -135,6 +154,12 @@ function selectDescriptor(descriptor: ToolDescriptorView): void {
 async function load(): Promise<void> {
     loading.value = true;
     error.value = null;
+    if (workspaceRequired.value) {
+        descriptors.value = [];
+        selectedId.value = null;
+        loading.value = false;
+        return;
+    }
     try {
         const loaded = sessionId.value
             ? await listSessionToolDescriptors(sessionId.value, workspaceId.value || null)
@@ -214,7 +239,7 @@ async function save(): Promise<void> {
 }
 
 watch(
-    () => [workspaceId.value, sessionId.value],
+    () => [requestedLayer.value, workspaceId.value, sessionId.value],
     () => void load(),
 );
 
@@ -238,6 +263,14 @@ onMounted(() => {
             :cause="error"
             @retry="load"
         />
+
+        <div
+            v-if="workspaceRequired"
+            data-testid="tool-descriptors-workspace-required"
+            class="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+            {{ t("resources.reasonNoWorkspace") }}
+        </div>
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
             <Card>

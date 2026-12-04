@@ -227,7 +227,7 @@ describe("SettingsDomainView", () => {
         const approval = mountView("instance", "approval-policy");
         await flushPromises();
         const link = approval.get('[data-testid="settings-builtin-tools-link"]');
-        expect(link.attributes("data-to")).toContain("resources-tool-faces");
+        expect(link.attributes("data-to")).toContain("resources-tool-descriptors");
 
         const plain = mountView("instance", "rag");
         await flushPromises();

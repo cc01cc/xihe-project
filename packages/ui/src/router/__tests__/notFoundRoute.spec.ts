@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { Router } from "vue-router";
 import { LAST_LOCATION_KEY } from "../../lib/lastLocation";
+import type * as apiModule from "../../composables/api";
 
 /**
  * D-02：未知路径必须是真 404，而不是 catch-all redirect 到 /workbench 后被
@@ -11,6 +12,28 @@ const WS_LAST = "22222222-2222-4222-8222-222222222222";
 const SESS_LAST = "33333333-3333-4333-8333-333333333333";
 
 let router: Router;
+
+const bootstrapReaders = vi.hoisted(() => ({
+    initialized: vi.fn<() => Promise<{ initialized: boolean }>>(),
+    pending: vi.fn<() => Promise<{ pending: boolean }>>(),
+}));
+
+vi.mock("../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        api: {
+            ...actual.api,
+            bootstrapStatus: () => bootstrapReaders.initialized(),
+        },
+        request: async (path: string, options?: RequestInit) => {
+            if (path === "/bootstrap/first-run-account/status") {
+                return bootstrapReaders.pending();
+            }
+            return actual.request(path, options);
+        },
+    };
+});
 
 function seedLastLocation(): void {
     localStorage.setItem(
@@ -29,7 +52,6 @@ async function freshRouter(): Promise<Router> {
     vi.resetModules();
     setActivePinia(createPinia());
     router = (await import("../index")).default;
-    localStorage.setItem("xihe-token", "token");
     return router;
 }
 
@@ -42,7 +64,12 @@ async function navigate(path: string): Promise<void> {
 beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
+    bootstrapReaders.initialized.mockReset();
+    bootstrapReaders.pending.mockReset();
+    bootstrapReaders.initialized.mockResolvedValue({ initialized: true });
+    bootstrapReaders.pending.mockResolvedValue({ pending: false });
     await freshRouter();
+    localStorage.setItem("xihe-token", "token");
 });
 
 describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () => {

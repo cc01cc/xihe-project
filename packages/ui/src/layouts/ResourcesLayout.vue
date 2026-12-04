@@ -76,7 +76,8 @@ const childOwnsPageHeading = computed(
     () =>
         isResourceDetail.value ||
         resourceId.value === "scratchpad" ||
-        resourceId.value === "tool-faces",
+        resourceId.value === "tool-faces" ||
+        resourceId.value === "tool-descriptors",
 );
 /** task-1494：工具组（MCP）的面包屑根是「工具」，其余仍是「资源」。 */
 const rootLabelKey = computed(() =>

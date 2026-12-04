@@ -79,7 +79,9 @@ describe("first-run account", () => {
             account: { email: "admin@example.invalid", username: "admin" },
             secret: { value: "example-generated-value" },
         });
-        const writeText = vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"));
+        const writeText = vi
+            .fn<(text: string) => Promise<void>>()
+            .mockRejectedValue(new DOMException("denied", "NotAllowedError"));
         Object.defineProperty(navigator, "clipboard", {
             configurable: true,
             value: { writeText },

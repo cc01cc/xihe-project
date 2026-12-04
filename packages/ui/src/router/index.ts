@@ -14,7 +14,6 @@ import {
     Settings,
     Users,
 } from "@lucide/vue";
-import { api, request } from "../composables/api";
 import {
     clearTabWorkspace,
     migrateLegacyWorkspace,
@@ -34,8 +33,7 @@ import {
     resolveLastLocationTarget,
     writeLastLocation,
 } from "../lib/lastLocation";
-import { resolveUnauthenticatedEntry } from "../lib/authEntry";
-import { isEntryRouteName, shouldBounceEntryToWorkspace } from "./loginEntry";
+import { resolveEntryGuardRedirect } from "./entryGuard";
 import {
     defaultLayerPath,
     defaultResourcePath,
@@ -55,6 +53,7 @@ import { consumeRouteFocus } from "./focusTarget";
 // —— 工作区资源页要复用同一批视图组件，映射只能有一份，否则新增资源时两处必然漂）。
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
 
+const RESOURCE_TOOL_DESCRIPTORS_ROUTE = "resources-tool-descriptors";
 const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
 
 /**
@@ -65,7 +64,7 @@ const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
  * 两者都 302 到资源页，**不保留双活页签**；否则同一张工具表仍会从审批策略进入。</p>
  */
 function redirectLegacyToolFacesTab(to: RouteLocationNormalized): RouteLocationRaw | true {
-    return to.query.tab === "tool-faces" ? { name: RESOURCE_TOOL_FACES_ROUTE } : true;
+    return to.query.tab === "tool-faces" ? { name: RESOURCE_TOOL_DESCRIPTORS_ROUTE } : true;
 }
 
 /**
@@ -390,7 +389,7 @@ const router = createRouter({
                     // task-1686：工具分类已归位到「资源 > 内置工具」；旧书签 302 到资源页，
                     // 不再落到实例审批策略（审批策略只保留只读摘要 + 去资源页链接）。
                     path: "tool-faces",
-                    redirect: { name: RESOURCE_TOOL_FACES_ROUTE },
+                    redirect: { name: RESOURCE_TOOL_DESCRIPTORS_ROUTE },
                 },
                 // 实例运维 / 安全与权限（不是配置域，路径不在层段下）
                 {
@@ -540,21 +539,27 @@ const router = createRouter({
                 },
                 {
                     /**
-                     * task-1686：资源区「工具 > 内置工具」的唯一编辑入口。
+                     * task-1857 / D-2003：资源区「工具 > 内置工具」主入口。
                      *
-                     * <p>复用既有 `ToolFacesView`（不造第二套配置页）：`scopeLock="instance"`
-                     * 把视图钉在全平台层，页面自身的 `MANAGE_WORKSPACE_POLICY` 判据决定
-                     * 是否显示分类按钮；读面仍对已认证调用者开放，非管理员只读。</p>
+                     * <p>schema-driven descriptors：instance sets defaults/hard bounds, workspace
+                     * narrows, session sets actual values. `ToolFacesView` remains a secondary
+                     * classification surface; it is not folded into this page.</p>
                      */
+                    path: "tool-descriptors",
+                    name: RESOURCE_TOOL_DESCRIPTORS_ROUTE,
+                    component: RESOURCE_VIEWS["tool-descriptors"],
+                    meta: { resourceId: "tool-descriptors" },
+                },
+                {
                     path: "tool-faces",
                     name: RESOURCE_TOOL_FACES_ROUTE,
                     component: RESOURCE_VIEWS["tool-faces"],
                     props: {
                         embedded: true,
                         scopeLock: "instance" as const,
-                        titleKey: "resources.builtInTools.title",
-                        descriptionKey: "resources.builtInTools.description",
-                        readOnlyKey: "resources.builtInTools.readOnly",
+                        titleKey: "settings.builtInToolsClassificationTitle",
+                        descriptionKey: "settings.builtInToolsClassificationDescription",
+                        readOnlyKey: "settings.builtInToolsClassificationReadOnly",
                     },
                     meta: { resourceId: "tool-faces" },
                 },
@@ -670,120 +675,13 @@ const router = createRouter({
     ],
 });
 
-/**
- * Resolved once per page load. On failure we behave exactly like the pre-local-mode
- * login wall, so an unreachable CP never changes the entry (PLAN-0758 keeps only
- * the `initialized` discriminator).
- */
-interface EntryBootstrap {
-    initialized: boolean;
-    firstRunPending: boolean;
-}
-
-let bootstrapCache: Pick<EntryBootstrap, "initialized"> | null = null;
-
-async function resolveBootstrap(): Promise<EntryBootstrap> {
-    let initialized: boolean;
-    if (bootstrapCache) {
-        initialized = bootstrapCache.initialized;
-    } else {
-        try {
-            initialized = (await api.bootstrapStatus()).initialized;
-        } catch {
-            initialized = true;
-        }
-        bootstrapCache = { initialized };
-    }
-    let firstRunPending = false;
-    try {
-        const status = await request<{ pending: boolean }>("/bootstrap/first-run-account/status", {
-            cache: "no-store",
-        });
-        firstRunPending = status.pending === true;
-    } catch {
-        // A host/development launch may not install the launcher marker. That is not a
-        // failure of the ordinary login path. It is deliberately not cached: acknowledging
-        // the marker must be visible to the very next entry navigation.
-    }
-    return { initialized, firstRunPending };
-}
-
 router.beforeEach(async (to, from) => {
     migrateLegacyWorkspace();
     const token = localStorage.getItem("xihe-token"),
         requiresAuth = to.matched.some((r) => r.meta?.requiresAuth);
 
-    const firstRunProviderSetupPending =
-        Boolean(token) &&
-        localStorage.getItem("xihe-user") !== null &&
-        sessionStorage.getItem("xihe:first-run-provider-setup") === "1";
-    if (
-        firstRunProviderSetupPending &&
-        !(to.name === "onboarding" && to.query.providerSetup === "1")
-    ) {
-        return {
-            name: "onboarding",
-            query: { providerSetup: "1", redirect: to.fullPath },
-        };
-    }
-
-    if (!token && isEntryRouteName(to.name)) {
-        const bootstrap = await resolveBootstrap();
-        const asksForFirstRun = to.name === "onboarding" && to.query.firstRun === "1";
-        if (bootstrap.firstRunPending && !asksForFirstRun) {
-            if (to.name === "onboarding") {
-                return {
-                    name: "onboarding",
-                    query: { ...to.query, firstRun: "1" },
-                };
-            }
-            return {
-                name: "onboarding",
-                query: { firstRun: "1", redirect: to.fullPath },
-            };
-        }
-        if (!bootstrap.firstRunPending && asksForFirstRun) {
-            // task-1668 ④: `seed-admin=false` has no credential to disclose. A stale
-            // `?firstRun=1` (LoginView's old fallback, a bookmark, or an acknowledged
-            // first run) must render the account-creation form directly — not mount
-            // FirstRunAccount and turn its expected 403 into a dead end.
-            const query = { ...to.query };
-            delete query.firstRun;
-            return { name: "onboarding", query };
-        }
-        if (to.name === "login" && !bootstrap.initialized) {
-            return { name: "onboarding", query: { redirect: to.fullPath } };
-        }
-    }
-
-    if (requiresAuth && !token) {
-        const bootstrap = await resolveBootstrap();
-        // PLAN-0612 T6.3：入口判定抽成纯函数（`lib/authEntry.ts`），才能对"仍跳 /login"这类回归
-        // 做单测。PLAN-0758 后只剩 onboarding / login 两态。
-        const entry = resolveUnauthenticatedEntry(bootstrap);
-        if (entry === "onboarding") {
-            return {
-                name: "onboarding",
-                query: bootstrap.firstRunPending
-                    ? { firstRun: "1", redirect: to.fullPath }
-                    : { redirect: to.fullPath },
-            };
-        }
-        return { name: "login", query: { redirect: to.fullPath } };
-    } else if (
-        isEntryRouteName(to.name) &&
-        shouldBounceEntryToWorkspace(Boolean(token), localStorage.getItem("xihe-user") !== null) &&
-        !(to.name === "onboarding" && to.query.providerSetup === "1")
-    ) {
-        // task-224 档 3（守卫语义，**行为变更**）：旧判据是"localStorage 里有 token 就弹走"，
-        // 于是半个会话（token 残留、user 已没了，或 token 早已过期但没被校验）也会被当成
-        // 已登录弹进 /workspace —— 那正是"12 个并发 401"的起点。新判据要求**会话材料齐备**
-        // （token + 缓存 user 都在）才让路；不齐备就停在入口页，用户看见的是登录表单而不是
-        // 一次进站即被踢出的闪烁。
-        // 影响面（显式记录）：完整会话下"已登录误访问 /login"的体验**不变**（照旧弹 /workspace）；
-        // 变的是残 token 场景 —— 现在停在登录页。登录成功仍由 `LoginView` 消费 `?redirect=`。
-        return { path: "/workbench" };
-    }
+    const entryRedirect = await resolveEntryGuardRedirect({ to, token, requiresAuth });
+    if (entryRedirect) return entryRedirect;
 
     if (token) {
         const routeWorkspaceId =

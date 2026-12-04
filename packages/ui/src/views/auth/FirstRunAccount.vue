@@ -150,7 +150,7 @@ async function acknowledgeLater() {
             method: "POST",
             cache: "no-store",
         });
-        sessionStorage.setItem("xihe:first-run-provider-setup", "1");
+        localStorage.setItem("xihe:first-run-provider-setup", "1");
         await router.push({ name: "login" });
     } catch {
         error.value = "onboarding.firstRunFailed";

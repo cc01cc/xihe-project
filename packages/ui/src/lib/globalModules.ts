@@ -5,8 +5,7 @@ import {
     DOMAIN_LABEL_KEY,
     domainsForLayer,
     RESOURCES_ENTRY_PATH,
-    RESOURCE_DEFS,
-    resourcePath,
+    resourceNavGroups,
     SETTINGS_ENTRY_PATH,
     SETTINGS_ENTRY_TARGETS,
     settingsDomainPath,
@@ -19,7 +18,8 @@ import {
  * 图标，悬浮菜单是唯一能知道「这个图标是什么」的通道），并且要求**内容由 SSOT 派生**——
  * 「手写清单 = 缺陷」。所以本文件的职责只有一处：**把已有的 SSOT 投影成菜单项**，不新增任何
  * 页面清单、不复制任何路由字面量：
- * - 模块「资源」的子项 = `RESOURCE_DEFS`（`settingsIa.ts:204-281`，PLAN-0772 M2 的唯一一份资源×层矩阵）；
+ * - 模块「资源」的子项 = `resourceNavGroups()`（实体资源 + 资源区工具面，路径由同一份
+ *   `ResourceDef` 派生，不另写页面清单）；
  * - 模块「设置」的子项 = `domainsForLayer("instance")` + `DOMAIN_LABEL_KEY`（`settingsIa.ts:57-91`），
  *   路径由 `settingsDomainPath()` 生成（`:131`）；
  * - 模块「工作台」的子项由它自己的落地路由派生（工作台模块内部的对象不是全局导航的条目）。
@@ -113,11 +113,14 @@ export const ORG_MEMBERS_PATH = "/members";
 export const SCHEDULED_TASKS_PATH = "/scheduled-tasks";
 
 function resourceItems(): GlobalMenuItem[] {
-    return RESOURCE_DEFS.map((def) => ({
-        id: def.id,
-        labelKey: def.labelKey,
-        path: resourcePath(def.id),
-    }));
+    return resourceNavGroups().map((item) => {
+        if (!item.path) throw new Error(`resource page ${item.id} has no path`);
+        return {
+            id: item.id,
+            labelKey: item.labelKey,
+            path: item.path,
+        };
+    });
 }
 
 function settingsItems(): GlobalMenuItem[] {

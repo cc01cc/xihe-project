@@ -18,8 +18,7 @@ import {
     DOMAIN_LABEL_KEY,
     domainsForLayer,
     RESOURCES_ENTRY_PATH,
-    RESOURCE_DEFS,
-    resourcePath,
+    resourceNavGroups,
     SETTINGS_ENTRY_PATH,
     settingsDomainPath,
 } from "../settingsIa";
@@ -102,19 +101,40 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         ]);
     });
 
-    it("资源模块的子项 == RESOURCE_DEFS（个数 / id / 路径 / 标签 key 全等）", () => {
+    it("资源模块的子项 == resourceNavGroups()（实体资源 + 工具面，路径同源）", () => {
         const resources = globalModule("resources");
         expect(resources.path).toBe(RESOURCES_ENTRY_PATH);
         expect(resources.entryFromHome).toEqual({
             root: RESOURCES_ENTRY_PATH,
             targets: [defaultResourcePath()],
         });
-        const expected = RESOURCE_DEFS.map((def) => ({
-            id: def.id,
-            labelKey: def.labelKey,
-            path: resourcePath(def.id),
+        const expected = resourceNavGroups().map((item) => ({
+            id: item.id,
+            labelKey: item.labelKey,
+            path: item.path!,
         }));
         expect(resources.items).toEqual(expected);
+    });
+
+    it("资源模块包含内置工具 descriptor，且 tool-faces 保留为次级分类页", () => {
+        const items = globalModule("resources").items;
+        const ids = items.map((item) => item.id);
+
+        expect(ids.filter((id) => id === "tool-descriptors")).toHaveLength(1);
+        expect(ids.filter((id) => id === "tool-faces")).toHaveLength(1);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(new Set(items.map((item) => item.path)).size).toBe(items.length);
+
+        expect(items.find((item) => item.id === "tool-descriptors")).toEqual({
+            id: "tool-descriptors",
+            labelKey: "settings.builtInTools",
+            path: "/resources/tool-descriptors",
+        });
+        expect(items.find((item) => item.id === "tool-faces")).toEqual({
+            id: "tool-faces",
+            labelKey: "settings.builtInToolsClassification",
+            path: "/resources/tool-faces",
+        });
     });
 
     it("设置模块的子项 == 实例层域清单（路径由 settingsDomainPath 生成）", () => {
@@ -205,6 +225,11 @@ describe("globalModules：每个可点击路径都在路由表里（task-934 / R
             .filter((entry) => isDeadLink(entry.path))
             .map((entry) => `${entry.module}: ${entry.path}`);
         expect(dead).toEqual([]);
+    });
+
+    it("内置工具 descriptor 与次级分类页都可从全局资源清单直达", () => {
+        expect(isDeadLink("/resources/tool-descriptors")).toBe(false);
+        expect(isDeadLink("/resources/tool-faces")).toBe(false);
     });
 
     it("entryFromHome 根必须是 redirect，候选落点必须全部命中命名路由", () => {

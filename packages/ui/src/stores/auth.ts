@@ -633,7 +633,7 @@ export const useAuthStore = defineStore("auth", () => {
         localStorage.removeItem("xihe-token");
         localStorage.removeItem("xihe-refresh-token");
         localStorage.removeItem("xihe-user");
-        sessionStorage.removeItem("xihe:first-run-provider-setup");
+        localStorage.removeItem("xihe:first-run-provider-setup");
         clearTabWorkspace();
         // task-111 / H3：上一跳（跨 tab，localStorage）同批清 —— 登出换账号后绝不能把
         // 上一个账号的会话恢复回来（跨账号信息泄漏）。清理在 clearAuthState 内部，

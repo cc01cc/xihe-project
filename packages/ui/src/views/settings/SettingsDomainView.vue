@@ -410,8 +410,9 @@ const {
         </div>
 
         <!--
-            task-1686：工具分类的唯一编辑入口是「资源 > 内置工具」。审批策略页只保留
-            只读摘要与跳转链接；这里不再有页签，也不再挂第二张可编辑工具表。
+            task-1857 / D-2003：工具参数的唯一编辑入口是「资源 > 内置工具」（descriptor
+            详情页）。审批策略页只保留只读摘要与跳转链接；分类与审批形状仍在
+            `ToolFacesView`，这里不再挂第二张可编辑工具表。
         -->
         <SettingsSectionCard
             v-if="isApprovalPolicy"
@@ -423,7 +424,7 @@ const {
         >
             <router-link
                 data-testid="settings-builtin-tools-link"
-                :to="{ name: 'resources-tool-faces' }"
+                :to="{ name: 'resources-tool-descriptors' }"
                 class="inline-flex min-h-8 items-center rounded-md text-sm text-foreground underline underline-offset-4 hover:text-primary"
             >
                 {{ t("settings.ia.builtInToolsSummaryLink") }}

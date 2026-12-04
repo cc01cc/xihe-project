@@ -1,21 +1,139 @@
+import type { LocationQueryRaw } from "vue-router";
+
 /**
- * PLAN-0612 T6.3：**未登录**访问受保护路由时该走哪条入口。
+ * 入口 bootstrap 的三态读数。
  *
- * 守卫原本把分支写在 `router.beforeEach` 里（模块作用域 + 真 router 实例），无法单测；
- * 抽成纯函数后，"仍跳 /login" 这类回归能被直接断言。**行为与抽取前逐字一致**，
- * 只是把决策从守卫里搬出来。
+ * <p>`initialized === null` 表示状态不可读（401、网络失败或 malformed response）。它不能
+ * 被折叠成 `false`：那会把 CP 故障伪造成“新实例”，把已初始化实例送进建号页。只有 CP
+ * 明确回答 `false` 才允许显示普通 onboarding。</p>
  *
- * PLAN-0758（D-787）：本地模式移除后只剩两态 —— `onboarding`（实例还没有任何账号）
- * 与 `login`（普通部署）。
- *
- * - `onboarding`：实例还没有任何账号 ⇒ 去建号页；
- * - `login`：普通部署 ⇒ 登录页。
+ * <p>`firstRunPending` 是独立事实：launcher 已生成待披露管理员，即使 bootstrap 状态暂时
+ * 不可读，也应走一次性首启账号页；但状态接口失败时它默认 false，不能伪造 pending。</p>
  */
+export interface EntryBootstrap {
+    initialized: boolean | null;
+    firstRunPending: boolean;
+}
+
+export interface EntryBootstrapProbe {
+    initialized: boolean | null;
+    firstRunPending: boolean;
+}
+
+export interface EntryBootstrapReaders {
+    initialized: () => Promise<{ initialized: boolean | null }>;
+    firstRunPending: () => Promise<{ pending: boolean }>;
+}
+
+/**
+ * 读取入口状态，并把“不可读”保留为 `null`。
+ *
+ * <p>两个请求彼此独立：account status 失败不应抹掉已经读到的 initialized，initialized
+ * 失败也不应伪造 `pending=false` 之外的结论。失败通过回调上报，调用方负责结构化日志。</p>
+ */
+export async function readEntryBootstrap(
+    readers: EntryBootstrapReaders,
+    onFailure?: (probe: "initialized" | "firstRunPending", error: unknown) => void,
+): Promise<EntryBootstrap> {
+    let initialized: boolean | null = null;
+    try {
+        const result = await readers.initialized();
+        initialized = typeof result.initialized === "boolean" ? result.initialized : null;
+    } catch (error) {
+        onFailure?.("initialized", error);
+    }
+
+    let firstRunPending = false;
+    try {
+        const result = await readers.firstRunPending();
+        firstRunPending = result.pending === true;
+    } catch (error) {
+        onFailure?.("firstRunPending", error);
+    }
+
+    return { initialized, firstRunPending };
+}
+
 export type UnauthenticatedEntry = "onboarding" | "login";
 
-export function resolveUnauthenticatedEntry(bootstrap: {
-    initialized: boolean;
-}): UnauthenticatedEntry {
-    if (!bootstrap.initialized) return "onboarding";
-    return "login";
+/**
+ * 未登录访问受保护路由时的入口决策。只有明确 `initialized === false` 才进 onboarding；
+ * 未知状态一律 fail closed 到 login。
+ */
+export function resolveUnauthenticatedEntry(
+    bootstrap: Pick<EntryBootstrapProbe, "initialized">,
+): UnauthenticatedEntry {
+    return bootstrap.initialized === false ? "onboarding" : "login";
+}
+
+export interface OnboardingEntryDecision {
+    name: "onboarding" | "login";
+    query?: LocationQueryRaw | undefined;
+}
+
+/**
+ * 守卫重定向时保留调用方参数，只移除已经失效的 `firstRun`。
+ *
+ * <p>`redirect` 是登录后的回跳目标；其余查询参数（语言、调试标记、将来新增的入口参数）
+ * 不应因为一次守卫判定被静默吞掉。这里按 vue-router 的 `LocationQueryValue` 类型保留合法的
+ * 标量与数组，丢弃无法序列化的对象/布尔值；入口守卫不负责清洗任意 query。</p>
+ */
+function retainOnboardingQuery(query: Record<string, unknown>): LocationQueryRaw {
+    const retained: LocationQueryRaw = {};
+    for (const [key, value] of Object.entries(query)) {
+        if (key === "firstRun") continue;
+        if (
+            typeof value === "string" ||
+            typeof value === "number" ||
+            value === null ||
+            value === undefined
+        ) {
+            retained[key] = value;
+        } else if (
+            Array.isArray(value) &&
+            value.every((item) => typeof item === "string" || typeof item === "number")
+        ) {
+            retained[key] = value as (string | number)[];
+        }
+    }
+    return retained;
+}
+
+/**
+ * `/onboarding` 的守卫决策。
+ *
+ * <ul>
+ *   <li>显式 pending 且未带 `firstRun=1` ⇒ 同一页补上 `firstRun=1`；</li>
+ *   <li>没有 pending：只有明确 `initialized === false` 才允许普通建号页；</li>
+ *   <li>已初始化或状态未知 ⇒ 去 login；</li>
+ *   <li>陈旧 `?firstRun=1` 一律移除，不能凭 query 参数进入首启账号组件。</li>
+ * </ul>
+ */
+export function resolveOnboardingEntry(
+    bootstrap: EntryBootstrap,
+    query: Record<string, unknown>,
+): OnboardingEntryDecision | null {
+    const asksForFirstRun = query.firstRun === "1";
+    const retained = retainOnboardingQuery(query);
+
+    if (bootstrap.firstRunPending) {
+        if (asksForFirstRun) return null;
+        return {
+            name: "onboarding",
+            query: { ...retained, firstRun: "1" },
+        };
+    }
+
+    if (bootstrap.initialized === false) {
+        if (!asksForFirstRun) return null;
+        return {
+            name: "onboarding",
+            query: Object.keys(retained).length > 0 ? retained : undefined,
+        };
+    }
+
+    return {
+        name: "login",
+        query: Object.keys(retained).length > 0 ? retained : undefined,
+    };
 }

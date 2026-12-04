@@ -151,7 +151,6 @@ async function openDetailActions(wrapper: Hub) {
 
 async function triggerDetailAction(wrapper: Hub, event: "delete" | "set-default") {
     await openDetailActions(wrapper);
-    const detail = wrapper.get('[data-testid="provider-connection-detail"]');
     // The real action is a reka dropdown item that teleports to body. The
     // unit contract is the detail component's same named event; emit it on
     // the component instance instead of faking portal DOM.
@@ -817,10 +816,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         }
         await flushPromises();
 
-        await selectCurrentConnection(
-            wrapper as unknown as Hub,
-            second,
-        );
+        await selectCurrentConnection(wrapper as unknown as Hub, second);
         await triggerDetailAction(wrapper as unknown as Hub, "set-default");
         await flushPromises();
 
@@ -1045,9 +1041,7 @@ describe("ProviderHub label rules (PLAN-0555)", () => {
     async function openManageForm(wrapper: Awaited<ReturnType<typeof mountHub>>) {
         await selectCurrentConnection(wrapper, user);
         await wrapper.get('[data-testid="provider-credential-replace"]').trigger("click");
-        await wrapper
-            .get('[data-testid="provider-credential-mode-inline"]')
-            .trigger("click");
+        await wrapper.get('[data-testid="provider-credential-mode-inline"]').trigger("click");
         await wrapper.get('[data-testid="provider-credential-api-key"]').setValue("sk-existing");
         return wrapper.get('[data-testid="provider-connection-detail"]');
     }
@@ -1069,7 +1063,9 @@ describe("ProviderHub label rules (PLAN-0555)", () => {
     it("blocks a label longer than 40 characters before calling the API", async () => {
         const wrapper = await mountHub(),
             modal = await openManageForm(wrapper);
-        await modal.get('[data-testid="provider-connection-detail-label"]').setValue("x".repeat(41));
+        await modal
+            .get('[data-testid="provider-connection-detail-label"]')
+            .setValue("x".repeat(41));
         await modal.get('[data-testid="provider-connection-detail-save"]').trigger("click");
         await flushPromises();
 
@@ -1353,7 +1349,9 @@ describe("ProviderHub credential binding (task-146)", () => {
         const replaceAction = modal.find('[data-testid="provider-credential-replace"]');
         expect(replaceAction.exists()).toBe(true);
         if (replaceAction.exists()) {
-            expect(replaceAction.text()).toBe(i18n.global.t("settings.providerHub.credentialReplace"));
+            expect(replaceAction.text()).toBe(
+                i18n.global.t("settings.providerHub.credentialReplace"),
+            );
         }
         wrapper.unmount();
     });
@@ -1573,9 +1571,9 @@ describe("ProviderHub credential binding (task-146)", () => {
         vi.mocked(request).mockRejectedValue(new Error("model pull boom"));
         await modal.get('[data-testid="provider-connection-detail-pull-models"]').trigger("click");
         await flushPromises();
-        expect(modal.get('[data-testid="provider-connection-detail-models-error"]').text()).toContain(
-            "model pull boom",
-        );
+        expect(
+            modal.get('[data-testid="provider-connection-detail-models-error"]').text(),
+        ).toContain("model pull boom");
         expect(modal.get('[data-testid="provider-connection-models"]').text()).toContain(
             i18n.global.t("settings.providerHub.modelsError"),
         );

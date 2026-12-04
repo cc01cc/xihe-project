@@ -6,8 +6,14 @@ import { i18n } from "../../../i18n";
 import type * as toolService from "../../../services/toolDescriptors";
 import type { ToolDescriptorView } from "../../../services/toolDescriptors";
 
+const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+const authState = vi.hoisted(() => ({
+    hasInstanceAdminCapability: false,
+    canManageWorkspace: false,
+}));
+
 vi.mock("vue-router", () => ({
-    useRoute: () => ({ params: {}, query: {}, meta: {} }),
+    useRoute: () => ({ params: {}, query: routeQuery.value, meta: {} }),
     RouterLink: { template: "<a><slot /></a>" },
 }));
 
@@ -19,10 +25,7 @@ vi.mock("vue-sonner", () => ({
 }));
 
 vi.mock("../../../stores/auth", () => ({
-    useAuthStore: () => ({
-        hasInstanceAdminCapability: false,
-        canManageWorkspace: false,
-    }),
+    useAuthStore: () => authState,
 }));
 
 vi.mock("../../../services/toolDescriptors", async (importOriginal) => {
@@ -31,6 +34,14 @@ vi.mock("../../../services/toolDescriptors", async (importOriginal) => {
         ...actual,
         listToolDescriptors:
             vi.fn<(scope?: toolService.ToolScope) => Promise<ToolDescriptorView[]>>(),
+        listWorkspaceToolDescriptors:
+            vi.fn<(workspaceId: string) => Promise<ToolDescriptorView[]>>(),
+        listSessionToolDescriptors:
+            vi.fn<
+                (sessionId: string, workspaceId?: string | null) => Promise<ToolDescriptorView[]>
+            >(),
+        putWorkspaceTool: vi.fn<(...args: unknown[]) => Promise<ToolDescriptorView>>(),
+        putSessionTool: vi.fn<(...args: unknown[]) => Promise<ToolDescriptorView>>(),
     };
 });
 
@@ -84,10 +95,10 @@ const descriptor: ToolDescriptorView = {
     },
 };
 
-async function mountView(): Promise<ReturnType<typeof mount>> {
+async function mountView(props: Record<string, unknown> = {}): Promise<ReturnType<typeof mount>> {
     const { default: ToolDescriptorsView } = await import("../ToolDescriptorsView.vue");
     return mount(ToolDescriptorsView, {
-        props: {},
+        props,
         global: { plugins: [i18n] },
     });
 }
@@ -96,6 +107,10 @@ describe("ToolDescriptorsView", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
+        routeQuery.value = {};
+        authState.hasInstanceAdminCapability = false;
+        authState.canManageWorkspace = false;
+        sessionStorage.clear();
     });
 
     it("renders the real descriptor schema and the effective source layer", async () => {
@@ -150,5 +165,114 @@ describe("ToolDescriptorsView", () => {
         expect(
             wrapper.get('[data-testid="tool-descriptor-save"]').attributes("disabled"),
         ).toBeDefined();
+    });
+
+    it("uses the workspace surface and keeps inherited bounds editable", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        const workspaceDescriptor: ToolDescriptorView = {
+            ...descriptor,
+            layers: [
+                {
+                    layer: "instance",
+                    values: { timeout: 30 },
+                    bounds: { timeout: { min: 1, max: 30 } },
+                    revision: 1,
+                },
+                {
+                    layer: "workspace",
+                    values: { timeout: 10 },
+                    bounds: { timeout: { min: 1, max: 30 } },
+                    revision: 2,
+                },
+            ],
+            effectiveValues: {
+                timeout: {
+                    toolId: "execute_command",
+                    parameter: "timeout",
+                    value: 10,
+                    sourceLayer: "workspace",
+                    valueSource: "workspaceDefault",
+                },
+            },
+        };
+        authState.canManageWorkspace = true;
+        vi.mocked(service.listWorkspaceToolDescriptors).mockResolvedValue([workspaceDescriptor]);
+        vi.mocked(service.putWorkspaceTool).mockResolvedValue(workspaceDescriptor);
+
+        const wrapper = await mountView({ workspaceId: "ws-1" });
+        await flushPromises();
+        await wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').trigger("click");
+
+        expect(service.listWorkspaceToolDescriptors).toHaveBeenCalledWith("ws-1");
+        expect(wrapper.findAll('input[type="number"]')).toHaveLength(4);
+        expect(wrapper.get('[data-testid="tool-descriptor-source-timeout"]').text()).toContain(
+            i18n.global.t("resources.toolDescriptors.sourceWorkspaceDefault"),
+        );
+
+        await wrapper.get('[data-testid="tool-descriptor-save"]').trigger("click");
+        await flushPromises();
+        expect(service.putWorkspaceTool).toHaveBeenCalledWith(
+            "ws-1",
+            "execute_command",
+            expect.any(Object),
+        );
+    });
+
+    it("session writes actual values only and does not render editable bounds", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        const sessionDescriptor: ToolDescriptorView = {
+            ...descriptor,
+            layers: [
+                {
+                    layer: "instance",
+                    values: { timeout: 30 },
+                    bounds: { timeout: { min: 1, max: 30 } },
+                    revision: 1,
+                },
+            ],
+        };
+        vi.mocked(service.listSessionToolDescriptors).mockResolvedValue([sessionDescriptor]);
+        vi.mocked(service.putSessionTool).mockResolvedValue(sessionDescriptor);
+
+        const wrapper = await mountView({ sessionId: "session-1", workspaceId: "ws-1" });
+        await flushPromises();
+        await wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').trigger("click");
+
+        expect(service.listSessionToolDescriptors).toHaveBeenCalledWith("session-1", "ws-1");
+        expect(wrapper.findAll('input[type="number"]')).toHaveLength(0);
+        await wrapper.get('[data-testid="tool-descriptor-save"]').trigger("click");
+        await flushPromises();
+        expect(service.putSessionTool).toHaveBeenCalledWith(
+            "session-1",
+            "execute_command",
+            expect.objectContaining({ workspaceId: "ws-1" }),
+        );
+    });
+
+    it("does not inherit the tab workspace on the instance layer", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        routeQuery.value = { layer: "INSTANCE" };
+        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-should-not-leak" }));
+        vi.mocked(service.listToolDescriptors).mockResolvedValue([]);
+
+        await mountView();
+        await flushPromises();
+
+        expect(service.listToolDescriptors).toHaveBeenCalled();
+        expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
+    });
+
+    it("does not call the instance surface when the workspace layer has no workspace", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        routeQuery.value = { layer: "WORKSPACE" };
+
+        const wrapper = await mountView();
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="tool-descriptors-workspace-required"]').text()).toContain(
+            i18n.global.t("resources.reasonNoWorkspace"),
+        );
+        expect(service.listToolDescriptors).not.toHaveBeenCalled();
+        expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
 });

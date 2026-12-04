@@ -61,6 +61,7 @@ const RESOURCE_ICONS: Record<string, Component> = {
     scratchpad: NotebookPen,
     knowledge: BookOpen,
     // task-1566：内置工具入口（资源页「工具」组）；与 ToolFacesView 页内用的是同一个图标。
+    "tool-descriptors": Wrench,
     "tool-faces": Wrench,
 };
 

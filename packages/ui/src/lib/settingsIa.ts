@@ -254,6 +254,7 @@ export type ResourceId =
     | "skills"
     | "scratchpad"
     | "knowledge"
+    | "tool-descriptors"
     | "tool-faces";
 
 /**
@@ -387,20 +388,36 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
  * 「四个资源 × 层」的实体矩阵凭空多出一格，也会给一个没有 `:pk` 详情面的 id 注册详情路由。
  * 本定义只供资源模块的**导航与页面宿主**使用（`resourceNavGroups()` / `resourceDef()`）。</p>
  *
- * <p>`layerRules` 只有 INSTANCE 且不挂 `requires`：CP 的 `GET /policy/tool-faces` 对任何
- * 已认证调用者开放（`PolicyController.java:59-67`），写面才检查
- * `MANAGE_WORKSPACE_POLICY`。写成 `requires` 会让非管理员连只读页都看不到。</p>
+ * <p>descriptor 详情有三层配置：实例定义默认值与硬边界，工作区只能收紧，会话只写
+ * 实际值。资源页本身承载 INSTANCE / WORKSPACE 两层入口；会话入口由会话配置面板
+ * 复用同一组件。`tool-faces` 只是分类/审批形状的次级页，不承载运行参数。</p>
  */
 const BUILTIN_TOOLS_RESOURCE_DEF = {
-    id: "tool-faces",
+    id: "tool-descriptors",
     labelKey: "settings.builtInTools",
+    navGroup: "tools",
+    layerRules: [{ layer: "INSTANCE" }, { layer: "WORKSPACE", needsWorkspace: true }],
+    defaultLayer: "INSTANCE",
+} satisfies ResourceDef;
+
+/**
+ * task-1857: tool classification stays reachable as a secondary page. It is not a second
+ * descriptor surface and does not own runtime parameter values.
+ */
+const TOOL_FACES_RESOURCE_DEF = {
+    id: "tool-faces",
+    labelKey: "settings.builtInToolsClassification",
     navGroup: "tools",
     layerRules: [{ layer: "INSTANCE" }],
     defaultLayer: "INSTANCE",
 } satisfies ResourceDef;
 
 /** 资源面导航与页面宿主可解析的全部 id（实体资源 + 资源区工具面）。 */
-const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [...RESOURCE_DEFS, BUILTIN_TOOLS_RESOURCE_DEF];
+const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [
+    ...RESOURCE_DEFS,
+    BUILTIN_TOOLS_RESOURCE_DEF,
+    TOOL_FACES_RESOURCE_DEF,
+];
 
 export function isResourceId(value: unknown): value is ResourceId {
     return (
