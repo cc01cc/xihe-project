@@ -219,11 +219,14 @@ CREATE TABLE IF NOT EXISTS config_keys (
     layers VARCHAR(32) ARRAY NOT NULL,
     lockable BOOLEAN NOT NULL,
     explicit_only BOOLEAN NOT NULL,
+    session_surface BOOLEAN NOT NULL DEFAULT FALSE,
+    session_overridable BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT pk_config_keys PRIMARY KEY ("key")
 );
 
 MERGE INTO config_keys (
-    "key", "type", "default", "constraint", layers, lockable, explicit_only
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
 ) KEY ("key") VALUES (
     'agent-config.defaultParticipants',
     'array',
@@ -231,11 +234,14 @@ MERGE INTO config_keys (
     JSON '{"max":20,"enum":["HUMAN","AGENT"],"pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$","mode":"reject"}',
     ARRAY['instance', 'user', 'workspace', 'workspace-default'],
     TRUE,
-    FALSE
+    FALSE,
+    TRUE,
+    TRUE
 );
 
 MERGE INTO config_keys (
-    "key", "type", "default", "constraint", layers, lockable, explicit_only
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
 ) KEY ("key") VALUES (
     'mcp.toolAllowlist',
     'array',
@@ -243,11 +249,14 @@ MERGE INTO config_keys (
     JSON '{"allowlist":[],"mode":"reject"}',
     ARRAY['instance'],
     TRUE,
-    TRUE
+    TRUE,
+    TRUE,
+    FALSE
 );
 
 MERGE INTO config_keys (
-    "key", "type", "default", "constraint", layers, lockable, explicit_only
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
 ) KEY ("key") VALUES (
     'model-config.defaults.softThresholdPct',
     'number',
@@ -255,5 +264,7 @@ MERGE INTO config_keys (
     JSON '{"min":0.1,"max":1,"mode":"reject"}',
     ARRAY['instance', 'user'],
     TRUE,
-    FALSE
+    FALSE,
+    TRUE,
+    TRUE
 );
