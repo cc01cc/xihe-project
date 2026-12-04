@@ -105,7 +105,15 @@ function sandbox(name) {
 }
 
 function launcherEnv(box) {
-  return { ...process.env, LOCALAPPDATA: box.localAppData, XIHE_MANAGER_DB: box.managerDb };
+  return {
+    ...process.env,
+    LOCALAPPDATA: box.localAppData,
+    XIHE_MANAGER_DB: box.managerDb,
+    // These cases exercise instance lifecycle, not the packaged provider catalog. Supplying an
+    // explicit egress allowlist keeps task-1865's catalog default out of their fixture setup.
+    XIHE_CP_EGRESS_ALLOWED_HOSTS:
+      process.env.XIHE_CP_EGRESS_ALLOWED_HOSTS ?? 'https://api.example.com',
+  };
 }
 
 function selfCheck(box, scanLog, instanceId) {
