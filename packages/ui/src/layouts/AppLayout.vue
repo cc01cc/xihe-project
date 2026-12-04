@@ -450,13 +450,29 @@ const userChannel = useUserChannelSse({
 });
 
 function retrySseSubscriptions(): void {
-    const sseNoticeStateAtRetry = sseNoticeState.value;
-    clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
-    if (currentSseWorkspaceId.value) {
-        clearSseSubscriberLimit(undefined, workspaceSseChannel(currentSseWorkspaceId.value));
+    const userLimitActive = userChannelLimitActive.value;
+    const activeWorkspaceId = currentSseWorkspaceId.value;
+    const activeWorkspaceChannel = activeWorkspaceId
+        ? workspaceSseChannel(activeWorkspaceId)
+        : null;
+    const workspaceLimitActive =
+        workspaceConnection.subscribed &&
+        activeWorkspaceChannel !== null &&
+        workspaceSseLimitActive.value;
+
+    if (userLimitActive) {
+        clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
+        userChannel.retry();
     }
-    userChannel.retry();
-    if (sseNoticeStateAtRetry !== "limit") {
+
+    if (
+        workspaceConnection.subscribed &&
+        (workspaceLimitActive ||
+            (!workspaceConnection.connected && !workspaceConnection.connecting))
+    ) {
+        if (activeWorkspaceChannel) {
+            clearSseSubscriberLimit(undefined, activeWorkspaceChannel);
+        }
         workspaceConnection.requestRetry();
     }
 }

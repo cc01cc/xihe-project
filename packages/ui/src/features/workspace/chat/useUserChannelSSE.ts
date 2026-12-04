@@ -239,10 +239,11 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                     return;
                 }
                 if (response.status === 403) {
+                    const detail = await readProblemDetail(response);
+                    if (disposed) return;
                     disposed = true;
                     requestController.abort();
                     if (controller === requestController) controller = null;
-                    const detail = await readProblemDetail(response);
                     logger.warn("user_channel_sse_forbidden", { detail });
                     options.onForbidden?.(detail);
                     return;

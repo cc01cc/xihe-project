@@ -253,17 +253,26 @@ describe("useUserChannelSSE", () => {
         const onForbidden = vi.fn<(detail: string | null) => void>();
         const onUnauthorized = vi.fn<() => void>();
         const delays: number[] = [];
-        const fetchImpl = vi.fn<typeof fetch>(
-            async () =>
-                new Response(
-                    JSON.stringify({
-                        status: 403,
-                        code: "FORBIDDEN",
-                        detail: "principal mismatch",
-                    }),
-                    { status: 403, headers: { "content-type": "application/problem+json" } },
-                ),
-        );
+        let requestSignal: AbortSignal | null = null;
+        let abortedWhileReadingDetail: boolean | null = null;
+        const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+            requestSignal = init?.signal ?? null;
+            return {
+                ok: false,
+                status: 403,
+                body: null,
+                clone: () => ({
+                    json: async () => {
+                        abortedWhileReadingDetail = requestSignal?.aborted ?? null;
+                        return {
+                            status: 403,
+                            code: "FORBIDDEN",
+                            detail: "principal mismatch",
+                        };
+                    },
+                }),
+            } as unknown as Response;
+        });
         const client = createUserChannelSse({
             getToken: () => "token-1",
             onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
@@ -282,6 +291,8 @@ describe("useUserChannelSSE", () => {
         await vi.waitFor(() => expect(onForbidden).toHaveBeenCalledTimes(1));
 
         expect(onForbidden).toHaveBeenCalledWith("principal mismatch");
+        expect(abortedWhileReadingDetail).toBe(false);
+        expect(requestSignal?.aborted).toBe(true);
         expect(onUnauthorized).not.toHaveBeenCalled();
         expect(delays).toEqual([]);
         expect(fetchImpl).toHaveBeenCalledTimes(1);

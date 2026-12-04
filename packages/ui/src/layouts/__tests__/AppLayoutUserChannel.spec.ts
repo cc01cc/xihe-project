@@ -2,16 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import type { Pinia } from "pinia";
 import { createPinia, setActivePinia } from "pinia";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { defineComponent, h, onMounted, onUnmounted } from "vue";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { i18n } from "../../i18n";
 import { api } from "../../composables/api";
 import type * as apiModule from "../../composables/api";
 import {
     __resetSseSubscriberLimitForTests,
+    reportSseSubscriberLimit,
     useSseSubscriberLimit,
+    workspaceSseChannel,
 } from "../../features/workspace/composables/sseSubscriberLimit";
 import { useAuthStore } from "../../stores/auth";
 import { useSessionParticipantsStore } from "../../features/workspace/stores/sessionParticipants";
+import { useWorkspaceConnectionStore } from "../../stores/workspaceConnection";
 import type {
     SessionParticipantCapabilities,
     SessionParticipantListResponse,
@@ -53,46 +57,65 @@ const CAPS: SessionParticipantCapabilities = {
     speakAs: false,
 };
 
-function createTestRouter() {
+const routeLifecycle = { mounts: 0, unmounts: 0 };
+
+function createRouteProbe(name: string) {
+    return defineComponent({
+        name,
+        setup() {
+            onMounted(() => {
+                routeLifecycle.mounts += 1;
+            });
+            onUnmounted(() => {
+                routeLifecycle.unmounts += 1;
+            });
+            return () => h("div", { "data-testid": "route-view" });
+        },
+    });
+}
+
+function createTestRouter(withRouteProbes = false) {
+    const page = (name: string) =>
+        withRouteProbes ? createRouteProbe(name) : { template: '<div data-testid="route-view" />' };
     return createRouter({
         history: createMemoryHistory(),
         routes: [
             {
                 path: "/workbench/:workspaceId/session/:sessionId",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("SessionRoute"),
             },
-            { path: "/workspace", component: { template: '<div data-testid="route-view" />' } },
+            { path: "/workspace", component: page("WorkspacePickerRoute") },
             {
                 path: "/workbench/:workspaceId",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceOverviewRoute"),
             },
             {
                 path: "/workbench/:workspaceId/tasks",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceTasksRoute"),
             },
             {
                 path: "/workbench/:workspaceId/decisions",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceDecisionsRoute"),
             },
             {
                 path: "/workbench/:workspaceId/members",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceMembersRoute"),
             },
             {
                 path: "/workbench/:workspaceId/resources",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceResourcesRoute"),
             },
             {
                 path: "/workbench/:workspaceId/scheduled-tasks",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceScheduledTasksRoute"),
             },
             {
                 path: "/workbench/:workspaceId/environment",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceEnvironmentRoute"),
             },
             {
                 path: "/workbench/:workspaceId/settings",
-                component: { template: '<div data-testid="route-view" />' },
+                component: page("WorkspaceSettingsRoute"),
             },
         ],
     });
@@ -199,8 +222,8 @@ function installSseFetchFirstLimitThenOpen(): SseFetchHarness {
 
 let pinia: Pinia;
 
-async function mountLayout() {
-    const router = createTestRouter();
+async function mountLayout(options: { withRouteProbes?: boolean } = {}) {
+    const router = createTestRouter(options.withRouteProbes);
     await router.push("/workbench/workspace-1/session/current");
     await router.isReady();
     const wrapper = mount(AppLayout, {
@@ -208,7 +231,10 @@ async function mountLayout() {
             plugins: [router, i18n, pinia],
             stubs: {
                 Sidebar: { template: '<aside data-testid="sidebar-stub" />' },
-                "router-view": { template: '<div data-testid="route-view" />' },
+                WorkspaceTabBar: { template: '<div data-testid="workspace-tab-bar-stub" />' },
+                "router-view": options.withRouteProbes
+                    ? RouterView
+                    : { template: '<div data-testid="route-view" />' },
             },
         },
     });
@@ -222,6 +248,8 @@ beforeEach(async () => {
     localStorage.clear();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    routeLifecycle.mounts = 0;
+    routeLifecycle.unmounts = 0;
     __resetSseSubscriberLimitForTests();
     const { writeTabWorkspaceId } = await import("../../lib/workspaceContext");
     writeTabWorkspaceId("workspace-1");
@@ -363,8 +391,41 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         wrapper.unmount();
     });
 
-    it("retries the user channel from the shell banner and clears the user limit state", async () => {
+    it("keeps the user connection in the shell while route views remount", async () => {
+        const harness = installSseFetch();
+        const { wrapper, router } = await mountLayout({ withRouteProbes: true });
+        await vi.waitFor(() => expect(routeLifecycle.mounts).toBe(1));
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        await router.push("/workbench/workspace-1");
+        await vi.waitFor(() => {
+            expect(routeLifecycle.mounts).toBe(2);
+            expect(routeLifecycle.unmounts).toBe(1);
+        });
+        await router.push("/workbench/workspace-1/tasks");
+        await vi.waitFor(() => {
+            expect(routeLifecycle.mounts).toBe(3);
+            expect(routeLifecycle.unmounts).toBe(2);
+        });
+
+        expect(harness.requests).toHaveLength(1);
+        expect(harness.requests[0]?.signal?.aborted).toBe(false);
+        wrapper.unmount();
+        expect(harness.requests[0]?.signal?.aborted).toBe(true);
+    });
+
+    it("retries only the user channel for USER_CHANNEL_FULL", async () => {
         const harness = installSseFetchFirstLimitThenOpen();
+        const workspaceConnection = useWorkspaceConnectionStore();
+        const workspaceRetry = vi.fn<() => void>();
+        workspaceConnection.$patch({
+            subscribed: true,
+            connected: true,
+            connecting: false,
+            error: null,
+        });
+        workspaceConnection.registerRetry(workspaceRetry);
+        const requestWorkspaceRetry = vi.spyOn(workspaceConnection, "requestRetry");
         const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
 
@@ -375,6 +436,42 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
 
         await vi.waitFor(() => expect(harness.requests).toHaveLength(2));
         expect(useSseSubscriberLimit("user-channel").isActive.value).toBe(false);
+        expect(requestWorkspaceRetry).not.toHaveBeenCalled();
+        expect(workspaceRetry).not.toHaveBeenCalled();
+        await flushPromises();
+        expect(harness.requests).toHaveLength(2);
+        wrapper.unmount();
+    });
+
+    it("retries only the active workspace channel for a workspace subscriber limit", async () => {
+        const harness = installSseFetch();
+        const { wrapper } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        const workspaceConnection = useWorkspaceConnectionStore();
+        const workspaceRetry = vi.fn<() => void>();
+        workspaceConnection.registerRetry(workspaceRetry);
+        workspaceConnection.$patch({
+            subscribed: true,
+            connected: false,
+            connecting: false,
+            error: "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
+        });
+        const requestWorkspaceRetry = vi.spyOn(workspaceConnection, "requestRetry");
+        const workspaceChannel = workspaceSseChannel("workspace-1");
+        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", workspaceChannel);
+        await vi.waitFor(() =>
+            expect(useSseSubscriberLimit(workspaceChannel).isActive.value).toBe(true),
+        );
+
+        await wrapper.get('[data-testid="sse-notice-retry"]').trigger("click");
+
+        expect(useSseSubscriberLimit(workspaceChannel).isActive.value).toBe(false);
+        expect(requestWorkspaceRetry).toHaveBeenCalledTimes(1);
+        expect(workspaceRetry).toHaveBeenCalledTimes(1);
+        expect(harness.requests).toHaveLength(1);
+        await flushPromises();
+        expect(harness.requests).toHaveLength(1);
         wrapper.unmount();
     });
 
