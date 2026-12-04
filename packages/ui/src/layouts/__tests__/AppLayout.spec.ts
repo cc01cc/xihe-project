@@ -8,6 +8,11 @@ import type * as apiModule from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 import { useSessionStore } from "../../stores/session";
 import { useWorkspaceConnectionStore } from "../../stores/workspaceConnection";
+import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
+import {
+    __resetSseSubscriberLimitForTests,
+    reportSseSubscriberLimit,
+} from "../../features/workspace/composables/sseSubscriberLimit";
 import { NAV_WIDTH_MAX, NAV_WIDTH_MIN } from "../../composables/useWorkspaceLayout";
 import AppLayout from "../AppLayout.vue";
 
@@ -20,6 +25,7 @@ vi.mock("../../composables/api", async (importOriginal) => {
             getPendingApprovals: vi.fn<typeof apiModule.api.getPendingApprovals>(),
             getWorkspace: vi.fn<typeof apiModule.api.getWorkspace>(),
             decideChatApproval: vi.fn<typeof apiModule.api.decideChatApproval>(),
+            listDirectory: vi.fn<typeof apiModule.api.listDirectory>(),
         },
     };
 });
@@ -56,12 +62,14 @@ function createTestRouter() {
         routes: [
             {
                 path: "/workbench/:workspaceId/session/:sessionId",
+                name: "workbench-session",
                 component: { template: '<div data-testid="route-view" />' },
             },
             { path: "/workspace", component: { template: '<div data-testid="route-view" />' } },
             { path: "/workbench", component: { template: '<div data-testid="route-view" />' } },
             {
                 path: "/workbench/:workspaceId",
+                name: "workbench-workspace",
                 component: { template: '<div data-testid="route-view" />' },
             },
         ],
@@ -106,6 +114,8 @@ beforeEach(async () => {
     vi.clearAllMocks();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getWorkspace).mockResolvedValue({ id: "workspace-1", name: "Workspace" });
+    vi.mocked(api.listDirectory).mockResolvedValue({ entries: [] });
+    __resetSseSubscriberLimitForTests();
     const auth = useAuthStore();
     auth.$patch({
         token: "token",
@@ -560,6 +570,44 @@ describe("AppLayout SSE notice state", () => {
         await flushPromises();
         expect(notice().exists()).toBe(true);
         expect(notice().attributes("data-state")).toBe("disconnected");
+
+        wrapper.unmount();
+    });
+});
+
+describe("AppLayout route-owned side effects", () => {
+    it("loads the file tree only on the session route", async () => {
+        const router = createTestRouter();
+        const wrapper = await mountLayout(router, "/workbench/workspace-1");
+        const workspace = useWorkspaceStore();
+
+        await workspace.loadTree();
+        expect(api.listDirectory).not.toHaveBeenCalled();
+
+        await router.push("/workbench/workspace-1/session/current");
+        await flushPromises();
+        await workspace.loadTree();
+        expect(api.listDirectory).toHaveBeenCalledTimes(1);
+
+        wrapper.unmount();
+    });
+
+    it("ignores a subscriber limit left behind by an inactive workspace", async () => {
+        const router = createTestRouter();
+        const wrapper = await mountLayout(router, "/workbench/workspace-2/session/current");
+        const notice = () => wrapper.find('[data-testid="sse-subscriber-limit-notice"]');
+        const connection = useWorkspaceConnectionStore();
+        connection.publishConnection({ connected: true, connecting: false, error: null });
+        await flushPromises();
+
+        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:workspace-1");
+        await flushPromises();
+        expect(notice().exists()).toBe(false);
+
+        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:workspace-2");
+        await flushPromises();
+        expect(notice().exists()).toBe(true);
+        expect(notice().attributes("data-state")).toBe("limit");
 
         wrapper.unmount();
     });

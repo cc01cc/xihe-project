@@ -411,6 +411,43 @@ describe("PLAN-0582 S3a audit P1-2: stale tree results", () => {
     });
 });
 
+describe("task-1751 P2: tree context gating", () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+    });
+
+    it("does not probe list_directory while the route has no visible tree", async () => {
+        const store = useWorkspaceStore();
+        store.closeTreeContext();
+
+        await store.loadTree();
+
+        expect(mockedApi.listDirectory).not.toHaveBeenCalled();
+        expect(store.treeError).toBeNull();
+    });
+
+    it("drops an in-flight failure after the tree context closes", async () => {
+        const store = useWorkspaceStore();
+        let reject!: (reason: unknown) => void;
+        mockedApi.listDirectory.mockReturnValueOnce(
+            new Promise((_resolve, rejectPromise) => {
+                reject = rejectPromise;
+            }) as never,
+        );
+
+        const loading = store.loadTree();
+        await Promise.resolve();
+        store.closeTreeContext();
+        reject(problemError(503, "RUNTIME_UNAVAILABLE"));
+        await loading;
+
+        expect(store.treeError).toBeNull();
+        expect(store.treeErrorKind).toBe("other");
+        expect(store.fileTree).toEqual([]);
+    });
+});
+
 describe("PLAN-0557/BL-109: tree failure category drives the visible copy", () => {
     beforeEach(() => {
         setActivePinia(createPinia());

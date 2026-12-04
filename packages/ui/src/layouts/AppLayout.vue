@@ -11,9 +11,11 @@ import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vu
 import SseSubscriberLimitNotice from "../features/workspace/components/SseSubscriberLimitNotice.vue";
 import { createUserChannelSse } from "../features/workspace/chat/useUserChannelSSE";
 import {
+    clearInactiveWorkspaceSseLimits,
     clearSseSubscriberLimit,
     reportSseSubscriberLimit,
     useSseSubscriberLimit,
+    workspaceSseChannel,
 } from "../features/workspace/composables/sseSubscriberLimit";
 import { useSessionParticipantsStore } from "../features/workspace/stores/sessionParticipants";
 import { useUserQuestionsStore } from "../features/workspace/stores/userQuestions";
@@ -65,7 +67,25 @@ const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const workspaceStore = useWorkspaceStore();
 const workspaceConnection = useWorkspaceConnectionStore();
-const { isActive: sseLimitActive } = useSseSubscriberLimit();
+const currentSseWorkspaceId = computed(() => {
+    const fromRoute = route.params.workspaceId;
+    if (typeof fromRoute === "string" && fromRoute) return fromRoute;
+    return auth.currentWorkspaceId ?? null;
+});
+const currentWorkspaceSseChannel = computed(() => {
+    const id = currentSseWorkspaceId.value;
+    return id ? workspaceSseChannel(id) : null;
+});
+const { isActive: workspaceSseLimitActive } = useSseSubscriberLimit(currentWorkspaceSseChannel);
+const { isActive: userChannelLimitActive } = useSseSubscriberLimit("user-channel");
+const sseLimitActive = computed(
+    () =>
+        userChannelLimitActive.value ||
+        (workspaceConnection.subscribed && workspaceSseLimitActive.value),
+);
+watch(currentWorkspaceSseChannel, (channel) => clearInactiveWorkspaceSseLimits(channel), {
+    immediate: true,
+});
 /**
  * 首次订阅和“重连”不是同一件事：页面刚挂载时 leader 先进入 `acquiring`，
  * 此时还没有任何已建立的连接可“切换”。只在当前订阅周期内至少成功连过一次后，
@@ -288,18 +308,28 @@ function refreshPendingApprovals() {
     if (route.name === "standalone-chat") {
         stopPendingPolling();
         agentStore.clearPendingApprovals();
-        // task-602：树加载面同样要关 —— 否则 `refreshAfterMutation`（agent 工具结果落地）会在
-        // ws-less 路由上再发一轮 `list_directory`，带着旧工作区 id（实测 +48~81ms）。
-        workspaceStore.closeTreeContext();
         return;
     }
-    workspaceStore.openTreeContext();
     if (!auth.isAuthenticated || !auth.currentWorkspaceId) {
         agentStore.clearPendingApprovals();
         return;
     }
     void agentStore.refreshPendingApprovals(false, auth.currentWorkspaceId ?? undefined);
 }
+
+/**
+ * 文件树只存在于会话工作台。概览/任务/环境等页面没有可见树，提前加载只会把
+ * `RUNTIME_UNAVAILABLE` 写进一个没人渲染的 error slot，并在 console 留下不可解释的 503。
+ * 路由是上下文的权威来源：进入会话页才开树面，离开立刻关面并丢弃迟到结果。
+ */
+const fileTreeRouteActive = computed(() => route.name === "workbench-session");
+
+function syncWorkspaceTreeContext() {
+    if (fileTreeRouteActive.value) workspaceStore.openTreeContext();
+    else workspaceStore.closeTreeContext();
+}
+
+syncWorkspaceTreeContext();
 
 function goToFirstPendingSession() {
     const pending = firstPendingOtherSession.value;
@@ -323,6 +353,7 @@ watch(
     () => route.fullPath,
     () => {
         if (isMobile.value) mobileNavOpen.value = false;
+        syncWorkspaceTreeContext();
         refreshPendingApprovals();
     },
 );
@@ -522,6 +553,7 @@ onUnmounted(() => {
                 >
                     <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
                     <SseSubscriberLimitNotice
+                        v-if="sseNoticeState"
                         :state="sseNoticeState"
                         :on-retry="workspaceConnection.requestRetry"
                     />

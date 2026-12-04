@@ -15,7 +15,7 @@
  *
  * 只认这两个 code：其它 429（模型配额、审批限流…）各有自己的提示面，不在这里兜。
  */
-import { computed, readonly, ref } from "vue";
+import { computed, readonly, ref, toValue, type MaybeRefOrGetter } from "vue";
 
 export const SSE_SUBSCRIBER_LIMIT_CODES = [
     "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
@@ -26,6 +26,11 @@ export type SseSubscriberLimitCode = (typeof SSE_SUBSCRIBER_LIMIT_CODES)[number]
 
 /** 不传 channel 的旧调用归到 `*` 分组（全局横幅），向后兼容。 */
 const GLOBAL_CHANNEL = "*";
+
+/** Workspace SSE 的通道键：订阅上报与横幅过滤必须共用这一处，避免两套字符串漂移。 */
+export function workspaceSseChannel(workspaceId: string): string {
+    return `workspace:${workspaceId}`;
+}
 
 type ActiveByChannel = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -95,22 +100,39 @@ export function clearSseSubscriberLimit(code?: string | null, channel?: string |
 }
 
 /**
+ * 路由切换后旧工作区的 429 不应继续污染壳级横幅。
+ * 只清 `workspace:*` 通道，`user-channel` 与当前工作区自己的限流状态原样保留。
+ */
+export function clearInactiveWorkspaceSseLimits(activeChannel: string | null): void {
+    let changed = false;
+    const next = new Map(activeByChannel.value);
+    for (const channel of next.keys()) {
+        if (!channel.startsWith("workspace:") || channel === activeChannel) continue;
+        next.delete(channel);
+        changed = true;
+    }
+    if (changed) activeByChannel.value = next;
+}
+
+/**
  * 只读视图：横幅按 `isActive` 渲染；传入 channel 时只看该通道，不传则看全部通道（壳级横幅）。
  * `codes` 供日志/诊断，是跨通道聚合值。
  */
-export function useSseSubscriberLimit(channel?: string | null) {
+export function useSseSubscriberLimit(channel?: MaybeRefOrGetter<string | null | undefined>) {
     const isActive = computed(() => {
-        if (channel !== undefined && channel !== null) {
-            return (activeByChannel.value.get(channel)?.size ?? 0) > 0;
+        if (channel !== undefined) {
+            const key = toValue(channel);
+            return key ? (activeByChannel.value.get(key)?.size ?? 0) > 0 : false;
         }
         return activeByChannel.value.size > 0;
     });
-    const codes = computed<ReadonlySet<string>>(
-        () =>
-            new Set(
-                [...activeByChannel.value.values()].flatMap((values) => [...values]) as string[],
-            ),
-    );
+    const codes = computed<ReadonlySet<string>>(() => {
+        const merged = new Set<string>();
+        for (const values of activeByChannel.value.values()) {
+            for (const code of values) merged.add(code);
+        }
+        return merged;
+    });
     return { isActive, codes: readonly(codes) };
 }
 

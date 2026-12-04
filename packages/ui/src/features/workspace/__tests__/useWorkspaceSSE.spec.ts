@@ -1,5 +1,8 @@
-import { flushPromises } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import { createPinia, getActivePinia, setActivePinia } from "pinia";
+import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
 import {
     __resetSseSubscriberLimitForTests,
     reportSseSubscriberLimit,
@@ -8,6 +11,7 @@ import {
 import { chatTransport } from "@/services/chatTransport";
 import {
     PLUGIN_BINDING_EVENT_KIND,
+    __resetWorkspaceSseHubsForTests,
     useWorkspaceSSE,
     type WorkspaceSSEOptions,
 } from "../composables/useWorkspaceSSE";
@@ -39,10 +43,31 @@ function options(extra: Partial<WorkspaceSSEOptions> = {}): WorkspaceSSEOptions 
     return { leaderDeps: leaderDeps(), ...extra };
 }
 
+function mountSseProbe(workspaceId: string, extra: Partial<WorkspaceSSEOptions> = {}) {
+    let sse!: ReturnType<typeof useWorkspaceSSE>;
+    const Probe = defineComponent({
+        setup() {
+            sse = useWorkspaceSSE(workspaceId, options(extra));
+            return () => h("div");
+        },
+    });
+    const wrapper = mount(Probe, {
+        global: { plugins: getActivePinia() ? [getActivePinia()!] : [] },
+    });
+    return {
+        wrapper,
+        get sse() {
+            return sse;
+        },
+    };
+}
+
 describe("useWorkspaceSSE", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         __resetSseSubscriberLimitForTests();
+        __resetWorkspaceSseHubsForTests();
+        setActivePinia(createPinia());
     });
 
     it("BL-335: reconnecting one workspace must not clear another channel's subscriber limit", async () => {
@@ -247,5 +272,103 @@ describe("useWorkspaceSSE", () => {
         await flushPromises();
         const withTag = vi.mocked(chatTransport.sendMessages).mock.calls[0]![1];
         expect(withTag.headers).toMatchObject({ "X-Workspace-SSE-Client": "cli" });
+    });
+
+    it("keeps one upstream while same-workspace pages overlap, then aborts on last unmount", async () => {
+        const first = mountSseProbe("ws-shared");
+        const second = mountSseProbe("ws-shared");
+        await flushPromises();
+        await flushPromises();
+
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
+        expect(useWorkspaceConnectionStore().subscribed).toBe(true);
+        expect(chatTransport.sendMessages).toHaveBeenCalledWith(
+            "workspace:ws-shared",
+            expect.objectContaining({ url: "/api/v1/workspaces/ws-shared/events" }),
+        );
+
+        first.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).not.toHaveBeenCalled();
+
+        second.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-shared");
+        expect(useWorkspaceConnectionStore().subscribed).toBe(false);
+    });
+
+    it("hands the same-workspace connection to the next page without aborting it", async () => {
+        const first = mountSseProbe("ws-handoff");
+        await flushPromises();
+
+        first.wrapper.unmount();
+        const second = mountSseProbe("ws-handoff");
+        await flushPromises();
+        await flushPromises();
+
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
+        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-handoff");
+
+        second.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-handoff");
+    });
+
+    it("aborts the outgoing workspace immediately when the route moves to another workspace", async () => {
+        const first = mountSseProbe("ws-route-a");
+        await flushPromises();
+        const second = mountSseProbe("ws-route-b");
+        await flushPromises();
+
+        expect(chatTransport.sendMessages).toHaveBeenCalledWith(
+            "workspace:ws-route-a",
+            expect.anything(),
+        );
+        expect(chatTransport.sendMessages).toHaveBeenCalledWith(
+            "workspace:ws-route-b",
+            expect.anything(),
+        );
+
+        first.wrapper.unmount();
+        await flushPromises();
+        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-route-a");
+        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-route-b");
+
+        second.wrapper.unmount();
+        await flushPromises();
+    });
+
+    it("does not open an upstream when a pending leader grant lands after unmount", async () => {
+        let grant!: () => Promise<void>;
+        const pendingLocks: SharedLeaderDeps["locks"] = {
+            request: (_name, _options, callback) => {
+                grant = callback;
+                return new Promise(() => undefined);
+            },
+        };
+        const probe = mountSseProbe("ws-late-grant", {
+            leaderDeps: {
+                ...leaderDeps(),
+                locks: pendingLocks,
+            },
+        });
+        await flushPromises();
+        probe.wrapper.unmount();
+        await flushPromises();
+
+        void grant();
+        await flushPromises();
+
+        expect(chatTransport.sendMessages).not.toHaveBeenCalled();
+    });
+
+    it("clears the workspace limit state when the last subscriber leaves", async () => {
+        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:ws-leaving");
+        const probe = mountSseProbe("ws-leaving");
+        await flushPromises();
+        probe.wrapper.unmount();
+        await flushPromises();
+
+        expect(useSseSubscriberLimit("workspace:ws-leaving").isActive.value).toBe(false);
     });
 });

@@ -367,16 +367,20 @@ export const useWorkspaceStore = defineStore("workspace", () => {
      * root-relative in both cases — the Runtime resolves the root, never the UI.
      */
     async function fetchDirectoryTree(dirPath: string, rootId?: string): Promise<FileNode[]> {
+        if (treeContextClosed) return [];
         const nodes: FileNode[] = [];
         const res = await api.listDirectory(dirPath, requireWorkspaceId(), rootId);
+        if (treeContextClosed) return [];
         // task-484：过滤与排序都走上面导出的统一判据（此前过滤只挡运行产物文件、
         // .git 目录会一路进树；排序用纯 localeCompare 让 dotfile 排到最前，与 D-1234 相反）。
         const entries = (res?.entries ?? []).filter((entry: any) => !isHiddenTreeEntry(entry));
         const dirs = entries.filter((e: any) => e.type === "directory").sort(compareTreeEntries),
             files = entries.filter((e: any) => e.type === "file").sort(compareTreeEntries);
         for (const dir of dirs) {
+            if (treeContextClosed) return [];
             const childPath = dirPath ? `${dirPath}/${dir.name}` : dir.name,
                 children = await fetchDirectoryTree(childPath, rootId);
+            if (treeContextClosed) return [];
             // 运行产物目录：空则隐（Lead 2026-11-14 裁定的合法例外），非空则显。
             if (isRuntimeArtifactDir(dir.name) && children.length === 0) continue;
             nodes.push({
@@ -470,6 +474,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 }
             }
             const nodes = await fetchDirectoryTree("");
+            if (treeContextClosed) return;
             // S3a audit P1-2: the workspace may have changed while awaiting; a stale
             // result must be dropped instead of painting workspace A's tree under B.
             if (workspaceId.value !== currentWorkspaceId) return;
@@ -477,6 +482,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             treeLoadedAt.value = Date.now();
             loadedWorkspaceId.value = currentWorkspaceId;
         } catch (e) {
+            // 路由已离开文件树上下文：这次请求的失败属于已卸载的树，不得把不可见的
+            // 503 写回全局 store，更不能在任务/概览页伪装成页面级故障。
+            if (treeContextClosed) return;
             // PLAN-0557/BL-109: route load failures through the stable-code mapping so a
             // dependency outage is not rendered as the raw upstream detail, and keep the
             // category so the panel can show cause-specific visible copy.
@@ -504,11 +512,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 loading.value = true;
                 try {
                     const nodes = await fetchDirectoryTree("");
+                    if (treeContextClosed) continue;
                     if (workspaceId.value !== targetId) continue;
                     fileTree.value = nodes;
                     treeLoadedAt.value = Date.now();
                     loadedWorkspaceId.value = targetId;
                 } catch (e) {
+                    if (treeContextClosed) continue;
                     setTreeError(
                         humanizeFileError(e, "加载文件树失败"),
                         classifyTreeErrorCode(e instanceof ApiError ? e.problem.code : null),
