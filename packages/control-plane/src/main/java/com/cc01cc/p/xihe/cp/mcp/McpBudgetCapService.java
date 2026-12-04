@@ -81,6 +81,13 @@ public class McpBudgetCapService {
     /** task-1866: resolve the addressable budget scope and its authorization in one place. */
     @Transactional(readOnly = true)
     public McpBudgetScope resolveScope(String kind, UUID scopeId) {
+        if ("instance".equals(kind)) {
+            if (scopeId != null) {
+                throw invalid("scopeId must be omitted for the instance layer");
+            }
+            requireInstanceAdmin();
+            return new McpBudgetScope(kind, null, null, null, McpBudgetSessionPath.parse(""));
+        }
         if (kind == null || !KINDS.contains(kind) || scopeId == null) {
             throw invalid("scopeKind must be workspace, session, or run and scopeId is required");
         }

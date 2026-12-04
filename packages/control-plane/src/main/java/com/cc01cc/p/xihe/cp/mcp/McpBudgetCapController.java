@@ -48,9 +48,12 @@ public class McpBudgetCapController {
     @GetMapping("/snapshot")
     @PreAuthorize("isAuthenticated()")
     public McpBudgetTypes.Snapshot snapshot(@RequestParam String scopeKind,
-                                            @RequestParam UUID scopeId,
+                                            @RequestParam(required = false) UUID scopeId,
                                             @RequestParam String serverName) {
         McpBudgetScope scope = service.resolveScope(scopeKind, scopeId);
+        if (McpBudgetTypes.LEVEL_INSTANCE.equals(scope.kind())) {
+            return ledger.instanceSnapshot(serverName);
+        }
         return ledger.detailedSnapshot(scope.workspaceId(), serverName, scope.runId(), scope.path());
     }
 

@@ -6985,11 +6985,11 @@ paths:
       tags: [mcp]
       operationId: getMcpBudgetSnapshot
       summary: Read configured, effective, used and remaining MCP budget values
-      description: 'task-1866: the scope resolver reuses the dispatch provenance path and the ledger joins the same counter projection, so this read face cannot disagree with reservation. The response carries the full instance -> workspace -> session -> run layer chain; configured is the value written on that layer, effective is the value after ancestor tightening, and sourceLayer names the layer that produced it. A run scope is read-only and derived. Instance, workspace and session read authorization follows the same atoms as the list face.'
+      description: 'task-1866: the scope resolver reuses the dispatch provenance path and the ledger joins the same counter projection, so this read face cannot disagree with reservation. A workspace/session/run scope returns the full instance -> workspace -> session -> run chain; the instance scope has no row id and returns only the instance layer. configured is the value written on that layer, effective is the value after ancestor tightening, and sourceLayer names the layer that produced it. A run scope is read-only and derived. Instance reads use cap:instance:admin; workspace/session/run follow the same atoms as the list face.'
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: scopeKind, required: true, schema: { type: string, enum: [instance, workspace, session, run] } }
-        - { in: query, name: scopeId, required: true, schema: { type: string, format: uuid }, description: 'The resolved instance server name or the workspace/session/run UUID.' }
+        - { in: query, name: scopeId, required: false, schema: { type: string, format: uuid }, description: 'Omit only for the instance scope; required for workspace/session/run.' }
         - { in: query, name: serverName, required: true, schema: { type: string, minLength: 1, maxLength: 255 } }
       responses:
         '200': { description: 'Effective budget snapshot', content: { application/json: { schema: { $ref: '#/components/schemas/McpBudgetSnapshot' } } } }

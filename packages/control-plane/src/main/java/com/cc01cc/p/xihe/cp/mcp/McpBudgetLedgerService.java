@@ -223,6 +223,37 @@ public class McpBudgetLedgerService {
                 caps.depthLimit(), caps.runFanoutLimit(), layers);
     }
 
+    /**
+     * task-1866: the instance layer has no workspace anchor. It is still one row of the same
+     * ledger: the instance limit supplies configured/effective, and the window counter supplies
+     * used/remaining. No workspace, session or run layer is invented.
+     */
+    public McpBudgetTypes.Snapshot instanceSnapshot(String serverName) {
+        String server = serverName == null ? "" : serverName.trim();
+        if (server.isEmpty()) {
+            throw invalid("serverName is required");
+        }
+        McpBudgetTypes.InstanceLimit limit = resolver.instanceLimit(server);
+        Instant windowStart = McpBudgetCapResolver.windowStart(Instant.now(), limit.period());
+        McpBudgetTypes.Layer layer = new McpBudgetTypes.Layer(
+                McpBudgetTypes.LEVEL_INSTANCE,
+                McpBudgetCapResolver.instanceScopeId(server),
+                server, limit.maxCalls(), null, limit.maxBytes(), limit.softPct());
+        McpBudgetTypes.Reading reading = store.readLayer(layer, server, windowStart);
+        McpBudgetTypes.SnapshotLayer snapshotLayer = new McpBudgetTypes.SnapshotLayer(
+                McpBudgetTypes.LEVEL_INSTANCE, server, server,
+                metric(reading.usedCalls(), limit.maxCalls(), limit.maxCalls(),
+                        McpBudgetTypes.LEVEL_INSTANCE),
+                metric(reading.usedBytes(), limit.maxBytes(), limit.maxBytes(),
+                        McpBudgetTypes.LEVEL_INSTANCE),
+                limit.softPct(),
+                softTriggered(reading.usedCalls(), limit.maxCalls(), limit.softPct())
+                        || softTriggered(reading.usedBytes(), limit.maxBytes(), limit.softPct()),
+                limit.period(), windowStart, limit.depthLimit(), limit.runFanoutLimit());
+        return new McpBudgetTypes.Snapshot(server, limit.period(), windowStart,
+                limit.depthLimit(), limit.runFanoutLimit(), List.of(snapshotLayer));
+    }
+
     private static McpBudgetTypes.Metric metric(long used, Long configured, Long effective,
                                                 String source) {
         return new McpBudgetTypes.Metric(used, configured, effective,
