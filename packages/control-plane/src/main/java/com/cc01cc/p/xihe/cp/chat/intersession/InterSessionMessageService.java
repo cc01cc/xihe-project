@@ -1,8 +1,11 @@
-package com.cc01cc.p.xihe.cp.chat;
+package com.cc01cc.p.xihe.cp.chat.intersession;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.chat.DelegationBudgetService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,14 +47,17 @@ public class InterSessionMessageService {
 
     private final JdbcTemplate jdbcTemplate;
     private final SessionRepository sessions;
+    private final ChatRunRepository chatRuns;
     private final DelegationBudgetService delegationBudgetService;
     private final AuditLogger auditLogger;
 
     public InterSessionMessageService(JdbcTemplate jdbcTemplate, SessionRepository sessions,
+                                      ChatRunRepository chatRuns,
                                       DelegationBudgetService delegationBudgetService,
                                       AuditLogger auditLogger) {
         this.jdbcTemplate = jdbcTemplate;
         this.sessions = sessions;
+        this.chatRuns = chatRuns;
         this.delegationBudgetService = delegationBudgetService;
         this.auditLogger = auditLogger;
     }
@@ -85,15 +91,32 @@ public class InterSessionMessageService {
         }
         Session from = requireSession(fromUuid, "fromSessionId");
         Session to = requireSession(toUuid, "toSessionId");
+        if (from.isArchived() || to.isArchived()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_SESSION_ARCHIVED",
+                    "Archived Sessions cannot send or receive inter-session messages");
+        }
         if (!workspaceUuid.toString().equals(from.getWorkspaceId())
                 || !workspaceUuid.toString().equals(to.getWorkspaceId())) {
             throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_WORKSPACE_MISMATCH",
                     "Both Sessions must belong to the declared workspace");
         }
+        if (!from.getUserId().equals(to.getUserId())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_OWNER_MISMATCH",
+                    "Both Sessions must belong to the same owner");
+        }
         if (!rootUuid.toString().equals(delegationBudgetService.rootSessionIdOf(from))
                 || !rootUuid.toString().equals(delegationBudgetService.rootSessionIdOf(to))) {
             throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_OUT_OF_TREE",
                     "Both Sessions must belong to the declared root session tree");
+        }
+        if (fromRunUuid != null) {
+            ChatRun fromRun = chatRuns.findById(fromRunUuid)
+                    .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                            "INTER_SESSION_RUN_NOT_FOUND", "fromRunId does not exist"));
+            if (!fromUuid.toString().equals(fromRun.getSessionId())) {
+                throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_RUN_MISMATCH",
+                        "fromRunId must belong to fromSessionId");
+            }
         }
         UUID id = UUID.randomUUID();
         Instant createdAt = Instant.now();
@@ -110,6 +133,7 @@ public class InterSessionMessageService {
         auditLogger.recordDurableChange(null, workspaceUuid.toString(), "inter_session_message_sent",
                 "inter_session_message", id.toString(),
                 "{\"messageId\":\"" + id + "\",\"fromSessionId\":\"" + fromUuid
+                        + "\",\"rootSessionId\":\"" + rootUuid
                         + "\",\"toSessionId\":\"" + toUuid + "\",\"length\":"
                         + normalizedBody.length() + "}");
         return new MessageRow(id, workspaceUuid, rootUuid, fromUuid, fromRunUuid, toUuid,
@@ -127,6 +151,46 @@ public class InterSessionMessageService {
     }
 
     /**
+     * Internal Agent read face. The run, not the request body, supplies the target Session.
+     * Reading is explicit and durable: the row's {@code injected_at} is only written by
+     * {@link #markInjectedForRun}, never by this list operation.
+     */
+    @Transactional
+    public List<MessageRow> listForRun(String runId, int limit) {
+        ChatRun run = requireRun(runId);
+        List<MessageRow> rows = listForTarget(run.getSessionId(), limit);
+        auditLogger.recordDurableChange(run.getUserId(), run.getWorkspaceId(),
+                "inter_session_message_read", "inter_session_message", run.getSessionId(),
+                "{\"runId\":\"" + run.getId() + "\",\"targetSessionId\":\""
+                        + run.getSessionId() + "\",\"count\":" + rows.size() + "}");
+        return rows;
+    }
+
+    /** Internal Agent send face; the run in the path is the actor and provenance source. */
+    @Transactional
+    public MessageRow sendFromRun(String runId, String targetSessionId, String body) {
+        ChatRun run = requireActiveRun(runId);
+        Session from = requireSession(UUID.fromString(run.getSessionId()), "fromSessionId");
+        String rootSessionId = delegationBudgetService.rootSessionIdOf(from);
+        return send(run.getWorkspaceId(), rootSessionId, run.getSessionId(),
+                run.getId().toString(), targetSessionId, body);
+    }
+
+    /** Explicitly pull one message into the calling run's context. */
+    @Transactional
+    public boolean markInjectedForRun(String runId, String messageId) {
+        ChatRun run = requireActiveRun(runId);
+        boolean injected = markInjected(messageId, run.getId().toString());
+        if (injected) {
+            auditLogger.recordDurableChange(run.getUserId(), run.getWorkspaceId(),
+                    "inter_session_message_injected", "inter_session_message", messageId,
+                    "{\"messageId\":\"" + messageId + "\",\"runId\":\"" + run.getId()
+                            + "\",\"targetSessionId\":\"" + run.getSessionId() + "\"}");
+        }
+        return injected;
+    }
+
+    /**
      * Marks the explicit pull into one run. Idempotent: only a never-injected row moves, so a
      * replay cannot rewrite the audit pair.
      */
@@ -134,6 +198,17 @@ public class InterSessionMessageService {
     public boolean markInjected(String messageId, String runId) {
         UUID messageUuid = requireUuid(messageId, "messageId");
         UUID runUuid = requireUuid(runId, "runId");
+        MessageRow message = findById(messageUuid)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "INTER_SESSION_MESSAGE_NOT_FOUND", "messageId does not exist"));
+        ChatRun run = chatRuns.findById(runUuid)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "INTER_SESSION_RUN_NOT_FOUND", "runId does not exist"));
+        if (!message.toSessionId().toString().equals(run.getSessionId())) {
+            throw new CpApiException(HttpStatus.CONFLICT,
+                    "INTER_SESSION_INJECTION_TARGET_MISMATCH",
+                    "The injecting run must belong to the message's target Session");
+        }
         int updated = jdbcTemplate.update("UPDATE inter_session_messages SET injected_at = ?, "
                         + "injected_run_id = ? WHERE id = ? AND injected_at IS NULL",
                 Timestamp.from(Instant.now()), runUuid, messageUuid);
@@ -144,10 +219,32 @@ public class InterSessionMessageService {
         return updated > 0;
     }
 
+    private java.util.Optional<MessageRow> findById(UUID messageId) {
+        List<MessageRow> rows = jdbcTemplate.query(
+                "SELECT * FROM inter_session_messages WHERE id = ?", ROW_MAPPER, messageId);
+        return rows.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(rows.getFirst());
+    }
+
     private Session requireSession(UUID sessionId, String field) {
         return sessions.findById(sessionId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "INTER_SESSION_SESSION_NOT_FOUND", field + " does not exist"));
+    }
+
+    private ChatRun requireRun(String runId) {
+        UUID runUuid = requireUuid(runId, "runId");
+        return chatRuns.findById(runUuid)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "INTER_SESSION_RUN_NOT_FOUND", "runId does not exist"));
+    }
+
+    private ChatRun requireActiveRun(String runId) {
+        ChatRun run = requireRun(runId);
+        if (ChatRunRepository.TERMINAL_STATUSES.contains(run.getStatus())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "INTER_SESSION_RUN_NOT_ACTIVE",
+                    "Inter-session messages require an active run");
+        }
+        return run;
     }
 
     private static String requireBody(String body) {

@@ -7,6 +7,8 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Message;
+import com.cc01cc.p.xihe.cp.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
@@ -16,6 +18,7 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
@@ -62,8 +65,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       waiting link/audit 全量回滚）。</li>
  * </ul>
  *
- * <p><b>单子等待，不是 join（single-child wait, not a join）.</b> {@code awaiting_child} 只承载
- * 一个 child run 与一个 tool call；本类只断言这条单值链路，不用测试冒充多子 join。</p>
+ * <p>task-1880: the V191 {@code awaiting_child_*} columns remain the single-child compatibility
+ * anchor. Complete fan-out join uses the {@code chat_run_child_joins} projection; the tests below
+ * distinguish that projection from the scalar mirror.</p>
  */
 class SpawnLifecycleTest extends AbstractIntegrationTest {
 
@@ -82,6 +86,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
 
     @Autowired
     private ChatRunRepository chatRunRepository;
+
+    @Autowired
+    private MessageRepository messageRepository;
 
     @Autowired
     private SessionRepository sessionRepository;
@@ -121,6 +128,12 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
 
     @Autowired
     private RunWakeupService runWakeupService;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.context.service.EventStoreService eventStoreService;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService;
 
     @Autowired
     private ChatRunTerminalService chatRunTerminalService;
@@ -391,9 +404,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     /**
      * task-1880: the single-child hard limit is gone — the tree-level {@code delegation_policy.maxCount}
      * is the only fan-out ceiling, so two different tool calls may each create a child while the same
-     * tool call still replays the existing one. The parent-side awaiting mirror is a scalar (V191), so
-     * a fan-out keeps the FIRST child as the wake anchor; later children remain linked from the child
-     * side ({@code waiting_on_run_id}). A full multi-child join is a follow-up, not a pretense here.
+     * tool call still replays the existing one. The parent-side awaiting mirror is a scalar (V191),
+     * so a fan-out keeps the FIRST child as the compatibility anchor; the complete child set is
+     * projected separately for join and restart reconciliation.
      */
     @Test
     void secondSpawnIsAllowedWithinTheTreeBudgetAndReplayStillReturnsTheFirstChild() {
@@ -443,15 +456,114 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         assertEquals(parent.toolCallId(), parentAfterSecond.getAwaitingChildToolCallId(),
                 "the scalar tool-call mirror is not overwritten by a later child");
     }
+    @Test
+    void multiChildJoinWaitsForEveryLiveChildAndWakesOnlyAfterTheLastOne() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"join child one\"}");
+        ChatSubmissionService.SpawnResult first = spawnDirect(parent.parentRunId(), parent.toolCallId());
+        String secondCallId = UUID.randomUUID().toString();
+        SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, parent.parentSessionId(),
+                parent.parentRunId(), workspaceId, userId, secondCallId,
+                ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"join child two\"}");
+        ChatSubmissionService.SpawnInvocation secondInvocation = submissionService.prepareSpawnInvocation(
+                parent.parentRunId(), secondCallId);
+        ChatSubmissionService.SpawnResult second = submissionService.createSpawnFromParent(
+                parent.parentRunId(), secondCallId,
+                new ChatSubmissionService.SpawnAuthorization(
+                        secondInvocation.authorizationBody(), null, null));
+        fixtureRunIds.add(second.runId());
+        ChatRunTerminalService.TerminalResult firstTerminal = chatRunTerminalService.terminalize(
+                new ChatRunTerminalService.TerminalRequest(first.runId(), java.util.List.of("accepted"), "succeeded",
+                        "success", null, null, 0, 0, ChatRunTerminalService.TerminalSource.STREAM, null));
+        assertEquals(ChatRunTerminalService.Outcome.COMMITTED, firstTerminal.outcome());
+        ChatRun afterFirst = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS,
+                afterFirst.getStatus(),
+                "one live child keeps the parent in the join");
+        assertEquals(first.runId(), afterFirst.getAwaitingChildRunId(),
+                "the scalar anchor is compatibility metadata, not the join decision");
+        ChatRunTerminalService.TerminalResult secondTerminal = chatRunTerminalService.terminalize(
+                new ChatRunTerminalService.TerminalRequest(second.runId(), java.util.List.of("accepted"), "succeeded",
+                        "success", null, null, 0, 0, ChatRunTerminalService.TerminalSource.STREAM, null));
+        assertEquals(ChatRunTerminalService.Outcome.COMMITTED, secondTerminal.outcome());
+        ChatRun afterLast = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals("queued", afterLast.getStatus(), "the last child terminal event wakes the parent exactly once");
+        assertEquals(null, afterLast.getAwaitingChildRunId());
+        Integer joined = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_run_child_joins "
+                        + "WHERE parent_run_id = ? AND state = 'joined'",
+                Integer.class, UUID.fromString(parent.parentRunId()));
+        assertEquals(2, joined, "both children are durably projected as joined");
+    }
+    /**
+     * task-1880: fork is a real context mode, not a validation-only 409. The child keeps the
+     * visible parent history and receives the same {@code session.forked} summary seed the Agent
+     * path already applies to normal forks.
+     */
+    @Test
+    void forkContextModeCopiesVisibleParentHistoryIntoTheSpawnChild() {
+        ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME,
+                "{\"prompt\":\"fork child\",\"contextMode\":\"fork\"}");
+        ChatRun parentRun = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        String branchId = parentRun.getBranchId();
+        String historyRunId = UUID.randomUUID().toString();
+        ChatRun historyRun = new ChatRun(historyRunId, parent.parentSessionId(), userId, workspaceId,
+                "spawn-fork-history-" + historyRunId, "b".repeat(64),
+                "provider", "model", "workspace", "succeeded");
+        historyRun.setBranchId(branchId);
+        historyRun.setTerminalAt(Instant.now());
+        historyRun.setTerminalOutcome("success");
+        historyRun = chatRunRepository.saveAndFlush(historyRun);
+        Message priorUser = new Message(parent.parentSessionId(), MessageRole.USER, "prior prompt");
+        priorUser.setRunId(historyRunId);
+        priorUser.setBranchId(branchId);
+        priorUser = messageRepository.saveAndFlush(priorUser);
+        Message priorAssistant = new Message(parent.parentSessionId(), MessageRole.ASSISTANT, "prior answer");
+        priorAssistant.setRunId(historyRunId);
+        priorAssistant.setBranchId(branchId);
+        priorAssistant = messageRepository.saveAndFlush(priorAssistant);
+        historyRun.setUserMessageId(priorUser.getId().toString());
+        historyRun.setAssistantMessageId(priorAssistant.getId().toString());
+        chatRunRepository.saveAndFlush(historyRun);
+        eventStoreService.append(parent.parentSessionId(), workspaceId, userId, "prompt.admitted",
+                java.util.Map.of("message", java.util.Map.of("role", "human", "content", "prior prompt")),
+                historyRunId, branchId);
+        eventStoreService.append(parent.parentSessionId(), workspaceId, userId, "assistant.responded",
+                java.util.Map.of("message", java.util.Map.of("role", "ai", "content", "prior answer")),
+                historyRunId, branchId);
+        Message currentPrompt = new Message(parent.parentSessionId(), MessageRole.USER, "spawn turn");
+        currentPrompt.setRunId(parent.parentRunId());
+        currentPrompt.setBranchId(branchId);
+        currentPrompt = messageRepository.saveAndFlush(currentPrompt);
+        parentRun.setUserMessageId(currentPrompt.getId().toString());
+        chatRunRepository.saveAndFlush(parentRun);
+        eventStoreService.append(parent.parentSessionId(), workspaceId, userId, "prompt.admitted",
+                java.util.Map.of("message", java.util.Map.of("role", "human", "content", "spawn turn")),
+                parent.parentRunId(), branchId);
+        ChatSubmissionService.SpawnResult child = spawnDirect(parent.parentRunId(), parent.toolCallId());
+        java.util.List<Message> copied = messageRepository.findBySessionIdOrderByCreatedAtAsc(child.sessionId());
+        assertEquals(java.util.Set.of("prior prompt", "prior answer", "spawn turn"),
+                copied.stream().limit(3).map(Message::getContent).collect(java.util.stream.Collectors.toSet()),
+                "fork must copy the visible parent prefix before the child prompt is persisted");
+        assertEquals("fork child", copied.getLast().getContent(),
+                "the child prompt remains the final message after the inherited prefix");
+        assertEquals(Session.KIND_SPAWN,
+                sessionRepository.findById(UUID.fromString(child.sessionId())).orElseThrow().getKind(),
+                "fork context mode must remain a spawn child, not a second fork Session");
+
+        boolean hasSeed = eventStoreService.read(child.sessionId(), 0L,
+                        branchPathService.rootVisibility(child.sessionId())).stream()
+                .filter(event -> "session.forked".equals(event.getEventType()))
+                .anyMatch(event -> event.getPayload().contains("\"summary_seed\""));
+        assertTrue(hasSeed, "fork must persist the Agent-readable summary seed");
+    }
 
     /**
      * task-1596 / task-1232 (D-1958): the parent-side suspension mirror is written by the real
      * spawn transaction, not by a test SQL fixture.
      *
-     * <p><b>单子等待，不是 join.</b> {@code awaiting_child} has to survive a reload because that is
-     * the only durable fact a wakeup or a post-restart reconciliation can key on. The parent is
-     * driven through {@code createSpawnFromParent}; the rollback test above proves the child insert
-     * and both parent columns share that one transaction.</p>
+     * <p>{@code awaiting_child} has to survive a reload because it remains the compatibility anchor
+     * for a single child. The parent is driven through {@code createSpawnFromParent}; the rollback
+     * test above proves the child insert and both parent columns share that one transaction.</p>
      */
     @Test
     void spawnWritesSingleChildAwaitingMirrorAndItRoundTripsThroughTheDatabase() {
@@ -480,9 +592,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
      * task-1596 / task-1232 (D-1958): a real child terminal transition wakes the single-child
      * parent back to {@code queued}, and a repeated wake is a no-op.
      *
-     * <p><b>单子等待，不是 join.</b> The wakeup is driven by the terminal event, not by a test
-     * update of the parent row; the second call must be a no-op because the child terminal publish
-     * and a recovery replay can both arrive.</p>
+     * <p>The wakeup is driven by the terminal event, not by a test update of the parent row; the
+     * second call must be a no-op because the child terminal publish and a recovery replay can both
+     * arrive.</p>
      */
     @Test
     void childTerminalWakesSingleChildParentToQueuedAndRepeatedWakeIsIdempotent() {
@@ -521,7 +633,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
      * its single child is still running. The recovery-service unit test covers the
      * {@code ChatRunRecoveryService} filter itself.
      *
-     * <p><b>单子等待，不是 join.</b></p>
+     * <p>The scalar anchor still keeps a single-child restart reconciliation deterministic.</p>
      */
     @Test
     void restartReconciliationKeepsSingleChildParentSuspendedWhileChildRuns() {

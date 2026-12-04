@@ -118,8 +118,16 @@ Session 负责连续对话上下文、消息、附件引用、模型绑定和 Ch
    树身份由 `DelegationChainWalker` 的 root 统一计算。
 2. **子会话可复用**：`spawn_agent` 带 `targetSessionId` 时在既有 `kind=spawn` 子会话里新建一条 run，
    不复制 session；目标必须同树、同 workspace、同 owner、同 PRIMARY agent，任一不符 fail closed。
-3. **会话仍是唯一容器**：复用不会把子会话升为 root，也不改动其 `spawned_from_*` provenance；
+3. **contextMode 五态**：`continue`（复用目标上下文）/ `fresh`（新 child、不继承）/ `fork`（复制目标
+   可见历史）/ `refs`（只注入显式 refs）/ `snapshot`（持久快照，契约未闭合前 fail closed）；
+   新建默认 `fresh`，复用默认 `continue`。
+4. **会话仍是唯一容器**：复用不会把子会话升为 root，也不改动其 `spawned_from_*` provenance；
    跨子会话通信走独立 inter-session message，不写进 message 表冒充会话历史。
+5. **inter-session message 默认不注入**：消息按 target session 持久化，`context_eligible=false`；
+   只有显式读取/引用才进入 Agent 上下文，并记录 `injected_at` / `injected_run_id`。
+   Agent 读写面为
+   `GET/POST /internal/v1/chat/runs/{runId}/inter-session-messages`，由 run、workspace、
+   owner 与 root tree 校验；显式拉入使用 Agent 路径 `/{messageId}/inject`。
 
 ## 派生态 anchor 消息投影
 

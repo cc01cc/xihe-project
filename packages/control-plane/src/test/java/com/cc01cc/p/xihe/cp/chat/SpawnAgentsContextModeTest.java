@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -96,12 +97,50 @@ class SpawnAgentsContextModeTest {
     }
 
     @Test
-    void onlyFreshAndContinueAreExecutableInThisCut() {
+    void modesThatAlwaysCreateANewChildRejectATarget() {
+        String target = UUID.randomUUID().toString();
+        assertInvalid("{\"prompt\":\"x\",\"contextMode\":\"fresh\",\"targetSessionId\":\""
+                + target + "\"}");
+        assertInvalid("{\"prompt\":\"x\",\"contextMode\":\"refs\",\"targetSessionId\":\""
+                + target + "\",\"contextRefs\":[\"task:" + UUID.randomUUID() + "\"]}");
+        assertInvalid("{\"prompt\":\"x\",\"contextMode\":\"snapshot\",\"targetSessionId\":\""
+                + target + "\",\"snapshotId\":\"snap-1\"}");
+    }
+
+    @Test
+    void forkMayForkAnExplicitTargetChild() {
+        String target = UUID.randomUUID().toString();
+        SpawnAgents.SpawnArguments arguments = parse(
+                "{\"prompt\":\"x\",\"contextMode\":\"fork\",\"targetSessionId\":\""
+                        + target + "\"}");
+
+        assertEquals(SpawnAgents.CONTEXT_MODE_FORK, arguments.contextMode());
+        assertEquals(target, arguments.targetSessionId());
+        assertTrue(SpawnAgents.isExecutableContextMode(arguments.contextMode()));
+    }
+
+    @Test
+    void forkAndRefsAreExecutableButSnapshotStaysClosed() {
         assertTrue(SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_FRESH));
         assertTrue(SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_CONTINUE));
-        assertEquals(false, SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_FORK));
-        assertEquals(false, SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_REFS));
+        assertTrue(SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_FORK));
+        assertTrue(SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_REFS));
         assertEquals(false, SpawnAgents.isExecutableContextMode(SpawnAgents.CONTEXT_MODE_SNAPSHOT));
+        com.cc01cc.p.xihe.cp.config.CpApiException refused = SpawnAgents
+                .contextModeUnsupported(SpawnAgents.CONTEXT_MODE_SNAPSHOT);
+        assertEquals("SPAWN_CONTEXT_MODE_UNSUPPORTED", refused.getCode());
+    }
+
+    @Test
+    void refsAreTypedUuidReferencesNotFreeText() {
+        String id = UUID.randomUUID().toString();
+        assertEquals(List.of(new com.cc01cc.p.xihe.cp.collab.RefVisibility.RefKey("task", id)),
+                SpawnContextSeeder.parseRefs(List.of("task:" + id)));
+
+        assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> SpawnContextSeeder.parseRefs(List.of("task:1")));
+        assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> SpawnContextSeeder.parseRefs(List.of("unknown:" + id)));
     }
 
     private void assertInvalid(String json) {

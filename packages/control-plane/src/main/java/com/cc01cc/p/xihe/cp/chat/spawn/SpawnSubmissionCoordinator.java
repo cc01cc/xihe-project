@@ -61,7 +61,9 @@ public class SpawnSubmissionCoordinator {
     private final BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence;
     private final SpawnChildSessionFactory childSessionFactory;
+    private final SpawnContextSeeder contextSeeder;
     private final SpawnAuditWriter spawnAuditWriter;
+    private final SpawnChildJoinProjection childJoinProjection;
     /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
     /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
@@ -80,7 +82,9 @@ public class SpawnSubmissionCoordinator {
                                       BranchPathService branchPathService,
                                       com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence,
                                       SpawnChildSessionFactory childSessionFactory,
-                                      SpawnAuditWriter spawnAuditWriter) {
+                                      SpawnContextSeeder contextSeeder,
+                                      SpawnAuditWriter spawnAuditWriter,
+                                      SpawnChildJoinProjection childJoinProjection) {
         this.chatRunRepository = chatRunRepository;
         this.sessionRepository = sessionRepository;
         this.dbLockTimeout = dbLockTimeout;
@@ -93,7 +97,9 @@ public class SpawnSubmissionCoordinator {
         this.branchPathService = branchPathService;
         this.persistence = persistence;
         this.childSessionFactory = childSessionFactory;
+        this.contextSeeder = contextSeeder;
         this.spawnAuditWriter = spawnAuditWriter;
+        this.childJoinProjection = childJoinProjection;
     }
 
     /** task-542: the setter moved with the child-Session creation it feeds. */
@@ -146,6 +152,7 @@ public class SpawnSubmissionCoordinator {
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
+        contextSeeder.validateRefs(arguments);
         // task-1880: refuse a mode we cannot materialise before an approval row is ever created.
         if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
             throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
@@ -214,6 +221,7 @@ public class SpawnSubmissionCoordinator {
         validateSpawnInvocation(parentRunId, invocation);
 
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
+        contextSeeder.validateRefs(arguments);
         if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
             spawnAuditWriter.refused(parentRun, arguments, "context_mode_unsupported");
             throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
@@ -281,11 +289,32 @@ public class SpawnSubmissionCoordinator {
         // child whose roster row is missing still fails closed with 403 in persist() → resolveAgent().
         String childAgentPrincipalId = SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun);
         // task-1880: targetSessionId reuses an existing child Session (default contextMode=continue).
-        // A null target keeps the historical create-a-child path (fresh).
-        Session childSession = arguments.targetSessionId() == null
-                ? childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId)
-                : childSessionFactory.resolveReuseTarget(arguments.targetSessionId(), parentSession,
-                        parentRun, childAgentPrincipalId, arguments);
+        // A null target keeps the historical create-a-child path (fresh). fork creates a new child
+        // from the parent/target history; refs creates a fresh child with only the explicit refs.
+        Session childSession;
+        int injectedAmount = 0;
+        if (SpawnAgents.CONTEXT_MODE_FORK.equals(arguments.contextMode())) {
+            Session sourceSession = arguments.targetSessionId() == null
+                    ? parentSession
+                    : childSessionFactory.resolveReuseTarget(arguments.targetSessionId(), parentSession,
+                            parentRun, childAgentPrincipalId, arguments);
+            childSession = childSessionFactory.createFresh(sourceSession, parentSession, parentRun,
+                    childAgentPrincipalId);
+            // The parent Run's prompt only belongs to the parent Session. An explicit target fork
+            // anchors on that target's latest visible message instead of borrowing a foreign message.
+            String forkAnchor = arguments.targetSessionId() == null
+                    ? parentRun.getUserMessageId() : null;
+            injectedAmount = contextSeeder.seedFork(sourceSession, childSession,
+                    forkAnchor, parentRun.getUserId(), parentRun.getWorkspaceId());
+        } else if (SpawnAgents.CONTEXT_MODE_REFS.equals(arguments.contextMode())) {
+            childSession = childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId);
+            injectedAmount = contextSeeder.seedRefs(childSession, parentRun, arguments);
+        } else {
+            childSession = arguments.targetSessionId() == null
+                    ? childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId)
+                    : childSessionFactory.resolveReuseTarget(arguments.targetSessionId(), parentSession,
+                            parentRun, childAgentPrincipalId, arguments);
+        }
 
         String requestId = UUID.randomUUID().toString();
         String childRunId = UUID.randomUUID().toString();
@@ -311,11 +340,14 @@ public class SpawnSubmissionCoordinator {
         childRun.setWaitingOnRunId(parentRun.getId().toString());
         childRun.setWaitingToolCallId(invocation.toolCallId());
         chatRunRepository.save(childRun);
+        // task-1880: record every child, not only the scalar V191 anchor. The join projection is
+        // the complete set used by wakeup/recovery; delegation_policy.maxCount remains the only
+        // fan-out budget.
+        childJoinProjection.register(parentRun, childRun, invocation.toolCallId());
         // task-1592: the parent-side mirror of the awaiting link, written in THIS transaction.
         // Without it nothing ever enters awaiting_child, so RunWakeupService has no parent to wake
         // and the suspension columns stay dead. The columns are scalars (V191), so a fan-out keeps
-        // the FIRST child as the join anchor; later children stay linked from the child side
-        // (waiting_on_run_id) and their terminal events simply find no awaiting parent.
+        // the FIRST child as the compatibility anchor; the projection above is the complete join.
         parentRun.setStatus(com.cc01cc.p.xihe.cp.chat.RunWakeupService.AWAITING_CHILD_STATUS);
         if (parentRun.getAwaitingChildRunId() == null) {
             parentRun.setAwaitingChildRunId(childRun.getId().toString());
@@ -326,7 +358,7 @@ public class SpawnSubmissionCoordinator {
                 childRun.getId().toString());
 
         spawnAuditWriter.created(parentRun, parentSession, childSession, created.run(),
-                childAgentPrincipalId, arguments, authorization.approvalGrantId());
+                childAgentPrincipalId, arguments, authorization.approvalGrantId(), injectedAmount);
 
         return new SpawnResult(childSession.getId().toString(), created.run().getId().toString(),
                 childAgentPrincipalId, parentRun.getWorkspaceId());

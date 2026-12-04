@@ -43,6 +43,11 @@ import java.util.UUID;
  * target failed validation or dispatch, the session gets no sentence claiming a hand-off happened:
  * the buckets in the response say what did. Same 失败不静默 face task-53 / task-60 built for human
  * TO.</p>
+ *
+ * <p><b>Scope boundary (task-1880):</b> this service is for a handoff <em>inside one Session</em>.
+ * It is intentionally not the cross-session channel — directed messages between child Sessions go
+ * through {@link com.cc01cc.p.xihe.cp.chat.intersession.InterSessionMessageService}, which owns the
+ * durable message row and never auto-injects it into an Agent context.</p>
  */
 @Service
 public class AgentHandoffService {

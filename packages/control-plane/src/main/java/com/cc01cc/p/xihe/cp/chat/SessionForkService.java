@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Message;
+import com.cc01cc.p.xihe.cp.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
@@ -204,6 +205,99 @@ public class SessionForkService {
         }
     }
 
+    /**
+     * task-1880: materialise a spawn {@code contextMode=fork} child. The spawn row is already
+     * created as a normal {@code kind=spawn} session, so this method deliberately does not create a
+     * second Session or a {@code session_fork_requests} row. It copies the visible message prefix
+     * (and attachments) into the child root branch and writes the same {@code session.forked}
+     * summary seed the Agent already understands, keeping UI history and Agent context consistent.
+     *
+     * @return the number of source messages copied into the child
+     */
+    public int seedSpawnFork(Session source, Session child, String anchorMessageId,
+                             String userId, String workspaceId) {
+        if (!workspaceId.equals(source.getWorkspaceId())
+                || !workspaceId.equals(child.getWorkspaceId())
+                || !userId.equals(source.getUserId())
+                || !userId.equals(child.getUserId())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_FORK_PROVENANCE_CONFLICT",
+                    "Spawn fork source and child must share the same owner and workspace");
+        }
+        String resolvedAnchorId = anchorMessageId;
+        if (resolvedAnchorId == null || resolvedAnchorId.isBlank()) {
+            List<Message> sourceMessages = messages.findBySessionIdOrderByCreatedAtAsc(
+                    source.getId().toString());
+            if (sourceMessages.isEmpty()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_FORK_ANCHOR_MISSING",
+                        "Spawn fork has no visible source message to anchor");
+            }
+            resolvedAnchorId = sourceMessages.getLast().getId().toString();
+        }
+        BranchPathService.AnchorResolution anchor = spawnForkAnchor(source, resolvedAnchorId);
+        RequestClaim claim = new RequestClaim(ClaimKind.COPY, child.getId(), source.getId(),
+                userId, workspaceId, anchor.branchId(), anchor.messageId(), anchor.runId(),
+                anchor.cursor(), "spawn-fork");
+        List<Message> sourceMessages = visibleSourceMessages(claim, source);
+        String childRootBranchId = branchPathService.ensureRootBranchId(child.getId().toString());
+        copyMessages(claim, source, child, childRootBranchId, sourceMessages);
+
+        ObjectNode seed = contextService.buildForkSeed(
+                source.getId().toString(), anchor.branchId(), anchor.cursor());
+        seed.put("contextEpoch", UUID.randomUUID().toString());
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("source_session_id", source.getId().toString());
+        payload.put("anchor_message_id", anchor.messageId());
+        payload.set("summary_seed", seed);
+        eventStore.append(child.getId().toString(), workspaceId, userId,
+                "session.forked", payload, null, null);
+        logger.info("[LIFECYCLE] service=cp event=spawn_context_forked childSessionId={} "
+                        + "sourceSessionId={} messageCount={}",
+                child.getId(), source.getId(), sourceMessages.size());
+        return sourceMessages.size();
+    }
+
+    /**
+     * The normal branch anchor resolver deliberately requires a terminal Run. A spawn fork is cut
+     * from the parent while that Run is still active, so resolve the same visibility/cursor data
+     * from the already-admitted prompt event instead of weakening {@code /fork}'s terminal gate.
+     */
+    private BranchPathService.AnchorResolution spawnForkAnchor(Session source, String anchorMessageId) {
+        Message anchor = messages.findById(UUID.fromString(anchorMessageId))
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "SPAWN_FORK_ANCHOR_NOT_FOUND", "Spawn fork anchor message not found"));
+        if (!source.getId().toString().equals(anchor.getSessionId())
+                || (anchor.getRole() != MessageRole.USER && anchor.getRole() != MessageRole.ASSISTANT)) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_FORK_ANCHOR_INVALID",
+                    "Spawn fork anchor must be a USER or ASSISTANT message of the source Session");
+        }
+        if (anchor.getRunId() == null || anchor.getRunId().isBlank()
+                || anchor.getBranchId() == null || anchor.getBranchId().isBlank()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_FORK_ANCHOR_UNAVAILABLE",
+                    "Spawn fork anchor has no trusted Run or branch");
+        }
+        BranchPathService.BranchVisibility visibility = branchPathService.resolveVisibility(
+                source.getId().toString(), anchor.getBranchId());
+        String expectedEvent = anchor.getRole() == MessageRole.USER
+                ? "prompt.admitted" : "assistant.responded";
+        ContextEvent anchorEvent = null;
+        for (ContextEvent event : eventStore.read(source.getId().toString(), 0L, visibility)) {
+            if (!expectedEvent.equals(event.getEventType())
+                    || !anchor.getRunId().equals(event.getCorrelationId())
+                    || !visibility.isVisible(event.getBranchId(), event.getSequence())) {
+                continue;
+            }
+            if (anchorEvent == null || event.getSequence() > anchorEvent.getSequence()) {
+                anchorEvent = event;
+            }
+        }
+        if (anchorEvent == null) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_FORK_ANCHOR_UNAVAILABLE",
+                    "Spawn fork anchor has no visible admitted context event");
+        }
+        return new BranchPathService.AnchorResolution(anchor.getBranchId(), anchor.getId().toString(),
+                anchor.getRunId(), anchorEvent.getSequence());
+    }
+
     private RequestClaim reserveRequest(UUID sourceSessionId, String userId, String workspaceId,
                                         UUID sourceBranchId, UUID anchorMessageId,
                                         String idempotencyKey, String requestHash) {
@@ -325,38 +419,7 @@ public class SessionForkService {
         entityManager.refresh(child);
         String childSessionId = child.getId().toString();
         String childRootBranchId = branchPathService.ensureRootBranchId(childSessionId);
-
-        Map<UUID, List<FileStorageService.ChatAttachment>> sourceFilesByMessage =
-                new HashMap<>();
-        if (!sourceMessages.isEmpty()) {
-            List<String> sourceMessageIds = sourceMessages.stream()
-                    .map(message -> message.getId().toString())
-                    .toList();
-            for (FileStorageService.ChatAttachment sourceFile
-                    : attachmentService.lockForForkCopy(sourceMessageIds)) {
-                sourceFilesByMessage.computeIfAbsent(
-                                sourceFile.messageId(), ignored -> new ArrayList<>())
-                        .add(sourceFile);
-            }
-        }
-
-        for (Message sourceMessage : sourceMessages) {
-            Message childMessage = new Message(childSessionId, sourceMessage.getRole(), sourceMessage.getContent());
-            childMessage.setRunId(sourceMessage.getRunId());
-            childMessage.setBranchId(childRootBranchId);
-            // PLAN-0572 D1=A: the tool-call snapshot travels with its message.
-            childMessage.setToolCalls(sourceMessage.getToolCalls());
-            // PLAN-0761 (BL-555): reasoning travels with the message too — a forked conversation
-            // must not silently lose the thinking blocks its parent rendered.
-            childMessage.setReasoning(sourceMessage.getReasoning());
-            // PLAN-0669 D4: attribution is deliberately NOT copied. The child has its own roster
-            // (fork never copies session_participants), so a parent participant id would dangle —
-            // and would violate the V121 FK. The child rows start with NULL (no badge) instead.
-            childMessage = messages.saveAndFlush(childMessage);
-            childMessage.setAttachments(copyAttachments(sourceMessage, childMessage, claim,
-                    sourceFilesByMessage.getOrDefault(sourceMessage.getId(), List.of())));
-            messages.save(childMessage);
-        }
+        copyMessages(claim, source, child, childRootBranchId, sourceMessages);
 
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("source_session_id", claim.sourceSessionId().toString());
@@ -370,6 +433,37 @@ public class SessionForkService {
         logger.info("[LIFECYCLE] service=cp event=session_forked childSessionId={} sourceSessionId={} messageCount={}",
                 childSessionId, claim.sourceSessionId(), sourceMessages.size());
         return child;
+    }
+
+    private void copyMessages(RequestClaim claim, Session source, Session child,
+                              String childRootBranchId, List<Message> sourceMessages) {
+        Map<UUID, List<FileStorageService.ChatAttachment>> sourceFilesByMessage = new HashMap<>();
+        if (!sourceMessages.isEmpty()) {
+            List<String> sourceMessageIds = sourceMessages.stream()
+                    .map(message -> message.getId().toString())
+                    .toList();
+            for (FileStorageService.ChatAttachment sourceFile
+                    : attachmentService.lockForForkCopy(sourceMessageIds)) {
+                sourceFilesByMessage.computeIfAbsent(
+                                sourceFile.messageId(), ignored -> new ArrayList<>())
+                        .add(sourceFile);
+            }
+        }
+        for (Message sourceMessage : sourceMessages) {
+            Message childMessage = new Message(child.getId().toString(), sourceMessage.getRole(),
+                    sourceMessage.getContent());
+            childMessage.setRunId(sourceMessage.getRunId());
+            childMessage.setBranchId(childRootBranchId);
+            // PLAN-0572 D1=A: the tool-call snapshot travels with its message.
+            childMessage.setToolCalls(sourceMessage.getToolCalls());
+            // PLAN-0761 (BL-555): reasoning travels with the message too.
+            childMessage.setReasoning(sourceMessage.getReasoning());
+            // PLAN-0669 D4: attribution is deliberately not copied.
+            childMessage = messages.saveAndFlush(childMessage);
+            childMessage.setAttachments(copyAttachments(sourceMessage, childMessage, claim,
+                    sourceFilesByMessage.getOrDefault(sourceMessage.getId(), List.of())));
+            messages.save(childMessage);
+        }
     }
 
     private List<Message> visibleSourceMessages(RequestClaim claim, Session source) {

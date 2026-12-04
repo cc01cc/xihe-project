@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -66,6 +67,7 @@ class ChatRunTerminalRevokesRunTokenTest extends AbstractH2Test {
 
         Session session = new Session(workspaceId.toString(), userId.toString(), "task-1257 terminal shim");
         session.setId(sessionId);
+        session.setConfigSnapshot(new ObjectMapper().createObjectNode());
         sessions.saveAndFlush(session);
 
         ChatRun run = new ChatRun(runId.toString(), sessionId.toString(), userId.toString(),

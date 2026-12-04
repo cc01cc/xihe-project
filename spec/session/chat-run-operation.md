@@ -40,12 +40,20 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
 - 团队作用域 = 以 root session 为根的 session tree，不引入 `team_id`；树身份由 `DelegationChainWalker` 的同一 root 计算得出，spawn 复用与 delegation budget 共享这一事实。
 - `spawn_agent` 参数闭集：`prompt` / `agentPrincipalId` / `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId`；未知键一律 `400 SPAWN_ARGUMENTS_INVALID`，规范化参数整体进入 approval hash。
 - `contextMode` 默认值：新建 child 为 `fresh`，带 `targetSessionId` 为 `continue`；`continue` 缺 target 直接拒绝，不静默降级。
+- `fresh` / `refs` / `snapshot` 永远新建 child，携带 `targetSessionId` 直接 `400 SPAWN_ARGUMENTS_INVALID`；`fork` 可选 target，缺省从父会话分叉。
 - `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner、且 PRIMARY agent 与本次 spawn 目标一致的既有 `kind=spawn` 子会话；任一不符 fail closed（`SPAWN_TARGET_*`），不创建新 session。
 - fan-out 上限只看树级 `delegation_policy.maxCount`；“一 Run 一 child”硬限制已移除。
-- parent 侧 `awaiting_child_*` 仍是标量（V191）；fan-out 时保留第一个 child 作为唤醒锚点，其余 child 由 `waiting_on_run_id` 链接。
-- 多 child join 是后续项，不能伪装成已实现。
-- `contextMode=refs/snapshot/fork` 属于冻结词表但本切只判定、不物化：返回 `409 SPAWN_CONTEXT_MODE_UNSUPPORTED` 并写 `agent_spawn_refused` 审计，不降级为 `fresh`。
-- 成功与拒绝审计都记录 `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId` / `injectedAmount`；`continue/fresh` 的 `injectedAmount=0`。
+- parent 侧 `awaiting_child_*` 仍是兼容锚点（V191）；多 child join 的完整集合由 V260
+  `chat_run_child_joins` 投影承载。只有所有 child 都进入终态并完成投影后，parent 才回到
+  `queued`；`delegation_policy.maxCount` 仍是唯一 fan-out 预算，投影不另设预算。
+- child 终态先结算 join 投影，再在 parent run 行锁内重算 live-child 集合并决定唯一一次唤醒；
+  重启 reconcile 使用同一投影，scalar anchor 仅作单 child 兼容回退。
+- Agent 读取或发送 inter-session message 使用
+  `GET/POST /internal/v1/chat/runs/{runId}/inter-session-messages`；持久消息默认
+  `context_eligible=false`，不会改变 run 的等待/结算状态。
+- `contextMode=fork` 复制目标会话的可见历史与附件并写 `session.forked` seed；`refs` 只解析显式且调用方可见的 refs 并写 seed，零可见 ref 返回 `409 SPAWN_CONTEXT_REFS_UNRESOLVED`，不降级为 `fresh`。
+- `contextMode=snapshot` 依赖 `task-1860` 的持久快照契约；契约未闭合前返回 `409 SPAWN_CONTEXT_MODE_UNSUPPORTED` 并写 `agent_spawn_refused` 审计，不伪造注入。
+- 成功与拒绝审计始终包含 `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId` / `injectedAmount` 五个字段；不适用时写 `null` 或空数组，`continue/fresh` 的 `injectedAmount=0`。
 
 ## 状态与终态所有权
 

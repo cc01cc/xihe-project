@@ -131,10 +131,47 @@ class UserQuestionSurfaceGateTest {
     }
 
     @Test
+    void admitsARootRunWithTheSameSurfaceRule() {
+        stubSurfaceReadable(true);
+        UUID askingId = UUID.randomUUID();
+        SessionParticipant participant = askingParticipant(AGENT_PRINCIPAL_ID);
+        ChatRun root = childRunWithResponder();
+        root.setParentRunId(null);
+        when(participants.findByIdAndSessionId(askingId, UUID.fromString(SESSION_ID)))
+                .thenReturn(Optional.of(participant));
+        when(runs.findByIdForUpdate(UUID.fromString(RUN_ID))).thenReturn(Optional.of(root));
+        when(approvals.findByRunIdAndStateIn(eq(RUN_ID), any())).thenReturn(List.of());
+        when(questions.existsByRunIdAndState(UUID.fromString(RUN_ID), UserQuestion.STATE_PENDING))
+                .thenReturn(false);
+        when(questions.save(any(UserQuestion.class))).thenAnswer(call -> call.getArgument(0));
+
+        UserQuestion saved = service.recordPending(SESSION_ID, RUN_ID, USER_ID, WORKSPACE_ID,
+                PROMPT, null, askingId);
+
+        assertEquals(UserQuestion.STATE_PENDING, saved.getState());
+        assertEquals(askingId, saved.getAskedByParticipantId());
+    }
+
+    @Test
     void refusesAChildRunWhenTheHumanSurfaceIsUnreadable() {
         stubSurfaceReadable(false);
         when(runs.findByIdForUpdate(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(childRunWithResponder()));
+
+        CpApiException refused = assertThrows(CpApiException.class, () -> service.recordPending(
+                SESSION_ID, RUN_ID, USER_ID, WORKSPACE_ID, PROMPT, null, null));
+
+        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        assertEquals("QUESTION_SURFACE_UNAVAILABLE", refused.getCode());
+        verify(questions, never()).save(any());
+    }
+
+    @Test
+    void refusesARootRunWhenTheHumanSurfaceIsUnreadable() {
+        stubSurfaceReadable(false);
+        ChatRun root = childRunWithResponder();
+        root.setParentRunId(null);
+        when(runs.findByIdForUpdate(UUID.fromString(RUN_ID))).thenReturn(Optional.of(root));
 
         CpApiException refused = assertThrows(CpApiException.class, () -> service.recordPending(
                 SESSION_ID, RUN_ID, USER_ID, WORKSPACE_ID, PROMPT, null, null));

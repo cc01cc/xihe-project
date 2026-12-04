@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * task-1232 (D-1958) 路 B: the single wakeup entry for a parent Run suspended on a spawned child.
@@ -45,6 +47,12 @@ public class RunWakeupService {
 
     private final ChatRunRepository chatRuns;
     private final ApplicationEventPublisher eventPublisher;
+    /**
+     * task-1880: optional so isolated unit constructions keep the historical two-argument seam.
+     * Production always supplies it; without it the service falls back to the V191 scalar link.
+     */
+    @Autowired(required = false)
+    private SpawnChildJoinProjection childJoins;
 
     public RunWakeupService(ChatRunRepository chatRuns, ApplicationEventPublisher eventPublisher) {
         this.chatRuns = chatRuns;
@@ -70,6 +78,9 @@ public class RunWakeupService {
     @EventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onChildRunTerminalized(com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent event) {
+        if (childJoins != null) {
+            childJoins.settle(event.runId(), event.status());
+        }
         WakeOutcome outcome = wakeParentOfChild(event.runId());
         if (outcome != WakeOutcome.NO_WAKEUP) {
             logger.info("[LIFECYCLE] service=cp event=spawn_parent_wakeup childRunId={} outcome={}",
@@ -78,6 +89,7 @@ public class RunWakeupService {
     }
 
     /** The wakeup entry keyed by the child run id (the parent-side mirror column). */
+    @Transactional
     public WakeOutcome wakeParentOfChild(String childRunId) {
         if (childRunId == null) {
             return WakeOutcome.NO_WAKEUP;
@@ -95,6 +107,7 @@ public class RunWakeupService {
      * still holds the Agent-side tool call id (e.g. the resumed graph) and wants the wakeup bound to
      * that call rather than only to the child run id.
      */
+    @Transactional
     public WakeOutcome wakeParentForToolCall(String toolCallId) {
         if (toolCallId == null) {
             return WakeOutcome.NO_WAKEUP;
@@ -112,9 +125,14 @@ public class RunWakeupService {
      * still running, leave the parent suspended; if the link itself is broken, report it so the caller
      * can settle it.
      */
+    @Transactional
     public WakeOutcome reconcileAfterRestart(ChatRun parent) {
         if (!AWAITING_CHILD_STATUS.equals(parent.getStatus())) {
             return WakeOutcome.NO_WAKEUP;
+        }
+        if (childJoins != null && childJoins.hasProjection(parent.getId())) {
+            return childJoins.hasLiveChildren(parent.getId())
+                    ? WakeOutcome.STILL_WAITING : wake(parent);
         }
         if (parent.getAwaitingChildRunId() == null) {
             return WakeOutcome.NO_WAKEUP;
@@ -133,17 +151,29 @@ public class RunWakeupService {
 
     /** Moves a verified {@code awaiting_child} parent back to {@code queued} and announces it. */
     private WakeOutcome wake(ChatRun parent) {
-        if (!AWAITING_CHILD_STATUS.equals(parent.getStatus())) {
+        /*
+         * task-1880: serialise the final join decision on the parent row. Two child terminal
+         * events can arrive together; both would otherwise observe "no live child" and publish
+         * two wakeups. The lock also re-reads the status, so a replay after the first wake is a
+         * strict no-op.
+         */
+        ChatRun locked = chatRuns.findByIdForUpdate(parent.getId()).orElse(null);
+        if (locked == null || !AWAITING_CHILD_STATUS.equals(locked.getStatus())) {
             return WakeOutcome.NO_WAKEUP;
         }
-        String sessionId = parent.getSessionId();
-        String parentRunId = parent.getId().toString();
-        String toolCallId = parent.getAwaitingChildToolCallId();
+        // A fan-out parent is not joinable while any projected child is still live. The scalar
+        // anchor is only a compatibility view; it cannot decide the multi-child join.
+        if (childJoins != null && childJoins.hasLiveChildren(locked.getId())) {
+            return WakeOutcome.STILL_WAITING;
+        }
+        String sessionId = locked.getSessionId();
+        String parentRunId = locked.getId().toString();
+        String toolCallId = locked.getAwaitingChildToolCallId();
 
-        parent.setStatus("queued");
-        parent.setAwaitingChildRunId(null);
-        parent.setAwaitingChildToolCallId(null);
-        chatRuns.save(parent);
+        locked.setStatus("queued");
+        locked.setAwaitingChildRunId(null);
+        locked.setAwaitingChildToolCallId(null);
+        chatRuns.save(locked);
 
         // The existing terminal-event consumers (queue drain, wake fan-out) only need the session.
         eventPublisher.publishEvent(new com.cc01cc.p.xihe.cp.chat.ChatRunTerminalizedEvent(
@@ -159,6 +189,17 @@ public class RunWakeupService {
      * this card's write scope, and one fact stays in one place.
      */
     private ChatRun findParentAwaiting(String childRunId, String toolCallId) {
+        if (childJoins != null) {
+            UUID projectedParent = childRunId != null
+                    ? childJoins.parentForChild(childRunId).orElse(null)
+                    : childJoins.parentForToolCall(toolCallId).orElse(null);
+            if (projectedParent != null) {
+                ChatRun parent = chatRuns.findById(projectedParent).orElse(null);
+                if (parent != null && AWAITING_CHILD_STATUS.equals(parent.getStatus())) {
+                    return parent;
+                }
+            }
+        }
         List<ChatRun> suspended = chatRuns.findByStatus(AWAITING_CHILD_STATUS);
         for (ChatRun run : suspended) {
             if (childRunId != null && childRunId.equals(run.getAwaitingChildRunId())) {

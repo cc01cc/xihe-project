@@ -56,33 +56,42 @@ public class SpawnChildSessionFactory {
      * one PRIMARY roster row the mention/wake chain needs (PLAN-0630 M1 / task-1520 ruling 3).
      */
     public Session createFresh(Session parentSession, ChatRun parentRun, String childAgentPrincipalId) {
+        return createFresh(parentSession, parentSession, parentRun, childAgentPrincipalId);
+    }
+
+    /**
+     * Source-aware creation used by {@code contextMode=fork}: provenance and frozen configuration
+     * follow the session being forked, while the workspace/user still come from the spawning Run.
+     */
+    public Session createFresh(Session sourceSession, Session parentSession, ChatRun parentRun,
+                               String childAgentPrincipalId) {
         Session childSession = new Session(parentRun.getWorkspaceId(), parentRun.getUserId(),
                 parentSession.getTitle());
         childSession.setId(UUID.randomUUID());
         childSession.setKind(Session.KIND_SPAWN);
-        childSession.setSpawnedFromSessionId(parentSession.getId());
+        childSession.setSpawnedFromSessionId(sourceSession.getId());
         childSession.setSpawnedFromRunId(parentRun.getId());
         childSession.setSpawnedAt(Instant.now());
         // task-1373: no per-Session cap column any more — the child's cap is resolved live from its
         // own principal at run time. The D-49 active-binding gate stays explicit here (fail-closed).
         agentPrincipalService.requireActiveWorkspaceBinding(childAgentPrincipalId,
                 parentRun.getWorkspaceId());
-        childSession.setModelProvider(parentSession.getModelProvider());
-        childSession.setModelName(parentSession.getModelName());
-        childSession.setProviderConnectionId(parentSession.getProviderConnectionId());
-        childSession.setConnectionRevision(parentSession.getConnectionRevision());
-        childSession.setApprovalMode(parentSession.getApprovalMode());
-        childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
-        childSession.setContextTemplateId(parentSession.getContextTemplateId());
-        childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
+        childSession.setModelProvider(sourceSession.getModelProvider());
+        childSession.setModelName(sourceSession.getModelName());
+        childSession.setProviderConnectionId(sourceSession.getProviderConnectionId());
+        childSession.setConnectionRevision(sourceSession.getConnectionRevision());
+        childSession.setApprovalMode(sourceSession.getApprovalMode());
+        childSession.setContextTemplateLayer(sourceSession.getContextTemplateLayer());
+        childSession.setContextTemplateId(sourceSession.getContextTemplateId());
+        childSession.setContextTemplateVersion(sourceSession.getContextTemplateVersion());
         // task-1520 ruling 3: a child inherits the parent's frozen config and never re-merges the
         // upper layers; a parent without a snapshot is a broken V208 invariant, not a fallback case.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
-                .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
+                .deriveForChild(sourceSession.getConfigSnapshot(), sourceSession.getId()));
         sessionRepository.saveAndFlush(childSession);
         sessionAllowedConfigService.freezeForChild(childSession.getId(),
                 new SessionAllowedConfigService.ParentSnapshot(
-                        parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
+                        sourceSession.getId(), sourceSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session, so it must own
         // exactly one PRIMARY (same rule as create/fork). Existing children are not backfilled.

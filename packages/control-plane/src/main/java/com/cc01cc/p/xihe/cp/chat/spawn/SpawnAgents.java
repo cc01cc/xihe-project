@@ -28,7 +28,7 @@ final class SpawnAgents {
 
     static final int MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH = PreviewLimits.ARGUMENTS_PREVIEW_CHARS;
 
-    /** task-1880: the closed context-mode vocabulary; only continue/fresh execute in this cut. */
+    /** task-1880: the closed context-mode vocabulary. */
     static final String CONTEXT_MODE_CONTINUE = "continue";
     static final String CONTEXT_MODE_FRESH = "fresh";
     static final String CONTEXT_MODE_FORK = "fork";
@@ -104,6 +104,12 @@ final class SpawnAgents {
             // "continue" without a target would silently degrade to fresh; refuse instead.
             throw invalidSpawnArguments();
         }
+        if (targetSessionId != null && (CONTEXT_MODE_FRESH.equals(value)
+                || CONTEXT_MODE_REFS.equals(value) || CONTEXT_MODE_SNAPSHOT.equals(value))) {
+            // These modes always create a new child. Accepting a target would silently ignore it
+            // (fresh) or pretend the refs/snapshot came from that session; refuse instead.
+            throw invalidSpawnArguments();
+        }
         return value;
     }
 
@@ -150,12 +156,15 @@ final class SpawnAgents {
     }
 
     /**
-     * This cut executes {@code fresh} (new child) and {@code continue} (reuse an existing child).
-     * {@code fork}/{@code refs}/{@code snapshot} are part of the frozen vocabulary but their
-     * materialisation lands with the follow-up cuts; they fail closed instead of degrading to fresh.
+     * {@code fork} and {@code refs} materialise in this cut. {@code snapshot} is part of the frozen
+     * vocabulary but still depends on the persistent snapshot contract, so it must fail closed
+     * rather than degrade to fresh.
      */
     static boolean isExecutableContextMode(String contextMode) {
-        return CONTEXT_MODE_FRESH.equals(contextMode) || CONTEXT_MODE_CONTINUE.equals(contextMode);
+        return CONTEXT_MODE_FRESH.equals(contextMode)
+                || CONTEXT_MODE_CONTINUE.equals(contextMode)
+                || CONTEXT_MODE_FORK.equals(contextMode)
+                || CONTEXT_MODE_REFS.equals(contextMode);
     }
 
     static String childAgentPrincipalIdFor(SpawnArguments arguments, ChatRun parentRun) {
@@ -299,6 +308,6 @@ final class SpawnAgents {
     static CpApiException contextModeUnsupported(String contextMode) {
         return new CpApiException(HttpStatus.CONFLICT, "SPAWN_CONTEXT_MODE_UNSUPPORTED",
                 "contextMode=" + contextMode
-                        + " is not executable yet; this cut supports fresh and continue");
+                        + " is not executable yet; this cut supports fresh, continue, fork and refs");
     }
 }

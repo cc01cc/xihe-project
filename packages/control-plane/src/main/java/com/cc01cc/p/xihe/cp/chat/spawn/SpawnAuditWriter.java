@@ -28,9 +28,8 @@ public class SpawnAuditWriter {
 
     /** Refusal audit; written inside the caller's transaction (or after it for budget refusals). */
     public void refused(ChatRun parentRun, SpawnAgents.SpawnArguments arguments, String reason) {
-        ObjectNode detail = contextDetail(parentRun, arguments);
+        ObjectNode detail = contextDetail(parentRun, arguments, 0);
         detail.put("reason", reason);
-        detail.put("injectedAmount", 0);
         auditLogger.recordDurableChange(parentRun.getUserId(), parentRun.getWorkspaceId(),
                 "agent_spawn_refused", "chat_run", parentRun.getId().toString(), detail.toString());
     }
@@ -38,15 +37,14 @@ public class SpawnAuditWriter {
     /** Success audit for a freshly created child or a reused target Session. */
     public void created(ChatRun parentRun, Session parentSession, Session childSession, ChatRun childRun,
                         String childAgentPrincipalId, SpawnAgents.SpawnArguments arguments,
-                        String approvalGrantId) {
-        ObjectNode detail = contextDetail(parentRun, arguments);
+                        String approvalGrantId, int injectedAmount) {
+        ObjectNode detail = contextDetail(parentRun, arguments, injectedAmount);
         detail.put("authorizationAction", "SPAWN_AGENT");
         detail.put("parentSessionId", parentSession.getId().toString());
         detail.put("childSessionId", childSession.getId().toString());
         detail.put("childRunId", childRun.getId().toString());
         detail.put("agentPrincipalId", childAgentPrincipalId);
         detail.put("reusedSession", arguments.targetSessionId() != null);
-        detail.put("injectedAmount", injectedAmount(arguments));
         if (approvalGrantId != null) {
             detail.put("approvalRequestId", approvalGrantId);
         }
@@ -54,7 +52,8 @@ public class SpawnAuditWriter {
                 "agent_spawn_created", "chat_session", childSession.getId().toString(), detail.toString());
     }
 
-    private ObjectNode contextDetail(ChatRun parentRun, SpawnAgents.SpawnArguments arguments) {
+    private ObjectNode contextDetail(ChatRun parentRun, SpawnAgents.SpawnArguments arguments,
+                                     int injectedAmount) {
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("authorizationAction", "SPAWN_AGENT");
         detail.put("parentSessionId", parentRun.getSessionId());
@@ -62,25 +61,18 @@ public class SpawnAuditWriter {
         detail.put("contextMode", arguments.contextMode());
         if (arguments.targetSessionId() != null) {
             detail.put("targetSessionId", arguments.targetSessionId());
+        } else {
+            detail.putNull("targetSessionId");
         }
         if (arguments.snapshotId() != null) {
             detail.put("snapshotId", arguments.snapshotId());
+        } else {
+            detail.putNull("snapshotId");
         }
-        if (!arguments.contextRefs().isEmpty()) {
-            tools.jackson.databind.node.ArrayNode refs = detail.putArray("contextRefs");
-            arguments.contextRefs().forEach(refs::add);
-        }
+        tools.jackson.databind.node.ArrayNode refs = detail.putArray("contextRefs");
+        arguments.contextRefs().forEach(refs::add);
+        detail.put("injectedAmount", injectedAmount);
         return detail;
     }
 
-    /** Only refs/snapshot inject material; fresh/continue carry just the prompt. */
-    private static int injectedAmount(SpawnAgents.SpawnArguments arguments) {
-        if (SpawnAgents.CONTEXT_MODE_REFS.equals(arguments.contextMode())) {
-            return arguments.contextRefs().size();
-        }
-        if (SpawnAgents.CONTEXT_MODE_SNAPSHOT.equals(arguments.contextMode())) {
-            return 1;
-        }
-        return 0;
-    }
 }
