@@ -56,6 +56,28 @@ class SessionConfigWriteServiceDigestTest {
         assertEquals("next", session.getConfigSnapshot().path("digest").asText());
     }
 
+    @Test
+    void resetUsesTheSameDigestGuardAndPersistsTheInheritedSnapshot() {
+        UUID sessionId = UUID.randomUUID();
+        Session session = session(sessionId, "current");
+        when(sessions.findById(sessionId)).thenReturn(Optional.of(session));
+        when(snapshots.reset(sessionId, "agent-config.runMaxTurns", "actor",
+                UUID.fromString(session.getUserId()), null))
+                .thenReturn(json.createObjectNode().put("digest", "inherited"));
+        service.reset(sessionId.toString(), "agent-config.runMaxTurns", "actor", "current");
+        assertEquals("inherited", session.getConfigSnapshot().path("digest").asText());
+    }
+
+    @Test
+    void resetWithAStaleDigestIsTheSameConflictBeforeAnyRowIsDeleted() {
+        UUID sessionId = UUID.randomUUID();
+        when(sessions.findById(sessionId)).thenReturn(Optional.of(session(sessionId, "current")));
+        CpApiException refused = assertThrows(CpApiException.class,
+                () -> service.reset(sessionId.toString(), "agent-config.runMaxTurns", "actor", "stale"));
+        assertEquals(409, refused.getStatus().value());
+        assertEquals("SESSION_CONFIG_CONFLICT", refused.getCode());
+    }
+
     private Session session(UUID id, String digest) {
         Session session = new Session(null, UUID.randomUUID().toString(), "digest test");
         session.setId(id);
@@ -63,4 +85,3 @@ class SessionConfigWriteServiceDigestTest {
         return session;
     }
 }
-

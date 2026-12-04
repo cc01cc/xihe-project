@@ -66,6 +66,25 @@ public class SessionConfigWriteService {
     }
 
     /**
+     * task-1877: restore one inherited value. The same guard/digest/transaction path as {@link
+     * #apply}; this only names the operation, so the reset control cannot grow a second write
+     * rule. A key with no Session desired row is already inherited, and re-rendering is a no-op
+     * that still returns a fresh document.
+     */
+    @Transactional
+    public JsonNode reset(String sessionId, String key, String actorId, String expectedDigest) {
+        Session session = sessionRepository.findById(parseUuid(sessionId))
+                .filter(found -> !found.isArchived())
+                .orElseThrow(SessionConfigWriteService::sessionNotFound);
+        requireDigest(session, expectedDigest);
+        JsonNode updated = snapshotService.reset(session.getId(), key, actorId,
+                parseUuid(session.getUserId()), parseOptionalUuid(session.getWorkspaceId()));
+        session.setConfigSnapshot(updated);
+        sessionRepository.save(session);
+        return updated;
+    }
+
+    /**
      * task-1859: PATCH carries the snapshot digest; a stale write must not overwrite a concurrent
      * edit. The check sits before any desired-row write so a conflict leaves both stores untouched.
      */
@@ -102,4 +121,3 @@ public class SessionConfigWriteService {
         return value == null || value.isBlank() ? null : UUID.fromString(value);
     }
 }
-

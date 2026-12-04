@@ -247,6 +247,20 @@ public class SessionConfigSnapshotService {
         return declaration;
     }
 
+    /** Remove one desired row, then re-render so the inherited value returns. */
+    @Transactional
+    public JsonNode reset(UUID sessionId, String key, String actorId, UUID userId, UUID workspaceId) {
+        declareSessionKey(key);
+        KeyDecl declaration = declarationOf(key);
+        if (!registry.sessionOverridable(declaration.domain(), declaration.topLevelKey())) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_INSTANCE_ONLY",
+                    key + " is a guardrail; a session cannot own a desired value for it");
+        }
+        overrides.deleteBySessionIdAndConfigKey(sessionId, key);
+        return compute(userId == null ? null : userId.toString(),
+                workspaceId == null ? null : workspaceId.toString(), sessionId);
+    }
+
     private Map<String, String> desiredValues(UUID sessionId) {
         Map<String, String> desired = new LinkedHashMap<>();
         for (SessionConfigOverrideEntity row : overrides.findBySessionIdOrderByConfigKeyAsc(sessionId)) {
@@ -373,4 +387,3 @@ public class SessionConfigSnapshotService {
         }
     }
 }
-

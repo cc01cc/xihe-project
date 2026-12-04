@@ -1,0 +1,355 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createI18n } from "vue-i18n";
+import SessionConfigEditor from "../SessionConfigEditor.vue";
+import { messages as realMessages } from "@/i18n";
+import type { SessionConfigSnapshotView } from "@/lib/sessionConfigEditor";
+import type * as apiModule from "@/composables/api";
+
+const { requestMock } = vi.hoisted(() => ({
+    requestMock: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
+}));
+
+vi.mock("@/composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return { ...actual, request: requestMock };
+});
+
+const i18n = createI18n({
+    legacy: false,
+    locale: "en",
+    fallbackLocale: "en",
+    messages: { en: realMessages.en },
+});
+
+const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+const SNAPSHOT: SessionConfigSnapshotView = {
+    digest: "sha256:fixture",
+    capturedAt: "2026-12-04T00:00:00Z",
+    boundsRevision: "bounds-v1",
+    values: {
+        "agent-config.runMaxTurns": {
+            v: "12",
+            desired: "12",
+            src: "session",
+            clamped: false,
+            boundsRevision: "b1",
+            bounds: {
+                min: 1,
+                max: 50,
+                mode: "reject",
+                overridable: true,
+                sources: ["declaration"],
+            },
+        },
+        "agent-config.runMaxTurnsCeiling": {
+            v: "50",
+            desired: "50",
+            src: "instance",
+            clamped: false,
+            boundsRevision: "b2",
+            bounds: { min: 1, max: 50, mode: "reject", overridable: false, instanceOnly: true },
+        },
+        "rag.topK": {
+            v: "5",
+            desired: "5",
+            src: "workspace",
+            clamped: false,
+        },
+    },
+};
+
+const CLAMPED_SNAPSHOT: SessionConfigSnapshotView = {
+    ...SNAPSHOT,
+    digest: "sha256:clamped",
+    values: {
+        ...SNAPSHOT.values,
+        "agent-config.runMaxTurns": {
+            v: "50",
+            desired: "100",
+            src: "session",
+            clamped: true,
+            clampedFrom: "100",
+            clampedBy: "agent-config.runMaxTurnsCeiling",
+            boundsRevision: "b1",
+            bounds: { min: 1, max: 50, mode: "reject", overridable: true },
+        },
+    },
+};
+
+function metaBody() {
+    return {
+        keys: [
+            {
+                key: "agent-config.runMaxTurns",
+                overridable: true,
+                bounds: [{ key: "agent-config.runMaxTurns", leaf: "runMaxTurns", min: 1, max: 50 }],
+            },
+            {
+                key: "agent-config.runMaxTurnsCeiling",
+                overridable: false,
+                reason: "INSTANCE_ONLY",
+            },
+            { key: "rag.topK", overridable: true },
+        ],
+    };
+}
+
+function mountEditor() {
+    return mount(SessionConfigEditor, {
+        props: { sessionId: SESSION_ID, snapshot: SNAPSHOT },
+        global: { plugins: [i18n] },
+    });
+}
+
+function mountClampedEditor() {
+    return mount(SessionConfigEditor, {
+        props: { sessionId: SESSION_ID, snapshot: CLAMPED_SNAPSHOT },
+        global: { plugins: [i18n] },
+    });
+}
+
+beforeEach(() => {
+    requestMock.mockReset();
+    requestMock.mockImplementation((path: string) => {
+        if (path.includes("/meta")) return Promise.resolve(metaBody());
+        return Promise.resolve(SNAPSHOT);
+    });
+});
+
+describe("task-1861 SessionConfigEditor", () => {
+    it("renders the snapshot values with source, desired, range and bounds revision", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-row-agent-config.runMaxTurns"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .get('[data-testid="session-config-editor-src-agent-config.runMaxTurns"]')
+                .text(),
+        ).toBe("Session");
+        expect(
+            wrapper
+                .get('[data-testid="session-config-editor-range-agent-config.runMaxTurns"]')
+                .text(),
+        ).toContain("Effective range");
+        expect(
+            wrapper
+                .get(
+                    '[data-testid="session-config-editor-bounds-revision-agent-config.runMaxTurns"]',
+                )
+                .text(),
+        ).toContain("b1");
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+                .exists(),
+        ).toBe(true);
+    });
+
+    it("keeps an instance-only guardrail read-only and explains why", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        const row = wrapper.get(
+            '[data-testid="session-config-editor-row-agent-config.runMaxTurnsCeiling"]',
+        );
+        expect(row.attributes("data-overridable")).toBe("false");
+        expect(
+            wrapper
+                .find(
+                    '[data-testid="session-config-editor-guardrail-agent-config.runMaxTurnsCeiling"]',
+                )
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-draft-agent-config.runMaxTurnsCeiling"]')
+                .exists(),
+        ).toBe(false);
+        expect(
+            wrapper
+                .get(
+                    '[data-testid="session-config-editor-guardrail-agent-config.runMaxTurnsCeiling"]',
+                )
+                .text(),
+        ).toContain("INSTANCE_ONLY");
+    });
+
+    it("PATCHes only changed keys with the current digest", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+            .setValue("13");
+        await wrapper.get('[data-testid="session-config-editor-save"]').trigger("click");
+        await flushPromises();
+
+        const patch = requestMock.mock.calls.find(([, options]) => options?.method === "PATCH");
+        expect(patch?.[0]).toBe(`/sessions/${SESSION_ID}/config`);
+        const body = JSON.parse(String(patch?.[1]?.body ?? "{}"));
+        expect(body.digest).toBe("sha256:fixture");
+        expect(body.values).toEqual({ "agent-config.runMaxTurns": 13 });
+        expect(wrapper.find('[data-testid="session-config-editor-save-error"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("keeps the user's draft on 409 and offers a re-read", async () => {
+        requestMock.mockImplementation((path: string, options?: RequestInit) => {
+            if (path.includes("/meta")) return Promise.resolve(metaBody());
+            if (options?.method === "PATCH") {
+                return Promise.reject({
+                    problem: { status: 409, code: "SESSION_CONFIG_CONFLICT" },
+                });
+            }
+            return Promise.resolve(SNAPSHOT);
+        });
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+            .setValue("13");
+        await wrapper.get('[data-testid="session-config-editor-save"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="session-config-editor-conflict"]').exists()).toBe(true);
+        expect(
+            (
+                wrapper.get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toBe("13");
+        expect(wrapper.find('[data-testid="session-config-editor-reload"]').exists()).toBe(true);
+    });
+
+    it("restores inheritance with the ONE DELETE face and the current digest", async () => {
+        requestMock.mockImplementation((path: string, options?: RequestInit) => {
+            if (path.includes("/meta")) return Promise.resolve(metaBody());
+            if (options?.method === "DELETE") {
+                return Promise.resolve(SNAPSHOT);
+            }
+            return Promise.resolve(SNAPSHOT);
+        });
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        const reset = wrapper.get(
+            '[data-testid="session-config-editor-reset-agent-config.runMaxTurns"]',
+        );
+        expect(reset.attributes("disabled")).toBeUndefined();
+        await reset.trigger("click");
+        await flushPromises();
+
+        const call = requestMock.mock.calls.find(([, options]) => options?.method === "DELETE");
+        expect(call?.[0]).toBe(`/sessions/${SESSION_ID}/config/agent-config.runMaxTurns`);
+        expect((call?.[1]?.headers as Record<string, string>)?.["If-Match"]).toBe("sha256:fixture");
+        expect(wrapper.find('[data-testid="session-config-editor-save-error"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("does not offer reset on a row that is already inherited", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="session-config-editor-reset-rag.topK"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("a dirty inherited row's reset discards only the local draft", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="session-config-editor-draft-rag.topK"]').setValue("9");
+        expect(wrapper.get('[data-testid="session-config-editor-reset-rag.topK"]').text()).toBe(
+            "Discard draft",
+        );
+        await wrapper.get('[data-testid="session-config-editor-reset-rag.topK"]').trigger("click");
+
+        expect(
+            (
+                wrapper.get('[data-testid="session-config-editor-draft-rag.topK"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toBe("5");
+        expect(requestMock.mock.calls.some(([, options]) => options?.method === "DELETE")).toBe(
+            false,
+        );
+    });
+
+    it("shows only rows matching the selected filter", async () => {
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="session-config-editor-filter-inherited"]')
+            .trigger("click");
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-row-agent-config.runMaxTurns"]')
+                .exists(),
+        ).toBe(false);
+        expect(wrapper.find('[data-testid="session-config-editor-row-rag.topK"]').exists()).toBe(
+            true,
+        );
+    });
+
+    it("seeds the draft from the effective value, not an out-of-range desired", async () => {
+        const wrapper = mountClampedEditor();
+        await flushPromises();
+
+        const draft = wrapper.get(
+            '[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]',
+        );
+        expect(draft.attributes("value")).toBe("50");
+        expect(
+            wrapper
+                .get('[data-testid="session-config-editor-desired-agent-config.runMaxTurns"]')
+                .text(),
+        ).toContain("100");
+        expect(
+            wrapper
+                .get('[data-testid="session-config-editor-clamped-agent-config.runMaxTurns"]')
+                .text(),
+        ).toContain("100");
+    });
+
+    it("explains an out-of-range rejection without discarding the draft", async () => {
+        requestMock.mockImplementation((path: string, options?: RequestInit) => {
+            if (path.includes("/meta")) return Promise.resolve(metaBody());
+            if (options?.method === "PATCH") {
+                return Promise.reject({
+                    problem: { status: 400, code: "SESSION_CONFIG_OUT_OF_RANGE" },
+                });
+            }
+            return Promise.resolve(SNAPSHOT);
+        });
+        const wrapper = mountEditor();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+            .setValue("99");
+        await wrapper.get('[data-testid="session-config-editor-save"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="session-config-editor-save-error"]').text()).toContain(
+            "effective range",
+        );
+        expect(
+            (
+                wrapper.get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toBe("99");
+    });
+});

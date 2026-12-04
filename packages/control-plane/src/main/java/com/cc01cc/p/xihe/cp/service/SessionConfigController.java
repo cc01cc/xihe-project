@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -133,6 +134,40 @@ public class SessionConfigController {
     }
 
     /**
+     * task-1877: restore inheritance for one key. Deleting the Session desired row and
+     * re-rendering is the same write path as PATCH (one guard, one digest check, one
+     * re-snapshot); it is not a second surface with its own rule. Idempotent: a key without a
+     * desired row still answers the newly rendered document.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/{key}")
+    public ResponseEntity<?> resetConfig(@PathVariable String sessionId,
+                                         @PathVariable String key,
+                                         @RequestHeader(value = "If-Match", required = false) String ifMatch) {
+        String userId = TenantContext.getUserId();
+        String workspaceId = TenantContext.getWorkspaceId();
+        if (userId == null || userId.isBlank()) {
+            return ProblemDetailsHandler.workspaceContextRequired();
+        }
+        String expectedDigest = normalizedDigest(ifMatch);
+        if (expectedDigest == null || expectedDigest.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "If-Match is required to prevent a lost update");
+        }
+        try {
+            writeGuard.require(userId, workspaceId, sessionId);
+        } catch (CpApiException e) {
+            return problem(e);
+        }
+        try {
+            JsonNode updated = writeService.reset(sessionId, key, userId, expectedDigest);
+            return ResponseEntity.ok(asPlainMap(updated));
+        } catch (CpApiException e) {
+            return problem(e);
+        }
+    }
+
+    /**
      * The snapshot is built and stored with Jackson 2 ({@code SessionConfigSnapshotService}), but the
      * Boot 4 MVC converter is Jackson 3, which serializes an unknown Jackson 2 {@code JsonNode} as a
      * POJO — the wire body then carries {@code nodeType}/{@code object}/{@code textual} and none of
@@ -180,4 +215,3 @@ public class SessionConfigController {
         return value;
     }
 }
-
