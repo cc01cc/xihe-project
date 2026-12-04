@@ -3,16 +3,12 @@ import { useWindowSize } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import {
     MAIN_MIN_WIDTH,
+    DOCK_WIDTH_ABSOLUTE_MAX,
     WORKSPACE_LAYOUT_KEY,
     clampDockWidth,
     clampTreeWidth,
-    createWorkspaceLayoutWriter,
     defaultWorkspaceLayout,
     defaultWorkspaceLayoutForViewport,
-    hasWorkspaceLayout,
-    markMainFloorHintShown,
-    readWorkspaceLayout,
-    wasMainFloorHintShown,
     type WorkspaceLayoutState,
 } from "../../../../composables/useWorkspaceLayout";
 import {
@@ -22,6 +18,7 @@ import {
     type ContainerMode,
 } from "../../lib/containers";
 import { useWorkbenchDockGeometry } from "../useWorkbenchDockGeometry";
+import { useUserLayoutState } from "../../../../composables/useUserLayout";
 
 interface WorkbenchLayoutOptions {
     workspaceId: () => string;
@@ -40,13 +37,47 @@ export interface BlankDockTab {
 }
 
 /**
+ * task-1867: runtime-only workbench state (collapse/focus/tabs) stays in memory for the
+ * browser tab. It is intentionally not sent to CP or localStorage; task-1868 gives it a
+ * per-browser-tab durable store.
+ */
+const RUNTIME_WORKSPACE_LAYOUTS = new Map<string, WorkspaceLayoutState>();
+
+export function __setWorkspaceRuntimeLayoutForTests(
+    workspaceId: string,
+    patch: Partial<WorkspaceLayoutState>,
+): void {
+    RUNTIME_WORKSPACE_LAYOUTS.set(workspaceId, {
+        ...defaultWorkspaceLayout(),
+        ...patch,
+    });
+}
+
+export function __resetWorkspaceRuntimeLayoutForTests(): void {
+    RUNTIME_WORKSPACE_LAYOUTS.clear();
+}
+
+export function __getWorkspaceRuntimeLayoutForTests(
+    workspaceId: string,
+): WorkspaceLayoutState | null {
+    const state = RUNTIME_WORKSPACE_LAYOUTS.get(workspaceId);
+    if (!state) return null;
+    return {
+        ...state,
+        dockTabs: [...state.dockTabs],
+        openTabs: [...state.openTabs],
+        activeDockTabs: state.activeDockTabs ? { ...state.activeDockTabs } : undefined,
+    };
+}
+
+/**
  * PLAN-0582 S2: the workspace workbench skeleton. It owns the workspace-scoped
  * layout state (file tree collapse + right dock tabs/active/width/collapsed) and
  * renders the two containers (main + right; D-1777/D-1778, task-65 A 段); `WorkspaceView` stays a data-assembly layer.
  *
  * Invariants:
- * - one writer: this composable is the only place that mutates and persists the
- *   per-workspace layout (`xihe-layout-ws:<workspaceId>`);
+ * - one writer: this composable is the only place that mutates the per-workspace
+ *   geometry and persists it through CP `user_layout_preferences`;
  * - dock state is per workspace and survives session switches (ruling: switching
  *   sessions no longer resets the auxiliary panel);
  * - the dock is closed by default and never takes flex space below 1800px
@@ -62,18 +93,64 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
      */
     function initialLayout(workspaceId: string): WorkspaceLayoutState {
         if (!workspaceId) return defaultWorkspaceLayout();
+        const runtime = RUNTIME_WORKSPACE_LAYOUTS.get(workspaceId);
+        if (runtime) return { ...runtime };
         // "≥1800 opens the monitor" is a **first-run** policy: it only applies while no
         // geometry is stored. S3b P1-1 (audit): there is deliberately no dismissal latch
         // — a stored `dockCollapsed` is already the user's own choice, and a latch would
         // keep overriding an explicit re-open on every reload.
-        if (!hasWorkspaceLayout(workspaceId)) {
-            return defaultWorkspaceLayoutForViewport(viewportWidth.value);
-        }
-        return readWorkspaceLayout(workspaceId);
+        return defaultWorkspaceLayoutForViewport(viewportWidth.value);
     }
 
     const layout = ref<WorkspaceLayoutState>(initialLayout(options.workspaceId()));
-    let layoutWriter = createWorkspaceLayoutWriter(options.workspaceId() || "");
+    const workspaceLayoutState = useUserLayoutState({
+        scope: () => ({ kind: "workspace", workspaceId: options.workspaceId() }),
+    });
+    const workspaceLayoutReady = computed(() => workspaceLayoutState.ready.value);
+
+    watch(
+        layout,
+        (value) => {
+            if (!options.workspaceId() || options.isMobile()) return;
+            RUNTIME_WORKSPACE_LAYOUTS.set(options.workspaceId(), {
+                ...value,
+                dockTabs: [...value.dockTabs],
+                openTabs: [...value.openTabs],
+            });
+        },
+        { deep: true },
+    );
+
+    watch(
+        () => workspaceLayoutState.values.value,
+        (values) => {
+            if (!values) return;
+            if (values.treeWidth !== null)
+                layout.value.treeWidth = clampTreeWidth(values.treeWidth);
+            if (values.dockWidth !== null) {
+                layout.value.dockWidth = clampDockWidth(values.dockWidth, DOCK_WIDTH_ABSOLUTE_MAX);
+            }
+        },
+        { immediate: true },
+    );
+
+    if (typeof window !== "undefined") {
+        const flushOnPagehide = (): void => {
+            void workspaceLayoutState.saveNow();
+        };
+        const flushOnHidden = (): void => {
+            if (document.visibilityState === "hidden") void workspaceLayoutState.saveNow();
+        };
+        window.addEventListener("pagehide", flushOnPagehide);
+        document.addEventListener("visibilitychange", flushOnHidden);
+        onBeforeUnmount(() => {
+            window.removeEventListener("pagehide", flushOnPagehide);
+            document.removeEventListener("visibilitychange", flushOnHidden);
+        });
+    }
+    onBeforeUnmount(() => {
+        void workspaceLayoutState.saveNow();
+    });
 
     const blankTabs = ref<Record<ContainerId, BlankDockTab | null>>({
             main: null,
@@ -86,9 +163,7 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
     watch(
         () => options.workspaceId(),
         (workspaceId) => {
-            // Persist the outgoing workspace's pending drag before rebinding the writer.
-            layoutWriter.flush();
-            layoutWriter = createWorkspaceLayoutWriter(workspaceId || "");
+            void workspaceLayoutState.reload();
             layout.value = initialLayout(workspaceId);
             blankTabs.value = { main: null, right: null };
             activeBlankId.value = null;
@@ -102,53 +177,6 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
             void options.ws.loadTree();
         },
     );
-
-    watch(
-        layout,
-        (value) => {
-            if (!options.workspaceId() || options.isMobile()) return;
-            // P2-9: coalesce drag writes; `flush()` on unmount/switch keeps the last one.
-            layoutWriter.schedule(value);
-        },
-        { deep: true },
-    );
-
-    /**
-     * 离散动作（收起/展开树）**立刻**落盘，不等 250ms 去抖（task-2）。
-     *
-     * 去抖的理由是拖拽期的写放大（P2-9），而折叠是一次点击一次的离散状态：让它排在一个
-     * 拖拽用的合并窗口后面，等于给「点了收起但没写盘」留了 250ms 的窗口。实测判据
-     * （`e2e/mock/task353-center-container.spec.ts` 的「收起必须写进 treeCollapsed」）正是
-     * 点完收起就同步读 localStorage ⇒ 落在窗口内就红（本轮 task-2 的读数：落盘 t≈286ms，
-     * 而读发生在 ~200ms）。契约面不变：键、值、单一 writer 都不动，只是把这一笔提前写。
-     * 只跟 `layout.treeCollapsed`（用户的持久状态），不跟 `treeCollapsedForSqueeze`
-     * （窄视口/挤压的**渲染**态，按 DESIGN 永不落盘）。
-     */
-    watch(
-        () => layout.value.treeCollapsed,
-        () => layoutWriter.flush(),
-        { flush: "post" },
-    );
-
-    onBeforeUnmount(() => layoutWriter.flush());
-    if (typeof window !== "undefined") {
-        // S3b P2 (audit): a reload/close within the coalescing window would drop the last
-        // write, which reads as "my close was treated as the default". Mirror the
-        // `beforeunload` flush pattern used for the logger (main.ts).
-        // BL-379: named handlers so unmount can remove them pairwise — anonymous closures
-        // leaked one unremovable listener per mount and pinned the whole instance.
-        const flushOnPagehide = (): void => layoutWriter.flush();
-        const flushOnHidden = (): void => {
-            if (document.visibilityState === "hidden") layoutWriter.flush();
-        };
-        window.addEventListener("pagehide", flushOnPagehide);
-        document.addEventListener("visibilitychange", flushOnHidden);
-        onBeforeUnmount(() => {
-            window.removeEventListener("pagehide", flushOnPagehide);
-            document.removeEventListener("visibilitychange", flushOnHidden);
-        });
-    }
-
     const dockOpen = computed(() => !layout.value.dockCollapsed);
     const activeDockTab = computed(() =>
         blankTabs.value.right?.id === activeBlankId.value
@@ -219,7 +247,7 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
     const mainVisible = computed(() => visibleColumns.value.includes("main"));
     const rightVisible = computed(() => visibleColumns.value.includes("right"));
 
-    /** 窄屏切换当前显示哪一栏（与布局同源落盘：写的是同一个 `xihe-layout-ws:<id>`）。 */
+    /** 窄屏切换当前显示哪一栏（运行态，属于 task-1868 的标签页私有视图）。 */
     function setActiveColumn(value: ActiveColumn): void {
         layout.value.activeColumn = value;
     }
@@ -300,7 +328,7 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
      * D-1829（条目 58B）：**破 640 底线判定**。桌面形态 + 右栏开着 + 会话列让尽之后主列仍 <640
      * ⇒ 两栏保持同行、主列就破底线（模型原样返回 <640 的 `mainWidth`，无第二出口）。本 computed
      * 只负责一件事：第一次出现这种情况时给**一次性提示**（已给过则不再提示 —— 刷新/重开也不提示，
-     * 标记落 `xihe-main-floor-hint-shown`，登出清除）。提示用 `toast.info`，不给警告色：这不是错误，
+     * 标记落 CP 的 `mainFloorHintShown`。提示用 `toast.info`，不给警告色：这不是错误，
      * 是用户裁定的可接受形态。</p>
      */
     const squeezeResult = computed(() => layoutOwner?.squeeze.value ?? fallbackSqueeze.value);
@@ -313,8 +341,15 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
     watch(
         mainBelowFloor,
         (below) => {
-            if (!below || wasMainFloorHintShown()) return;
-            markMainFloorHintShown();
+            if (!below) return;
+            const owner = layoutOwner;
+            if (owner?.globalLayout.values.value?.mainFloorHintShown) return;
+            if (owner) {
+                owner.globalLayout.preview({
+                    expectedRevision: owner.globalLayout.revision.value,
+                    mainFloorHintShown: true,
+                });
+            }
             toast.info(options.t("workspace.mainFloorHint"));
         },
         { immediate: true },
@@ -327,6 +362,10 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
 
     function setTreeWidth(width: number): void {
         layout.value.treeWidth = clampTreeWidth(width);
+        workspaceLayoutState.preview({
+            expectedRevision: workspaceLayoutState.revision.value,
+            treeWidth: layout.value.treeWidth,
+        });
     }
 
     /**
@@ -389,15 +428,20 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
 
     function setDockWidth(width: number): void {
         layout.value.dockWidth = clampDockWidth(width, dockWidthMax.value);
+        workspaceLayoutState.preview({
+            expectedRevision: workspaceLayoutState.revision.value,
+            dockWidth: layout.value.dockWidth,
+        });
     }
 
     function flushLayout(): void {
-        layoutWriter.flush();
+        void workspaceLayoutState.saveNow();
     }
 
     return {
         layout,
         blankTabs,
+        workspaceLayoutReady,
         activeBlankId,
         createBlankTab,
         clearBlankTab,
