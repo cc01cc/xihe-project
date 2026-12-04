@@ -418,7 +418,7 @@ function openPermissionDefaults(row: MemberRow): void {
 </script>
 
 <template>
-    <section class="min-h-full" data-testid="workspace-members-page">
+    <section class="min-h-full min-w-0 max-w-full" data-testid="workspace-members-page">
         <header class="border-b">
             <div class="mx-auto w-full max-w-6xl px-6 pt-4 pb-3">
                 <!-- 全屏只剩这一层标题（task-1561 要求 2：区块标题与卡片内标题都删除）。 -->
@@ -433,7 +433,7 @@ function openPermissionDefaults(row: MemberRow): void {
                 </p>
             </div>
         </header>
-        <div class="mx-auto w-full max-w-6xl px-6 py-6">
+        <div class="mx-auto w-full min-w-0 max-w-6xl px-6 py-6">
             <!--
                 task-1561：一份合并的成员表。`workspace-members-list` 保留原 testid 作为整张表的容器；
                 「类型」列由列定义给出（不再有外层手写的 list-header 行）。
@@ -486,11 +486,17 @@ function openPermissionDefaults(row: MemberRow): void {
                     :row-attrs="rowAttrs"
                     :expanded-keys="expandedKeys"
                     :row-expanded-test-id="rowExpandedTestId"
-                    table-wrapper-class="overflow-x-auto rounded-lg border"
+                    table-class="w-full text-sm max-md:block"
+                    body-cell-class="px-4 py-2 max-md:block max-md:w-full max-md:px-0 max-md:py-1"
+                    row-class="max-md:mb-3 max-md:rounded-lg max-md:border max-md:p-3"
+                    table-wrapper-class="overflow-x-auto rounded-lg border max-md:overflow-visible max-md:rounded-none max-md:border-0"
                     @sort="table.toggleSort"
                 >
                     <template #cell-name="{ row }">
                         <div class="min-w-0">
+                            <span class="mb-1 block text-xs text-muted-foreground md:hidden">
+                                {{ t("orgMembers.colName") }}
+                            </span>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button
                                     v-if="row.agent"
@@ -503,7 +509,9 @@ function openPermissionDefaults(row: MemberRow): void {
                                 >
                                     {{ row.name }}
                                 </button>
-                                <span v-else class="truncate font-medium">{{ row.name }}</span>
+                                <span v-else class="max-md:break-words font-medium md:truncate">{{
+                                    row.name
+                                }}</span>
                                 <span
                                     v-if="row.agent && row.isDefault"
                                     class="rounded border border-primary/40 px-1.5 py-0.5 text-xs text-primary"
@@ -527,7 +535,7 @@ function openPermissionDefaults(row: MemberRow): void {
                                 </span>
                             </div>
                             <div
-                                class="truncate text-xs text-muted-foreground"
+                                class="max-md:break-words text-xs text-muted-foreground md:truncate"
                                 :title="row.secondary"
                             >
                                 {{ row.secondary || "—" }}
@@ -536,6 +544,9 @@ function openPermissionDefaults(row: MemberRow): void {
                     </template>
 
                     <template #cell-kind="{ row }">
+                        <span class="mb-1 block text-xs text-muted-foreground md:hidden">
+                            {{ t("orgMembers.colKind") }}
+                        </span>
                         <span
                             class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground"
                             :data-testid="`workspace-members-kind-${row.key}`"
@@ -549,12 +560,14 @@ function openPermissionDefaults(row: MemberRow): void {
                     </template>
 
                     <template #cell-role="{ row }">
+                        <span class="mb-1 block text-xs text-muted-foreground md:hidden">
+                            {{ t("orgMembers.colRole") }}
+                        </span>
                         <!-- 人类行的角色即工作区角色，可在此改为 EDITOR/VIEWER（既有裁定保留）。 -->
-                        <template v-if="row.human">
+                        <div v-if="row.human" class="flex flex-wrap items-center gap-2">
                             <span class="text-xs">{{ row.role }}</span>
                             <Select
                                 v-if="!panelReadonly && !isRoleLocked(row.human)"
-                                class="ml-2"
                                 :model-value="row.human.role"
                                 :disabled="roleBusyUserIds.has(row.human.userId)"
                                 @update:model-value="
@@ -583,16 +596,24 @@ function openPermissionDefaults(row: MemberRow): void {
                                 </SelectContent>
                             </Select>
                             <!-- OWNER 行不渲染空 Select（既有裁定：没有 OWNER 选项的空白控件是坏控件）。 -->
-                        </template>
+                        </div>
                         <span v-else class="text-xs text-muted-foreground">{{ row.role }}</span>
                     </template>
 
                     <template #cell-joined="{ row }">
+                        <span class="mb-1 block text-xs text-muted-foreground md:hidden">
+                            {{ t("workspace.agentCreatedAt") }}
+                        </span>
                         <span class="text-xs text-muted-foreground">{{ row.joinedAt }}</span>
                     </template>
 
                     <template #cell-actions="{ row }">
-                        <div class="flex flex-wrap items-center justify-end gap-2">
+                        <span class="mb-1 block text-xs text-muted-foreground md:hidden">
+                            {{ t("orgMembers.colActions") }}
+                        </span>
+                        <div
+                            class="flex flex-wrap items-center justify-end gap-2 max-md:justify-start"
+                        >
                             <Button
                                 v-if="panelReadonly !== true"
                                 variant="outline"
@@ -658,7 +679,11 @@ function openPermissionDefaults(row: MemberRow): void {
 
                     <!-- 智能体的工作区维度与主体维度：行内展开区，不再是并列卡片。 -->
                     <template #row-expanded="{ row }">
-                        <div v-if="row.agent" class="space-y-3 py-2">
+                        <div
+                            v-if="row.agent"
+                            data-testid="ws-members-expanded-card"
+                            class="space-y-3 py-2 max-md:my-2 max-md:rounded-lg max-md:border max-md:p-3"
+                        >
                             <AgentCapSnapshotSection
                                 v-if="
                                     agentsPanel &&
@@ -825,3 +850,23 @@ function openPermissionDefaults(row: MemberRow): void {
         </AlertDialog>
     </section>
 </template>
+
+<style scoped>
+/**
+ * DataTable 的展开行由组件内部按 `<tr>` 渲染，不带 rowClass；390px 主行已卡片化，
+ * 展开内容由 `ws-members-expanded-card` 自带边框与内边距，不能继续是裸 `<td>`。
+ */
+@media (max-width: 767px) {
+    :deep([data-testid="workspace-members-table"] thead) {
+        display: none;
+    }
+    :deep([data-testid="workspace-members-table"] tbody) {
+        display: block;
+    }
+    :deep([data-testid="workspace-members-table"] tr),
+    :deep([data-testid="workspace-members-table"] td) {
+        display: block;
+        width: 100%;
+    }
+}
+</style>

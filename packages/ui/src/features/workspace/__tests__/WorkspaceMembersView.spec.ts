@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
+import { defineComponent, reactive } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../i18n";
@@ -60,6 +61,76 @@ const AgentsPanelStub = {
     template: `<div data-testid="agents-panel-stub" :data-expand-principal="expandPrincipalId" />`,
 };
 
+function makeAgentsPanelStub(agents: Array<Record<string, unknown>>) {
+    return defineComponent({
+        name: "WorkspaceAgentsPanel",
+        props: {
+            workspaceId: { type: String, default: "" },
+            expandPrincipalId: { type: String, default: null },
+        },
+        setup(_props, { expose }) {
+            const panel = reactive({
+                agents,
+                loading: false,
+                mcpServers: [],
+                mcpState: "ready",
+                mcpError: "",
+                canManageWorkspaceAgents: false,
+                editingPrincipalId: null,
+                saving: false,
+                startEditing: vi.fn<() => void>(),
+                atomDisplayLabel: (atom: string) => atom,
+                memoryPrincipalId: null,
+                memories: [],
+                memoryState: "idle",
+                memoryError: "",
+                memoryCreateOpen: false,
+                memoryCreateContent: "",
+                memoryCreatePinned: false,
+                memoryEditingId: null,
+                memoryEditContent: "",
+                memoryEditPinned: false,
+                memoryPendingArchiveId: null,
+                memoryWriteBusy: false,
+                memoryActionError: "",
+                memoryToggleBusy: false,
+                memoryToggleError: "",
+                showArchivedMemories: false,
+                archiveStatusSupported: true,
+                capabilityState: "ready",
+                canWriteMemories: false,
+                memoryEnabled: false,
+                memoryTypesMissing: false,
+                memoryOriginLabel: (origin: string) => origin,
+                loadMemories: vi.fn<() => void>(),
+                toggleShowArchived: vi.fn<() => void>(),
+                toggleMemories: vi.fn<() => void>(),
+                toggleMemoryEnabled: vi.fn<() => void>(),
+                openMemoryCreate: vi.fn<() => void>(),
+                cancelMemoryCreate: vi.fn<() => void>(),
+                submitMemoryCreate: vi.fn<() => void>(),
+                startEditMemory: vi.fn<() => void>(),
+                cancelEditMemory: vi.fn<() => void>(),
+                saveEditMemory: vi.fn<() => void>(),
+                requestArchiveMemory: vi.fn<() => void>(),
+                cancelArchiveMemory: vi.fn<() => void>(),
+                confirmArchiveMemory: vi.fn<() => void>(),
+                spawnPrincipalId: null,
+                spawnSessions: null,
+                spawnState: "idle",
+                spawnError: "",
+                spawnIncludeArchived: false,
+                toggleSpawnSessions: vi.fn<() => void>(),
+                toggleSpawnArchived: vi.fn<() => void>(),
+                spawnSummary: () => "",
+                spawnHasRedacted: false,
+            });
+            expose({ panel });
+        },
+        template: `<div data-testid="agents-panel-stub" />`,
+    });
+}
+
 function mockMembersFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
         const url =
@@ -72,13 +143,47 @@ function mockMembersFetch() {
     });
 }
 
-async function mountPage() {
+async function mountPage(options: { agents?: Array<Record<string, unknown>> } = {}) {
     const { default: WorkspaceMembersView } = await import("../pages/WorkspaceMembersView.vue");
     const wrapper = mount(WorkspaceMembersView, {
-        global: { plugins: [i18n], stubs: { WorkspaceAgentsPanel: AgentsPanelStub } },
+        global: {
+            plugins: [i18n],
+            stubs: {
+                WorkspaceAgentsPanel: options.agents
+                    ? makeAgentsPanelStub(options.agents)
+                    : AgentsPanelStub,
+            },
+        },
     });
     await flushPromises();
     return wrapper;
+}
+
+/** 390px 移动卡片/列优先级判据：真行必须渲染；只测空表会漏掉列布局。 */
+function mockMembersWithOneHuman() {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url =
+                typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+            parsed = new URL(url, "http://localhost");
+        if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
+            return Promise.resolve(
+                new Response(
+                    JSON.stringify([
+                        {
+                            userId: "u-editor",
+                            username: "editor",
+                            name: "Editor",
+                            email: "editor@example.com",
+                            role: "EDITOR",
+                            createdAt: "2026-01-02T03:04:05Z",
+                        },
+                    ]),
+                    { status: 200 },
+                ),
+            );
+        }
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
 }
 
 beforeEach(() => {
@@ -225,6 +330,90 @@ describe("合并的成员列表（task-1410 N1）", () => {
         expect(
             wrapper.get('[data-testid="agents-panel-stub"]').attributes("data-expand-principal"),
         ).toBe("principal-123");
+        wrapper.unmount();
+    });
+});
+
+/**
+ * task-1897 / 390px P1-1：成员表在手机上被压成不可读列。
+ * 结构性判据：移动端每个单元格带可见列名（可发现），桌面表头仍在（外观不变）。
+ */
+describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
+    it("移动卡片带可见列名，且操作列仍在 DOM 中", async () => {
+        mockMembersWithOneHuman();
+        const wrapper = await mountPage();
+
+        const row = wrapper.get('[data-testid="ws-members-row"]');
+        const mobileLabels = row.findAll(String.raw`span.md\:hidden`);
+        expect(
+            mobileLabels.length,
+            "名称/类型/角色/创建时间至少要提供除操作外的列名",
+        ).toBeGreaterThanOrEqual(3);
+        for (const label of ["名称", "类型", "角色"]) {
+            expect(row.text()).toContain(label);
+        }
+        // 操作必须可见：删除入口属于能管理的工作区角色，空能力位下仍保留 testid
+        // （权限由 panelReadonly 控制，不在这里重复实现）。
+        expect(row.text()).toContain("操作");
+        wrapper.unmount();
+    });
+
+    it("移动卡片布局声明存在（DataTable 由表格切换为块级行）", async () => {
+        mockMembersWithOneHuman();
+        const wrapper = await mountPage();
+        const table = wrapper.get('[data-testid="workspace-members-table"]');
+        expect(table.classes()).toContain("max-md:block");
+        expect(wrapper.get('[data-testid="ws-members-row"]').classes()).toContain("max-md:mb-3");
+        wrapper.unmount();
+    });
+
+    it("1440 保持桌面表格语义：真实表头与五列仍在 DOM", async () => {
+        mockMembersWithOneHuman();
+        const wrapper = await mountPage();
+        const table = wrapper.get('[data-testid="workspace-members-table"]');
+        expect(table.element.tagName).toBe("TABLE");
+        expect(table.find("thead").exists()).toBe(true);
+        const headerCells = table.findAll("thead th");
+        expect(headerCells).toHaveLength(5);
+        expect(headerCells.map((cell) => cell.text()).join("|")).toContain("名称");
+        expect(headerCells.map((cell) => cell.text()).join("|")).toContain("操作");
+        wrapper.unmount();
+    });
+
+    it("空态不渲染空表壳，移动端空态仍可独立呈现", async () => {
+        const wrapper = await mountPage();
+        expect(wrapper.find('[data-testid="workspace-members-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="ws-members-empty"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("展开区是可自持边框的卡片容器，不依赖裸 <td> 承载", async () => {
+        const wrapper = await mountPage({
+            agents: [
+                {
+                    principalId: "agent-1",
+                    name: "Lead",
+                    origin: "SYSTEM_PRESET",
+                    templateId: null,
+                    templateName: null,
+                    createdAt: "2026-01-02T03:04:05Z",
+                    permissionsSnapshot: [],
+                    bound: true,
+                    disabled: false,
+                    isDefault: true,
+                    capSource: "baseline",
+                },
+            ],
+        });
+        expect(wrapper.get('[data-testid="workspace-agent-expand-agent-1"]').classes()).toContain(
+            "truncate",
+        );
+        expect(wrapper.find('[data-testid="ws-members-expanded-card"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="workspace-agent-expand-agent-1"]').trigger("click");
+        await flushPromises();
+        const card = wrapper.get('[data-testid="ws-members-expanded-card"]');
+        expect(card.classes()).toContain("max-md:border");
+        expect(card.classes()).toContain("max-md:rounded-lg");
         wrapper.unmount();
     });
 });
