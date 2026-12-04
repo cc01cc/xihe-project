@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -153,8 +155,10 @@ class AgentLifecycleServiceTest {
         UUID principalId = UUID.randomUUID();
         AgentPrincipal principal = principal(principalId, UUID.randomUUID());
         when(authz.isInstanceSuper(actor)).thenReturn(false);
-        when(requesterAuthority.holdsActionAtom(any(), any(), any(), any())).thenReturn(false);
-        when(requesterAuthority.holdsActionAtom(any(), any(), any())).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(UUID.class), anyString(),
+                nullable(UUID.class))).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(UUID.class), anyString(), anyString(),
+                nullable(UUID.class))).thenReturn(false);
         when(principals.findById(principalId)).thenReturn(Optional.of(principal));
 
         var refused = org.junit.jupiter.api.Assertions.assertThrows(

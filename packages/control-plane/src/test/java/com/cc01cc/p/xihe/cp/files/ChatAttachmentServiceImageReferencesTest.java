@@ -28,7 +28,8 @@ class ChatAttachmentServiceImageReferencesTest {
             mock(com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService.class),
             mock(WorkspaceRepository.class),
             mock(WorkspaceMembershipService.class),
-            new ObjectMapper());
+            new ObjectMapper(),
+            mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
 
     private FileStorageService.ChatAttachment attachment(String mime, long size) {
         UUID fileId = UUID.randomUUID();

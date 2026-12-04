@@ -219,6 +219,8 @@ class WorkspaceAgentBindableCandidatesTest {
                 new ObjectMapper(), mock(AgentTemplateService.class), mock(AuthzContext.class),
                 presetBindings, roles, mock(GrantPresetAtomRepository.class),
                 mock(PresetGrantMaterializer.class), atomAuthority, mock(GrantabilityGuard.class),
-                mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows());
+                mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows(),
+                AgentPrincipalTestSupport.ownerResolver(),
+                AgentPrincipalTestSupport.availabilityGuard());
     }
 }

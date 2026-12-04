@@ -32,7 +32,8 @@ class ChatAttachmentServiceAttachmentsJsonTest {
             mock(com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService.class),
             mock(WorkspaceRepository.class),
             mock(WorkspaceMembershipService.class),
-            new ObjectMapper());
+            new ObjectMapper(),
+            mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
 
     @Test
     void emptyAttachmentLinkIsANoOpBeforeMessageLookup() {

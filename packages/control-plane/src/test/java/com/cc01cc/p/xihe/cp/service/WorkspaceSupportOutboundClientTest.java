@@ -150,6 +150,7 @@ class WorkspaceSupportOutboundClientTest {
                 principals,
                 mock(WorkspaceAgentRepository.class),
                 mock(PlatformTransactionManager.class),
-                new WorkspaceEnvPolicy());
+                new WorkspaceEnvPolicy(),
+                mock(MultiuserUsageService.class));
     }
 }
