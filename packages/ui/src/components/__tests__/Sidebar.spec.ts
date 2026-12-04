@@ -364,8 +364,8 @@ describe("Sidebar", () => {
 
     it("panel header is a section header, not a second copy of the workspace name (D-1229)", async () => {
         mockAuth();
-        routeState.name = "workspace";
-        routeState.path = "/workbench/ws-test";
+        routeState.name = "workbench-session";
+        routeState.path = "/workbench/ws-test/session/session-1";
         const wrapper = await mountSidebar();
 
         const header = wrapper.get('[data-testid="sidebar-workspaces-header"]');
