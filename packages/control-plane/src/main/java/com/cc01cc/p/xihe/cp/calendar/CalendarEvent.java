@@ -48,7 +48,9 @@ public class CalendarEvent {
             Instant endsAt, String timezone, String availability, String disturbance,
             String agentQuestionPolicy, String visibility, String occurrenceKey,
             UUID scheduledTaskId, UUID linkedRunId, List<ParticipantRef> participants,
-            List<EventRef> refs, String conclusion, boolean preparationEnabled) { }
+            List<EventRef> refs, String conclusion, boolean preparationEnabled,
+            UUID calendarId, CalendarVisibility.Override visibilityOverride) { }
+
     public record EventView(UUID id, UUID workspaceId, UUID ownerUserId, String creatorType,
             UUID createdByUserId, UUID createdByAgentPrincipalId, String view, String status,
             String title, String description, Instant startsAt, Instant endsAt, String timezone,
@@ -56,7 +58,9 @@ public class CalendarEvent {
             String visibility, String occurrenceKey, List<ParticipantRef> participants,
             List<EventRef> refs, UUID scheduledTaskId, UUID linkedRunId, String conclusion,
             String actualSource, UUID confirmedByUserId, Instant confirmedAt,
-            boolean preparationEnabled, long revision, Instant createdAt, Instant updatedAt) { }
+            boolean preparationEnabled, long revision, Instant createdAt, Instant updatedAt,
+            UUID calendarId, boolean masked, String maskedReason,
+            CalendarVisibility.Settings effectiveVisibility) { }
     public record BusyBlock(UUID ownerUserId, Instant startsAt, Instant endsAt,
             String availability, boolean masked) { }
     public record BusyView(UUID workspaceId, Instant from, Instant to,
@@ -103,6 +107,10 @@ public class CalendarEvent {
     @Column(name = "workspace_id", columnDefinition = "uuid")
     private UUID workspaceId;
 
+    /** task-1856: the identity-bearing calendar this occurrence belongs to. */
+    @Column(name = "calendar_id", nullable = false, columnDefinition = "uuid")
+    private UUID calendarId;
+
     /** Calendar time belongs to a human, even when an Agent proposed the occurrence. */
     @Column(name = "owner_user_id", nullable = false, columnDefinition = "uuid")
     private UUID ownerUserId;
@@ -148,6 +156,11 @@ public class CalendarEvent {
 
     @Column(nullable = false, length = 16)
     private String visibility;
+
+    /** Event-level visibility may only narrow the calendar default. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "visibility_override", columnDefinition = "jsonb")
+    private JsonNode visibilityOverride;
 
     @Column(name = "occurrence_key", nullable = false, length = 200)
     private String occurrenceKey;
@@ -229,6 +242,8 @@ public class CalendarEvent {
     public void setId(UUID id) { this.id = id; }
     public UUID getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(UUID workspaceId) { this.workspaceId = workspaceId; }
+    public UUID getCalendarId() { return calendarId; }
+    public void setCalendarId(UUID calendarId) { this.calendarId = calendarId; }
     public UUID getOwnerUserId() { return ownerUserId; }
     public void setOwnerUserId(UUID ownerUserId) { this.ownerUserId = ownerUserId; }
     public String getCreatorType() { return creatorType; }
@@ -263,6 +278,11 @@ public class CalendarEvent {
     }
     public String getVisibility() { return visibility; }
     public void setVisibility(String visibility) { this.visibility = visibility; }
+    public JsonNode getVisibilityOverride() { return visibilityOverride; }
+    public void setVisibilityOverride(JsonNode visibilityOverride) {
+        this.visibilityOverride = visibilityOverride == null
+                ? null : visibilityOverride.deepCopy();
+    }
     public String getOccurrenceKey() { return occurrenceKey; }
     public void setOccurrenceKey(String occurrenceKey) { this.occurrenceKey = occurrenceKey; }
     public JsonNode getParticipants() { return participants; }
@@ -297,12 +317,38 @@ public class CalendarEvent {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    public EventView toView(List<ParticipantRef> participantRows, List<EventRef> refRows) {
+    public EventView toView(List<ParticipantRef> participantRows, List<EventRef> refRows,
+            boolean masked, String maskedReason,
+            CalendarVisibility.Settings effectiveVisibility) {
+        if (masked) {
+            return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
+                    createdByAgentPrincipalId, viewKind, status, null, null, startsAt,
+                    endsAt, timezone, availability, disturbance, agentQuestionPolicy,
+                    visibility, occurrenceKey, List.of(), List.of(), null, null,
+                    null, actualSource, null, null,
+                    false, revision, createdAt, updatedAt, calendarId, true,
+                    maskedReason, effectiveVisibility);
+        }
         return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
                 createdByAgentPrincipalId, viewKind, status, title, description, startsAt,
                 endsAt, timezone, availability, disturbance, agentQuestionPolicy, visibility,
                 occurrenceKey, participantRows, refRows, scheduledTaskId, linkedRunId,
                 conclusion, actualSource, confirmedByUserId, confirmedAt,
-                preparationEnabled, revision, createdAt, updatedAt);
+                preparationEnabled, revision, createdAt, updatedAt, calendarId, false,
+                null, effectiveVisibility);
+    }
+
+    /** Field-level projection: hidden fields are null/empty, but the row is not a busy block. */
+    public EventView toProjectedView(String projectedTitle, String projectedDescription,
+            List<ParticipantRef> projectedParticipants, List<EventRef> projectedRefs,
+            String projectedConclusion, CalendarVisibility.Settings effectiveVisibility) {
+        return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
+                createdByAgentPrincipalId, viewKind, status, projectedTitle,
+                projectedDescription, startsAt, endsAt, timezone, availability,
+                disturbance, agentQuestionPolicy, visibility, occurrenceKey,
+                projectedParticipants, projectedRefs, scheduledTaskId, linkedRunId,
+                projectedConclusion, actualSource, confirmedByUserId, confirmedAt,
+                preparationEnabled, revision, createdAt, updatedAt, calendarId, false,
+                null, effectiveVisibility);
     }
 }

@@ -7,5 +7,7 @@ public interface CalendarWorkspaceAccess {
 
     void requireAccessible(UUID workspaceId, UUID userId);
 
+    boolean isMember(UUID workspaceId, UUID userId);
+
     boolean isAgentBound(UUID workspaceId, UUID agentPrincipalId);
 }

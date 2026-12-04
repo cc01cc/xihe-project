@@ -248,7 +248,7 @@ class CalendarReminderIntegrationTest extends AbstractIntegrationTest {
                 new EventInput("schedule", "Planning", "Reminder test", startsAt,
                         startsAt.plusSeconds(1800), "UTC", "busy", "async", "blocked",
                         "workspace", null, null, null, List.of(), List.of(), null,
-                        preparationEnabled));
+                        preparationEnabled, null, null));
     }
 
     private CalendarReminderRepository.ReminderConfig defaultConfig(EventView event) {

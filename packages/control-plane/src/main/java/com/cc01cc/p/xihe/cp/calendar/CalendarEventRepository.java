@@ -25,6 +25,12 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             UUID ownerUserId, UUID workspaceId, String viewKind,
             Instant toExclusive, Instant fromExclusive);
 
+    List<CalendarEvent> findByCalendarIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+            UUID calendarId, String viewKind, Instant toExclusive, Instant fromExclusive);
+
+    List<CalendarEvent> findByCalendarIdInAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+            List<UUID> calendarIds, String viewKind, Instant toExclusive, Instant fromExclusive);
+
     List<CalendarEvent> findByWorkspaceIdAndViewKindAndStatusAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
             UUID workspaceId, String viewKind, String status,
             Instant toExclusive, Instant fromExclusive);

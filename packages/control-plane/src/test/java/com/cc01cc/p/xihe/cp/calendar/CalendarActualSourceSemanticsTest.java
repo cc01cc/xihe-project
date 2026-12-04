@@ -45,6 +45,7 @@ class CalendarActualSourceSemanticsTest {
     private static final UUID RUN = UUID.fromString("44444444-4444-4444-8444-444444444444");
 
     private CalendarEventRepository events;
+    private CalendarRepository calendars;
     private CalendarWorkspaceAccess workspaceAccess;
     private CalendarRunLookup runs;
     private CalendarAgentLookup principals;
@@ -54,13 +55,29 @@ class CalendarActualSourceSemanticsTest {
     @BeforeEach
     void setUp() {
         events = Mockito.mock(CalendarEventRepository.class);
+        calendars = Mockito.mock(CalendarRepository.class);
         workspaceAccess = Mockito.mock(CalendarWorkspaceAccess.class);
         runs = Mockito.mock(CalendarRunLookup.class);
         principals = Mockito.mock(CalendarAgentLookup.class);
         reminders = Mockito.mock(CalendarReminderCommands.class);
-        service = new CalendarService(events, workspaceAccess, runs, principals,
+        CalendarAccess access = Mockito.mock(CalendarAccess.class);
+        CalendarIdentitySupport identity = Mockito.mock(CalendarIdentitySupport.class);
+        service = new CalendarService(events, calendars, workspaceAccess, runs, principals,
+                access, identity, Mockito.mock(CalendarAudit.class),
                 new ObjectMapper(), Mockito.mock(AuditLogger.class), reminders,
                 Mockito.mock(ScheduledTaskReferenceLookup.class));
+        when(identity.project(any(), any(), any()))
+                .thenAnswer(invocation -> {
+                    CalendarEvent row = invocation.getArgument(1);
+                    return row.toView(List.of(), List.of(), false, null,
+                            CalendarVisibility.defaultSettings());
+                });
+        when(identity.resolveHumanCreate(any(), any(), any()))
+                .thenAnswer(invocation -> humanCalendar(OWNER));
+        when(identity.resolveAgentCreate(any(), any()))
+                .thenAnswer(invocation -> agentCalendar(PRINCIPAL));
+        when(identity.mergeWorkspace(any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(events.existsByOwnerUserIdAndOccurrenceKey(any(), any())).thenReturn(false);
     }
 
@@ -265,7 +282,8 @@ class CalendarActualSourceSemanticsTest {
     private static EventInput actualInput(String conclusion, UUID linkedRunId, Instant startsAt) {
         return new EventInput(CalendarEvent.VIEW_ACTUAL, "Actual occurrence", null,
                 startsAt, startsAt.plusSeconds(1800), "UTC", "busy", "async", "blocked",
-                "private", null, null, linkedRunId, List.of(), List.of(), conclusion, false);
+                "private", null, null, linkedRunId, List.of(), List.of(), conclusion, false,
+                null, null);
     }
 
     private static CalendarEvent actualRow(String actualSource, UUID linkedRunId) {
@@ -285,6 +303,30 @@ class CalendarActualSourceSemanticsTest {
         row.setOccurrenceKey("actual:" + actualSource);
         row.setActualSource(actualSource);
         row.setLinkedRunId(linkedRunId);
+        return row;
+    }
+
+    private static CalendarSubject humanCalendar(UUID owner) {
+        CalendarSubject row = CalendarSubject.create();
+        row.setOwnerPrincipalKind(CalendarSubject.OWNER_HUMAN);
+        row.setOwnerPrincipalId(owner);
+        row.setName("Human calendar");
+        row.setTimezone("UTC");
+        row.setVisibilityDefault(CalendarVisibility.toJson(new ObjectMapper(),
+                CalendarVisibility.defaultSettings()));
+        row.setDefaultCalendar(true);
+        return row;
+    }
+
+    private static CalendarSubject agentCalendar(UUID agent) {
+        CalendarSubject row = CalendarSubject.create();
+        row.setOwnerPrincipalKind(CalendarSubject.OWNER_AGENT);
+        row.setOwnerPrincipalId(agent);
+        row.setName("Agent calendar");
+        row.setTimezone("UTC");
+        row.setVisibilityDefault(CalendarVisibility.toJson(new ObjectMapper(),
+                CalendarVisibility.defaultSettings()));
+        row.setDefaultCalendar(true);
         return row;
     }
 }

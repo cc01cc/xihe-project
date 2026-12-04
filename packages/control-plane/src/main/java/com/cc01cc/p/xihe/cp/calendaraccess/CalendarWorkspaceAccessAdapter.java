@@ -27,6 +27,12 @@ public class CalendarWorkspaceAccessAdapter implements CalendarWorkspaceAccess {
     }
 
     @Override
+    public boolean isMember(UUID workspaceId, UUID userId) {
+        return workspaceId != null && userId != null
+                && workspaces.isWorkspaceMember(workspaceId.toString(), userId.toString());
+    }
+
+    @Override
     public boolean isAgentBound(UUID workspaceId, UUID agentPrincipalId) {
         return workspaceAgents.findById(new WorkspaceAgentId(agentPrincipalId, workspaceId))
                 .isPresent();

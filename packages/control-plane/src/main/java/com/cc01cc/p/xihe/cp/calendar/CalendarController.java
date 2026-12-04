@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventInput;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventRef;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.EventView;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
+import com.cc01cc.p.xihe.cp.calendar.CalendarSubject.CalendarView;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,10 +47,24 @@ public class CalendarController {
     @PolicyChecked(atom = "action:read", resource = "calendar:event")
     public Map<String, List<EventView>> list(
             @RequestParam(value = "workspaceId", required = false) UUID workspaceId,
+            @RequestParam(value = "calendarIds", required = false) List<UUID> calendarIds,
             @RequestParam(value = "view", required = false) String view,
             @RequestParam(value = "from", required = false) Instant from,
-            @RequestParam(value = "to", required = false) Instant to) {
+            @RequestParam(value = "to", required = false) Instant to,
+            @RequestParam(value = "reason", required = false) String reason) {
+        if (calendarIds != null && !calendarIds.isEmpty()) {
+            return Map.of("events", calendar.listSubscribed(actor(), calendarIds, view,
+                    from, to, reason));
+        }
         return Map.of("events", calendar.listMine(actor(), workspaceId, view, from, to));
+    }
+
+    @GetMapping("/calendar/calendars")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:read", resource = "calendar:calendar")
+    public Map<String, List<CalendarView>> listCalendars(
+            @RequestParam(value = "reason", required = false) String reason) {
+        return Map.of("calendars", calendar.listCalendars(actor(), reason));
     }
 
     @PostMapping("/calendar/events")
@@ -119,6 +134,8 @@ public class CalendarController {
 
     public record CreateRequest(
             UUID workspaceId,
+            UUID calendarId,
+            CalendarVisibility.Override visibilityOverride,
             String view,
             String title,
             String description,
@@ -144,7 +161,7 @@ public class CalendarController {
                     participants == null ? null : participants.stream()
                             .map(ParticipantPayload::toRef).toList(),
                     refs == null ? null : refs.stream().map(RefPayload::toRef).toList(),
-                    conclusion, preparationEnabled);
+                    conclusion, preparationEnabled, calendarId, visibilityOverride);
         }
     }
 
