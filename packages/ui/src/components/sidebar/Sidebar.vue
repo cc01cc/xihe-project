@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
     CircleUser,
@@ -45,6 +45,7 @@ import { useGlobalRailState } from "./globalRailState";
 import { standaloneChatPath, WORKSPACE_PICKER_PATH, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { GLOBAL_MODULES } from "../../lib/globalModules";
+import { isSessionSurfaceRoute } from "../../lib/workspacePages";
 
 const props = defineProps<{
     /**
@@ -76,6 +77,7 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
+const route = useRoute();
 const { t } = useI18n();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
@@ -86,6 +88,14 @@ const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
  * 展开状态 —— 工作台只写 `storedNavOpen`，从不回写全局 rail。
  */
 const railCollapsed = computed(() => !globalRail.value.open);
+/**
+ * task-1870：会话栏只在会话页常驻。
+ *
+ * <p>工作区根页（概览）用页内的最近会话索引回答“有哪些会话”；任务/决策/成员/资源等
+ * 工作区页与会话无关，左侧再挂一份会话列表会把“工作区层级”和“会话层级”混在一起。
+ * 工作台 picker 同理：它只选工作区，不列具体会话。</p>
+ */
+const showSessionList = computed(() => isSessionSurfaceRoute(route.name));
 const mobileGlobalModules = computed(() =>
     GLOBAL_MODULES.map((module) => ({
         id: module.id,
@@ -405,7 +415,8 @@ function handleLogout() {
                 「在此工作区新建 / 新建独立会话」两义，已删除。工作区内新建交给工作区行常显「＋」，
                 独立会话入口迁入区头「⋯」菜单（`sidebar-new-chat-standalone`）。
             -->
-            <div class="px-3 pb-2">
+            <!-- task-1870：会话搜索与会话列表只在会话页渲染（工作区根页用页内最近会话索引）。 -->
+            <div v-if="showSessionList" class="px-3 pb-2">
                 <div class="sidebar-search-row flex items-center gap-1 overflow-hidden">
                     <div class="relative min-w-0 flex-1">
                         <Search
@@ -442,6 +453,7 @@ function handleLogout() {
                 兼做计数。工作区组自身的「展开更多（+50）」承载列表长度控制。
             -->
             <WorkspaceSessionGroups
+                v-if="showSessionList"
                 @new-session="startNewChatInWorkspace"
                 @new-standalone-session="openStandaloneDialog"
             />

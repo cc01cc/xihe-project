@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import router from "../../../router";
-import { workspacePageOfMeta } from "../../../lib/workspacePages";
+import { isSessionSurfaceRoute, workspacePageOfMeta } from "../../../lib/workspacePages";
 
 /**
  * PLAN-0773 `M4-4`（`task-190`）的**机器判据**：工作区二级导航项必须**由路由表派生**。
@@ -53,8 +53,7 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
     });
 
     it("工作区页签恰好 8 项，不包含会话索引或记事本", () => {
-        const tabs = withPage.filter((entry) => entry.page?.nav !== false);
-        expect(tabs.map((entry) => entry.page?.id)).toEqual([
+        expect(withPage.map((entry) => entry.page?.id)).toEqual([
             "overview",
             "tasks",
             "decisions",
@@ -64,8 +63,35 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
             "environment",
             "settings",
         ]);
-        expect(tabs.some((entry) => entry.page?.id === "sessions-index")).toBe(false);
-        expect(tabs.map((entry) => entry.page?.id)).not.toContain("scratchpad");
+        expect(withPage.map((entry) => String(entry.page?.id))).not.toContain("sessions-index");
+        expect(withPage.map((entry) => entry.page?.id)).not.toContain("scratchpad");
+    });
+
+    /**
+     * task-1870：会话列表只属于会话页。判据挂在路由 name 上（`lib/workspacePages.ts`
+     * 的 `isSessionSurfaceRoute`），这里对整张路由表做穷举：除 `workbench-session` 外
+     * 没有任何路由会被当成会话面 —— 工作区根页、工作区各页与工作台 picker 都不得常驻会话栏。
+     */
+    it("会话面判据只认 workbench-session", () => {
+        const sessionNames = router
+            .getRoutes()
+            .map((record) => record.name)
+            .filter((name) => isSessionSurfaceRoute(name));
+        expect(sessionNames).toEqual(["workbench-session"]);
+
+        for (const name of [
+            "workbench-home",
+            "workbench-workspace",
+            "workspace-tasks",
+            "workspace-decisions",
+            "workspace-members",
+            "workspace-resources",
+            "workspace-scheduled-tasks",
+            "workspace-environment",
+            "workspace-settings",
+        ]) {
+            expect(isSessionSurfaceRoute(name), name).toBe(false);
+        }
     });
 
     it("地址由路由解析生成（workspaceId 进段，不手拼）", () => {

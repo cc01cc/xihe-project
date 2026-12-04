@@ -19,6 +19,20 @@ export const WORKSPACE_PAGE_META_KEY = "workspacePage";
 /** 工作区根前缀（唯一的路径字面量，供拼带 id 的地址用；页面段一律由路由生成本身）。 */
 export const WORKSPACE_ROOT_PREFIX = "/workbench";
 
+/**
+ * task-1870：会话列表只属于**会话页**。
+ *
+ * <p>层级是 `工作台（全局 picker） > 工作区（根页/工作区页） > 会话（独立页）`：
+ * 工作区根页只给“最近会话索引”，任务/决策/成员/资源/自动化/环境/设置等页不得常驻会话栏。
+ * 判据按**路由 name**（路由表自己的稳定标识），不按路径前缀 —— 前缀会让 `/workbench/:id/*`
+ * 下所有页都被当成会话面。</p>
+ */
+export const SESSION_SURFACE_ROUTE = "workbench-session";
+
+export function isSessionSurfaceRoute(name: unknown): boolean {
+    return name === SESSION_SURFACE_ROUTE;
+}
+
 /** 路由 `meta.workspacePage` 的形状（挂在路由记录上，由本文件的守卫函数校验）。 */
 export interface WorkspacePageMeta {
     /**
