@@ -5,13 +5,13 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**465** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 367 · 服务间 98
+- 规模：**475** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 377 · 服务间 98
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（461 / 465 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（470 / 475 个操作带 tag）。
 
-## public（354 operations · 公开 · 17 tags）
+## public（359 operations · 公开 · 17 tags）
 
-### auth（18）
+### auth（19）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -29,12 +29,13 @@
 | `GET /api/v1/instance/owner` | `getInstanceOwner` | `bearerAuth` | Read the instance owner pointer (PLAN-0580) | 公开 |
 | `PUT /api/v1/instance/owner` | `transferInstanceOwner` | `bearerAuth` | Transfer instance ownership (PLAN-0580) | 公开 |
 | `GET /api/v1/me/permissions` | `myPermissions` | `bearerAuth` | Effective capabilities of the caller (PLAN-0610 W3-2b) | 公开 |
+| `GET /api/v1/me/usage` | `getMyUsage` | `bearerAuth` | Read the caller's authoritative multiuser usage (MULTIUSER-001) | 公开 |
 | `GET /api/v1/oauth/callback` | `oauthCallback` | `public` | OAuth redirect callback | 公开 |
 | `POST /api/v1/oauth/revoke` | `revokeOAuthSession` | `bearerAuth` | Revoke an OAuth session | 公开 |
 | `POST /api/v1/oauth/sessions` | `startOAuthSession` | `bearerAuth` | Start an OAuth session for a provider | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions` | `workspaceMemberEffectivePermissions` | `bearerAuth` | Effective capabilities of one workspace member (task-52) | 公开 |
 
-### admin（32）
+### admin（33）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -45,6 +46,7 @@
 | `GET /api/v1/bindings` | `listRoleBindings` | `bearerAuth` | Read the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `PUT /api/v1/bindings` | `replaceRoleBindings` | `bearerAuth` | Replace the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `GET /api/v1/instance/identity` | `getInstanceIdentity` | `bearerAuth` | Read the deployment instance identity (PLAN-0767 M1) | 公开 |
+| `GET /api/v1/instance/user-usage` | `getInstanceUserUsage` | `bearerAuth` | Read the instance multiuser usage overview (MULTIUSER-001) | 公开 |
 | `GET /api/v1/org-units` | `listOrgUnits` | `bearerAuth` | List org-unit nodes (tree top, lazy-loaded children, or name search) | 公开 |
 | `POST /api/v1/org-units` | `createOrgUnit` | `bearerAuth` | Create an org unit (a root when parentId is null) | 公开 |
 | `PATCH /api/v1/org-units/{unitId}` | `renameOrgUnit` | `bearerAuth` | Rename an org unit | 公开 |
@@ -150,7 +152,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（30）
+### agent（31）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -163,6 +165,7 @@
 | `POST /api/v1/agent-principals/{principalId}/memories` | `createAgentMemory` | `bearerAuth` | Write one agent memory assertion (subject-level, V107) | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `updateAgentMemory` | `bearerAuth` | Edit one agent memory assertion (subject-level, V107) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `deleteAgentMemory` | `bearerAuth` | Archive (soft-delete) one agent memory assertion (subject-level, V107) | 公开 |
+| `POST /api/v1/agent-principals/{principalId}/owner` | `transferAgentPrincipalOwner` | `bearerAuth` | Transfer the Agent Owner of one principal | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/persona/revisions` | `listAgentPrincipalPersonaRevisions` | `bearerAuth` | List readable persona revisions (newest first) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/persona/revisions/{revision}/restore` | `restoreAgentPrincipalPersonaRevision` | `bearerAuth` | Restore a persona revision as current | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/presets` | `listAgentPrincipalRoles` | `bearerAuth` | List one agent principal's role bindings (PLAN-0667) | 公开 |
@@ -185,7 +188,7 @@
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List the child sessions this Workspace Agent has been delegated (workspace-level honest count) | 公开 |
 
-### session（41）
+### session（42）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -206,6 +209,7 @@
 | `POST /api/v1/sessions/{sessionId}/compact` | `compactSessionContext` | `bearerAuth` | Compact the context of one session | 公开 |
 | `GET /api/v1/sessions/{sessionId}/config` | `getSessionConfig` | `bearerAuth` | Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3) | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/config` | `patchSessionConfig` | `bearerAuth` | Change a session's frozen configuration (task-1541 / DEV-017 §3) | 公开 |
+| `DELETE /api/v1/sessions/{sessionId}/config/{key}` | `resetSessionConfigKey` | `bearerAuth` | Restore one config key to its inherited value (task-1877) | 公开 |
 | `POST /api/v1/sessions/{sessionId}/delegation-spawn` | `delegateSpawn` | `bearerAuth` | Human delegation — create a budgeted child Session owned by an agent principal (PLAN-0655) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/delegation-usage` | `getSessionDelegationUsage` | `bearerAuth` | Read-only delegation budget view for the Session's delegation root (PLAN-0655); the SAME evaluation… | 公开 |
 | `GET /api/v1/sessions/{sessionId}/derived-state` | `getSessionDerivedState` | `bearerAuth` | Get derived state of one session | 公开 |
@@ -336,7 +340,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（29）
+### mcp（30）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -344,6 +348,7 @@
 | `POST /api/v1/instance/mcp` | `createInstanceMcpServer` | `bearerAuth` | Register one instance MCP server (instance admin only) | 公开 |
 | `GET /api/v1/instance/mcp/budget-caps` | `listMcpBudgetCaps` | `bearerAuth` | List MCP budget caps for a scope | 公开 |
 | `PUT /api/v1/instance/mcp/budget-caps` | `putMcpBudgetCap` | `bearerAuth` | Set an MCP budget cap for a scope | 公开 |
+| `GET /api/v1/instance/mcp/budget-caps/snapshot` | `getMcpBudgetSnapshot` | `bearerAuth` | Read configured, effective, used and remaining MCP budget values | 公开 |
 | `GET /api/v1/instance/mcp/catalog` | `listInstanceMcpCatalog` | `bearerAuth` | Read the curated MCP catalog (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/catalog/{catalogId}/add` | `addInstanceMcpCatalogEntry` | `bearerAuth` | Add one curated catalog entry to the instance registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/install` | `installAndBindInstanceMcpPackage` | `bearerAuth` | Install and bind one MCP package (instance admin only) | 公开 |
@@ -565,12 +570,13 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（13 operations · 未归组，按 path 前缀兜底）
+## 其它（18 operations · 未归组，按 path 前缀兜底）
 
-### /api/v1（4）
+### /api/v1（5）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
+| `GET /api/v1/calendar/calendars` | `listCalendars` | `bearerAuth` | List the calendars the caller may read | 公开 |
 | `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
 | `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
@@ -594,3 +600,12 @@
 | `DELETE /api/v1/scratchpad/notes/{noteId}` | `deleteScratchpadNote` | `bearerAuth` | Delete one of the caller's private Scratchpad notes | 公开 |
 | `GET /api/v1/scratchpad/notes/{noteId}/admin-read` | `adminReadScratchpadNote` | `bearerAuth` | Break-glass read of a private note | 公开 |
 | `POST /api/v1/scratchpad/notes/{noteId}/recover` | `recoverScratchpadNote` | `bearerAuth` | Recover an expired private note inside its seven-day recovery window | 公开 |
+
+### user-layouts（4）
+
+| METHOD path | operationId | security | summary | 面 |
+| --- | --- | --- | --- | --- |
+| `GET /api/v1/user-layouts/global` | `getUserLayoutGlobal` | `bearerAuth` | Read the caller's durable global layout preference | 公开 |
+| `PATCH /api/v1/user-layouts/global` | `patchUserLayoutGlobal` | `bearerAuth` | Patch the caller's durable global layout preference with revision CAS | 公开 |
+| `GET /api/v1/user-layouts/workspaces/{workspaceId}` | `getUserLayoutWorkspace` | `bearerAuth` | Read the caller's durable layout preference for one workspace | 公开 |
+| `PATCH /api/v1/user-layouts/workspaces/{workspaceId}` | `patchUserLayoutWorkspace` | `bearerAuth` | Patch workspace-scoped layout preference with revision CAS | 公开 |

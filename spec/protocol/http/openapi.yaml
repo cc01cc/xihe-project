@@ -1393,6 +1393,26 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/owner:
+    post:
+      tags: [agent]
+      operationId: transferAgentPrincipalOwner
+      summary: Transfer the Agent Owner of one principal
+      description: 'task-1855: only an instance SUPER_ADMIN may transfer ownership. The instance name is Agent Owner (agent_owner_user_id); created_by_user_id is provenance only. AGENT_OWNER_TRANSFER_FORBIDDEN (403) when the caller lacks the instance-level atom, AGENT_OWNER_INVALID (409) when the target is not an ACTIVE human or is the same principal, AGENT_PRINCIPAL_NOT_FOUND (404) when the principal is invisible/unknown.'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: principalId, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentOwnerTransferInput' }
+      responses:
+        '204': { description: Owner transferred }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/agent-principals/{principalId}:
     get:
       tags: [agent]
@@ -2079,6 +2099,35 @@ paths:
         '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+  /api/v1/sessions/{sessionId}/config/{key}:
+    delete:
+      tags: [session]
+      operationId: resetSessionConfigKey
+      summary: Restore one config key to its inherited value (task-1877)
+      description: |
+        Removes this Session's desired row for one key and re-renders the snapshot, so the value
+        returns to whatever the instance / user / workspace-default / workspace layers resolve to.
+        The response is the new snapshot document (digest, values, effectiveBounds, capturedAt),
+        exactly like PATCH; a caller learns the resulting digest without a second read.
+        Precondition: If-Match carries the current snapshot digest. A missing precondition is 400
+        INVALID_REQUEST and a stale one is 409 SESSION_CONFIG_CONFLICT — the same lost-update
+        guard as PATCH, not a second write rule. Authorization is the same SessionConfigWriteGuard
+        (session creator, or MANAGE_SESSION_CONFIG in this workspace), and the same durable audit
+        row is written. The operation is idempotent: a key that already has no Session desired row
+        answers the freshly rendered document rather than an error. An instance-only guardrail
+        answers 400 SESSION_CONFIG_INSTANCE_ONLY (a Session never owns a desired value for it).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: key, required: true, schema: { type: string }, description: 'The fully qualified config key, e.g. agent-config.runMaxTurns' }
+        - { in: header, name: If-Match, required: true, schema: { type: string }, description: 'Current snapshot digest (quoted ETag form accepted).' }
+      responses:
+        '200': { description: The snapshot document after restoring inheritance, content: { application/json: { schema: { $ref: '#/components/schemas/SessionConfigSnapshot' } } } }
+        '400': { description: 'SESSION_CONFIG_UNKNOWN_KEY | SESSION_CONFIG_INSTANCE_ONLY | INVALID_REQUEST', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'SESSION_CONFIG_CONFLICT (stale digest) | Workspace context required', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/sessions/{sessionId}/isolation:
     get:
       tags: [session]
@@ -4254,6 +4303,83 @@ paths:
       responses:
         '200': { description: 'Local sink accepted the batch ({"status":"ok"}); central relay is best-effort and server-side' }
         '400': { $ref: '#/components/responses/Problem' }
+  /api/v1/user-layouts/global:
+    get:
+      tags: [user-layouts]
+      operationId: getUserLayoutGlobal
+      summary: Read the caller's durable global layout preference
+      description: >-
+        task-1867: durable per-user layout preferences are their own resource, not generic
+        `user-preference` config keys. A user with no stored row receives the default view
+        (`revision=0`, null widths, empty arrays, `mainFloorHintShown=false`); the endpoint never
+        answers 404. The user id is derived from the authenticated principal and cannot be chosen
+        by the caller. Open tabs, active tabs, collapsed state and other per-browser view state
+        are not stored here; they are tab-private sessionStorage (task-1868).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Global layout preference, content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPreferenceView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [user-layouts]
+      operationId: patchUserLayoutGlobal
+      summary: Patch the caller's durable global layout preference with revision CAS
+      description: >-
+        task-1867: only submitted fields change; absent/null fields keep their stored value.
+        `expectedRevision` is mandatory (`0` for the first row, the revision returned by the
+        previous read/write afterwards). A stale revision answers `409
+        LAYOUT_REVISION_CONFLICT` with `currentRevision` in the Problem Details body. The array
+        values are deduplicated; blank entries are refused. Widths are pixel values and must be
+        >= 0. A successful write increments `revision` exactly once.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPatch' } } }
+      responses:
+        '200': { description: Updated global layout preference, content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPreferenceView' } } } }
+        '400': { description: 'INVALID_REQUEST — missing expectedRevision, negative width, or blank array entry', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'LAYOUT_REVISION_CONFLICT — the `currentRevision` field carries the stored revision', content: { application/problem+json: { schema: { $ref: '#/components/schemas/LayoutRevisionConflictProblem' } } } }
+  /api/v1/user-layouts/workspaces/{workspaceId}:
+    parameters:
+      - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [user-layouts]
+      operationId: getUserLayoutWorkspace
+      summary: Read the caller's durable layout preference for one workspace
+      description: >-
+        task-1867: the workspace id is authoritative; the caller must still be able to access that
+        workspace, otherwise the route answers 404 WORKSPACE_NOT_FOUND. A missing row returns the
+        default view with `revision=0`; it is never created by a read. A workspace preference is
+        independent from the global preference.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Workspace layout preference, content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPreferenceView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: WORKSPACE_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    patch:
+      tags: [user-layouts]
+      operationId: patchUserLayoutWorkspace
+      summary: Patch workspace-scoped layout preference with revision CAS
+      description: >-
+        task-1867: same partial-field and revision rules as the global route. The workspace must
+        still be accessible when the write is evaluated. A first write uses `expectedRevision=0`
+        and creates one row; a later stale write answers `409 LAYOUT_REVISION_CONFLICT` with the
+        current revision. Deleting a workspace cascades its layout rows.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPatch' } } }
+      responses:
+        '200': { description: Updated workspace layout preference, content: { application/json: { schema: { $ref: '#/components/schemas/UserLayoutPreferenceView' } } } }
+        '400': { description: 'INVALID_REQUEST — malformed UUID, missing expectedRevision, negative width, or blank array entry', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: WORKSPACE_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'LAYOUT_REVISION_CONFLICT — the `currentRevision` field carries the stored revision', content: { application/problem+json: { schema: { $ref: '#/components/schemas/LayoutRevisionConflictProblem' } } } }
   /api/v1/config/{domain}:
     get:
       tags: [config]
@@ -4549,16 +4675,11 @@ paths:
         Writes are per-key upserts (D-1587): keys absent from the body keep their stored value, and
         the same key written twice is last-write-wins with no revision token.
 
-        user-preference layout keys (task-265 / D-1640 #5): `layout.global` carries GlobalLayoutState
-        (UserPreferenceGlobalLayout) and `layout.ws.<workspaceUuid>` carries WorkspaceLayoutState plus
-        the semantic panel model (UserPreferenceWorkspaceLayout). Both values are JSON *text* - the
-        body is a string map - and CP parses that text before schema validation, so the shapes below
-        describe the parsed value, not the wire type. Unknown fields are refused (400): a dockview
-        SerializedDockview snapshot (`grid` + a `panels` record) is NOT a storage format, and the
-        retired `openTabs` field is refused too. Panel ids are namespaced strings (`page:<routePage>`
-        for container pages, bare ids for dock panels); the page-id list stays owned by the UI router,
-        so CP does not freeze it as an enum. Group `size` is a share in (0, 1], not pixels. These keys
-        are never lockable (see lockConfigKey).
+        task-1867: layout preferences are no longer user-preference config keys. Widths, session
+        ordering, pinned panel views and the one-time main-floor hint live in the dedicated
+        `user_layout_preferences` resource and its `/api/v1/user-layouts/*` routes. A write of the
+        retired `layout.global` or `layout.ws.<uuid>` keys is refused as an undeclared key; there is
+        no migration, no dual write and no compatibility alias.
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: domain, required: true, schema: { type: string } }]
       requestBody:
@@ -4566,16 +4687,6 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: { type: string } }
-            examples:
-              semanticLayout:
-                summary: 'user-preference layout keys: JSON text of the semantic model (accepted)'
-                value:
-                  layout.global: '{"navOpen":true,"navWidth":280}'
-                  layout.ws.3f2504e0-4f89-41d3-9a0c-0305e82c3301: '{"treeCollapsed":false,"treeWidth":240,"dockWidth":360,"dockTabs":["code","changes"],"activeDockTab":"code","dockMode":"pinned","panels":{"groups":[{"id":"center","panels":["page:sessions"],"active":"page:sessions","size":0.7},{"id":"right","panels":["code","changes"],"active":"code","size":0.3}],"activeGroup":"center"}}'
-              dockviewSnapshotRejected:
-                summary: 'REFUSED 400: a SerializedDockview snapshot must never be persisted'
-                value:
-                  layout.ws.3f2504e0-4f89-41d3-9a0c-0305e82c3301: '{"grid":{"root":{"type":"branch","data":[]}},"panels":{"code":{"id":"code"}},"activeGroup":"group-1"}'
       responses:
         '200':
           description: Written
@@ -4600,7 +4711,7 @@ paths:
       tags: [config]
       operationId: lockConfigKey
       summary: Lock one config key and pin its instance value (PLAN-0556)
-      description: 'ADMIN only. Writes the enforced value to the instance layer and the lock row in one transaction (A2). Body: {mode?, reason, value?, revision}. reason is mandatory (max 200 chars, shown to users); value is required unless the instance row already has one. revision is the row revision from the catalog (0 for a new lock); a stale value returns 409 CONFIG_LOCK_CONFLICT. Only enforce_value is accepted in v1 (UNSUPPORTED_MODE otherwise). Not-lockable keys return 400 NOT_LOCKABLE. The user-preference layout keys (layout.global and layout.ws.<uuid>, task-265 / design 10.2 item 6) are never lockable: a layout is a personal interface preference, not a policy, so locking them answers 400 NOT_LOCKABLE (reason WHOLE_UNIT) and per-workspace pattern keys never appear as lock candidates.'
+      description: 'ADMIN only. Writes the enforced value to the instance layer and the lock row in one transaction (A2). Body: {mode?, reason, value?, revision}. reason is mandatory (max 200 chars, shown to users); value is required unless the instance row already has one. revision is the row revision from the catalog (0 for a new lock); a stale value returns 409 CONFIG_LOCK_CONFLICT. Only enforce_value is accepted in v1 (UNSUPPORTED_MODE otherwise). Not-lockable keys return 400 NOT_LOCKABLE. task-1867: user layout preferences are a dedicated resource, not config keys, so they never appear in this lock catalog.'
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: domain, required: true, schema: { type: string } }
@@ -6742,11 +6853,11 @@ paths:
       tags: [mcp]
       operationId: listMcpBudgetCaps
       summary: List MCP budget caps for a scope
-      description: 'Instance admin only. matchedLiveServer means an enabled stdio name or remote UUID exists in the scope workspace; it does not guarantee reachability or tool authorization.'
+      description: 'task-1866: instance scope is admin-only; workspace/session/run scopes require that scope read access. matchedLiveServer means an enabled stdio name or remote UUID exists in the scope workspace; it does not guarantee reachability or tool authorization.'
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: query, name: scopeKind, required: true, schema: { type: string, enum: [workspace, session, run] } }
-        - { in: query, name: scopeId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: scopeKind, required: true, schema: { type: string, enum: [instance, workspace, session, run] } }
+        - { in: query, name: scopeId, required: false, schema: { type: string, format: uuid }, description: 'Omit only for the instance scope; required for workspace/session/run.' }
       responses:
         '200':
           description: Configured caps
@@ -6763,7 +6874,7 @@ paths:
       tags: [mcp]
       operationId: putMcpBudgetCap
       summary: Set an MCP budget cap for a scope
-      description: 'Instance admin only. serverName is the exact external stdio name or remote UUID used for dispatch. Unmatched names are accepted and reported by matchedLiveServer.'
+      description: 'task-1866: instance scope is admin-only and accepts period/depthLimit/runFanoutLimit; workspace scope requires workspace owner/admin or WRITE_WORKSPACE_CONTENT; session scope requires the session owner or MANAGE_SESSION_CONFIG. The run layer is derived-only and refuses writes with 403 MCP_BUDGET_RUN_LAYER_READ_ONLY. serverName is the exact external stdio name or remote UUID used for dispatch. maxTokens is refused with 400 MCP_BUDGET_TOKENS_UNSUPPORTED because MCP calls expose no token usage. A child cap above its parent answers 409 MCP_BUDGET_CAP_ABOVE_PARENT. Unmatched names are accepted and reported by matchedLiveServer.'
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -6772,10 +6883,49 @@ paths:
             schema: { $ref: '#/components/schemas/McpBudgetCapInput' }
       responses:
         '200': { description: 'Updated cap', content: { application/json: { schema: { $ref: '#/components/schemas/McpBudgetCapView' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
+        '400': { description: 'INVALID_REQUEST | MCP_BUDGET_TOKENS_UNSUPPORTED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'MCP_BUDGET_CAP_ABOVE_PARENT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/budget-caps/snapshot:
+    get:
+      tags: [mcp]
+      operationId: getMcpBudgetSnapshot
+      summary: Read configured, effective, used and remaining MCP budget values
+      description: 'task-1866: the scope resolver reuses the dispatch provenance path and the ledger joins the same counter projection, so this read face cannot disagree with reservation. The response carries the full instance -> workspace -> session -> run layer chain; configured is the value written on that layer, effective is the value after ancestor tightening, and sourceLayer names the layer that produced it. A run scope is read-only and derived. Instance, workspace and session read authorization follows the same atoms as the list face.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: scopeKind, required: true, schema: { type: string, enum: [instance, workspace, session, run] } }
+        - { in: query, name: scopeId, required: true, schema: { type: string, format: uuid }, description: 'The resolved instance server name or the workspace/session/run UUID.' }
+        - { in: query, name: serverName, required: true, schema: { type: string, minLength: 1, maxLength: 255 } }
+      responses:
+        '200': { description: 'Effective budget snapshot', content: { application/json: { schema: { $ref: '#/components/schemas/McpBudgetSnapshot' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MCP_BUDGET_SCOPE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/user-usage:
+    get:
+      tags: [admin]
+      operationId: getInstanceUserUsage
+      summary: Read the instance multiuser usage overview (MULTIUSER-001)
+      description: 'Instance administrators only (cap:instance:admin). Counts are read from the authoritative users table (deleted_at IS NULL and status ACTIVE); limits come from the multiuser-policy config domain. 0 means unlimited for every limit. No second usage ledger exists.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'Active-user count plus configured limits', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceUsageView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN - cap:instance:admin missing', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/me/usage:
+    get:
+      tags: [auth]
+      operationId: getMyUsage
+      summary: Read the caller's authoritative multiuser usage (MULTIUSER-001)
+      description: 'One principal usage document: workspaces, activeSessions, blobBytes and harnessImportBytes from the authoritative tables, plus the configured limits. The principal is derived from the authenticated user; the caller cannot choose another principal. 0 in any limit means unlimited.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'The caller usage and limits', content: { application/json: { schema: { $ref: '#/components/schemas/PrincipalUsageView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
   /api/v1/instance/mcp:
     get:
       tags: [mcp]
@@ -8411,6 +8561,41 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /api/v1/calendar/calendars:
+    get:
+      operationId: listCalendars
+      summary: List the calendars the caller may read
+      description: |
+        task-1856: a calendar is an identity-bearing first-class subject, not an event filter.
+        The result is the caller's own calendar, Agent calendars whose `agent_owner_user_id`
+        resolves to the caller, and member calendars the visibility projection allows. A
+        disabled Agent fails closed and contributes no calendar. `reason` is the break-glass
+        reason an instance administrator must supply when the effective visibility would
+        otherwise mask another principal's calendar; it is never inferred from the caller role.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        "200":
+          description: Calendars visible to the caller
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [calendars]
+                properties:
+                  calendars:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CalendarView"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/v1/calendar/events:
     get:
       summary: List the caller's schedule or actual calendar occurrences
@@ -8421,6 +8606,26 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: calendarIds
+          in: query
+          required: false
+          description: |
+            Read the caller's subscriptions instead of only the caller's own occurrences.
+            Repeat the parameter or pass a comma-separated list. A calendar the caller cannot
+            read is absent from the result; a malformed or unknown id answers 404.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
         - name: view
           in: query
           required: false
@@ -9264,22 +9469,97 @@ components:
         ttlDays: { type: integer, enum: [3, 7, 14], default: 7 }
     McpBudgetCapInput:
       type: object
-      required: [scopeKind, scopeId, serverName]
+      additionalProperties: false
+      required: [scopeKind, serverName]
       properties:
-        scopeKind: { type: string, enum: [workspace, session, run] }
-        scopeId: { type: string, format: uuid }
+        scopeKind: { type: string, enum: [instance, workspace, session, run] }
+        scopeId: { type: [string, 'null'], format: uuid, description: 'Omit for instance; required for workspace/session/run.' }
         serverName: { type: string, minLength: 1, maxLength: 255 }
         maxCalls: { type: integer, format: int64, minimum: 0, nullable: true }
-        maxTokens: { type: integer, format: int64, minimum: 0, nullable: true }
+        maxTokens: { type: integer, format: int64, minimum: 0, nullable: true, description: 'Always refused: MCP calls expose no token usage. Use maxCalls or maxBytes.' }
         maxBytes: { type: integer, format: int64, minimum: 0, nullable: true }
         softPct: { type: integer, minimum: 0, maximum: 100, default: 80 }
+        period: { type: [string, 'null'], enum: [day, month, null], description: 'Instance scope only; defaults to month.' }
+        depthLimit: { type: [integer, 'null'], minimum: 1, description: 'Instance scope only; defaults to the resolver limit.' }
+        runFanoutLimit: { type: [integer, 'null'], minimum: 1, description: 'Instance scope only; defaults to the resolver limit.' }
     McpBudgetCapView:
       allOf:
         - { $ref: '#/components/schemas/McpBudgetCapInput' }
         - type: object
-          required: [matchedLiveServer, softPct]
+          required: [matchedLiveServer, softPct, period, depthLimit, runFanoutLimit]
           properties:
             matchedLiveServer: { type: boolean }
+            period: { type: [string, 'null'] }
+            depthLimit: { type: [integer, 'null'] }
+            runFanoutLimit: { type: [integer, 'null'] }
+    McpBudgetSnapshotMetric:
+      type: object
+      additionalProperties: false
+      required: [used, configured, effective, remaining, sourceLayer]
+      properties:
+        used: { type: integer, format: int64, minimum: 0 }
+        configured: { type: [integer, 'null'], format: int64, minimum: 0 }
+        effective: { type: [integer, 'null'], format: int64, minimum: 0 }
+        remaining: { type: [integer, 'null'], format: int64, description: 'effective - used; null when no effective cap exists.' }
+        sourceLayer: { type: [string, 'null'], description: 'The layer that produced the effective value.' }
+    McpBudgetSnapshotLayer:
+      type: object
+      additionalProperties: false
+      required: [kind, scopeId, serverName, calls, bytes, softPct, softThresholdTriggered, period, windowStart, depthLimit, runFanoutLimit]
+      properties:
+        kind: { type: string, enum: [instance, workspace, session, run] }
+        scopeId: { type: string }
+        serverName: { type: string }
+        calls: { $ref: '#/components/schemas/McpBudgetSnapshotMetric' }
+        bytes: { $ref: '#/components/schemas/McpBudgetSnapshotMetric' }
+        softPct: { type: integer, minimum: 0, maximum: 100 }
+        softThresholdTriggered: { type: boolean }
+        period: { type: string, enum: [day, month] }
+        windowStart: { type: string, format: date-time }
+        depthLimit: { type: integer, minimum: 1 }
+        runFanoutLimit: { type: integer, minimum: 1 }
+    McpBudgetSnapshot:
+      type: object
+      additionalProperties: false
+      required: [serverName, period, windowStart, depthLimit, runFanoutLimit, layers]
+      properties:
+        serverName: { type: string }
+        period: { type: string, enum: [day, month] }
+        windowStart: { type: string, format: date-time }
+        depthLimit: { type: integer, minimum: 1 }
+        runFanoutLimit: { type: integer, minimum: 1 }
+        layers: { type: array, items: { $ref: '#/components/schemas/McpBudgetSnapshotLayer' } }
+    UsageLimits:
+      type: object
+      additionalProperties: false
+      required: [maxUsers, maxWorkspacesPerUser, maxActiveSessionsPerUser, maxBlobBytesPerUser, maxHarnessImportBytesPerUser]
+      description: 'MULTIUSER-001 multiuser-policy values; 0 means unlimited.'
+      properties:
+        maxUsers: { type: integer, format: int64, minimum: 0 }
+        maxWorkspacesPerUser: { type: integer, format: int64, minimum: 0 }
+        maxActiveSessionsPerUser: { type: integer, format: int64, minimum: 0 }
+        maxBlobBytesPerUser: { type: integer, format: int64, minimum: 0 }
+        maxHarnessImportBytesPerUser: { type: integer, format: int64, minimum: 0 }
+    InstanceUsageView:
+      type: object
+      additionalProperties: false
+      required: [users, source, limits]
+      properties:
+        users: { type: integer, format: int64, minimum: 0, description: 'Active, non-deleted users.' }
+        source: { type: string, enum: [authoritative], description: 'Every value is a direct aggregate of the owning tables; there is no cached usage ledger.' }
+        limits: { $ref: '#/components/schemas/UsageLimits' }
+    PrincipalUsageView:
+      type: object
+      additionalProperties: false
+      required: [principalId, workspaces, activeSessions, blobBytes, harnessImportBytes, source, limits]
+      properties:
+        principalId: { type: string, format: uuid, description: 'Always the authenticated caller.' }
+        workspaces: { type: integer, format: int64, minimum: 0 }
+        activeSessions: { type: integer, format: int64, minimum: 0 }
+        blobBytes: { type: integer, format: int64, minimum: 0 }
+        harnessImportBytes: { type: integer, format: int64, minimum: 0 }
+        source: { type: string, enum: [authoritative], description: 'Every value is a direct aggregate of the owning tables; there is no cached usage ledger.' }
+        limits: { $ref: '#/components/schemas/UsageLimits' }
     MxcInstallSnapshot:
       type: object
       additionalProperties: false
@@ -9815,72 +10095,56 @@ components:
         min: { type: [number, 'null'], description: 'Declared lower bound; null when the declaration does not bound this side.' }
         max: { type: [number, 'null'], description: 'Declared upper bound; null when unbounded on this side. On an array-typed key this is the item-count limit (maxItems), not a value range.' }
         unit: { type: [string, 'null'], description: 'Declared unit label (config_keys.constraint.unit). Null means the declaration carries no unit and the UI renders none; a client must not derive one from the key name.' }
-    UserPreferenceGlobalLayout:
+    UserLayoutPreferenceView:
       type: object
       additionalProperties: false
+      required: [scope, workspaceId, navWidth, treeWidth, dockWidth, orgTreeWidth, sessionOrder, pinnedPanelViews, mainFloorHintShown, schemaVersion, revision]
       description: >-
-        Parsed shape of the user-preference key `layout.global` (task-265). The stored value is the
-        JSON text of this object; CP parses before validating, so a bare string is refused.
+        task-1867: one durable layout preference for the authenticated user at global or workspace
+        scope. Widths are pixels; null means "no stored preference" and the client uses its current
+        layout default. Arrays are sanitized strings. This object never carries open/active tabs,
+        collapsed state, focus, current column or file open target; those are per-browser-tab view
+        state and belong to sessionStorage (task-1868).
       properties:
-        navOpen: { type: boolean }
-        navWidth: { type: number, minimum: 0, description: 'Navigation panel width in px.' }
-    UserPreferenceWorkspaceLayout:
+        scope: { type: string, enum: [global, workspace] }
+        workspaceId: { type: [string, 'null'], format: uuid, description: 'The workspace UUID for scope=workspace; null for scope=global.' }
+        navWidth: { type: [integer, 'null'], minimum: 0, description: 'Navigation panel width in px.' }
+        treeWidth: { type: [integer, 'null'], minimum: 0, description: 'Workbench file-tree width in px.' }
+        dockWidth: { type: [integer, 'null'], minimum: 0, description: 'Right dock width in px.' }
+        orgTreeWidth: { type: [integer, 'null'], minimum: 0, description: 'Organization member tree width in px.' }
+        sessionOrder: { type: array, items: { type: string }, description: 'Caller-defined order of standalone session ids.' }
+        pinnedPanelViews: { type: array, items: { type: string }, description: 'Panel view ids the caller pinned in the panel picker.' }
+        mainFloorHintShown: { type: boolean, description: 'Whether the one-time main-column below-floor hint has been shown.' }
+        schemaVersion: { type: integer, minimum: 1 }
+        revision: { type: integer, format: int64, minimum: 0, description: '0 when no row exists; incremented by one on every successful patch.' }
+    UserLayoutPatch:
       type: object
       additionalProperties: false
+      required: [expectedRevision]
       description: >-
-        Parsed shape of `layout.ws.<workspaceUuid>` (task-265). Semantic fields only: a dockview
-        SerializedDockview snapshot is refused, and `openTabs` is retired with the workspace tab bar.
-        Every field is optional - a write may carry a subset - but unknown fields are refused.
+        task-1867: partial update of one layout preference row. Only non-null fields are applied;
+        null/absent fields keep their stored value. Arrays are deduplicated and must contain
+        non-blank strings. `expectedRevision` is the revision the client read; 0 creates the first
+        row. A stale value is refused with 409 LAYOUT_REVISION_CONFLICT.
       properties:
-        treeCollapsed: { type: boolean }
-        treeWidth: { type: number, minimum: 0 }
-        dockCollapsed: { type: boolean }
-        dockWidth: { type: number, minimum: 0 }
-        dockTabs:
-          type: array
-          maxItems: 6
-          uniqueItems: true
-          items: { $ref: '#/components/schemas/UserPreferencePanelId' }
-        activeDockTab:
-          oneOf: [{ $ref: '#/components/schemas/UserPreferencePanelId' }, { type: 'null' }]
-        dockMode: { type: string, enum: [pinned, floating] }
-        dockModeManual: { type: boolean }
-        dockFocus: { type: boolean }
-        activeColumn: { type: string, enum: [main, right], description: 'Narrow-screen visibility only.' }
-        panels: { $ref: '#/components/schemas/UserPreferencePanelGroups' }
-    UserPreferencePanelId:
-      type: string
-      pattern: '^(page:)?[a-z][a-z0-9-]{0,31}$'
-      description: >-
-        Container page panels use the `page:` namespace (ids derived from the UI router's
-        meta.workspacePage); dock panels use bare ids. CP constrains the namespace, not the list.
-    UserPreferencePanelGroups:
+        expectedRevision: { type: integer, format: int64, minimum: 0 }
+        navWidth: { type: [integer, 'null'], minimum: 0 }
+        treeWidth: { type: [integer, 'null'], minimum: 0 }
+        dockWidth: { type: [integer, 'null'], minimum: 0 }
+        orgTreeWidth: { type: [integer, 'null'], minimum: 0 }
+        sessionOrder: { type: [array, 'null'], items: { type: string } }
+        pinnedPanelViews: { type: [array, 'null'], items: { type: string } }
+        mainFloorHintShown: { type: [boolean, 'null'] }
+    LayoutRevisionConflictProblem:
       type: object
-      additionalProperties: false
-      required: [groups, activeGroup]
-      description: >-
-        Panel-to-group membership plus group order and size. No inverted index and no framework
-        snapshot: the current page is decided by the URL, so it is not stored here.
-      properties:
-        groups:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, panels, active, size]
-            properties:
-              id: { type: string, minLength: 1, maxLength: 64 }
-              panels:
-                type: array
-                minItems: 1
-                uniqueItems: true
-                items: { $ref: '#/components/schemas/UserPreferencePanelId' }
-              active:
-                oneOf: [{ $ref: '#/components/schemas/UserPreferencePanelId' }, { type: 'null' }]
-              size: { type: number, exclusiveMinimum: 0, maximum: 1, description: 'Group share, not px.' }
-        activeGroup:
-          oneOf: [{ type: string, minLength: 1, maxLength: 64 }, { type: 'null' }]
+      description: '409 LAYOUT_REVISION_CONFLICT: the patch carried a stale expectedRevision; currentRevision is the stored revision the client must read before retrying.'
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [code, currentRevision]
+          properties:
+            code: { type: string, enum: [LAYOUT_REVISION_CONFLICT] }
+            currentRevision: { type: integer, format: int64, minimum: 0 }
     ConfigWriteResult:
       type: object
       required: [status, keys]
@@ -10310,7 +10574,7 @@ components:
         isDefault: { type: boolean, description: 'Structurally false on this face; bound rows are excluded from candidates.' }
         bindable: { type: boolean, description: 'Same predicates as the bind write face: active and not a system preset with an immutable cap.' }
         unbindableReason: { type: [string, 'null'], description: 'null when bindable; otherwise AGENT_PRINCIPAL_DISABLED or GUARD_CAP_IMMUTABLE.' }
-    EffectiveCapView: { type: object, additionalProperties: false, required: [principalId, workspaceId, effectiveCap, capSource, provenance, defaultGrants, bound], properties: { principalId: { type: string, format: uuid }, workspaceId: { type: string, format: uuid }, effectiveCap: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'task-448 (D-1286): the LIVE resolveCapFor evaluation (binding atoms retained to the principal effective ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot.' }, capSource: { type: object, additionalProperties: false, required: [binding], properties: { binding: { type: string, enum: [binding-snapshot, role-binding], description: 'Hit source of the binding atoms at the capability-atom layer: binding-snapshot = a cap binding row; role-binding = workspace role grants (no binding row).' } } }, provenance: { type: object, additionalProperties: false, required: [principalGrantIds, bindingGrantIds, grantSources], properties: { principalGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the principal effective atoms.' }, bindingGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the binding atoms (role-binding case; empty for binding-snapshot).' }, grantSources: { type: object, additionalProperties: { type: string, enum: [assigned, preset, spawn, template, credential_binding, agent_default, plugin_binding, org_unit, unknown] }, description: 'task-87: grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty, and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row, extra key = contract drift). Vocabulary: the six persisted ck_grants_source values (assigned/spawn/template/credential_binding/agent_default/plugin_binding; task-933/V186 replaced preset with assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary) and two labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with :252-262), and this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label is kept so a future persisted org-unit row is not mislabelled. unknown is DEFENSIVE ONLY: V38 source NOT NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears only if a mapping-layer/regression hands an out-of-vocabulary string to the read face, and it never falls back to a default such as preset.' } } }, defaultGrants: { type: object, additionalProperties: false, required: [readFace], properties: { readFace: { type: array, items: { type: string }, description: 'P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the atom layer, no role special-case). task-481: the item value is the membership marker token (`workspace-member`), NOT a role-name list.' } } }, bound: { type: boolean, description: 'Whether a cap binding row exists (false = role-binding reach).' } } }
+    EffectiveCapView: { type: object, additionalProperties: false, required: [principalId, workspaceId, effectiveCap, capSource, provenance, defaultGrants, bound], properties: { principalId: { type: string, format: uuid }, workspaceId: { type: string, format: uuid }, effectiveCap: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'task-448 (D-1286): the LIVE resolveCapFor evaluation (binding atoms retained to the principal effective ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot.' }, capSource: { type: object, additionalProperties: false, required: [binding], properties: { binding: { type: string, enum: [binding-snapshot, role-binding], description: 'Hit source of the binding atoms at the capability-atom layer: binding-snapshot = a cap binding row; role-binding = workspace role grants (no binding row).' } } }, provenance: { type: object, additionalProperties: false, required: [principalGrantIds, bindingGrantIds, grantSources], properties: { principalGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the principal effective atoms.' }, bindingGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the binding atoms (role-binding case; empty for binding-snapshot).' }, grantSources: { type: object, additionalProperties: { type: string, enum: [assigned, preset, spawn, template, credential_binding, agent_default, plugin_binding, org_unit, agent_ownership, unknown] }, description: 'task-87: grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty, and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row, extra key = contract drift). Vocabulary: the six persisted ck_grants_source values (assigned/spawn/template/credential_binding/agent_default/plugin_binding; task-933/V186 replaced preset with assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary) and three labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with :252-262), and this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label is kept so a future persisted org-unit row is not mislabelled. agent_ownership is field-derived (D-2002): the AGENT_OWNER_* atoms come from agent_principal.agent_owner_user_id at read time, never from a stored grant row, so this label exists only in the provenance vocabulary. unknown is DEFENSIVE ONLY: V38 source NOT NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears only if a mapping-layer/regression hands an out-of-vocabulary string to the read face, and it never falls back to a default such as preset.' } } }, defaultGrants: { type: object, additionalProperties: false, required: [readFace], properties: { readFace: { type: array, items: { type: string }, description: 'P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the atom layer, no role special-case). task-481: the item value is the membership marker token (`workspace-member`), NOT a role-name list.' } } }, bound: { type: boolean, description: 'Whether a cap binding row exists (false = role-binding reach).' } } }
     AgentMemoryView: { type: object, additionalProperties: false, required: [id, pinned, createdAt, updatedAt, origin, archived, deletedAt, content], properties: { id: { type: string, format: uuid }, origin: { type: string, enum: [manual, run], description: 'PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).' }, pinned: { type: boolean, description: 'Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.' }, createdAt: { type: string, format: date-time, description: 'PLAN-0629 M1-5: when the assertion was first written; an edit keeps it.' }, updatedAt: { type: string, format: date-time }, archived: { type: boolean, description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.' }, deletedAt: { type: [string, 'null'], format: date-time, description: 'When it was archived; null while live.' }, content: { type: string, description: 'Stored (normalized) content; the UI truncates for display.' } } }
     AgentMemoryListResponse: { type: object, additionalProperties: false, required: [memories], properties: { memories: { type: array, items: { $ref: '#/components/schemas/AgentMemoryView' } } } }
     AgentMemoryCreateRequest: { type: object, additionalProperties: false, required: [content], properties: { content: { type: string, minLength: 1, maxLength: 8000, description: 'Normalised server-side (NFC -> trim -> collapse whitespace -> drop zero-width); 1..8000 characters after normalisation.' }, pinned: { type: boolean, default: false, description: 'Only the ui/cli channels may pin; this endpoint is the ui channel.' } } }
@@ -10327,6 +10591,12 @@ components:
     AgentPrincipalSkillBindingListResponse: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgentPrincipalSkillBindingView' } } } }
     AgentPrincipalSkillBindRequest: { type: object, additionalProperties: false, required: [skillId], properties: { skillId: { type: string, format: uuid } } }
     AgentModelRef: { type: object, additionalProperties: false, required: [provider, model], properties: { provider: { type: string, minLength: 1 }, model: { type: string, minLength: 1 } } }
+    AgentOwnerTransferInput:
+      type: object
+      additionalProperties: false
+      required: [newOwnerUserId]
+      properties:
+        newOwnerUserId: { type: string, format: uuid, description: 'Target Agent Owner; must be an ACTIVE human other than the acting principal.' }
     AgentPrincipalCreateRequest: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Agent subject name. 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).' }, templateId: { type: [string, 'null'], format: uuid }, presetIds: { type: [array, 'null'], items: { type: string, format: uuid }, description: 'PLAN-0629 task-12 + D-174/V127: the presets the new principal is bound to. Absent or null means the defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation atom was removed by BL-312, 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated once before the row is written: an unknown id, an instance-administrator preset (any atom in PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The built-in delegation preset for agent principals is AGENT_DELEGATOR (workspace scope, single atom SPAWN_AGENT, V109); WS_OWNER/WS_EDITOR deliberately do not carry SPAWN_AGENT.' }, defaultModelProvider: { type: [string, 'null'], description: 'Model intent only; the principal never holds a provider connection.' }, defaultModelName: { type: [string, 'null'] }, allowedModels: { type: [array, 'null'], items: { $ref: '#/components/schemas/AgentModelRef' }, description: 'null = unrestricted.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 M2 (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE.' } } }
     AgentPrincipalCreateView:
       type: object
@@ -11651,10 +11921,38 @@ components:
         capturedAt: { type: string, description: 'ISO-8601 instant of the merge or of the last write, whichever produced this document.' }
         inheritedFrom: { type: [string, 'null'], description: 'Parent session id when this snapshot was derived from another session rather than merged from the layers; absent for a directly merged session.' }
         updatedBy: { type: [string, 'null'], description: 'Actor of the last snapshot write; absent until something is written.' }
+        boundsRevision: { type: [string, 'null'], description: 'task-1877: content hash over every key''s effective-bounds revision; bumps when any layer bound changes without rewriting user/workspace rows.' }
+        boundsSignature: { type: [string, 'null'], description: 'task-1877: content hash over the per-key effective bounds and their overridable flag, so a client can tell two effective-bound documents apart.' }
+        effectiveBounds:
+          type: object
+          description: 'task-1877: effective (intersected) bounds per fully qualified config key; a client renders these and never infers a range from the declaration alone.'
+          additionalProperties: { $ref: '#/components/schemas/SessionConfigEffectiveBounds' }
         values:
           type: object
           description: 'Per-key entries, keyed by the fully qualified config key (domain.leaf).'
           additionalProperties: { $ref: '#/components/schemas/SessionConfigValue' }
+    SessionConfigEffectiveBounds:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1877: the effective bound for one Session-surface key — the intersection of the
+        declaration constraint with every applicable layer bound (instance ∩ user ∩
+        workspace-default ∩ workspace). Only narrowing is representable: min takes the larger,
+        max the smaller, enums/allowlists intersect, a pattern must be identical everywhere.
+        `sources` names what produced the bound (declaration, instance, user:&lt;id&gt;,
+        workspace-default, workspace:&lt;id&gt;). `overridable=false` is an instance-only guardrail:
+        the Session may display it but cannot own a desired value.
+      properties:
+        min: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        enumValues: { type: array, items: { type: string } }
+        allowlist: { type: array, items: { type: string } }
+        pattern: { type: [string, 'null'] }
+        mode: { type: string, description: 'reject | clamp' }
+        revision: { type: string, description: 'content hash of this effective bound' }
+        overridable: { type: boolean }
+        instanceOnly: { type: boolean }
+        sources: { type: array, items: { type: string } }
     SessionConfigValue:
       type: object
       description: |
@@ -11669,6 +11967,10 @@ components:
         src: { type: string, description: 'Provenance layer of the value: instance | user | workspace-default | workspace | default | env | inherited | session.' }
         clamped: { type: boolean }
         clampedFrom: { type: [string, 'null'], description: 'The value before the constraint narrowed it; present only when clamped is true.' }
+        desired: { type: [string, 'null'], description: 'The Session desired value when it differs from v because a bound narrowed it.' }
+        clampedBy: { type: [string, 'null'], description: 'The key whose bound narrowed this value; present only when clamped is true.' }
+        boundsRevision: { type: [string, 'null'], description: 'Revision of this key''s effective bounds at render time.' }
+        bounds: { oneOf: [{ $ref: '#/components/schemas/SessionConfigEffectiveBounds' }, { type: 'null' }] }
     SessionConfigUpdateRequest:
       type: object
       additionalProperties: false
@@ -13940,6 +14242,144 @@ components:
           type: string
         id:
           type: string
+    CalendarTimeVisibility:
+      type: string
+      enum: [none, busy_only, time_title, full_details]
+      description: |
+        The time axis of calendar visibility. `none` hides the block entirely; `busy_only`
+        exposes only the busy/free interval; `time_title` adds the title; `full_details` allows
+        the detail-field flags to decide field by field.
+    CalendarAudience:
+      type: string
+      enum: [owner, explicit, workspace, org_subtree, org_ancestors, instance_admin]
+    CalendarVisibilityDetails:
+      type: object
+      additionalProperties: false
+      description: Field-level detail visibility; a false field is projected as null/empty.
+      properties:
+        title: { type: boolean }
+        description: { type: boolean }
+        participants: { type: boolean }
+        refs: { type: boolean }
+        conclusion: { type: boolean }
+    CalendarVisibilityManagement:
+      type: object
+      additionalProperties: false
+      properties:
+        readDetails: { type: boolean }
+        writeEvents: { type: boolean }
+        manage: { type: boolean }
+        cancel: { type: boolean }
+    CalendarVisibilitySettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The resolved three-axis visibility of one calendar or occurrence: time visibility,
+        detail-field visibility, and management rights. `audiences` names the groups the
+        calendar is shared with; `explicitPrincipals` names individual principals.
+      required: [timeVisibility, details, management, audiences, explicitPrincipals]
+      properties:
+        timeVisibility:
+          $ref: "#/components/schemas/CalendarTimeVisibility"
+        details:
+          $ref: "#/components/schemas/CalendarVisibilityDetails"
+        management:
+          $ref: "#/components/schemas/CalendarVisibilityManagement"
+        audiences:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarAudience"
+        explicitPrincipals:
+          type: array
+          items:
+            type: string
+            format: uuid
+    CalendarVisibilityOverride:
+      type: object
+      additionalProperties: false
+      description: |
+        Event-level override. Every field is optional; null inherits the calendar default and an
+        explicitly empty `audiences` removes all sharing. The resolved value may only narrow the
+        calendar default. Management rights have no event-level override.
+      properties:
+        timeVisibility:
+          $ref: "#/components/schemas/CalendarTimeVisibility"
+        details:
+          $ref: "#/components/schemas/CalendarVisibilityDetails"
+        audiences:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarAudience"
+    CalendarView:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1856: one identity-bearing calendar. The owner principal is a human or an Agent;
+        `workspaceId` is a sharing/filter scope only, never the owner. `accessGroup` is the
+        caller's relationship (`mine` / `agent` / `member`) and drives the left-side grouping.
+      required:
+        - id
+        - ownerPrincipalKind
+        - ownerPrincipalId
+        - workspaceId
+        - name
+        - timezone
+        - visibilityDefault
+        - effectiveVisibility
+        - accessGroup
+        - detailsVisible
+        - writeEvents
+        - manageCalendar
+        - cancelEvents
+        - defaultCalendar
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerPrincipalKind:
+          type: string
+          enum: [human, agent]
+        ownerPrincipalId:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Sharing/filter scope only; the owner is always a principal.
+        name:
+          type: string
+        timezone:
+          type: string
+        visibilityDefault:
+          $ref: "#/components/schemas/CalendarVisibilitySettings"
+        effectiveVisibility:
+          $ref: "#/components/schemas/CalendarVisibilitySettings"
+        accessGroup:
+          type: string
+          enum: [mine, agent, member]
+        detailsVisible:
+          type: boolean
+        writeEvents:
+          type: boolean
+        manageCalendar:
+          type: boolean
+        cancelEvents:
+          type: boolean
+        defaultCalendar:
+          type: boolean
+        status:
+          type: string
+          enum: [active, archived]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     CalendarCreateRequest:
       type: object
       required:
@@ -13956,6 +14396,14 @@ components:
           type: string
           format: uuid
           nullable: true
+        calendarId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            task-1856: write the occurrence to this identity-bearing calendar. Omitted means the
+            caller's default calendar. A human may only write to the caller's human calendar; an
+            Agent may only write to its own Agent calendar.
         view:
           $ref: "#/components/schemas/CalendarViewKind"
         title:
@@ -13982,6 +14430,13 @@ components:
           $ref: "#/components/schemas/CalendarAgentQuestionPolicy"
         visibility:
           $ref: "#/components/schemas/CalendarVisibility"
+        visibilityOverride:
+          allOf:
+            - $ref: "#/components/schemas/CalendarVisibilityOverride"
+          nullable: true
+          description: |
+            Event-level visibility. Null fields inherit the calendar default; the resolved
+            value may only narrow that default, never widen it.
         occurrenceKey:
           type: string
           maxLength: 200
@@ -14048,6 +14503,9 @@ components:
         - refs
         - preparationEnabled
         - revision
+        - calendarId
+        - masked
+        - effectiveVisibility
       properties:
         id:
           type: string
@@ -14056,6 +14514,10 @@ components:
           type: string
           format: uuid
           nullable: true
+        calendarId:
+          type: string
+          format: uuid
+          description: task-1856 identity-bearing calendar this occurrence belongs to.
         ownerUserId:
           type: string
           format: uuid
@@ -14148,6 +14610,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+        masked:
+          type: boolean
+          description: |
+            True when the effective visibility exposes only the time block. In that case title,
+            description, participants, refs, conclusion, scheduledTaskId and linkedRunId are
+            null/empty, and `maskedReason` explains why.
+        maskedReason:
+          type: string
+          nullable: true
+          enum: [visibility_masked, null]
+          description: Null unless `masked`; currently `visibility_masked`.
+        effectiveVisibility:
+          $ref: "#/components/schemas/CalendarVisibilitySettings"
     CalendarBusyView:
       type: object
       required: [workspaceId, from, to, blocks]
