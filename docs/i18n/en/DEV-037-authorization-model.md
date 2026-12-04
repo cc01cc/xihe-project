@@ -244,9 +244,10 @@ Default action-atom counts for the built-in grant presets ([measured]; this task
 | AGENT_WORKER | 3 | Agent | `policy/SystemGrantPresetCatalog.java` |
 
 - `action:clone` means "may derive a second instance of the same principal", not a separate tool face.
-  Only `AGENT_DELEGATOR` (the Lead-class preset) carries it by default.
+  Only `AGENT_DELEGATOR` (the Lead-class preset) and the `SUPER_ADMIN` mirror carry it by default.
   `AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` do not.
-  An ordinary agent keeps `SPAWN_AGENT` so it can delegate to another agent, but cannot clone itself.
+  `AGENT_USER` keeps `SPAWN_AGENT` so it can delegate to another agent, but cannot clone itself.
+  `AGENT_READER` / `AGENT_WORKER` stay on their DSD-1500 read-only / read-write sets and do not carry `SPAWN_AGENT`.
 
 - `ORG_LEADER` currently exists **only in code comments and the governance whitelist description; no seed has been written (M2-3)**. Do not present it as an available grant preset or a bindable item in UI or documentation.
 

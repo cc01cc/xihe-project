@@ -121,8 +121,9 @@ HardGuard 是代码内置，任何 mode 或规则不可覆盖。
 | AGENT_WORKER | 3 | 代理 |
 
 `action:clone` 表示“允许派生与自己同主体的新实例”，不是独立工具面。
-只有 `AGENT_DELEGATOR`（Lead 类）默认持有它；`AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` 均不持有。
-普通 Agent 保留 `action:SPAWN_AGENT`，用于向其他 Agent 委派，但不能派生同主体副本。
+只有 `AGENT_DELEGATOR`（Lead 类）与 `SUPER_ADMIN` 镜像默认持有它；`AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` 均不持有。
+`AGENT_USER` 保留 `action:SPAWN_AGENT`，用于向其他 Agent 委派，但不能派生同主体副本。
+`AGENT_READER` / `AGENT_WORKER` 按 DSD-1500 保持只读 / 读写最小集，不含 `SPAWN_AGENT`。
 
 判据按调用形态分三种：
 
