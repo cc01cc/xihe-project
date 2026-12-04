@@ -1,8 +1,10 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.chat.SessionProviderDefaults;
+import com.cc01cc.p.xihe.cp.chat.WorkspaceSessionDefaultRoster;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
+import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
@@ -71,8 +73,13 @@ class SessionServiceProviderDefaultsTest {
     @Mock private GrantDefaultService grantDefaultService;
     @Mock private WorkspaceBackendPolicy backendPolicy;
     @Mock private SessionParticipantService sessionParticipantService;
+    @Mock private SessionReadAccess sessionReadAccess;
+    @Mock private WorkspacelessDefaultRoster workspacelessDefaultRoster;
+    @Mock private WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster;
     @Mock private ApiRequestTemplateService apiRequestTemplates;
     @Mock private SessionProviderDefaults sessionProviderDefaults;
+    @Mock private SessionConfigSnapshotService sessionConfigSnapshotService;
+    @Mock private MultiuserUsageService multiuserUsage;
 
     @InjectMocks private SessionService sessionService;
 
@@ -81,6 +88,8 @@ class SessionServiceProviderDefaultsTest {
         // SessionService 有两个 @Autowired 字段（模板服务与默认值解析器），构造器注入覆盖不到。
         ReflectionTestUtils.setField(sessionService, "apiRequestTemplates", apiRequestTemplates);
         ReflectionTestUtils.setField(sessionService, "sessionProviderDefaults", sessionProviderDefaults);
+        ReflectionTestUtils.setField(sessionService, "sessionConfigSnapshotService",
+                sessionConfigSnapshotService);
     }
 
     private static ProviderConnection connection(String provider, long revision) {

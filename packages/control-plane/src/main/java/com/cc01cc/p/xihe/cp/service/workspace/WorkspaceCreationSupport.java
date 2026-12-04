@@ -108,6 +108,9 @@ class WorkspaceCreationSupport {
             s.probe.probeDirectAttach(normalizedStorageMode, normalizedHostPath, normalizedExecutionMode);
         }
 
+        // MULTIUSER-001: idempotent replays above returned before this gate, so only a
+        // genuinely new workspace counts. The gate locks the owner row before counting.
+        s.multiuserUsage.requireWorkspaceCreateAllowed(UUID.fromString(ownerId));
         return s.createWorkspaceLocked(name, description, ownerId, normalizedProfile, normalizedImage,
                 normalizedStorageMode, normalizedHostPath, validatedRoots, normalizedExecutionMode,
                 normalizedIdempotencyKey, requestHash, normalizedEnv);

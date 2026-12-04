@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
@@ -104,6 +105,11 @@ public class WorkspaceMembershipService {
         if (workspaceId == null || userId == null) {
             return Optional.empty();
         }
+        if (users.findById(userId).filter(WorkspaceMembershipService::isActiveHuman).isEmpty()) {
+            // MULTIUSER-001: a disabled/soft-deleted account cannot keep acting through a stale
+            // workspace binding. The binding rows stay for traceability; the identity does not.
+            return Optional.empty();
+        }
         Map<UUID, String> roleNames = roleNamesById();
         return bindings
                 .findBySubjectTypeAndScopeTypeAndScopeId(SUBJECT_USER, AccessScope.WORKSPACE,
@@ -138,14 +144,10 @@ public class WorkspaceMembershipService {
         if (workspaceId == null) {
             return Optional.empty();
         }
-        Map<UUID, String> roleNames = roleNamesById();
-        return bindings
-                .findBySubjectTypeAndScopeTypeAndScopeId(SUBJECT_USER, AccessScope.WORKSPACE,
-                        workspaceId)
-                .stream()
-                .filter(binding -> WorkspaceRole.OWNER == workspaceRoleOf(roleNames, binding))
-                .min(Comparator.comparing(GrantPresetBinding::getGrantedAt))
-                .map(GrantPresetBinding::getSubjectId);
+        return members(workspaceId).stream()
+                .filter(member -> member.role().canonicalName().equals("OWNER"))
+                .min(Comparator.comparing(Member::joinedAt))
+                .map(Member::userId);
     }
 
     /** OWNER count for the last-owner guard. */
@@ -197,7 +199,10 @@ public class WorkspaceMembershipService {
         List<Member> members = new ArrayList<>();
         for (Map.Entry<UUID, BindingFact> entry : boundBySubject.entrySet()) {
             User user = identities.get(entry.getKey());
-            if (user == null) {
+            if (user == null || !isActiveHuman(user)) {
+                // MULTIUSER-001: a soft-deleted or disabled account keeps its binding rows for
+                // traceability, but it is not a member of anything any more. Filtering here (the
+                // single membership seam) also fixes ownerOf/countOwners, which both read members().
                 continue;
             }
             members.add(new Member(user.getId(), user.getUsername(), user.getEmail(),
@@ -300,6 +305,16 @@ public class WorkspaceMembershipService {
     }
 
     private record BindingFact(WorkspaceRole role, Instant joinedAt) {
+    }
+
+    /**
+     * MULTIUSER-001: the lifecycle read predicate, spelled out here instead of relying on
+     * {@code User#isUsable()} so the member face, ownerOf and countOwners all use the exact
+     * contract wording: ACTIVE and not soft-deleted.
+     */
+    private static boolean isActiveHuman(User user) {
+        return user != null && user.getStatus() == UserStatus.ACTIVE
+                && user.getDeletedAt() == null;
     }
 
     /** Unused guard kept for callers that need a stable 403 over the seam (member APIs map their own). */

@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,7 +69,7 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
     private com.cc01cc.p.xihe.cp.config.JwtTokenProvider jwtTokenProvider;
 
 
-    /** The shared TestRestClient uses HttpURLConnection: no PATCH/DELETE and it drops 401 bodies. */
+    /** JdkClientHttpRequestFactory gives us PATCH/DELETE; 4xx stays assertable, 5xx still throws. */
     private TestRestClient api;
 
     /**
@@ -84,15 +85,18 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
                 key.replace("@", "-" + UUID.randomUUID().toString().substring(0, 8) + "@"));
     }
 
+    /**
+     * MULTIUSER-001 fixture hygiene: this class shares one cloned database across methods, and the
+     * finite quota probe must not leak forward. Clear before every method, not only in
+     * {@code @AfterEach}, so a previous failed test cannot poison registration or admin creation
+     * in the next one. The seed-owned {@code agent-config} pointer is intentionally left in place
+     * because this class never writes it.
+     */
     @BeforeEach
     void resetInstanceState() {
+        jdbc.update("DELETE FROM config WHERE layer = 'instance' AND domain = 'multiuser-policy'");
         api = new TestRestClient(new org.springframework.http.client.JdkClientHttpRequestFactory());
-        api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
-                return statusCode.is5xxServerError();
-            }
-        });
+        api.setFailOnServerErrorsOnly();
         emailAlias.clear();
         // PLAN-0610 W4a: an administrator is an instance ADMIN/SUPER_ADMIN binding, so the per-test
         // baseline is "no instance binding at all" (the seeded SUPER_ADMIN included). Each test then
@@ -103,6 +107,12 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("UPDATE users SET status = 'ACTIVE', deleted_at = NULL,"
                 + " token_version = 0, session_version = 0");
         jdbc.update("UPDATE instance_owner SET owner_user_id = NULL, assigned_at = NULL, assigned_by = NULL");
+    }
+
+    /** Defensive symmetry: also clear after a method, so a failed assertion cannot leave a finite cap. */
+    @AfterEach
+    void clearMultiuserPolicy() {
+        jdbc.update("DELETE FROM config WHERE layer = 'instance' AND domain = 'multiuser-policy'");
     }
 
     // ── V2: the dual-channel matrix (contract §4) ────────────────────────────
@@ -408,6 +418,49 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
                 + " AND resource_id = ?", Integer.class, newUserId));
     }
 
+    /**
+     * MULTIUSER-001: the account-create door consults the instance policy before saving. Cap 0
+     * (unlimited) is the default and must not change the existing 201; a positive cap refuses the
+     * next account with the stable {@code 409 PRINCIPAL_QUOTA_EXCEEDED} code.
+     */
+    @Test
+    void userCreateDoorHonoursUnlimitedAndHardCap() throws Exception {
+        String adminToken = adminWithOwner();
+        int baseline = jdbc.queryForObject(
+                "SELECT count(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE'",
+                Integer.class);
+
+        setMultiuserPolicy("maxUsers", "0");
+        ResponseEntity<String> unlimited = post(
+                Map.of("email", actualEmail("quota-unlimited@test.com")),
+                "/api/v1/users", adminToken);
+        assertEquals(HttpStatus.CREATED, unlimited.getStatusCode(), unlimited.getBody());
+
+        int afterUnlimited = jdbc.queryForObject(
+                "SELECT count(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE'",
+                Integer.class);
+        setMultiuserPolicy("maxUsers", Integer.toString(afterUnlimited));
+        ResponseEntity<String> refused = post(
+                Map.of("email", actualEmail("quota-refused@test.com")),
+                "/api/v1/users", adminToken);
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode());
+        assertTrue(refused.getBody().contains("PRINCIPAL_QUOTA_EXCEEDED"), refused.getBody());
+        assertEquals(afterUnlimited, jdbc.queryForObject(
+                "SELECT count(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE'",
+                Integer.class), "a refused create must not insert a row");
+        setMultiuserPolicy("maxUsers", "0");
+        assertTrue(baseline > 0);
+    }
+
+    private void setMultiuserPolicy(String key, String value) {
+        jdbc.update("DELETE FROM config WHERE layer = 'instance'"
+                + " AND domain = 'multiuser-policy' AND config_key = ?", key);
+        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value,"
+                        + " updated_by, updated_at, created_at)"
+                        + " VALUES (?, 'instance', 'multiuser-policy', ?, ?, 'test', now(), now())",
+                UUID.randomUUID(), key, value);
+    }
+
     // ── V5: guards ──────────────────────────────────────────────────────────
 
     /**
@@ -457,6 +510,11 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
      * V5 concurrency: "demote the other ADMIN" and "disable the owner" race. Both
      * paths take the same instance lock and count only usable admins, so the
      * terminal state keeps at least one usable ADMIN and nothing answers 503/500.
+     *
+     * <p>The demotion is a binding-preset write, not the retired {@code PATCH /users/{id}/role}
+     * front door (PLAN-0610 W3-2b). Racing it through the role controller would exercise a URI
+     * that is guaranteed to 404 before either guard runs, so the fixture uses the current
+     * elevation surface instead.
      */
     @Test
     void concurrentDemoteAndDisableKeepOneUsableAdmin() throws Exception {
@@ -477,7 +535,8 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
             List<Callable<ResponseEntity<String>>> tasks = new ArrayList<>();
             tasks.add(() -> {
                 barrier.await(10, TimeUnit.SECONDS);
-                return patchRole(demoting, demoteTarget, "USER");
+                demoteInstanceRole(demoteTarget, "USER");
+                return ResponseEntity.ok().build();
             });
             tasks.add(() -> {
                 barrier.await(10, TimeUnit.SECONDS);
@@ -525,8 +584,8 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
         // workspace OWNER: own plane OK, instance plane refused.
         assertEquals(HttpStatus.OK,
                 get(workspaceOwnerToken, "/api/v1/workspaces/" + workspaceId + "/members").getStatusCode());
-        assertEquals(HttpStatus.NOT_FOUND, patchRole(workspaceOwnerToken, workspaceOwnerId, "ADMIN")
-                .getStatusCode(), "PLAN-0610 W3-2b: the instance role surface is retired");
+        assertEquals(HttpStatus.NOT_FOUND, statusOfRetiredRoleSurface(workspaceOwnerToken),
+                "PLAN-0610 W3-2b: the instance role surface is retired");
         assertEquals(HttpStatus.FORBIDDEN, patchStatus(workspaceOwnerToken, workspaceOwnerId, "DISABLED")
                 .getStatusCode(), "a workspace OWNER must not reach the instance status surface");
         ResponseEntity<String> ownerAttempt = api.exchange(url("/api/v1/instance/owner"), HttpMethod.PUT,
@@ -589,6 +648,15 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
         // WorkspaceMemberControllerContractTest#adminUser does.
         roleGrantMaterializer.materializeSubject("user", UUID.fromString(userId), null, null);
         authzContext.invalidate(UUID.fromString(userId));
+    }
+
+    /**
+     * PLAN-0610 W3-2b removed the legacy role field and its controller. Fixture-only demotion
+     * therefore writes the binding row the product still reads; the race remains a real
+     * concurrent guard check, while the retired URI absence has its own assertion below.
+     */
+    private void demoteInstanceRole(String userId, String roleName) {
+        grantInstanceRole(userId, roleName);
     }
 
     /** Promotes a freshly registered account to ADMIN and returns its email (for a re-login). */
@@ -682,9 +750,10 @@ class UserAdminIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of("status", status), authHeaders(token)), String.class);
     }
 
-    private ResponseEntity<String> patchRole(String token, String targetUserId, String role) {
-        return api.exchange(url("/api/v1/users/" + targetUserId + "/role"), HttpMethod.PATCH,
-                new HttpEntity<>(Map.of("role", role), authHeaders(token)), String.class);
+    /** PLAN-0610 W3-2b retired the front door itself; probe the flattened absence via HTTP semantics. */
+    private org.springframework.http.HttpStatusCode statusOfRetiredRoleSurface(String token) {
+        return api.exchange(url("/api/v1/users/" + UUID.randomUUID() + "/role"), HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("role", "ADMIN"), authHeaders(token)), String.class).getStatusCode();
     }
 
     private ResponseEntity<String> delete(String path, String token) {

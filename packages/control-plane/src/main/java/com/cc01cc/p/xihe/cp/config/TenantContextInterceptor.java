@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * PLAN-0559: resolve the request workspace from {@code X-Workspace-Id}.
@@ -32,6 +34,9 @@ import java.util.UUID;
 public class TenantContextInterceptor implements HandlerInterceptor {
 
     private static final Logger logger = LoggerFactory.getLogger(TenantContextInterceptor.class);
+    /** task-1863: the path-addressed workspace config face owns its workspace, not the header. */
+    private static final Pattern WORKSPACE_CONFIG_PATH =
+            Pattern.compile("^/api/v1/workspaces/([^/]+)/config(?:/|$)");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final AccessTokenAuthenticator tokenAuthenticator;
@@ -79,7 +84,23 @@ public class TenantContextInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        String headerWorkspaceId = request.getHeader("X-Workspace-Id");
+        String pathWorkspaceId = workspaceConfigPathId(request.getRequestURI());
+        String headerWorkspaceId = pathWorkspaceId != null
+                ? null
+                : request.getHeader("X-Workspace-Id");
+        if (pathWorkspaceId != null) {
+            try {
+                String workspaceId = TenantContext.normalizeWorkspaceId(pathWorkspaceId);
+                if (!workspaceService.isWorkspaceMember(workspaceId, userId)) {
+                    return reject(response, HttpStatus.FORBIDDEN, "WORKSPACE_FORBIDDEN",
+                            "Workspace access denied");
+                }
+                applyWorkspace(workspaceId, userId, "path");
+                return enforceWorkspaceRole(request, response);
+            } catch (CpApiException e) {
+                return reject(response, e.getStatus(), e.getCode(), e.getMessage());
+            }
+        }
         if (headerWorkspaceId != null && !headerWorkspaceId.isBlank()) {
             try {
                 String workspaceId = TenantContext.normalizeWorkspaceId(headerWorkspaceId);
@@ -125,6 +146,14 @@ public class TenantContextInterceptor implements HandlerInterceptor {
             return enforceWorkspaceRole(request, response);
         }
         return true;
+    }
+
+    private static String workspaceConfigPathId(String uri) {
+        if (uri == null) {
+            return null;
+        }
+        Matcher matcher = WORKSPACE_CONFIG_PATH.matcher(uri);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     /**

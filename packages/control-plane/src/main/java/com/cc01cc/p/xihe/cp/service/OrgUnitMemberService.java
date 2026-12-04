@@ -3,21 +3,17 @@ package com.cc01cc.p.xihe.cp.service;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.instance.OrgUnitWireView;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -66,19 +62,23 @@ public class OrgUnitMemberService {
     private final OrgUnitAccess access;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
-    private final UserRepository users;
     private final AgentPrincipalRepository principals;
+    private final UserLifecycleService userLifecycle;
+    private final AgentLifecycleService agentLifecycle;
 
     public OrgUnitMemberService(OrgUnitReadRepository units, OrgUnitMemberRepository members,
                                 OrgUnitAccess access, AuditLogger audit, ObjectMapper objectMapper,
-                                UserRepository users, AgentPrincipalRepository principals) {
+                                AgentPrincipalRepository principals,
+                                UserLifecycleService userLifecycle,
+                                AgentLifecycleService agentLifecycle) {
         this.units = units;
         this.members = members;
         this.access = access;
         this.audit = audit;
         this.objectMapper = objectMapper;
-        this.users = users;
         this.principals = principals;
+        this.userLifecycle = userLifecycle;
+        this.agentLifecycle = agentLifecycle;
     }
 
     @Transactional
@@ -169,7 +169,9 @@ public class OrgUnitMemberService {
                     "that subject is not a member of this org unit");
         }
 
-        boolean alreadyDeactivated = deactivateSubject(memberKind, memberId);
+        boolean alreadyDeactivated = "human".equals(memberKind)
+                ? userLifecycle.deactivateForOrgRemoval(access.currentActorId(), memberId)
+                : agentLifecycle.disable(UUID.fromString(access.currentActorId()), memberId);
         members.removeAll(memberKind, memberId);
 
         ObjectNode detail = objectMapper.createObjectNode();
@@ -183,40 +185,14 @@ public class OrgUnitMemberService {
     }
 
     /**
-     * Deactivate the subject row itself. Humans use the existing soft-delete contract
-     * (`deleted_at` implies `status = DISABLED`, V86) and both epochs are bumped so access and
-     * refresh tokens die in the same transaction (PLAN-0581 §4). Agent principals use
-     * `disabled_at`, the same column the principal admin face writes.
+     * Agent principals use {@code disabled_at}, the same column the principal admin face writes.
+     * The human branch deliberately delegates to {@link UserLifecycleService}: R31 made "remove"
+     * mean "deactivate the account", so it must share the same self/owner/last-admin/workspace-owner
+     * guards as the admin face instead of writing the columns directly.
      *
      * @return true when the subject was already deactivated (a legacy row whose membership outlived
      *     the account), false when this call performed the transition.
      */
-    private boolean deactivateSubject(String memberKind, UUID memberId) {
-        if ("human".equals(memberKind)) {
-            User user = users.findById(memberId).orElseThrow(() -> new CpApiException(
-                    HttpStatus.NOT_FOUND, "ORG_UNIT_MEMBER_NOT_FOUND",
-                    "that subject is not a member of this org unit"));
-            if (user.getDeletedAt() != null) {
-                return true;
-            }
-            user.setDeletedAt(Instant.now());
-            user.setStatus(UserStatus.DISABLED);
-            user.bumpTokenVersion();
-            user.bumpSessionVersion();
-            users.save(user);
-            return false;
-        }
-        AgentPrincipal principal = principals.findById(memberId).orElseThrow(() -> new CpApiException(
-                HttpStatus.NOT_FOUND, "ORG_UNIT_MEMBER_NOT_FOUND",
-                "that subject is not a member of this org unit"));
-        if (principal.getDisabledAt() != null) {
-            return true;
-        }
-        principal.setDisabledAt(Instant.now());
-        principals.save(principal);
-        return false;
-    }
-
     private OrgUnitReadRepository.UnitRow requireUnit(String unitIdValue, OrgUnitAccess.Scope scope) {
         UUID unitId = OrgUnitAccess.parseUuid(unitIdValue, "INVALID_ORG_UNIT_ID");
         if (unitId == null) {

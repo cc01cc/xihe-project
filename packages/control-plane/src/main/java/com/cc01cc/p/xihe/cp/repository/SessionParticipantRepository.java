@@ -50,6 +50,9 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
     List<SessionParticipant> findByPrincipalKindAndPrincipalIdAndRole(String principalKind,
                                                                      UUID principalId, String role);
 
+    /** D-2002: disable has to stop every session row of an Agent, not only its primary roster row. */
+    List<SessionParticipant> findByPrincipalKindAndPrincipalId(String principalKind, UUID principalId);
+
     /**
      * task-134: batched "is this caller an invited HUMAN participant" — the read-visibility arm that
      * is <b>not</b> the count (PLAN-0668 D1b: the count face and the content face must not share one

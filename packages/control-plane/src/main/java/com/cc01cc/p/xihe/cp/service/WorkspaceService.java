@@ -97,6 +97,11 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
     final WorkspaceMaterializationSupport materialization;
     final WorkspaceProbeSupport probe;
     final WorkspaceEnvPolicy envPolicy;
+    /**
+     * MULTIUSER-001: the workspace-count gate. The workspace slice is reachable from the
+     * multiuser read face only through repositories, so a direct constructor edge is safe.
+     */
+    final MultiuserUsageService multiuserUsage;
     public WorkspaceService(WorkspaceRepository workspaceRepository,
                             WorkspaceRootRepository workspaceRootRepository,
                             WorkspaceMembershipService memberships,
@@ -114,7 +119,8 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
                             org.springframework.beans.factory.ObjectProvider<AgentPrincipalService> agentPrincipals,
                             com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository workspaceAgents,
                             org.springframework.transaction.PlatformTransactionManager transactionManager,
-                            WorkspaceEnvPolicy envPolicy) {
+                            WorkspaceEnvPolicy envPolicy,
+                            MultiuserUsageService multiuserUsage) {
         this.workspaceRepository = workspaceRepository;
         this.workspaceRootRepository = workspaceRootRepository;
         this.memberships = memberships;
@@ -146,6 +152,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
         this.materialization = new WorkspaceMaterializationSupport(this);
         this.probe = new WorkspaceProbeSupport(this);
         this.envPolicy = envPolicy;
+        this.multiuserUsage = multiuserUsage;
     }
 
     /** The interceptor and /workspaces/current view of {@link #firstActiveWorkspace}. */

@@ -89,6 +89,8 @@ public class SessionService {
     private final WorkspacelessDefaultRoster workspacelessDefaultRoster;
     /** task-1477: snapshots the workspace default roster into a new workspace-bound session. */
     private final WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster;
+    /** MULTIUSER-001: hard active-session gate; {@code 0 = unlimited} keeps current behaviour. */
+    private final MultiuserUsageService multiuserUsage;
 
     /** DEV-017 §3 / task-1520: computes and freezes the session configuration document. */
     @org.springframework.beans.factory.annotation.Autowired
@@ -112,7 +114,8 @@ public class SessionService {
             SessionParticipantService sessionParticipantService,
             SessionReadAccess sessionReadAccess,
             WorkspacelessDefaultRoster workspacelessDefaultRoster,
-            WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster) {
+            WorkspaceSessionDefaultRoster workspaceSessionDefaultRoster,
+            MultiuserUsageService multiuserUsage) {
         this.sessionRepository = sessionRepository;
         this.forkRequestRepository = forkRequestRepository;
         this.sessionBranchRepository = sessionBranchRepository;
@@ -132,6 +135,7 @@ public class SessionService {
         this.sessionReadAccess = sessionReadAccess;
         this.workspacelessDefaultRoster = workspacelessDefaultRoster;
         this.workspaceSessionDefaultRoster = workspaceSessionDefaultRoster;
+        this.multiuserUsage = multiuserUsage;
     }
 
     @Transactional(readOnly = true)
@@ -276,6 +280,7 @@ public class SessionService {
         if (workspaceId != null && agentPrincipalId != null && !agentPrincipalId.isBlank()) {
             agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
         }
+        multiuserUsage.requireSessionCreateAllowed(UUID.fromString(userId));
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
         // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
@@ -375,6 +380,7 @@ public class SessionService {
 
         // task-1373: no per-Session cap column any more; keep the D-49 active-binding gate only.
         agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
+        multiuserUsage.requireSessionCreateAllowed(UUID.fromString(userId));
         Session child = new Session(workspaceId, userId, normalizeTitle("Fork of " + source.getTitle()));
         child.setId(childSessionId);
         child.setModelProvider(source.getModelProvider());
@@ -419,6 +425,7 @@ public class SessionService {
         if (sessionRepository.findById(UUID.fromString(sessionId)).isPresent()) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_ALREADY_EXISTS", "Session already exists");
         }
+        multiuserUsage.requireSessionCreateAllowed(UUID.fromString(userId));
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.fromString(sessionId));
         session.setModelProvider(modelProvider);

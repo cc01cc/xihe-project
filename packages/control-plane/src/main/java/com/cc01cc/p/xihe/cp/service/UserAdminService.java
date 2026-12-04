@@ -10,14 +10,12 @@ import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.UserStatus;
-import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -83,6 +81,10 @@ public class UserAdminService {
     private final TransactionTemplate auditTransaction;
     /** PLAN-0610 W3-2b: binding-backed capabilities replace the legacy {@code role} on the wire. */
     private final CapabilityProjectionService capabilityProjection;
+    /** MULTIUSER-001: the one lifecycle writer (disable/delete guards + owned-agent cleanup). */
+    private final UserLifecycleService lifecycle;
+    /** MULTIUSER-001: the hard account-count gate; {@code 0 = unlimited} keeps current behaviour. */
+    private final MultiuserUsageService multiuserUsage;
 
     public UserAdminService(UserRepository users,
                             InstanceOwnerRepository owners,
@@ -92,6 +94,8 @@ public class UserAdminService {
                             AuditLogger audit,
                             DbLockTimeout dbLockTimeout,
                             CapabilityProjectionService capabilityProjection,
+                            UserLifecycleService lifecycle,
+                            MultiuserUsageService multiuserUsage,
                             PlatformTransactionManager transactionManager) {
         this.users = users;
         this.owners = owners;
@@ -101,6 +105,8 @@ public class UserAdminService {
         this.audit = audit;
         this.dbLockTimeout = dbLockTimeout;
         this.capabilityProjection = capabilityProjection;
+        this.lifecycle = lifecycle;
+        this.multiuserUsage = multiuserUsage;
         this.auditTransaction = new TransactionTemplate(transactionManager);
         this.auditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -171,38 +177,7 @@ public class UserAdminService {
      */
     @Transactional
     public UserAdminView changeStatus(String actorUserId, UUID targetUserId, UserStatus newStatus) {
-        if (newStatus == null) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_STATUS",
-                    "status must be ACTIVE or DISABLED");
-        }
-        dbLockTimeout.apply();
-        UUID ownerUserId = lockInstanceOwner();
-        User target = lockTarget(targetUserId);
-        // Soft delete is irreversible (decision #3): a re-enable would violate
-        // ck_users_deleted_status (deleted_at non-null requires status=DISABLED) and
-        // surface as an unmapped 500. The API layer therefore refuses it explicitly —
-        // the DB CHECK stays as the safety net, not as the error contract.
-        requireNotDeleted(target);
-
-        if (target.getStatus() == newStatus) {
-            // No-op: a retry (or a click on the current state) must not kick the
-            // user out of an otherwise healthy session.
-            return UserAdminView.from(target);
-        }
-        UserStatus previous = target.getStatus();
-        if (newStatus == UserStatus.DISABLED) {
-            guard(actorUserId, target, ownerUserId, true);
-            target.setStatus(UserStatus.DISABLED);
-            revokeSessions(target);
-        } else {
-            target.setStatus(UserStatus.ACTIVE);
-        }
-        User saved = users.save(target);
-        audit.recordDurableChange(actorUserId, null, "user_status_changed", RESOURCE_TYPE,
-                saved.getId().toString(), "from=" + previous + " to=" + newStatus);
-        logger.info("[LIFECYCLE] service=cp event=user_status_changed target={} from={} to={}",
-                saved.getId(), previous, newStatus);
-        return UserAdminView.from(saved);
+        return UserAdminView.from(lifecycle.changeStatus(actorUserId, targetUserId, newStatus));
     }
 
     /**
@@ -223,23 +198,7 @@ public class UserAdminService {
      */
     @Transactional
     public void softDelete(String actorUserId, UUID targetUserId) {
-        dbLockTimeout.apply();
-        UUID ownerUserId = lockInstanceOwner();
-        User target = lockTarget(targetUserId);
-        if (target.getDeletedAt() != null) {
-            return;
-        }
-        guard(actorUserId, target, ownerUserId, true);
-        target.setDeletedAt(Instant.now());
-        target.setStatus(UserStatus.DISABLED);
-        revokeSessions(target);
-        User saved = users.save(target);
-        int bindingsRemoved = bindings.deleteBySubject(AuthzContext.SUBJECT_USER, saved.getId());
-        audit.recordDurableChange(actorUserId, null, "user_soft_deleted", RESOURCE_TYPE,
-                saved.getId().toString(),
-                "from=ACTIVE to=DISABLED bindings_removed=" + bindingsRemoved);
-        logger.info("[LIFECYCLE] service=cp event=user_soft_deleted target={} bindingsRemoved={}",
-                saved.getId(), bindingsRemoved);
+        lifecycle.softDelete(actorUserId, targetUserId);
     }
 
     /**
@@ -289,6 +248,7 @@ public class UserAdminService {
         // PLAN-0610 W3-2b/W4a: creation is "create account + assign the USER instance binding". The
         // retired role field is not accepted, and {@code users.role} is no longer written at all —
         // elevation is a role-binding write, not a create flag.
+        multiuserUsage.requireUserCreateAllowed();
         String resolvedUsername = resolveUsername(username, normalizedEmail);
 
         String temporaryPassword = (rawPassword == null || rawPassword.isBlank())

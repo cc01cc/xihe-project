@@ -29,6 +29,13 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     List<ScheduledTask> findByStatusAndNextFireAtBeforeOrderByNextFireAtAsc(
             String status, Instant before);
 
+    /** D-2002: lifecycle disable cancels time sources created by this Agent. */
+    @Query("select t from ScheduledTask t where t.agentPrincipalId = :principalId "
+            + "and t.status in :statuses")
+    List<ScheduledTask> findByAgentPrincipalIdAndStatusIn(
+            @Param("principalId") UUID principalId,
+            @Param("statuses") Collection<String> statuses);
+
     /** task-1712: the only due discovery query; disabled and non-scheduled rows are invisible. */
     @Query("select t from ScheduledTask t where t.status = 'scheduled' and t.enabled = true "
             + "and t.nextFireAt < :now order by t.nextFireAt asc")

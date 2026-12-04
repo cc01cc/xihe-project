@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.UUID;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 import com.cc01cc.p.xihe.cp.entity.User;
@@ -31,5 +32,10 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(UUID id);
+
+    /** D-2002: creation/transfer must freeze an ACTIVE, non-soft-deleted human as Agent Owner. */
+    @Query("select u from User u where u.id = :id and u.status = com.cc01cc.p.xihe.cp.entity.UserStatus.ACTIVE"
+            + " and u.deletedAt is null")
+    Optional<User> findUsableHumanById(@Param("id") UUID id);
 
 }

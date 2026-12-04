@@ -32,7 +32,8 @@ public final class ConfigPolicy {
     public static final Set<String> DOMAINS = Set.of(
         "model-config", "embedding", "rag",
         "agent-config", "agent-profile", "user-preference", "logging",
-        "approval-policy", "context-templates", "pricing", "job-policy");
+        "approval-policy", "context-templates", "pricing", "job-policy",
+        "multiuser-policy");
 
     /** PLAN-0554: the 9 domains exposed by the settings UI. */
     public static final Set<String> UI_DOMAINS = Set.of(

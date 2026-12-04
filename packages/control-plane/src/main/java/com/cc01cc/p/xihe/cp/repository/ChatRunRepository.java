@@ -91,6 +91,11 @@ public interface ChatRunRepository extends JpaRepository<ChatRun, UUID> {
     /** PLAN-0352 T1.2：会话删除路径枚举非终态 run（含 cancelling）。 */
     List<ChatRun> findBySessionIdAndStatusIn(String sessionId, Collection<String> statuses);
 
+    /** task-1855: lifecycle disable must cancel/drain every live run of this principal. */
+    @Query("select r from ChatRun r where r.agentPrincipalId = :principalId and r.status in :statuses")
+    List<ChatRun> findByAgentPrincipalIdAndStatusIn(@Param("principalId") UUID principalId,
+                                                    @Param("statuses") Collection<String> statuses);
+
     /**
      * PLAN-0464 T2.1: read surface behind {@code GET /chat/sessions/{id}/runs}
      * — newest first, caller-bounded page (replaces listOperations as the
