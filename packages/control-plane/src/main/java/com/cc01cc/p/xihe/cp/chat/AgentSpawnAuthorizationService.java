@@ -101,11 +101,11 @@ public class AgentSpawnAuthorizationService {
                 invocation.userId(), invocation.workspaceId(), invocation.parentSessionId());
         List<String> hierarchy = spawnHierarchyResources(invocation);
         String policyBody = spawnPolicyBody(invocation, hierarchy);
-        // task-935 / task-961: an explicit target is a delegation to that principal, so only the
-        // spawn face is evaluated. No target keeps the old self-spawn meaning (分身) and AND-s
-        // `action:clone`. The human delegation arm never asks for clone: human presets do not
-        // carry it, and its target is always explicit.
-        List<String> extraActionClasses = !userOnly && invocation.targetAgentPrincipalId() == null
+        // task-935 / task-961 + CLONE ruling: self-derivation is "no target" OR "target == caller".
+        // An explicit different target is delegation to that principal, so only the spawn face is
+        // evaluated. The human delegation arm never asks for clone: its target is always explicit
+        // and human presets do not carry it.
+        List<String> extraActionClasses = !userOnly && selfDerive(invocation)
                 ? List.of(ToolFaceRegistry.ACTION_CLONE)
                 : List.of();
         boolean allowed = policy.allowsByGrant(context, tool, policyBody,
@@ -162,15 +162,17 @@ public class AgentSpawnAuthorizationService {
      *
      * <p>When the call names an explicit target, that target's unit subtree is the resource;
      * otherwise the calling agent's own subtree is. An agent/target with no unit row gets no
-     * hierarchy resource (the existing grant path still applies).</p>
+     * hierarchy resource (the existing grant path still applies). A target equal to the caller
+     * still resolves the caller's own subtree, so self-derivation keeps the same resource shape
+     * as the no-target call.</p>
      */
     private List<String> spawnHierarchyResources(ChatSubmissionService.SpawnInvocation invocation) {
         if (orgUnitMembers == null || orgUnits == null) {
             return List.of();
         }
-        String subject = invocation.targetAgentPrincipalId() != null
-                ? invocation.targetAgentPrincipalId()
-                : invocation.principalId();
+        String subject = selfDerive(invocation)
+                ? invocation.principalId()
+                : invocation.targetAgentPrincipalId();
         if (subject == null || subject.isBlank()) {
             return List.of();
         }
@@ -200,7 +202,7 @@ public class AgentSpawnAuthorizationService {
      */
     private static String spawnPolicyBody(ChatSubmissionService.SpawnInvocation invocation,
                                           List<String> hierarchy) {
-        if (invocation.targetAgentPrincipalId() == null || hierarchy.isEmpty()) {
+        if (selfDerive(invocation) || hierarchy.isEmpty()) {
             return invocation.authorizationBody();
         }
         try {
@@ -283,6 +285,20 @@ public class AgentSpawnAuthorizationService {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** CLONE ruling: no target, or a target naming the caller, is self-derivation. */
+    private static boolean selfDerive(ChatSubmissionService.SpawnInvocation invocation) {
+        return invocation.targetAgentPrincipalId() == null
+                || samePrincipal(invocation.targetAgentPrincipalId(), invocation.principalId());
+    }
+
+    /** Principal ids are UUIDs on the agent arm; compare canonically, never by raw text. */
+    private static boolean samePrincipal(String a, String b) {
+        if (a == null || b == null || a.isBlank() || b.isBlank()) {
+            return false;
+        }
+        return a.trim().equalsIgnoreCase(b.trim());
     }
 
     public record GateResult(boolean allowed, ChatSubmissionService.SpawnAuthorization authorization,

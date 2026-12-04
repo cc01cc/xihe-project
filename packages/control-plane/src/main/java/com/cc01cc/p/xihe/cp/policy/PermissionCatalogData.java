@@ -230,13 +230,16 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_DELETE),
                 wildcard(ToolFaceRegistry.ACTION_NETWORK),
+                // CLONE ruling: the ordinary agent may delegate to ANOTHER agent, but may not
+                // derive a second instance of itself; that self-derivation atom stays on the
+                // AGENT_DELEGATOR (Lead) preset only.
+                wildcard(ToolFaceRegistry.ACTION_SPAWN_AGENT),
                 wildcard(ToolFaceRegistry.ACTION_PLUGIN_INVOKE),
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
-                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
-                wildcard(ToolFaceRegistry.ACTION_CLONE));
+                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
 
         /** Registration defaults; ADMIN and SUPER_ADMIN inherit these through their seed concat. */
         private static final List<SystemGrantPresetCatalog.AtomRef> USER_DEFAULT_ATOMS = concat(
@@ -396,8 +399,7 @@ final class PermissionCatalogData {
                                 + "preset (WS_VIEWER's counterpart for agent principals).",
                         List.of(
                                 wildcard(ToolFaceRegistry.ACTION_READ),
-                                wildcard(ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME),
-                                wildcard(ToolFaceRegistry.ACTION_CLONE))),
+                                wildcard(ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME))),
                 new SystemGrantPresetCatalog.PresetSeed(
                         SystemGrantPresetCatalog.AGENT_WORKER_ID,
                         SystemGrantPresetCatalog.AGENT_WORKER,
@@ -407,8 +409,7 @@ final class PermissionCatalogData {
                         List.of(
                                 wildcard(ToolFaceRegistry.ACTION_READ),
                                 wildcard(ToolFaceRegistry.ACTION_WRITE),
-                                wildcard(ToolFaceRegistry.ACTION_DELETE),
-                                wildcard(ToolFaceRegistry.ACTION_CLONE))),
+                                wildcard(ToolFaceRegistry.ACTION_DELETE))),
                 new SystemGrantPresetCatalog.PresetSeed(
                         SystemGrantPresetCatalog.WS_RUNNER_ID,
                         SystemGrantPresetCatalog.WS_RUNNER,

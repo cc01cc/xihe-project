@@ -234,4 +234,68 @@ class AgentSpawnAuthorizationServiceTest {
         verify(delegationBudget, never()).precheckBeforeApproval(any(), any(), any());
         verify(approvals, never()).recordGatePending(any(), any(), any(), any(), any(), any(), any());
     }
+
+    @Test
+    void explicitSelfTargetHoldingOnlySpawnAgentButNotCloneIsDenied() {
+        // CLONE ruling: an explicit target naming the caller must not fall into the "other target"
+        // branch. This is the regression that let self-derivation bypass clone.
+        String toolCallId = "33333333-3333-3333-3333-333333333333";
+        ChatSubmissionService.SpawnInvocation selfTarget =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(), toolCallId,
+                        invocation.parentSessionId(), invocation.mcpInvocationId(), "user-1",
+                        WORKSPACE_ID, PRINCIPAL_ID, "canonical-body", PRINCIPAL_ID);
+        when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(false);
+
+        com.cc01cc.p.xihe.cp.config.CpApiException thrown = assertThrows(
+                com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> service.authorize(selfTarget, "grant-1"));
+
+        assertEquals("FORBIDDEN", thrown.getCode());
+        verify(approvals, never()).recordGatePending(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void explicitDifferentTargetDoesNotAskForClone() {
+        // Counter-evidence: delegation to another principal still requires only the spawn face.
+        String otherPrincipal = "99999999-9999-4999-8999-999999999999";
+        ChatSubmissionService.SpawnInvocation otherTarget =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(),
+                        invocation.toolCallId(), invocation.parentSessionId(),
+                        invocation.mcpInvocationId(), "user-1", WORKSPACE_ID, PRINCIPAL_ID,
+                        "canonical-body", otherPrincipal);
+        UUID unitId = UUID.randomUUID();
+        when(orgUnitMembers.findUnitOf("agent_principal", UUID.fromString(otherPrincipal)))
+                .thenReturn(Optional.of(unitId));
+        when(orgUnits.findUnit(unitId)).thenReturn(Optional.of(
+                new OrgUnitReadRepository.UnitRow(unitId, null, "team", null, "root.team", 1)));
+
+        service.authorize(otherTarget, "grant-1");
+
+        ArgumentCaptor<List<String>> actions = ArgumentCaptor.forClass(List.class);
+        verify(policy).allowsByGrant(any(PolicyContext.class),
+                eq(ChatSubmissionService.SPAWN_TOOL_NAME), anyString(), anyString(),
+                anyString(), anyString(), eq(false), any(), actions.capture());
+        assertTrue(actions.getValue().isEmpty(),
+                "delegation to a different principal must not ask for clone");
+    }
+
+    @Test
+    void humanDelegationNeverAppendsClone() {
+        when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(true);
+        when(policy.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                isNull(), anyString(), anyString()))
+                .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
+                        "manual", "allowed"));
+
+        service.authorizeUserSpawn(invocation, "grant-1");
+
+        ArgumentCaptor<List<String>> actions = ArgumentCaptor.forClass(List.class);
+        verify(policy).allowsByGrant(any(PolicyContext.class),
+                eq(ChatSubmissionService.SPAWN_TOOL_NAME), anyString(), anyString(),
+                anyString(), anyString(), eq(true), any(), actions.capture());
+        assertTrue(actions.getValue().isEmpty(),
+                "the human delegation arm must never append clone");
+    }
 }

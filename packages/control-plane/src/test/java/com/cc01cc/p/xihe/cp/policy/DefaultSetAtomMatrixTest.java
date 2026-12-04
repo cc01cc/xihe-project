@@ -156,16 +156,18 @@ class DefaultSetAtomMatrixTest {
 
     @Test
     void cloneIsAgentOnlyByDefault() {
-        // task-935 / D-1935: deriving a second instance of an agent is allowed by default;
-        // a human account's default sets do not carry it. SUPER_ADMIN is the mirror obligation
-        // (every catalog atom, DefaultSetMigrationParityTest), not a human default.
+        // CLONE ruling: only the Lead-class delegator preset derives a second instance of itself
+        // by default. Ordinary agent presets keep SPAWN_AGENT (delegate to another principal) but
+        // must not carry clone. Human presets never carry it either; SUPER_ADMIN mirrors every
+        // catalog atom (DefaultSetMigrationParityTest), not a human default.
         String clone = com.cc01cc.p.xihe.cp.policy.AtomNames.action(ToolFaceRegistry.ACTION_CLONE);
-        for (String agentRole : List.of(SystemGrantPresetCatalog.AGENT_DELEGATOR,
-                SystemGrantPresetCatalog.AGENT_USER,
+        assertTrue(codeAtomsOf(SystemGrantPresetCatalog.AGENT_DELEGATOR).contains(clone),
+                "AGENT_DELEGATOR (Lead) keeps clone by default");
+        for (String agentRole : List.of(SystemGrantPresetCatalog.AGENT_USER,
                 SystemGrantPresetCatalog.AGENT_READER,
                 SystemGrantPresetCatalog.AGENT_WORKER)) {
-            assertTrue(codeAtomsOf(agentRole).contains(clone),
-                    "agent preset must carry clone by default: " + agentRole);
+            assertFalse(codeAtomsOf(agentRole).contains(clone),
+                    "ordinary agent preset must not carry clone by default: " + agentRole);
         }
         for (String humanRole : List.of(SystemGrantPresetCatalog.USER,
                 SystemGrantPresetCatalog.ADMIN,
@@ -179,6 +181,22 @@ class DefaultSetAtomMatrixTest {
         }
         assertTrue(codeAtomsOf(SystemGrantPresetCatalog.SUPER_ADMIN).contains(clone),
                 "SUPER_ADMIN mirrors every action atom");
+    }
+
+    @Test
+    void ordinaryAgentKeepsSpawnButNotClone() {
+        // The CLONE ruling splits "delegate to another" from "derive a second self": the ordinary
+        // agent default keeps SPAWN_AGENT while clone moves to the delegator preset only.
+        String spawn = com.cc01cc.p.xihe.cp.policy.AtomNames.action(
+                ToolFaceRegistry.ACTION_SPAWN_AGENT);
+        String clone = com.cc01cc.p.xihe.cp.policy.AtomNames.action(ToolFaceRegistry.ACTION_CLONE);
+        assertTrue(codeAtomsOf(SystemGrantPresetCatalog.AGENT_USER).contains(spawn),
+                "AGENT_USER must keep SPAWN_AGENT so it can delegate to another agent");
+        assertFalse(codeAtomsOf(SystemGrantPresetCatalog.AGENT_USER).contains(clone),
+                "AGENT_USER must not derive a second instance of itself");
+        assertTrue(codeAtomsOf(SystemGrantPresetCatalog.AGENT_DELEGATOR).containsAll(
+                        Set.of(spawn, clone)),
+                "AGENT_DELEGATOR remains the Lead-class self-derivation preset");
     }
 
     @Test

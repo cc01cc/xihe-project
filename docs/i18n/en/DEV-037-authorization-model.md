@@ -239,9 +239,14 @@ Default action-atom counts for the built-in grant presets ([measured]; this task
 | WS_EDITOR | 12 | Workspace | Same |
 | WS_VIEWER | 2 | Workspace | Same |
 | AGENT_DELEGATOR | 2 | Agent | `policy/SystemGrantPresetCatalog.java` |
-| AGENT_USER | 8 | Agent | `policy/SystemGrantPresetCatalog.java` |
+| AGENT_USER | 11 | Agent | `policy/SystemGrantPresetCatalog.java` |
+| AGENT_READER | 2 | Agent | `policy/SystemGrantPresetCatalog.java` |
+| AGENT_WORKER | 3 | Agent | `policy/SystemGrantPresetCatalog.java` |
 
-- `AGENT_READER` / `AGENT_WORKER` also carry `action:clone`: "cloning is allowed by default" is a property of the **agent presets**, not of their read/write capability.
+- `action:clone` means "may derive a second instance of the same principal", not a separate tool face.
+  Only `AGENT_DELEGATOR` (the Lead-class preset) carries it by default.
+  `AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` do not.
+  An ordinary agent keeps `SPAWN_AGENT` so it can delegate to another agent, but cannot clone itself.
 
 - `ORG_LEADER` currently exists **only in code comments and the governance whitelist description; no seed has been written (M2-3)**. Do not present it as an available grant preset or a bindable item in UI or documentation.
 
@@ -286,7 +291,11 @@ The resource registry **does not register an `org:` namespace**: visibility scop
 - The hierarchy comes **only from the org tree**: `org_unit_members` (membership) plus `org_units.path` (the ltree path); it never reads a role name or an identity field.
 - The judgement comes **only from the permission system**: `AgentSpawnAuthorizationService.gate` appends the caller agent's own unit subtree as `agent-unit:<path>` through `PolicyEngine.allowsByGrant`'s 8-argument overload; a separate `if (isDescendant)` is forbidden.
 - The `tree` matcher covers descendants on `/` boundaries (the ltree `.` separator is projected once when building the resource), so `agent-unit:root/team` covers `agent-unit:root/team/child` and not `agent-unit:root/other`.
-- **Cloning** is controlled by `action:clone`: agent presets carry it by default, human presets do not. Reusing an existing child inside one parent session does not need clone; only deriving a second instance does.
+- **Cloning** is controlled by `action:clone`, and the check is shape-based:
+  no target or `target == caller` is self-derivation and requires `SPAWN_AGENT + clone`;
+  an explicit different target is delegation and requires only `SPAWN_AGENT + target agent-unit`.
+  Human delegation never asks for clone.
+  Reusing an existing child inside one parent session does not need clone; only deriving a second instance does.
 - `send message` / TO / CC / `team_task_*` are same-session notifications or board work and **never enter** the spawn judgement.
 
 ### 5.5 `mcp:` is a channel gate, not the object being acted on

@@ -100,16 +100,40 @@ class AgentSpawnTargetSelectionTest {
     @Test
     void selfSpawnWithCloneIsAllowed() {
         grantSet = atoms(
-                atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "*"),
-                atom(ToolFaceRegistry.ACTION_CLONE, "*"));
+                atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM),
+                atom(ToolFaceRegistry.ACTION_CLONE, "agent-unit:" + TEAM));
         assertAgentAllowed(agentInvocation(null));
+    }
+
+    @Test
+    void explicitSelfTargetRequiresClone() {
+        // CLONE ruling: an explicit target naming the caller is still self-derivation, not
+        // delegation. It must consume clone exactly like the no-target shape.
+        grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "*"));
+        assertDenied(agentInvocation(CALLER.toString()),
+                "target == caller is self-derivation, which must AND action:clone");
+    }
+
+    @Test
+    void explicitSelfTargetWithCloneIsAllowed() {
+        grantSet = atoms(
+                atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM),
+                atom(ToolFaceRegistry.ACTION_CLONE, "agent-unit:" + TEAM));
+        assertAgentAllowed(agentInvocation(CALLER.toString()));
+        PolicyRequest request = lastAgentRequest();
+        assertEquals(List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT, ToolFaceRegistry.ACTION_CLONE),
+                request.actionClasses(),
+                "target == caller must ask the policy for spawn AND clone");
+        assertTrue(request.resources().contains("agent-unit:" + TEAM),
+                "target == caller must keep the caller's own agent-unit subtree, not the "
+                        + "target extractor path: " + request.resources());
     }
 
     @Test
     void explicitTargetDelegatesWithoutClone() {
         // Counter-evidence: a caller that holds only spawn_agent (no clone) may still delegate
         // to a principal inside its own subtree. This is delegation, not 分身.
-        grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM));
+        grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + CHILD));
         assertAgentAllowed(agentInvocation(CHILD_TARGET.toString()));
         PolicyRequest request = lastAgentRequest();
         assertEquals(List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), request.actionClasses(),
@@ -138,10 +162,21 @@ class AgentSpawnTargetSelectionTest {
     void humanDelegationUsesTheSameTargetMatrix() {
         grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM));
         assertHumanAllowed(userInvocation(CHILD_TARGET.toString()));
+        // CLONE ruling: the human arm never appends clone, even when it names its own principal.
+        assertHumanAllowed(userInvocation(CALLER.toString()));
         assertThrows(CpApiException.class,
                 () -> service.authorizeUserSpawn(userInvocation(SIBLING_TARGET.toString()), null));
         assertThrows(CpApiException.class,
                 () -> service.authorizeUserSpawn(userInvocation(PARENT_TARGET.toString()), null));
+    }
+
+    @Test
+    void humanDelegationNeverAsksForClone() {
+        grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM));
+        assertHumanAllowed(userInvocation(CHILD_TARGET.toString()));
+        PolicyRequest request = lastUserRequest();
+        assertEquals(List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), request.actionClasses(),
+                "human delegation must not require clone");
     }
 
     @Test
@@ -173,6 +208,12 @@ class AgentSpawnTargetSelectionTest {
     private PolicyRequest lastAgentRequest() {
         ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
         org.mockito.Mockito.verify(grants, org.mockito.Mockito.atLeastOnce()).allows(request.capture());
+        return request.getAllValues().get(request.getAllValues().size() - 1);
+    }
+
+    private PolicyRequest lastUserRequest() {
+        ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
+        org.mockito.Mockito.verify(grants, org.mockito.Mockito.atLeastOnce()).allowsUserOnly(request.capture());
         return request.getAllValues().get(request.getAllValues().size() - 1);
     }
 

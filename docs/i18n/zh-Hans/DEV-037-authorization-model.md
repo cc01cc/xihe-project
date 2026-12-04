@@ -116,7 +116,21 @@ HardGuard 是代码内置，任何 mode 或规则不可覆盖。
 | WS_EDITOR | 12 | 工作区 |
 | WS_VIEWER | 2 | 工作区 |
 | AGENT_DELEGATOR | 2 | 代理 |
-| AGENT_USER | 8 | 代理 |
+| AGENT_USER | 11 | 代理 |
+| AGENT_READER | 2 | 代理 |
+| AGENT_WORKER | 3 | 代理 |
+
+`action:clone` 表示“允许派生与自己同主体的新实例”，不是独立工具面。
+只有 `AGENT_DELEGATOR`（Lead 类）默认持有它；`AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` 均不持有。
+普通 Agent 保留 `action:SPAWN_AGENT`，用于向其他 Agent 委派，但不能派生同主体副本。
+
+判据按调用形态分三种：
+
+- 无 target，或 target 等于调用者自己：自我派生，必须同时持有 `SPAWN_AGENT + clone`；
+- target 是其他 Agent：委派，只查 `SPAWN_AGENT` 与目标 `agent-unit` 子树，不查 `clone`；
+- 人类 delegation：永不因 `clone` 拒绝；其 target 总是显式目标。
+
+复用已有子会话不消耗 `clone`；只有新建同主体子会话才消耗。
 
 ### 5.2 资源族
 
