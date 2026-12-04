@@ -85,6 +85,46 @@ public class TriggerDeliveryStore {
                 """, reason, subscriptionId);
     }
 
+    /**
+     * D-2002: disabling an Agent also cancels every queued automation it owns. A subscription is
+     * owned by one principal, so the status filter is the only narrowing needed — a lease already
+     * claimed is finished by its executor and must not be yanked out from under it.
+     */
+    public int cancelPendingForAgentOwner(UUID agentPrincipalId, String reason) {
+        return jdbc.update("""
+                UPDATE trigger_deliveries d
+                SET status = 'cancelled', last_error = ?, finished_at = NOW(), updated_at = NOW()
+                FROM trigger_subscriptions s
+                WHERE d.subscription_id = s.id
+                  AND s.owner_principal_kind = 'agent'
+                  AND s.owner_principal_id = ?
+                  AND d.status = 'pending'
+                """, reason, agentPrincipalId);
+    }
+
+    /**
+     * D-2002: a queued wake whose target participant belongs to the disabled Agent is also stale.
+     * The participant id is carried inside the subscription's {@code action_spec}; matching on the
+     * JSON key keeps the row shape stable and avoids a second wake table.
+     */
+    public int cancelPendingWakeForAgent(UUID agentPrincipalId, String reason) {
+        return jdbc.update("""
+                UPDATE trigger_deliveries d
+                SET status = 'cancelled', last_error = ?, finished_at = NOW(), updated_at = NOW()
+                FROM trigger_subscriptions s
+                WHERE d.subscription_id = s.id
+                  AND s.owner_principal_kind = 'agent'
+                  AND s.owner_principal_id = ?
+                  AND s.action_kind = 'wake_agent'
+                  AND s.action_spec ->> 'participantId' IN (
+                      SELECT p.id::text FROM session_participants p
+                      WHERE p.principal_kind = 'AGENT'
+                        AND p.principal_id = ?
+                  )
+                  AND d.status = 'pending'
+                """, reason, agentPrincipalId, agentPrincipalId);
+    }
+
     public int updateActionSpec(UUID subscriptionId, String actionSpecJson) {
         return jdbc.update("""
                 UPDATE trigger_subscriptions

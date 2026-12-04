@@ -120,9 +120,10 @@ class PrincipalReadSupport {
         if (workspaceIdValue == null || workspaceIdValue.isBlank()) {
             // The default view is creator-scoped. Visibility only: the management atom still sees
             // everything, and the authorization surface (atoms + memberships + bindings) is unchanged.
-            List<AgentPrincipal> visible = s.lifecycle.holdsAgentPrincipalManagementAtom(actorId)
-                    ? s.agentPrincipalRepository.findAll()
-                    : s.agentPrincipalRepository.findByCreatedByUserId(actorId.toString());
+            List<AgentPrincipal> visible = s.agentPrincipalRepository.findAll().stream()
+                    .filter(principal -> s.lifecycle.holdsAgentPrincipalManagementAtom(actorId)
+                            || actorId.equals(principal.getAgentOwnerUserId()))
+                    .toList();
             return visible.stream()
                     .map(this::toPrincipalView).toList();
         }
@@ -141,7 +142,7 @@ class PrincipalReadSupport {
                 .orElseThrow(PrincipalReadSupport::principalNotFound);
         // The creator column is the default visibility fact — the same branch listPrincipals takes.
         boolean readable = s.lifecycle.holdsAgentPrincipalManagementAtom(actorId)
-                || actorId.toString().equals(principal.getCreatedByUserId());
+                || actorId.equals(principal.getAgentOwnerUserId());
         if (!readable) {
             throw principalNotFound();
         }

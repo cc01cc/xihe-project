@@ -6,13 +6,13 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.DeclaredAtomAuthority;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantabilityGuard;
 import com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
+import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -87,6 +88,9 @@ class AgentPrincipalServiceTest {
     private WorkspaceService workspaceService;
     private GrantIntersectionEvaluator evaluator;
     private AuditLogger audit;
+    private AuthzContext authz;
+    private com.cc01cc.p.xihe.cp.policy.RequesterAuthority requesterAuthority;
+    private com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService lifecycle;
     private AgentPrincipalService service;
 
     @BeforeEach
@@ -98,6 +102,12 @@ class AgentPrincipalServiceTest {
         workspaceService = mock(WorkspaceService.class);
         evaluator = mock(GrantIntersectionEvaluator.class);
         audit = mock(AuditLogger.class);
+        authz = mock(AuthzContext.class);
+        requesterAuthority = mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), anyString(),
+                anyString(), nullable(java.util.UUID.class))).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), anyString(),
+                nullable(java.util.UUID.class))).thenReturn(false);
 
         when(authService.userExists(any())).thenReturn(true);
         when(workspaceService.isWorkspaceMember(any(), any())).thenReturn(true);
@@ -105,8 +115,18 @@ class AgentPrincipalServiceTest {
         when(evaluator.union(any())).thenReturn(Set.of());
         when(evaluator.parse(any())).thenReturn(Set.of());
         when(bindings.findByIdPrincipalId(any())).thenReturn(List.of());
+        when(principals.findByIdForUpdate(any()))
+                .thenAnswer(invocation -> principals.findById(invocation.getArgument(0)));
 
         service = service();
+        lifecycle = lifecycleFor(service);
+        service.setLifecycleCollaborators(lifecycle,
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository.class),
+                mock(com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService.class),
+                mock(com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class));
     }
 
     // ------------------------------------------------------------------ counter-proof 1 / 2
@@ -220,11 +240,13 @@ class AgentPrincipalServiceTest {
         principal.setCreatedByUserId(UUID.randomUUID().toString());
         principal.setDisabledAt(Instant.now().minusSeconds(30));
         when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), anyString(),
+                anyString(), nullable(java.util.UUID.class))).thenReturn(false);
 
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> service.enablePrincipal(actor.toString(), principal.getId()));
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatus());
-        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", refused.getCode());
+        assertEquals("AGENT_LIFECYCLE_FORBIDDEN", refused.getCode());
         assertNotNull(principal.getDisabledAt(), "a refused enable must not change the row");
     }
 
@@ -248,7 +270,41 @@ class AgentPrincipalServiceTest {
         principal.setId(UUID.randomUUID());
         principal.setName(name);
         principal.setCreatedByUserId(actor.toString());
+        principal.setAgentOwnerUserId(actor);
         return principal;
+    }
+
+    /** D-2002: lifecycle is mandatory; fixtures drive it with the actor as the frozen owner. */
+    private com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService lifecycleFor(
+            AgentPrincipalService ownerService) {
+        com.cc01cc.p.xihe.cp.repository.ChatRunRepository runs =
+                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class);
+        com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participants =
+                mock(com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository.class);
+        com.cc01cc.p.xihe.cp.auth.AgentRunTokenService tokens =
+                mock(com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.class);
+        com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService cancellations =
+                mock(com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService.class);
+        com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakes =
+                mock(com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService.class);
+        com.cc01cc.p.xihe.cp.chat.SseEmitterManager sse =
+                mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class);
+        com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository scheduledTasks =
+                mock(com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository.class);
+        com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore triggerDeliveries =
+                mock(com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore.class);
+
+        when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        // D-2002 lifecycle authority is a real guard now. The default deny above is intentional:
+        // fixtures that prove a lifecycle side effect must grant the exact channel they exercise
+        // (the frozen owner, the lifecycle manager, or the instance manager), so the outsider
+        // counter-proof cannot inherit a blanket allow.
+
+        return new com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService(
+                principals, runs, participants, tokens, cancellations, wakes, scheduledTasks,
+                triggerDeliveries, sse, authz, requesterAuthority, audit, new ObjectMapper());
     }
 
     private AgentPrincipalService service() {
@@ -259,10 +315,12 @@ class AgentPrincipalServiceTest {
         when(roles.findByIdForUpdate(any())).thenReturn(Optional.of(fixtureRole));
         return new AgentPrincipalService(principals, grants, authService, workspaceService,
                 mock(GrantDefaultService.class), bindings, evaluator, audit, new ObjectMapper(),
-                mock(AgentTemplateService.class), mock(AuthzContext.class),
+                mock(AgentTemplateService.class), authz,
                 mock(GrantPresetBindingRepository.class), roles,
                 mock(GrantPresetAtomRepository.class), mock(PresetGrantMaterializer.class),
                 new DeclaredAtomAuthority(), mock(GrantabilityGuard.class),
-                mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows());
+                mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows(),
+                AgentPrincipalTestSupport.ownerResolver(),
+                new com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard(principals));
     }
 }

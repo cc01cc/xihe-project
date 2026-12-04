@@ -32,6 +32,33 @@ public final class AgentPrincipalTestSupport {
     private AgentPrincipalTestSupport() {
     }
 
+    /**
+     * D-2002: pure unit fixtures still need a real resolver, because the production constructor
+     * refuses a null owner source. This keeps only the creator-active path; every other link
+     * falls through to AGENT_OWNER_UNRESOLVED exactly as production does.
+     */
+    public static com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver ownerResolver() {
+        com.cc01cc.p.xihe.cp.repository.UserRepository users =
+                mock(com.cc01cc.p.xihe.cp.repository.UserRepository.class);
+        when(users.findUsableHumanById(any())).thenAnswer(invocation -> {
+            com.cc01cc.p.xihe.cp.entity.User user =
+                    mock(com.cc01cc.p.xihe.cp.entity.User.class);
+            when(user.getId()).thenReturn(invocation.getArgument(0));
+            return java.util.Optional.of(user);
+        });
+        return new com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver(
+                mock(com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository.class),
+                users, mock(org.springframework.jdbc.core.JdbcTemplate.class),
+                mock(com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository.class),
+                mock(com.cc01cc.p.xihe.cp.audit.AuditLogger.class), new ObjectMapper(),
+                mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class));
+    }
+
+    /** The single admission guard is mandatory on the production constructor; unit fixtures stub it. */
+    public static com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard availabilityGuard() {
+        return mock(com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard.class);
+    }
+
     /** The live dependency graph plus a convenience constructor for the service under test. */
     public record Env(
             AgentPrincipalRepository principals,
@@ -72,7 +99,8 @@ public final class AgentPrincipalTestSupport {
                     // D-180 锁序：unit envs pass a permissive instance-mutex mock.
                     mock(com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository.class),
                     // PLAN-0773 M2-8b: no org-unit rows ⇒ the read points behave as before.
-                    com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows());
+                    com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
+                    ownerResolver(), availabilityGuard());
         }
     }
 

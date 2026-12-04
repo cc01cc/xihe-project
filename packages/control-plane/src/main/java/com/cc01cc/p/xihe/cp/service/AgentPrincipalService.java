@@ -18,6 +18,9 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
+import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -94,6 +97,8 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     final PrincipalLifecycleSupport lifecycle;
     final PrincipalSettingsSupport settings;
     final PrincipalReadSupport reads;
+    final AgentOwnerResolver ownerResolver;
+    final AgentAvailabilityGuard availabilityGuard;
     private ApplicationEventPublisher applicationEvents = event -> {
     };
     public AgentPrincipalService(AgentPrincipalRepository agentPrincipalRepository,
@@ -114,7 +119,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                  RequesterAuthority requesterAuthority,
                                  com.cc01cc.p.xihe.cp.policy.GrantabilityGuard grantability,
                                  com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository owners,
-                                 com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants) {
+                                 com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants,
+                                 AgentOwnerResolver ownerResolver,
+                                 AgentAvailabilityGuard availabilityGuard) {
         this.agentPrincipalRepository = agentPrincipalRepository;
         this.grantRepository = grantRepository;
         this.authService = authService;
@@ -134,7 +141,11 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         this.requesterAuthority = requesterAuthority;
         this.grantability = grantability;
         this.owners = owners;
-        this.creation = new PrincipalCreationSupport(this);
+        this.ownerResolver = java.util.Objects.requireNonNull(ownerResolver,
+                "AgentOwnerResolver is required");
+        this.availabilityGuard = java.util.Objects.requireNonNull(availabilityGuard,
+                "AgentAvailabilityGuard is required");
+        this.creation = new PrincipalCreationSupport(this, this.ownerResolver);
         this.cap = new PrincipalCapSupport(this);
         this.binding = new PrincipalBindingSupport(this);
         this.lifecycle = new PrincipalLifecycleSupport(this);
@@ -146,6 +157,19 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     public void setApplicationEventPublisher(ApplicationEventPublisher applicationEvents) {
         this.applicationEvents = applicationEvents;
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setLifecycleCollaborators(AgentLifecycleService agentLifecycle,
+                                   com.cc01cc.p.xihe.cp.repository.ChatRunRepository chatRuns,
+                                   com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participants,
+                                   com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens,
+                                   com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService cancellations,
+                                   com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeProjections,
+                                   com.cc01cc.p.xihe.cp.chat.SseEmitterManager sse) {
+        this.lifecycle.setLifecycleCollaborators(agentLifecycle, authzContext, chatRuns,
+                participants, runTokens, cancellations, wakeProjections, sse);
+    }
+
 
     void requestAdviceProjection(UUID principalId) {
         applicationEvents.publishEvent(new AdviceProjectionRequested(principalId));
@@ -215,9 +239,13 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         this.binding.requireActiveWorkspaceBinding(principalIdValue, workspaceIdValue);
     }
     @Transactional
-    public boolean disablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.disablePrincipal(actorUserId, principalId); }
+    public boolean disablePrincipal(String actorUserId, UUID principalId) {
+        return lifecycle.disablePrincipal(actorUserId, principalId);
+    }
     @Transactional
-    public boolean enablePrincipal(String actorUserId, UUID principalId) { return this.lifecycle.enablePrincipal(actorUserId, principalId); }
+    public boolean enablePrincipal(String actorUserId, UUID principalId) {
+        return lifecycle.enablePrincipal(actorUserId, principalId);
+    }
     @Transactional
     public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) { return this.settings.updatePrincipalHooks(actorUserId, principalId, hooks); }
     @Transactional
@@ -585,5 +613,4 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
             }
         }
     }
-
 }

@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
+import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -24,9 +25,12 @@ import java.util.UUID;
  */
 class PrincipalCreationSupport {
     private final AgentPrincipalService s;
+    private final AgentOwnerResolver ownerResolver;
 
-    PrincipalCreationSupport(AgentPrincipalService s) {
+    PrincipalCreationSupport(AgentPrincipalService s, AgentOwnerResolver ownerResolver) {
         this.s = s;
+        this.ownerResolver = java.util.Objects.requireNonNull(ownerResolver,
+                "AgentOwnerResolver is required");
     }
 
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId,
@@ -142,6 +146,7 @@ class PrincipalCreationSupport {
         principal.setTemplateId(templateId);
         principal.setTemplateSnapshot(templateSnapshot.deepCopy());
         principal.setCreatedByUserId(actorId.toString());
+        principal.setAgentOwnerUserId(resolveAgentOwner(actorId));
         principal.setDefaultModelProvider(defaultModelProvider);
         principal.setDefaultModelName(defaultModelName);
         principal.setAllowedModels(modelIntent);
@@ -208,6 +213,10 @@ class PrincipalCreationSupport {
             return null;
         }
         return s.lifecycle.parseUuid(workspaceId, "INVALID_WORKSPACE_CONTEXT");
+    }
+
+    private UUID resolveAgentOwner(UUID actorId) {
+        return ownerResolver.resolveForCreation(actorId, currentWorkspaceContext());
     }
 
     JsonNode normalizeModelIntent(String provider, String model, JsonNode allowedModels) {

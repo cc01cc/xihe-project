@@ -1,15 +1,21 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
+import com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService;
+import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
+import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
+import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -22,9 +28,33 @@ import java.util.UUID;
  */
 class PrincipalLifecycleSupport {
     private final AgentPrincipalService s;
+    private AgentLifecycleService agentLifecycle;
+    private AuthzContext authz;
+    private ChatRunRepository runs;
+    private SessionParticipantRepository participants;
+    private AgentRunTokenService runTokens;
+    private ChatRunCancellationService cancellations;
+    private WakeScheduleProjectionService wakeProjections;
+    private SseEmitterManager sse;
 
     PrincipalLifecycleSupport(AgentPrincipalService s) {
         this.s = s;
+    }
+
+    void setLifecycleCollaborators(AgentLifecycleService lifecycle, AuthzContext authz,
+                                   ChatRunRepository runs, SessionParticipantRepository participants,
+                                   AgentRunTokenService runTokens,
+                                   ChatRunCancellationService cancellations,
+                                   WakeScheduleProjectionService wakeProjections,
+                                   SseEmitterManager sse) {
+        this.agentLifecycle = lifecycle;
+        this.authz = authz;
+        this.runs = runs;
+        this.participants = participants;
+        this.runTokens = runTokens;
+        this.cancellations = cancellations;
+        this.wakeProjections = wakeProjections;
+        this.sse = sse;
     }
 
     public boolean disablePrincipal(String actorUserId, UUID principalId) {
@@ -35,26 +65,24 @@ class PrincipalLifecycleSupport {
         return setLifecycle(actorUserId, principalId, true);
     }
 
+    private UUID parseActor(String actorUserId) {
+        return parseUuid(actorUserId, "INVALID_ACTOR");
+    }
+
     boolean setLifecycle(String actorUserId, UUID principalId, boolean enable) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         requireUser(actorId);
-        AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        requireLifecycleAuthority(actorId, principal);
-        if ((principal.getDisabledAt() == null) == enable) {
-            return false;
+        if (agentLifecycle == null || runs == null || participants == null || runTokens == null
+                || cancellations == null || wakeProjections == null || sse == null) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_LIFECYCLE_UNAVAILABLE",
+                    "Agent lifecycle collaborators are unavailable");
         }
-        Instant at = Instant.now();
-        principal.setDisabledAt(enable ? null : at);
-        s.agentPrincipalRepository.saveAndFlush(principal);
-        ObjectNode detail = s.objectMapper.createObjectNode();
-        detail.put("authorizationAction", "CREATE_ACCOUNT");
-        detail.put(enable ? "enabledAt" : "disabledAt", at.toString());
-        s.auditLogger.recordDurableChange(actorId.toString(), null,
-                enable ? "agent_principal_enabled" : "agent_principal_disabled",
-                "agent_principal", principalId.toString(), detail.toString());
-        return true;
+        // The core lifecycle service owns the row lock, authority check, audit and all side
+        // effects. This support class only keeps the old facade and test seams.
+        if (enable) {
+            return agentLifecycle.enable(actorId, principalId);
+        }
+        return agentLifecycle.disable(actorId, principalId);
     }
 
     void requireLifecycleAuthority(UUID actorId, AgentPrincipal principal) {
@@ -62,9 +90,9 @@ class PrincipalLifecycleSupport {
             // (1) instance override channel
             return;
         }
-        if (principal.getCreatedByUserId() != null
-                && principal.getCreatedByUserId().equalsIgnoreCase(actorId.toString())) {
-            // (2) audit creator channel for the ordinary organization-member rows.
+        if (principal.getAgentOwnerUserId() != null
+                && principal.getAgentOwnerUserId().equals(actorId)) {
+            // (2) D-2002: ownership is the field; created_by is provenance only.
             return;
         }
         for (UUID workspaceId : boundWorkspaceIds(principal.getId())) {
@@ -135,14 +163,7 @@ class PrincipalLifecycleSupport {
     }
 
     AgentPrincipal requireActivePrincipal(UUID principalId) {
-        AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId)
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        if (principal.getDisabledAt() != null) {
-            throw new CpApiException(HttpStatus.CONFLICT,
-                    "AGENT_PRINCIPAL_DISABLED", "Agent principal is disabled");
-        }
-        return principal;
+        return s.availabilityGuard.requireActive(principalId);
     }
 
     UUID parseUuid(String value, String code) {
