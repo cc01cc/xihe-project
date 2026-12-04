@@ -120,6 +120,7 @@
 ## 权限与提交（Permissions & Commit）
 
 - **Allowed**：按当前 TASK 范围改本项目文档/源码/配置。
+- 执行子智能体只通过 Lead 的 `multi_agent_v1` 接收任务；禁止 `create_thread`、`create_goal`、继续向下分派或直接向用户沟通；Lead 是唯一用户沟通与 Goal 管理入口。
 - **Require Approval**：架构级变更（新增模块/通信协议）、破坏式 API、生产部署。
 - **提交首行** 用简短的 `<type>(<scope>): <摘要>`；正文只写必要背景。
 - XH 提交使用 one 根 `packages/onekit` 的 `onekit commit`。
