@@ -409,7 +409,8 @@ public class CalendarService {
                 "agentQuestionPolicy"));
         row.setVisibility(requireEnum(input.visibility(), CalendarInputs.VISIBILITIES,
                 "visibility"));
-        row.setVisibilityOverride(writeJson(objectMapper, override));
+        row.setVisibilityOverride(override == null
+                ? null : writeJson(objectMapper, override));
         row.setOccurrenceKey(occurrenceKey(input.occurrenceKey(), row.getId(), eventView));
         row.setParticipants(writeJson(objectMapper, normalizeParticipants(
                 owner, input.participants(), includeOwnerParticipant)));
