@@ -168,7 +168,8 @@ class PrincipalReadSupport {
                 principal.getDisabledAt(),
                 principal.getHooks() == null ? null : principal.getHooks().deepCopy(),
                 principal.getContextPolicy() == null ? null : principal.getContextPolicy().deepCopy(),
-                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"));
+                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"),
+                principal.isAcceptsDelegation());
     }
 
     public boolean isCreatedBy(UUID principalId, UUID userId) {

@@ -108,6 +108,14 @@ public class AgentPrincipal {
     @Column(name = "allowed_models", columnDefinition = "jsonb")
     private JsonNode allowedModels;
 
+    /**
+     * task-1889: target-side consent — may another principal name this Agent as a spawn target?
+     * The default is {@code true} so the historical delegation graph keeps working; only an
+     * explicit target-side refusal excludes this Agent from new spawns.
+     */
+    @Column(name = "accepts_delegation", nullable = false)
+    private boolean acceptsDelegation = true;
+
     public AgentPrincipal() {}
 
     @PrePersist
@@ -168,4 +176,7 @@ public class AgentPrincipal {
 
     public JsonNode getAllowedModels() { return allowedModels; }
     public void setAllowedModels(JsonNode allowedModels) { this.allowedModels = allowedModels; }
+
+    public boolean isAcceptsDelegation() { return acceptsDelegation; }
+    public void setAcceptsDelegation(boolean acceptsDelegation) { this.acceptsDelegation = acceptsDelegation; }
 }

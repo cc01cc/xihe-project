@@ -373,14 +373,30 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                          String defaultModelName, boolean defaultModelNamePresent,
                                          JsonNode allowedModels, boolean allowedModelsPresent,
                                          // task-974 / R35: present+null clears the persona, absent keeps it.
-                                         String systemPrompt, boolean systemPromptPresent) {
+                                         String systemPrompt, boolean systemPromptPresent,
+                                         // task-1889: null = absent (keep); true/false = write.
+                                         Boolean acceptsDelegation) {
         /** Documents-only patch (the pre-task-413 shape): every model-intent key is absent. */
         public PrincipalSettingsPatch(JsonNode hooks, boolean hooksPresent,
                                       JsonNode contextPolicy, boolean contextPolicyPresent,
                                       JsonNode delegationPolicy, boolean delegationPolicyPresent) {
             this(hooks, hooksPresent, contextPolicy, contextPolicyPresent, delegationPolicy,
                     delegationPolicyPresent, null, false, null, false, null, false,
-                    null, false);
+                    null, false, null);
+        }
+
+        /** The pre-task-1889 shape: target-side consent is absent. */
+        public PrincipalSettingsPatch(JsonNode hooks, boolean hooksPresent,
+                                      JsonNode contextPolicy, boolean contextPolicyPresent,
+                                      JsonNode delegationPolicy, boolean delegationPolicyPresent,
+                                      String defaultModelProvider, boolean defaultModelProviderPresent,
+                                      String defaultModelName, boolean defaultModelNamePresent,
+                                      JsonNode allowedModels, boolean allowedModelsPresent,
+                                      String systemPrompt, boolean systemPromptPresent) {
+            this(hooks, hooksPresent, contextPolicy, contextPolicyPresent, delegationPolicy,
+                    delegationPolicyPresent, defaultModelProvider, defaultModelProviderPresent,
+                    defaultModelName, defaultModelNamePresent, allowedModels, allowedModelsPresent,
+                    systemPrompt, systemPromptPresent, null);
         }
     }
     /**
@@ -389,7 +405,8 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
      */
     public record PrincipalSettings(JsonNode hooks, JsonNode contextPolicy, JsonNode delegationPolicy,
                                     String defaultModelProvider, String defaultModelName,
-                                    JsonNode allowedModels, String systemPrompt) {}
+                                    JsonNode allowedModels, String systemPrompt,
+                                    boolean acceptsDelegation) {}
 
     public record AdviceProjectionRequested(UUID principalId) {
     }
@@ -558,7 +575,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                      // task-974 / R35 (user ruling 2026-11-24): the editable persona
                                      // lives in template_snapshot.systemPrompt; the read face exposes
                                      // only that key, never the CP-owned snapshot keys beside it.
-                                     String systemPrompt) {}
+                                     String systemPrompt,
+                                     // task-1889: target-side consent, read by the delegation governance UI.
+                                     boolean acceptsDelegation) {}
     public record WorkspaceAgentView(UUID principalId, String name, String templateId,
                                      String templateName, Instant createdAt, String origin,
                                      JsonNode permissions,

@@ -89,6 +89,9 @@ public class PrincipalSettingsSupport {
         if (patch.systemPromptPresent()) {
             requireMutableSystemPrompt(principal);
         }
+        if (patch.acceptsDelegation() != null) {
+            requireMutableDelegationConsent(principal);
+        }
         s.lifecycle.requireLifecycleAuthority(actorId, principal);
         if (patch.hooksPresent()) {
             principal.setHooks(checkedHooks);
@@ -126,6 +129,9 @@ public class PrincipalSettingsSupport {
             // survives byte-for-byte because the document is copied, not rebuilt.
             principal.setTemplateSnapshot(
                     snapshotWithSystemPrompt(principal.getTemplateSnapshot(), checkedSystemPrompt));
+        }
+        if (patch.acceptsDelegation() != null) {
+            principal.setAcceptsDelegation(patch.acceptsDelegation());
         }
         s.agentPrincipalRepository.saveAndFlush(principal);
         if (patch.hooksPresent()) {
@@ -172,10 +178,18 @@ public class PrincipalSettingsSupport {
                     "agent_principal_system_prompt_updated", "agent_principal", principalId.toString(),
                     detail.toString());
         }
+        if (patch.acceptsDelegation() != null) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("acceptsDelegation", principal.isAcceptsDelegation());
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_principal_delegation_consent_updated", "agent_principal",
+                    principalId.toString(), detail.toString());
+        }
         return new AgentPrincipalService.PrincipalSettings(principal.getHooks(), principal.getContextPolicy(),
                 principal.getDelegationPolicy(), principal.getDefaultModelProvider(),
                 principal.getDefaultModelName(), principal.getAllowedModels(),
-                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"));
+                s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"),
+                principal.isAcceptsDelegation());
     }
 
     static String blankToNull(String value) {
@@ -270,6 +284,14 @@ public class PrincipalSettingsSupport {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_MODEL_INTENT_IMMUTABLE",
                     "A preset guard's model intent is fixed; a guard is a system asset, "
                             + "so its judge model is not a user setting");
+        }
+    }
+
+    /** task-1889: preset guards are system assets; their target-side consent is not user-editable. */
+    void requireMutableDelegationConsent(AgentPrincipal principal) {
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_DELEGATION_CONSENT_IMMUTABLE",
+                    "A preset guard's target-side consent is fixed; a guard is a system asset");
         }
     }
 

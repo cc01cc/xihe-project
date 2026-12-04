@@ -650,7 +650,8 @@ public class ChatSubmissionService {
         return delegationCoordinator.delegationAuthorizationBody(task);
     }
 
-    @Transactional
+    /* task-1889: the delegation coordinator owns the transaction boundary so the refusal audit
+       can be written outside the rolled-back business transaction. */
     public SpawnResult createDelegation(String parentRunId, String agentPrincipalId, String task,
                                         String idempotencyKey, SpawnAuthorization authorization) {
         return delegationCoordinator.createDelegation(parentRunId, agentPrincipalId, task,

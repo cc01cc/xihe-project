@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +20,7 @@ public class AgentSpawnExecutionService {
     private final ChatSubmissionService submissions;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogger auditLogger;
+    private AgentTargetDelegationGate targetDelegation;
 
     public AgentSpawnExecutionService(ChatSubmissionService submissions,
                                       ApplicationEventPublisher eventPublisher,
@@ -26,6 +28,28 @@ public class AgentSpawnExecutionService {
         this.submissions = submissions;
         this.eventPublisher = eventPublisher;
         this.auditLogger = auditLogger;
+    }
+
+    /** task-1889: optional so existing non-Spring fixtures keep their constructor signature. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTargetDelegation(AgentTargetDelegationGate targetDelegation) {
+        this.targetDelegation = targetDelegation;
+    }
+
+    /**
+     * The MCP proxy's pre-approval mirror of the target-side gate. It must run after the caller's
+     * grant/verdict and before {@code recordGatePending}, so a refused target leaves no approval row.
+     * The coordinator's in-transaction check remains the authoritative TOCTOU fence.
+     */
+    public void requireTargetAcceptsBeforeApproval(ChatSubmissionService.SpawnInvocation invocation) {
+        if (targetDelegation == null || invocation == null
+                || invocation.targetAgentPrincipalId() == null
+                || samePrincipal(invocation.targetAgentPrincipalId(), invocation.principalId())) {
+            return;
+        }
+        targetDelegation.requireTargetAccepts(invocation.targetAgentPrincipalId(), invocation.userId(),
+                invocation.workspaceId(), invocation.parentSessionId(), invocation.parentRunId(),
+                invocation.toolCallId(), invocation.principalId());
     }
 
     public ChatSubmissionService.SpawnInvocation prepareMcpInvocation(
@@ -66,6 +90,15 @@ public class AgentSpawnExecutionService {
                     "agent_spawn_refused", "chat_session", invocation.parentSessionId(),
                     refused.auditDetail());
             throw refused;
+        } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
+            // Same INV-7 boundary: the authoritative target check runs inside the transaction,
+            // so this is its single durable home outside that transaction.
+            if (refused.auditDetail() != null) {
+                auditLogger.recordDurableChange(invocation.userId(), invocation.workspaceId(),
+                        "agent_spawn_refused", "chat_session", invocation.parentSessionId(),
+                        refused.auditDetail());
+            }
+            throw refused;
         }
         try {
             eventPublisher.publishEvent(new SpawnRunDispatchRequestedEvent(
@@ -95,5 +128,9 @@ public class AgentSpawnExecutionService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "SPAWN_AGENT_CONTEXT_INVALID",
                     "MCP caller context is invalid");
         }
+    }
+
+    private static boolean samePrincipal(String a, String b) {
+        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 }

@@ -90,7 +90,8 @@ class AgentSpawnTargetSelectionTest {
 
         service = new AgentSpawnAuthorizationService(policy, mock(ApprovalService.class),
                 mock(SseEmitterManager.class), mock(AuditLogger.class),
-                mock(DelegationBudgetService.class), mock(RequesterAuthority.class), members, units);
+                mock(DelegationBudgetService.class), mock(RequesterAuthority.class), members, units,
+                mock(com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate.class));
     }
 
     @Test

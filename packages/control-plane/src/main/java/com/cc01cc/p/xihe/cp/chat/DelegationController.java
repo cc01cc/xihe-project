@@ -177,6 +177,11 @@ public class DelegationController {
         try {
             result = chatSubmissionService.createDelegation(parentRun.getId().toString(),
                     principalId.toString(), task, idempotencyKey, gate.authorization());
+        } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
+            // task-1889: the durable row is written by the delegation coordinator after the
+            // transaction rolls back; this method only maps the carried refusal to the problem shape.
+            return ProblemDetailsHandler.problemResponse(refused.getStatus(), refused.getCode(),
+                    refused.getMessage());
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }

@@ -108,6 +108,22 @@ class AgentPrincipalServiceTest {
                 anyString(), nullable(java.util.UUID.class))).thenReturn(false);
         when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), anyString(),
                 nullable(java.util.UUID.class))).thenReturn(false);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class),
+                org.mockito.ArgumentMatchers.eq(
+                        com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.ACTION_AGENT_OWNER_STOP),
+                anyString(), nullable(java.util.UUID.class)))
+                .thenAnswer(invocation -> {
+                    java.util.UUID actorId = invocation.getArgument(0);
+                    String resource = invocation.getArgument(2);
+                    String prefix = com.cc01cc.p.xihe.cp.policy.ResourceNamespaces.AGENT_PREFIX;
+                    if (resource == null || !resource.startsWith(prefix)) {
+                        return false;
+                    }
+                    return principals.findById(java.util.UUID.fromString(
+                                    resource.substring(prefix.length())))
+                            .map(row -> actorId.equals(row.getAgentOwnerUserId()))
+                            .orElse(false);
+                });
 
         when(authService.userExists(any())).thenReturn(true);
         when(workspaceService.isWorkspaceMember(any(), any())).thenReturn(true);
@@ -262,7 +278,77 @@ class AgentPrincipalServiceTest {
         assertEquals("AGENT_PRINCIPAL_NOT_FOUND", notFound.getCode());
     }
 
+    @Test
+    @DisplayName("delegation consent: owner may write it and one durable audit row is written")
+    void ownerWritesDelegationConsentWithDurableAudit() {
+        AgentPrincipal principal = createdPrincipal("delegation-consent-owner");
+        when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
+
+        AgentPrincipalService.PrincipalSettings settings = service.applyPrincipalSettings(
+                actor.toString(), principal.getId(), consentPatch(false));
+
+        assertFalse(settings.acceptsDelegation());
+        assertFalse(principal.isAcceptsDelegation());
+        verify(audit, times(1)).recordDurableChange(eq(actor.toString()), isNull(),
+                eq("agent_principal_delegation_consent_updated"), eq("agent_principal"),
+                eq(principal.getId().toString()), anyString());
+    }
+
+    @Test
+    @DisplayName("delegation consent: instance manager may write it and one durable audit row is written")
+    void instanceManagerWritesDelegationConsentWithDurableAudit() {
+        AgentPrincipal principal = createdPrincipal("delegation-consent-admin");
+        UUID administrator = UUID.randomUUID();
+        principal.setAgentOwnerUserId(UUID.randomUUID());
+        principal.setCreatedByUserId(UUID.randomUUID().toString());
+        when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
+        when(requesterAuthority.holdsActionAtom(eq(administrator),
+                eq(com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS),
+                isNull())).thenReturn(true);
+
+        AgentPrincipalService.PrincipalSettings settings = service(requesterAuthority)
+                .applyPrincipalSettings(
+                administrator.toString(), principal.getId(), consentPatch(false));
+
+        assertFalse(settings.acceptsDelegation());
+        assertFalse(principal.isAcceptsDelegation());
+        verify(audit, times(1)).recordDurableChange(eq(administrator.toString()), isNull(),
+                eq("agent_principal_delegation_consent_updated"), eq("agent_principal"),
+                eq(principal.getId().toString()), anyString());
+    }
+
+    @Test
+    @DisplayName("delegation consent: ordinary member and the Agent itself are refused without writing")
+    void nonOwnerCannotWriteDelegationConsent() {
+        AgentPrincipal principal = createdPrincipal("delegation-consent-non-owner");
+        principal.setAgentOwnerUserId(UUID.randomUUID());
+        principal.setCreatedByUserId(UUID.randomUUID().toString());
+        when(principals.findById(principal.getId())).thenReturn(Optional.of(principal));
+
+        CpApiException memberRefused = assertThrows(CpApiException.class,
+                () -> service.applyPrincipalSettings(UUID.randomUUID().toString(), principal.getId(),
+                        consentPatch(false)));
+        assertEquals(HttpStatus.FORBIDDEN, memberRefused.getStatus());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", memberRefused.getCode());
+        assertTrue(principal.isAcceptsDelegation());
+
+        CpApiException agentRefused = assertThrows(CpApiException.class,
+                () -> service.applyPrincipalSettings(principal.getId().toString(), principal.getId(),
+                        consentPatch(false)));
+        assertEquals(HttpStatus.FORBIDDEN, agentRefused.getStatus());
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", agentRefused.getCode());
+        assertTrue(principal.isAcceptsDelegation());
+        verify(audit, never()).recordDurableChange(anyString(), any(),
+                eq("agent_principal_delegation_consent_updated"), anyString(), anyString(), anyString());
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private static AgentPrincipalService.PrincipalSettingsPatch consentPatch(boolean accepts) {
+        return new AgentPrincipalService.PrincipalSettingsPatch(
+                null, false, null, false, null, false,
+                null, false, null, false, null, false, null, false, accepts);
+    }
 
     /** A row created by the actor, so the creator channel passes without grants. */
     private AgentPrincipal createdPrincipal(String name) {
@@ -304,10 +390,16 @@ class AgentPrincipalServiceTest {
 
         return new com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService(
                 principals, runs, participants, tokens, cancellations, wakes, scheduledTasks,
-                triggerDeliveries, sse, authz, requesterAuthority, audit, new ObjectMapper());
+                triggerDeliveries, sse, authz, requesterAuthority, audit, new ObjectMapper(),
+                mock(org.springframework.transaction.PlatformTransactionManager.class));
     }
 
     private AgentPrincipalService service() {
+        return service(new DeclaredAtomAuthority());
+    }
+
+    private AgentPrincipalService service(
+            com.cc01cc.p.xihe.cp.policy.RequesterAuthority authority) {
         GrantPresetRepository roles = mock(GrantPresetRepository.class);
         GrantPreset fixtureRole = new GrantPreset(UUID.randomUUID(), "USER", "User", "fixture", true);
         when(roles.findByName(any())).thenReturn(Optional.of(fixtureRole));
@@ -318,9 +410,10 @@ class AgentPrincipalServiceTest {
                 mock(AgentTemplateService.class), authz,
                 mock(GrantPresetBindingRepository.class), roles,
                 mock(GrantPresetAtomRepository.class), mock(PresetGrantMaterializer.class),
-                new DeclaredAtomAuthority(), mock(GrantabilityGuard.class),
+                authority, mock(GrantabilityGuard.class),
                 mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows(),
                 AgentPrincipalTestSupport.ownerResolver(),
-                new com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard(principals));
+                new com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard(principals, bindings,
+                        mock(GrantPresetBindingRepository.class)));
     }
 }

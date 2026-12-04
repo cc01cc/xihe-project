@@ -323,6 +323,7 @@ public class McpProxyInvoke {
             return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
 
+        owned.requireTargetConsentBeforeApproval(spawnInvocation);
         boolean reusedSessionGrant = false;
         String deferredApprovalGrantId = null;
         if (verdict.effect() == PolicyEffect.ASK) {

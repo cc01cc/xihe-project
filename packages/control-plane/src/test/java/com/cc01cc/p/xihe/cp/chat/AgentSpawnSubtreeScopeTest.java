@@ -73,7 +73,8 @@ class AgentSpawnSubtreeScopeTest {
                 new RequesterAuthority(mock(AuthorizationGrantRepository.class),
                         mock(GrantIntersectionEvaluator.class), mock(AuthzContext.class),
                         com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()),
-                members, units);
+                members, units,
+                mock(com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate.class));
         when(policy.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policy.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 any(), anyString(), anyString()))

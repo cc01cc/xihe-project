@@ -16,7 +16,9 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +46,9 @@ public class DelegationSubmissionCoordinator {
     private final BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
     private final SpawnSubmissionCoordinator spawnCoordinator;
+    private final TransactionTemplate transactionTemplate;
+    /** task-1889 / INV-7: refusal audit survives the rolled-back business transaction. */
+    private final TransactionTemplate refusalAuditTransaction;
     /** task-1520: the delegated child's config document is derived from the parent's snapshot. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
@@ -62,7 +67,8 @@ public class DelegationSubmissionCoordinator {
                                            SessionParticipantService sessionParticipantService,
                                            BranchPathService branchPathService,
                                            com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService,
-                                           SpawnSubmissionCoordinator spawnCoordinator) {
+                                           SpawnSubmissionCoordinator spawnCoordinator,
+                                           PlatformTransactionManager transactionManager) {
         this.chatRunRepository = chatRunRepository;
         this.sessionRepository = sessionRepository;
         this.objectMapper = objectMapper;
@@ -73,6 +79,9 @@ public class DelegationSubmissionCoordinator {
         this.branchPathService = branchPathService;
         this.agentPrincipalService = agentPrincipalService;
         this.spawnCoordinator = spawnCoordinator;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.refusalAuditTransaction = new TransactionTemplate(transactionManager);
+        this.refusalAuditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -96,9 +105,30 @@ public class DelegationSubmissionCoordinator {
      * and the idempotency key as the waiting tool-call id. The waiting link is bookkeeping only — the
      * human route never waits on the parent run.</p>
      */
-    @Transactional
     public SpawnResult createDelegation(String parentRunId, String agentPrincipalId, String task,
                                         String idempotencyKey, SpawnAuthorization authorization) {
+        // The business transaction scope is explicit here so the refusal catch is genuinely outside it.
+        // If @Transactional were left on this public method, the catch would still run before the proxy
+        // commits/rolls back and the REFUSES_NEW audit row would be erased by the outer rollback.
+        try {
+            return transactionTemplate.execute(status -> createDelegationInTransaction(
+                    parentRunId, agentPrincipalId, task, idempotencyKey, authorization));
+        } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
+            // task-1889 / INV-7: the target refusal is decided inside the transaction and would roll
+            // back an audit row written there. This method is the first frame outside that
+            // transaction, so the one durable row is written exactly once.
+            if (refused.auditDetail() != null) {
+                refusalAuditTransaction.executeWithoutResult(status -> auditLogger.recordDurableChange(
+                        refused.auditActorUserId(), refused.auditWorkspaceId(), "agent_spawn_refused",
+                        "chat_session", refused.auditResourceId(), refused.auditDetail()));
+            }
+            throw refused;
+        }
+    }
+
+    private SpawnResult createDelegationInTransaction(String parentRunId, String agentPrincipalId,
+                                                      String task, String idempotencyKey,
+                                                      SpawnAuthorization authorization) {
         SpawnAgents.requireUuid(parentRunId, "parentRunId");
         SpawnAgents.requireUuid(agentPrincipalId, "agentPrincipalId");
         if (task == null || task.isBlank() || task.length() > 4000) {
@@ -137,6 +167,15 @@ public class DelegationSubmissionCoordinator {
             // the Run column is the fact source, the Session column is a copy awaiting the drop.
             return new SpawnResult(existingSession.getId().toString(), existing.getId().toString(),
                     SpawnAgents.uuidStr(existing.getAgentPrincipalId()), existingSession.getWorkspaceId());
+        }
+
+        // task-1889: the human delegation route is a spawn target selection too. The same
+        // target-side gate applies before budget consumption and any child write.
+        if (spawnCoordinator.targetDelegationGate() != null) {
+            spawnCoordinator.targetDelegationGate().requireTargetAcceptsWithoutAudit(
+                    agentPrincipalId, parentRun.getUserId(), parentRun.getWorkspaceId(),
+                    parentSession.getId().toString(), parentRun.getId().toString(), idempotencyKey,
+                    SpawnAgents.uuidStr(parentRun.getAgentPrincipalId()));
         }
 
         // INV-8: budget BEFORE the approval consume (below), inside the parent Session+Run locks.

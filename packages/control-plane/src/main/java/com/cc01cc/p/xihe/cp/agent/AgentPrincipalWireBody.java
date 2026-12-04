@@ -35,7 +35,9 @@ public final class AgentPrincipalWireBody {
     private static final Set<String> DOCUMENT_KEYS = Set.of("hooks", "contextPolicy", "delegationPolicy",
             "defaultModelProvider", "defaultModelName", "allowedModels",
             // task-974 / R35 (user ruling 2026-11-24): the persona becomes writable after creation.
-            "systemPrompt");
+            "systemPrompt",
+            // task-1889: target-side consent is a governance boolean, not one of the documents.
+            "acceptsDelegation");
 
     private static final String CREATE_SHAPE_DETAIL = "Body must contain name plus optional templateId, "
             + "defaultModelProvider, defaultModelName, allowedModels, hooks and presetIds only";
@@ -43,7 +45,7 @@ public final class AgentPrincipalWireBody {
     private static final String DOCUMENT_SHAPE_DETAIL =
             "Body must contain hooks, contextPolicy, delegationPolicy (object or null) and/or "
                     + "defaultModelProvider, defaultModelName (string or null), allowedModels (array or null), "
-                    + "systemPrompt (string or null)";
+                    + "systemPrompt (string or null), acceptsDelegation (boolean or null)";
 
     private AgentPrincipalWireBody() {}
 
@@ -86,6 +88,10 @@ public final class AgentPrincipalWireBody {
 
     public static AgentPrincipalService.PrincipalSettingsPatch parseDocuments(Map<String, Object> body,
             ObjectMapper objectMapper) {
+        // task-1889: a boolean field must not accept "false" (string) and silently become absent.
+        boolean invalidDelegationConsent = body != null
+                && body.containsKey("acceptsDelegation") && body.get("acceptsDelegation") != null
+                && !(body.get("acceptsDelegation") instanceof Boolean);
         if (body == null || body.isEmpty()
                 || body.keySet().stream().anyMatch(key -> !DOCUMENT_KEYS.contains(key))
                 || (body.containsKey("defaultModelProvider") && body.get("defaultModelProvider") != null
@@ -94,6 +100,9 @@ public final class AgentPrincipalWireBody {
                 && !(body.get("defaultModelName") instanceof String))
                 || (body.containsKey("systemPrompt") && body.get("systemPrompt") != null
                 && !(body.get("systemPrompt") instanceof String))) {
+            throw invalidRequest(DOCUMENT_SHAPE_DETAIL);
+        }
+        if (invalidDelegationConsent) {
             throw invalidRequest(DOCUMENT_SHAPE_DETAIL);
         }
         // task-413: same split as create — the wire edge only tree-ifies, the model-intent rule
@@ -124,7 +133,9 @@ public final class AgentPrincipalWireBody {
                 // task-974: shape only here; the bounded length and the preset-guard refusal live in
                 // the service's single write-side gate.
                 body.get("systemPrompt") instanceof String systemPrompt ? systemPrompt : null,
-                body.containsKey("systemPrompt"));
+                body.containsKey("systemPrompt"),
+                body.get("acceptsDelegation") instanceof Boolean acceptsDelegation
+                        ? acceptsDelegation : null);
     }
 
     /**

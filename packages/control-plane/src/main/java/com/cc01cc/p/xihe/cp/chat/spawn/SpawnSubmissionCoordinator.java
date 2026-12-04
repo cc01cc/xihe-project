@@ -64,6 +64,11 @@ public class SpawnSubmissionCoordinator {
     private final SpawnContextSeeder contextSeeder;
     private final SpawnAuditWriter spawnAuditWriter;
     private final SpawnChildJoinProjection childJoinProjection;
+    private final com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate targetDelegation;
+    /** Delegation shares this one target gate; package-private so the sibling can reuse it. */
+    final com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate targetDelegationGate() {
+        return targetDelegation;
+    }
     /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
     /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
@@ -84,7 +89,8 @@ public class SpawnSubmissionCoordinator {
                                       SpawnChildSessionFactory childSessionFactory,
                                       SpawnContextSeeder contextSeeder,
                                       SpawnAuditWriter spawnAuditWriter,
-                                      SpawnChildJoinProjection childJoinProjection) {
+                                      SpawnChildJoinProjection childJoinProjection,
+                                      com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate targetDelegation) {
         this.chatRunRepository = chatRunRepository;
         this.sessionRepository = sessionRepository;
         this.dbLockTimeout = dbLockTimeout;
@@ -100,6 +106,7 @@ public class SpawnSubmissionCoordinator {
         this.contextSeeder = contextSeeder;
         this.spawnAuditWriter = spawnAuditWriter;
         this.childJoinProjection = childJoinProjection;
+        this.targetDelegation = targetDelegation;
     }
 
     /** task-542: the setter moved with the child-Session creation it feeds. */
@@ -257,6 +264,15 @@ public class SpawnSubmissionCoordinator {
             return new SpawnResult(existingSession.getId().toString(), existingSpawn.getId().toString(),
                     SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun), parentRun.getWorkspaceId());
         }
+
+        // task-1889: target-side consent is re-checked inside the parent locks. The pre-approval
+        // mirror in AgentSpawnAuthorizationService prevents a modal; this is the authoritative
+        // fence for a target that changed its mind after the approval was granted. A no-target
+        // call is self-derivation, not delegation to another principal: the caller's own
+        // accepts_delegation must not veto its own clone. An explicit self-target is likewise a
+        // clone of the caller. Only a different explicit target is target-side governance.
+        SpawnAgents.requireExplicitTargetAccepts(targetDelegation, arguments, parentRun,
+                parentSession, toolCallId);
 
         // PLAN-0407 T2.5：cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
         // 拒绝路径零写入。PLAN-0464 把同一门提到 invocation 读取之前，使死 run

@@ -35,6 +35,11 @@ public final class McpProxyDispatchOwned {
             throw e;
         }
     }
+
+    /** task-1889: the pre-approval target gate, answered as the same coded tool-error envelope. */
+    public void requireTargetConsentBeforeApproval(ChatSubmissionService.SpawnInvocation spawnInvocation) {
+        invoke.agentSpawnExecutionService.requireTargetAcceptsBeforeApproval(spawnInvocation);
+    }
     public ResponseEntity<String> dispatchCpOwned(String body, HttpHeaders headers, String sessionId,
             AccessContext access, String wsId, String toolName, String serverId, String policySummary,
             LineageInvocationService.Reservation lineageReservation,

@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate;
 import com.cc01cc.p.xihe.cp.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.policy.SafePolicySummary;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
@@ -51,12 +52,14 @@ public class AgentSpawnAuthorizationService {
     private final RequesterAuthority requesterAuthority;
     private final OrgUnitMemberRepository orgUnitMembers;
     private final OrgUnitReadRepository orgUnits;
+    private final AgentTargetDelegationGate targetDelegation;
 
     public AgentSpawnAuthorizationService(PolicyEngine policy, ApprovalService approvals,
                                           SseEmitterManager sseManager, AuditLogger audit,
                                           DelegationBudgetService delegationBudget,
                                           RequesterAuthority requesterAuthority) {
-        this(policy, approvals, sseManager, audit, delegationBudget, requesterAuthority, null, null);
+        this(policy, approvals, sseManager, audit, delegationBudget, requesterAuthority, null, null,
+                null);
     }
 
     @Autowired
@@ -65,7 +68,8 @@ public class AgentSpawnAuthorizationService {
                                           DelegationBudgetService delegationBudget,
                                           RequesterAuthority requesterAuthority,
                                           OrgUnitMemberRepository orgUnitMembers,
-                                          OrgUnitReadRepository orgUnits) {
+                                          OrgUnitReadRepository orgUnits,
+                                          AgentTargetDelegationGate targetDelegation) {
         this.policy = policy;
         this.approvals = approvals;
         this.sseManager = sseManager;
@@ -74,6 +78,7 @@ public class AgentSpawnAuthorizationService {
         this.requesterAuthority = requesterAuthority;
         this.orgUnitMembers = orgUnitMembers;
         this.orgUnits = orgUnits;
+        this.targetDelegation = targetDelegation;
     }
 
     /**
@@ -131,6 +136,19 @@ public class AgentSpawnAuthorizationService {
             audit.record(invocation.parentSessionId(), tool, "authorization_denied", "policy=deny");
             throw new CpApiException(HttpStatus.FORBIDDEN, "SPAWN_AGENT_POLICY_DENIED",
                     "Spawn is denied by the current policy");
+        }
+
+        // task-1889: target-side consent is a separate gate from the caller's grant path. It runs
+        // after the caller is authorized (an unauthorized caller must not learn a target's consent)
+        // and before approval parking (a refused target never produces a modal, child session or
+        // child run). The authoritative re-check inside the spawn transaction remains the TOCTOU
+        // fence; this is the pre-approval mirror.
+        if (targetDelegation != null && invocation.targetAgentPrincipalId() != null
+                && (userOnly || !selfDerive(invocation))) {
+            targetDelegation.requireTargetAccepts(invocation.targetAgentPrincipalId(),
+                    invocation.userId(), invocation.workspaceId(), invocation.parentSessionId(),
+                    invocation.parentRunId(), invocation.toolCallId(),
+                    userOnly ? null : invocation.principalId());
         }
 
         boolean reusedSessionGrant = false;

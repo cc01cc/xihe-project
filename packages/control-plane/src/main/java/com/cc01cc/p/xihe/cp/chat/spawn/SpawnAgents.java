@@ -173,6 +173,25 @@ final class SpawnAgents {
                 : uuidStr(parentRun.getAgentPrincipalId());
     }
 
+    /**
+     * task-1889: target-side consent applies only to a different explicit target. No target or an
+     * explicit self-target is a clone of the caller, whose own opt-out must not veto its clone.
+     */
+    static void requireExplicitTargetAccepts(
+                                             com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate gate,
+                                             SpawnArguments arguments,
+                                             ChatRun parentRun, Session parentSession, String toolCallId) {
+        String caller = uuidStr(parentRun.getAgentPrincipalId());
+        String target = childAgentPrincipalIdFor(arguments, parentRun);
+        if (gate == null || arguments.targetAgentPrincipalId() == null
+                || (caller != null && caller.equalsIgnoreCase(target))) {
+            return;
+        }
+        gate.requireTargetAcceptsWithoutAudit(target, parentRun.getUserId(),
+                parentRun.getWorkspaceId(), parentSession.getId().toString(),
+                parentRun.getId().toString(), toolCallId, caller);
+    }
+
     static SpawnArguments deriveSpawnArguments(String argumentsPreview, ObjectMapper objectMapper,
                                                 Logger logger) {
         if (argumentsPreview == null || argumentsPreview.isBlank()

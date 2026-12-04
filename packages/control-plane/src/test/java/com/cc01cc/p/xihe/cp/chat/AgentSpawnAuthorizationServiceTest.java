@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
@@ -52,6 +53,7 @@ class AgentSpawnAuthorizationServiceTest {
     private DelegationBudgetService delegationBudget;
     private OrgUnitMemberRepository orgUnitMembers;
     private OrgUnitReadRepository orgUnits;
+    private AgentTargetDelegationGate targetDelegation;
     private AgentSpawnAuthorizationService service;
 
     private ChatSubmissionService.SpawnInvocation invocation;
@@ -66,11 +68,12 @@ class AgentSpawnAuthorizationServiceTest {
         delegationBudget = mock(DelegationBudgetService.class);
         orgUnitMembers = mock(OrgUnitMemberRepository.class);
         orgUnits = mock(OrgUnitReadRepository.class);
+        targetDelegation = mock(AgentTargetDelegationGate.class);
         service = new AgentSpawnAuthorizationService(policy, approvals, sse, audit, delegationBudget,
                 new RequesterAuthority(mock(AuthorizationGrantRepository.class),
                         mock(GrantIntersectionEvaluator.class), mock(AuthzContext.class),
                         com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()),
-                orgUnitMembers, orgUnits);
+                orgUnitMembers, orgUnits, targetDelegation);
 
         String runId = "11111111-1111-1111-1111-111111111111";
         String toolCallId = "33333333-3333-3333-3333-333333333333";
@@ -294,5 +297,85 @@ class AgentSpawnAuthorizationServiceTest {
                 anyString(), anyString(), eq(true), any(), actions.capture());
         assertTrue(actions.getValue().isEmpty(),
                 "the human delegation arm must never append clone");
+    }
+
+    @Test
+    void differentTargetChecksTargetSideConsentAfterCallerAuthorization() {
+        String other = "99999999-9999-4999-8999-999999999999";
+        ChatSubmissionService.SpawnInvocation otherTarget =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(),
+                        invocation.toolCallId(), invocation.parentSessionId(),
+                        invocation.mcpInvocationId(), "user-1", WORKSPACE_ID, PRINCIPAL_ID,
+                        "canonical-body", other);
+        UUID unitId = UUID.randomUUID();
+        when(orgUnitMembers.findUnitOf("agent_principal", UUID.fromString(other)))
+                .thenReturn(Optional.of(unitId));
+        when(orgUnits.findUnit(unitId)).thenReturn(Optional.of(
+                new OrgUnitReadRepository.UnitRow(unitId, null, "team", null, "root.team", 1)));
+        when(policy.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                isNull(), anyString(), anyString()))
+                .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, null, PolicyLayer.BUILTIN, "manual", "approval"));
+
+        service.authorize(otherTarget, "grant-1");
+
+        org.mockito.Mockito.verify(targetDelegation).requireTargetAccepts(eq(other), eq("user-1"),
+                eq(WORKSPACE_ID), eq(invocation.parentSessionId()), eq(invocation.parentRunId()),
+                eq(invocation.toolCallId()), eq(PRINCIPAL_ID));
+    }
+
+    @Test
+    void humanDelegationChecksTargetSideConsentEvenWhenTargetEqualsInvocationPrincipal() {
+        String target = "99999999-9999-4999-8999-999999999999";
+        ChatSubmissionService.SpawnInvocation humanSelfShape =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(),
+                        invocation.toolCallId(), invocation.parentSessionId(), null, "user-1",
+                        WORKSPACE_ID, target, "canonical-body", target);
+        when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(true);
+
+        service.authorizeUserSpawn(humanSelfShape, "grant-1");
+
+        org.mockito.Mockito.verify(targetDelegation).requireTargetAccepts(eq(target), eq("user-1"),
+                eq(WORKSPACE_ID), eq(invocation.parentSessionId()), eq(invocation.parentRunId()),
+                eq(invocation.toolCallId()), isNull());
+    }
+
+    @Test
+    void callerGrantDenialDoesNotRevealTargetConsent() {
+        String other = "99999999-9999-4999-8999-999999999999";
+        ChatSubmissionService.SpawnInvocation otherTarget =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(),
+                        invocation.toolCallId(), invocation.parentSessionId(),
+                        invocation.mcpInvocationId(), "user-1", WORKSPACE_ID, PRINCIPAL_ID,
+                        "canonical-body", other);
+        when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(false);
+
+        com.cc01cc.p.xihe.cp.config.CpApiException thrown = assertThrows(
+                com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> service.authorize(otherTarget, "grant-1"));
+
+        assertEquals("FORBIDDEN", thrown.getCode());
+        org.mockito.Mockito.verifyNoInteractions(targetDelegation);
+    }
+
+    @Test
+    void selfTargetIsNotTargetSideDelegation() {
+        ChatSubmissionService.SpawnInvocation selfTarget =
+                new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(),
+                        invocation.toolCallId(), invocation.parentSessionId(),
+                        invocation.mcpInvocationId(), "user-1", WORKSPACE_ID, PRINCIPAL_ID,
+                        "canonical-body", PRINCIPAL_ID);
+        when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                anyString(), anyString(), any(boolean.class), any(), any()))
+                .thenAnswer(call -> List.of(ToolFaceRegistry.ACTION_CLONE)
+                        .equals(call.getArgument(8)));
+        when(policy.evaluateVerdict(any(PolicyContext.class), anyString(), anyString(), anyString(),
+                isNull(), anyString(), anyString()))
+                .thenReturn(PolicyVerdict.of(PolicyEffect.ASK, null, PolicyLayer.BUILTIN, "manual", "approval"));
+
+        service.authorize(selfTarget, "grant-1");
+
+        org.mockito.Mockito.verifyNoInteractions(targetDelegation);
     }
 }

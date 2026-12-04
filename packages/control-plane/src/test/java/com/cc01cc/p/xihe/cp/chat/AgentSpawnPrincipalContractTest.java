@@ -530,6 +530,82 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(runsBefore + 1, runCount());
     }
 
+    /**
+     * task-1889: an Agent that opts out of being a spawn target refuses an explicit-target spawn
+     * before any approval row or child is written. The fixture's caller already holds SPAWN_AGENT +
+     * clone, so the only failing input is the target's own consent. The default-true target in the
+     * next test proves the opt-in default did not silently disable existing delegation.
+     */
+    @Test
+    void explicitTargetThatOptsOutRefusesBeforeApprovalAndChildWrites() {
+        ParentFixture parent = fixture("spawn_agent",
+                "{\"prompt\":\"delegate to target\",\"agentPrincipalId\":\"TARGET_ID\"}");
+        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal();
+        target.setName("Opted-out target " + UUID.randomUUID().toString().substring(0, 8));
+        target.setCreatedByUserId(userId);
+        target.setAgentOwnerUserId(UUID.fromString(userId));
+        target.setAcceptsDelegation(false);
+        var snapshot = objectMapper.createObjectNode();
+        snapshot.set("permissions", objectMapper.createArrayNode());
+        target.setTemplateSnapshot(snapshot);
+        target = agentPrincipalRepository.saveAndFlush(target);
+        restrictedPrincipalIds.add(target.getId());
+        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(target.getId().toString(), workspaceId,
+                expectedSessionCapNode()));
+        String toolCallId = spawnInvocationWithTarget(parent, target.getId().toString());
+        int sessionsBefore = sessionCount();
+        int runsBefore = runCount();
+        int approvalsBefore = approvalCount(parent.parentSessionId);
+        int refusedBefore = refusedAuditCount(toolCallId);
+
+        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, toolCallId, SERVICE_TOKEN);
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("TARGET_REFUSED", response.getBody().get("code"));
+        assertEquals(sessionsBefore, sessionCount(), "a target refusal must create no child Session");
+        assertEquals(runsBefore, runCount(), "a target refusal must create no child Run");
+        assertEquals(approvalsBefore, approvalCount(parent.parentSessionId),
+                "a target refusal must create no approval row");
+        assertEquals(refusedBefore + 1, refusedAuditCount(toolCallId),
+                "exactly one durable agent_spawn_refused row survives the transaction");
+        String detail = jdbcTemplate.queryForObject(
+                "SELECT details FROM audit_logs WHERE action = 'agent_spawn_refused' "
+                        + "ORDER BY created_at DESC LIMIT 1", String.class);
+        assertNotNull(detail);
+        assertTrue(detail.contains("\"reason\":\"target_refused\""), detail);
+        assertTrue(detail.contains("\"errorCode\":\"TARGET_REFUSED\""), detail);
+        assertTrue(detail.contains("\"targetPrincipalId\":\"" + target.getId() + "\""), detail);
+    }
+
+    /**
+     * Counter-proof: a target that never opted out (the column default) keeps the historical
+     * delegation behaviour. Without this case, a gate that refused every target would pass the
+     * opt-out test above.
+     */
+    @Test
+    void defaultTargetConsentStillCreatesTheChild() {
+        ParentFixture parent = fixture("spawn_agent",
+                "{\"prompt\":\"delegate to default target\",\"agentPrincipalId\":\"TARGET_ID\"}");
+        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal();
+        target.setName("Default target " + UUID.randomUUID().toString().substring(0, 8));
+        target.setCreatedByUserId(userId);
+        target.setAgentOwnerUserId(UUID.fromString(userId));
+        var snapshot = objectMapper.createObjectNode();
+        snapshot.set("permissions", objectMapper.createArrayNode());
+        target.setTemplateSnapshot(snapshot);
+        target = agentPrincipalRepository.saveAndFlush(target);
+        restrictedPrincipalIds.add(target.getId());
+        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(target.getId().toString(), workspaceId,
+                expectedSessionCapNode()));
+        String toolCallId = spawnInvocationWithTarget(parent, target.getId().toString());
+
+        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, toolCallId, SERVICE_TOKEN);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertNotNull(response.getBody().get("sessionId"));
+        assertEquals(target.getId().toString(), response.getBody().get("principalId"));
+    }
+
     @Test
     void spawnRouteRejectsParentWithoutPrincipalOrWorkspaceBindingWithoutWrites() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"unbound parent test\"}");
@@ -709,6 +785,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         AgentPrincipal restricted = TestAgentPrincipals.newUserAgentPrincipal();
         restricted.setName("Restricted principal " + UUID.randomUUID().toString().substring(0, 8));
         restricted.setCreatedByUserId(userId);
+        restricted.setAgentOwnerUserId(UUID.fromString(userId));
         var snapshot = objectMapper.createObjectNode();
         snapshot.set("permissions", objectMapper.createArrayNode());
         restricted.setTemplateSnapshot(snapshot);
@@ -927,6 +1004,16 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         return toolCallId;
     }
 
+    /** task-1889: seed a second durable spawn invocation whose arguments name an explicit target. */
+    private String spawnInvocationWithTarget(ParentFixture parent, String targetPrincipalId) {
+        String toolCallId = UUID.randomUUID().toString();
+        String arguments = "{\"prompt\":\"delegate to explicit target\",\"agentPrincipalId\":\""
+                + targetPrincipalId + "\"}";
+        seedInvocation(parent.parentSessionId(), parent.parentRunId(), toolCallId, "spawn_agent",
+                arguments, "agent");
+        return toolCallId;
+    }
+
     /**
      * PLAN-0464 T2.1: the spawn path reads the execution-domain invocation row.
      * The MCP gate is what creates it in production; fixtures seed the same shape
@@ -974,6 +1061,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Spawn route principal");
         principal.setCreatedByUserId(userId);
+        principal.setAgentOwnerUserId(UUID.fromString(userId));
         var snapshot = objectMapper.createObjectNode();
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
@@ -1050,6 +1138,19 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM approval_requests WHERE CAST(session_id AS VARCHAR) = ?",
                 Integer.class, sessionId);
+    }
+
+    private int refusedAuditCount(String toolCallId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'agent_spawn_refused' "
+                        + "AND resource_id = ? AND details LIKE ?",
+                Integer.class, sessionIdForToolCall(toolCallId), "%" + toolCallId + "%");
+    }
+
+    private String sessionIdForToolCall(String toolCallId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT CAST(session_id AS VARCHAR) FROM mcp_invocations WHERE CAST(tool_call_id AS VARCHAR) = ?",
+                String.class, toolCallId);
     }
 
     private void assertNoWrites(Runnable assertions) {

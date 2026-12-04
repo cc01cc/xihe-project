@@ -64,6 +64,8 @@ public final class AgentPrincipalWireView {
         // task-974 / R35: only the persona key is projected; the rest of the frozen snapshot stays
         // CP-owned and is deliberately not exposed.
         result.put("systemPrompt", view.systemPrompt());
+        // task-1889: target-side consent is part of the governance read, not a workspace setting.
+        result.put("acceptsDelegation", view.acceptsDelegation());
         return result;
     }
 
@@ -81,6 +83,7 @@ public final class AgentPrincipalWireView {
         result.put("defaultModelName", stored.defaultModelName());
         result.put("allowedModels", JacksonNodeExit.toDocument(objectMapper, stored.allowedModels()));
         result.put("systemPrompt", stored.systemPrompt());
+        result.put("acceptsDelegation", stored.acceptsDelegation());
         return result;
     }
 }
