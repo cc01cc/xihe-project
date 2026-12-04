@@ -94,6 +94,7 @@ describe("useUserChannelSSE", () => {
 
     it("reconnects with exponential backoff capped at 30s (no replay request)", async () => {
         const delays: number[] = [];
+        const callbacks: Array<() => void> = [];
         const fetchImpl = vi.fn<typeof fetch>(async () => {
             throw new Error("boom");
         });
@@ -103,8 +104,7 @@ describe("useUserChannelSSE", () => {
             fetchImpl,
             schedule: (callback, delayMs) => {
                 delays.push(delayMs);
-                // Do not run the callback: we only want the planned sequence.
-                void callback;
+                callbacks.push(callback);
                 return delays.length;
             },
             cancel: () => undefined,
@@ -113,11 +113,10 @@ describe("useUserChannelSSE", () => {
         client.start();
         await vi.waitFor(() => expect(delays).toHaveLength(1));
 
-        // Six rejections in a row: 1s, 2s, 4s, 8s, 16s, then the 30s cap.
+        // Drive the planned timer callbacks instead of calling `start()` repeatedly: `start()`
+        // is now idempotent for an in-flight attempt and must not be the backoff driver.
         for (let attempt = 0; attempt < 5; attempt++) {
-            const pending = delays[delays.length - 1];
-            void pending;
-            client.start();
+            callbacks.shift()?.();
             await vi.waitFor(() => expect(delays.length).toBeGreaterThan(attempt + 1));
         }
 
@@ -125,8 +124,56 @@ describe("useUserChannelSSE", () => {
         expect(delays[1]).toBe(2_000);
         expect(delays[2]).toBe(4_000);
         expect(delays[3]).toBe(8_000);
+        expect(delays[4]).toBe(16_000);
+        expect(delays[5]).toBe(30_000);
         expect(Math.max(...delays)).toBeLessThanOrEqual(30_000);
         client.dispose();
+    });
+
+    it("does not open a second fetch when start is called repeatedly while the first attempt is in flight", async () => {
+        let resolveFetch: ((response: Response) => void) | null = null;
+        const fetchImpl = vi.fn<typeof fetch>(
+            () =>
+                new Promise<Response>((resolve) => {
+                    resolveFetch = resolve;
+                }),
+        );
+        const client = createUserChannelSse({
+            getToken: () => "token-1",
+            onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
+            fetchImpl,
+        });
+
+        client.start();
+        client.start();
+        client.start();
+
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+        resolveFetch?.(new Response("", { status: 200 }));
+        client.dispose();
+    });
+
+    it("aborts the pending 429 request so a terminal subscriber limit leaves no live connection", async () => {
+        let requestSignal: AbortSignal | null = null;
+        const client = createUserChannelSse({
+            getToken: () => "token-1",
+            onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
+            onSubscriberLimit: vi.fn<(code: string, detail: string | null) => void>(),
+            fetchImpl: async (_input, init) => {
+                requestSignal = init?.signal ?? null;
+                return new Response(
+                    JSON.stringify({ code: "USER_CHANNEL_FULL", detail: "too many tabs" }),
+                    {
+                        status: 429,
+                        headers: { "content-type": "application/problem+json" },
+                    },
+                );
+            },
+        });
+
+        client.start();
+
+        await vi.waitFor(() => expect(requestSignal?.aborted).toBe(true));
     });
 
     it("stops delivering after dispose (abort + no timers left)", async () => {
@@ -552,6 +599,8 @@ describe("useUserChannelSse shared leader", () => {
         await vi.waitFor(() => expect(followerLimit).toHaveBeenCalledTimes(1));
         expect(leaderLimit).toHaveBeenCalledWith("USER_CHANNEL_FULL", "too many tabs");
         expect(fetchImpl).toHaveBeenCalledTimes(1);
+        expect(leader.isConnected.value).toBe(false);
+        expect(follower.isConnected.value).toBe(false);
         leader.dispose();
         follower.dispose();
     });

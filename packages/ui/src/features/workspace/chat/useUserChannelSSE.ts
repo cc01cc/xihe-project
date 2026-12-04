@@ -143,6 +143,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
     let disposed = false;
     let controller: AbortController | null = null;
     let timer: unknown = null;
+    let inFlight = false;
     let attempts = 0;
     /**
      * 连接代号：每建立一条新连接 +1。
@@ -156,6 +157,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
 
     function planReconnect(): void {
         if (disposed) return;
+        if (timer !== null) return;
         attempts += 1;
         const delay = Math.min(initialBackoffMs * 2 ** (attempts - 1), maxBackoffMs);
         timer = schedule(() => {
@@ -206,12 +208,15 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
 
     async function connect(): Promise<void> {
         if (disposed) return;
+        if (inFlight) return;
         const token = options.getToken();
         if (!token) {
             planReconnect();
             return;
         }
-        controller = new AbortController();
+        inFlight = true;
+        const requestController = new AbortController();
+        controller = requestController;
         try {
             const response = await fetchImpl(url, {
                 method: "GET",
@@ -219,7 +224,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                     Authorization: `Bearer ${token}`,
                     Accept: "text/event-stream",
                 },
-                signal: controller.signal,
+                signal: requestController.signal,
             });
             if (!response.ok || !response.body) {
                 // PLAN-0660 T5.18（审计 P1）：401 先于 429 判定 —— Bearer 失效是终态，认证都不通时
@@ -227,16 +232,16 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                 // 用户既不会被登出，也永远连不上，看起来只是"通道一直在抖"。
                 if (response.status === 401) {
                     disposed = true;
-                    controller?.abort();
-                    controller = null;
+                    requestController.abort();
+                    if (controller === requestController) controller = null;
                     logger.warn("user_channel_sse_unauthorized", {});
                     onUnauthorized();
                     return;
                 }
                 if (response.status === 403) {
                     disposed = true;
-                    controller?.abort();
-                    controller = null;
+                    requestController.abort();
+                    if (controller === requestController) controller = null;
                     const detail = await readProblemDetail(response);
                     logger.warn("user_channel_sse_forbidden", { detail });
                     options.onForbidden?.(detail);
@@ -247,6 +252,8 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                 const limit = await readSubscriberLimit(response);
                 if (limit) {
                     disposed = true;
+                    requestController.abort();
+                    if (controller === requestController) controller = null;
                     logger.warn("user_channel_sse_subscriber_limit", {
                         code: limit.code,
                         detail: limit.detail,
@@ -283,16 +290,24 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             });
             options.onClose?.();
             planReconnect();
+        } finally {
+            inFlight = false;
+            if (controller === requestController) controller = null;
         }
     }
 
     return {
         start(): void {
-            if (disposed) return;
+            if (disposed || inFlight) return;
+            if (timer !== null) {
+                cancel(timer);
+                timer = null;
+            }
             void connect();
         },
         dispose(): void {
             disposed = true;
+            inFlight = false;
             if (timer !== null) {
                 cancel(timer);
                 timer = null;
@@ -330,6 +345,7 @@ export interface SharedUserChannelSse {
     role: Ref<SharedLeaderRole>;
     isConnected: Ref<boolean>;
     start: () => void;
+    retry: () => void;
     dispose: () => void;
 }
 
@@ -350,6 +366,7 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
     }
 
     function dispatch(event: SharedUserChannelEvent): void {
+        const current = shared;
         switch (event.type) {
             case "participant_notified":
                 options.onNotified(event.sessionId, event.participantId);
@@ -364,6 +381,7 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
                 options.onConnected?.();
                 return;
             case "subscriber_limit":
+                if (current) current.isConnected.value = false;
                 options.onSubscriberLimit?.(event.code, event.detail);
                 return;
         }
@@ -419,6 +437,10 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
         role: shared.role,
         isConnected: shared.isConnected,
         start: shared.start,
+        retry: () => {
+            shared?.stop();
+            shared?.start();
+        },
         dispose: shared.stop,
     };
 }

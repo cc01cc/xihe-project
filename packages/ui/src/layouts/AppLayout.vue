@@ -449,6 +449,18 @@ const userChannel = useUserChannelSse({
     },
 });
 
+function retrySseSubscriptions(): void {
+    const sseNoticeStateAtRetry = sseNoticeState.value;
+    clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
+    if (currentSseWorkspaceId.value) {
+        clearSseSubscriberLimit(undefined, workspaceSseChannel(currentSseWorkspaceId.value));
+    }
+    userChannel.retry();
+    if (sseNoticeStateAtRetry !== "limit") {
+        workspaceConnection.requestRetry();
+    }
+}
+
 onMounted(() => {
     if (mobileMediaQuery) {
         if (typeof mobileMediaQuery.addEventListener === "function") {
@@ -573,7 +585,7 @@ onUnmounted(() => {
                     <SseSubscriberLimitNotice
                         v-if="sseNoticeState"
                         :state="sseNoticeState"
-                        :on-retry="workspaceConnection.requestRetry"
+                        :on-retry="retrySseSubscriptions"
                     />
 
                     <div

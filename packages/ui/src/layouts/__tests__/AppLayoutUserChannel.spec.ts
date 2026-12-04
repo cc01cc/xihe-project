@@ -66,6 +66,34 @@ function createTestRouter() {
                 path: "/workbench/:workspaceId",
                 component: { template: '<div data-testid="route-view" />' },
             },
+            {
+                path: "/workbench/:workspaceId/tasks",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/decisions",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/members",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/resources",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/scheduled-tasks",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/environment",
+                component: { template: '<div data-testid="route-view" />' },
+            },
+            {
+                path: "/workbench/:workspaceId/settings",
+                component: { template: '<div data-testid="route-view" />' },
+            },
         ],
     });
 }
@@ -106,6 +134,54 @@ function installSseFetch(): SseFetchHarness {
                 url: String(input),
                 headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}) },
                 signal: init?.signal ?? null,
+            });
+            return new Response(body, {
+                status: 200,
+                headers: { "Content-Type": "text/event-stream" },
+            });
+        }),
+    );
+    return {
+        requests,
+        push(chunk: string) {
+            streamController?.enqueue(encoder.encode(chunk));
+        },
+    };
+}
+
+function installSseFetchFirstLimitThenOpen(): SseFetchHarness {
+    const encoder = new TextEncoder();
+    const requests: SseFetchHarness["requests"] = [];
+    let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    let calls = 0;
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(async (input, init) => {
+            if (String(input) !== "/api/v1/user-events") {
+                return new Response("{}", {
+                    status: 200,
+                    headers: { "content-type": "application/json" },
+                });
+            }
+            calls += 1;
+            requests.push({
+                url: String(input),
+                headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}) },
+                signal: init?.signal ?? null,
+            });
+            if (calls === 1) {
+                return new Response(
+                    JSON.stringify({ code: "USER_CHANNEL_FULL", detail: "too many tabs" }),
+                    {
+                        status: 429,
+                        headers: { "content-type": "application/problem+json" },
+                    },
+                );
+            }
+            const body = new ReadableStream<Uint8Array>({
+                start(controller) {
+                    streamController = controller;
+                },
             });
             return new Response(body, {
                 status: 200,
@@ -257,6 +333,48 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
 
         expect(router.currentRoute.value.path).toBe("/workspace");
         expect(harness.requests).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("keeps one upstream across ten distinct workspace route changes", async () => {
+        const harness = installSseFetch();
+        const { wrapper, router } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        const paths = [
+            "/workbench/workspace-1",
+            "/workbench/workspace-1/tasks",
+            "/workbench/workspace-1/decisions",
+            "/workbench/workspace-1/members",
+            "/workbench/workspace-1/resources",
+            "/workbench/workspace-1/scheduled-tasks",
+            "/workbench/workspace-1/environment",
+            "/workbench/workspace-1/settings",
+            "/workspace",
+            "/workbench/workspace-1/session/current",
+            "/workbench/workspace-1",
+        ];
+        for (const path of paths) {
+            await router.push(path);
+            await flushPromises();
+        }
+
+        expect(harness.requests).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("retries the user channel from the shell banner and clears the user limit state", async () => {
+        const harness = installSseFetchFirstLimitThenOpen();
+        const { wrapper } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        await vi.waitFor(() =>
+            expect(useSseSubscriberLimit("user-channel").isActive.value).toBe(true),
+        );
+        await wrapper.get('[data-testid="sse-notice-retry"]').trigger("click");
+
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(2));
+        expect(useSseSubscriberLimit("user-channel").isActive.value).toBe(false);
         wrapper.unmount();
     });
 
