@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="羲和 XIHE">
+    <rect width="64" height="64" rx="12" fill="#0a0a0b" />
+    <path
+        d="M15 18L32 46M32 18L15 46"
+        fill="none"
+        stroke="#fafafa"
+        stroke-width="7"
+        stroke-linecap="round"
+    />
+    <path
+        d="M41 18v28M55 18v28M41 32h14"
+        fill="none"
+        stroke="#fafafa"
+        stroke-width="7"
+        stroke-linecap="round"
+    />
+</svg>

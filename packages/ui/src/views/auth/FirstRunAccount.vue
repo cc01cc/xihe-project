@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Check, Copy } from "@lucide/vue";
 import { api, ApiError, type FirstRunAccountDisclosure } from "../../composables/api";
+import { markFirstRunAccountConfirmed } from "../../lib/authEntry";
 
 const props = defineProps<{ autoReveal?: boolean }>();
 const emit = defineEmits<{ unavailable: [] }>();
@@ -106,12 +107,14 @@ async function rewrite() {
         consumed.value = false;
         password.value = "";
         rewritten.value = true;
+        markFirstRunAccountConfirmed();
     } catch (cause) {
         if (!active) return;
         if (cause instanceof ApiError && cause.problem.status === 409) {
             // 410 的另一个来源：本次 boot 已经改写完成。这不是失败，给「已保存」出口。
             consumed.value = false;
             rewritten.value = true;
+            markFirstRunAccountConfirmed();
         } else {
             error.value = "onboarding.firstRunFailed";
         }
@@ -150,6 +153,7 @@ async function acknowledgeLater() {
             method: "POST",
             cache: "no-store",
         });
+        markFirstRunAccountConfirmed();
         localStorage.setItem("xihe:first-run-provider-setup", "1");
         await router.push({ name: "login" });
     } catch {

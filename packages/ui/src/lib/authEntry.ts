@@ -23,6 +23,31 @@ export interface EntryBootstrapProbe {
 export interface EntryBootstrapReaders {
     initialized: () => Promise<{ initialized: boolean | null }>;
     firstRunPending: () => Promise<{ pending: boolean }>;
+    firstRunConfirmed?: () => boolean;
+}
+
+/**
+ * 部署级首装确认完成态。
+ *
+ * <p>`/bootstrap/first-run-account/status` 只在 pending 窗口开放；确认完成后 prod 本地门会
+ * 拒绝该端点。这个浏览器标记只回答“是否还需要探测”，不是登录或入口授权事实。</p>
+ */
+export const FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY = "xihe:first-run-account-confirmed";
+
+export function isFirstRunAccountConfirmed(): boolean {
+    try {
+        return globalThis.localStorage?.getItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+
+export function markFirstRunAccountConfirmed(): void {
+    try {
+        globalThis.localStorage?.setItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY, "1");
+    } catch {
+        // localStorage 不可写不应让已成功的 ACK / rewrite 在 UI 上变成失败。
+    }
 }
 
 /**
@@ -30,6 +55,9 @@ export interface EntryBootstrapReaders {
  *
  * <p>两个请求彼此独立：account status 失败不应抹掉已经读到的 initialized，initialized
  * 失败也不应伪造 `pending=false` 之外的结论。失败通过回调上报，调用方负责结构化日志。</p>
+ *
+ * <p>一旦部署组件已确认首装完成，status 端点本身在 prod 会关闭；此时直接得到
+ * `firstRunPending=false`，不再发注定 403 的探测。</p>
  */
 export async function readEntryBootstrap(
     readers: EntryBootstrapReaders,
@@ -44,11 +72,19 @@ export async function readEntryBootstrap(
     }
 
     let firstRunPending = false;
+    let firstRunConfirmed = false;
     try {
-        const result = await readers.firstRunPending();
-        firstRunPending = result.pending === true;
-    } catch (error) {
-        onFailure?.("firstRunPending", error);
+        firstRunConfirmed = readers.firstRunConfirmed?.() === true;
+    } catch {
+        firstRunConfirmed = false;
+    }
+    if (!firstRunConfirmed) {
+        try {
+            const result = await readers.firstRunPending();
+            firstRunPending = result.pending === true;
+        } catch (error) {
+            onFailure?.("firstRunPending", error);
+        }
     }
 
     return { initialized, firstRunPending };

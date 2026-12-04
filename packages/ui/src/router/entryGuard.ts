@@ -2,6 +2,7 @@ import type { RouteLocationRaw } from "vue-router";
 import { api, request } from "../composables/api";
 import { logger } from "../lib/logger";
 import {
+    isFirstRunAccountConfirmed,
     readEntryBootstrap,
     resolveOnboardingEntry,
     resolveUnauthenticatedEntry,
@@ -19,8 +20,8 @@ export const FIRST_RUN_PROVIDER_SETUP_MARKER = "xihe:first-run-provider-setup";
 
 /**
  * `initialized` 成功读数每页只解析一次；失败**不缓存**，否则一时的 401/网络抖动会把
- * “未知”固化到整页生命周期。`firstRunPending` 也永不缓存：用户确认首启凭据后，下一次
- * 入口导航必须立刻看到 `pending=false`。
+ * “未知”固化到整页生命周期。`firstRunPending` 也不缓存，但部署确认完成后由持久标记
+ * 直接跳过 status 探测：该端点在 prod 的 pending 窗口关闭后只会返回 403。
  */
 /**
  * `undefined` = 尚未成功读取；`null` 不能当 cache 键，因为它也表示“读取失败/不可读”。
@@ -46,6 +47,7 @@ export async function resolveEntryBootstrap(): Promise<EntryBootstrap> {
                 request<{ pending: boolean }>("/bootstrap/first-run-account/status", {
                     cache: "no-store",
                 }),
+            firstRunConfirmed: isFirstRunAccountConfirmed,
         },
         (probe, error) => {
             logger.warn("auth_entry_bootstrap_failed", {

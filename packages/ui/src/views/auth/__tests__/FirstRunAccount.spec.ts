@@ -3,21 +3,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import FirstRunAccount from "../FirstRunAccount.vue";
 import { i18n } from "../../../i18n";
 import { ApiError } from "../../../composables/api";
+import { FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY } from "../../../lib/authEntry";
 import { messages as onboardingMessages } from "../../../i18n/messages/onboarding";
 
 const mocks = vi.hoisted(() => ({
     disclose: vi.fn<typeof import("../../../composables/api").api.discloseFirstRunAccount>(),
     rewrite: vi.fn<typeof import("../../../composables/api").api.rewriteFirstRunAccount>(),
+    request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
+    push: vi.fn<(location: { name: string }) => Promise<void>>(),
 }));
 
 vi.mock("../../../composables/api", () => ({
     api: { discloseFirstRunAccount: mocks.disclose, rewriteFirstRunAccount: mocks.rewrite },
+    request: mocks.request,
     ApiError: class ApiError extends Error {
         constructor(public problem: { status: number }) {
             super();
         }
     },
 }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 function mountView() {
     return mount(FirstRunAccount, { global: { plugins: [i18n], stubs: { RouterLink: true } } });
 }
@@ -25,6 +30,9 @@ function mountView() {
 beforeEach(() => {
     mocks.disclose.mockReset();
     mocks.rewrite.mockReset();
+    mocks.request.mockReset();
+    mocks.push.mockReset();
+    mocks.push.mockResolvedValue(undefined);
     localStorage.clear();
     sessionStorage.clear();
 });
@@ -55,8 +63,37 @@ describe("first-run account", () => {
         expect(mocks.rewrite).toHaveBeenCalledWith("example-new-value", "admin");
         expect(wrapper.text()).not.toContain(sample);
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
+        expect(localStorage.getItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY)).toBe("1");
         wrapper.unmount();
         expect(mountView().text()).not.toContain(sample);
+    });
+
+    it("acknowledges only after the user chooses to continue, then records deployment completion", async () => {
+        mocks.disclose.mockResolvedValue({
+            state: "operator-provided",
+            account: { email: "admin@example.invalid", username: "admin" },
+            secret: null,
+            source: "env",
+        });
+        mocks.request.mockResolvedValue({ acknowledged: true });
+        const wrapper = mountView();
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+        expect(mocks.request).not.toHaveBeenCalled();
+
+        const returnToLogin = wrapper
+            .findAll("button")
+            .find((button) => button.text() === i18n.global.t("onboarding.firstRunLogin"));
+        expect(returnToLogin).toBeDefined();
+        await returnToLogin!.trigger("click");
+        await flushPromises();
+
+        expect(mocks.request).toHaveBeenCalledWith("/bootstrap/first-run-account/acknowledge", {
+            method: "POST",
+            cache: "no-store",
+        });
+        expect(localStorage.getItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY)).toBe("1");
+        expect(mocks.push).toHaveBeenCalledWith({ name: "login" });
     });
 
     it("does not show an operator-provided password", async () => {

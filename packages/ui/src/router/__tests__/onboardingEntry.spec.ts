@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { Router } from "vue-router";
 import type * as apiModule from "../../composables/api";
+import { FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY } from "../../lib/authEntry";
 
 /**
  * 真守卫回归：用真 `router/index.ts` 驱动，只替换 bootstrap 的 CP 读取。
@@ -100,6 +101,32 @@ describe("onboarding entry guard", () => {
         expect(router.currentRoute.value.query.firstRun).toBeUndefined();
     });
 
+    it("packaged seeded admin：initialized=true 但 pending=true 仍进入首装披露", async () => {
+        readers.initialized.mockResolvedValue({ initialized: true });
+        readers.pending.mockResolvedValue({ pending: true });
+        await navigate("/onboarding");
+        expect(router.currentRoute.value.name).toBe("onboarding");
+        expect(router.currentRoute.value.query.firstRun).toBe("1");
+        expect(readers.pending).toHaveBeenCalled();
+    });
+
+    it("部署首装确认后回访：不再请求 status，陈旧 firstRun 参数回到 login", async () => {
+        localStorage.setItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY, "1");
+        readers.initialized.mockResolvedValue({ initialized: true });
+        await navigate("/onboarding?firstRun=1");
+        expect(router.currentRoute.value.name).toBe("login");
+        expect(router.currentRoute.value.query.firstRun).toBeUndefined();
+        expect(readers.pending).not.toHaveBeenCalled();
+    });
+
+    it("部署首装确认后回访 login：跳过 status 探测，不被 403 或本地标记挡住", async () => {
+        localStorage.setItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY, "1");
+        readers.initialized.mockResolvedValue({ initialized: true });
+        await navigate("/login");
+        expect(router.currentRoute.value.name).toBe("login");
+        expect(readers.pending).not.toHaveBeenCalled();
+    });
+
     it("initialized 读取失败：不得显示建号页，去 login", async () => {
         readers.initialized.mockRejectedValue(new Error("network"));
         await navigate("/onboarding");
@@ -111,6 +138,13 @@ describe("onboarding entry guard", () => {
         readers.pending.mockResolvedValue({ pending: false });
         await navigate("/onboarding?firstRun=1");
         expect(router.currentRoute.value.name).toBe("login");
+    });
+
+    it("status 探测失败：按非 pending 降级，不伪造首装页", async () => {
+        readers.pending.mockRejectedValue(new Error("403"));
+        await navigate("/onboarding?firstRun=1");
+        expect(router.currentRoute.value.name).toBe("login");
+        expect(router.currentRoute.value.query.firstRun).toBeUndefined();
     });
 
     it("pending=true：普通入口补 firstRun=1", async () => {
