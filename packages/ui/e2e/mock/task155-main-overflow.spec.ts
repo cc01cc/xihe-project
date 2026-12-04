@@ -12,11 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { DOCK_TAB_IDS } from "../../src/composables/useWorkspaceLayout";
-import {
-    MAIN_MAX_TABS,
-    sessionMainLayoutKey,
-    sessionMainTabId,
-} from "../../src/features/workspace/lib/workTabs";
+import { MAIN_MAX_TABS } from "../../src/features/workspace/lib/workTabs";
 import { SESSION_CONFIG_VIEW } from "../../src/features/workspace/lib/panelTabs";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -38,23 +34,83 @@ function mainRow(page: Page) {
     return page.locator('[data-testid="workspace-container-tabs"][data-container="main"]');
 }
 
+/**
+ * task-1868 key format, mirrored here instead of importing `useTabWorkspaceView`:
+ * that module imports the auth store, whose module graph reaches the router and
+ * `createWebHistory()` at collection time (no `location` in the Playwright worker).
+ * The storage key is the contract under test, so a literal mirror is intentional.
+ */
+const TAB_WORKSPACE_VIEW_PREFIX = "xihe:tab-view:v1:";
+
+function tabWorkspaceViewKey(userId: string, workspaceId: string): string {
+    return `${TAB_WORKSPACE_VIEW_PREFIX}${encodeURIComponent(userId)}:${encodeURIComponent(
+        workspaceId,
+    )}`;
+}
+
 async function boot(page: Page): Promise<void> {
     await setupMockAuth(page, {});
     await setupMockSessions(page, {
         sessions: SESSIONS.map((id) => ({ id, title: id })),
     });
+    // task-1867: the workbench withholds its default geometry until the CP layout GET
+    // resolves. Without this stub the request would reach the catch-all 404 and the
+    // shell would stay on its loading surface.
+    await page.route(/\/api\/v1\/user-layouts(?:\/.*)?$/, async (route) => {
+        const url = new URL(route.request().url());
+        const patch = (route.request().postDataJSON() ?? {}) as {
+            navWidth?: number | null;
+            treeWidth?: number | null;
+            dockWidth?: number | null;
+        };
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: url.pathname.includes("/workspaces/") ? "workspace" : "global",
+                workspaceId: url.pathname.includes("/workspaces/")
+                    ? decodeURIComponent(url.pathname.split("/").at(-1) ?? "")
+                    : null,
+                navWidth: patch.navWidth ?? null,
+                treeWidth: patch.treeWidth ?? null,
+                dockWidth: patch.dockWidth ?? null,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+                revision: route.request().method() === "GET" ? 0 : 1,
+            }),
+        });
+    });
 }
 
-/** 迁移夹具：把合法的会话主区页签写进 task-1738 的 session-main 存储。 */
+/** 迁移夹具：把合法的会话主区页签写进 task-1868 的 browser-tab-private 存储。 */
 async function seedSessionMainTabs(page: Page, ids: readonly string[]): Promise<void> {
-    const key = sessionMainLayoutKey(WORKSPACE_ID, SESSION_ID);
-    const tabs = ids.map((id) => sessionMainTabId(SESSION_ID, id));
-    const activeId = tabs[0] ?? null;
+    const key = tabWorkspaceViewKey("user-1", WORKSPACE_ID);
     await page.addInitScript(
         (payload) => {
-            localStorage.setItem(payload.key, JSON.stringify(payload.value));
+            sessionStorage.setItem(payload.key, JSON.stringify(payload.value));
         },
-        { key, value: { tabs, activeId } },
+        {
+            key,
+            value: {
+                version: 1,
+                sessions: {
+                    [SESSION_ID]: {
+                        mainTabs: ids,
+                        activeMainTab: ids[0] ?? null,
+                        rightTabs: [],
+                        activeRightTab: null,
+                        treeCollapsed: false,
+                        dockCollapsed: true,
+                        dockFocus: false,
+                        activeColumn: "main",
+                        openTarget: "right",
+                    },
+                },
+            },
+        },
     );
 }
 

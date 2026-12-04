@@ -18,12 +18,11 @@ import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
-import { WORKSPACE_LAYOUT_STORAGE_PREFIX } from "../../src/composables/useWorkspaceLayout";
 
 // 右栏页签按会话作用域持久化；工作台首页（无 session）会主动收空右栏，
 // 因此首帧尺寸判据必须落在会话路由上，否则测到的是「无会话空壳」而不是右栏布局。
 const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
-const LAYOUT_KEY = `${WORKSPACE_LAYOUT_STORAGE_PREFIX}11111111-1111-4111-8111-111111111111`;
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const TARGET_DOCK_WIDTH = 420;
 /** 判据阈值（Lead 裁定）：修后错误布局可见 < 150ms。 */
 const MAX_WRONG_MS = 150;
@@ -48,6 +47,10 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
             main: rect('[data-testid="workspace-main"]'),
             center: rect('[data-testid="workspace-center"]'),
             host: rect('[data-testid="workspace-workbench"]'),
+            // task-1867: the workbench covers its default geometry with this loading
+            // surface until the CP layout row resolves, so pre-ready frames are not
+            // visible to the user and must not count as a "wrong layout".
+            ready: !document.querySelector('[data-testid="workspace-layout-loading"]'),
         });
 
         const started = performance.now();
@@ -65,7 +68,12 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
             const now = performance.now();
             snaps.push({ at: now, s });
             series.push(`${Math.round(now - started)}:${s.right}:${s.main}:${s.center}:${s.host}`);
-            if (s.right > 0 && firstSeenAt === null) firstSeenAt = now;
+            if (!s.ready || s.right <= 0) {
+                lastAt = now;
+                await new Promise((r) => setTimeout(r, 16));
+                continue;
+            }
+            if (firstSeenAt === null) firstSeenAt = now;
             if (firstSeenAt !== null) {
                 const wrong = Math.abs(s.right - targetWidth) > 2;
                 if (wrong) {
@@ -83,10 +91,10 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
         }
 
         const final = snaps[snaps.length - 1].s;
-        // 交叉证据：三栏同时等于稳态值才算「布局正确」。
+        // 交叉证据：三栏同时等于稳态值才算「布局正确」；加载遮罩期不计。
         let tripleWrongMs = 0;
         for (const snap of snaps) {
-            if (snap.at < (firstSeenAt ?? started)) continue;
+            if (snap.at < (firstSeenAt ?? started) || !snap.s.ready) continue;
             const same =
                 Math.abs(snap.s.right - final.right) <= 2 &&
                 Math.abs(snap.s.main - final.main) <= 2 &&
@@ -110,20 +118,52 @@ test.beforeEach(async ({ page }) => {
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
     await page.setViewportSize({ width: 1920, height: 1080 });
     // 种一个非默认右栏宽：默认值只差几十像素，量不出「闪窄」的完整形态。
-    await page.addInitScript(
-        ([key, width]) => {
-            localStorage.setItem(
-                key,
-                JSON.stringify({
-                    dockCollapsed: false,
-                    dockWidth: width,
-                    dockTabs: ["files", "monitor"],
-                    activeDockTab: "files",
+    let workspaceDockWidth = TARGET_DOCK_WIDTH;
+    await page.route(/\/api\/v1\/user-layouts(?:\/.*)?$/, async (route) => {
+        const url = new URL(route.request().url());
+        const isWorkspace = url.pathname.includes("/workspaces/");
+        if (route.request().method() === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    scope: isWorkspace ? "workspace" : "global",
+                    workspaceId: isWorkspace
+                        ? decodeURIComponent(url.pathname.split("/").at(-1) ?? "")
+                        : null,
+                    navWidth: null,
+                    treeWidth: null,
+                    dockWidth: isWorkspace ? workspaceDockWidth : null,
+                    orgTreeWidth: null,
+                    sessionOrder: [],
+                    pinnedPanelViews: [],
+                    mainFloorHintShown: false,
+                    schemaVersion: 1,
+                    revision: 0,
                 }),
-            );
-        },
-        [LAYOUT_KEY, TARGET_DOCK_WIDTH] as const,
-    );
+            });
+            return;
+        }
+        const patch = (route.request().postDataJSON() ?? {}) as { dockWidth?: number | null };
+        if (typeof patch.dockWidth === "number") workspaceDockWidth = patch.dockWidth;
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: isWorkspace ? "workspace" : "global",
+                workspaceId: isWorkspace ? WORKSPACE_ID : null,
+                navWidth: null,
+                treeWidth: null,
+                dockWidth: isWorkspace ? workspaceDockWidth : null,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+                revision: 0,
+            }),
+        });
+    });
 });
 
 test("首帧闪窄：右栏错误宽度可见时长 < 150ms（修前 ≥ 300ms 为红）", async ({ page }) => {

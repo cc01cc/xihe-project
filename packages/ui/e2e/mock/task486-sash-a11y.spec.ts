@@ -12,7 +12,7 @@
  *   ② 右栏之外的其它分隔条不冒充 dock-width 契约（判别力）；
  *   ③ 方向键让宽度变化，播报值等于实际几何；
  *   ④ Home/End 到 min/max；双击复位回默认宽；
- *   ⑤ 变化写回 `xihe-layout-ws:<id>.dockWidth`（单一 writer 仍是 Workbench），reload 后保持。
+ *   ⑤ 变化写回 CP `user-layouts/workspaces/<id>.dockWidth`（单一 writer 仍是 Workbench），reload 后保持。
  *
  * 跑法：`$env:XIHE_UI_PORT='12737'; pnpm exec playwright test --config e2e/playwright.config.ts
  * e2e/mock/task486-sash-a11y.spec.ts`
@@ -27,14 +27,12 @@ import {
     DOCK_WIDTH_KEYBOARD_STEP,
     DOCK_WIDTH_MIN,
     TREE_COLLAPSED_WIDTH,
-    WORKSPACE_LAYOUT_STORAGE_PREFIX,
 } from "../../src/composables/useWorkspaceLayout";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "session-1";
 // D-1978：右栏属于当前会话；工作台首页没有会话身份，不能作为本 spec 的右栏入口。
 const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`;
-const LAYOUT_KEY = `${WORKSPACE_LAYOUT_STORAGE_PREFIX}${WORKSPACE_ID}`;
 const SASH_LABEL = "调整面板宽度";
 
 /**
@@ -110,22 +108,86 @@ async function expectValueTracksGeometry(page: Page): Promise<void> {
 const dockSash = (page: Page) => page.getByTestId("dock-resizer");
 
 async function storedDockWidth(page: Page): Promise<number | null> {
-    return page.evaluate((key) => {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
+    return page.evaluate(async (workspaceId) => {
         try {
-            const parsed = JSON.parse(raw) as { dockWidth?: unknown };
+            const response = await fetch(
+                `/api/v1/user-layouts/workspaces/${encodeURIComponent(workspaceId)}`,
+                { headers: { Authorization: "Bearer mock-token" } },
+            );
+            if (!response.ok) return null;
+            const parsed = (await response.json()) as { dockWidth?: unknown };
             return typeof parsed.dockWidth === "number" ? parsed.dockWidth : null;
         } catch {
             return null;
         }
-    }, LAYOUT_KEY);
+    }, WORKSPACE_ID);
 }
 
 test.beforeEach(async ({ page }) => {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
     await page.setViewportSize({ width: 1920, height: 1080 });
+    const layouts = new Map<
+        string,
+        {
+            navWidth: number | null;
+            treeWidth: number | null;
+            dockWidth: number | null;
+            revision: number;
+        }
+    >();
+    const keyOf = (url: URL): string =>
+        url.pathname.includes("/workspaces/")
+            ? `workspace:${decodeURIComponent(url.pathname.split("/").at(-1) ?? "")}`
+            : "global";
+    await page.route(/\/api\/v1\/user-layouts(?:\/.*)?$/, async (route) => {
+        const url = new URL(route.request().url());
+        const key = keyOf(url);
+        const stored = layouts.get(key) ?? {
+            navWidth: null,
+            treeWidth: null,
+            dockWidth: null,
+            revision: 0,
+        };
+        if (route.request().method() === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    scope: key === "global" ? "global" : "workspace",
+                    workspaceId: key === "global" ? null : key.slice("workspace:".length),
+                    ...stored,
+                    orgTreeWidth: null,
+                    sessionOrder: [],
+                    pinnedPanelViews: [],
+                    mainFloorHintShown: false,
+                    schemaVersion: 1,
+                }),
+            });
+            return;
+        }
+        const patch = (route.request().postDataJSON() ?? {}) as { dockWidth?: number | null };
+        const next = {
+            ...stored,
+            dockWidth: typeof patch.dockWidth === "number" ? patch.dockWidth : stored.dockWidth,
+            revision: stored.revision + 1,
+        };
+        layouts.set(key, next);
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: key === "global" ? "global" : "workspace",
+                workspaceId: key === "global" ? null : key.slice("workspace:".length),
+                ...next,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+            }),
+        });
+    });
 });
 
 test("① 接线：主列↔右栏那道缝有 separator 契约（可读名 + 焦点 + 播报值）", async ({ page }) => {

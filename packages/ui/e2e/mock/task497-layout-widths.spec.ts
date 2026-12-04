@@ -35,13 +35,11 @@ import {
     DOCK_WIDTH_KEYBOARD_STEP,
     DOCK_WIDTH_MAX,
     DOCK_WIDTH_MIN,
-    WORKSPACE_LAYOUT_STORAGE_PREFIX,
 } from "../../src/composables/useWorkspaceLayout";
 import { MAIN_USABLE_MIN_WIDTH } from "../../src/lib/workbenchGeometry";
 
-const WORKSPACE_PATH =
-    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
-const LAYOUT_KEY = WORKSPACE_LAYOUT_STORAGE_PREFIX + "11111111-1111-4111-8111-111111111111";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
+const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 /** 本卡的中间底线（640 属 task-504）。取 480 = dock 夹取上限，低于它说明主列又被吃回去了。 */
 const MAIN_INTERIM_FLOOR = 480;
 
@@ -131,17 +129,85 @@ async function geometry(page: Page): Promise<Geometry> {
 }
 
 async function storedDockWidth(page: Page): Promise<number | null> {
-    return page.evaluate((key) => {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { dockWidth?: unknown };
-        return typeof parsed.dockWidth === "number" ? parsed.dockWidth : null;
-    }, LAYOUT_KEY);
+    return page.evaluate(async (workspaceId) => {
+        try {
+            const response = await fetch(
+                `/api/v1/user-layouts/workspaces/${encodeURIComponent(workspaceId)}`,
+                { headers: { Authorization: "Bearer mock-token" } },
+            );
+            if (!response.ok) return null;
+            const parsed = (await response.json()) as { dockWidth?: unknown };
+            return typeof parsed.dockWidth === "number" ? parsed.dockWidth : null;
+        } catch {
+            return null;
+        }
+    }, WORKSPACE_ID);
 }
 
 test.beforeEach(async ({ page }) => {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
+    const layouts = new Map<
+        string,
+        {
+            navWidth: number | null;
+            treeWidth: number | null;
+            dockWidth: number | null;
+            revision: number;
+        }
+    >();
+    const keyOf = (url: URL): string =>
+        url.pathname.includes("/workspaces/")
+            ? `workspace:${decodeURIComponent(url.pathname.split("/").at(-1) ?? "")}`
+            : "global";
+    await page.route(/\/api\/v1\/user-layouts(?:\/.*)?$/, async (route) => {
+        const url = new URL(route.request().url());
+        const key = keyOf(url);
+        const stored = layouts.get(key) ?? {
+            navWidth: null,
+            treeWidth: null,
+            dockWidth: null,
+            revision: 0,
+        };
+        if (route.request().method() === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    scope: key === "global" ? "global" : "workspace",
+                    workspaceId: key === "global" ? null : key.slice("workspace:".length),
+                    ...stored,
+                    orgTreeWidth: null,
+                    sessionOrder: [],
+                    pinnedPanelViews: [],
+                    mainFloorHintShown: false,
+                    schemaVersion: 1,
+                }),
+            });
+            return;
+        }
+        const patch = (route.request().postDataJSON() ?? {}) as { dockWidth?: number | null };
+        const next = {
+            ...stored,
+            dockWidth: typeof patch.dockWidth === "number" ? patch.dockWidth : stored.dockWidth,
+            revision: stored.revision + 1,
+        };
+        layouts.set(key, next);
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: key === "global" ? "global" : "workspace",
+                workspaceId: key === "global" ? null : key.slice("workspace:".length),
+                ...next,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+            }),
+        });
+    });
 });
 
 test("① pinned（1920）：dock 落进 320–480 夹取区间，主列不再被压到 100", async ({ page }) => {
@@ -215,11 +281,7 @@ test("② 键盘 End：dock 夹到上限并落盘（夹取/写盘通道不是装
     ).toBeLessThanOrEqual(4);
     expect(
         g.main,
-        "dock 取最大宽后主列仍需 ≥ 可用底线 " +
-            MAIN_USABLE_MIN_WIDTH +
-            "（实际 " +
-            g.main +
-            "）",
+        "dock 取最大宽后主列仍需 ≥ 可用底线 " + MAIN_USABLE_MIN_WIDTH + "（实际 " + g.main + "）",
     ).toBeGreaterThanOrEqual(MAIN_USABLE_MIN_WIDTH);
     // 键盘步长常量仍归产品所有：本卡只确认「End 到上限」，方向键步长的判据在 dock 手柄自己的用例里。
     expect(DOCK_WIDTH_KEYBOARD_STEP, "键盘步长常量必须仍被产品导出（防删）").toBeGreaterThan(0);
