@@ -415,6 +415,12 @@ public class ConfigController {
             @RequestParam("layer") String layer,
             @RequestParam(value = "workspaceId", required = false) String queryWorkspaceId,
             @RequestHeader(value = "X-Workspace-Id", required = false) String headerWorkspaceId) {
+        if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer)) {
+            return ProblemDetailsHandler.problemResponse(
+                    HttpStatus.BAD_REQUEST, "INVALID_LAYER",
+                    "Workspace config metadata is scoped to "
+                            + "/api/v1/workspaces/{workspaceId}/config/{domain}/meta");
+        }
         return readConfigMeta(
                 domain, layer, currentWorkspaceId(headerWorkspaceId, queryWorkspaceId));
     }

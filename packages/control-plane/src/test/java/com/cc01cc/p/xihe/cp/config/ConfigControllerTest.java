@@ -223,6 +223,19 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void genericConfigMetaRejectsRetiredWorkspaceLayer() {
+        String token = userToken();
+        String workspaceId = workspaceIdFor(token);
+        HttpHeaders headers = authHeaders(token);
+        headers.set("X-Workspace-Id", workspaceId);
+        ResponseEntity<Map> resp = restClient.exchange(
+                url("/api/v1/config/job-policy/meta?layer=workspace"),
+                HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode(), String.valueOf(resp.getBody()));
+        assertEquals("INVALID_LAYER", resp.getBody().get("code"));
+    }
+
+    @Test
     void workspaceConfigPathIgnoresAConflictingHeader() {
         // The old global door derived its workspace from X-Workspace-Id. The path-scoped route
         // must write the path workspace even when the tab header still points elsewhere.

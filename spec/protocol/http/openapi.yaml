@@ -3724,7 +3724,7 @@ paths:
       summary: List API request templates of the caller's scope
       description: 'BL-320 批 3（**有意保留 / kept-by-design**）：这不是单独注册的路由，而是 `GET /api/v1/config/{domain}` 在 `domain=model-config` 时的**具体示例写法**（带本域专属的 query 与响应说明）。控制器只注册 `/api/v1/config/{domain}`；保留本条目是为了让调用方不必去翻通用路由的 domain 表，**不属于实现缺口**。'
       security: [{ bearerAuth: [] }]
-      parameters: [{ in: query, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace, workspace-default] }, description: 'The per-workspace value now reads through GET /api/v1/workspaces/{workspaceId}/config/{domain}; this generic face keeps instance/user/workspace-default.' }, { in: query, name: workspaceId, schema: { type: string, format: uuid } }, { in: query, name: includeMeta, schema: { type: boolean, default: false } }]
+      parameters: [{ in: query, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default] }, description: 'The per-workspace value reads through GET /api/v1/workspaces/{workspaceId}/config/{domain}; this generic face keeps instance/user/workspace-default and answers 400 INVALID_LAYER for workspace.' }, { in: query, name: workspaceId, schema: { type: string, format: uuid } }, { in: query, name: includeMeta, schema: { type: boolean, default: false } }]
       responses:
         '200': { description: 'Authorized config string map by default; includeMeta=true returns domain, entries and envOverridden. templates/defaults/model bindings are JSON strings.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '403': { $ref: '#/components/responses/Problem' }
@@ -4510,7 +4510,7 @@ paths:
                   - { type: object, additionalProperties: { type: string } }
                   - { $ref: '#/components/schemas/GetConfigWithMeta' }
         '400':
-          description: 'INVALID_DOMAIN when {domain} is not in the schema-backed domain set (json carries field structure, enum carries the domain list); INVALID_REQUEST when agent-config / context-templates / model-config are read without an explicit layer.'
+          description: 'INVALID_DOMAIN when {domain} is not in the schema-backed domain set (json carries field structure, enum carries the domain list); INVALID_LAYER when layer=workspace (use the workspace-scoped route); INVALID_REQUEST when agent-config / context-templates / model-config are read without an explicit layer.'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '403': { $ref: '#/components/responses/Problem' }
   /api/v1/config/{domain}/meta:
@@ -4553,9 +4553,11 @@ paths:
         layer, so that meta row reports writable=true while every other model-config key keeps
         LAYER_NOT_WRITABLE. embedding and rag stay non-writable at every workspace-scoped layer.
         Raw-layer reads for workspace-default/model-config are allowed (non-admin callers see the
-        template keys only); layer=workspace still answers 403 FORBIDDEN.
+        template keys only). This generic meta face answers 400 INVALID_LAYER for layer=workspace;
+        the per-workspace layer is read through
+        GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta?layer=workspace.
         Only the 12 UI domains are accepted; service-only context-templates/pricing return
-        INVALID_DOMAIN. workspace layer requires workspaceId or X-Workspace-Id.
+        INVALID_DOMAIN.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: domain, required: true, schema: { type: string } }

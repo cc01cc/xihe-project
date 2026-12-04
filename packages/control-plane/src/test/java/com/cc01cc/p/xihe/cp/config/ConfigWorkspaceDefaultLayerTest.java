@@ -227,15 +227,15 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
             .filter(k -> "defaultTimeoutSecs".equals(k.get("key"))).findFirst().orElseThrow();
         assertEquals("workspace-default", jobRow.get("source"));
 
-        // The workspace layer view sees the default row as workspace-default provenance.
+        // The workspace-scoped meta view sees the default row as workspace-default provenance.
         String token = userToken();
         String workspaceId = workspaceFixture.createOwnedWorkspace("wsdef meta ws",
             jwtTokenProvider.getUserIdFromToken(token)).getId().toString();
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
         ResponseEntity<Map> wsMeta = restClient.exchange(
-            url("/api/v1/config/job-policy/meta?layer=workspace"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
+            url("/api/v1/workspaces/" + workspaceId + "/config/job-policy/meta?layer=workspace"),
+            HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.OK, wsMeta.getStatusCode());
         java.util.List<Map<String, Object>> wsKeys =
             (java.util.List<Map<String, Object>>) wsMeta.getBody().get("keys");
