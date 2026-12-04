@@ -20,11 +20,88 @@ import { useWorkspaceStore } from "../../stores/workspace";
 import { useGlobalRailState } from "../../../../components/sidebar/globalRailState";
 import { DOCK_WIDTH_DEFAULT } from "../../../../lib/workbenchGeometry";
 import {
-    parseSessionMainTabId,
-    parseSessionRightTabId,
-    sessionMainLayoutKey,
-    sessionRightLayoutKey,
-} from "../../lib/workTabs";
+    __getWorkbenchTabModelForTests,
+    __resetWorkbenchTabModelForTests,
+} from "../workbench/useWorkbenchTabModel";
+import {
+    __getWorkspaceRuntimeLayoutForTests,
+    __resetWorkspaceRuntimeLayoutForTests,
+    __setWorkspaceRuntimeLayoutForTests,
+} from "../workbench/useWorkbenchLayoutState";
+
+const layoutBackend = vi.hoisted(() => ({
+    ready: true,
+    treeWidth: null as number | null,
+    dockWidth: null as number | null,
+    mainFloorHintShown: false,
+    generation: 0,
+}));
+
+vi.mock("../../../../composables/useUserLayout", async () => {
+    const { ref: vueRef } = await import("vue");
+    let generation = -1;
+    let sharedValues = vueRef({
+        navWidth: null,
+        treeWidth: null as number | null,
+        dockWidth: null as number | null,
+        orgTreeWidth: null,
+        sessionOrder: [] as string[],
+        pinnedPanelViews: [] as string[],
+        mainFloorHintShown: false,
+    });
+    return {
+        useUserLayoutState: (options: { scope: () => { kind: string; workspaceId?: string } }) => {
+            if (generation !== layoutBackend.generation) {
+                generation = layoutBackend.generation;
+                sharedValues = vueRef({
+                    navWidth: null,
+                    treeWidth: null as number | null,
+                    dockWidth: null as number | null,
+                    orgTreeWidth: null,
+                    sessionOrder: [] as string[],
+                    pinnedPanelViews: [] as string[],
+                    mainFloorHintShown: false,
+                });
+            }
+            const workspace = options.scope().kind === "workspace";
+            const values = sharedValues;
+            return {
+                values,
+                revision: vueRef(0),
+                loading: vueRef(false),
+                ready: vueRef(layoutBackend.ready),
+                preview: (patch: {
+                    treeWidth?: number | null;
+                    dockWidth?: number | null;
+                    mainFloorHintShown?: boolean;
+                }) => {
+                    if (workspace) {
+                        if (typeof patch.treeWidth === "number") {
+                            layoutBackend.treeWidth = patch.treeWidth;
+                            values.value.treeWidth = patch.treeWidth;
+                        }
+                        if (typeof patch.dockWidth === "number") {
+                            layoutBackend.dockWidth = patch.dockWidth;
+                            values.value.dockWidth = patch.dockWidth;
+                        }
+                        return;
+                    }
+                    if (typeof patch.mainFloorHintShown === "boolean") {
+                        layoutBackend.mainFloorHintShown = patch.mainFloorHintShown;
+                        values.value.mainFloorHintShown = patch.mainFloorHintShown;
+                    }
+                },
+                commit: async () => undefined,
+                saveNow: async () => undefined,
+                flush: async () => undefined,
+                reload: async () => undefined,
+                reset: () => undefined,
+                destroy: () => undefined,
+                scope: options.scope,
+            };
+        },
+    };
+});
 
 const { toastWarning, toastInfo } = vi.hoisted(() => ({
     toastWarning: vi.fn<(message: string) => void>(),
@@ -145,6 +222,40 @@ const stubs = {
  */
 const mountedWrappers: VueWrapper[] = [];
 
+/**
+ * The workbench now consumes the shell's layout owner. Unit mounts have no AppLayout,
+ * so each mount gets the same minimal owner shape with a memory-backed global pref.
+ */
+function createGlobalLayoutState() {
+    const values = ref({
+        navWidth: null as number | null,
+        treeWidth: null as number | null,
+        dockWidth: null as number | null,
+        orgTreeWidth: null as number | null,
+        sessionOrder: [] as string[],
+        pinnedPanelViews: [] as string[],
+        mainFloorHintShown: layoutBackend.mainFloorHintShown,
+    });
+    return {
+        values,
+        revision: ref(0),
+        loading: ref(false),
+        ready: ref(true),
+        preview: (patch: { mainFloorHintShown?: boolean }) => {
+            if (typeof patch.mainFloorHintShown !== "boolean") return;
+            layoutBackend.mainFloorHintShown = patch.mainFloorHintShown;
+            values.value.mainFloorHintShown = patch.mainFloorHintShown;
+        },
+        commit: async () => undefined,
+        saveNow: async () => undefined,
+        flush: async () => undefined,
+        reload: async () => undefined,
+        reset: () => undefined,
+        destroy: () => undefined,
+        scope: () => ({ kind: "global" as const }),
+    };
+}
+
 function mountWorkbench(
     props: Partial<{
         workspaceId: string;
@@ -157,6 +268,12 @@ function mountWorkbench(
     // 要验"真的投进宿主"必须逐次退掉这个 stub（VTU 支持 `Teleport: false`）。
     mountOptions: { attachTo?: HTMLElement; realTeleport?: boolean } = {},
 ) {
+    const isMobile = ref(props.isMobile ?? false);
+    const globalLayout = createGlobalLayoutState();
+    const layoutOwner = useWorkspaceLayout({
+        isMobile,
+        globalLayout: globalLayout as never,
+    });
     const wrapper = mount(WorkspaceWorkbench, {
         props: {
             workspaceId: "workspace-1",
@@ -167,6 +284,9 @@ function mountWorkbench(
         global: {
             plugins: [i18n],
             stubs: mountOptions.realTeleport ? { ...stubs, Teleport: false } : stubs,
+            provide: {
+                [WORKSPACE_LAYOUT_KEY as unknown as string]: layoutOwner,
+            },
         },
         ...(mountOptions.attachTo ? { attachTo: mountOptions.attachTo } : {}),
     }) as VueWrapper;
@@ -183,44 +303,43 @@ afterEach(() => {
 });
 
 function storedLayout(workspaceId = "workspace-1"): Record<string, unknown> {
-    return JSON.parse(localStorage.getItem(`xihe-layout-ws:${workspaceId}`) ?? "{}") as Record<
-        string,
-        unknown
-    >;
+    void workspaceId;
+    const runtime = __getWorkspaceRuntimeLayoutForTests(workspaceId);
+    if (!runtime) return {};
+    return {
+        dockCollapsed: runtime.dockCollapsed,
+        dockTabs: runtime.dockTabs,
+        activeDockTab: runtime.activeDockTab,
+        treeWidth: layoutBackend.treeWidth,
+        dockWidth: layoutBackend.dockWidth,
+        dockFocus: runtime.dockFocus,
+        activeColumn: runtime.activeColumn,
+        treeCollapsed: runtime.treeCollapsed,
+    };
 }
 
 function storedRightScope(
     workspaceId = "workspace-1",
     sessionId = "session-1",
 ): { tabs: string[]; activeId: string | null } {
-    const parsed = JSON.parse(
-        localStorage.getItem(sessionRightLayoutKey(workspaceId, sessionId)) ?? "{}",
-    ) as { tabs?: unknown; activeId?: unknown };
-    return {
-        tabs: Array.isArray(parsed.tabs)
-            ? parsed.tabs
-                  .map((value) => parseSessionRightTabId(value)?.tabId ?? null)
-                  .filter((value): value is string => value !== null)
-            : [],
-        activeId: parseSessionRightTabId(parsed.activeId)?.tabId ?? null,
-    };
+    return (
+        __getWorkbenchTabModelForTests(workspaceId, sessionId)?.right ?? {
+            tabs: [],
+            activeId: null,
+        }
+    );
 }
 
 function storedMainScope(
     workspaceId = "workspace-1",
     sessionId = "session-1",
 ): { tabs: string[]; activeId: string | null } {
-    const parsed = JSON.parse(
-        localStorage.getItem(sessionMainLayoutKey(workspaceId, sessionId)) ?? "{}",
-    ) as { tabs?: unknown; activeId?: unknown };
-    return {
-        tabs: Array.isArray(parsed.tabs)
-            ? parsed.tabs
-                  .map((value) => parseSessionMainTabId(value)?.tabId ?? null)
-                  .filter((value): value is string => value !== null)
-            : [],
-        activeId: parseSessionMainTabId(parsed.activeId)?.tabId ?? null,
-    };
+    return (
+        __getWorkbenchTabModelForTests(workspaceId, sessionId)?.main ?? {
+            tabs: [],
+            activeId: null,
+        }
+    );
 }
 
 function containerRow(wrapper: VueWrapper, container: "main" | "right") {
@@ -243,20 +362,22 @@ function mainTabIds(wrapper: VueWrapper): Array<string | undefined> {
  * jsdom 报 1024 ⇒ 默认（无存储）布局是 dock 收起、无 files 页签；要测树就先显式种一份。
  */
 function seedWideLayout(overrides: Record<string, unknown> = {}): void {
-    localStorage.setItem(
-        "xihe-layout-ws:workspace-1",
-        JSON.stringify({
-            treeCollapsed: false,
-            treeWidth: 240,
-            dockCollapsed: false,
-            dockWidth: 360,
-            dockTabs: ["files", "monitor"],
-            activeDockTab: "files",
-            dockMode: "pinned",
-            openTabs: ["session:s1"],
-            ...overrides,
-        }),
-    );
+    layoutBackend.treeWidth = null;
+    layoutBackend.dockWidth = null;
+    __setWorkspaceRuntimeLayoutForTests("workspace-1", {
+        treeCollapsed: false,
+        treeWidth: 240,
+        dockCollapsed: false,
+        dockWidth: 360,
+        dockTabs: ["files", "monitor"],
+        activeDockTab: "files",
+        activeDockTabs: { main: null, right: "files" },
+        dockFocus: false,
+        activeColumn: "main",
+        ...overrides,
+    });
+    if (overrides.treeWidth !== undefined) layoutBackend.treeWidth = overrides.treeWidth as number;
+    if (overrides.dockWidth !== undefined) layoutBackend.dockWidth = overrides.dockWidth as number;
 }
 
 /**
@@ -313,6 +434,12 @@ beforeEach(() => {
     routeQuery.value = {};
     setActivePinia(createPinia());
     localStorage.clear();
+    __resetWorkbenchTabModelForTests();
+    __resetWorkspaceRuntimeLayoutForTests();
+    layoutBackend.treeWidth = null;
+    layoutBackend.dockWidth = null;
+    layoutBackend.mainFloorHintShown = false;
+    layoutBackend.generation += 1;
     useGlobalRailState().value.open = true;
     // BL-359：清掉 toast 的**调用记录**。`not.toHaveBeenCalled()` 断的是"本用例没触发"，
     // 但前一条用例的调用残留在同一个 mock 上 ⇒ 用例顺序一变就红。
@@ -990,7 +1117,7 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
         // 首次破线：一次性提示（info，不是警告 —— 用户裁定的可接受形态）+ 标记落盘。
         expect(toastInfo).toHaveBeenCalledTimes(1);
         expect(toastInfo).toHaveBeenCalledWith("Main column below 640px");
-        expect(localStorage.getItem("xihe-main-floor-hint-shown")).toBe("1");
+        expect(layoutBackend.mainFloorHintShown).toBe(true);
         // 不给警告色、不态变浮窗。
         expect(toastWarning).not.toHaveBeenCalled();
         expect(
@@ -1003,7 +1130,7 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
     it("破线提示只给一次：标记在，再破线也不重复提示", async () => {
         setViewport(900);
         // 标记已存在（模拟"上一个会话提示过"）⇒ 这次破线静默。
-        localStorage.setItem("xihe-main-floor-hint-shown", "1");
+        layoutBackend.mainFloorHintShown = true;
         seedWideLayout({
             dockTabs: ["files"],
             activeDockTab: "files",
@@ -1016,7 +1143,7 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
         expect(wrapper.find('[data-testid="workspace-container-switcher"]').exists()).toBe(false);
         expect(wrapper.get("[data-main-hidden]").isVisible()).toBe(true);
         expect(toastInfo).not.toHaveBeenCalled();
-        expect(localStorage.getItem("xihe-main-floor-hint-shown")).toBe("1");
+        expect(layoutBackend.mainFloorHintShown).toBe(true);
 
         // 视口来回穿越破线（900 ↔ 1920）也不补提示。
         setViewport(1920);
@@ -1028,8 +1155,8 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
         expect(toastInfo).not.toHaveBeenCalled();
     });
 
-    it("不破线时不提示（1024 档兜底行宽 1024 − 360 = 664 ≥ 640）", async () => {
-        setViewport(1024);
+    it("不破线时不提示（1400 档行宽 1400 − 56 − 280 − 360 = 704 ≥ 640）", async () => {
+        setViewport(1400);
         seedWideLayout({
             dockTabs: ["files"],
             activeDockTab: "files",
@@ -1039,7 +1166,7 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
         await flushPromises();
 
         expect(toastInfo).not.toHaveBeenCalled();
-        expect(localStorage.getItem("xihe-main-floor-hint-shown")).toBeNull();
+        expect(layoutBackend.mainFloorHintShown).toBe(false);
     });
 
     it("右栏收起时不提示（没有第二栏要分流，主列整行 900 ≥ 640）", async () => {
@@ -1053,7 +1180,7 @@ describe("WorkspaceWorkbench 破 640 底线（D-1829，取代 task-94 S2/S4 桌�
 
     it("移动壳单栏不受影响：isMobile 下既不提示也不渲染桌面右栏", async () => {
         setViewport(900);
-        localStorage.setItem("xihe-main-floor-hint-shown", "1");
+        layoutBackend.mainFloorHintShown = true;
         const wrapper = mountWorkbench({ isMobile: true });
         await flushPromises();
 
@@ -1263,14 +1390,12 @@ describe("WorkspaceWorkbench participants tab (PLAN-0623 U1)", () => {
     });
 
     it("does not expose session-scoped right tabs when there is no session", async () => {
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({
-                dockCollapsed: false,
-                dockTabs: ["members"],
-                activeDockTab: "members",
-            }),
-        );
+        seedWideLayout({
+            dockCollapsed: false,
+            dockTabs: ["members"],
+            activeDockTab: "members",
+            activeDockTabs: { main: null, right: "members" },
+        });
 
         const wrapper = mountWorkbench({ sessionId: null });
         await flushPromises();
@@ -1480,8 +1605,9 @@ describe("WorkspaceWorkbench task-1409 deep link (?agent=) → members page", ()
 describe("WorkspaceWorkbench task-158 (focus must not re-allocate the row)", () => {
     /** 用**真实** owner 挂载：焦点是否改变模型输出，只有真 owner 才看得见。 */
     function mountWithRealLayout() {
-        const isMobile = ref(false),
-            owner = useWorkspaceLayout({ isMobile });
+        const isMobile = ref(false);
+        const globalLayout = createGlobalLayoutState();
+        const owner = useWorkspaceLayout({ isMobile, globalLayout: globalLayout as never });
         const wrapper = mount(WorkspaceWorkbench, {
             props: {
                 workspaceId: "workspace-1",
@@ -1660,7 +1786,7 @@ describe("WorkspaceWorkbench · task-1738 会话级页签", () => {
         });
     });
 
-    it("刷新后从 session-main key 恢复主区页签", async () => {
+    it("刷新后从 tab-private sessionStorage 恢复主区页签", async () => {
         seedDesktopDock();
         const first = mountWorkbench();
         await flushPromises();
@@ -1672,6 +1798,8 @@ describe("WorkspaceWorkbench · task-1738 会话级页签", () => {
             expect(storedMainScope().tabs).toContain("pane:main:code");
             expect(storedMainScope().activeId).toBe("pane:main:code");
         });
+        expect(localStorage.getItem("xihe-layout-session-main:workspace-1:session-1")).toBeNull();
+        expect(localStorage.getItem("xihe-layout-session-right:workspace-1:session-1")).toBeNull();
         first.unmount();
 
         const reloaded = mountWorkbench();

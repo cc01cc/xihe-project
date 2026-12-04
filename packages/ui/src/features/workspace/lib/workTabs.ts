@@ -212,17 +212,6 @@ export function disambiguateSessionTabLabels(
 }
 
 /**
- * task-1645 / D-1978：右栏的持久作用域必须带 sessionId。
- *
- * 存储键按 workspace + session 分开；值里的每个页签 id 也包裹 sessionId，防止同一份 JSON
- * 被错误回放到另一个会话。外层 `pane:right:*` 仍是运行期 dock id，解析时再还原。
- */
-const SESSION_RIGHT_LAYOUT_PREFIX = "xihe-layout-session-right:";
-const SESSION_RIGHT_TAB_PREFIX = "session-right:";
-const SESSION_MAIN_LAYOUT_PREFIX = "xihe-layout-session-main:";
-const SESSION_MAIN_TAB_PREFIX = "session-main:";
-
-/**
  * 拖拽桥的作用域键：workspace + session 都必须参与。
  *
  * 页签本身可能没有 session 段（静态面板是 `pane:main:code`），所以不能只靠 id 判断
@@ -231,60 +220,4 @@ const SESSION_MAIN_TAB_PREFIX = "session-main:";
  */
 export function workbenchScopeKey(workspaceId: string, sessionId: string | null): string {
     return `${encodeURIComponent(workspaceId)}:${encodeURIComponent(sessionId ?? "")}`;
-}
-
-export function sessionRightLayoutKey(workspaceId: string, sessionId: string): string {
-    return `${SESSION_RIGHT_LAYOUT_PREFIX}${encodeURIComponent(workspaceId)}:${encodeURIComponent(sessionId)}`;
-}
-
-export function sessionRightTabId(sessionId: string, tabId: string): string {
-    return `${SESSION_RIGHT_TAB_PREFIX}${encodeURIComponent(sessionId)}:${encodeURIComponent(tabId)}`;
-}
-
-export function parseSessionRightTabId(
-    value: unknown,
-): { sessionId: string; tabId: string } | null {
-    if (typeof value !== "string" || !value.startsWith(SESSION_RIGHT_TAB_PREFIX)) return null;
-    const rest = value.slice(SESSION_RIGHT_TAB_PREFIX.length);
-    const cut = rest.indexOf(":");
-    if (cut <= 0 || cut === rest.length - 1) return null;
-    try {
-        return {
-            sessionId: decodeURIComponent(rest.slice(0, cut)),
-            tabId: decodeURIComponent(rest.slice(cut + 1)),
-        };
-    } catch {
-        return null;
-    }
-}
-
-/**
- * 主区持久化也按 workspace + session 分开。
- *
- * 现有 workspace 快照仍保留 `openTabs` / `dockTabs` 的主区投影，但那只用于布局壳；
- * 页签集合的真源是这条会话键。两边同时存在时，模型先读会话键，再重写投影，禁止把
- * workspace 快照当 fallback 回放到另一个会话。
- */
-export function sessionMainLayoutKey(workspaceId: string, sessionId: string): string {
-    return `${SESSION_MAIN_LAYOUT_PREFIX}${encodeURIComponent(workspaceId)}:${encodeURIComponent(sessionId)}`;
-}
-
-/** 主区页签在盘上的身份：即使内层是静态 `pane:*`，外层也带 sessionId。 */
-export function sessionMainTabId(sessionId: string, tabId: string): string {
-    return `${SESSION_MAIN_TAB_PREFIX}${encodeURIComponent(sessionId)}:${encodeURIComponent(tabId)}`;
-}
-
-export function parseSessionMainTabId(value: unknown): { sessionId: string; tabId: string } | null {
-    if (typeof value !== "string" || !value.startsWith(SESSION_MAIN_TAB_PREFIX)) return null;
-    const rest = value.slice(SESSION_MAIN_TAB_PREFIX.length);
-    const cut = rest.indexOf(":");
-    if (cut <= 0 || cut === rest.length - 1) return null;
-    try {
-        return {
-            sessionId: decodeURIComponent(rest.slice(0, cut)),
-            tabId: decodeURIComponent(rest.slice(cut + 1)),
-        };
-    } catch {
-        return null;
-    }
 }

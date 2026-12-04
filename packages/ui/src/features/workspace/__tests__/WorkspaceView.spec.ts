@@ -12,6 +12,11 @@ import { useChatStore } from "../chat/stores/chat";
 import { useWorkspaceStore } from "../stores/workspace";
 import { api, ApiError } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
+import {
+    clearAllTabWorkspaceViews,
+    patchTabSessionView,
+} from "../../../composables/useTabWorkspaceView";
+import { __resetWorkspaceRuntimeLayoutForTests } from "../components/workbench/useWorkbenchLayoutState";
 import { openSelect, selectItemValues, setSelectValue } from "../../../test-utils/select";
 // task-52 / batch-02 ②：**真实全局 i18n** —— `stores/session.ts#createSession` 的默认标题读
 // 的是 `i18n.global`（store 没有组件实例），本文件下方那个局部 `createI18n` 不参与求值。
@@ -405,6 +410,8 @@ async function withWideViewport(run: () => Promise<void>): Promise<void> {
 
 beforeEach(() => {
     localStorage.clear();
+    clearAllTabWorkspaceViews();
+    __resetWorkspaceRuntimeLayoutForTests();
     localStorage.setItem("xihe-token", "mock-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "user-1", email: "test@xihe.local" }));
     localStorage.setItem(
@@ -610,10 +617,11 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         // task-94 S5/D4：<1800 首启现在自带 files+monitor 两个页签 ⇒ 再开 code+changes 就是 4 个，
         // 第 4 个会落进 overflow 菜单（`maxVisibleTabs: 3`），本用例就取不到 `dock-tab-changes` 了。
         // 这条用例测的是**页签切换**，不是首启默认集合 ⇒ 显式种一个空右栏，让它只受自己控制。
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({ dockTabs: [], activeDockTab: null, dockCollapsed: true }),
-        );
+        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
+            rightTabs: [],
+            activeRightTab: null,
+            dockCollapsed: true,
+        });
         const wrapper = mountView();
         await settle();
         await flushPromises();
@@ -688,64 +696,50 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
     });
 
-    it("keeps the dock and tree state per workspace across session switches", async () => {
+    it("keeps each session's tab-private view across session switches", async () => {
         const sessionStore = useSessionStore();
         sessionStore.currentSessionId = SESSION_A;
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({
-                treeCollapsed: true,
-                treeWidth: 240,
-                dockCollapsed: false,
-                dockWidth: 360,
-                dockTabs: ["files", "monitor"],
-                activeDockTab: "files",
-                dockMode: "pinned",
-
-                openTabs: ["session:s1"],
-                activeColumn: "main",
-                openTarget: "right",
-            }),
-        );
+        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
+            rightTabs: ["files", "monitor"],
+            activeRightTab: "files",
+            treeCollapsed: true,
+            dockCollapsed: false,
+            activeColumn: "main",
+        });
+        patchTabSessionView("user-1", "workspace-1", SESSION_B, {
+            rightTabs: [],
+            activeRightTab: null,
+            treeCollapsed: false,
+            dockCollapsed: true,
+            activeColumn: "main",
+        });
         await withWideViewport(async () => {
             const wrapper = mountView();
             await settle();
             await flushPromises();
 
-            // 落盘态**显式**给：折叠 + 右栏开着 files。不靠「挤压自动让位」这类过渡期行为
-            // （task-94 正在删的就是它），否则这条判据会随别人的阈值漂移。
             expect(wrapper.find('[data-testid="workspace-file-tree"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="workspace-file-rail"]').exists()).toBe(true);
             expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
+            wrapper.unmount();
 
-            // S3b P2-9: writes are coalesced, so poll for the persisted snapshot.
-            await vi.waitFor(
-                () => {
-                    const stored = JSON.parse(
-                        localStorage.getItem("xihe-layout-ws:workspace-1") ?? "{}",
-                    ) as Record<string, unknown>;
-                    expect(stored).toMatchObject({
-                        treeCollapsed: true,
-                        dockCollapsed: false,
-                        dockTabs: ["files", "monitor"],
-                        activeDockTab: "files",
-                    });
-                },
-                { timeout: 2000, interval: 20 },
-            );
-
-            // Switching sessions no longer resets the auxiliary panel (S2 semantics).
-            sessionStore.currentSessionId = SESSION_B;
+            const sessionB = mountView({ sessionId: SESSION_B });
             await settle();
-            // 折叠态与右栏都跟着 workspace 走：rail 还在，右栏行/面板仍在（task-144 ③ 的可达性判据）。
-            expect(wrapper.find('[data-testid="workspace-file-rail"]').exists()).toBe(true);
-            expect(wrapper.find('[data-testid="workspace-file-tree"]').exists()).toBe(false);
-            expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
+            await flushPromises();
+
+            expect(sessionB.find('[data-testid="workspace-file-rail"]').exists()).toBe(false);
+            expect(sessionB.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
             expect(
-                wrapper
-                    .find('[data-testid="workspace-container-tabs"][data-container="right"]')
-                    .exists(),
-            ).toBe(true);
+                sessionB.get('[data-testid="workspace-dock-toggle"]').attributes("aria-pressed"),
+            ).toBe("false");
+            sessionB.unmount();
+
+            const sessionAAgain = mountView({ sessionId: SESSION_A });
+            await settle();
+            await flushPromises();
+
+            expect(sessionAAgain.find('[data-testid="workspace-file-rail"]').exists()).toBe(true);
+            expect(sessionAAgain.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
         });
     });
 
@@ -808,15 +802,12 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         ]);
         // task-1409：`agents` 已退出 dock 值域 ⇒ 读侧必须直接丢弃历史布局里的这个页签，
         // 且本页不再挂载任何智能体面板（唯一宿主是成员页的合并成员列表）。
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({
-                dockCollapsed: false,
-                dockFocus: false,
-                dockTabs: ["agents"],
-                activeDockTab: "agents",
-            }),
-        );
+        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
+            rightTabs: ["agents" as never],
+            activeRightTab: "agents" as never,
+            dockCollapsed: false,
+            dockFocus: false,
+        });
         const wrapper = mountView();
         await flushPromises();
 

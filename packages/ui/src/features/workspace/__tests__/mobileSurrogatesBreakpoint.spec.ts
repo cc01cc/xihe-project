@@ -7,6 +7,7 @@ import type * as apiModule from "../../../composables/api";
 import { api } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import { useSessionStore } from "../../../stores/session";
+import { patchTabSessionView } from "../../../composables/useTabWorkspaceView";
 import WorkspaceView from "../pages/WorkspaceView.vue";
 import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
@@ -233,6 +234,7 @@ beforeEach(() => {
     mediaTargets.clear();
     installMatchMedia();
     localStorage.clear();
+    sessionStorage.clear();
     localStorage.setItem("xihe-token", "mock-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "user-1", email: "test@xihe.local" }));
     localStorage.setItem(
@@ -289,32 +291,12 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
         // 不 seed 时桌面分支不挂树、tree-head=0。本用例钉的是「替身收回 + 树恰挂一次」的反重复意图，
         // 故 seed 宽屏首启形态（dock 展开 + files 置前，键镜像 WORKSPACE_LAYOUT_STORAGE_PREFIX+id），
         // 让桌面分支挂树一次；计数判据不放宽，并补一条显式「替身已收回」正向断言。
-        localStorage.setItem(
-            "xihe-layout-ws:workspace-1",
-            JSON.stringify({
-                dockCollapsed: false,
-                dockTabs: ["files", "monitor"],
-                activeDockTab: "files",
-                activeDockTabs: { main: null, right: "files" },
-                treeCollapsed: false,
-                treeWidth: 240,
-                dockWidth: 360,
-                dockMode: "pinned",
-                openTabs: [],
-            }),
-        );
-        // D-1978：右栏页签由 workspace + session 双键持久化，workspace 键只是几何与投影。
-        // 不 seed 会话键时跨断点后的桌面分支拿不到 files，树不会挂载。
-        localStorage.setItem(
-            "xihe-layout-session-right:workspace-1:" + encodeURIComponent(SESSION_A),
-            JSON.stringify({
-                tabs: [
-                    "session-right:" + encodeURIComponent(SESSION_A) + ":files",
-                    "session-right:" + encodeURIComponent(SESSION_A) + ":monitor",
-                ],
-                activeId: "session-right:" + encodeURIComponent(SESSION_A) + ":files",
-            }),
-        );
+        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
+            rightTabs: ["files", "monitor"],
+            activeRightTab: "files",
+            treeCollapsed: false,
+            dockCollapsed: false,
+        });
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();

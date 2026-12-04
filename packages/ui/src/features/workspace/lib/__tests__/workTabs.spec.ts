@@ -13,12 +13,6 @@ import {
     migrateLegacyOpenTabs,
     normalizeWorkTabs,
     parseWorkTab,
-    parseSessionMainTabId,
-    parseSessionRightTabId,
-    sessionMainLayoutKey,
-    sessionMainTabId,
-    sessionRightLayoutKey,
-    sessionRightTabId,
     sessionIdOfWorkTab,
     viewOfWorkTab,
     workTabIdForPanel,
@@ -187,54 +181,7 @@ describe("task-69 · normalizeWorkTabs / migrateLegacyOpenTabs", () => {
     });
 });
 
-describe("task-1645 · 右栏会话作用域", () => {
-    it("同一面板在两个会话里得到不同的持久 id，且 id 与存储键都含 sessionId", () => {
-        const first = sessionRightTabId("session-a", "pane:right:code");
-        const second = sessionRightTabId("session-b", "pane:right:code");
-
-        expect(first).not.toBe(second);
-        expect(first).toContain("session-a");
-        expect(parseSessionRightTabId(first)).toEqual({
-            sessionId: "session-a",
-            tabId: "pane:right:code",
-        });
-        expect(sessionRightLayoutKey("workspace-1", "session-a")).toContain("session-a");
-        expect(sessionRightLayoutKey("workspace-1", "session-a")).not.toBe(
-            sessionRightLayoutKey("workspace-1", "session-b"),
-        );
-    });
-
-    it("会话配置页签保留自己的 sid，解析后不串到另一个会话", () => {
-        const stored = sessionRightTabId("session-a", "pane:right:session-config:session-b");
-        expect(parseSessionRightTabId(stored)).toEqual({
-            sessionId: "session-a",
-            tabId: "pane:right:session-config:session-b",
-        });
-    });
-
-    it("损坏或越界的 scoped id 返回 null", () => {
-        expect(parseSessionRightTabId("pane:right:code")).toBeNull();
-        expect(parseSessionRightTabId("session-right:")).toBeNull();
-        expect(parseSessionRightTabId("session-right:%E0%A4%A:x")).toBeNull();
-    });
-});
-
-describe("task-1738 · 主区会话作用域与拖拽边界", () => {
-    it("主区存储键、页签身份与右栏一样都带 sessionId", () => {
-        const first = sessionMainTabId("session-a", "pane:main:code");
-        const second = sessionMainTabId("session-b", "pane:main:code");
-
-        expect(first).not.toBe(second);
-        expect(parseSessionMainTabId(first)).toEqual({
-            sessionId: "session-a",
-            tabId: "pane:main:code",
-        });
-        expect(sessionMainLayoutKey("workspace-1", "session-a")).toContain("session-a");
-        expect(sessionMainLayoutKey("workspace-1", "session-a")).not.toBe(
-            sessionMainLayoutKey("workspace-1", "session-b"),
-        );
-    });
-
+describe("task-1738 · 拖拽边界", () => {
     it("同一 workspace 的两个会话不能得到同一个拖拽 scope", () => {
         expect(workbenchScopeKey("workspace-1", "session-a")).not.toBe(
             workbenchScopeKey("workspace-1", "session-b"),
@@ -242,11 +189,5 @@ describe("task-1738 · 主区会话作用域与拖拽边界", () => {
         expect(workbenchScopeKey("workspace-1", null)).not.toBe(
             workbenchScopeKey("workspace-1", "session-a"),
         );
-    });
-
-    it("损坏或越界的主区 scoped id 返回 null", () => {
-        expect(parseSessionMainTabId("pane:main:code")).toBeNull();
-        expect(parseSessionMainTabId("session-main:")).toBeNull();
-        expect(parseSessionMainTabId("session-main:%E0%A4%A:x")).toBeNull();
     });
 });

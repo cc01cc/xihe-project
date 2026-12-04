@@ -1,15 +1,24 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
+import { getActivePinia } from "pinia";
 import { toast } from "vue-sonner";
+import { useAuthStore } from "../../../../stores/auth";
+import {
+    clearAllTabWorkspaceViews,
+    clearTabWorkspaceViewsForUser,
+    patchTabSessionView,
+    readCachedTabViewUserId,
+    readTabSessionView,
+    type TabSessionView,
+} from "../../../../composables/useTabWorkspaceView";
 import {
     DOCK_TAB_IDS,
     canOpenPaneTab,
     isDockTabId,
-    writeWorkspaceActiveDockTabs,
-    writeWorkspaceOpenTabs,
     type ActiveDockTabs,
     type DockTabId,
     type WorkspaceLayoutState,
 } from "../../../../composables/useWorkspaceLayout";
+import { useUserLayoutState } from "../../../../composables/useUserLayout";
 import type { ContainerId } from "../../lib/containers";
 import {
     SESSION_CONFIG_VIEW,
@@ -39,17 +48,7 @@ import {
     workspaceTabBarState,
 } from "../workspaceTabBarContext";
 import type { BlankDockTab } from "./useWorkbenchLayoutState";
-import {
-    parseWorkTab,
-    parseSessionRightTabId,
-    parseSessionMainTabId,
-    sessionMainLayoutKey,
-    sessionMainTabId,
-    sessionRightLayoutKey,
-    sessionRightTabId,
-    workTabIdForSession,
-    type WorkTabId,
-} from "../../lib/workTabs";
+import { parseWorkTab, workTabIdForSession, type WorkTabId } from "../../lib/workTabs";
 
 interface WorkbenchTabOptions {
     workspaceId: () => string;
@@ -79,143 +78,42 @@ export function containerOfDockTab(id: DockTabId): ContainerId {
     return paneTabContainer(id) ?? "right";
 }
 
-interface StoredSessionRightTabs {
+export interface StoredSessionRightTabs {
     tabs: DockTabId[];
     activeId: DockTabId | null;
+}
+
+/** Test-only reset: clear this browser tab's private workbench views. */
+export function __resetWorkbenchTabModelForTests(): void {
+    clearAllTabWorkspaceViews();
 }
 
 function sameTabs(left: readonly string[], right: readonly string[]): boolean {
     return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-function readStoredSessionRightTabs(
-    workspaceId: string,
-    sessionId: string,
-): StoredSessionRightTabs | null {
-    if (typeof localStorage === "undefined") return null;
-    try {
-        const raw = localStorage.getItem(sessionRightLayoutKey(workspaceId, sessionId));
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { tabs?: unknown; activeId?: unknown } | null;
-        if (!parsed || !Array.isArray(parsed.tabs)) return null;
-        const tabs: DockTabId[] = [];
-        for (const value of parsed.tabs) {
-            const scoped = parseSessionRightTabId(value);
-            if (
-                !scoped ||
-                scoped.sessionId !== sessionId ||
-                !isDockTabId(scoped.tabId) ||
-                containerOfDockTab(scoped.tabId) !== "right" ||
-                (paneTabView(scoped.tabId) === SESSION_CONFIG_VIEW &&
-                    paneTabSessionId(scoped.tabId) !== sessionId) ||
-                tabs.includes(scoped.tabId)
-            ) {
-                continue;
-            }
-            tabs.push(scoped.tabId);
-        }
-        const active = parseSessionRightTabId(parsed.activeId);
-        const activeId =
-            active?.sessionId === sessionId &&
-            isDockTabId(active.tabId) &&
-            tabs.includes(active.tabId)
-                ? active.tabId
-                : (tabs[0] ?? null);
-        return { tabs, activeId };
-    } catch {
-        return null;
-    }
-}
-
-function writeStoredSessionRightTabs(
-    workspaceId: string,
-    sessionId: string,
-    state: StoredSessionRightTabs,
-): void {
-    if (typeof localStorage === "undefined") return;
-    try {
-        localStorage.setItem(
-            sessionRightLayoutKey(workspaceId, sessionId),
-            JSON.stringify({
-                tabs: state.tabs.map((id) => sessionRightTabId(sessionId, id)),
-                activeId:
-                    state.activeId === null ? null : sessionRightTabId(sessionId, state.activeId),
-            }),
-        );
-    } catch {
-        // Layout persistence is best-effort; the current in-memory scope stays usable.
-    }
-}
-
 type ScopedMainTabId = WorkTabId | DockTabId;
 type SessionRouteTabId = Extract<WorkTabId, `session:${string}`>;
 
-interface StoredSessionMainTabs {
+export interface StoredSessionMainTabs {
     tabs: ScopedMainTabId[];
     activeId: DockTabId | null;
 }
 
-function mainTabForSession(value: unknown, sessionId: string): ScopedMainTabId | null {
-    if (typeof value !== "string") return null;
-    if (isDockTabId(value)) {
-        if (containerOfDockTab(value) !== "main") return null;
-        if (paneTabView(value) === SESSION_CONFIG_VIEW && paneTabSessionId(value) !== sessionId) {
-            return null;
-        }
-        return value;
-    }
-    const tab = parseWorkTab(value);
-    return tab?.sessionId === sessionId && tab.view === "chat" ? tab.id : null;
-}
-
-function readStoredSessionMainTabs(
+export function __getWorkbenchTabModelForTests(
     workspaceId: string,
     sessionId: string,
-): StoredSessionMainTabs | null {
-    if (typeof localStorage === "undefined") return null;
-    try {
-        const raw = localStorage.getItem(sessionMainLayoutKey(workspaceId, sessionId));
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as { tabs?: unknown; activeId?: unknown } | null;
-        if (!parsed || !Array.isArray(parsed.tabs)) return null;
-        const tabs: ScopedMainTabId[] = [];
-        for (const value of parsed.tabs) {
-            const scoped = parseSessionMainTabId(value);
-            if (!scoped || scoped.sessionId !== sessionId) continue;
-            const tab = mainTabForSession(scoped.tabId, sessionId);
-            if (tab !== null && !tabs.includes(tab)) tabs.push(tab);
-        }
-        const active = parseSessionMainTabId(parsed.activeId);
-        const activeTab =
-            active?.sessionId === sessionId ? mainTabForSession(active.tabId, sessionId) : null;
-        const activeId =
-            activeTab !== null && isDockTabId(activeTab) && tabs.includes(activeTab)
-                ? activeTab
-                : null;
-        return { tabs, activeId };
-    } catch {
-        return null;
-    }
-}
-
-function writeStoredSessionMainTabs(
-    workspaceId: string,
-    sessionId: string,
-    state: StoredSessionMainTabs,
-): void {
-    if (typeof localStorage === "undefined") return;
-    try {
-        localStorage.setItem(
-            sessionMainLayoutKey(workspaceId, sessionId),
-            JSON.stringify({
-                tabs: state.tabs.map((id) => sessionMainTabId(sessionId, id)),
-                activeId:
-                    state.activeId === null ? null : sessionMainTabId(sessionId, state.activeId),
-            }),
-        );
-    } catch {
-        // Layout persistence is best-effort; the current in-memory scope stays usable.
-    }
+    userId = readCachedTabViewUserId(),
+): { main: StoredSessionMainTabs; right: StoredSessionRightTabs } | null {
+    const state = readTabSessionView(userId, workspaceId, sessionId);
+    if (!state) return null;
+    return {
+        main: {
+            tabs: [...state.mainTabs] as StoredSessionMainTabs["tabs"],
+            activeId: state.activeMainTab,
+        },
+        right: { tabs: [...state.rightTabs], activeId: state.activeRightTab },
+    };
 }
 
 export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
@@ -225,6 +123,9 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
      * 挂载时 claim 顶部全局行，卸载时释放 —— 离开工作台的路由不会因此失去页签入口。
      */
     const tabBarContext = workspaceTabBarState();
+    const workspaceLayoutState = useUserLayoutState({
+        scope: () => ({ kind: "workspace", workspaceId: options.workspaceId() }),
+    });
     let releaseTabRowClaim: (() => void) | null = null;
     onMounted(() => {
         releaseTabRowClaim = tabBarContext.claim();
@@ -240,7 +141,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     const scopedActiveRightTab = ref<DockTabId | null>(null);
     let scopeWorkspaceId = "";
     let scopeSessionId: string | null = null;
-
     function routeTabsFrom(tabs: readonly ScopedMainTabId[]): SessionRouteTabId[] {
         if (!scopeSessionId) return [];
         return tabs.filter((id): id is SessionRouteTabId => {
@@ -281,9 +181,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             right: scopedActiveRightTab.value,
         };
         options.layout.value.activeDockTab = scopedActiveRightTab.value;
-        if (scopeWorkspaceId && !options.isMobile()) {
-            writeWorkspaceOpenTabs(scopeWorkspaceId, routeTabsFrom(scopedMainTabs.value));
-        }
         if (collapseWhenEmpty && scopedRightTabs.value.length === 0) {
             options.layout.value.dockCollapsed = true;
             options.layout.value.dockFocus = false;
@@ -309,25 +206,33 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         rightScopeProjectionGuard = nextRightTabs.slice();
         scopedRightTabs.value = nextRightTabs;
         options.layout.value.dockTabs = [...nextMainTabs, ...nextRightTabs];
-        if (options.workspaceId() && !options.isMobile()) {
-            writeWorkspaceOpenTabs(options.workspaceId(), routeTabs);
-        }
     }
 
-    function persistMainScope(
-        workspaceId: string,
-        sessionId: string,
-        state: StoredSessionMainTabs,
-    ): void {
-        writeStoredSessionMainTabs(workspaceId, sessionId, state);
+    let scopeUserId = readCachedTabViewUserId();
+    let canPersistTabView = true;
+    const authStore = getActivePinia() ? useAuthStore() : null;
+
+    function sessionViewForStore(): TabSessionView {
+        return {
+            mainTabs: [...scopedMainTabs.value],
+            activeMainTab: scopedActiveMainTab.value,
+            rightTabs: [...scopedRightTabs.value],
+            activeRightTab: scopedActiveRightTab.value,
+            treeCollapsed: options.layout.value.treeCollapsed,
+            dockCollapsed: options.layout.value.dockCollapsed,
+            dockFocus: options.layout.value.dockFocus,
+            activeColumn: options.layout.value.activeColumn,
+            openTarget: options.layout.value.openTarget,
+        };
     }
 
-    function persistRightScope(
-        workspaceId: string,
-        sessionId: string,
-        state: StoredSessionRightTabs,
+    function persistSessionScope(
+        workspaceId = scopeWorkspaceId,
+        sessionId = scopeSessionId,
+        userId = scopeUserId,
     ): void {
-        writeStoredSessionRightTabs(workspaceId, sessionId, state);
+        if (!canPersistTabView || !workspaceId || !sessionId || !userId) return;
+        patchTabSessionView(userId, workspaceId, sessionId, sessionViewForStore());
     }
 
     /**
@@ -346,23 +251,23 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
      * workspace 键只接收当前会话的投影，不反过来充当另一个会话的 fallback。
      */
     watch(
-        () => [options.workspaceId(), options.sessionId()] as const,
-        ([workspaceId, sessionId]) => {
+        () =>
+            [options.workspaceId(), options.sessionId(), workspaceLayoutState.ready.value] as const,
+        ([workspaceId, sessionId, layoutReady]) => {
+            // CP geometry is the durable base; the tab-private view is restored after
+            // it resolves. The workbench shell already renders a loading surface until
+            // this point, so users never see the default layout flash first.
+            if (!layoutReady) return;
             const previousWorkspaceId = scopeWorkspaceId;
             const previousSessionId = scopeSessionId;
             if (previousWorkspaceId && previousSessionId) {
-                persistMainScope(previousWorkspaceId, previousSessionId, {
-                    tabs: scopedMainTabs.value,
-                    activeId: scopedActiveMainTab.value,
-                });
-                persistRightScope(previousWorkspaceId, previousSessionId, {
-                    tabs: scopedRightTabs.value,
-                    activeId: scopedActiveRightTab.value,
-                });
+                persistSessionScope(previousWorkspaceId, previousSessionId);
             }
 
             scopeWorkspaceId = workspaceId;
             scopeSessionId = sessionId;
+            scopeUserId = readCachedTabViewUserId();
+            canPersistTabView = true;
             if (previousSessionId !== sessionId || previousWorkspaceId !== workspaceId) {
                 options.clearBlankTab("main");
                 options.clearBlankTab("right");
@@ -377,14 +282,20 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 return;
             }
 
-            const storedMain = readStoredSessionMainTabs(workspaceId, sessionId);
+            const stored = readTabSessionView(scopeUserId, workspaceId, sessionId);
+            if (stored) {
+                options.layout.value.treeCollapsed = stored.treeCollapsed;
+                options.layout.value.dockCollapsed = stored.dockCollapsed;
+                options.layout.value.dockFocus = stored.dockFocus;
+                options.layout.value.activeColumn = stored.activeColumn;
+                options.layout.value.openTarget = stored.openTarget;
+            }
             const chatTab = workTabIdForSession(sessionId, "chat");
-            const restoredMain = storedMain?.tabs.slice() ?? [];
+            const restoredMain = (stored?.mainTabs.slice() ?? []) as ScopedMainTabId[];
             if (!restoredMain.includes(chatTab)) restoredMain.unshift(chatTab);
             scopedMainTabs.value = restoredMain;
-            scopedActiveMainTab.value = storedMain?.activeId ?? null;
+            scopedActiveMainTab.value = stored?.activeMainTab ?? null;
 
-            const stored = readStoredSessionRightTabs(workspaceId, sessionId);
             // D-1978: the right rail belongs to one session. `xihe-layout-ws:<workspace>`
             // only stores layout geometry + the current session's projection; it is not a
             // seed for every session. Replaying it here put A's tabs into B on reload.
@@ -401,20 +312,11 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             // written to the session store it must no longer be re-read from a
             // workspace snapshot carrying a different session.
             rightScopePersisted = true;
-            scopedRightTabs.value = stored?.tabs ?? seededTabs;
-            scopedActiveRightTab.value = stored?.activeId ?? scopedRightTabs.value[0] ?? null;
+            scopedRightTabs.value = stored?.rightTabs ?? seededTabs;
+            scopedActiveRightTab.value = stored?.activeRightTab ?? scopedRightTabs.value[0] ?? null;
             applySessionScopeToLayout();
-            if (!storedMain) {
-                persistMainScope(workspaceId, sessionId, {
-                    tabs: scopedMainTabs.value,
-                    activeId: scopedActiveMainTab.value,
-                });
-            }
             if (!stored) {
-                persistRightScope(workspaceId, sessionId, {
-                    tabs: scopedRightTabs.value,
-                    activeId: scopedActiveRightTab.value,
-                });
+                persistSessionScope(workspaceId, sessionId);
             }
         },
         { immediate: true, flush: "sync" },
@@ -483,38 +385,46 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     );
 
     watch(
-        [scopedMainTabs, scopedActiveMainTab],
-        ([tabs, activeId]) => {
+        [
+            scopedMainTabs,
+            scopedActiveMainTab,
+            scopedRightTabs,
+            scopedActiveRightTab,
+            () => options.layout.value.treeCollapsed,
+            () => options.layout.value.dockCollapsed,
+            () => options.layout.value.dockFocus,
+            () => options.layout.value.activeColumn,
+            () => options.layout.value.openTarget,
+        ],
+        () => {
             if (!scopeWorkspaceId || !scopeSessionId) return;
-            persistMainScope(scopeWorkspaceId, scopeSessionId, { tabs, activeId });
-            if (!options.isMobile()) {
-                writeWorkspaceOpenTabs(scopeWorkspaceId, routeTabsFrom(tabs));
-            }
-        },
-        { deep: true },
-    );
-
-    watch(
-        [scopedRightTabs, scopedActiveRightTab],
-        ([tabs, activeId]) => {
-            if (!scopeWorkspaceId || !scopeSessionId) return;
-            persistRightScope(scopeWorkspaceId, scopeSessionId, { tabs, activeId });
+            persistSessionScope();
             rightScopePersisted = true;
         },
-        { deep: true },
+        { deep: true, flush: "sync" },
     );
 
+    if (authStore) {
+        watch(
+            () => authStore.user?.id ?? "",
+            (nextUserId) => {
+                const next = nextUserId.trim() || readCachedTabViewUserId();
+                if (next === scopeUserId) return;
+                const previous = scopeUserId;
+                scopeUserId = nextUserId.trim();
+                canPersistTabView = false;
+                if (previous) clearTabWorkspaceViewsForUser(previous);
+                scopedMainTabs.value = [];
+                scopedActiveMainTab.value = null;
+                scopedRightTabs.value = [];
+                scopedActiveRightTab.value = null;
+            },
+            { flush: "sync" },
+        );
+    }
+
     onBeforeUnmount(() => {
-        if (scopeWorkspaceId && scopeSessionId) {
-            persistMainScope(scopeWorkspaceId, scopeSessionId, {
-                tabs: scopedMainTabs.value,
-                activeId: scopedActiveMainTab.value,
-            });
-            persistRightScope(scopeWorkspaceId, scopeSessionId, {
-                tabs: scopedRightTabs.value,
-                activeId: scopedActiveRightTab.value,
-            });
-        }
+        persistSessionScope();
     });
 
     const mainContainerTabs = computed(() => {
@@ -697,15 +607,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     }
 
     /**
-     * 让某个页签成为**它所在容器**的活动页签，并把活动态立刻分片落盘。
+     * 让某个页签成为**它所在容器**的活动页签。
      *
-     * <p>task-129 接线：`writeWorkspaceActiveDockTabs`（task-138 建好、此前无产品调用方）就是在这里
-     * 用上的 —— 激活态由点击驱动，而整份写被几何动作去抖合并（250ms）；不立刻写，刷新落在窗口里
-     * 就回到挂载时的值。整份写的读侧本来就「内存容器态 → 分片 → 旧镜像」三路兜底（task-126 口径），
-     * 这里只补即时那一笔，不新增第二份真源。</p>
-     *
-     * <p>pane 页签的容器写在 id 里（138），所以激活态必须写进**对应那一栏**的槽位；旧镜像
-     * `activeDockTab` 只跟随右栏（兼容期 ADR：它恒等于 right 的值）。</p>
+     * <p>task-1867 removed the browser-local active-tab mirror. This function only
+     * updates in-memory container state; task-1868 owns the durable tab-private store.</p>
      */
     function activateDockTab(id: DockTabId, container: ContainerId): void {
         options.activeBlankId.value = null;
@@ -723,9 +628,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             options.layout.value.activeDockTab = id;
             options.layout.value.dockCollapsed = false;
             options.revealRightColumn();
-        }
-        if (options.workspaceId() && !options.isMobile()) {
-            writeWorkspaceActiveDockTabs(options.workspaceId(), next);
         }
     }
 
@@ -810,9 +712,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         const next: ActiveDockTabs = { ...current, main: null };
         options.layout.value.activeDockTabs = next;
         scopedActiveMainTab.value = null;
-        if (options.workspaceId() && !options.isMobile()) {
-            writeWorkspaceActiveDockTabs(options.workspaceId(), next);
-        }
     }
 
     function selectMainTab(id: string): void {
@@ -930,9 +829,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         } else {
             commitDockTabs(nextDockTabs);
         }
-        if (nextActive && options.workspaceId() && !options.isMobile()) {
-            writeWorkspaceActiveDockTabs(options.workspaceId(), nextActive);
-        }
         if (scopedRightTabs.value.length === 0 && options.blankTabs.value.right === null) {
             options.layout.value.dockCollapsed = true;
             options.layout.value.dockFocus = false;
@@ -979,9 +875,6 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             next.main !== null && mainDockTabIds().includes(next.main) ? next.main : null;
         scopedActiveRightTab.value =
             next.right !== null && scopedRightTabs.value.includes(next.right) ? next.right : null;
-        if (options.workspaceId() && !options.isMobile()) {
-            writeWorkspaceActiveDockTabs(options.workspaceId(), next);
-        }
     }
 
     return {
