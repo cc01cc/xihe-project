@@ -9,7 +9,10 @@ import WorkspaceView from "./WorkspaceView.vue";
         让 `WorkspaceView` 的 `h-full` 始终解析到这个有界盒，而不是依赖祖先链上
         某个 `h-full` 恰好全部成立（任一环退化为 auto，composer 就会被内容顶出视口）。
     -->
-    <div class="flex h-full min-h-0 w-full flex-col" data-testid="session-workspace-page">
+    <div
+        class="flex h-full min-h-0 w-full flex-1 flex-col"
+        data-testid="session-workspace-page"
+    >
         <WorkspaceView />
     </div>
 </template>

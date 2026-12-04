@@ -566,7 +566,7 @@ onUnmounted(() => {
                     :class="
                         workspaceTabBarVisible
                             ? 'flex flex-col overflow-hidden'
-                            : 'overflow-x-hidden overflow-y-auto'
+                            : 'flex flex-col overflow-x-hidden overflow-y-auto'
                     "
                 >
                     <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
@@ -620,9 +620,17 @@ onUnmounted(() => {
                   布局与旧的 `v-else` 分支逐像素一致，但**不换实例**。
             -->
                     <!-- 单一 router-view：断点切换不得换实例（否则路由页面整体重挂、草稿丢失；见 BL-344）。 -->
+                    <!--
+                        task-1890：两种断点下这里都是**真实 flex 盒子**。移动端曾用
+                        `display:contents` 让子节点直插 `main`，于是 `flex-1`/`min-h-0` 在移动端
+                        全部失效、会话页 `h-full` 解析不到确定高度 ⇒ ChatPanel 变成内容高，
+                        composer 被消息列表顶到视口外（真实栈 390×844：composer
+                        y=784.67 / bottom=976.99，scroller clientHeight==scrollHeight 不滚动）。
+                        `main` 也补齐 `flex flex-col`（移动端保留 `overflow-y-auto`，
+                        非会话页照常滚动）。单一 `<router-view>` 不变，断点切换仍不换实例。
+                    -->
                     <div
                         class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
-                        :class="workspaceTabBarVisible ? '' : 'contents'"
                         data-testid="workspace-route-viewport"
                     >
                         <router-view />
