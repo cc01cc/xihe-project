@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Circle } from "@lucide/vue";
+import { ChevronRight, Circle } from "@lucide/vue";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 
 /**
@@ -28,34 +29,113 @@ import { useWorkspaceNav } from "../composables/useWorkspaceNav";
  */
 const { t } = useI18n();
 const { items, active } = useWorkspaceNav();
+const nav = ref<HTMLElement | null>(null);
+const canScrollBack = ref(false);
+const canScrollForward = ref(false);
+
+function measureOverflow() {
+    const el = nav.value;
+    if (el === null) return;
+    canScrollBack.value = el.scrollLeft > 1;
+    canScrollForward.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+}
+
+function scrollForward() {
+    const el = nav.value;
+    if (el === null) return;
+    const delta = Math.max(160, el.clientWidth - 48);
+    if (typeof el.scrollBy === "function") {
+        el.scrollBy({ left: delta, behavior: "smooth" });
+    } else {
+        el.scrollLeft += delta;
+    }
+    measureOverflow();
+}
+
+function scrollBack() {
+    const el = nav.value;
+    if (el === null) return;
+    const delta = Math.max(160, el.clientWidth - 48);
+    if (typeof el.scrollBy === "function") {
+        el.scrollBy({ left: -delta, behavior: "smooth" });
+    } else {
+        el.scrollLeft -= delta;
+    }
+    measureOverflow();
+}
+
+let resizeObserver: ResizeObserver | null = null;
+onMounted(() => {
+    window.addEventListener("resize", measureOverflow);
+    measureOverflow();
+    if (nav.value !== null && typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => measureOverflow());
+        resizeObserver.observe(nav.value);
+    }
+});
+onBeforeUnmount(() => {
+    window.removeEventListener("resize", measureOverflow);
+    resizeObserver?.disconnect();
+});
 </script>
 
 <template>
-    <nav
-        data-testid="workspace-secondary-nav"
-        :aria-label="t('workspaceNav.ariaLabel')"
-        class="workspace-secondary-nav flex h-8 shrink-0 items-center overflow-x-auto border-b border-border/70 bg-muted/20 px-4"
-    >
-        <ul class="flex min-w-max items-center gap-1" role="tablist">
-            <li v-for="item in items" :key="item.id" role="none">
-                <RouterLink
-                    :to="item.path"
-                    role="tab"
-                    :data-testid="`workspace-nav-${item.id}`"
-                    :aria-selected="active?.name === item.name"
-                    aria-current-value="false"
-                    class="workspace-secondary-nav__link inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :class="{ 'is-active': active?.name === item.name }"
-                >
-                    <component
-                        :is="item.icon ?? Circle"
-                        class="inline-block size-3.5 shrink-0 align-middle"
-                        aria-hidden="true"
-                    />
-                    {{ t(item.labelKey) }}
-                </RouterLink>
-            </li>
-        </ul>
+    <div class="relative flex h-8 shrink-0 items-center border-b border-border/70 bg-muted/20">
+        <button
+            v-if="canScrollBack"
+            type="button"
+            data-testid="workspace-secondary-nav-back"
+            class="absolute left-0 z-10 inline-flex h-7 w-6 items-center justify-center rounded-r bg-linear-to-r from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :aria-label="t('workspaceNav.scrollBack')"
+            @click="scrollBack"
+        >
+            <ChevronRight class="size-3.5 rotate-180" aria-hidden="true" />
+        </button>
+        <nav
+            ref="nav"
+            data-testid="workspace-secondary-nav"
+            :aria-label="t('workspaceNav.ariaLabel')"
+            class="workspace-secondary-nav flex h-8 min-w-0 flex-1 shrink-0 items-center overflow-x-auto px-4 scroll-smooth"
+            @scroll.passive="measureOverflow"
+        >
+            <ul class="flex min-w-max items-center gap-1" role="tablist">
+                <li v-for="item in items" :key="item.id" role="none">
+                    <RouterLink
+                        :to="item.path"
+                        role="tab"
+                        :data-testid="`workspace-nav-${item.id}`"
+                        :aria-selected="active?.name === item.name"
+                        aria-current-value="false"
+                        class="workspace-secondary-nav__link inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="{ 'is-active': active?.name === item.name }"
+                    >
+                        <component
+                            :is="item.icon ?? Circle"
+                            class="inline-block size-3.5 shrink-0 align-middle"
+                            aria-hidden="true"
+                        />
+                        {{ t(item.labelKey) }}
+                    </RouterLink>
+                </li>
+            </ul>
+        </nav>
+        <button
+            v-if="canScrollForward"
+            type="button"
+            data-testid="workspace-secondary-nav-more"
+            class="absolute right-0 z-20 inline-flex h-7 w-7 items-center justify-center rounded-l bg-linear-to-l from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            :aria-label="t('workspaceNav.scrollForward')"
+            :title="t('workspaceNav.scrollForward')"
+            @click="scrollForward"
+        >
+            <ChevronRight class="size-3.5" aria-hidden="true" />
+        </button>
+        <span
+            v-if="canScrollForward"
+            data-testid="workspace-secondary-nav-fade-end"
+            class="pointer-events-none absolute right-0 top-0 z-10 h-full w-10 bg-linear-to-l from-background to-transparent"
+            aria-hidden="true"
+        />
         <!--
             task-118（D-1907 rev7）：面板开关簇的挂载点 `#workspace-nav-actions` 已迁到
             `WorkspaceWorkbench.vue` 主列容器页签行的 `#actions` 槽（一级列头右侧）。
@@ -63,7 +143,7 @@ const { items, active } = useWorkspaceNav();
             六簇会退回它自己的原地分支（桌面 `md:hidden`）⇒ 桌面会话页的六个面板开关整体消失。
             本带从此只承载**页面导航**（task-38 C1 的另一半），不再有空挂载点。
         -->
-    </nav>
+    </div>
 </template>
 
 <style scoped>

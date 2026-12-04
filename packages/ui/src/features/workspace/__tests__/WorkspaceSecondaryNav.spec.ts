@@ -60,7 +60,6 @@ vi.mock("vue-router", () => ({
                         id: "overview",
                         labelKey: "workspaceNav.overview",
                         order: 10,
-                        nav: false,
                     },
                 },
             },
@@ -119,7 +118,7 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
         wrapper.unmount();
     });
 
-    it("根会话索引不冒充工作区页签，role=tab 只标记工作区层级页面", async () => {
+    it("工作区页签只包含工作区层级页面；概览是正常一级页（无隐藏页签）", async () => {
         const wrapper = await mountNav();
         expect(wrapper.find('[data-testid="workspace-nav-workbench"]').exists()).toBe(false);
 
@@ -127,7 +126,8 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
         expect(environment.exists()).toBe(true);
         expect(environment.attributes("role")).toBe("tab");
         expect(environment.attributes("aria-selected")).toBe("true");
-        expect(wrapper.findAll('[role="tab"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="workspace-nav-overview"]').exists()).toBe(true);
+        expect(wrapper.findAll('[role="tab"]')).toHaveLength(2);
 
         expect(wrapper.findAll('[aria-current="page"]').length).toBe(0);
         wrapper.unmount();
@@ -138,6 +138,41 @@ describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
         const environment = wrapper.find('[data-testid="workspace-nav-environment"]');
         expect(environment.text()).toBe(i18n.global.t("workspaceNav.environment"));
         expect(environment.text()).not.toContain("workspaceNav.");
+        wrapper.unmount();
+    });
+});
+
+describe("WorkspaceSecondaryNav 溢出提示（390px）", () => {
+    it("有右溢出时显示可聚焦的更多按钮与渐隐，滚动到底后撤下", async () => {
+        const wrapper = await mountNav();
+        const nav = wrapper.get('[data-testid="workspace-secondary-nav"]');
+        Object.defineProperties(nav.element, {
+            clientWidth: { configurable: true, value: 390 },
+            scrollWidth: { configurable: true, value: 608 },
+            scrollLeft: { configurable: true, value: 0, writable: true },
+        });
+        nav.element.dispatchEvent(new Event("scroll"));
+        await flushPromises();
+
+        const more = wrapper.get('[data-testid="workspace-secondary-nav-more"]');
+        expect(more.element.tagName).toBe("BUTTON");
+        expect(more.attributes("aria-label")).toBe(i18n.global.t("workspaceNav.scrollForward"));
+        expect(wrapper.find('[data-testid="workspace-secondary-nav-fade-end"]').exists()).toBe(
+            true,
+        );
+
+        nav.element.scrollLeft = 0;
+        more.element.click();
+        await flushPromises();
+        expect(nav.element.scrollLeft).toBeGreaterThan(0);
+
+        Object.defineProperty(nav.element, "scrollLeft", {
+            configurable: true,
+            value: 218,
+        });
+        nav.element.dispatchEvent(new Event("scroll"));
+        await flushPromises();
+        expect(wrapper.find('[data-testid="workspace-secondary-nav-more"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });
