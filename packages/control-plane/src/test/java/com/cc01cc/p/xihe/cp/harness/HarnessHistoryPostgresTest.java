@@ -125,6 +125,27 @@ class HarnessHistoryPostgresTest {
     }
 
     @Test
+    void unchangedEventsAreRetainedWhenLaterSourceAddsOne() {
+        seedMaterializedFile(workspace);
+        HarnessImportFixture fixture = HarnessImportFixture.single();
+        HarnessImportService service = service(fixture);
+
+        service.run(owner.toString(), workspace, false);
+        fixture.appendEvent("s1", new HarnessSourceAdapter.SourceEvent(
+                "e2", 2, "assistant", "message", "second event", null,
+                Instant.EPOCH.plusSeconds(2), "hash-e2", List.of()));
+
+        HarnessImportService.ImportReport report =
+                service.run(owner.toString(), workspace, false);
+
+        assertEquals(1, report.imported());
+        assertEquals(2, count("harness_events"));
+        assertEquals(2, adminJdbc.queryForObject(
+                "SELECT COUNT(*) FROM harness_events WHERE source_event_id IN ('e1','e2')",
+                Integer.class));
+    }
+
+    @Test
     void rlsHidesRowsFromAnotherWorkspace() throws SQLException {
         seedMaterializedFile(workspace);
         HarnessImportService service = service(HarnessImportFixture.standard());

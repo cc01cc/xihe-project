@@ -4,17 +4,26 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
+import jakarta.annotation.PreDestroy;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 
+import java.io.IOException;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 
 /**
  * Minimal public entry point for a configured harness adapter.
@@ -33,30 +42,84 @@ public class HarnessImportController {
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
     private final HarnessAttachmentMaterializer materializer;
+    private final MultiuserUsageService multiuserUsage;
+    private final ExecutorService scanExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    private final Semaphore scanSlots = new Semaphore(2);
 
     public HarnessImportController(
             HarnessHistoryStore store,
             HarnessAdapterRegistry adapters,
             RequesterAuthority requesterAuthority,
             AuditLogger audit,
-            HarnessAttachmentMaterializer materializer) {
+            HarnessAttachmentMaterializer materializer,
+            MultiuserUsageService multiuserUsage) {
         this.store = store;
         this.adapters = adapters;
         this.requesterAuthority = requesterAuthority;
         this.audit = audit;
         this.materializer = materializer;
+        this.multiuserUsage = multiuserUsage;
     }
 
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
-    public ResponseEntity<HarnessImportService.ImportReport> run(
+    public ResponseBodyEmitter run(
             @RequestParam(required = false) String sourceKind,
             @RequestParam(defaultValue = "false") boolean dryRun) {
         UUID workspaceId = workspaceId();
         String owner = owner();
         HarnessSourceAdapter adapter = adapter(sourceKind);
-        HarnessImportService service = new HarnessImportService(
+        Set<String> capabilities = TenantContext.getCapabilities();
+        String workspaceRole = TenantContext.getWorkspaceRole();
+        String workspaceSource = TenantContext.getWorkspaceSource();
+        String requestId = org.slf4j.MDC.get(RequestIdFilter.MDC_KEY);
+        requesterAuthority.requireActionAtom(IMPORT_ATOM);
+        ResponseBodyEmitter emitter = new ResponseBodyEmitter(120_000L);
+        if (!scanSlots.tryAcquire()) {
+            emitter.completeWithError(new CpApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "HARNESS_IMPORT_BUSY",
+                    "Harness import executor is saturated"));
+            return emitter;
+        }
+        try {
+            scanExecutor.execute(() -> {
+                try {
+                    TenantContext.setUserId(owner);
+                    TenantContext.setWorkspaceId(workspaceId.toString());
+                    TenantContext.setWorkspaceRole(workspaceRole);
+                    TenantContext.setWorkspaceSource(workspaceSource);
+                    TenantContext.setCapabilities(capabilities);
+                    if (requestId != null) {
+                        org.slf4j.MDC.put(RequestIdFilter.MDC_KEY, requestId);
+                    }
+                    HarnessImportService.ImportReport report =
+                            service(adapter, owner, workspaceId)
+                                    .run(owner, workspaceId, dryRun);
+                    emitter.send(report, org.springframework.http.MediaType.APPLICATION_JSON);
+                    emitter.complete();
+                } catch (IOException | RuntimeException error) {
+                    emitter.completeWithError(error);
+                } finally {
+                    scanSlots.release();
+                    TenantContext.clear();
+                    org.slf4j.MDC.remove(RequestIdFilter.MDC_KEY);
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            scanSlots.release();
+            emitter.completeWithError(new CpApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "HARNESS_IMPORT_BUSY",
+                    "Harness import executor is saturated"));
+        }
+        return emitter;
+    }
+
+    private HarnessImportService service(
+            HarnessSourceAdapter adapter, String owner, UUID workspaceId) {
+        return new HarnessImportService(
                 store,
                 adapter,
                 (actor, kind) -> requesterAuthority.requireActionAtom(IMPORT_ATOM),
@@ -68,8 +131,19 @@ public class HarnessImportController {
                         workspaceId.toString(),
                         event.ownerPrincipalId()),
                 materializer,
-                java.time.Clock.systemUTC());
-        return ResponseEntity.ok(service.run(owner, workspaceId, dryRun));
+                (principal, bytes) -> {
+                    if (multiuserUsage != null) {
+                        multiuserUsage.requireHarnessImportBytesAllowed(
+                                UUID.fromString(principal), bytes);
+                    }
+                },
+                java.time.Clock.systemUTC(),
+                60_000L);
+    }
+
+    @PreDestroy
+    void shutdown() {
+        scanExecutor.shutdownNow();
     }
 
     private HarnessSourceAdapter adapter(String sourceKind) {

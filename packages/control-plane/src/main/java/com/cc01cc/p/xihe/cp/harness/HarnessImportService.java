@@ -37,20 +37,23 @@ public final class HarnessImportService {
     public static final int MAX_EVENTS_PER_SESSION = 20_000;
     public static final int MAX_EVENT_CHARS = 2_000_000;
     public static final int MAX_SESSIONS_PER_RUN = 2_000;
-
+    private static final long DEFAULT_RUN_BUDGET_MILLIS = 60_000L;
+    private static final int BUDGET_CHECK_INTERVAL = 256;
     private final HarnessHistoryStore store;
     private final HarnessSourceAdapter adapter;
     private final HarnessImportHooks.Authorizer authorizer;
     private final HarnessImportHooks.AuditSink audit;
     private final HarnessAttachmentMaterializer materializer;
+    private final HarnessImportHooks.AttachmentQuota attachmentQuota;
     private final Clock clock;
+    private final long runBudgetMillis;
 
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
             HarnessImportHooks.Authorizer authorizer,
             HarnessImportHooks.AuditSink audit) {
-        this(store, adapter, authorizer, audit, null, Clock.systemUTC());
+        this(store, adapter, authorizer, audit, null, null, Clock.systemUTC());
     }
 
     public HarnessImportService(
@@ -59,7 +62,7 @@ public final class HarnessImportService {
             HarnessImportHooks.Authorizer authorizer,
             HarnessImportHooks.AuditSink audit,
             Clock clock) {
-        this(store, adapter, authorizer, audit, null, clock);
+        this(store, adapter, authorizer, audit, null, null, clock);
     }
 
     public HarnessImportService(
@@ -69,12 +72,38 @@ public final class HarnessImportService {
             HarnessImportHooks.AuditSink audit,
             HarnessAttachmentMaterializer materializer,
             Clock clock) {
+        this(store, adapter, authorizer, audit, materializer, null, clock);
+    }
+
+    public HarnessImportService(
+            HarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessImportHooks.Authorizer authorizer,
+            HarnessImportHooks.AuditSink audit,
+            HarnessAttachmentMaterializer materializer,
+            HarnessImportHooks.AttachmentQuota attachmentQuota,
+            Clock clock) {
+        this(store, adapter, authorizer, audit, materializer, attachmentQuota, clock,
+                DEFAULT_RUN_BUDGET_MILLIS);
+    }
+
+    public HarnessImportService(
+            HarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessImportHooks.Authorizer authorizer,
+            HarnessImportHooks.AuditSink audit,
+            HarnessAttachmentMaterializer materializer,
+            HarnessImportHooks.AttachmentQuota attachmentQuota,
+            Clock clock,
+            long runBudgetMillis) {
         this.store = Objects.requireNonNull(store, "store");
         this.adapter = Objects.requireNonNull(adapter, "adapter");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
         this.audit = Objects.requireNonNull(audit, "audit");
         this.materializer = materializer;
+        this.attachmentQuota = attachmentQuota;
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.runBudgetMillis = Math.max(1, runBudgetMillis);
     }
 
     public ImportReport run(String ownerPrincipalId, boolean dryRun) {
@@ -94,7 +123,9 @@ public final class HarnessImportService {
             audit.record(new HarnessImportHooks.AuditEvent(
                     "harness.import.source", ownerPrincipalId, sourceKind, "",
                     "FAILED", 0, 0, 0, "SOURCE_LIST_FAILED"));
-            return report(dryRun, sourceKind, 0, 0, 0, 1, 0, 0, 0,
+            return HarnessImportReports.report(
+                    dryRun, sourceKind, 0,
+                    new HarnessImportReports.Tally(0, 0, 1, 0, 0, 0),
                     List.of(new SessionOutcome(
                             "", SessionStatus.FAILED, 0, 0, 0,
                             "SOURCE_LIST_FAILED", detail(error))),
@@ -113,48 +144,49 @@ public final class HarnessImportService {
                 : store.ensureSource(workspaceId, new HarnessHistoryStore.NewSource(
                         sourceKind, sourceId, adapter.label(), ownerPrincipalId));
 
-        int imported = 0;
-        int skipped = 0;
-        int failed = 0;
-        int eventCount = 0;
-        int chunkCount = 0;
-        int attachmentCount = 0;
+        HarnessImportReports.Tally tally = new HarnessImportReports.Tally();
         List<SessionOutcome> outcomes = new ArrayList<>();
+        long deadline = System.nanoTime() + runBudgetMillis * 1_000_000L;
         for (SessionDescriptor descriptor : descriptors) {
             String sessionId = descriptor == null ? "" : safe(descriptor.sourceSessionId());
+            if (System.nanoTime() > deadline) {
+                tally.failed++;
+                SessionOutcome outcome = new SessionOutcome(
+                        sessionId, SessionStatus.FAILED, 0, 0, 0,
+                        "IMPORT_TIME_BUDGET_EXCEEDED",
+                        "remaining sessions were not scanned");
+                outcomes.add(outcome);
+                issues.add(issue(sessionId, "", "IMPORT_TIME_BUDGET_EXCEEDED",
+                        "run exceeded " + runBudgetMillis + " ms"));
+                auditFailed(ownerPrincipalId, sourceKind, sessionId, "IMPORT_TIME_BUDGET_EXCEEDED");
+                continue;
+            }
             try {
                 SessionOutcome outcome = runSession(
                         ownerPrincipalId, workspaceId, sourceKind, source, descriptor,
-                        dryRun, issues);
+                        dryRun, issues, deadline);
                 outcomes.add(outcome);
-                switch (outcome.status()) {
-                    case IMPORTED -> imported++;
-                    case SKIPPED -> skipped++;
-                    case WOULD_IMPORT, WOULD_SKIP -> {
-                        // Dry-run outcomes are not counted as persisted imports.
-                    }
-                    case FAILED -> failed++;
-                }
-                eventCount += outcome.eventCount();
-                chunkCount += outcome.chunkCount();
-                attachmentCount += outcome.attachmentCount();
+                tally.add(outcome);
             } catch (Exception error) {
-                failed++;
+                tally.failed++;
                 SessionOutcome outcome = new SessionOutcome(
                         sessionId, SessionStatus.FAILED, 0, 0, 0,
                         "SESSION_IMPORT_FAILED", detail(error));
                 outcomes.add(outcome);
                 issues.add(issue(sessionId, "", "SESSION_IMPORT_FAILED",
                         error.getClass().getSimpleName()));
-                audit.record(new HarnessImportHooks.AuditEvent(
-                        "harness.import.session", ownerPrincipalId, sourceKind,
-                        sessionId, "FAILED", 0, 0, 0,
-                        "SESSION_IMPORT_FAILED"));
+                auditFailed(ownerPrincipalId, sourceKind, sessionId, "SESSION_IMPORT_FAILED");
             }
         }
-        return report(
-                dryRun, sourceKind, descriptors.size(), imported, skipped, failed,
-                eventCount, chunkCount, attachmentCount, outcomes, issues);
+        return HarnessImportReports.report(
+                dryRun, sourceKind, descriptors.size(), tally, outcomes, issues);
+    }
+
+    private void auditFailed(
+            String ownerPrincipalId, String sourceKind, String sessionId, String code) {
+        audit.record(new HarnessImportHooks.AuditEvent(
+                "harness.import.session", ownerPrincipalId, sourceKind,
+                sessionId, "FAILED", 0, 0, 0, code));
     }
 
     private SessionOutcome runSession(
@@ -164,7 +196,8 @@ public final class HarnessImportService {
             HarnessHistoryStore.HarnessSource source,
             SessionDescriptor descriptor,
             boolean dryRun,
-            List<ImportIssue> issues) throws IOException {
+            List<ImportIssue> issues,
+            long deadline) throws IOException {
         String sourceSessionId = requireText(
                 descriptor == null ? null : descriptor.sourceSessionId(), "sourceSessionId");
         String sourceHash = requireText(
@@ -172,16 +205,6 @@ public final class HarnessImportService {
         Optional<HarnessSession> existing = source == null
                 ? Optional.empty()
                 : store.findSession(workspaceId, source.id(), sourceSessionId);
-        if (existing.isPresent() && sourceHash.equals(existing.get().sourceHash())) {
-            SessionOutcome outcome = new SessionOutcome(
-                    sourceSessionId, dryRun ? SessionStatus.WOULD_SKIP : SessionStatus.SKIPPED,
-                    0, 0, 0, null, null);
-            audit.record(auditEvent(
-                    ownerPrincipalId, sourceKind, sourceSessionId,
-                    outcome.status().name(), outcome));
-            return outcome;
-        }
-
         SessionPreview preview = adapter.preview(sourceSessionId);
         if (preview == null || !sourceSessionId.equals(preview.sourceSessionId())) {
             throw new IOException("Adapter preview does not match its session");
@@ -209,7 +232,9 @@ public final class HarnessImportService {
         Instant now = clock.instant();
         UUID ownerUserId = principalUuid(ownerPrincipalId);
         HarnessAttachmentProcessor attachmentProcessor = new HarnessAttachmentProcessor(
-                store, adapter, materializer);
+                store, adapter, materializer, attachmentQuota, ownerPrincipalId);
+        HarnessEventBodyStore eventBodyStore = new HarnessEventBodyStore(
+                materializer, attachmentQuota);
 
         HarnessSession session = new HarnessSession(
                 sessionId,
@@ -229,8 +254,15 @@ public final class HarnessImportService {
         int chunks = 0;
         int attachments = 0;
         List<EventBatch> eventBatches = new ArrayList<>();
+        List<UUID> staleRawFiles = new ArrayList<>();
+        boolean unchanged = true;
         int eventIndex = 0;
+        int checkedEvents = 0;
         for (SourceEvent sourceEvent : sourceEvents) {
+            if ((checkedEvents++ & (BUDGET_CHECK_INTERVAL - 1)) == 0
+                    && System.nanoTime() > deadline) {
+                throw new IOException("Harness import exceeded its scan budget");
+            }
             if (eventIndex++ >= MAX_EVENTS_PER_SESSION) {
                 issues.add(issue(sourceSessionId, "", "EVENT_SCAN_LIMIT",
                         "events were truncated to " + MAX_EVENTS_PER_SESSION));
@@ -259,32 +291,36 @@ public final class HarnessImportService {
             Optional<HarnessEvent> existingEvent =
                     store.findEvent(workspaceId, sessionId, sourceEventId);
             HarnessEvent event = existingEvent.orElse(null);
+            if (event != null && Objects.equals(event.contentHash(), contentHash)) {
+                continue;
+            }
+            unchanged = false;
             UUID eventId = existingEvent.map(HarnessEvent::id).orElse(UUID.randomUUID());
-            boolean eventChanged = event == null
-                    || !Objects.equals(event.contentHash(), contentHash);
-            List<HarnessEventChunk> chunkRows;
-            if (eventChanged) {
-                event = new HarnessEvent(
-                        eventId,
-                        sessionId,
-                        sourceEventId,
-                        sourceEvent.sequence(),
-                        sourceEvent.role(),
-                        sourceEvent.eventType(),
-                        content,
-                        sourceEvent.toolName(),
-                        sourceEvent.occurredAt(),
-                        contentHash);
-                List<String> eventChunks = chunks(content);
-                chunkRows = new ArrayList<>();
-                for (int chunkNo = 0; chunkNo < eventChunks.size(); chunkNo++) {
-                    chunkRows.add(new HarnessEventChunk(
-                            UUID.randomUUID(), event.id(), chunkNo, eventChunks.get(chunkNo)));
-                }
-                chunks += chunkRows.size();
-                events++;
-            } else {
-                chunkRows = store.listChunks(workspaceId, event.id());
+            UUID previousRawFileId = event == null ? null : event.rawFileId();
+            HarnessEventBodyStore.Body body = eventBodyStore.store(
+                    workspaceId, ownerUserId, ownerPrincipalId, sourceSessionId,
+                    sourceEvent, content, previousRawFileId, issues);
+            if (body == null) {
+                continue;
+            }
+            event = new HarnessEvent(
+                    eventId,
+                    sessionId,
+                    sourceEventId,
+                    sourceEvent.sequence(),
+                    sourceEvent.role(),
+                    sourceEvent.eventType(),
+                    body.contentText(),
+                    sourceEvent.toolName(),
+                    sourceEvent.occurredAt(),
+                    contentHash,
+                    body.rawFileId());
+            List<HarnessEventChunk> chunkRows =
+                    HarnessEventChunks.rows(event.id(), body.contentText());
+            chunks += chunkRows.size();
+            events++;
+            if (previousRawFileId != null && !previousRawFileId.equals(body.rawFileId())) {
+                staleRawFiles.add(previousRawFileId);
             }
             HarnessAttachmentProcessor.Result attachmentResult = attachmentProcessor.process(
                     workspaceId, ownerUserId, eventId, sourceSessionId, sourceEvent);
@@ -295,7 +331,17 @@ public final class HarnessImportService {
                     List.copyOf(attachmentRows)));
         }
 
+        if (unchanged && existing.isPresent()
+                && sourceHash.equals(existing.get().sourceHash())) {
+            SessionOutcome outcome = new SessionOutcome(
+                    sourceSessionId, SessionStatus.SKIPPED, 0, 0, 0, null, null);
+            audit.record(auditEvent(
+                    ownerPrincipalId, sourceKind, sourceSessionId,
+                    outcome.status().name(), outcome));
+            return outcome;
+        }
         store.applySession(workspaceId, new SessionBatch(session, List.copyOf(eventBatches)));
+        discardStaleRawFiles(workspaceId, ownerUserId, sourceSessionId, staleRawFiles, issues);
         SessionOutcome outcome = new SessionOutcome(
                 sourceSessionId, SessionStatus.IMPORTED, events, chunks, attachments,
                 null, null);
@@ -303,6 +349,25 @@ public final class HarnessImportService {
                 ownerPrincipalId, sourceKind, sourceSessionId,
                 outcome.status().name(), outcome));
         return outcome;
+    }
+
+    private void discardStaleRawFiles(
+            UUID workspaceId,
+            UUID ownerUserId,
+            String sourceSessionId,
+            List<UUID> staleRawFiles,
+            List<ImportIssue> issues) {
+        if (materializer == null || ownerUserId == null) {
+            return;
+        }
+        for (UUID staleRawFile : staleRawFiles) {
+            try {
+                materializer.discard(workspaceId, ownerUserId, staleRawFile);
+            } catch (RuntimeException error) {
+                issues.add(issue(sourceSessionId, "", "EVENT_BLOB_DISCARD_FAILED",
+                        error.getClass().getSimpleName()));
+            }
+        }
     }
 
     private HarnessImportHooks.AuditEvent auditEvent(
@@ -321,44 +386,6 @@ public final class HarnessImportService {
                 result.chunkCount(),
                 result.attachmentCount(),
                 result.errorCode());
-    }
-
-    private static List<String> chunks(String content) {
-        if (content == null || content.isEmpty()) {
-            return List.of();
-        }
-        List<String> chunks = new ArrayList<>();
-        int offset = 0;
-        while (offset < content.length()) {
-            int end = Math.min(content.length(), offset + CHUNK_CHARS);
-            if (end < content.length()
-                    && end > offset
-                    && Character.isHighSurrogate(content.charAt(end - 1))
-                    && Character.isLowSurrogate(content.charAt(end))) {
-                end--;
-            }
-            chunks.add(content.substring(offset, end));
-            offset = end;
-        }
-        return List.copyOf(chunks);
-    }
-
-    private static ImportReport report(
-            boolean dryRun,
-            String sourceKind,
-            int listed,
-            int imported,
-            int skipped,
-            int failed,
-            int eventCount,
-            int chunkCount,
-            int attachmentCount,
-            List<SessionOutcome> outcomes,
-            List<ImportIssue> issues) {
-        return new ImportReport(
-                dryRun, sourceKind, listed, imported, skipped, failed,
-                eventCount, chunkCount, attachmentCount, List.copyOf(outcomes),
-                List.copyOf(issues));
     }
 
     private static ImportIssue issue(

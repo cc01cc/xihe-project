@@ -49,9 +49,10 @@ public interface HarnessHistoryStore {
     /**
      * Writes one source session and all of its events as one transaction.
      *
-     * <p>The JDBC store must replace the session's event set atomically.
-     * Chunk and attachment rows are replaced per event; bytes are never
-     * copied by this boundary.</p>
+     * <p>The JDBC store must upsert the session and each event atomically.
+     * An event present in the batch replaces its chunks and attachment links;
+     * events omitted from the batch are retained so one failed event can be
+     * retried without erasing successful history.</p>
      */
     void applySession(UUID workspaceId, SessionBatch batch);
 
@@ -105,7 +106,8 @@ public interface HarnessHistoryStore {
             String contentText,
             String toolName,
             Instant occurredAt,
-            String contentHash) {
+            String contentHash,
+            UUID rawFileId) {
     }
 
     record HarnessEventChunk(

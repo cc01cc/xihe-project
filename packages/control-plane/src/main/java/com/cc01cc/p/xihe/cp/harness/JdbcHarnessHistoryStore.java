@@ -147,9 +147,10 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
         requireWorkspace(workspaceId);
         inWorkspace(workspaceId, ignored -> {
             upsertSession(workspaceId, batch.session());
-            deleteSessionEvents(workspaceId, batch.session().id());
             for (EventBatch eventBatch : batch.events()) {
-                insertEvent(workspaceId, eventBatch.event());
+                upsertEvent(workspaceId, eventBatch.event());
+                deleteEventChunks(workspaceId, eventBatch.event().id());
+                deleteEventAttachmentLinks(workspaceId, eventBatch.event().id());
                 for (HarnessEventChunk chunk : eventBatch.chunks()) {
                     insertChunk(workspaceId, chunk);
                 }
@@ -173,7 +174,7 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
         requireWorkspace(workspaceId);
         return inWorkspace(workspaceId, ignored -> jdbc.query(
                 "SELECT id, session_id, source_event_id, sequence, role, event_type,"
-                        + " content_text, tool_name, occurred_at, content_hash"
+                        + " content_text, tool_name, occurred_at, content_hash, raw_file_id"
                         + " FROM harness_events"
                         + " WHERE workspace_id = ? AND session_id = ? AND source_event_id = ?",
                 (RowMapper<HarnessEvent>) (rs, rowNum) -> event(rs),
@@ -185,7 +186,7 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
         requireWorkspace(workspaceId);
         return inWorkspace(workspaceId, ignored -> jdbc.query(
                 "SELECT id, session_id, source_event_id, sequence, role, event_type,"
-                        + " content_text, tool_name, occurred_at, content_hash"
+                        + " content_text, tool_name, occurred_at, content_hash, raw_file_id"
                         + " FROM harness_events"
                         + " WHERE workspace_id = ? AND session_id = ?"
                         + " ORDER BY sequence",
@@ -268,31 +269,39 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 timestamp(session.lastImportedAt()));
     }
 
-    private void deleteSessionEvents(UUID workspaceId, UUID sessionId) {
-        jdbc.update(
-                "DELETE FROM harness_attachment_links"
-                        + " WHERE workspace_id = ? AND harness_event_id IN"
-                        + " (SELECT id FROM harness_events WHERE workspace_id = ? AND session_id = ?)",
-                workspaceId, workspaceId, sessionId);
+    private void deleteEventChunks(UUID workspaceId, UUID eventId) {
         jdbc.update(
                 "DELETE FROM harness_event_chunks"
-                        + " WHERE workspace_id = ? AND event_id IN"
-                        + " (SELECT id FROM harness_events WHERE workspace_id = ? AND session_id = ?)",
-                workspaceId, workspaceId, sessionId);
-        jdbc.update(
-                "DELETE FROM harness_events WHERE workspace_id = ? AND session_id = ?",
-                workspaceId, sessionId);
+                        + " WHERE workspace_id = ? AND event_id = ?",
+                workspaceId, eventId);
     }
 
-    private void insertEvent(UUID workspaceId, HarnessEvent event) {
+    private void deleteEventAttachmentLinks(UUID workspaceId, UUID eventId) {
+        jdbc.update(
+                "DELETE FROM harness_attachment_links"
+                        + " WHERE workspace_id = ? AND harness_event_id = ?",
+                workspaceId, eventId);
+    }
+
+    private void upsertEvent(UUID workspaceId, HarnessEvent event) {
         jdbc.update(
                 "INSERT INTO harness_events"
                         + " (id, workspace_id, session_id, source_event_id, sequence, role,"
-                        + " event_type, content_text, tool_name, occurred_at, content_hash)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + " event_type, content_text, tool_name, occurred_at, content_hash,"
+                        + " raw_file_id)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        + " ON CONFLICT (workspace_id, session_id, source_event_id) DO UPDATE SET"
+                        + " sequence = EXCLUDED.sequence, role = EXCLUDED.role,"
+                        + " event_type = EXCLUDED.event_type,"
+                        + " content_text = EXCLUDED.content_text,"
+                        + " tool_name = EXCLUDED.tool_name,"
+                        + " occurred_at = EXCLUDED.occurred_at,"
+                        + " content_hash = EXCLUDED.content_hash,"
+                        + " raw_file_id = EXCLUDED.raw_file_id",
                 event.id(), workspaceId, event.sessionId(), event.sourceEventId(),
                 event.sequence(), event.role(), event.eventType(), event.contentText(),
-                event.toolName(), timestamp(event.occurredAt()), event.contentHash());
+                event.toolName(), timestamp(event.occurredAt()), event.contentHash(),
+                event.rawFileId());
     }
 
     private void insertChunk(UUID workspaceId, HarnessEventChunk chunk) {
@@ -342,7 +351,8 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 rs.getString("content_text"),
                 rs.getString("tool_name"),
                 instant(rs, "occurred_at"),
-                rs.getString("content_hash"));
+                rs.getString("content_hash"),
+                rs.getObject("raw_file_id", UUID.class));
     }
 
     private static Instant instant(java.sql.ResultSet rs, String column)

@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HarnessAttachmentMaterializationTest {
@@ -74,10 +75,48 @@ class HarnessAttachmentMaterializationTest {
                 .anyMatch(issue -> "ATTACHMENT_MATERIALIZE_FAILED".equals(issue.code())));
     }
 
+    @Test
+    void quotaRefusalDowngradesTheAttachmentWithoutBlockingTheSession() {
+        AttachmentFixture fixture = new AttachmentFixture(
+                Optional.of(new HarnessSourceAdapter.AttachmentContent(
+                        new ByteArrayInputStream(new byte[] {1, 2, 3}),
+                        "small.bin",
+                        "application/octet-stream",
+                        3)));
+        InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
+        HarnessAttachmentMaterializer materializer = materializer();
+        com.cc01cc.p.xihe.cp.config.CpApiException refused =
+                new com.cc01cc.p.xihe.cp.config.CpApiException(
+                        org.springframework.http.HttpStatus.CONFLICT,
+                        "PRINCIPAL_QUOTA_EXCEEDED",
+                        "Principal quota exceeded: maxHarnessImportBytesPerUser");
+
+        HarnessImportService.ImportReport report = importWith(
+                store, fixture, materializer,
+                (principal, bytes) -> {
+                    throw refused;
+                });
+
+        assertEquals(1, report.imported());
+        assertEquals(AttachmentStatus.METADATA_ONLY,
+                store.allAttachmentLinks().getFirst().status());
+        assertNull(store.allAttachmentLinks().getFirst().fileId());
+        assertTrue(report.issues().stream()
+                .anyMatch(issue -> "ATTACHMENT_QUOTA_EXCEEDED".equals(issue.code())));
+    }
+
     private static HarnessImportService.ImportReport importWith(
             InMemoryHarnessHistoryStore store,
             HarnessSourceAdapter adapter,
             HarnessAttachmentMaterializer materializer) {
+        return importWith(store, adapter, materializer, null);
+    }
+
+    private static HarnessImportService.ImportReport importWith(
+            InMemoryHarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessAttachmentMaterializer materializer,
+            HarnessImportHooks.AttachmentQuota quota) {
         HarnessImportService service = new HarnessImportService(
                 store,
                 adapter,
@@ -86,6 +125,7 @@ class HarnessAttachmentMaterializationTest {
                 event -> {
                 },
                 materializer,
+                quota,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
         return service.run(UUID.randomUUID().toString(), UUID.randomUUID(), false);
     }

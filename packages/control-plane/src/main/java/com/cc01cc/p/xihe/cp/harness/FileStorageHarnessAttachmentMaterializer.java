@@ -37,4 +37,9 @@ public class FileStorageHarnessAttachmentMaterializer implements HarnessAttachme
                 Math.max(1, sizeBytes))
                 .id();
     }
+
+    @Override
+    public void discard(UUID workspaceId, UUID ownerUserId, UUID fileId) {
+        files.softDelete(fileId, ownerUserId);
+    }
 }

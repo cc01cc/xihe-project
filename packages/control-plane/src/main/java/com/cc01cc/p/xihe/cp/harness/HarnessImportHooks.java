@@ -16,6 +16,16 @@ public final class HarnessImportHooks {
         void record(AuditEvent event);
     }
 
+    /**
+     * Byte gate for materialized attachment content. The importer calls it while the content
+     * stream is still open and before the materializer writes anything; a refusal downgrades the
+     * link and never blocks the containing session.
+     */
+    @FunctionalInterface
+    public interface AttachmentQuota {
+        void requireAttachmentBytes(String ownerPrincipalId, long additionalBytes);
+    }
+
     public record AuditEvent(
             String action,
             String ownerPrincipalId,

@@ -1,6 +1,6 @@
 # Harness History Import API Delta
 
-Status: proposed backend contract slice for task-1819.
+Status: proposed backend contract slice for task-1819/task-1839.
 
 This file records the public route delta that is implemented by CP but has not yet been
 projected into `spec/protocol/http/openapi.yaml` or generated UI types.
@@ -65,13 +65,16 @@ The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
 `SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `EVENT_INVALID`,
 `EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `ATTACHMENT_INVALID`,
 `ATTACHMENT_SCAN_LIMIT`, `ATTACHMENT_FILE_REJECTED`, and
-`ATTACHMENT_FILE_IGNORED`. Issue entries never contain message body,
+`ATTACHMENT_FILE_IGNORED`, `ATTACHMENT_QUOTA_EXCEEDED`,
+`EVENT_BLOB_UNAVAILABLE`, `EVENT_BLOB_QUOTA_EXCEEDED`, `EVENT_BLOB_FAILED`,
+`EVENT_BLOB_DISCARD_FAILED`, and `ATTACHMENT_QUOTA_CHECK_FAILED`.
+Issue entries never contain message body,
 attachment bytes, credentials, or absolute source paths.
 
 Adapter availability is explicit:
 
-- `codex` and `pi` are available when their configured local roots contain
-  the expected `sessions/` directory;
+- `codex`, `pi`, `kilo`, `mimo`, `opencode`, and `dsh` become available only
+  when their configured local roots/databases contain the expected storage;
 - requested known but unavailable kinds return `404 HARNESS_SOURCE_UNAVAILABLE`
   with the registry reason in the Problem Details message;
 - no available adapter returns `501 HARNESS_ADAPTER_UNAVAILABLE`.
@@ -88,5 +91,7 @@ Errors use the existing Problem Details shape:
 ## Deferred
 
 - OpenAPI projection and generated TypeScript types.
-- A background import job/status endpoint; this slice returns the synchronous report.
+- A durable import job/status endpoint. The current route is MVC async: the request
+  thread validates the caller, and the scan runs on a bounded virtual-thread worker
+  with a 60s budget. Cross-process recovery is still deferred.
 - History browse, search/read tool faces, OCR, semantic retrieval, sharing, and GC.

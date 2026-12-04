@@ -13,4 +13,9 @@ public interface HarnessAttachmentMaterializer {
             String mimeType,
             long sizeBytes,
             InputStream content);
+
+    /** Discards a logical file that is no longer referenced by an imported event. */
+    default void discard(UUID workspaceId, UUID ownerUserId, UUID fileId) {
+        // Test materializers have no backing store to clean up.
+    }
 }

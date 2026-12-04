@@ -6,7 +6,9 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEventChunk;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessSession;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +21,10 @@ import java.util.UUID;
  */
 @Service
 public class HarnessHistoryReader {
+
+    public static final int MAX_SEARCH_SESSIONS = 500;
+    public static final int MAX_SEARCH_EVENTS_PER_SESSION = 2_000;
+    public static final int MAX_SEARCH_RESULTS = 100;
 
     private final HarnessHistoryStore store;
 
@@ -49,9 +55,72 @@ public class HarnessHistoryReader {
         return Optional.of(new SessionDetail(session.get(), details));
     }
 
+    /**
+     * Owner-aware metadata search. The result never contains event body text; it only reports
+     * whether the query matched session metadata or how many events matched. Callers must perform
+     * an explicit {@link #read(UUID, UUID, String)} to obtain content.
+     */
+    public List<SessionSearchHit> search(
+            UUID workspaceId, String viewerPrincipalId, String query) {
+        String needle = normalize(query);
+        if (needle.isEmpty() || viewerPrincipalId == null || viewerPrincipalId.isBlank()) {
+            return List.of();
+        }
+        List<SessionSearchHit> hits = new ArrayList<>();
+        int scanned = 0;
+        for (HarnessSession session : listSessions(workspaceId, viewerPrincipalId)) {
+            if (hits.size() >= MAX_SEARCH_RESULTS) {
+                break;
+            }
+            if (scanned++ >= MAX_SEARCH_SESSIONS) {
+                break;
+            }
+            if (matchesMetadata(session, needle)) {
+                hits.add(new SessionSearchHit(session, false, 0));
+                continue;
+            }
+            int eventMatches = matchingEvents(workspaceId, session.id(), needle);
+            if (eventMatches > 0) {
+                hits.add(new SessionSearchHit(session, true, eventMatches));
+            }
+        }
+        return List.copyOf(hits);
+    }
+
+    private static boolean matchesMetadata(HarnessSession session, String needle) {
+        String haystack = normalize(session.title() + " " + session.cwdLabel() + " "
+                + session.sourceSessionId());
+        return haystack.contains(needle);
+    }
+
+    private int matchingEvents(UUID workspaceId, UUID sessionId, String needle) {
+        int matches = 0;
+        List<HarnessEvent> events = store.listEvents(workspaceId, sessionId);
+        for (int index = 0;
+             index < events.size() && index < MAX_SEARCH_EVENTS_PER_SESSION;
+             index++) {
+            HarnessEvent event = events.get(index);
+            if (event.contentText() != null
+                    && normalize(event.contentText()).contains(needle)) {
+                matches++;
+            }
+        }
+        return matches;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
+    }
+
     public record SessionDetail(
             HarnessSession session,
             List<EventDetail> events) {
+    }
+
+    public record SessionSearchHit(
+            HarnessSession session,
+            boolean eventBodyMatched,
+            int matchedEventCount) {
     }
 
     public record EventDetail(

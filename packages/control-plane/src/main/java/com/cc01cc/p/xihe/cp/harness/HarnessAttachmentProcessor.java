@@ -30,15 +30,28 @@ final class HarnessAttachmentProcessor {
     private final HarnessHistoryStore store;
     private final HarnessSourceAdapter adapter;
     private final HarnessAttachmentMaterializer materializer;
+    private final HarnessImportHooks.AttachmentQuota attachmentQuota;
+    private final String ownerPrincipalId;
     private long remainingBytes = MAX_SESSION_BYTES;
 
     HarnessAttachmentProcessor(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
             HarnessAttachmentMaterializer materializer) {
+        this(store, adapter, materializer, null, null);
+    }
+
+    HarnessAttachmentProcessor(
+            HarnessHistoryStore store,
+            HarnessSourceAdapter adapter,
+            HarnessAttachmentMaterializer materializer,
+            HarnessImportHooks.AttachmentQuota attachmentQuota,
+            String ownerPrincipalId) {
         this.store = store;
         this.adapter = adapter;
         this.materializer = materializer;
+        this.attachmentQuota = attachmentQuota;
+        this.ownerPrincipalId = ownerPrincipalId;
     }
 
     Result process(
@@ -143,6 +156,26 @@ final class HarnessAttachmentProcessor {
                     "ATTACHMENT_TOO_LARGE", "attachment exceeds the materialization budget"));
             closeQuietly(content.stream());
             return null;
+        }
+        // MULTIUSER-001: the importer has no exact per-run byte estimate, so this is a
+        // conservative increment: every materialized attachment is checked against the owner
+        // total right before its bytes are written. The call sees the declared content size,
+        // which the materializer re-enforces as its own max.
+        if (attachmentQuota != null && ownerPrincipalId != null) {
+            try {
+                attachmentQuota.requireAttachmentBytes(ownerPrincipalId, declared);
+            } catch (com.cc01cc.p.xihe.cp.config.CpApiException refused) {
+                issues.add(issue(sourceSessionId, event.sourceEventId(),
+                        "ATTACHMENT_QUOTA_EXCEEDED", refused.getMessage()));
+                closeQuietly(content.stream());
+                return null;
+            } catch (RuntimeException unexpected) {
+                issues.add(issue(sourceSessionId, event.sourceEventId(),
+                        "ATTACHMENT_QUOTA_CHECK_FAILED",
+                        unexpected.getClass().getSimpleName()));
+                closeQuietly(content.stream());
+                return null;
+            }
         }
         String filename = filename(content.filename(), attachment.originalName());
         String mimeType = mimeType(content.mimeType(), attachment.mimeType());

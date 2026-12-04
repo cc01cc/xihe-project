@@ -79,27 +79,12 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
 
     @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
-        String scope = scope(workspaceId);
         sessions.put(sessionKey(workspaceId, batch.session().id()), batch.session());
-        String eventPrefix = scope + "\0";
-        List<UUID> oldEventIds = events.entrySet().stream()
-                .filter(entry -> entry.getKey().startsWith(eventPrefix))
-                .map(Map.Entry::getValue)
-                .filter(event -> event.sessionId().equals(batch.session().id()))
-                .map(HarnessEvent::id)
-                .toList();
-        events.entrySet().removeIf(
-                entry -> entry.getKey().startsWith(eventPrefix)
-                        && oldEventIds.contains(entry.getValue().id()));
-        String chunkPrefix = scope + "\0";
-        chunks.entrySet().removeIf(entry -> entry.getKey().startsWith(chunkPrefix)
-                && oldEventIds.contains(entry.getValue().eventId()));
-        String linkPrefix = scope + "\0";
-        links.entrySet().removeIf(entry -> entry.getKey().startsWith(linkPrefix)
-                && oldEventIds.contains(entry.getValue().eventId()));
         for (EventBatch eventBatch : batch.events()) {
             HarnessEvent event = eventBatch.event();
             events.put(eventKey(workspaceId, event.id()), event);
+            chunks.entrySet().removeIf(entry -> entry.getValue().eventId().equals(event.id()));
+            links.entrySet().removeIf(entry -> entry.getValue().eventId().equals(event.id()));
             for (HarnessEventChunk chunk : eventBatch.chunks()) {
                 chunks.put(
                         chunkKey(workspaceId, chunk.eventId(), chunk.chunkNo()),

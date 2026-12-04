@@ -56,4 +56,28 @@ class HarnessHistoryReaderTest {
         assertEquals(0, reader.listSessions(null, " ").size());
         assertTrue(reader.read(null, session.id(), null).isEmpty());
     }
+
+    @Test
+    void searchReturnsOnlyOwnerVisibleMetadata() {
+        InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
+        HarnessImportService service = new HarnessImportService(
+                store,
+                HarnessImportFixture.single(),
+                (principal, kind) -> {
+                },
+                event -> {
+                },
+                Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
+        service.run("owner-a", false);
+        HarnessHistoryReader reader = new HarnessHistoryReader(store);
+
+        var byTitle = reader.search(null, "owner-a", "event");
+        assertEquals(1, byTitle.size());
+        assertEquals("Single session", byTitle.getFirst().session().title());
+        assertTrue(byTitle.getFirst().eventBodyMatched());
+        assertEquals(1, byTitle.getFirst().matchedEventCount());
+
+        assertEquals(0, reader.search(null, "owner-b", "event").size());
+        assertEquals(0, reader.search(null, "owner-a", "").size());
+    }
 }

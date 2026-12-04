@@ -116,10 +116,33 @@ class KiloHarnessSourceAdapterTest {
         HarnessSqliteFixture.create(db,
                 "CREATE TABLE session (id TEXT PRIMARY KEY, title TEXT, directory TEXT,"
                         + " time_created INTEGER, time_updated INTEGER)",
-                "INSERT INTO session VALUES ('s1','MiMo title','H:/work',1000,2000)");
+                "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT,"
+                        + " time_created INTEGER, data TEXT)",
+                "CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, data TEXT)",
+                "INSERT INTO session VALUES ('s1','MiMo session','H:/work',1000,2000)",
+                "INSERT INTO message VALUES ('m1','s1',1000,'{\"role\":\"user\"}')",
+                "INSERT INTO part VALUES ('p1','m1',"
+                        + "'{\"type\":\"text\",\"text\":\"hello mimo\"}')");
         MiMoHarnessSourceAdapter adapter = new MiMoHarnessSourceAdapter(db);
         assertEquals("mimo", adapter.sourceKind());
         assertEquals(1, adapter.listSessions().size());
+        assertEquals(1, adapter.preview("s1").eventCount());
+
+        InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
+        HarnessImportService service = new HarnessImportService(
+                store,
+                adapter,
+                (principal, kind) -> {
+                },
+                event -> {
+                },
+                Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
+        HarnessImportService.ImportReport report =
+                service.run(UUID.randomUUID().toString(), UUID.randomUUID(), false);
+
+        assertEquals(1, report.imported());
+        assertEquals(1, report.eventCount());
+        assertEquals("MiMo session", store.onlySession().title());
     }
 
     private static final class RecordingMaterializer
