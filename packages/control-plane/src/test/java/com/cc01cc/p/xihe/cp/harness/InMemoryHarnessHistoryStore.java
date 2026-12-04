@@ -17,6 +17,7 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
     private final Map<String, HarnessEvent> events = new LinkedHashMap<>();
     private final Map<String, HarnessEventChunk> chunks = new LinkedHashMap<>();
     private final Map<String, HarnessAttachmentLink> links = new LinkedHashMap<>();
+    private final Map<UUID, SourceIdentity> identities = new LinkedHashMap<>();
     private final Set<String> usableFiles = new LinkedHashSet<>();
 
     @Override
@@ -80,6 +81,15 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
     @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
         sessions.put(sessionKey(workspaceId, batch.session().id()), batch.session());
+        sources.values().stream()
+                .filter(source -> source.id().equals(batch.session().sourceId()))
+                .findFirst()
+                .ifPresent(source -> identities.put(batch.session().id(),
+                        new SourceIdentity(
+                                source.sourceKind(),
+                                null,
+                                batch.format() == null ? null : batch.format().formatVersion(),
+                                batch.format() == null ? null : batch.format().adapterVersion())));
         for (EventBatch eventBatch : batch.events()) {
             HarnessEvent event = eventBatch.event();
             events.put(eventKey(workspaceId, event.id()), event);
@@ -107,6 +117,11 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
                         source.createdAt(),
                         batch.session().lastImportedAt())
                 : source);
+    }
+
+    @Override
+    public Optional<SourceIdentity> sourceIdentity(UUID workspaceId, UUID sessionId) {
+        return Optional.ofNullable(identities.get(sessionId));
     }
 
     @Override

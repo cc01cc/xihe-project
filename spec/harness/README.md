@@ -135,9 +135,11 @@ V258 新增两张接入层表：
 - `harness_raw_snapshots.projection_hash` 是规范化投影的确定性 hash，
   replay 必须与它一致。
 - replay 只读 CP raw 快照，不访问用户源目录。
-- raw 快照缺失或字节 hash 不符：`HARNESS_RAW_MISSING`。
-- 投影 hash 或既有投影计数不一致：`HARNESS_REPLAY_MISMATCH`，且在任何
-  投影替换前失败。
+- raw 快照或 blob 缺失：`HARNESS_RAW_MISSING`。
+- 整包 byte hash、逐 frame `frame_no`/`byte_offset`/compressed size/hash/
+  解压大小/record count、投影 hash 或既有投影计数任一不一致：
+  `HARNESS_REPLAY_MISMATCH`，且在任何投影替换前失败；错误 detail 必须带
+  出差异 frame 与字段。
 - replay 成功后才删除并重建 `harness_dsh_v4_*`；源 `sessions/messages/
   chat_runs/workspace_tasks/team_tasks` 始终零写入。
 - 审计记录 source、session、format version、outcome 与计数，不记录正文。
@@ -155,7 +157,8 @@ POST /api/v1/harness/sessions/{sourceSessionId}/replay
 - `200` 返回 `HarnessReplayResult`：`projectionHash`、session/edge/event/
   task/todo/subagent 计数与 `frameCount`。
 - `409 HARNESS_RAW_MISSING`：快照或 blob 缺失，不生成部分投影。
-- `409 HARNESS_REPLAY_MISMATCH`：字节 hash、投影 hash 或既有计数不一致。
+- `409 HARNESS_REPLAY_MISMATCH`：字节 hash、frame 元数据、投影 hash 或
+  既有计数不一致。
 
 保留与清理（V259）：
 
@@ -165,8 +168,23 @@ POST /api/v1/harness/sessions/{sourceSessionId}/replay
   非 force 清理，返回 `HARNESS_RAW_RETENTION_ACTIVE`。
 - 规范化投影不存在时拒绝清理，返回
   `HARNESS_RAW_REQUIRED_FOR_REBUILD`，避免把唯一重建源删掉。
-- 清理会删除 raw 元数据并将 CP file 软删；审计记录
-  `harness.raw.purged`，不含正文。
+- 定时 sweep 默认开启、10 分钟首次延迟、6 小时间隔、每批 50 条、每次最多
+  20 批；
+  `cp.harness.raw.retention-sweep-enabled`、`-interval-ms`、
+  `-initial-delay-ms`、`-batch` 可调。
+- sweep 只处理 `deletion_state='retained'` 且 `retain_until <= now()`
+  的快照；投影缺失时标 `blocked`，不删 raw。
+- 清理把元数据置为 `purged`、写 `purged_at`、清空 `storage_file_id`，
+  删除 `harness_raw_frames`，并软删 CP file；行保留为 tombstone，
+  replay 返回 `HARNESS_RAW_MISSING`。重新导入会把同一行恢复为
+  `retained`。审计记录 `harness.raw.retention`/`harness.raw.purged`，
+  不含正文。
+
+搜索读面：
+
+- `HarnessHistoryReader.SessionSearchHit` 必须同时返回
+  `sourceKind`、`formatFamily`、`formatVersion`；搜索结果仍不包含正文，
+  正文只能经显式 `read` 获取。
 
 ## 相关卡
 

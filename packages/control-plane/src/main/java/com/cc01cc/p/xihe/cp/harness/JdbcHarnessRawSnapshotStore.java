@@ -1,6 +1,9 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
@@ -10,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.io.ByteArrayInputStream;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,10 +22,14 @@ import java.util.UUID;
 @Service
 public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(JdbcHarnessRawSnapshotStore.class);
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final FileStorageService files;
 
+    @Autowired
     public JdbcHarnessRawSnapshotStore(
             JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager,
@@ -88,7 +96,10 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                             + " todo_count = EXCLUDED.todo_count,"
                             + " subagent_count = EXCLUDED.subagent_count,"
                             + " owner_user_id = EXCLUDED.owner_user_id,"
-                            + " status = 'current', updated_at = NOW()"
+                            + " status = 'current',"
+                            + " deletion_state = 'retained', purged_at = NULL,"
+                            + " retain_until = NOW() + INTERVAL '30 days',"
+                            + " updated_at = NOW()"
                             + " RETURNING id",
                     UUID.class, snapshotId, request.workspaceId(), request.sourceId(),
                     request.sourceSessionId(), request.format().harnessKind(),
@@ -125,7 +136,8 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         + " storage_file_id, projection_hash, event_count, edge_count,"
                         + " task_count, todo_count, subagent_count, created_at"
                         + " FROM harness_raw_snapshots"
-                        + " WHERE workspace_id = ? AND source_session_id = ?",
+                        + " WHERE workspace_id = ? AND source_session_id = ?"
+                        + " AND deletion_state <> 'purged'",
                 (RowMapper<Snapshot>) (rs, rowNum) -> new Snapshot(
                         rs.getObject("id", UUID.class),
                         rs.getObject("workspace_id", UUID.class),
@@ -172,9 +184,29 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
     }
 
     @Override
+    public List<Frame> frames(UUID workspaceId, UUID snapshotId) {
+        if (snapshotId == null) {
+            return List.of();
+        }
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT frame_no, byte_offset, compressed_size, compressed_hash,"
+                        + " uncompressed_size, record_count"
+                        + " FROM harness_raw_frames"
+                        + " WHERE workspace_id = ? AND snapshot_id = ?"
+                        + " ORDER BY frame_no",
+                (rs, rowNum) -> new Frame(
+                        rs.getInt("frame_no"), rs.getLong("byte_offset"),
+                        rs.getInt("compressed_size"), rs.getString("compressed_hash"),
+                        rs.getInt("uncompressed_size"), rs.getInt("record_count")),
+                workspaceId, snapshotId));
+    }
+
+    @Override
     public void markReplayed(UUID workspaceId, String sourceSessionId, Instant at) {
         inWorkspace(workspaceId, ignored -> jdbc.update(
-                "UPDATE harness_raw_snapshots SET last_replayed_at = ?, updated_at = NOW()"
+                "UPDATE harness_raw_snapshots SET last_replayed_at = ?, updated_at = NOW(),"
+                        + " deletion_state = CASE WHEN deletion_state = 'blocked'"
+                        + " THEN 'retained' ELSE deletion_state END"
                         + " WHERE workspace_id = ? AND source_session_id = ?",
                 Timestamp.from(at), workspaceId, sourceSessionId));
     }
@@ -182,32 +214,115 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
     @Override
     public Optional<Retention> retention(UUID workspaceId, String sourceSessionId) {
         return inWorkspace(workspaceId, ignored -> jdbc.query(
-                "SELECT id, storage_file_id, owner_user_id, retain_until, deletion_state"
+                "SELECT id, source_session_id, storage_file_id, owner_user_id,"
+                        + " retain_until, deletion_state, purged_at"
                         + " FROM harness_raw_snapshots"
                         + " WHERE workspace_id = ? AND source_session_id = ?",
                 (rs, rowNum) -> new Retention(
                         rs.getObject("id", UUID.class),
+                        rs.getString("source_session_id"),
                         rs.getObject("storage_file_id", UUID.class),
                         rs.getObject("owner_user_id", UUID.class),
                         instant(rs, "retain_until"),
-                        rs.getString("deletion_state")),
+                        rs.getString("deletion_state"),
+                        instant(rs, "purged_at")),
                 workspaceId, sourceSessionId).stream().findFirst());
     }
 
     @Override
-    public boolean purge(UUID workspaceId, String sourceSessionId) {
-        Retention retention = retention(workspaceId, sourceSessionId).orElse(null);
+    public List<UUID> workspacesForRetentionSweep() {
+        return jdbc.queryForList(
+                "SELECT id FROM workspaces WHERE deleted_at IS NULL ORDER BY id",
+                UUID.class);
+    }
+
+    @Override
+    public List<Retention> retainedDue(UUID workspaceId, Instant now, int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT id, source_session_id, storage_file_id, owner_user_id,"
+                        + " retain_until, deletion_state, purged_at"
+                        + " FROM harness_raw_snapshots"
+                        + " WHERE workspace_id = ? AND deletion_state = 'retained'"
+                        + " AND retain_until <= ?"
+                        + " ORDER BY retain_until, id LIMIT ?",
+                (rs, rowNum) -> new Retention(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("source_session_id"),
+                        rs.getObject("storage_file_id", UUID.class),
+                        rs.getObject("owner_user_id", UUID.class),
+                        instant(rs, "retain_until"),
+                        rs.getString("deletion_state"),
+                        instant(rs, "purged_at")),
+                workspaceId, Timestamp.from(now), limit));
+    }
+
+    @Override
+    public void markBlocked(UUID workspaceId, String sourceSessionId, Instant at) {
+        inWorkspace(workspaceId, ignored -> jdbc.update(
+                "UPDATE harness_raw_snapshots SET deletion_state = 'blocked',"
+                        + " updated_at = ?"
+                        + " WHERE workspace_id = ? AND source_session_id = ?"
+                        + " AND deletion_state = 'retained'",
+                Timestamp.from(at), workspaceId, sourceSessionId));
+    }
+
+    @Override
+    public boolean purge(UUID workspaceId, String sourceSessionId, Instant at) {
+        Retention retention = transactions.execute(status -> {
+            setWorkspace(workspaceId);
+            List<Retention> rows = jdbc.query(
+                    "SELECT id, source_session_id, storage_file_id, owner_user_id,"
+                            + " retain_until, deletion_state, purged_at"
+                            + " FROM harness_raw_snapshots"
+                            + " WHERE workspace_id = ? AND source_session_id = ?"
+                            + " AND deletion_state = 'retained' FOR UPDATE",
+                    (rs, rowNum) -> new Retention(
+                            rs.getObject("id", UUID.class),
+                            rs.getString("source_session_id"),
+                            rs.getObject("storage_file_id", UUID.class),
+                            rs.getObject("owner_user_id", UUID.class),
+                            instant(rs, "retain_until"),
+                            rs.getString("deletion_state"),
+                            instant(rs, "purged_at")),
+                    workspaceId, sourceSessionId);
+            if (rows.isEmpty()) {
+                return null;
+            }
+            Retention found = rows.getFirst();
+            jdbc.update(
+                    "UPDATE harness_raw_snapshots SET deletion_state = 'purged',"
+                            + " purged_at = ?, storage_file_id = NULL, updated_at = ?"
+                            + " WHERE workspace_id = ? AND id = ?",
+                    Timestamp.from(at), Timestamp.from(at), workspaceId, found.snapshotId());
+            jdbc.update("DELETE FROM harness_raw_frames"
+                            + " WHERE workspace_id = ? AND snapshot_id = ?",
+                    workspaceId, found.snapshotId());
+            return found;
+        });
         if (retention == null) {
             return false;
         }
-        inWorkspace(workspaceId, ignored -> jdbc.update(
-                "DELETE FROM harness_raw_snapshots"
-                        + " WHERE workspace_id = ? AND source_session_id = ?",
-                workspaceId, sourceSessionId));
-        if (retention.storageFileId() != null && retention.ownerUserId() != null) {
-            files.softDelete(retention.storageFileId(), retention.ownerUserId());
-        }
+        softDeleteBlob(retention.storageFileId(), retention.ownerUserId());
         return true;
+    }
+
+    private void softDeleteBlob(UUID fileId, UUID ownerUserId) {
+        if (fileId == null) {
+            return;
+        }
+        UUID owner = ownerUserId;
+        if (owner == null) {
+            owner = files.findContent(fileId)
+                    .map(content -> content.file().ownerUserId())
+                    .orElse(null);
+        }
+        if (owner == null || !files.softDelete(fileId, owner)) {
+            logger.warn("harness raw blob {} could not be soft-deleted (owner={})",
+                    fileId, owner);
+        }
     }
 
     private static String filename(String sourceSessionId) {

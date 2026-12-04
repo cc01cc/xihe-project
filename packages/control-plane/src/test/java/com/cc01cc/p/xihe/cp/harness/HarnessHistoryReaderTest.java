@@ -74,6 +74,8 @@ class HarnessHistoryReaderTest {
         var byTitle = reader.search(null, "owner-a", "event");
         assertEquals(1, byTitle.size());
         assertEquals("Single session", byTitle.getFirst().session().title());
+        assertEquals("fixture", byTitle.getFirst().sourceKind());
+        assertEquals(1, byTitle.getFirst().formatVersion());
         assertTrue(byTitle.getFirst().eventBodyMatched());
         assertEquals(1, byTitle.getFirst().matchedEventCount());
 

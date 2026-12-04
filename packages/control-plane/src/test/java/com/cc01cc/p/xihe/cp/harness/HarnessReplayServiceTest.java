@@ -6,11 +6,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -89,6 +93,46 @@ class HarnessReplayServiceTest {
         assertEquals(0, domains.applied);
     }
 
+    @Test
+    void missingFrameMetadataFailsBeforeWriting() throws Throwable {
+        Fixture fixture = fixture();
+        fixture.rawStore().removeFrames(fixture.workspace(), "root");
+        RecordingDomainStore domains = new RecordingDomainStore();
+        HarnessReplayService service = new HarnessReplayService(
+                fixture.rawStore(), domains, mock(AuditLogger.class));
+
+        HarnessReplayException error = assertThrows(HarnessReplayException.class,
+                () -> service.replay(fixture.workspace(), "root", "actor"));
+
+        assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
+        assertTrue(error.getMessage().contains("frame count mismatch"));
+        assertEquals(0, domains.applied);
+    }
+
+    @Test
+    void tamperedFrameHashFailsBeforeWriting() throws Throwable {
+        Fixture fixture = fixture();
+        HarnessRawSnapshotStore.Snapshot snapshot = fixture.rawStore()
+                .snapshot(fixture.workspace(), "root");
+        List<HarnessRawSnapshotStore.Frame> frames = new ArrayList<>(
+                fixture.rawStore().frames(fixture.workspace(), snapshot.id()));
+        HarnessRawSnapshotStore.Frame first = frames.getFirst();
+        frames.set(0, new HarnessRawSnapshotStore.Frame(
+                first.frameNo(), first.byteOffset(), first.compressedSize(),
+                "tampered-hash", first.uncompressedSize(), first.recordCount()));
+        fixture.rawStore().replaceFrames(fixture.workspace(), "root", frames);
+        RecordingDomainStore domains = new RecordingDomainStore();
+        HarnessReplayService service = new HarnessReplayService(
+                fixture.rawStore(), domains, mock(AuditLogger.class));
+
+        HarnessReplayException error = assertThrows(HarnessReplayException.class,
+                () -> service.replay(fixture.workspace(), "root", "actor"));
+
+        assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
+        assertTrue(error.getMessage().contains("compressed hash mismatch"));
+        assertEquals(0, domains.applied);
+    }
+
     private Fixture fixture() throws Throwable {
         UUID workspace = UUID.randomUUID();
         Path file = temp.resolve("raw/session.v4.jsonl.zstd");
@@ -115,7 +159,7 @@ class HarnessReplayServiceTest {
                 frames.stream().map(frame -> new HarnessSourceAdapter.RawFrame(
                         frame.frameNo(), frame.byteOffset(), frame.compressed().length,
                         HarnessProjectionHash.sha256(frame.compressed()),
-                        frame.uncompressed().length, 1)).toList());
+                        frame.uncompressed().length, recordCount(frame))).toList());
         InMemoryHarnessRawSnapshotStore rawStore = new InMemoryHarnessRawSnapshotStore();
         rawStore.save(new HarnessRawSnapshotStore.SaveRequest(
                 workspace, UUID.randomUUID(), UUID.randomUUID(), "root",
@@ -131,6 +175,14 @@ class HarnessReplayServiceTest {
             InMemoryHarnessRawSnapshotStore rawStore,
             DshV4Domain domain,
             String hash) {
+    }
+
+    private static int recordCount(HarnessZstd.Frame frame) {
+        return (int) Arrays.stream(new String(frame.uncompressed(), StandardCharsets.UTF_8)
+                        .split("\n", -1))
+                .map(String::stripTrailing)
+                .filter(line -> !line.isBlank())
+                .count();
     }
 
     private static final class RecordingDomainStore implements HarnessDomainStore {

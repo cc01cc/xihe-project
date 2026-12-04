@@ -4,6 +4,8 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,6 +47,7 @@ public class HarnessReplayService {
             throw new HarnessReplayException(
                     "HARNESS_REPLAY_MISMATCH", "raw snapshot frames cannot be decoded");
         }
+        verifyFrames(sourceSessionId, snapshot, bytes, frames);
         List<byte[]> uncompressed = frames.stream()
                 .map(HarnessZstd.Frame::uncompressed)
                 .toList();
@@ -85,6 +88,74 @@ public class HarnessReplayService {
         return new HarnessDomainStore.ProjectionStats(
                 1, domain.edges().size(), domain.events().size(),
                 domain.tasks().size(), domain.todos().size(), domain.subagents().size());
+    }
+
+    /**
+     * Re-derives every compressed frame boundary from the stored bytes and
+     * compares it with the metadata recorded at import time. A missing frame
+     * row, a truncated frame, or a single-frame mismatch stops the replay
+     * before the existing projection is touched.
+     */
+    private void verifyFrames(
+            String sourceSessionId,
+            HarnessRawSnapshotStore.Snapshot snapshot,
+            byte[] bytes,
+            List<HarnessZstd.Frame> decoded) {
+        List<HarnessRawSnapshotStore.Frame> recorded =
+                rawSnapshots.frames(snapshot.workspaceId(), snapshot.id());
+        if (snapshot.frameCount() != decoded.size() || recorded.size() != decoded.size()) {
+            throw failed("frame count mismatch: recorded=" + snapshot.frameCount()
+                    + " metadata=" + recorded.size() + " decoded=" + decoded.size(),
+                    sourceSessionId);
+        }
+        long expectedOffset = 0;
+        for (int index = 0; index < decoded.size(); index++) {
+            HarnessZstd.Frame actual = decoded.get(index);
+            HarnessRawSnapshotStore.Frame meta = recorded.get(index);
+            String prefix = "frame " + actual.frameNo() + " ";
+            if (meta.frameNo() != actual.frameNo()) {
+                throw failed(prefix + "number mismatch: recorded=" + meta.frameNo(),
+                        sourceSessionId);
+            }
+            if (meta.byteOffset() != actual.byteOffset()) {
+                throw failed(prefix + "offset mismatch: recorded=" + meta.byteOffset()
+                        + " actual=" + actual.byteOffset(), sourceSessionId);
+            }
+            if (meta.compressedSize() != actual.compressed().length) {
+                throw failed(prefix + "compressed size mismatch: recorded="
+                        + meta.compressedSize() + " actual=" + actual.compressed().length,
+                        sourceSessionId);
+            }
+            String compressedHash = HarnessProjectionHash.sha256(actual.compressed());
+            if (!compressedHash.equals(meta.compressedHash())) {
+                throw failed(prefix + "compressed hash mismatch: recorded="
+                        + meta.compressedHash() + " actual=" + compressedHash,
+                        sourceSessionId);
+            }
+            if (meta.uncompressedSize() != actual.uncompressed().length) {
+                throw failed(prefix + "uncompressed size mismatch: recorded="
+                        + meta.uncompressedSize() + " actual="
+                        + actual.uncompressed().length, sourceSessionId);
+            }
+            int records = recordCount(actual.uncompressed());
+            if (meta.recordCount() != records) {
+                throw failed(prefix + "record count mismatch: recorded="
+                        + meta.recordCount() + " actual=" + records, sourceSessionId);
+            }
+            expectedOffset += actual.compressed().length;
+        }
+        if (expectedOffset != bytes.length) {
+            throw failed("frame offsets cover " + expectedOffset
+                    + " bytes but snapshot has " + bytes.length, sourceSessionId);
+        }
+    }
+
+    private static int recordCount(byte[] uncompressed) {
+        String text = new String(uncompressed, StandardCharsets.UTF_8);
+        return (int) Arrays.stream(text.split("\n", -1))
+                .map(String::stripTrailing)
+                .filter(line -> !line.isBlank())
+                .count();
     }
 
     private static boolean sameCounts(

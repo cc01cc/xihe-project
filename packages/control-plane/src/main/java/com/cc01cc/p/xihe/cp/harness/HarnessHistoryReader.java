@@ -7,8 +7,10 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessSession;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -67,6 +69,8 @@ public class HarnessHistoryReader {
             return List.of();
         }
         List<SessionSearchHit> hits = new ArrayList<>();
+        Map<UUID, Optional<HarnessHistoryStore.SourceIdentity>> identities =
+                new HashMap<>();
         int scanned = 0;
         for (HarnessSession session : listSessions(workspaceId, viewerPrincipalId)) {
             if (hits.size() >= MAX_SEARCH_RESULTS) {
@@ -75,16 +79,34 @@ public class HarnessHistoryReader {
             if (scanned++ >= MAX_SEARCH_SESSIONS) {
                 break;
             }
+            HarnessHistoryStore.SourceIdentity identity = identities
+                    .computeIfAbsent(session.id(),
+                            id -> store.sourceIdentity(workspaceId, id))
+                    .orElse(null);
             if (matchesMetadata(session, needle)) {
-                hits.add(new SessionSearchHit(session, false, 0));
+                hits.add(hit(session, identity, false, 0));
                 continue;
             }
             int eventMatches = matchingEvents(workspaceId, session.id(), needle);
             if (eventMatches > 0) {
-                hits.add(new SessionSearchHit(session, true, eventMatches));
+                hits.add(hit(session, identity, true, eventMatches));
             }
         }
         return List.copyOf(hits);
+    }
+
+    private static SessionSearchHit hit(
+            HarnessSession session,
+            HarnessHistoryStore.SourceIdentity identity,
+            boolean eventBodyMatched,
+            int matchedEventCount) {
+        return new SessionSearchHit(
+                session,
+                identity == null ? null : identity.sourceKind(),
+                identity == null ? null : identity.formatFamily(),
+                identity == null ? null : identity.formatVersion(),
+                eventBodyMatched,
+                matchedEventCount);
     }
 
     private static boolean matchesMetadata(HarnessSession session, String needle) {
@@ -119,6 +141,9 @@ public class HarnessHistoryReader {
 
     public record SessionSearchHit(
             HarnessSession session,
+            String sourceKind,
+            String formatFamily,
+            Integer formatVersion,
             boolean eventBodyMatched,
             int matchedEventCount) {
     }

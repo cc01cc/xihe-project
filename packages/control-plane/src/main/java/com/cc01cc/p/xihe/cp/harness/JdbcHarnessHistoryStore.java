@@ -170,6 +170,33 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
     }
 
     @Override
+    public Optional<SourceIdentity> sourceIdentity(UUID workspaceId, UUID sessionId) {
+        requireWorkspace(workspaceId);
+        if (sessionId == null) {
+            return Optional.empty();
+        }
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT s.source_kind, s.format_family,"
+                        + " COALESCE(hs.source_format_version,"
+                        + " s.detected_format_version) AS format_version,"
+                        + " COALESCE(hs.adapter_version, s.adapter_version)"
+                        + " AS adapter_version"
+                        + " FROM harness_sessions hs"
+                        + " JOIN harness_sources s ON s.id = hs.source_id"
+                        + " AND s.workspace_id = hs.workspace_id"
+                        + " WHERE hs.workspace_id = ? AND hs.id = ?",
+                (rs, rowNum) -> {
+                    Number version = (Number) rs.getObject("format_version");
+                    return new SourceIdentity(
+                            rs.getString("source_kind"),
+                            rs.getString("format_family"),
+                            version == null ? null : version.intValue(),
+                            rs.getString("adapter_version"));
+                },
+                workspaceId, sessionId).stream().findFirst());
+    }
+
+    @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
         requireWorkspace(workspaceId);
         inWorkspace(workspaceId, ignored -> {

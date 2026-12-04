@@ -38,6 +38,15 @@ public interface HarnessHistoryStore {
 
     Optional<HarnessSession> findSession(UUID workspaceId, UUID sessionId);
 
+    /**
+     * Source identity attached to one imported session. The reader uses it to
+     * label cross-harness search hits; stores without detection metadata may
+     * keep the empty default.
+     */
+    default Optional<SourceIdentity> sourceIdentity(UUID workspaceId, UUID sessionId) {
+        return Optional.empty();
+    }
+
     Optional<HarnessEvent> findEvent(
             UUID workspaceId, UUID sessionId, String sourceEventId);
 
@@ -79,6 +88,13 @@ public interface HarnessHistoryStore {
             String adapterVersion,
             String detectionConfidence,
             String detectionEvidence) {
+    }
+
+    record SourceIdentity(
+            String sourceKind,
+            String formatFamily,
+            Integer formatVersion,
+            String adapterVersion) {
     }
 
     record HarnessSource(
