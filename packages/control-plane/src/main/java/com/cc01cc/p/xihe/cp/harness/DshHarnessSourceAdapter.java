@@ -107,6 +107,13 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
     }
 
     @Override
+    public java.util.Optional<HarnessDomainPayload> readDomain(String sourceSessionId)
+            throws IOException {
+        return java.util.Optional.of(new DshV4DomainReader()
+                .read(file(sourceSessionId), sourceSessionId));
+    }
+
+    @Override
     public boolean available() {
         return HarnessZstd.available()
                 && sessionsRoot != null

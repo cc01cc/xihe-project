@@ -81,6 +81,42 @@ import item，不写 `harness_sessions`/`harness_events`；低置信度只写
 - 变更：`workspace/changes` 只有 `turn`，不是 diff；diff 从
   `tool/ptc-dispatch` 的 `meta.diffs/files/paths` 提取。
 
+## DSH v4 投影域（task-1885）
+
+V256 建立独立域，统一前缀 `harness_dsh_v4_`：
+
+| 表 | 内容 |
+| --- | --- |
+| `harness_dsh_v4_sessions` | header 身份、parent/origin/depth、title/cwd、版本戳 |
+| `harness_dsh_v4_session_edges` | header `parentSession` 推导的父子边 |
+| `harness_dsh_v4_events` | 全事件：`seq`、frame、line、type、role、tool、正文预览 |
+| `harness_dsh_v4_tasks` | `team/task` 按 `(teamId, task.id)` 折叠后的任务板 |
+| `harness_dsh_v4_todos` | `todo/write` 最新全量快照 |
+| `harness_dsh_v4_subagents` | `subagent/catalog` / `subagent/descriptor` |
+| `harness_dsh_v4_attachments` | 附件引用；当前无真实样本字段，保持空表 |
+
+语义约束：
+
+- 树以 header `parentSession` / `origin` / `delegationDepth` 为准；
+  `subagent/catalog.childId` 只做 `edge_matched` 交叉校验，不替代边。
+- `team/task` 只接受更高 `revision`；`deleted` 保留 tombstone；保留
+  `source_seq_first` / `source_seq_last`。
+- `todo/write` 不与任务板合并；只保留最高 `seq` 的全量快照。
+- `workspace/changes` 只存 `data.turn`；diff 来自 `tool/*` 事件的
+  `data_json`，不把 `workspace/changes` 当 diff。
+- 每条事件保存 `source_seq` / `frame_no` / `line_no`，可回到源帧定位。
+- 该域 MUST NOT 写 XH 原生 `sessions`、`messages`、`chat_runs`、
+  `workspace_tasks`、`team_tasks`。
+
+大对象边界：
+
+- `content_text` 与 `data_json` 单条上限 32,000 字符；超限写
+  `payload_truncated=true`。
+- `payload_file_id` 暂为 `NULL`：本卡不伪造 files/blob 引用；完整原文
+  外置与回放统一由 task-1886 raw snapshot/replay 接入。
+- 最小 generic 事件仍由 `HarnessEventBodyStore` 在超过 inline 阈值时写入
+  CP files/blob，并回填 `harness_events.raw_file_id`。
+
 ## 相关卡
 
 | 卡 | 范围 |

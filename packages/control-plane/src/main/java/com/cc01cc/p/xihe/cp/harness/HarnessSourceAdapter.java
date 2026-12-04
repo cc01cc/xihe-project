@@ -64,6 +64,15 @@ public interface HarnessSourceAdapter {
                 HarnessFormatRegistry.Confidence.HIGH, "adapter-declared");
     }
 
+    /**
+     * Reads the normalized versioned domain when the adapter has one. The
+     * minimal event slice remains available through {@link #read(String)}.
+     */
+    default Optional<HarnessDomainPayload> readDomain(String sourceSessionId)
+            throws IOException {
+        return Optional.empty();
+    }
+
     List<SessionDescriptor> listSessions() throws IOException;
 
     SessionPreview preview(String sourceSessionId) throws IOException;

@@ -44,6 +44,7 @@ public class HarnessImportController {
     private final HarnessAttachmentMaterializer materializer;
     private final MultiuserUsageService multiuserUsage;
     private final HarnessIngressStore ingress;
+    private final HarnessDomainStore domainStore;
     private final ExecutorService scanExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final Semaphore scanSlots = new Semaphore(2);
 
@@ -54,7 +55,8 @@ public class HarnessImportController {
             AuditLogger audit,
             HarnessAttachmentMaterializer materializer,
             MultiuserUsageService multiuserUsage,
-            HarnessIngressStore ingress) {
+            HarnessIngressStore ingress,
+            HarnessDomainStore domainStore) {
         this.store = store;
         this.adapters = adapters;
         this.requesterAuthority = requesterAuthority;
@@ -62,6 +64,7 @@ public class HarnessImportController {
         this.materializer = materializer;
         this.multiuserUsage = multiuserUsage;
         this.ingress = ingress;
+        this.domainStore = domainStore;
     }
 
     @PostMapping
@@ -142,7 +145,8 @@ public class HarnessImportController {
                 },
                 java.time.Clock.systemUTC(),
                 60_000L,
-                ingress);
+                ingress,
+                domainStore);
     }
 
     @PreDestroy

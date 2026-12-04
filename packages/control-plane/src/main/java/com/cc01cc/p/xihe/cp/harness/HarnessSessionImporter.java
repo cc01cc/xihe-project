@@ -42,6 +42,7 @@ final class HarnessSessionImporter {
     private final HarnessImportHooks.AttachmentQuota attachmentQuota;
     private final HarnessImportHooks.AuditSink audit;
     private final Clock clock;
+    private final HarnessDomainStore domainStore;
 
     HarnessSessionImporter(
             HarnessHistoryStore store,
@@ -49,13 +50,15 @@ final class HarnessSessionImporter {
             HarnessAttachmentMaterializer materializer,
             HarnessImportHooks.AttachmentQuota attachmentQuota,
             HarnessImportHooks.AuditSink audit,
-            Clock clock) {
+            Clock clock,
+            HarnessDomainStore domainStore) {
         this.store = store;
         this.adapter = adapter;
         this.materializer = materializer;
         this.attachmentQuota = attachmentQuota;
         this.audit = audit;
         this.clock = clock;
+        this.domainStore = domainStore;
     }
 
     SessionOutcome run(
@@ -201,6 +204,11 @@ final class HarnessSessionImporter {
                         resolution.normalizedSchemaVersion(),
                         resolution.completeness().name().toLowerCase(Locale.ROOT),
                         resolution.projectionDomain())));
+        if (domainStore != null && source != null) {
+            adapter.readDomain(sourceSessionId).ifPresent(
+                    domainPayload -> domainStore.apply(
+                            workspaceId, source.id(), domainPayload));
+        }
         discardStaleRawFiles(workspaceId, ownerUserId, sourceSessionId, staleRawFiles, issues);
         SessionOutcome outcome = new SessionOutcome(
                 sourceSessionId, SessionStatus.IMPORTED, events, chunks, attachments,

@@ -6,12 +6,14 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.DockerClientFactory;
 
 import javax.sql.DataSource;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -39,12 +41,16 @@ class HarnessHistoryPostgresTest {
     private static JdbcTemplate adminJdbc;
     private static JdbcHarnessHistoryStore store;
     private static JdbcHarnessIngressStore ingress;
+    private static JdbcHarnessDomainStore domainStore;
     private static String appRole;
     private static String appPassword;
 
     private UUID workspace;
     private UUID owner;
     private UUID otherWorkspace;
+
+    @TempDir
+    Path temp;
 
     @BeforeAll
     static void migrateAndCreateAppRole() throws SQLException {
@@ -71,7 +77,11 @@ class HarnessHistoryPostgresTest {
             statement.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE"
                     + " harness_sources, harness_sessions, harness_events,"
                     + " harness_event_chunks, harness_attachment_links,"
-                    + " harness_imports, harness_import_items TO \"" + appRole + "\"");
+                    + " harness_imports, harness_import_items,"
+                    + " harness_dsh_v4_sessions, harness_dsh_v4_session_edges,"
+                    + " harness_dsh_v4_events, harness_dsh_v4_tasks,"
+                    + " harness_dsh_v4_todos, harness_dsh_v4_subagents,"
+                    + " harness_dsh_v4_attachments TO \"" + appRole + "\"");
             statement.execute("GRANT SELECT ON TABLE files, blob_objects TO \"" + appRole + "\"");
         }
 
@@ -83,11 +93,18 @@ class HarnessHistoryPostgresTest {
         ingress = new JdbcHarnessIngressStore(
                 new JdbcTemplate(appDataSource),
                 new DataSourceTransactionManager(appDataSource));
+        domainStore = new JdbcHarnessDomainStore(
+                new JdbcTemplate(appDataSource),
+                new DataSourceTransactionManager(appDataSource));
     }
 
     @BeforeEach
     void seedWorkspaceAndCleanHistory() {
-        adminJdbc.execute("TRUNCATE harness_import_items, harness_imports,"
+        adminJdbc.execute("TRUNCATE harness_dsh_v4_attachments,"
+                + " harness_dsh_v4_subagents, harness_dsh_v4_todos,"
+                + " harness_dsh_v4_tasks, harness_dsh_v4_events,"
+                + " harness_dsh_v4_session_edges, harness_dsh_v4_sessions,"
+                + " harness_import_items, harness_imports,"
                 + " harness_attachment_links, harness_event_chunks,"
                 + " harness_events, harness_sessions, harness_sources, files, blob_objects CASCADE");
         workspace = UUID.randomUUID();
@@ -275,6 +292,46 @@ class HarnessHistoryPostgresTest {
                 "SELECT projection_domain FROM harness_sessions", String.class));
     }
 
+    @Test
+    void writesDshV4DomainTreeTasksTodosAndCatalogCrosscheck() throws Throwable {
+        Path root = temp.resolve("sessions/--H-test--/root");
+        HarnessZstdFixture.write(root.resolve("session.v4.jsonl.zstd"),
+                "{\"type\":\"session\",\"version\":4,\"id\":\"root\","
+                        + "\"delegationDepth\":0,\"createdAt\":1000,"
+                        + "\"cwd\":\"H:/work\"}",
+                "{\"type\":\"team/task\",\"seq\":1,\"data\":{\"version\":2,"
+                        + "\"teamId\":\"team-1\",\"task\":{\"id\":\"t1\","
+                        + "\"revision\":1,\"subject\":\"S\",\"status\":\"in_progress\","
+                        + "\"blockedBy\":[],\"writeScopes\":[]}}}",
+                "{\"type\":\"todo/write\",\"seq\":2,\"data\":{\"todos\":["
+                        + "{\"content\":\"one\",\"status\":\"pending\"}]}}",
+                "{\"type\":\"subagent/catalog\",\"seq\":3,\"data\":{"
+                        + "\"childId\":\"child\",\"label\":\"Worker\"}}");
+        Path child = temp.resolve("sessions/--H-test--/child");
+        HarnessZstdFixture.write(child.resolve("session.v4.jsonl.zstd"),
+                "{\"type\":\"session\",\"version\":4,\"id\":\"child\","
+                        + "\"parentSession\":\"root\",\"origin\":\"subagent\","
+                        + "\"delegationDepth\":1,\"createdAt\":2000}");
+
+        HarnessImportService.ImportReport report =
+                service(new DshHarnessSourceAdapter(temp)).run(owner.toString(), workspace, false);
+
+        assertEquals(2, report.imported());
+        assertEquals(2, count("harness_dsh_v4_sessions"));
+        assertEquals(1, count("harness_dsh_v4_session_edges"));
+        assertEquals(1, count("harness_dsh_v4_tasks"));
+        assertEquals(1, count("harness_dsh_v4_todos"));
+        assertEquals(1, count("harness_dsh_v4_subagents"));
+        assertEquals(Boolean.TRUE, adminJdbc.queryForObject(
+                "SELECT edge_matched FROM harness_dsh_v4_subagents", Boolean.class));
+        assertEquals("root", adminJdbc.queryForObject(
+                "SELECT parent_session_id FROM harness_dsh_v4_sessions"
+                        + " WHERE source_session_id = 'child'", String.class));
+        assertEquals(0, count("sessions"));
+        assertEquals(0, count("workspace_tasks"));
+        assertEquals(0, count("team_tasks"));
+    }
+
     private HarnessImportService service(HarnessSourceAdapter adapter) {
         return new HarnessImportService(
                 store,
@@ -287,7 +344,8 @@ class HarnessHistoryPostgresTest {
                 null,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC),
                 60_000L,
-                ingress);
+                ingress,
+                domainStore);
     }
 
     private void seedMaterializedFile(UUID fileWorkspace) {
