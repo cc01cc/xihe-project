@@ -387,8 +387,9 @@
                 <!-- 插件级配置 = 单独 `mvn -o checkstyle:check`（生命周期外调用，default-cli）
                      时的口径：产品域脚本 + 产品目录。**这一层不能省 configLocation**：
                      省了 default-cli 会回落到插件内置的 sun_checks.xml，实测报出 56918 条
-                     违规（与真正的门无关的噪声）。各 execution 只覆盖自己需要的两项
-                     （configLocation / sourceDirectories），阻断强度仍共用这里。 -->
+                     违规（与真正的门无关的噪声）。各 execution 只覆盖自己需要的
+                     （configLocation / sourceDirectories / testSourceDirectories /
+                     includeTestSourceDirectory），阻断强度仍共用这里。 -->
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
                     <sourceDirectories>
@@ -432,7 +433,14 @@
                          被任何东西需要；把测试规则也钉在 validate 会让"只跑了部分生命周期"的
                          命令（例如 mvn validate 只想起个编译检查）假性变慢、也让职责不清。
                          两个 execution 是**并列**关系，各自独立判定 failOnViolation；
-                         validate 阶段的 checkstyle-check-early 不依赖 test-compile，不会被跳过。 -->
+                         validate 阶段的 checkstyle-check-early 不依赖 test-compile，不会被跳过。
+
+                         task-1898：测试 execution 必须走插件的 testSourceDirectories +
+                         includeTestSourceDirectory=true 原生通道。只把 src/test/java 塞进
+                         sourceDirectories、同时让 includeTestSourceDirectory 继承 false，
+                         会把“测试源已绑定”写成一个与插件语义无关的假象；新代码/新基线一旦
+                         触发配置合并或缓存路径变化，就会退化成零测试文件扫描而仍然绿灯。
+                         sourceDirectories 显式清空，防止测试规则集误扫产品源码。 -->
                     <execution>
                         <id>checkstyle-test-early</id>
                         <phase>test-compile</phase>
@@ -441,9 +449,12 @@
                         </goals>
                         <configuration>
                             <configLocation>checkstyle-test.xml</configLocation>
-                            <sourceDirectories>
-                                <sourceDirectory>${project.basedir}/src/test/java</sourceDirectory>
-                            </sourceDirectories>
+                            <cacheFile>${project.build.directory}/checkstyle-test-cachefile</cacheFile>
+                            <sourceDirectories combine.self="override" />
+                            <testSourceDirectories>
+                                <testSourceDirectory>${project.basedir}/src/test/java</testSourceDirectory>
+                            </testSourceDirectories>
+                            <includeTestSourceDirectory>true</includeTestSourceDirectory>
                         </configuration>
                     </execution>
                 </executions>
