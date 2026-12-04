@@ -424,6 +424,10 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         assertNotNull(secondChild.runId());
         assertNotEquals(first.runId(), secondChild.runId(),
                 "a second tool call creates its own child while the tree budget allows it");
+        // The suite drives child runs by hand, so the second child is a declared non-terminal
+        // fixture exactly like spawnDirect's child; cleanup must not wait for an executor that
+        // this test never starts.
+        fixtureRunIds.add(secondChild.runId());
 
         long spawnChildren = chatRunRepository.findAll().stream()
                 .filter(run -> ChatRun.ORIGIN_SPAWN.equals(run.getOrigin()))
@@ -603,6 +607,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Spawn lifecycle principal");
         principal.setCreatedByUserId(userId);
+        // V247/D-2002: every agent principal needs an ACTIVE human owner. This fixture's creator
+        // is the workspace owner it just inserted, so that is the honest owner here.
+        principal.setAgentOwnerUserId(UUID.fromString(userId));
         var snapshot = objectMapper.createObjectNode();
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
