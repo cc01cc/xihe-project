@@ -26,13 +26,13 @@ import java.util.UUID;
 @Repository
 public class McpBudgetStore {
 
-    private static final RowMapper<InstanceLimit> INSTANCE_LIMIT_MAPPER = (rs, rowNum) ->
-            new InstanceLimit(
+    private static final RowMapper<McpBudgetTypes.InstanceLimit> INSTANCE_LIMIT_MAPPER =
+            (rs, rowNum) -> new McpBudgetTypes.InstanceLimit(
                     rs.getString("server_name"),
                     rs.getString("period"),
                     nullableLong(rs, "max_calls"),
-                    nullableLong(rs, "max_tokens"),
                     nullableLong(rs, "max_bytes"),
+                    nullableInt(rs, "soft_pct"),
                     rs.getInt("depth_limit"),
                     rs.getInt("run_fanout_limit"));
 
@@ -122,14 +122,41 @@ public class McpBudgetStore {
         this.jdbc = new NamedParameterJdbcTemplate(dataSource);
     }
 
-    public List<InstanceLimit> findInstanceLimits(String serverName) {
+    public List<McpBudgetTypes.InstanceLimit> findInstanceLimits(String serverName) {
         return jdbc.query("""
                 SELECT server_name, period, max_calls, max_tokens, max_bytes,
-                       depth_limit, run_fanout_limit
+                       depth_limit, run_fanout_limit,
+                       COALESCE((SELECT soft_pct FROM mcp_budget_caps
+                                   WHERE scope_kind = 'instance'
+                                     AND scope_id = :scopeId
+                                     AND server_name = :server), 80) AS soft_pct
                   FROM mcp_budget_instance_limits
                  WHERE server_name = :server
                  ORDER BY period
-                """, new MapSqlParameterSource("server", serverName), INSTANCE_LIMIT_MAPPER);
+                """, new MapSqlParameterSource("server", serverName)
+                .addValue("scopeId", instanceScopeId(serverName)), INSTANCE_LIMIT_MAPPER);
+    }
+
+    /** task-1866: upsert the instance hard bounds (calls/bytes/period/depth/fanout). */
+    public void upsertInstanceLimit(String serverName, String period, Long maxCalls,
+                                    Long maxBytes, int depthLimit, int runFanoutLimit) {
+        jdbc.update("""
+                INSERT INTO mcp_budget_instance_limits
+                    (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
+                     run_fanout_limit)
+                VALUES (:server, :period, :calls, NULL, :bytes, :depth, :fanout)
+                ON CONFLICT (server_name, period) DO UPDATE
+                  SET max_calls = EXCLUDED.max_calls,
+                      max_tokens = NULL,
+                      max_bytes = EXCLUDED.max_bytes,
+                      depth_limit = EXCLUDED.depth_limit,
+                      run_fanout_limit = EXCLUDED.run_fanout_limit
+                """, new MapSqlParameterSource("server", serverName)
+                .addValue("period", period)
+                .addValue("calls", maxCalls, Types.BIGINT)
+                .addValue("bytes", maxBytes, Types.BIGINT)
+                .addValue("depth", depthLimit)
+                .addValue("fanout", runFanoutLimit));
     }
 
     public Optional<CapRow> findCap(String kind, UUID scopeId, String serverName) {
@@ -359,20 +386,18 @@ public class McpBudgetStore {
         return rs.wasNull() ? null : value;
     }
 
+    private static Integer nullableInt(ResultSet rs, String column) throws SQLException {
+        int value = rs.getInt(column);
+        return rs.wasNull() ? null : value;
+    }
+
+    private static UUID instanceScopeId(String serverName) {
+        return McpBudgetCapResolver.instanceScopeId(serverName);
+    }
+
     private static UUID nullableUuid(ResultSet rs, String column) throws SQLException {
         Object value = rs.getObject(column);
         return value == null ? null : (UUID) value;
-    }
-
-    /** One server's instance-level limit row (DEV-018 §2.3). */
-    public record InstanceLimit(
-            String serverName,
-            String period,
-            Long maxCalls,
-            Long maxTokens,
-            Long maxBytes,
-            int depthLimit,
-            int runFanoutLimit) {
     }
 
     /** One scope's stored cap row; null columns inherit the parent effective cap. */

@@ -90,4 +90,96 @@ public final class McpBudgetTypes {
             long usedTokens,
             long usedBytes) {
     }
+
+    /**
+     * task-1866: the HTTP read face's per-layer budget row. The stored cap is what the caller
+     * configured on this layer; the effective cap is that value after every ancestor has been
+     * applied. Usage is the counter projection of the same window. {@code sourceLayer} names the
+     * layer whose configured value actually produced the effective cap, so "inherited from
+     * instance" and "written on workspace" are distinguishable.
+     */
+    public record SnapshotLayer(
+            String kind,
+            String scopeId,
+            String serverName,
+            Metric calls,
+            Metric bytes,
+            Integer softPct,
+            boolean softThresholdTriggered,
+            String period,
+            Instant windowStart,
+            int depthLimit,
+            int runFanoutLimit) {
+    }
+
+    /** One metric on one layer: configured, effective, used, remaining and its provenance. */
+    public record Metric(long used, Long configured, Long effective, Long remaining,
+                         String sourceLayer) {
+    }
+
+    /** task-1866: the whole layer chain plus instance-wide depth/fan-out limits. */
+    public record Snapshot(
+            String serverName,
+            String period,
+            Instant windowStart,
+            int depthLimit,
+            int runFanoutLimit,
+            List<SnapshotLayer> layers) {
+    }
+
+    public record InstanceLimit(
+            String serverName,
+            String period,
+            Long maxCalls,
+            Long maxBytes,
+            int softPct,
+            int depthLimit,
+            int runFanoutLimit) {
+    }
+
+    /** A configured instance row plus its effective ancestors for one server. */
+    public record InstanceSettings(
+            String serverName,
+            String period,
+            Long maxCalls,
+            Long maxBytes,
+            int softPct,
+            int depthLimit,
+            int runFanoutLimit,
+            boolean configured) {
+    }
+
+    /**
+     * task-1866: one layer with both the value written on that layer and the value after the
+     * ancestor chain has tightened it. {@code sourceLayer} names the layer that produced the
+     * effective value; a child row that widens its parent is still clamped at read time, so a
+     * pre-existing bad row cannot hide behind a "configured" number.
+     */
+    public record DetailedLayer(
+            String kind,
+            UUID counterScopeId,
+            String scopeId,
+            Long configuredCalls,
+            Long configuredBytes,
+            Integer configuredSoftPct,
+            Long effectiveCalls,
+            Long effectiveBytes,
+            int effectiveSoftPct,
+            String sourceCalls,
+            String sourceBytes) {
+    }
+
+    /** task-1866: full effective chain for one server; usage is read from the same counters. */
+    public record DetailedCaps(
+            String serverName,
+            String period,
+            Instant windowStart,
+            List<DetailedLayer> layers,
+            int depthLimit,
+            int runFanoutLimit) {
+
+        public DetailedCaps {
+            layers = List.copyOf(layers);
+        }
+    }
 }

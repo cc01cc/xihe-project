@@ -190,6 +190,49 @@ public class McpBudgetLedgerService {
                 .toList();
     }
 
+    /**
+     * task-1866: the HTTP snapshot face. It reads the stored child value and the clamped effective
+     * value from the same resolver, then joins the existing counter projection for used/remaining;
+     * there is no second accounting table.
+     */
+    public McpBudgetTypes.Snapshot detailedSnapshot(UUID workspaceId, String serverName, UUID runId,
+                                                    McpBudgetSessionPath path) {
+        McpBudgetTypes.DetailedCaps caps = resolver.resolveDetailed(serverName, workspaceId, path,
+                runId, Instant.now());
+        List<McpBudgetTypes.SnapshotLayer> layers = new ArrayList<>();
+        for (McpBudgetTypes.DetailedLayer layer : caps.layers()) {
+            McpBudgetTypes.Reading reading = store.readLayer(
+                    new McpBudgetTypes.Layer(layer.kind(), layer.counterScopeId(),
+                            layer.scopeId(), layer.effectiveCalls(), null,
+                            layer.effectiveBytes(), layer.effectiveSoftPct()),
+                    caps.serverName(), caps.windowStart());
+            layers.add(new McpBudgetTypes.SnapshotLayer(layer.kind(), layer.scopeId(),
+                    caps.serverName(),
+                    metric(reading.usedCalls(), layer.configuredCalls(), layer.effectiveCalls(),
+                            layer.sourceCalls()),
+                    metric(reading.usedBytes(), layer.configuredBytes(), layer.effectiveBytes(),
+                            layer.sourceBytes()),
+                    layer.effectiveSoftPct(),
+                    softTriggered(reading.usedCalls(), layer.effectiveCalls(),
+                            layer.effectiveSoftPct())
+                            || softTriggered(reading.usedBytes(), layer.effectiveBytes(),
+                            layer.effectiveSoftPct()),
+                    caps.period(), caps.windowStart(), caps.depthLimit(), caps.runFanoutLimit()));
+        }
+        return new McpBudgetTypes.Snapshot(caps.serverName(), caps.period(), caps.windowStart(),
+                caps.depthLimit(), caps.runFanoutLimit(), layers);
+    }
+
+    private static McpBudgetTypes.Metric metric(long used, Long configured, Long effective,
+                                                String source) {
+        return new McpBudgetTypes.Metric(used, configured, effective,
+                effective == null ? null : effective - used, source);
+    }
+
+    private static boolean softTriggered(long used, Long cap, int softPct) {
+        return cap != null && cap > 0 && used > 0 && used * 100L >= cap * softPct;
+    }
+
     private McpBudgetTypes.Caps reservationCaps(McpBudgetTypes.Reservation reservation) {
         return resolver.resolve(reservation.serverName(), reservation.workspaceId(),
                 McpBudgetSessionPath.parse(reservation.sessionPath()), reservation.runId(),

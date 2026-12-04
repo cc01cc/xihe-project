@@ -15,21 +15,24 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/instance/mcp/budget-caps")
-@PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
 public class McpBudgetCapController {
     private final McpBudgetCapService service;
+    private final McpBudgetLedgerService ledger;
 
-    public McpBudgetCapController(McpBudgetCapService service) {
+    public McpBudgetCapController(McpBudgetCapService service, McpBudgetLedgerService ledger) {
         this.service = service;
+        this.ledger = ledger;
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public List<McpBudgetCapService.CapView> list(@RequestParam String scopeKind,
-                                                  @RequestParam UUID scopeId) {
+                                                  @RequestParam(required = false) UUID scopeId) {
         return service.list(scopeKind, scopeId);
     }
 
     @PutMapping
+    @PreAuthorize("isAuthenticated()")
     public McpBudgetCapService.CapView put(@RequestBody(required = false) CapRequest request) {
         if (request == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "A cap is required");
@@ -37,7 +40,22 @@ public class McpBudgetCapController {
         return service.put(request);
     }
 
+    /**
+     * task-1866: read-only snapshot for one scope and server. The scope resolver reuses the
+     * dispatch provenance path; the ledger joins the same counters, so effective/used/remaining
+     * cannot disagree with reservation.
+     */
+    @GetMapping("/snapshot")
+    @PreAuthorize("isAuthenticated()")
+    public McpBudgetTypes.Snapshot snapshot(@RequestParam String scopeKind,
+                                            @RequestParam UUID scopeId,
+                                            @RequestParam String serverName) {
+        McpBudgetScope scope = service.resolveScope(scopeKind, scopeId);
+        return ledger.detailedSnapshot(scope.workspaceId(), serverName, scope.runId(), scope.path());
+    }
+
     public record CapRequest(String scopeKind, UUID scopeId, String serverName,
-                             Long maxCalls, Long maxTokens, Long maxBytes, Integer softPct) {
+                             Long maxCalls, Long maxTokens, Long maxBytes, Integer softPct,
+                             String period, Integer depthLimit, Integer runFanoutLimit) {
     }
 }

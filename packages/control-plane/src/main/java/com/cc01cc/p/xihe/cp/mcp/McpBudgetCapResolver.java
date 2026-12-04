@@ -47,7 +47,7 @@ public class McpBudgetCapResolver {
             throw invalid("workspaceId is required");
         }
         McpBudgetSessionPath sessionPath = path == null ? McpBudgetSessionPath.parse("") : path;
-        McpBudgetStore.InstanceLimit limit = instanceLimit(server);
+        McpBudgetTypes.InstanceLimit limit = instanceLimit(server);
         Instant windowStart = windowStart(now == null ? Instant.now() : now, limit.period());
 
         List<McpBudgetTypes.Layer> layers = new ArrayList<>();
@@ -56,9 +56,9 @@ public class McpBudgetCapResolver {
                 instanceScopeId(server),
                 server,
                 limit.maxCalls(),
-                tokenCapOrNull(McpBudgetTypes.LEVEL_INSTANCE, server, limit.maxTokens()),
+                null,
                 limit.maxBytes(),
-                DEFAULT_SOFT_PCT);
+                limit.softPct());
         layers.add(instance);
 
         McpBudgetTypes.Layer workspace = clamp(instance, storedLayer(
@@ -79,6 +79,46 @@ public class McpBudgetCapResolver {
                 limit.depthLimit(), limit.runFanoutLimit());
     }
 
+    /**
+     * task-1866: the read face needs both the stored child value and the inherited effective
+     * value, not only the clamped chain {@link #resolve} returns. This method shares the same
+     * stored rows and the same tighten order; it never re-evaluates a different policy.
+     */
+    public McpBudgetTypes.DetailedCaps resolveDetailed(String serverName, UUID workspaceId,
+                                                       McpBudgetSessionPath path, UUID runId,
+                                                       Instant now) {
+        String server = requireServer(serverName);
+        if (workspaceId == null) {
+            throw invalid("workspaceId is required");
+        }
+        McpBudgetSessionPath sessionPath = path == null ? McpBudgetSessionPath.parse("") : path;
+        McpBudgetTypes.InstanceLimit limit = instanceLimit(server);
+        Instant windowStart = windowStart(now == null ? Instant.now() : now, limit.period());
+        List<McpBudgetTypes.DetailedLayer> layers = new ArrayList<>();
+        McpBudgetTypes.DetailedLayer instance = new McpBudgetTypes.DetailedLayer(
+                McpBudgetTypes.LEVEL_INSTANCE, instanceScopeId(server), server,
+                limit.maxCalls(), limit.maxBytes(), limit.softPct(),
+                limit.maxCalls(), limit.maxBytes(), limit.softPct(),
+                McpBudgetTypes.LEVEL_INSTANCE, McpBudgetTypes.LEVEL_INSTANCE);
+        layers.add(instance);
+        McpBudgetTypes.DetailedLayer parent = instance;
+        parent = clampDetailed(parent, storedDetailed(
+                McpBudgetTypes.LEVEL_WORKSPACE, workspaceId, workspaceId.toString(), server));
+        layers.add(parent);
+        for (UUID node : sessionPath.nodes()) {
+            parent = clampDetailed(parent, storedDetailed(
+                    McpBudgetTypes.LEVEL_SESSION, node, node.toString(), server));
+            layers.add(parent);
+        }
+        if (runId != null) {
+            parent = clampDetailed(parent, storedDetailed(
+                    McpBudgetTypes.LEVEL_RUN, runId, runId.toString(), server));
+            layers.add(parent);
+        }
+        return new McpBudgetTypes.DetailedCaps(server, limit.period(), windowStart, layers,
+                limit.depthLimit(), limit.runFanoutLimit());
+    }
+
     public void checkDepth(McpBudgetTypes.Caps caps, McpBudgetSessionPath path,
                            Integer sessionDepthLimit) {
         int limit = sessionDepthLimit == null
@@ -92,7 +132,7 @@ public class McpBudgetCapResolver {
     }
 
     public void checkFanout(String serverName, int activeChildren, Integer sessionFanoutLimit) {
-        McpBudgetStore.InstanceLimit limit = instanceLimit(requireServer(serverName));
+        McpBudgetTypes.InstanceLimit limit = instanceLimit(requireServer(serverName));
         int effective = sessionFanoutLimit == null
                 ? limit.runFanoutLimit()
                 : Math.min(limit.runFanoutLimit(), sessionFanoutLimit);
@@ -116,6 +156,38 @@ public class McpBudgetCapResolver {
                 cap.maxBytes(), cap.softPct());
     }
 
+    private McpBudgetTypes.DetailedLayer storedDetailed(String kind, UUID scopeId,
+                                                        String publicScopeId,
+                                                        String serverName) {
+        Optional<McpBudgetStore.CapRow> row = store.findCap(kind, scopeId, serverName);
+        if (row.isEmpty()) {
+            return new McpBudgetTypes.DetailedLayer(kind, scopeId, publicScopeId,
+                    null, null, null, null, null, DEFAULT_SOFT_PCT,
+                    kind, kind);
+        }
+        McpBudgetStore.CapRow cap = row.get();
+        return new McpBudgetTypes.DetailedLayer(kind, scopeId, publicScopeId,
+                cap.maxCalls(), cap.maxBytes(), cap.softPct(), cap.maxCalls(), cap.maxBytes(),
+                cap.softPct(), kind, kind);
+    }
+
+    private static McpBudgetTypes.DetailedLayer clampDetailed(
+            McpBudgetTypes.DetailedLayer parent, McpBudgetTypes.DetailedLayer child) {
+        Long calls = tighten(parent.kind(), child.kind(), parent.effectiveCalls(),
+                child.effectiveCalls(), "calls");
+        Long bytes = tighten(parent.kind(), child.kind(), parent.effectiveBytes(),
+                child.effectiveBytes(), "bytes");
+        String callsSource = calls == null || calls.equals(child.effectiveCalls())
+                ? child.sourceCalls() : parent.sourceCalls();
+        String bytesSource = bytes == null || bytes.equals(child.effectiveBytes())
+                ? child.sourceBytes() : parent.sourceBytes();
+        return new McpBudgetTypes.DetailedLayer(child.kind(), child.counterScopeId(),
+                child.scopeId(), child.configuredCalls(), child.configuredBytes(),
+                child.configuredSoftPct(), calls, bytes,
+                child.configuredSoftPct() == null ? parent.effectiveSoftPct()
+                        : child.configuredSoftPct(), callsSource, bytesSource);
+    }
+
     /**
      * task-1545 (DEV-018 §5.2 boundary): MCP responses carry no token usage, so a token cap can
      * never be settled. New writes are refused by {@code McpBudgetCapService}; a row that
@@ -131,14 +203,15 @@ public class McpBudgetCapResolver {
         return null;
     }
 
-    private McpBudgetStore.InstanceLimit instanceLimit(String serverName) {
-        List<McpBudgetStore.InstanceLimit> rows = store.findInstanceLimits(serverName);
+    McpBudgetTypes.InstanceLimit instanceLimit(String serverName) {
+        List<McpBudgetTypes.InstanceLimit> rows = store.findInstanceLimits(serverName);
         if (rows.size() > 1) {
             throw new CpApiException(HttpStatus.CONFLICT, "MCP_BUDGET_PERIOD_CONFLICT",
                     "Server '" + serverName + "' has more than one budget period row");
         }
         if (rows.isEmpty()) {
-            return new McpBudgetStore.InstanceLimit(serverName, DEFAULT_PERIOD, null, null, null,
+            return new McpBudgetTypes.InstanceLimit(serverName, DEFAULT_PERIOD, null, null,
+                    DEFAULT_SOFT_PCT,
                     DEFAULT_DEPTH_LIMIT, DEFAULT_RUN_FANOUT_LIMIT);
         }
         return rows.get(0);
