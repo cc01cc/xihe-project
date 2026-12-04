@@ -95,13 +95,28 @@ export function configRequestDomain(rawUrl: string): string | null {
  * 该请求是否落在**工作区层**。
  *
  * <p>两种形态都算（缺一条就会出现「漏判 ⇒ 假绿」）：</p>
- * - 写：`/api/v1/config/workspace/<domain>`（层在 path）；
+ * - 写（task-1863）：`/api/v1/workspaces/<workspaceId>/config/<domain>`（作用域在 path）；
+ * - 旧写：`/api/v1/config/workspace/<domain>`（已退役，保留识别以便防复活）；
  * - 读：`/api/v1/config/<domain>?layer=workspace`（层在 query，**pathname 里看不出来**）。
+ * - 新读：`/api/v1/workspaces/<workspaceId>/config/<domain>?layer=workspace|merged`
  */
 export function isWorkspaceLayerConfigRequest(rawUrl: string): boolean {
+    if (isWorkspaceScopedConfigPath(rawUrl)) return true;
     // 这是「工作区层请求不得出现」的**防复活断言**，不是能力查询 —— 所以刻意用包含已退役层的
     // `RequestLayer` 比较，而不是把它收窄回 `ConfigLayer`（那样会成 TS2367，且守卫恒 false）。
     return configRequestLayer(rawUrl) === "workspace";
+}
+
+/** task-1863: `/api/v1/workspaces/<id>/config/...` is the workspace-scoped form. */
+export function isWorkspaceScopedConfigPath(rawUrl: string): boolean {
+    const parsed = splitRequest(rawUrl);
+    if (!parsed) return false;
+    return parsed.segments[0] === "api"
+        && parsed.segments[1] === "v1"
+        && parsed.segments[2] === "workspaces"
+        && Boolean(parsed.segments[3])
+        && parsed.segments[4] === "config"
+        && Boolean(parsed.segments[5]);
 }
 
 /** 该请求是否指向某个具体配置域（读、读 meta、写三种形态都算）。 */

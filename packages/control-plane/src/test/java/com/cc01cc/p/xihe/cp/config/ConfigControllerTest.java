@@ -179,7 +179,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK, putInstance.getStatusCode());
 
         ResponseEntity<Map> putWorkspace = restClient.exchange(
-            url("/api/v1/config/workspace/job-policy"), HttpMethod.PUT,
+            url("/api/v1/workspaces/" + workspaceId + "/config/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "90"), headers), Map.class);
         assertEquals(HttpStatus.OK, putWorkspace.getStatusCode());
 
@@ -190,7 +190,8 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         assertEquals("90", resolved.getBody().get("defaultTimeoutSecs"));
 
         ResponseEntity<Map> layerView = restClient.exchange(
-            url("/api/v1/config/job-policy?layer=workspace&workspaceId=" + workspaceId), HttpMethod.GET,
+            url("/api/v1/workspaces/" + workspaceId + "/config/job-policy?layer=workspace"),
+            HttpMethod.GET,
             new HttpEntity<>(authHeaders(token)), Map.class);
         assertEquals(HttpStatus.OK, layerView.getStatusCode());
         assertEquals("90", layerView.getBody().get("defaultTimeoutSecs"));
@@ -208,6 +209,59 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void genericConfigReadRejectsRetiredWorkspaceLayer() {
+        String token = userToken();
+        String workspaceId = workspaceIdFor(token);
+        ResponseEntity<Map> resp = restClient.exchange(
+                url("/api/v1/config/job-policy?layer=workspace&workspaceId=" + workspaceId),
+                HttpMethod.GET, new HttpEntity<>(authHeaders(token)), Map.class);
+        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
+        assertEquals("INVALID_LAYER", resp.getBody().get("code"));
+    }
+
+    @Test
+    void workspaceConfigPathIgnoresAConflictingHeader() {
+        // The old global door derived its workspace from X-Workspace-Id. The path-scoped route
+        // must write the path workspace even when the tab header still points elsewhere.
+        String token = userToken();
+        String targetWorkspaceId = workspaceIdFor(token);
+        String otherWorkspaceId = workspaceIdFor(userToken());
+        HttpHeaders headers = authHeaders(token);
+        headers.set("X-Workspace-Id", otherWorkspaceId);
+
+        ResponseEntity<Map> put = restClient.exchange(
+                url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"),
+                HttpMethod.PUT,
+                new HttpEntity<>(Map.of("defaultTimeoutSecs", "77"), headers), Map.class);
+        assertEquals(HttpStatus.OK, put.getStatusCode(), String.valueOf(put.getBody()));
+        assertEquals("77", configService
+                .layerEntries("workspace", "job-policy", null, UUID.fromString(targetWorkspaceId))
+                .get("defaultTimeoutSecs"));
+        assertFalse(configService
+                .layerEntries("workspace", "job-policy", null, UUID.fromString(otherWorkspaceId))
+                .containsKey("defaultTimeoutSecs"));
+
+        ResponseEntity<Map> readBack = restClient.exchange(
+                url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy?layer=workspace"),
+                HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+        assertEquals(HttpStatus.OK, readBack.getStatusCode());
+        assertEquals("77", readBack.getBody().get("defaultTimeoutSecs"));
+    }
+
+    @Test
+    void retiredGlobalWorkspaceWriteIsNotRegistered() {
+        String token = userToken();
+        String workspaceId = workspaceIdFor(token);
+        HttpHeaders headers = authHeaders(token);
+        headers.set("X-Workspace-Id", workspaceId);
+        ResponseEntity<Map> resp = restClient.exchange(
+                url("/api/v1/config/workspace/job-policy?workspaceId=" + workspaceId),
+                HttpMethod.PUT,
+                new HttpEntity<>(Map.of("defaultTimeoutSecs", "10"), headers), Map.class);
+        assertEquals(HttpStatus.NOT_FOUND, resp.getStatusCode(), String.valueOf(resp.getBody()));
+    }
+
+    @Test
     void put_modelDomainsAnswer400DomainNotWorkspaceWritable_onWorkspaceLayer() {
         // T2.4 refusal pin (workspace-layer half of 4-domains × 2-layers; the
         // workspace-default half lives in ConfigWorkspaceDefaultLayerTest). The caller
@@ -219,7 +273,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         headers.set("X-Workspace-Id", workspaceId);
         for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             ResponseEntity<Map> resp = restClient.exchange(
-                url("/api/v1/config/workspace/" + domain + "?workspaceId=" + workspaceId),
+                url("/api/v1/workspaces/" + workspaceId + "/config/" + domain),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("anything", "x"), headers), Map.class);
             assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode(), domain);
             assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", resp.getBody().get("code"), domain);
@@ -828,7 +882,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         // T2.4: model-config left the workspace layer; the editor write runs on job-policy.
         ResponseEntity<Map> config = restClient.exchange(
-                url("/api/v1/config/workspace/job-policy?workspaceId=" + targetWorkspaceId),
+                url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("defaultTimeoutSecs", "60"), headers),
                 Map.class);
         evidence("editor/config-workspace", config);
@@ -857,7 +911,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         // T2.4: job-policy keeps this test measuring the coarse guard, not the domain gate
         // (model-config would be refused by the domain gate too, muddying the measured layer).
         ResponseEntity<Map> put = restClient.exchange(
-                url("/api/v1/config/workspace/job-policy"), HttpMethod.PUT,
+                url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("defaultTimeoutSecs", "10"), headers), Map.class);
         evidence("viewer/config-workspace(coarse-guard)", put);
         assertEquals(HttpStatus.FORBIDDEN, put.getStatusCode(), String.valueOf(put.getBody()));

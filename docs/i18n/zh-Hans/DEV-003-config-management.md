@@ -12,23 +12,44 @@ doc_type: architecture
 
 # DEV-003: 配置管理
 
-羲和里有两类“配置”，必须先分开理解：一类决定进程怎么启动，一类决定运行时行为。前者来自环境变量与 `.env` 链，后者由 `ConfigService` 按三层作用域保存和解析。把两者混在一起看，最容易出现“改了 `.env.local` 却不生效”或“明明给了 workspace 覆盖，实际仍读实例默认”的问题。
+羲和里有两类“配置”，必须先分开理解：一类决定进程怎么启动，一类决定运行时行为。
+前者来自环境变量与 `.env` 链，后者由 `ConfigService` 按作用域保存和解析。
+把两者混在一起看，最容易出现“改了 `.env.local` 却不生效”或“明明给了 workspace 覆盖，实际仍读实例默认”的问题。
 
 运行模式见 DEV-002，配置怎么被 Agent 消费见 DEV-013。
 
-## 1. 三层所有权与解析顺序
+## 1. 配置层所有权与解析顺序
 
-运行时配置分三层，每层有明确的写者和作用范围：
+运行时配置分四层，每层有明确的写者和作用范围：
 
 | 层 | 谁写 | 作用范围 | 典型内容 |
 |---|---|---|---|
 | instance | ADMIN | 全实例 | Provider 默认、LLM profile、系统策略 |
+| workspace-default | ADMIN | 全实例共享默认 | 无显式工作区覆盖时的行为域默认 |
 | workspace | workspace owner | 单工作区 | 工作区覆盖、MCP、技能、上下文模板 |
 | user | 本人 | 单用户 | 个人覆盖、个人连接 |
 
-读取时按 `workspace → user → instance → built-in` 解析。注意：读面返回的是某一层的原始值，不等于合并后的 effective 结果；排查时先确认当前读的是哪一层。
+读取时按 `workspace → workspace-default → user → instance → built-in` 解析。
+读面返回的是某一层的原始值，不等于合并后的 effective 结果；排查时先确认当前读的是哪一层。
 
-`workspaceId` 的传递规则是路径形式优先，其次才看 `X-Workspace-Id`。两者冲突直接返回 400 `WORKSPACE_CONTEXT_CONFLICT`，不会先到先得。
+### 1.1 工作区配置走工作区作用域路由
+
+per-workspace 配置不再走全局 `/api/v1/config/...` 路由；它只挂在工作区资源下：
+
+| 操作 | 路由 | 说明 |
+|---|---|---|
+| 读本工作区行集 | `GET /api/v1/workspaces/{workspaceId}/config/{domain}?layer=workspace` | 工作区身份来自 path |
+| 读合并生效值 | `GET /api/v1/workspaces/{workspaceId}/config/{domain}` | 省略 layer；`layer=merged` 等价 |
+| 读键元数据 | `GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta` | 无值，只回 provenance |
+| 写一层键 | `PUT /api/v1/workspaces/{workspaceId}/config/{domain}` | 只 upsert 请求体中的键 |
+| 清一个键 | `DELETE /api/v1/workspaces/{workspaceId}/config/{domain}/{key}` | 清后回落到下一层 |
+
+workspace id 只从 path 取，`X-Workspace-Id` 不参与该路由的行选择。
+非成员保持 404/`WORKSPACE_NOT_FOUND` 语义；成员写权限按 `WRITE_WORKSPACE_CONTENT` 原子判定。
+全局 `GET/PUT /api/v1/config/{domain}` 不再接受 `layer=workspace`；读会返回 400 `INVALID_LAYER`。
+
+`workspaceId` 的传递规则是路径形式优先，其次才看 `X-Workspace-Id`。
+两者冲突直接返回 400 `WORKSPACE_CONTEXT_CONFLICT`，不会先到先得。
 
 ## 2. 启动环境变量
 

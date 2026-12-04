@@ -394,11 +394,25 @@ export const useConfigStore = defineStore("config", () => {
      * PLAN-0307 T2.17: load one layer's entries for all writable domains of that
      * layer, together with the env-lock metadata (`includeMeta=true`).
      */
-    async function loadLayerDomains(layer: ConfigLayer): Promise<void> {
+    async function loadLayerDomains(
+        layer: ConfigLayer,
+        options: { workspaceId?: string | null } = {},
+    ): Promise<void> {
         setLayerLoading(layer, true);
         error.value = null;
         try {
             const domains = LAYER_DOMAINS[layer];
+            const workspaceId =
+                layer === "workspace"
+                    ? (options.workspaceId ?? null)
+                    : null;
+            if (layer === "workspace" && !workspaceId) {
+                throw new Error("Workspace context is required");
+            }
+            const configPath = (domain: string): string =>
+                layer === "workspace"
+                    ? `/workspaces/${workspaceId}/config/${domain}`
+                    : `/config/${domain}`;
             // BL-619：**按域隔离**。旧写法 `Promise.all` 让任一个域 500 时整层 reject ⇒ `layerConfig`
             // 永不落库 ⇒ 设置页 `hasLayerData` 恒假 ⇒ 首次加载遮罩反复卸载/重挂面板（README §0 的回环）。
             // 失败域仍必须显式呈现（`error` 落文案 + 调用方照旧收到 reject），不许变成静默成功。
@@ -409,9 +423,15 @@ export const useConfigStore = defineStore("config", () => {
                             domain: string;
                             entries: Record<string, string>;
                             envOverridden?: Record<string, string>;
-                        }>(`/config/${domain}?layer=${layer}&includeMeta=true`),
+                        }>(
+                            layer === "workspace"
+                                ? `${configPath(domain)}?layer=workspace&includeMeta=true`
+                                : `${configPath(domain)}?layer=${layer}&includeMeta=true`,
+                        ),
                         request<{ keys?: ConfigKeyMeta[] }>(
-                            `/config/${domain}/meta?layer=${layer}`,
+                            layer === "workspace"
+                                ? `${configPath(domain)}/meta?layer=workspace`
+                                : `/config/${domain}/meta?layer=${layer}`,
                         ),
                     ]);
                     return { domain, body, metaBody };
@@ -460,21 +480,51 @@ export const useConfigStore = defineStore("config", () => {
         layer: ConfigLayer,
         domain: string,
         body: Record<string, string>,
+        options: { workspaceId?: string | null } = {},
     ): Promise<void> {
-        await request(`/config/${layer}/${domain}`, {
+        const workspaceId =
+            layer === "workspace"
+                ? (options.workspaceId ?? null)
+                : null;
+        if (layer === "workspace" && !workspaceId) {
+            throw new Error("Workspace context is required");
+        }
+        await request(
+            layer === "workspace"
+                ? `/workspaces/${workspaceId}/config/${domain}`
+                : `/config/${layer}/${domain}`,
+            {
             method: "PUT",
             body: JSON.stringify(body),
-        });
+            },
+        );
     }
 
     /**
      * PLAN-0766：清掉某层的一个键（workspace-default 用 `DELETE /config/workspace-default/{domain}/{key}`，
      * 契约 b05aad952 里与 PUT 同批登记；清空后该键回落到 user/instance/code default）。
      */
-    async function deleteLayerKey(layer: ConfigLayer, domain: string, key: string): Promise<void> {
-        await request(`/config/${layer}/${domain}/${encodeURIComponent(key)}`, {
+    async function deleteLayerKey(
+        layer: ConfigLayer,
+        domain: string,
+        key: string,
+        options: { workspaceId?: string | null } = {},
+    ): Promise<void> {
+        const workspaceId =
+            layer === "workspace"
+                ? (options.workspaceId ?? null)
+                : null;
+        if (layer === "workspace" && !workspaceId) {
+            throw new Error("Workspace context is required");
+        }
+        await request(
+            layer === "workspace"
+                ? `/workspaces/${workspaceId}/config/${domain}/${encodeURIComponent(key)}`
+                : `/config/${layer}/${domain}/${encodeURIComponent(key)}`,
+            {
             method: "DELETE",
-        });
+            },
+        );
     }
 
     /** PLAN-0554: clear one instance-layer default (falls back to code default). */

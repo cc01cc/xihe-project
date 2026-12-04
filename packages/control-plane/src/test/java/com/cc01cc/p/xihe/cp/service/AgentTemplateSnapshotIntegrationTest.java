@@ -578,7 +578,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         String path = switch (layer) {
             case "instance" -> "/api/v1/config/instance/agent-config";
             case "user" -> "/api/v1/config/user/agent-config";
-            case "workspace" -> "/api/v1/config/workspace/agent-config?workspaceId=" + targetWorkspaceId;
+            case "workspace" -> "/api/v1/workspaces/" + targetWorkspaceId + "/config/agent-config";
             default -> throw new IllegalArgumentException("Unknown config layer: " + layer);
         };
         HttpHeaders headers = bearerHeaders(token);

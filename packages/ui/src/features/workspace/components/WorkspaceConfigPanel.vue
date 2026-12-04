@@ -5,6 +5,7 @@ import LoaderCircle from "@/components/MotionStateIcon.vue";
 import ConfigLayerPanels from "../../../components/settings/ConfigLayerPanels.vue";
 import { useAuthStore } from "../../../stores/auth";
 import { useConfigStore } from "../../../stores/config";
+import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
 
 /**
  * 工作区设置页的「配置」tab（PLAN-0773 `M4-1` / `task-190`，形态 `42A`=直连既有端点）。
@@ -32,6 +33,12 @@ const auth = useAuthStore();
 
 const loading = ref(true);
 const failed = ref(false);
+const workspaceId = readActiveWorkspaceId();
+
+/**
+ * task-1863: the workspace identity comes from the tab route, not from this panel's props.
+ * Capturing it once keeps every read/write in this mounted panel on the same workspace.
+ */
 
 const readonly = computed(() => !auth.canManageWorkspace);
 
@@ -41,9 +48,14 @@ onMounted(async () => {
     // `user.capabilities` 缺失或过期的主体（cached pre-upgrade / 深链）在这里恒只读，
     // 页面不自给自足。**void 而不 await**：投影失败不得挡住配置域加载，且该 promise
     // 内部 try/catch 从不 reject（auth.ts:161-178）；单飞保证与设置页共用一次请求。
+    if (!workspaceId) {
+        failed.value = true;
+        loading.value = false;
+        return;
+    }
     void auth.ensureSelfPermissions();
     try {
-        await configStore.loadLayerDomains("workspace");
+        await configStore.loadLayerDomains("workspace", { workspaceId });
         failed.value = false;
     } catch {
         // 失败必须显式呈现（BL-619 的教训：失败不许变成「看起来在加载」）。
@@ -72,6 +84,11 @@ onMounted(async () => {
             </p>
         </div>
 
-        <ConfigLayerPanels v-else layer="workspace" :readonly="readonly" />
+        <ConfigLayerPanels
+            v-else
+            layer="workspace"
+            :workspace-id="workspaceId"
+            :readonly="readonly"
+        />
     </div>
 </template>

@@ -68,4 +68,16 @@ class WorkspaceWriteGuardTest {
         assertEquals(WorkspaceWriteGuard.Requirement.READ,
                 WorkspaceWriteGuard.requirement("POST", "/api/v1/mcp"));
     }
+
+    @Test
+    void pathAddressedWorkspaceConfigIsGradedByItsController() {
+        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+                WorkspaceWriteGuard.requirement("PUT", "/api/v1/workspaces/abc/config/job-policy"));
+        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+                WorkspaceWriteGuard.requirement(
+                        "DELETE", "/api/v1/workspaces/abc/config/job-policy/defaultTimeoutSecs"));
+        // The old global route is retired; it must not stay write-classified.
+        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+                WorkspaceWriteGuard.requirement("PUT", "/api/v1/config/workspace/job-policy"));
+    }
 }

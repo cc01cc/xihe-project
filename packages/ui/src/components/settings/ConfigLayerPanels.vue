@@ -55,8 +55,10 @@ const props = withDefaults(
          * **清单由调用方从 settingsIa 派生**，本组件不再写第二份域名单。
          */
         domains?: readonly ConfigDomain[];
+        /** task-1863: required for layer="workspace"; workspace-scoped routes take it from the path. */
+        workspaceId?: string | null;
     }>(),
-    { readonly: false, domain: undefined, domains: undefined },
+    { readonly: false, domain: undefined, domains: undefined, workspaceId: null },
 );
 
 const emit = defineEmits<{
@@ -764,7 +766,10 @@ watch(
 );
 
 async function reloadLayer() {
-    await configStore.loadLayerDomains(props.layer);
+    await configStore.loadLayerDomains(
+        props.layer,
+        props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
+    );
 }
 
 function generateSummary(domain: string): string {
@@ -891,7 +896,12 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
         if (Object.keys(payload).length === 0 && domain !== "user-preference") return;
         // 只剩 language 被剥离时可能为空 —— 空 PUT 有清库语义风险，跳过（语言已成功应用）。
         if (Object.keys(payload).length > 0) {
-            await configStore.putLayerConfig(props.layer, domain, payload);
+            await configStore.putLayerConfig(
+                props.layer,
+                domain,
+                payload,
+                props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
+            );
         }
         serverErrorsByDomain.value = { ...serverErrorsByDomain.value, [domain]: {} };
         await reloadLayer();
@@ -940,7 +950,12 @@ async function handleReset(domain: string, key: string) {
                 if (props.layer === "instance" && empty) {
                     await configStore.deleteInstanceKey(domain, DEFAULTS_KEY);
                 } else {
-                    await configStore.putLayerConfig(props.layer, domain, { [DEFAULTS_KEY]: text });
+                    await configStore.putLayerConfig(
+                        props.layer,
+                        domain,
+                        { [DEFAULTS_KEY]: text },
+                        props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
+                    );
                 }
             }
             await reloadLayer();
@@ -950,7 +965,12 @@ async function handleReset(domain: string, key: string) {
         if (props.layer === "instance") {
             await configStore.deleteInstanceKey(domain, key);
         } else {
-            await configStore.putLayerConfig(props.layer, domain, { [key]: "" });
+            await configStore.putLayerConfig(
+                props.layer,
+                domain,
+                { [key]: "" },
+                props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
+            );
         }
         await reloadLayer();
         toast.success(`${key} ${t("common.reset")}`);

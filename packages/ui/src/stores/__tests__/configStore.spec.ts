@@ -974,6 +974,55 @@ describe("useConfigStore", () => {
             expect(calls[2].url).toContain("/config/instance/logging");
         });
 
+        it("workspace layer reads/writes the path-scoped route, never the retired global route", async () => {
+            writeTabWorkspace({
+                id: "77777777-7777-4777-8777-777777777777",
+                name: "Workspace",
+            });
+            const calls = mockLayerFetch(),
+                store = useConfigStore();
+
+            await store.loadLayerDomains("workspace", {
+                workspaceId: "77777777-7777-4777-8777-777777777777",
+            });
+
+            const workspaceCalls = calls.filter(
+                (call) =>
+                    call.url.includes(
+                        "/workspaces/77777777-7777-4777-8777-777777777777/config/",
+                    ),
+            );
+            expect(workspaceCalls).toHaveLength(LAYER_DOMAINS.workspace.length * 2);
+            for (const call of calls) {
+                expect(call.url).not.toContain("/config/workspace/");
+                expect(call.url).toContain("layer=workspace");
+            }
+
+            await store.putLayerConfig(
+                "workspace",
+                "job-policy",
+                { defaultTimeoutSecs: "60" },
+                { workspaceId: "77777777-7777-4777-8777-777777777777" },
+            );
+            const write = calls[calls.length - 1];
+            expect(write.url).toContain(
+                "/workspaces/77777777-7777-4777-8777-777777777777/config/job-policy",
+            );
+            expect(write.url).not.toContain("/config/workspace/job-policy");
+            expect(write.init?.method).toBe("PUT");
+        });
+
+        it("workspace layer refuses to write without a workspace context", async () => {
+            mockLayerFetch();
+            const store = useConfigStore();
+
+            await expect(
+                store.putLayerConfig("workspace", "job-policy", {
+                    defaultTimeoutSecs: "60",
+                }),
+            ).rejects.toThrow("Workspace context is required");
+        });
+
         it("exportConfig/importConfig use the instance management endpoints", async () => {
             const calls = mockLayerFetch(),
                 store = useConfigStore(),

@@ -310,7 +310,8 @@ class UserPreferenceLayoutContractTest extends AbstractIntegrationTest {
     private ResponseEntity<Map> putWorkspacePreferences(String token, UUID workspaceId) {
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId.toString());
-        return restClient.exchange(url("/api/v1/config/workspace/user-preference"), HttpMethod.PUT,
+        return restClient.exchange(url("/api/v1/workspaces/" + workspaceId + "/config/user-preference"),
+                HttpMethod.PUT,
                 new HttpEntity<>(Map.of(WS_KEY, SEMANTIC_LAYOUT), headers), Map.class);
     }
 

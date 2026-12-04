@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**456** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 358 · 服务间 98
+- 规模：**465** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 367 · 服务间 98
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（452 / 456 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（461 / 465 个操作带 tag）。
 
-## public（345 operations · 公开 · 17 tags）
+## public（354 operations · 公开 · 17 tags）
 
 ### auth（18）
 
@@ -71,7 +71,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（72）
+### workspace（74）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -147,6 +147,8 @@
 | `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Soft-delete a workspace task | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions` | `` | — | Attach a session/run/agent execution link to a task | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}` | `` | — | Retire one execution link without deleting the task | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
+| `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
 ### agent（30）
 
@@ -260,7 +262,7 @@
 | `GET /api/v1/user-events` | `userEvents` | `bearerAuth` | Subscribe to the user-level persistent SSE channel | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/events` | `workspaceEvents` | `bearerAuth` | Subscribe to workspace-scoped file and lifecycle SSE | 公开 |
 
-### config（30）
+### config（37）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -282,11 +284,12 @@
 | `PUT /api/v1/config/user/{domain}` | `putUserConfig` | `bearerAuth` | Write user-layer config of one domain | 公开 |
 | `PUT /api/v1/config/workspace-default/{domain}` | `putWorkspaceDefaultConfig` | `bearerAuth` | Write the shared workspace-default layer of one domain | 公开 |
 | `DELETE /api/v1/config/workspace-default/{domain}/{key}` | `deleteWorkspaceDefaultConfig` | `bearerAuth` | Clear one workspace-default-layer row so the chain inherits again | 公开 |
-| `PUT /api/v1/config/workspace/{domain}` | `putWorkspaceConfig` | `bearerAuth` | (deprecated) Write one workspace-layer config domain | 公开 |
 | `GET /api/v1/config/{domain}` | `getConfig` | `bearerAuth` | Get config of one domain (merged effective, or one explicit layer) | 公开 |
 | `GET /api/v1/config/{domain}/meta` | `getConfigMeta` | `bearerAuth` | Read per-key config provenance for one layer (PLAN-0554) | 公开 |
 | `PUT /api/v1/config/{layer}/model-config` | `saveApiRequestTemplates` | `bearerAuth` | Save API request templates for one layer | 公开 |
 | `GET /api/v1/context/{sessionId}/sources` | `getContextSources` | `bearerAuth` | Get context sources of one session | 公开 |
+| `GET /api/v1/instance/tools` | `listInstanceTools` | `bearerAuth` | List tool descriptors with instance defaults and hard bounds | 公开 |
+| `PUT /api/v1/instance/tools/{toolId}` | `putInstanceTool` | `bearerAuth` | Write instance defaults and hard bounds for one tool | 公开 |
 | `GET /api/v1/models` | `listModels` | `bearerAuth` | List verified provider models for Chat | 公开 |
 | `GET /api/v1/policy/domains` | `listPolicyDomains` | `bearerAuth` | List action-class domains with their effective layer | 公开 |
 | `GET /api/v1/policy/mode` | `getPolicyMode` | `bearerAuth` | Get the explicit session approval mode | 公开 |
@@ -294,6 +297,12 @@
 | `GET /api/v1/policy/tool-faces` | `listPolicyToolFaces` | `bearerAuth` | List built-in and persisted tool classifications | 公开 |
 | `POST /api/v1/policy/tool-faces` | `upsertPolicyToolFace` | `bearerAuth` | Classify a tool face | 公开 |
 | `GET /api/v1/provider-catalog` | `listProviderCatalog` | `bearerAuth` | List connectable provider definitions | 公开 |
+| `GET /api/v1/sessions/{sessionId}/tools` | `listSessionTools` | `bearerAuth` | List tool descriptors with session actual values | 公开 |
+| `PUT /api/v1/sessions/{sessionId}/tools/{toolId}` | `putSessionTool` | `bearerAuth` | Set session actual values for one tool | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/config/{domain}` | `getWorkspaceConfig` | `bearerAuth` | Read this workspace's config layer or its merged effective view | 公开 |
+| `PUT /api/v1/workspaces/{workspaceId}/config/{domain}` | `putWorkspaceConfig` | `bearerAuth` | Write one workspace-layer config domain | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta` | `getWorkspaceConfigMeta` | `bearerAuth` | Read per-key provenance for this workspace's config layer | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/config/{domain}/{key}` | `deleteWorkspaceConfig` | `bearerAuth` | Clear one workspace-layer row so the chain inherits again | 公开 |
 
 ### provider（7）
 

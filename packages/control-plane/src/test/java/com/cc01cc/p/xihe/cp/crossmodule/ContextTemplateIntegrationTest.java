@@ -257,7 +257,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         String overrides = "{\"" + connection.getId() + "\":{\"wire-model\":{\"layer\":\"user\","
                 + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}";
         ResponseEntity<Map> response = restClient.exchange(
-                url("/api/v1/config/workspace/model-config?workspaceId=" + workspaceId),
+                url("/api/v1/workspaces/" + workspaceId + "/config/model-config"),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("providerModelBindings", overrides), bearerJson(token)),
                 Map.class);
         // task-343 / D-1140: a model override may live in the consumer's own user row or in the
