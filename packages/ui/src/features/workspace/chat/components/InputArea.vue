@@ -649,8 +649,15 @@ defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsRead
 
 <template>
     <!-- BL-328：给 composer 一个稳定锚点，供焦点/Tab 顺序判据使用（原来只能靠 class 猜）。 -->
+    <!--
+        task-1890：composer 是常驻底栏，**不得参与 flex 收缩**。它是 `ChatPanel` 列里的
+        flex item，默认 `flex-shrink:1`：当消息列内容很长时，收缩按 basis 比例分摊，composer
+        会被压到内容高度以下，工具栏/发送区溢出后被 ChatPanel 的 overflow 裁掉（真实栈 390×844
+        y≈765 起、底部整行不可见）。`shrink-0` 让收缩只落在带 `min-h-0` 的消息滚动区。
+        safe-area 变量一律带 `0px` 兜底：变量未定义时 calc 非法会让整条 padding 失效。
+    -->
     <div
-        class="min-w-0 border-t bg-background pt-1.5 pb-[calc(var(--mobile-safe-area-inset-bottom)+0.375rem)]"
+        class="flex min-w-0 shrink-0 flex-col border-t bg-background pt-1.5 pb-[calc(var(--mobile-safe-area-inset-bottom,0px)+0.375rem)]"
         data-testid="chat-composer"
     >
         <!-- task-130：列宽 token 挂在**带内边距的这一层**上（px-4 从 root 移到这里）。

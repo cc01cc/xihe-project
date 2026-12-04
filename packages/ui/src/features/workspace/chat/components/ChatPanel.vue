@@ -373,7 +373,11 @@ watch(isStreaming, (streaming, previous) => {
 </script>
 
 <template>
-    <div class="flex flex-col h-full min-h-0 flex-1 overflow-hidden">
+    <!--
+        task-1890：列高只由父级决定（`h-full` + `max-h-full`），消息区是唯一可收缩项
+        （MessageList/ChatEmptyState 自带 `flex-1 min-h-0`），composer 用 `shrink-0` 自保。
+    -->
+    <div class="flex flex-col h-full max-h-full min-h-0 flex-1 overflow-hidden">
         <SessionSettingsPanel
             :session-id="sessionId"
             :is-mobile="isMobile"

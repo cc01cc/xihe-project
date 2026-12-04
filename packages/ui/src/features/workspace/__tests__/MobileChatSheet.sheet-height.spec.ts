@@ -83,4 +83,29 @@ describe("MobileChatSheet sheet height (BL-405)", () => {
 
         wrapper.unmount();
     });
+
+    /**
+     * task-1890：sheet 内部只允许 ChatPanel 的消息区收缩。头是固定行，正文容器必须
+     * `min-h-0 overflow-hidden` —— 否则 sheet 高度被内容顶开时，composer 的工具栏会被
+     * 视口裁掉（真实栈 390×844 即此形态）。
+     */
+    it("keeps the sheet body bounded and the header unshrinkable", async () => {
+        const wrapper = await mountOpen();
+        const sheet = document.body.querySelector<HTMLElement>(
+            '[data-testid="mobile-chat-sheet"]',
+        );
+        expect(sheet).not.toBeNull();
+        expect(sheet!.className).toContain("overflow-hidden");
+
+        const header = sheet!.querySelector<HTMLElement>("[data-slot='sheet-header']");
+        expect(header, "sheet header should render").not.toBeNull();
+        expect(header!.className).toContain("shrink-0");
+
+        const body = header!.nextElementSibling as HTMLElement | null;
+        expect(body, "chat body should follow the header").not.toBeNull();
+        expect(body!.className).toContain("min-h-0");
+        expect(body!.className).toContain("flex-1");
+        expect(body!.className).toContain("overflow-hidden");
+        wrapper.unmount();
+    });
 });

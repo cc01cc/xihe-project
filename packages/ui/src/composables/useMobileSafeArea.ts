@@ -45,6 +45,9 @@ export function useMobileSafeArea(): void {
     onBeforeUnmount(() => {
         const viewport = window.visualViewport;
         if (frame !== 0) window.cancelAnimationFrame(frame);
+        // task-1890: an unmount while the keyboard is open used to leave the override behind,
+        // so the next surface lost the home-indicator inset until a resize happened.
+        document.documentElement.style.removeProperty(BOTTOM_INSET_VAR);
         if (!viewport) return;
         viewport.removeEventListener("resize", schedule);
         viewport.removeEventListener("scroll", schedule);

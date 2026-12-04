@@ -272,11 +272,11 @@ defineExpose({ toggle, openMembers });
             <SheetContent
                 v-if="isMobileNow"
                 side="bottom"
-                class="h-[min(75dvh,calc(100dvh-2rem))] max-h-[min(75dvh,calc(100dvh-2rem))] p-0 gap-0 data-[side=bottom]:h-[min(75dvh,calc(100dvh-2rem))]"
+                class="h-[min(75dvh,calc(100dvh-2rem))] max-h-[min(75dvh,calc(100dvh-2rem))] overflow-hidden p-0 gap-0 data-[side=bottom]:h-[min(75dvh,calc(100dvh-2rem))]"
                 data-testid="mobile-chat-sheet"
                 @pointer-down-outside="onPointerDownOutside"
             >
-                <SheetHeader class="px-4 pt-3 pb-2 text-left border-b">
+                <SheetHeader class="shrink-0 px-4 pt-3 pb-2 text-left border-b">
                     <div class="flex min-w-0 items-center gap-2">
                         <SheetTitle>{{ t("chat.titleChat") }}</SheetTitle>
                         <!--
@@ -330,7 +330,7 @@ defineExpose({ toggle, openMembers });
                     </div>
                     <SheetDescription>{{ t("chat.mobileSheetDescription") }}</SheetDescription>
                 </SheetHeader>
-                <div class="flex-1 min-h-0 flex flex-col">
+                <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
                     <!-- PLAN-0626 M2: mobile has no dock, so the session settings keep
                          expanding in place inside this sheet. -->
                     <ChatPanel
