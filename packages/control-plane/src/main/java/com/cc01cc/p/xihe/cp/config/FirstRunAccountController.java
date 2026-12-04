@@ -60,11 +60,11 @@ public class FirstRunAccountController {
         return ResponseEntity.ok(service.disclose());
     }
 
-    /** A non-consuming probe used by the entry guard and the onboarding shell. */
+    /** A non-consuming, loopback-only probe used by the entry guard and onboarding shell. */
     @GetMapping("/status")
     public ResponseEntity<?> status(HttpServletRequest request) {
         boolean pending = service.pending();
-        ResponseEntity<?> denied = localGate(request, pending);
+        ResponseEntity<?> denied = localGate(request, !pending);
         if (denied != null) {
             return denied;
         }
@@ -104,8 +104,8 @@ public class FirstRunAccountController {
         return localGate(request, service.pending());
     }
 
-    private ResponseEntity<?> localGate(HttpServletRequest request, boolean pending) {
-        String denial = FirstRunLocalAccess.denial(request, env, pending).orElse(null);
+    private ResponseEntity<?> localGate(HttpServletRequest request, boolean allowProd) {
+        String denial = FirstRunLocalAccess.denial(request, env, allowProd).orElse(null);
         if (denial == null) {
             return null;
         }

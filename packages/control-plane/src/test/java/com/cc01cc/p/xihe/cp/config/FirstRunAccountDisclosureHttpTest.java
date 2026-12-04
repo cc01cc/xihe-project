@@ -176,6 +176,23 @@ class FirstRunAccountDisclosureHttpTest {
     }
 
     @Test
+    void rewriteAndAcknowledgeKeepTheirLoopbackOriginAndHostGates() throws Exception {
+        mockMvc.perform(local(post(BASE + "/rewrite")).header("Origin", "https://evil.example")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"unused-password\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+
+        mockMvc.perform(post(BASE + "/acknowledge").header("Host", "evil.example")
+                        .with(request -> {
+                            request.setRemoteAddr("127.0.0.1");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+    }
+
+    @Test
     void prodClosesTheFace() throws Exception {
         mvc(service, key -> "prod").perform(local(post(BASE)))
                 .andExpect(status().isForbidden())
@@ -297,8 +314,23 @@ class FirstRunAccountDisclosureHttpTest {
         MockMvc prodMvc = mvc(fileService, key -> "prod");
 
         prodMvc.perform(local(get(BASE + "/status")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.pending").value(true));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+        prodMvc.perform(get(BASE + "/status").header("Host", LOOPBACK_HOST)
+                        .with(request -> {
+                            request.setRemoteAddr("10.0.0.7");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+        prodMvc.perform(get(BASE + "/status").header("Host", LOOPBACK_HOST)
+                        .header("Origin", "https://evil.example")
+                        .with(request -> {
+                            request.setRemoteAddr("127.0.0.1");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
         prodMvc.perform(local(post(BASE)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value(FirstRunAccountService.STATE_GENERATED));
@@ -306,7 +338,8 @@ class FirstRunAccountDisclosureHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.acknowledged").value(true));
         prodMvc.perform(local(get(BASE + "/status")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(false));
     }
 
     /* ---------------- judgement 3: rewrite swaps the credential and revokes tokens ---------------- */
