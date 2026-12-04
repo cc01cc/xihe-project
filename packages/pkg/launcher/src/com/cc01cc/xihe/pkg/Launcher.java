@@ -669,9 +669,16 @@ public final class Launcher {
         }
         RuntimeCache.Result result = cache.ensureVersion(parsed.cacheKind, parsed.cacheVersion,
                 parsed.cacheSource, parsed.cacheRequired);
+        RuntimeCache.Harden harden = result.harden();
+        if (harden.failures() > 0) {
+            System.err.println("[launcher] cache WARN: read-only hardening failed for "
+                    + harden.failures() + " file(s) under " + result.path()
+                    + "; instance views are copies, but the shared cache stays writable by this account");
+        }
         System.out.println("[launcher] cache import kind=" + parsed.cacheKind
                 + " version=" + parsed.cacheVersion + " path=" + result.path()
-                + " result=" + (result.reused() ? "reused" : "created"));
+                + " result=" + (result.reused() ? "reused" : "created")
+                + " readOnly=" + harden.readOnly() + " readOnlyFailures=" + harden.failures());
         return 0;
     }
 

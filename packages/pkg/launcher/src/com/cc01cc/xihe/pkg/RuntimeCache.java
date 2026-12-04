@@ -8,10 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.DosFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,8 +31,10 @@ import java.util.stream.Stream;
  * Shared, versioned runtime cache.
  *
  * <p>The shared cache stores immutable source trees. Instances may consume those trees through
- * ordinary per-instance views (preferring hard links so the bytes are reused without sharing a
- * writable directory). No instance is ever pointed at a writable shared directory.</p>
+ * ordinary per-instance copies. The copy is deliberate: a hard link would share one file record,
+ * so any write through an instance view would corrupt the shared cache for every other instance.
+ * Cache files are also hardened read-only on a best-effort basis; a failed hardening is reported
+ * by the launcher instead of being silently ignored.</p>
  */
 final class RuntimeCache {
 
@@ -57,7 +63,7 @@ final class RuntimeCache {
         List<String> requiredPaths = normalizeRequired(required);
         Path target = versionDir(safeKind, safeVersion);
         if (verifyVersion(safeKind, safeVersion, requiredPaths)) {
-            return new Result(target, true);
+            return new Result(target, true, hardenVersion(target));
         }
         if (Files.exists(target)) {
             quarantine(target, safeKind, safeVersion, "invalid");
@@ -86,7 +92,7 @@ final class RuntimeCache {
             }
             writeMarker(staging, safeKind, safeVersion, requiredPaths);
             atomicMove(staging, target);
-            return new Result(target, false);
+            return new Result(target, false, hardenVersion(target));
         } finally {
             deleteTreeQuietly(staging);
             pruneEmpty(stagingRoot);
@@ -156,7 +162,7 @@ final class RuntimeCache {
         Files.createDirectories(target.getParent());
         Path staging = target.resolveSibling(target.getFileName() + ".tmp-" + UUID.randomUUID());
         try {
-            linkOrCopyTree(source, staging);
+            copyTreeForView(source, staging);
             writeViewMarker(staging, safeKind, safeVersion, source);
             if (Files.exists(target)) {
                 Path staleRoot = target.getParent().resolve(".stale");
@@ -309,7 +315,14 @@ final class RuntimeCache {
         }
     }
 
-    private void linkOrCopyTree(Path source, Path target) throws IOException {
+    /**
+     * Copies a cache version into an instance-owned view.
+     *
+     * <p>Attributes are intentionally not copied: the shared cache is read-only, while the view
+     * must stay writable for the instance runtime. The file content is duplicated, which costs
+     * disk space but guarantees that no instance write can reach the shared cache.</p>
+     */
+    private void copyTreeForView(Path source, Path target) throws IOException {
         List<Path> entries;
         try (Stream<Path> walk = Files.walk(source)) {
             entries = walk.sorted().toList();
@@ -332,11 +345,77 @@ final class RuntimeCache {
                 continue;
             }
             Files.createDirectories(destination.getParent());
-            try {
-                Files.createLink(destination, entry);
-            } catch (IOException | UnsupportedOperationException | SecurityException unavailable) {
-                Files.copy(entry, destination, StandardCopyOption.COPY_ATTRIBUTES);
+            Files.copy(entry, destination);
+            makeWritable(destination);
+        }
+    }
+
+    /**
+     * Best-effort read-only hardening of one cache version.
+     *
+     * <p>Instance views are copies, so a hardening failure cannot create write-through. It does
+     * leave the shared bytes writable by the current account, so the launcher surfaces the failure
+     * count instead of pretending the cache is protected.</p>
+     */
+    private Harden hardenVersion(Path target) {
+        List<Path> files;
+        try (Stream<Path> walk = Files.walk(target)) {
+            files = walk.filter(Files::isRegularFile)
+                    .filter(path -> !Files.isSymbolicLink(path))
+                    .toList();
+        } catch (IOException error) {
+            return new Harden(0, 1);
+        }
+        int readOnly = 0;
+        int failures = 0;
+        for (Path file : files) {
+            if (makeReadOnly(file)) {
+                readOnly++;
+            } else {
+                failures++;
             }
+        }
+        return new Harden(readOnly, failures);
+    }
+
+    private static boolean makeReadOnly(Path file) {
+        try {
+            DosFileAttributeView dos = Files.getFileAttributeView(file, DosFileAttributeView.class);
+            if (dos != null) {
+                dos.setReadOnly(true);
+            } else {
+                PosixFileAttributeView posix =
+                        Files.getFileAttributeView(file, PosixFileAttributeView.class);
+                if (posix == null) {
+                    return false;
+                }
+                Set<PosixFilePermission> permissions =
+                        EnumSet.copyOf(posix.readAttributes().permissions());
+                permissions.removeAll(EnumSet.of(PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.GROUP_WRITE, PosixFilePermission.OTHERS_WRITE));
+                posix.setPermissions(permissions);
+            }
+            return !Files.isWritable(file);
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    private static void makeWritable(Path file) throws IOException {
+        DosFileAttributeView dos = Files.getFileAttributeView(file, DosFileAttributeView.class);
+        if (dos != null) {
+            dos.setReadOnly(false);
+        }
+        PosixFileAttributeView posix = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+        if (posix != null) {
+            Set<PosixFilePermission> permissions =
+                    EnumSet.copyOf(posix.readAttributes().permissions());
+            permissions.add(PosixFilePermission.OWNER_READ);
+            permissions.add(PosixFilePermission.OWNER_WRITE);
+            posix.setPermissions(permissions);
+        }
+        if (!Files.isWritable(file)) {
+            throw new IOException("instance view file is not writable: " + file);
         }
     }
 
@@ -369,13 +448,47 @@ final class RuntimeCache {
         if (root == null || !Files.exists(root)) {
             return;
         }
+        List<Path> paths;
         try (Stream<Path> walk = Files.walk(root)) {
-            for (Path path : walk.sorted((left, right) -> right.getNameCount() - left.getNameCount()).toList()) {
-                Files.deleteIfExists(path);
-            }
+            paths = walk.sorted((left, right) -> right.getNameCount() - left.getNameCount()).toList();
         } catch (IOException ignored) {
-            // A failed staging cleanup is quarantined by the next import attempt.
+            return;
         }
+        for (Path path : paths) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException first) {
+                if (clearReadOnly(path)) {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException ignored) {
+                        // A failed staging cleanup is quarantined by the next import attempt.
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean clearReadOnly(Path path) {
+        try {
+            DosFileAttributeView dos = Files.getFileAttributeView(path, DosFileAttributeView.class);
+            if (dos != null) {
+                dos.setReadOnly(false);
+                return true;
+            }
+            PosixFileAttributeView posix =
+                    Files.getFileAttributeView(path, PosixFileAttributeView.class);
+            if (posix != null) {
+                Set<PosixFilePermission> permissions =
+                        EnumSet.copyOf(posix.readAttributes().permissions());
+                permissions.add(PosixFilePermission.OWNER_WRITE);
+                posix.setPermissions(permissions);
+                return true;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // The caller keeps the original failure.
+        }
+        return false;
     }
 
     private static void pruneEmpty(Path directory) {
@@ -478,6 +591,9 @@ final class RuntimeCache {
         return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
-    record Result(Path path, boolean reused) {
+    record Result(Path path, boolean reused, Harden harden) {
+    }
+
+    record Harden(int readOnly, int failures) {
     }
 }

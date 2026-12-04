@@ -23,7 +23,8 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync, statSync,
+  chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync,
+  statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -772,6 +773,7 @@ test('task-1829: shared runtime cache reuses versions, keeps versions side by si
   assert.equal(second.code, 0, `reuse cache import failed: ${second.stderr}`);
   assert.match(second.stdout, /result=reused/);
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
+  chmodSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 0o666);
   writeFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'tampered-without-required\n');
   const verifyWithoutRequired = launcher(box, ['cache', 'verify', '--install', box.install,
     '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']);
@@ -805,6 +807,7 @@ test('task-1829: shared runtime cache reuses versions, keeps versions side by si
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0')));
   assert.ok(existsSync(join(cacheRoot, 'node', '2.0.0')));
 
+  chmodSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 0o666);
   writeFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'tampered\n');
   const repaired = launcher(box, importArgs);
   assert.equal(repaired.code, 0, `corrupt cache repair failed: ${repaired.stderr}`);
@@ -980,6 +983,73 @@ test('task-1829: a cached Node version materializes into the instance view, not 
     'materializing a view must not move or delete the shared cache');
 });
 
+test('task-1829/P1: instance views are writable copies and can never write through to the shared cache', () => {
+  const box = sandbox('cache-view-copy');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-copy-source');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'cached-node-copy\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+  const imported = launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json']);
+  assert.equal(imported.code, 0, `cache import failed: ${imported.stderr}`);
+  assert.match(imported.stdout, /readOnly=[1-9]\d* readOnlyFailures=\d+/,
+    `cache import must report the hardening result: ${imported.stdout}`);
+  const cacheExe = join(cacheRoot, 'node', '1.0.0', 'node.exe');
+  const cacheStat = statSync(cacheExe);
+  const cacheHash = createHash('sha256').update(readFileSync(cacheExe)).digest('hex');
+  if (/readOnlyFailures=0$/.test(imported.stdout.trim())) {
+    assert.equal(cacheStat.mode & 0o200, 0, 'shared cache files must not carry the write bit');
+    assert.throws(() => writeFileSync(cacheExe, 'direct-cache-tamper\n'), /EPERM|EACCES/,
+      'the hardened shared cache must reject a direct write');
+  } else {
+    // Filesystems where read-only cannot be enforced (for example a root-owned POSIX CI runner)
+    // must surface a warning; they must never pretend the cache is protected.
+    assert.match(imported.stderr, /cache WARN: read-only hardening failed/,
+      'a failed cache hardening must be an explicit warning, not a silent pass');
+  }
+
+  const runtimeCacheSource = readFileSync(join(PKG_DIR, 'launcher', 'src', 'com', 'cc01cc',
+    'xihe', 'pkg', 'RuntimeCache.java'), 'utf8');
+  assert.ok(!runtimeCacheSource.includes('Files.createLink('),
+    'RuntimeCache must not create hard links: a view write would corrupt the shared cache');
+
+  const instanceId = 'cache-view-copy-instance';
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+    '--runtime-cache-root', cacheRoot, '--node-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', instanceId);
+  assert.equal(launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+    '--no-browser', '--quiet']).code, 2);
+
+  const viewExe = join(root, 'data', 'node', '1.0.0', 'node.exe');
+  const viewStat = statSync(viewExe);
+  assert.equal(viewStat.nlink, 1, 'the instance view must be an independent copy');
+  assert.notEqual(viewStat.ino, cacheStat.ino, 'the instance view must not share the cache inode');
+  writeFileSync(viewExe, 'instance-local-mutation\n');
+  assert.equal(readFileSync(viewExe, 'utf8'), 'instance-local-mutation\n',
+    'the instance view must stay writable for the runtime');
+  assert.equal(readFileSync(cacheExe, 'utf8'), 'cached-node-copy\n',
+    'writing the instance view must never change the shared cache');
+  assert.equal(createHash('sha256').update(readFileSync(cacheExe)).digest('hex'), cacheHash,
+    'the shared cache hash must be unchanged after an instance view write');
+  assert.equal(launcher(box, ['cache', 'verify', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']).code, 0,
+  'the shared cache must still verify after an instance view write');
+
+  chmodSync(cacheExe, 0o666);
+  writeFileSync(cacheExe, 'tampered\n');
+  assert.equal(launcher(box, ['cache', 'verify', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']).code, 1,
+  'verify must detect a modified cache file');
+  writeFileSync(cacheExe, 'cached-node-copy\n');
+  chmodSync(join(cacheRoot, 'node', '1.0.0', 'install.json'), 0o666);
+  rmSync(join(cacheRoot, 'node', '1.0.0', 'install.json'));
+  assert.equal(launcher(box, ['cache', 'verify', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']).code, 1,
+  'verify must detect a missing required cache file');
+});
+
 test('task-1829: MXC materializes managed content without touching the instance override', () => {
   const box = sandbox('mxc-view');
   const cacheRoot = join(box.root, 'runtime-cache');
@@ -1008,8 +1078,10 @@ test('task-1829: MXC materializes managed content without touching the instance 
   assert.ok(existsSync(cacheExecutable));
   const cacheStat = statSync(cacheExecutable);
   const viewStat = statSync(viewExecutable);
-  assert.ok(viewStat.ino === cacheStat.ino || viewStat.nlink > 1,
-    'the instance MXC view must share cache bytes instead of copying a full 533 MiB tree');
+  assert.equal(viewStat.nlink, 1,
+    'the instance MXC view must be a copy, never a hard link that writes through to the cache');
+  assert.notEqual(viewStat.ino, cacheStat.ino,
+    'the instance MXC view must not share the cache inode');
 });
 
 test('task-1829: two instances keep independent MXC overrides and both protect the cache', () => {
