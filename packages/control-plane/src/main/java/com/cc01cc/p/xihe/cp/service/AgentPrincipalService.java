@@ -567,7 +567,11 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                      // PLAN-0629: the workspace-scoped roles that authorize this row.
                                      java.util.List<UUID> roleIds,
                                      // D-1109: provenance of the frozen cap (null = no cap row).
-                                     String capSource) {}
+                                     String capSource,
+                                     // task-1854: the subject's model intent must be on this list —
+                                     // the first-run wizard verifies the seeded Lead through it.
+                                     String defaultModelProvider,
+                                     String defaultModelName) {}
     /**
      * One bindable-candidate row. {@code origin} distinguishes the builtin system preset from an
      * ordinary organization member without reintroducing a second management axis.

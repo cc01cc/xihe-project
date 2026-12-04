@@ -5,9 +5,9 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**475** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 377 · 服务间 98
+- 规模：**479** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 378 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（470 / 475 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（474 / 479 个操作带 tag）。
 
 ## public（359 operations · 公开 · 17 tags）
 
@@ -186,7 +186,7 @@
 | `POST /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories` | `createWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Write one agent memory assertion (subject-level route preferred) | 公开 |
 | `PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `updateWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Edit one agent memory assertion (subject-level route preferred) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List the child sessions this Workspace Agent has been delegated (workspace-level honest count) | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List sessions delegated to this Workspace Agent | 公开 |
 
 ### session（42）
 
@@ -455,7 +455,7 @@
 | `POST /api/v1/telemetry/logs` | `ingestTelemetry` | `bearerAuth` | Ingest telemetry events | 公开 |
 | `GET /api/v1/version` | `deploymentVersion` | `bearerAuth` | Deployment identity and module versions | 公开 |
 
-## internal（98 operations · 服务间 · 3 tags）
+## internal（101 operations · 服务间 · 3 tags）
 
 ### service-agent（22）
 
@@ -527,7 +527,7 @@
 | `POST /internal/v1/runtime/workspaces/{workspaceId}/release` | `releaseRuntimeWorkspace` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/runtime/workspaces/{workspaceId}/status` | `getRuntimeWorkspaceStatus` | `bearerAuth` | — | 服务间 |
 
-### service-misc（38）
+### service-misc（41）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -536,6 +536,9 @@
 | `GET /internal/v1/chat/runs/{runId}/approval/waiting` | `getChatRunWaitingApproval` | `bearerAuth` | The Agent approval resume claim read mouth — the run's current approval fact envelope | 服务间 |
 | `GET /internal/v1/chat/runs/{runId}/guidance/pending` | `getPendingChatRunGuidance` | `bearerAuth` | Pending Guidance for the Agent runner at the tool-batch boundary | 服务间 |
 | `POST /internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume` | `consumeChatRunGuidance` | `bearerAuth` | Acknowledge Guidance as injected into the next planning step | 服务间 |
+| `GET /internal/v1/chat/runs/{runId}/inter-session-messages` | `listInterSessionMessages` | `bearerAuth` | Explicitly list directed messages for the calling run's session | 服务间 |
+| `POST /internal/v1/chat/runs/{runId}/inter-session-messages` | `sendInterSessionMessage` | `bearerAuth` | Send one directed inter-session message from the calling run | 服务间 |
+| `POST /internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject` | `injectInterSessionMessage` | `bearerAuth` | Mark one directed message as explicitly pulled into the calling run | 服务间 |
 | `GET /internal/v1/chat/runs/{runId}/participants` | `agentHandoffRunParticipants` | `bearerAuth` | Session roster as the calling run sees it (display names for the hand-off face) | 服务间 |
 | `POST /internal/v1/chat/runs/{runId}/to` | `agentHandoffRunTo` | `bearerAuth` | Agent-initiated TO - hand the session to participants of the same session | 服务间 |
 | `GET /internal/v1/chat/runs/{runId}/user-questions/waiting` | `getChatRunWaitingQuestion` | `bearerAuth` | The Agent resume claim read mouth — the run's current waiting-question envelope | 服务间 |
@@ -570,7 +573,7 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（18 operations · 未归组，按 path 前缀兜底）
+## 其它（19 operations · 未归组，按 path 前缀兜底）
 
 ### /api/v1（5）
 
@@ -581,6 +584,12 @@
 | `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
+
+### harness（1）
+
+| METHOD path | operationId | security | summary | 面 |
+| --- | --- | --- | --- | --- |
+| `POST /api/v1/harness/sessions/{sourceSessionId}/replay` | `replayHarnessSession` | `bearerAuth` | Replay one imported harness session from its CP raw snapshot | 公开 |
 
 ### instance（2）
 

@@ -73,7 +73,7 @@ class AgentPrincipalBindingAuthorityTest {
         return new AgentPrincipalService.WorkspaceAgentView(
                 id, "bl352subject", null, null, Instant.now(), AgentPrincipal.ORIGIN_USER,
                 null, true, false, null, null,
-                List.of(), "explicit");
+                List.of(), "explicit", null, null);
     }
 
     private CpApiException expectProblem(HttpStatus status, String code) {

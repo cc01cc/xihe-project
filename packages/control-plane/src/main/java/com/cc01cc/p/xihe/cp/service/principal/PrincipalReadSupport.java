@@ -43,7 +43,9 @@ class PrincipalReadSupport {
                                 principal.getContextPolicy() == null
                                         ? null : principal.getContextPolicy().deepCopy(),
                                 rolesByPrincipal.getOrDefault(principal.getId(), List.of()),
-                                binding.getCapSource()))
+                                binding.getCapSource(),
+                                principal.getDefaultModelProvider(),
+                                principal.getDefaultModelName()))
                         .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                                 "AGENT_PRINCIPAL_INCONSISTENT", "Workspace Agent binding has no principal")))
                 .forEach(view -> merged.put(view.principalId(), view));
@@ -100,7 +102,9 @@ class PrincipalReadSupport {
                 principal.getContextPolicy() == null ? null : principal.getContextPolicy().deepCopy(),
                 roleIds,
                 // no cap binding ⇒ no stored provenance; the view answers null (bound=false).
-                null);
+                null,
+                principal.getDefaultModelProvider(),
+                principal.getDefaultModelName());
     }
 
     java.util.Map<UUID, List<UUID>> roleBindingsByPrincipal(UUID workspaceId) {

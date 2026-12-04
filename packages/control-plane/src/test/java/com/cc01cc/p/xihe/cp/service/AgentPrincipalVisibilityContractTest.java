@@ -109,7 +109,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     // -----------------------------------------------------------------------------------------
     // D-174 (no tiers) as amended by PLAN-0750 M2 (G13=(a)): GET /agent-principals without
     // workspaceId — N1 holders see everything, everyone else the rows THEY CREATED
-    // (created_by_user_id = self; user-level rows carry no owner_user_id, G2=(b)).
+    // (created_by_user_id = self). V247 additionally resolves an Agent Owner for every row;
+    // created_by stays provenance and never substitutes for the owner column.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -167,6 +168,47 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         assertTrue(agents.stream().noneMatch(item -> item.containsKey("source")),
                 "D-174: the tier source badge left the wire");
         assertTrue(agents.stream().noneMatch(item -> item.containsKey("scope")));
+    }
+
+    /**
+     * task-1854: the first-run wizard verifies the seeded Lead through this list. A bound principal
+     * with a model intent must project it; a principal without one must keep the keys present and
+     * null so the wizard still fails closed instead of treating absence as a model.
+     */
+    @Test
+    void workspaceAgentListProjectsDefaultModelIntentAndKeepsMissingAsNull() {
+        User owner = newUser("model-projection-owner");
+        grantDefaultService.ensureUserDefault(owner);
+        Workspace workspace = workspaceFixture.createOwnedWorkspace(
+                "Model projection ws", owner.getId().toString());
+        workspaces.add(workspace.getId());
+
+        UUID withModel = createCreatorRow(owner, "ModelBound");
+        AgentPrincipal boundPrincipal = principalRepository.findById(withModel).orElseThrow();
+        boundPrincipal.setDefaultModelProvider("deepseek");
+        boundPrincipal.setDefaultModelName("deepseek-flash");
+        principalRepository.saveAndFlush(boundPrincipal);
+        UUID withoutModel = createCreatorRow(owner, "ModelMissing");
+        bindViaApi(owner, workspace.getId(), withModel);
+        bindViaApi(owner, workspace.getId(), withoutModel);
+
+        List<Map<String, Object>> agents = listAgents(owner, workspace);
+        Map<String, Object> boundRow = agents.stream()
+                .filter(item -> withModel.toString().equals(String.valueOf(item.get("principalId"))))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("model-bound principal not listed: " + agents));
+        assertEquals("deepseek", boundRow.get("defaultModelProvider"), agents.toString());
+        assertEquals("deepseek-flash", boundRow.get("defaultModelName"), agents.toString());
+
+        Map<String, Object> missingRow = agents.stream()
+                .filter(item -> withoutModel.toString().equals(String.valueOf(item.get("principalId"))))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("model-missing principal not listed: " + agents));
+        assertTrue(missingRow.containsKey("defaultModelProvider"),
+                "the key must be present so the wizard can distinguish null from an old server");
+        assertTrue(missingRow.containsKey("defaultModelName"));
+        assertNull(missingRow.get("defaultModelProvider"));
+        assertNull(missingRow.get("defaultModelName"));
     }
 
     // -----------------------------------------------------------------------------------------
@@ -248,7 +290,10 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
                 shared.getId());
         assertEquals(HttpStatus.FORBIDDEN, wsAdminDenied.getStatusCode(),
                 String.valueOf(wsAdminDenied.getBody()));
-        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", wsAdminDenied.getBody().get("code"));
+        // task-1855 moved lifecycle writes behind AgentLifecycleService, which owns the single
+        // authority answer for every door. The 403 semantic is unchanged; only the code string is
+        // the lifecycle service's (AGENT_PRINCIPAL_MANAGE_FORBIDDEN stays on the legacy read face).
+        assertEquals("AGENT_LIFECYCLE_FORBIDDEN", wsAdminDenied.getBody().get("code"));
         assertNull(principalRepository.findById(ordinary).orElseThrow().getDisabledAt());
     }
 
@@ -373,9 +418,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // PLAN-0750 M2 (G13=(a)): the personal view filters on created_by_user_id = self. A
-    // user-level principal carries no owner_user_id (G2=(b)), so before this change the lists
-    // hid every freshly created agent. Visibility only — no owner write, no binding, no atom
+    // PLAN-0750 M2 (G13=(a)): the personal view filters on created_by_user_id = self. Before
+    // this change the lists filtered on an owner column user-level rows did not set, so every
+    // freshly created agent was hidden. Visibility only — no owner write, no binding, no atom
     // change (the management arm still sees everything; A/B = flipping the filter back to
     // owner-only turns these tests red).
     // -----------------------------------------------------------------------------------------
@@ -386,8 +431,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         User bob = newUser("m2-bob");
         grantDefaultService.ensureUserDefault(alice);
         grantDefaultService.ensureUserDefault(bob);
-        // The real user-level door: no workspace header → CREATE_OWN_AGENT → 201, owner stays
-        // NULL (G2=(b)) — the row is visible to its creator via created_by_user_id alone.
+        // The real user-level door: no workspace header → CREATE_OWN_AGENT → 201. V247 freezes
+        // the creator as Agent Owner; created_by_user_id alone also keeps it in the creator's list.
         ResponseEntity<Map> created = exchange(HttpMethod.POST,
                 "/api/v1/agent-principals", globalToken(alice), Map.of("name", "AliceUserLevel"));
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
@@ -521,6 +566,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         ordinary.setName("PlatformAgentSingle");
         ordinary.setTemplateSnapshot(objectMapper.createObjectNode());
         ordinary.setCreatedByUserId(alice.getId().toString());
+        ordinary.setAgentOwnerUserId(alice.getId());
         UUID principalId = principalRepository.saveAndFlush(ordinary).getId();
         principals.add(principalId);
 
@@ -652,6 +698,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
+        // V247 makes the owner a NOT NULL, ACTIVE-human column: this fixture row must carry the
+        // same resolver default the production create path would freeze (creator is ACTIVE here).
+        principal.setAgentOwnerUserId(creator.getId());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
         principals.add(principalId);
         return principalId;
@@ -672,17 +721,22 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         principal.setName("OrdinarySharedAgent");
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
+        principal.setAgentOwnerUserId(creator.getId());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
         principals.add(principalId);
         return principalId;
     }
 
-    /** M2 (G13=(a)) fixture shape: no owner column at all, as the user-level door leaves it. */
+    /**
+     * M2 (G13=(a)) fixture shape: a user-level row. V247 makes the owner a NOT NULL, ACTIVE-human
+     * column, so the fixture freezes the creator exactly as the real door's resolver does.
+     */
     private UUID createUserLevelPrincipal(User creator, String name) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
+        principal.setAgentOwnerUserId(creator.getId());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
         principals.add(principalId);
         return principalId;

@@ -661,7 +661,7 @@ paths:
     get:
       tags: [agent]
       operationId: listWorkspaceAgentSpawnSessions
-      summary: List the child sessions this Workspace Agent has been delegated (workspace-level honest count)
+      summary: List sessions delegated to this Workspace Agent
       description: |
         task-134 (D-1785): the **workspace-level** read face for "how many child sessions has this
         Agent been delegated". The existing session list is the CALLER's visible set (owner, or an
@@ -4196,6 +4196,75 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /internal/v1/chat/runs/{runId}/inter-session-messages:
+    get:
+      tags: [service-misc]
+      operationId: listInterSessionMessages
+      summary: Explicitly list directed messages for the calling run's session
+      description: |
+        task-1880: the Agent read face for durable inter-session messages. The run in the path
+        supplies session, workspace and owner; no request field can name a different source.
+        The target Session must belong to the same root session tree, workspace and owner.
+        Every row has `contextEligible=false`; listing does not inject. Use the explicit inject
+        route to record `injected_at` / `injected_run_id` for one message.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: runId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Directed messages newest first
+          content: { application/json: { schema: { $ref: '#/components/schemas/InterSessionMessageList' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [service-misc]
+      operationId: sendInterSessionMessage
+      summary: Send one directed inter-session message from the calling run
+      description: |
+        task-1880: the Agent write face. The path run is the actor and provenance source;
+        `fromSessionId` / `fromRunId` are derived by CP and cannot be supplied. Both Sessions
+        must be active, non-archived, in the same workspace, owner and root session tree.
+        The persisted row defaults to `contextEligible=false`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: runId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InterSessionMessageSendRequest' } } }
+      responses:
+        '201':
+          description: Created directed message
+          content: { application/json: { schema: { $ref: '#/components/schemas/InterSessionMessage' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject:
+    post:
+      tags: [service-misc]
+      operationId: injectInterSessionMessage
+      summary: Mark one directed message as explicitly pulled into the calling run
+      description: |
+        task-1880: idempotent explicit pull. The run must be the message's target Session's run.
+        The first call records `injectedAt` / `injectedRunId`; later calls return the same
+        `injected=false` answer. Message bodies are never auto-injected by list or send.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: runId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: messageId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Injection result
+          content: { application/json: { schema: { $ref: '#/components/schemas/InterSessionMessageInjectionResult' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/health:
     get: { tags: [system], operationId: health, summary: Liveness probe, security: [], responses: { '200': { description: Healthy } } }
   /api/v1/status:
@@ -10587,7 +10656,7 @@ components:
         effective: { type: array, items: { $ref: '#/components/schemas/WorkspaceRuntimeEnvEffectiveKey' }, description: 'Keys the next job receives after workspace declaration + instance defaults; keys and provenance only, never values.' }
         policy: { $ref: '#/components/schemas/WorkspaceRuntimeEnvPolicy' }
     WorkspaceAgentPermission: { type: object, additionalProperties: false, required: [actionClass], properties: { actionClass: { type: string }, resource: { type: string, default: '*' } } }
-    WorkspaceAgentView: { type: object, required: [principalId, name, createdAt, origin, permissionsSnapshot, bound, disabled, presetIds], properties: { presetIds: { type: array, items: { type: string, format: uuid }, description: 'PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.' }, principalId: { type: string, format: uuid }, name: { type: string }, templateId: { type: [string, 'null'] }, templateName: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, origin: { type: string, enum: [USER, SYSTEM_PRESET], description: 'Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.' }, bound: { type: boolean, description: 'D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller''s own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.' }, disabled: { type: boolean, description: 'D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.' }, permissionsSnapshot: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.' }, capSource: { type: [string, 'null'], description: 'D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).' }, isDefault: { type: boolean, description: 'task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.' } } }
+    WorkspaceAgentView: { type: object, required: [principalId, name, createdAt, origin, permissionsSnapshot, bound, disabled, presetIds], properties: { presetIds: { type: array, items: { type: string, format: uuid }, description: 'PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.' }, principalId: { type: string, format: uuid }, name: { type: string }, templateId: { type: [string, 'null'] }, templateName: { type: [string, 'null'] }, createdAt: { type: string, format: date-time }, origin: { type: string, enum: [USER, SYSTEM_PRESET], description: 'Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.' }, bound: { type: boolean, description: 'D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller''s own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.' }, disabled: { type: boolean, description: 'D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.' }, hooks: { type: [object, 'null'], description: 'PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.' }, permissionsSnapshot: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.' }, capSource: { type: [string, 'null'], description: 'D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).' }, isDefault: { type: boolean, description: 'task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.' }, defaultModelProvider: { type: [string, 'null'], description: 'task-1854: the principal model intent provider, projected so the first-run wizard can verify the seeded Lead without opening the principal detail. Always present on the wire; null means no model intent (the wizard fails closed). The principal never holds a provider connection.' }, defaultModelName: { type: [string, 'null'], description: 'task-1854: the principal model intent model half; always present on the wire and null when unset. Set together with defaultModelProvider.' } } }
     WorkspaceAgentListResponse: { type: object, required: [agents], properties: { agents: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentView' } }, bindableCandidates: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentBindableCandidateView' }, description: 'task-930: present ONLY when the request sets includeBindable=true; omitted otherwise, so the default envelope stays exactly {agents}.' } } }
     WorkspaceAgentBindableCandidateView:
       type: object
@@ -10905,6 +10974,44 @@ components:
     AgentHandoffRosterView: { type: object, additionalProperties: false, required: [runId, participants], properties: { runId: { type: string, format: uuid }, participants: { type: array, items: { $ref: '#/components/schemas/AgentHandoffRosterPeer' } } } }
     AgentHandoffFailure: { type: object, additionalProperties: false, required: [participantId, reason], description: 'One target that did not get a run, with the reason the dispatch recorded.', properties: { participantId: { type: string, format: uuid }, reason: { type: string, description: 'Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / failed.' }, detail: { type: [string, 'null'], description: 'Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session).' } } }
     AgentHandoffView: { type: object, additionalProperties: false, required: [runId, roundId, messageId, to, cc], description: 'Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets == to.requested.', properties: { runId: { type: string, format: uuid, description: 'The calling run.' }, roundId: { type: string, description: 'wake:to:agent:{runId} - the audit round prefix.' }, messageId: { type: [string, 'null'], format: uuid, description: 'The announced assistant message, or null when nothing was acted on.' }, unresolvedNames: { type: array, items: { type: string }, description: 'task-40 S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.' }, to: { type: object, additionalProperties: false, required: [requested, runIds, failedTargets, deferredTargets, notifiedTargets, suppressedTargets], properties: { requested: { type: integer }, runIds: { type: array, items: { type: string, format: uuid } }, failedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, deferredTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, notifiedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, suppressedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } } } }, cc: { type: object, additionalProperties: false, required: [notified, ignored], properties: { notified: { type: array, items: { type: string, format: uuid } }, ignored: { type: array, items: { type: string, format: uuid }, description: 'Not in the session roster, or disabled; each drop is logged with the existing wake_dispatch reason vocabulary.' } } } } }
+    InterSessionMessage:
+      type: object
+      additionalProperties: false
+      required: [messageId, rootSessionId, fromSessionId, toSessionId, body, contextEligible, createdAt]
+      properties:
+        messageId: { type: string, format: uuid }
+        rootSessionId: { type: string, format: uuid }
+        fromSessionId: { type: string, format: uuid }
+        fromRunId: { type: string, format: uuid, description: Present when the sender was a Run. }
+        toSessionId: { type: string, format: uuid }
+        body: { type: string, maxLength: 8000, description: 'Untrusted text; render as plain text, never as executable content.' }
+        contextEligible: { type: boolean, const: false, description: The message is never auto-injected; explicit pull records the injection pair. }
+        createdAt: { type: string, format: date-time }
+        injectedAt: { type: string, format: date-time }
+        injectedRunId: { type: string, format: uuid }
+    InterSessionMessageList:
+      type: object
+      additionalProperties: false
+      required: [runId, items]
+      properties:
+        runId: { type: string, format: uuid }
+        items: { type: array, items: { $ref: '#/components/schemas/InterSessionMessage' } }
+    InterSessionMessageSendRequest:
+      type: object
+      additionalProperties: false
+      required: [targetSessionId, body]
+      description: No actor field by design; the calling run in the path supplies sender provenance.
+      properties:
+        targetSessionId: { type: string, format: uuid }
+        body: { type: string, minLength: 1, maxLength: 8000 }
+    InterSessionMessageInjectionResult:
+      type: object
+      additionalProperties: false
+      required: [runId, messageId, injected]
+      properties:
+        runId: { type: string, format: uuid }
+        messageId: { type: string, format: uuid }
+        injected: { type: boolean, description: True only for the first successful explicit pull. }
     FollowUpItem: { type: object, additionalProperties: false, required: [queueItemId, queueSequence, status, content, attachments, branchId, createdAt, updatedAt], properties: { queueItemId: { type: string, format: uuid }, queueSequence: { type: integer, format: int64 }, status: { type: string, enum: [queued, paused, admitted, completed, withdrawn] }, content: { type: [string, 'null'] }, attachments: { type: array, items: { type: object, additionalProperties: false, required: [id, name, type, size], properties: { id: { type: string, format: uuid }, name: { type: string }, type: { type: [string, 'null'] }, size: { type: integer, format: int64 }, url: { type: [string, 'null'] } } } }, branchId: { type: string, format: uuid }, anchorRunId: { type: [string, 'null'], format: uuid }, pauseReason: { type: [string, 'null'] }, childRunId: { type: [string, 'null'], format: uuid }, childMessageId: { type: [string, 'null'], format: uuid }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time }, sourceKind: { type: [string, 'null'], enum: [human, agent_steer, null], description: 'task-188 S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.' }, fromSessionId: { type: [string, 'null'], format: uuid, description: 'the steering (tree root) Session for agent_steer rows; null otherwise' }, expectedRevision: { type: [integer, 'null'], minimum: 0, description: 'ADVISORY-ONLY echo (D-1830): the board revision the steering Lead assumed. Persisted and returned so a reader can see what the interjection was written against; NOTHING gates on it.' } } }
     SessionBranch: { type: object, additionalProperties: false, required: [branchId, createdAt], properties: { branchId: { type: string, format: uuid }, parentBranchId: { type: [string, 'null'], format: uuid, description: Branch that owns the fork-point Message/Run; it can be an ancestor of the requested sourceBranchId. }, forkPointMessageId: { type: [string, 'null'], format: uuid }, forkPointRunId: { type: [string, 'null'], format: uuid }, createdAt: { type: string, format: date-time } } }
     SessionBranchCreatedResponse: { type: object, additionalProperties: false, required: [branchId, parentBranchId, forkPointMessageId], properties: { branchId: { type: string, format: uuid }, parentBranchId: { type: string, format: uuid }, forkPointMessageId: { type: string, format: uuid } } }

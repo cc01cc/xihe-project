@@ -527,6 +527,11 @@ public class WorkspaceAgentController {
         // task-1669: one server-side default read face. The value is the resolved config chain,
         // not a local guess and not a resurrected workspace_agents flag.
         result.put("isDefault", view.principalId().toString().equals(defaultPrincipalId));
+        // task-1854: the first-run wizard verifies the seeded Lead's model through this list;
+        // omitting the pair made a bound principal read as "unbound". Nulls stay null so the
+        // wizard still fails closed when no model intent exists.
+        result.put("defaultModelProvider", view.defaultModelProvider());
+        result.put("defaultModelName", view.defaultModelName());
         // BL-326 / BL-320 L2 (2026-11-05): `presetIds` is `required` in the published WorkspaceAgentView
         // and the service record computes it (PLAN-0629: "the workspace-scoped presets that authorize
         // this row"), but this hand-written serializer never emitted it — `git log -S'roleIds'` on this
