@@ -5,8 +5,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { nextTick } from "vue";
 import type * as ConfigModule from "../../../../stores/config";
 import { useChatStore } from "../stores/chat.ts";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import InputArea from "../components/InputArea.vue";
 import ComposerModelChip from "../components/ComposerModelChip.vue";
+import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
  * task-133（DSD-1508 ①② / DSD-1507 ④）：composer 的三个「有源才说、无源不占位」判据。
@@ -43,6 +45,19 @@ const modelSource = vi.hoisted(() => ({
     },
 }));
 
+const providerConnections = vi.hoisted(() => ({
+    value: [] as {
+        id: string;
+        operation: string;
+        providerId: string;
+        enabled: boolean;
+        status: string;
+        manualModels: string[];
+    }[],
+    loaded: true,
+    error: false,
+}));
+
 vi.mock("../../../../stores/config", async (importOriginal) => {
     const actual = await importOriginal<typeof ConfigModule>();
     return {
@@ -51,6 +66,10 @@ vi.mock("../../../../stores/config", async (importOriginal) => {
             getEffectiveModel: () => modelBinding.value,
             getChatModelSource: () => modelSource.value,
             ensureChatModelSource: async () => {},
+            providerConnections: providerConnections.value,
+            providerConnectionsLoaded: providerConnections.loaded,
+            providerConnectionsError: providerConnections.error,
+            loadProviderConnections: async () => {},
         }),
     };
 });
@@ -97,8 +116,51 @@ const stubs = {
 
 const CHIP = '[data-testid="composer-model-chip"]';
 
+function participant(overrides: Partial<SessionParticipantView> = {}): SessionParticipantView {
+    return {
+        participantId: "p-primary",
+        principalKind: "AGENT",
+        principalId: "agent-primary",
+        displayName: "Alpha",
+        role: "PRIMARY",
+        orderIndex: 10,
+        wakePolicy: "ALL_MESSAGES",
+        respondPolicy: "ALWAYS",
+        disabledAt: null,
+        ...overrides,
+    };
+}
+
+function seedRoster(participants: SessionParticipantView[]): void {
+    const roster = useSessionParticipantsStore();
+    roster.sessionId = "meta-session";
+    roster.participants = participants;
+    roster.error = "";
+    roster.forbidden = false;
+}
+
+function readyConnection(model = "gpt-5"): void {
+    providerConnections.value = [
+        {
+            id: "conn-ready",
+            operation: "chat",
+            providerId: "openai",
+            enabled: true,
+            status: "READY",
+            manualModels: [model],
+        },
+    ];
+    providerConnections.loaded = true;
+    providerConnections.error = false;
+}
+
 // task-1366：多 TO 时 chip 只说「本次将作答 N 个模型」并在 title 列全，不再暗示「主智能体」。
 it("reports the answering set size when multiple TO targets are selected", async () => {
+    seedRoster([
+        participant({ displayName: "Alpha" }),
+        participant({ participantId: "p-2", principalId: "agent-2", displayName: "Beta" }),
+    ]);
+    readyConnection();
     modelSource.value = {
         status: "ready",
         provider: "openai",
@@ -112,7 +174,7 @@ it("reports the answering set size when multiple TO targets are selected", async
     });
     await flushPromises();
     const chip = wrapper.find(CHIP);
-    expect(chip.text()).toBe("作答模型：本次将作答 2 个模型");
+    expect(chip.text()).toBe("模型：本次将使用 2 个模型");
     expect(chip.attributes("title")).toContain("Alpha、Beta");
 });
 
@@ -147,6 +209,14 @@ function readySource(partial: Partial<typeof modelSource.value>) {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    const roster = useSessionParticipantsStore();
+    roster.sessionId = "meta-session";
+    roster.participants = [participant()];
+    roster.error = "";
+    roster.forbidden = false;
+    providerConnections.value = [];
+    providerConnections.loaded = true;
+    providerConnections.error = false;
     modelBinding.value = null;
     modelSource.value = {
         status: "ready",
@@ -242,6 +312,126 @@ describe("task-133 元信息行：有值才渲染", () => {
 });
 
 describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
+    it("session complete + participant null -> ready（会话层绑定优先）", async () => {
+        seedRoster([participant({ defaultModelProvider: null, defaultModelName: null })]);
+        readyConnection();
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "session",
+            inDiscoveredList: true,
+        });
+        const chip = mountInputArea().find(CHIP);
+        expect(chip.text()).toBe("模型：deepseek · deepseek-flash · 会话设置");
+        expect(chip.attributes("data-bound")).toBe("true");
+        expect(chip.attributes("data-source")).toBe("session");
+        expect(chip.classes()).not.toContain("border-dashed");
+    });
+
+    it("session none + participant complete -> ready（主体默认回退）", async () => {
+        seedRoster([
+            participant({
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            }),
+        ]);
+        readyConnection("deepseek-flash");
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "agent-principal",
+            inDiscoveredList: true,
+        });
+        const chip = mountInputArea().find(CHIP);
+        expect(chip.text()).toBe("模型：deepseek · deepseek-flash · 智能体默认");
+        expect(chip.attributes("data-bound")).toBe("true");
+        expect(chip.attributes("data-source")).toBe("agent-principal");
+    });
+
+    it("both none -> agent-unbound（点名可修复主体）", async () => {
+        seedRoster([participant({ defaultModelProvider: null, defaultModelName: null })]);
+        readyConnection();
+        const wrapper = mountInputArea();
+        const chip = wrapper.find(CHIP);
+        expect(chip.text()).toBe("Alpha · 智能体未绑定模型 · 为它选一个");
+        expect(chip.attributes("data-bound")).toBe("false");
+        expect(chip.attributes("data-source")).toBe("agent-unbound");
+        expect(chip.classes()).toContain("border-amber-500/60");
+        await chip.trigger("click");
+        await flushPromises();
+        expect(wrapper.emitted("settings")).toBeUndefined();
+        expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toBe(
+            "智能体未绑定模型 · 为它选一个",
+        );
+        await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
+        expect(wrapper.emitted("settings")).toHaveLength(1);
+    });
+
+    it("source loading/unavailable 不能误报未绑定", async () => {
+        seedRoster([participant({ defaultModelProvider: null, defaultModelName: null })]);
+        readyConnection();
+        modelSource.value = {
+            status: "loading",
+            provider: null,
+            model: null,
+            source: "none",
+            inDiscoveredList: null,
+        };
+        const loadingChip = mountInputArea().find(CHIP);
+        expect(loadingChip.text()).toBe("正在判定模型来源…");
+        expect(loadingChip.attributes("data-bound")).toBe("true");
+        expect(loadingChip.attributes("data-source")).toBe("loading");
+
+        modelSource.value = {
+            status: "unavailable",
+            provider: null,
+            model: null,
+            source: "none",
+            inDiscoveredList: null,
+        };
+        const unknownChip = mountInputArea().find(CHIP);
+        expect(unknownChip.text()).toBe("来源未知");
+        expect(unknownChip.attributes("data-source")).toBe("unknown");
+        expect(unknownChip.classes()).not.toContain("border-amber-500/60");
+    });
+
+    it("显式多 TO 与默认 PRIMARY 都跟随 source 的一级状态", async () => {
+        seedRoster([
+            participant({ defaultModelProvider: null, defaultModelName: null }),
+            participant({
+                participantId: "p-lead",
+                principalId: "agent-lead",
+                displayName: "Lead",
+                role: "MEMBER",
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            }),
+        ]);
+        readyConnection();
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "session",
+            inDiscoveredList: true,
+        });
+        const primaryChip = mountInputArea().find(CHIP);
+        expect(primaryChip.attributes("data-bound")).toBe("true");
+        expect(primaryChip.attributes("data-source")).toBe("session");
+        expect(primaryChip.classes()).not.toContain("border-amber-500/60");
+
+        const explicit = mount(ComposerModelChip, {
+            props: {
+                sessionId: "meta-session",
+                responderIds: ["p-primary"],
+                responderNames: ["Alpha"],
+            },
+            global: { plugins: [sourceI18n] },
+        }).find(CHIP);
+        expect(explicit.attributes("data-bound")).toBe("true");
+        expect(explicit.attributes("data-source")).toBe("session");
+        expect(explicit.text()).toBe("模型：deepseek · deepseek-flash · 会话设置");
+    });
+
     it("会话覆盖命中时按 session 来源出文案，点击先给出本会话来源再交给宿主页", async () => {
         readySource({
             provider: "openai",
@@ -252,12 +442,12 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
         expect(chip.exists()).toBe(true);
-        expect(chip.text()).toBe("作答模型：openai · gpt-5 · 会话设置");
+        expect(chip.text()).toBe("模型：openai · gpt-5 · 会话设置");
         expect(chip.attributes("data-bound")).toBe("true");
         expect(chip.attributes("data-source")).toBe("session");
         expect(chip.attributes("data-in-catalog")).toBe("true");
         expect(chip.attributes("title")).toBe(
-            "来源：会话设置 · openai · gpt-5 本会话由该模型作答；TO/CC 决定谁来读，不改变模型。 点此打开模型设置",
+            "来源：会话设置 · openai · gpt-5 本会话使用该模型；TO/CC 决定谁来读，不改变模型。 点此打开模型设置",
         );
         expect(chip.attributes("aria-label")).toContain("openai · gpt-5 · 会话设置");
         expect(chip.classes()).not.toContain("border-dashed");
@@ -286,7 +476,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
         expect(chip.text()).toBe(
-            "作答模型：anthropic · claude-experimental · 会话设置 · 本地清单未发现",
+            "模型：anthropic · claude-experimental · 会话设置 · 本地清单未发现",
         );
         expect(chip.attributes("data-bound")).toBe("true");
         expect(chip.attributes("data-in-catalog")).toBe("false");
@@ -304,7 +494,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
             inDiscoveredList: true,
         });
         const wrapper = mountInputArea();
-        expect(wrapper.find(CHIP).text()).toBe("作答模型：deepseek · deepseek-flash · 智能体默认");
+        expect(wrapper.find(CHIP).text()).toBe("模型：deepseek · deepseek-flash · 智能体默认");
         expect(wrapper.find(CHIP).attributes("data-source")).toBe("agent-principal");
 
         readySource({
@@ -315,9 +505,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         });
         // 替身是普通对象（非响应式），换来源后重新挂载一次即可重新求值 computed。
         const profileWrapper = mountInputArea();
-        expect(profileWrapper.find(CHIP).text()).toBe(
-            "作答模型：google · gemini-2.0-flash · 全局配置",
-        );
+        expect(profileWrapper.find(CHIP).text()).toBe("模型：google · gemini-2.0-flash · 全局配置");
         expect(profileWrapper.find(CHIP).attributes("data-source")).toBe("llm-profile");
         expect(profileWrapper.find(CHIP).attributes("data-in-catalog")).toBe("unknown");
     });
@@ -325,21 +513,20 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     it("全无来源时是警示态：虚线 + amber，aria 写明发送前需绑定", async () => {
         const wrapper = mountInputArea();
         const chip = wrapper.find(CHIP);
-        // task-1410 N4：主语是作答智能体，且说清缺的是「可用模型连接」。
-        expect(chip.text()).toBe("无可用模型连接");
+        expect(chip.text()).toBe("未配置模型连接 · 去配置");
         expect(chip.attributes("data-bound")).toBe("false");
-        expect(chip.attributes("data-source")).toBe("none");
+        expect(chip.attributes("data-source")).toBe("no-connection");
         expect(chip.classes()).toContain("border-dashed");
         expect(chip.classes()).toContain("border-amber-500/60");
         expect(chip.attributes("title")).toBe(
-            "来源：无可用来源 · 无可用模型连接 当前没有可用模型连接；点此打开模型设置补上连接",
+            "未配置模型连接 · 去配置 实例还没有模型连接；先创建连接并完成验证。",
         );
-        expect(chip.attributes("aria-label")).toContain("当前没有可用模型连接");
+        expect(chip.attributes("aria-label")).toContain("实例还没有模型连接");
         await chip.trigger("click");
         await flushPromises();
         expect(wrapper.emitted("settings")).toBeUndefined();
         expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toContain(
-            "无可用模型连接",
+            "未配置模型连接 · 去配置",
         );
         await clickDialogButton(wrapper, "composer-model-source-dialog-open-settings");
         expect(wrapper.emitted("settings")).toHaveLength(1);
@@ -382,4 +569,3 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(chip.classes()).not.toContain("border-dashed");
     });
 });
-

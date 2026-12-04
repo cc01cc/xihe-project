@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
 import type { SessionParticipantView } from "../../../../types/participant";
@@ -48,7 +48,6 @@ const { t } = useI18n();
 const query = ref("");
 const open = ref(false);
 const activeIndex = ref(0);
-const inputRef = ref<HTMLInputElement | null>(null);
 const unknownHint = ref(false);
 
 const listId = computed(() => `${props.testid}-listbox`);
@@ -62,13 +61,10 @@ const displayNameOf = (participantId: string) =>
     t("workspace.participantUnknownName");
 
 const selected = computed(() => props.modelValue.map((id) => ({ id, name: displayNameOf(id) })));
-const notifiableCount = computed(
-    () => props.candidates.filter((item) => !item.disabledAt && Boolean(item.displayName)).length,
-);
-const emptySearchHint = computed(() =>
-    selected.value.length === 0 && !query.value.trim()
-        ? t("workspace.recipientSearchHint", { count: notifiableCount.value })
-        : "",
+const fieldHint = computed(() =>
+    [props.hint, t("chat.input.recipientHint")]
+        .filter((part) => part.trim().length > 0)
+        .join(" · "),
 );
 
 /** Candidates for the popover: enabled, named, not already selected. */
@@ -208,10 +204,6 @@ function onKeydown(event: KeyboardEvent): void {
         if (last) remove(last);
     }
 }
-
-function focusInput(): void {
-    void nextTick(() => inputRef.value?.focus());
-}
 </script>
 
 <template>
@@ -222,7 +214,7 @@ function focusInput(): void {
         键盘焦点时才亮），内层不再自绘环 ⇒ 同一时刻只有一套焦点视觉。
     -->
     <div
-        class="flex flex-wrap items-center gap-1.5 border-b border-border/60 px-2 py-0.5 transition-[box-shadow,border-color] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50"
+        class="flex min-h-7 flex-wrap items-center gap-1.5 border-b border-border/60 px-2 py-1 transition-[box-shadow,border-color] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50"
         :data-testid="testid"
     >
         <span class="shrink-0 text-xs text-muted-foreground">{{ label }}</span>
@@ -236,21 +228,24 @@ function focusInput(): void {
             为什么必须自带 TooltipProvider：reka-ui 的 TooltipRoot 注入没有 fallback，不包直接抛错
             （实测记录见 components/settings/SettingsSidebar.vue:308-316）。
         -->
-        <TooltipProvider v-if="hint">
+        <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger as-child>
                     <button
                         type="button"
                         :data-testid="fieldHintTestid + '-trigger'"
+                        :aria-label="fieldHint"
                         class="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
                     >
                         <Info class="size-3" aria-hidden="true" />
-                        <span class="sr-only" :data-testid="fieldHintTestid">{{ hint }}</span>
                     </button>
                 </TooltipTrigger>
-                <TooltipContent side="top">{{ hint }}</TooltipContent>
+                <TooltipContent side="top">{{ fieldHint }}</TooltipContent>
             </Tooltip>
         </TooltipProvider>
+        <span :id="fieldHintTestid" class="sr-only" :data-testid="fieldHintTestid">{{
+            fieldHint
+        }}</span>
         <!-- task-38 C5（DEV-011 §13.2 三级 · 仅阴影）：chip 去掉 border，靠 shadow-xs 建立可点面 -->
         <span
             v-for="entry in selected"
@@ -262,7 +257,7 @@ function focusInput(): void {
             {{ entry.name }}
             <button
                 type="button"
-                class="text-muted-foreground hover:text-foreground"
+                class="ml-0.5 rounded-sm px-0.5 leading-none text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                 :data-testid="`${testid}-chip-remove`"
                 :aria-label="t('chat.input.recipientRemove')"
                 @click="remove(entry.id)"
@@ -270,19 +265,12 @@ function focusInput(): void {
                 ×
             </button>
         </span>
-        <div class="relative min-w-[9rem] flex-1">
-            <span
-                v-if="emptySearchHint"
-                class="pointer-events-none absolute inset-x-0 bottom-3 truncate text-xs text-muted-foreground"
-                :data-testid="`${testid}-search-hint`"
-                >{{ emptySearchHint }}</span
-            >
+        <div class="relative min-w-[7rem] flex-1">
             <!--
                 task-38 C4（DEV-011 §13.3）：内层**不再自绘**焦点环（原 ring-1 / ring-ring/60 已删），
                 只保留 outline-none 压掉 UA 与全局规则 ⇒ 一套焦点视觉由外层行容器承担。
             -->
             <input
-                ref="inputRef"
                 v-model="query"
                 type="text"
                 role="combobox"
@@ -291,9 +279,9 @@ function focusInput(): void {
                 :aria-activedescendant="activeOptionId"
                 aria-autocomplete="list"
                 :aria-label="label"
+                :aria-describedby="fieldHintTestid"
                 :placeholder="placeholder"
                 class="w-full min-w-0 rounded-sm bg-transparent py-0.5 text-xs outline-none placeholder:text-muted-foreground"
-                :class="emptySearchHint ? 'pt-3' : ''"
                 :data-testid="`${testid}-input`"
                 @keydown="onKeydown"
                 @focus="open = query.trim().length > 0"
@@ -353,14 +341,5 @@ function focusInput(): void {
             :data-testid="`${testid}-unknown`"
             >{{ t("chat.input.recipientUnknown") }}</span
         >
-        <button
-            v-if="!query && !selected.length && !emptySearchHint"
-            type="button"
-            class="shrink-0 text-xs text-muted-foreground hover:text-foreground"
-            :data-testid="`${testid}-hint`"
-            @click="focusInput"
-        >
-            {{ t("chat.input.recipientHint") }}
-        </button>
     </div>
 </template>

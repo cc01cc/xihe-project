@@ -11,6 +11,20 @@ import { presentCauseError } from "../../../../lib/errorMessages";
 import { isWorkspaceLessRoute } from "../workspaceLess";
 import type { AttachmentFile, Message } from "../../../../types";
 
+export const MESSAGE_ONLY_NO_RECIPIENT_RECEIPT = "message-only-no-recipient" as const;
+
+export interface MessageOnlyNoRecipientReceipt {
+    kind: typeof MESSAGE_ONLY_NO_RECIPIENT_RECEIPT;
+}
+
+export type MessageWithSendReceipt = Message & {
+    sendReceipt?: MessageOnlyNoRecipientReceipt;
+};
+
+interface SendTargetResult {
+    participantId?: string;
+}
+
 /**
  * 发送闭环 / 分支 / 删除（task-1098 从 `ChatPanel.vue` 逐字外移）。
  *
@@ -47,7 +61,16 @@ export function useChatSend(opts: {
         sendMessage?: (
             content: string,
             options: Record<string, unknown>,
-        ) => Promise<{ runId?: string; messageId?: string; status: Message["runStatus"] } | null>;
+        ) => Promise<{
+            runId?: string;
+            runIds?: string[];
+            messageId?: string;
+            status: Message["runStatus"];
+            notifiedTargets?: SendTargetResult[];
+            failedTargets?: SendTargetResult[];
+            deferredTargets?: SendTargetResult[];
+            suppressedTargets?: SendTargetResult[];
+        } | null>;
         stopStreaming?: () => void;
     } | null>;
 
@@ -165,6 +188,12 @@ export function useChatSend(opts: {
     }) {
         const { content, branchId, asParticipantId, cc, toParticipantIds } = input;
         let { attachments } = input;
+        const hadExplicitRecipient = Boolean(
+            toParticipantIds?.length ||
+            cc?.length ||
+            asParticipantId ||
+            /(?:^|\s)@all(?=\s|$)/i.test(content),
+        );
         if (!authStore.canWriteWorkspace) {
             toast.error(t("workspace.viewerReadOnly"));
             return;
@@ -198,9 +227,20 @@ export function useChatSend(opts: {
         });
         if (!result) return;
 
+        // Prefer CP's target buckets when present; fall back to the explicit request set and
+        // whether a run was actually admitted. The UI must not infer "no recipient" from copy
+        // or from an empty composer alone.
+        const hadServerRecipient = Boolean(
+            result.runIds?.length ||
+            result.notifiedTargets?.length ||
+            result.failedTargets?.length ||
+            result.deferredTargets?.length ||
+            result.suppressedTargets?.length,
+        );
+        const hadRecipient = hadExplicitRecipient || hadServerRecipient;
         // `runId` absent is CP's message-only response (202 { status:"message_only", runId:null }).
         // Keep that message durable-looking without inventing a run or a streaming bubble.
-        const messageOnly = !result.runId;
+        const messageOnly = !result.runId && !result.runIds?.length;
         if (!messageOnly) {
             // Keep this run's client-side transcript through the post-terminal history refresh.
             chatStore.adoptRunId(id, result.runId);
@@ -236,6 +276,18 @@ export function useChatSend(opts: {
         }
         if (messageOnly) {
             await refreshMessageOnly(id, branchId, userMessageId);
+        }
+        const currentUserMessage = chatStore
+            .getMessages(id)
+            .find((message) => message.id === userMessageId);
+        if (currentUserMessage) {
+            if (messageOnly && !hadRecipient) {
+                (currentUserMessage as MessageWithSendReceipt).sendReceipt = {
+                    kind: MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+                };
+            } else {
+                delete (currentUserMessage as MessageWithSendReceipt).sendReceipt;
+            }
         }
         inputRef.value?.clearDraft?.();
         // task-29：首条消息落库即命名（D-1866）⇒ 这一次重读把新标题带回侧栏。

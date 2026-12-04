@@ -226,18 +226,27 @@ const input = ref(""),
 
 /**
  * A message with no TO/CC/mention is a valid plain conversation message. Explain the
- * consequence before sending instead of turning the absence of a recipient into an error.
+ * consequence while a draft exists, and keep a recoverable receipt after sending. It must not
+ * sit permanently under an empty composer: that read as a warning and pushed the actual input
+ * down before the user had done anything.
  */
+const hasDraft = computed(
+    () => input.value.trim().length > 0 || Boolean(attachments.value?.length),
+);
+const hasNoRecipientTarget = computed(
+    () =>
+        activeToTargetIds.value.length === 0 &&
+        ccIds.value.length === 0 &&
+        !hasMentionRecipient(input.value),
+);
 const showNoRecipientHint = computed(
     () =>
         participantsStore.sessionId === props.sessionId &&
         participantsStore.participants !== null &&
         !noAgentRecipient.value &&
-        activeToTargetIds.value.length === 0 &&
-        ccIds.value.length === 0 &&
-        !hasMentionRecipient(input.value),
+        hasNoRecipientTarget.value &&
+        hasDraft.value,
 );
-
 /**
  * B1-04: the follow-up explanation describes what will happen to the **draft in this
  * composer**. After a successful send `clearDraft()` empties both text and attachments,
@@ -617,6 +626,17 @@ function setDraft(text: string) {
     input.value = text;
 }
 
+function recoverForRecipients(content: string): void {
+    input.value = content;
+    void nextTick(() => {
+        const target =
+            document.querySelector<HTMLInputElement>(
+                '[data-testid="chat-composer"] [data-testid="to-targets-input"]',
+            ) ?? document.querySelector<HTMLTextAreaElement>('[data-testid="chat-input"]');
+        target?.focus();
+    });
+}
+
 // task-1584：深链预填（四态 + 全有或全无）搬到 input-area/useComposerPrefill.ts。
 const { prefillDraft } = useComposerPrefill({
     input,
@@ -644,7 +664,14 @@ const { prefillDraft } = useComposerPrefill({
  */
 const recipientsReady = computed(() => participantsStore.participants !== null);
 
-defineExpose({ clearDraft, insertMention, setDraft, prefillDraft, recipientsReady });
+defineExpose({
+    clearDraft,
+    insertMention,
+    setDraft,
+    prefillDraft,
+    recipientsReady,
+    recoverForRecipients,
+});
 </script>
 
 <template>

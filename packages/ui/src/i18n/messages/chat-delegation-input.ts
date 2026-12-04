@@ -58,7 +58,7 @@ export const shardMessages = {
             toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
             // task-88：M1 的「只能选智能体」口径已废弃（task-65 起 CP 接受人类 TO ⇒ 真人只收通知、
             // 不作答）；那条 hint 连同 i18n 键一起删掉，不留一条会骗人的文案。
-            toTargetsLabel: "发送",
+            toTargetsLabel: "发送给",
             // task-50：两条语义说明（用户原话：发送相当于 @ 是重要通知，抄送就是普通抄送通知）。
             // vue-i18n 把 `@` 当 link 语法（同 `:1176` 的 mentioned），字面量必须转义成 {'@'}。
             // task-102：**两条都要回答「会不会被免打扰屏蔽」**——只让 ccHint 说，读者会以为只有抄送免打扰。
@@ -72,10 +72,13 @@ export const shardMessages = {
             ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
             noAgentRecipient: "本会话还没有智能体，无法发送",
             noAgentSendHint: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
-            // P0-02：没有 TO/CC/mention 的普通消息仍会落库，只是不会启动 Agent 回复。
-            // 提示必须常驻在当前接收人状态上，不阻断发送，也不伪装成发送失败。
-            toEmptyHint: "未选择接收人：消息会保存到会话，暂不会有智能体回复",
+            // P0-02 / task-1894：只在草稿存在时预告。发送后的 message-only 回执属于
+            // transcript 的消息级状态，不得常驻 composer。
+            toEmptyHint:
+                "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
             toEmptyHintDismiss: "知道了",
+            noRecipientReceipt: "已保存到会话，未通知成员，也未启动智能体。",
+            noRecipientReceiptAction: "选择接收人 / 重新通知",
             // task-126 F3：深链「不可满足」提示。只点名 id（名册里查不到这些人 ⇒ 没有名字可取），
             // 第二句必须说清「为什么是 id」+「用户该做什么」，否则等于没说。
             composeDeeplinkUnsat: "{count} 个收件人不在本会话，已忽略：{ids}",
@@ -89,10 +92,10 @@ export const shardMessages = {
             ccAdd: "添加…",
             ccRemove: "移除抄送",
             // 2026-11-04 用户裁定：收件/抄送改为「输入 + 候选浮层」，术语定为「发送 / 抄送」。
-            recipientPlaceholder: "输入名字…",
+            recipientPlaceholder: "添加成员…",
             recipientUnknown: "没有找到这个成员",
             recipientRemove: "移除",
-            recipientHint: "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+            recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
             recipientEmpty: "没有匹配的成员",
             ccCollapse: "收起抄送",
             mentionAll: "所有人",
@@ -179,7 +182,7 @@ export const shardMessages = {
             // answer "whose account this message goes out from" — not define the term.
             toLabelHint:
                 "This message goes out from the selected identity's account — recipients see it, not you",
-            toTargetsLabel: "Send",
+            toTargetsLabel: "To",
             // task-102: BOTH hints answer the same question (do-not-disturb). Only ccHint used to,
             // which read as "only CC bypasses DND" — both bypass it (see zh block for CP line refs).
             toHint: "Notifies the selected participants only (like {'@'}, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
@@ -190,10 +193,14 @@ export const shardMessages = {
             noAgentRecipient: "This session has no agent yet; sending is disabled",
             noAgentSendHint:
                 "This session has no agent yet: add an agent in the participants panel before sending",
-            // P0-02: a plain message without TO/CC/mention is still persisted and readable.
+            // P0-02 / task-1894: shown only while a draft exists. The post-send receipt belongs
+            // to the transcript, never the resting composer.
             toEmptyHint:
-                "No recipients selected: the message will be saved to the conversation, but no agent will reply yet",
+                "Without recipients, the message is saved only: no one is notified and no agent starts. Choose To to send it again.",
             toEmptyHintDismiss: "Got it",
+            noRecipientReceipt:
+                "Saved to the session. No member was notified and no agent was started.",
+            noRecipientReceiptAction: "Choose recipients / notify again",
             // task-126 F3: deep-link "unsatisfiable" hint. Ids only — these people are not in the
             // session roster, so there is no display name to show; the second line says why and what
             // the user should do next.
@@ -210,10 +217,11 @@ export const shardMessages = {
             ccLabel: "Cc",
             ccAdd: "Add…",
             ccRemove: "Remove cc",
-            recipientPlaceholder: "Type a name…",
+            recipientPlaceholder: "Add people…",
             recipientUnknown: "No such member",
             recipientRemove: "Remove",
-            recipientHint: "↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
+            recipientHint:
+                "Type to search · ↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
             recipientEmpty: "No matching member",
             ccCollapse: "Collapse cc",
             mentionAll: "Everyone",

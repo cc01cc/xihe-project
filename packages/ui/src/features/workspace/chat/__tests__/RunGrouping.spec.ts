@@ -211,6 +211,27 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(2);
     });
 
+    it("keeps a message-only receipt row outside every run container", () => {
+        const receiptMessage = {
+            id: "message-receipt",
+            sessionId: "s-1",
+            role: "user",
+            content: "plain message",
+            timestamp: "2026-11-04T10:00:00.000Z",
+            sendReceipt: { kind: "message-only-no-recipient" },
+        } as unknown as Message;
+        const wrapper = mountList([receiptMessage], []);
+
+        expect(wrapper.find('[data-testid="run-header"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text())).toEqual([
+            "message-receipt",
+        ]);
+        expect(
+            wrapper.get('[data-testid="run-group-body"]').attributes("class") ?? "",
+        ).not.toContain("border-l");
+        wrapper.unmount();
+    });
+
     it("keeps exactly one terminal chip and one checkpoint shell per run", () => {
         const wrapper = mountList(
             [

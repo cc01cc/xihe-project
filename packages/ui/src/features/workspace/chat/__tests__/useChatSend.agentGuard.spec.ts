@@ -5,8 +5,14 @@ import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../../i18n";
 import type { Message } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
-import { useChatSend } from "../composables/useChatSend";
+import {
+    MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+    useChatSend,
+    type MessageWithSendReceipt,
+} from "../composables/useChatSend";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
+import { useChatStore } from "../stores/chat";
+import { api as apiClient } from "../../../../composables/api";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BRANCH_ID = "44444444-4444-4444-8444-444444444444";
@@ -18,9 +24,14 @@ type GuardProviderBinding = (
 ) => Promise<boolean>;
 
 type SendMessage = (...args: unknown[]) => Promise<{
-    runId: string;
+    runId?: string;
+    runIds?: string[];
     messageId: string;
     status: Message["runStatus"];
+    notifiedTargets?: Array<{ participantId: string }>;
+    failedTargets?: Array<{ participantId: string }>;
+    deferredTargets?: Array<{ participantId: string }>;
+    suppressedTargets?: Array<{ participantId: string }>;
 }>;
 
 function participant(
@@ -84,11 +95,59 @@ function mountHarness(
 }
 
 beforeEach(() => {
+    vi.restoreAllMocks();
     setActivePinia(createPinia());
     const participants = useSessionParticipantsStore();
     participants.sessionId = SESSION_ID;
     participants.participants = [participant("human-1", "HUMAN"), participant("agent-1", "AGENT")];
 });
+
+function mountReceiptHarness(
+    result: Awaited<ReturnType<SendMessage>>,
+    guardProviderBinding: GuardProviderBinding = async () => true,
+) {
+    vi.spyOn(apiClient, "getMessages").mockResolvedValue([] as never);
+    const sendMessage = vi.fn<SendMessage>(async () => result);
+    let sendApi!: ReturnType<typeof useChatSend>;
+
+    const Host = defineComponent({
+        setup() {
+            sendApi = useChatSend({
+                sessionId: () => SESSION_ID,
+                toolMode: () => "none",
+                isStreaming: () => false,
+                selectedBranchId: ref(BRANCH_ID),
+                messages: ref([
+                    {
+                        id: "earlier",
+                        sessionId: SESSION_ID,
+                        role: "user",
+                        content: "earlier",
+                        timestamp: "2026-12-02T00:00:00Z",
+                    } as Message,
+                ]),
+                route: { params: {}, path: "/workspace/ws/session/s" },
+                inputComponent: ref({ clearDraft: () => undefined }),
+                streamComponent: ref({ sendMessage }),
+                pendingProviderBindingSend: ref(null),
+                guardProviderBinding,
+                isSteerMode: () => false,
+                steer: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
+            });
+            return () => h("div");
+        },
+    });
+
+    const wrapper = mount(Host, { global: { plugins: [i18n] } });
+    return { wrapper, sendApi, sendMessage };
+}
+
+function receiptOf(messageId: string) {
+    const message = useChatStore()
+        .getMessages(SESSION_ID)
+        .find((row) => row.id === messageId);
+    return (message as MessageWithSendReceipt | undefined)?.sendReceipt;
+}
 
 describe("useChatSend · task-1741 Agent-Run guard", () => {
     it("sends a no-TO/CC message without checking any model binding", async () => {
@@ -161,6 +220,94 @@ describe("useChatSend · task-1741 Agent-Run guard", () => {
             "run agent again",
             expect.objectContaining({ toParticipantIds: ["agent-1"], cc: ["cc-1"] }),
         );
+        wrapper.unmount();
+    });
+});
+
+describe("useChatSend · task-1894 message-only receipt", () => {
+    it("marks a message-only send with no explicit recipient", async () => {
+        const { wrapper, sendApi } = mountReceiptHarness({
+            messageId: "message-no-recipient",
+            status: "succeeded",
+        });
+
+        await sendApi.onInputSend("plain message");
+
+        expect(receiptOf("message-no-recipient")?.kind).toBe(MESSAGE_ONLY_NO_RECIPIENT_RECEIPT);
+        wrapper.unmount();
+    });
+
+    it("does not mark a send whose server buckets contain a recipient", async () => {
+        const { wrapper, sendApi } = mountReceiptHarness({
+            messageId: "message-notified",
+            status: "succeeded",
+            notifiedTargets: [{ participantId: "human-1" }],
+        });
+
+        await sendApi.onInputSend("notify through the server");
+
+        expect(receiptOf("message-notified")).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it("treats @all as a mention recipient even though it never lands in CC", async () => {
+        const { wrapper, sendApi } = mountReceiptHarness({
+            messageId: "message-all",
+            status: "succeeded",
+        });
+
+        await sendApi.onInputSend("@all standup in five minutes");
+
+        expect(receiptOf("message-all")).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it.each([
+        ["TO", undefined, undefined, ["human-1"]],
+        ["CC", undefined, ["human-1"], undefined],
+        ["speak-as", "agent-1", undefined, undefined],
+    ] as const)(
+        "does not mark an explicit %s message-only send",
+        async (_label, asParticipantId, cc, toParticipantIds) => {
+            const { wrapper, sendApi } = mountReceiptHarness({
+                messageId: `message-${_label}`,
+                status: "succeeded",
+            });
+
+            await sendApi.onInputSend(
+                "explicit recipient",
+                undefined,
+                asParticipantId,
+                cc,
+                toParticipantIds,
+            );
+
+            expect(receiptOf(`message-${_label}`)).toBeUndefined();
+            wrapper.unmount();
+        },
+    );
+
+    it("does not invent a receipt when the parent send fails", async () => {
+        vi.spyOn(apiClient, "getMessages").mockResolvedValue([] as never);
+        const guard = vi.fn<GuardProviderBinding>(async () => true);
+        const failed = mountHarness(guard);
+        failed.sendMessage.mockImplementation(async () => null as never);
+        await failed.api.onInputSend("fails before persistence");
+        expect(failed.sendMessage).toHaveBeenCalledTimes(1);
+        expect(useChatStore().getMessages(SESSION_ID)).toHaveLength(0);
+        failed.wrapper.unmount();
+    });
+
+    it("does not mark a send that actually admitted a run", async () => {
+        const { wrapper, sendApi } = mountReceiptHarness({
+            runId: "run-1",
+            messageId: "message-run",
+            status: "accepted",
+        });
+
+        await sendApi.onInputSend("run without explicit recipients");
+
+        expect(receiptOf("message-run")).toBeUndefined();
         wrapper.unmount();
     });
 });

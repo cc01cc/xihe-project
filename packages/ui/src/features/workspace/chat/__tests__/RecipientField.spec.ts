@@ -22,13 +22,12 @@ const i18n = createI18n({
                 input: {
                     recipientRemove: "移除",
                     recipientUnknown: "没有找到这个成员",
-                    recipientHint: "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                    recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                     recipientEmpty: "没有匹配的成员",
                 },
             },
             workspace: {
                 participantUnknownName: "未知成员",
-                recipientSearchHint: "输入成员名搜索；当前会话可通知 {count} 位成员",
             },
         },
     },
@@ -49,12 +48,13 @@ function mountField(
 ) {
     return mount(RecipientField, {
         props: {
-            label: "发送",
+            label: "发送给",
             modelValue: props.modelValue ?? [],
             candidates: props.candidates ?? ROSTER,
             multiple: props.multiple ?? false,
             testid: "cc",
-            placeholder: "输入名字…",
+            placeholder: "添加成员…",
+            hint: "仅通知所选参与者",
         },
         global: { plugins: [i18n] },
     });
@@ -155,22 +155,31 @@ describe("RecipientField — 自由输入兜底", () => {
 });
 
 describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）", () => {
-    it("shows the search hint only before selection/typing, counting notifiable candidates", () => {
-        const wrapper = mountField({
-            candidates: [
-                ...ROSTER,
-                { ...candidate("id-disabled", "停用成员"), disabledAt: "2026-12-01T00:00:00Z" },
-            ],
-        });
-        const hint = wrapper.get('[data-testid="cc-search-hint"]');
-        expect(hint.text()).toBe("输入成员名搜索；当前会话可通知 2 位成员");
+    it("keeps a compact resting field and moves search/keyboard copy into the focus tooltip", async () => {
+        const wrapper = mountField();
+        const bar = wrapper.get('[data-testid="cc"]');
+        const input = wrapper.get('[data-testid="cc-input"]');
 
-        return wrapper
-            .get('[data-testid="cc-input"]')
-            .setValue("林")
-            .then(() => {
-                expect(wrapper.find('[data-testid="cc-search-hint"]').exists()).toBe(false);
-            });
+        expect(wrapper.find('[data-testid="cc-search-hint"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="cc-hint"]').exists()).toBe(false);
+        expect(input.attributes("placeholder")).toBe("添加成员…");
+        expect(input.classes()).not.toContain("pt-3");
+        expect(bar.classes()).toContain("min-h-7");
+
+        const description = wrapper.get('[data-testid="cc-field-hint"]');
+        expect(description.text()).toContain("仅通知所选参与者");
+        expect(description.text()).toContain("输入名字搜索");
+        expect(input.attributes("aria-describedby")).toBe(description.attributes("id"));
+
+        await input.setValue("林");
+        expect(bar.classes()).toContain("min-h-7");
+    });
+
+    it("gives chip removal a visible gap instead of touching the chip edge", () => {
+        const wrapper = mountField({ modelValue: ["id-lin"] });
+        const remove = wrapper.get('[data-testid="cc-chip-remove"]');
+        expect(remove.classes()).toContain("ml-0.5");
+        expect(remove.classes()).toContain("px-0.5");
     });
 
     it("候选列表是绝对定位 overlay：不占文档流，锚在字段容器的 relative 上", async () => {

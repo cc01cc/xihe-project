@@ -7,7 +7,7 @@ export const i18nRoot = "chat";
 
 export const shardMessages = {
     "zh-Hans": {
-        send: "发送",
+        send: "发送消息",
         // task-792：空会话建议文案（两套 toolMode 都走 i18n，en 侧不得留 CJK）。
         suggest: {
             listFiles: "列出文件",
@@ -39,12 +39,11 @@ export const shardMessages = {
         },
         // 2026-11-04 DSH 式过程渲染：推理行的统一标签。
         reasoning: "思考",
-        // 2026-11-04 生产力密度裁定：composer 是工具条不是聊天框 —— placeholder 用简写；
-        // 此前 zh 缺该 key（走 en fallback）才露出长英文句 "Type a message…"。
-        placeholder: "输入消息，Enter 发送 · Shift+Enter 换行",
+        // task-1894：placeholder 只承担“这里可以输入什么”；键盘说明不常驻。
+        placeholder: "输入消息…",
     },
     en: {
-        send: "Send",
+        send: "Send message",
         // task-792: empty-session suggestion copy (both toolMode sets go through i18n; no CJK in en).
         suggest: {
             listFiles: "List files",
@@ -73,6 +72,6 @@ export const shardMessages = {
             listSeparator: ", ",
         },
         reasoning: "Reasoning",
-        placeholder: "Message · Enter to send · Shift+Enter for newline",
+        placeholder: "Message…",
     },
 };

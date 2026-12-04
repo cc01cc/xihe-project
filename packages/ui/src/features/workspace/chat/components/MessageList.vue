@@ -143,6 +143,7 @@ const emit = defineEmits<{
     loadOlder: [];
     /** 点击 anchor ⇒ 进入对应子会话（路由由 ChatPanel 决定，契约 A5）。 */
     openSession: [sessionId: string];
+    recoverRecipients: [content: string];
 }>();
 
 const showSearch = ref(false),
@@ -882,6 +883,7 @@ watch(
                                         @delete="emit('delete', $event)"
                                         @retry="emit('retry', $event)"
                                         @branch="emit('branch', $event)"
+                                        @recover-recipients="emit('recoverRecipients', $event)"
                                     />
                                 </div>
                             </MessageScrollerItem>

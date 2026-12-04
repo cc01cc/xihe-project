@@ -297,6 +297,10 @@ const {
     onInputSend,
     stopStreaming,
 } = sendApi;
+
+function recoverRecipients(content: string): void {
+    inputComponent.value?.recoverForRecipients(content);
+}
 const { teamTasksStore, boardHighlightTaskId, onBoardNavigate, onBoardRetry, onFollowUpNavigate } =
     teamBoardApi;
 const { runRecovery, recoveryBannerRole, recoveryBannerClass } = recoveryApi;
@@ -434,6 +438,7 @@ watch(isStreaming, (streaming, previous) => {
             @branch="handleCreateBranch"
             @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
+            @recover-recipients="recoverRecipients"
         />
         <ChatEmptyState
             v-else
@@ -581,12 +586,5 @@ watch(isStreaming, (streaming, previous) => {
  */
 :deep([data-testid="composer-recipient-row"] > [data-testid="to-targets-bar"]) {
     flex: 1 1 0;
-}
-
-@media (min-width: 640px) {
-    :deep([data-testid="composer-recipient-row"] [data-testid="cc-bar"]) {
-        flex: 0 1 14rem;
-        max-width: min(14rem, 45%);
-    }
 }
 </style>

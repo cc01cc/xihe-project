@@ -46,7 +46,7 @@ const messages = {
     "zh-CN": {
         chat: {
             placeholder: "输入消息...",
-            send: "发送",
+            send: "发送消息",
             stop: "停止",
             followUpEnqueue: "排队发送",
             followUpEnqueuing: "加入中…",
@@ -58,13 +58,19 @@ const messages = {
                 toLabel: "代发身份",
                 // task-114：夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
-                toTargetsLabel: "发送",
+                toTargetsLabel: "发送给",
                 toHint: "仅通知所选参与者；不选则消息只保存到会话，不触发智能体回复",
-                toEmptyHint: "未选择接收人：消息会保存到会话，暂不会有智能体回复",
+                toEmptyHint:
+                    "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
                 ccRemove: "移除抄送",
+                recipientPlaceholder: "添加成员…",
+                recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                recipientRemove: "移除",
+                recipientUnknown: "没有找到这个成员",
+                recipientEmpty: "没有匹配的成员",
             },
         },
         workspace: {
@@ -144,9 +150,10 @@ function candidatesOf(
     return field ? (field.props("candidates") as SessionParticipantView[]) : null;
 }
 
-function mountInputArea() {
+function mountInputArea(attachTo?: HTMLElement) {
     return mount(InputArea, {
         props: { sessionId: "session-1" },
+        ...(attachTo ? { attachTo } : {}),
         global: {
             plugins: [
                 createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages }),
@@ -427,6 +434,7 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
  */
 describe("InputArea · P0-02 无接收人普通消息提示", () => {
     const HINT = '[data-testid="composer-no-recipient-hint"]';
+    const RECEIPT = '[data-testid="composer-no-recipient-receipt"]';
 
     async function pickTo(wrapper: ReturnType<typeof mountInputArea>, name: string) {
         await wrapper.get('[data-testid="to-targets-input"]').setValue(name);
@@ -434,14 +442,15 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         await flushPromises();
     }
 
-    it("keeps sending available and marks the message-only consequence", async () => {
+    it("stays out of the empty resting state, appears with a draft, and never creates a composer receipt", async () => {
         storeState.participants = roster();
-        const wrapper = mountInputArea();
+        const wrapper = mountInputArea(document.body);
         await flushPromises();
 
-        expect(wrapper.get(HINT).text()).toBe("未选择接收人：消息会保存到会话，暂不会有智能体回复");
+        expect(wrapper.find(HINT).exists()).toBe(false);
 
         await wrapper.get('[data-testid="chat-input"]').setValue("plain message");
+        expect(wrapper.get(HINT).text()).toContain("消息只保存到会话");
         await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
         await flushPromises();
 
@@ -450,6 +459,25 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         expect(emitted[3], "UI must not invent a CC recipient").toBeUndefined();
         expect(emitted[4], "UI must keep omitted TO as undefined").toBeUndefined();
         expect(wrapper.find(HINT).exists()).toBe(true);
+
+        (wrapper.vm as unknown as { clearDraft: () => void }).clearDraft();
+        await flushPromises();
+        expect(wrapper.find(HINT).exists()).toBe(false);
+        expect(wrapper.find(RECEIPT).exists()).toBe(false);
+
+        const recipientInput = wrapper.get('[data-testid="to-targets-input"]');
+        const focusRecipient = vi.spyOn(recipientInput.element as HTMLInputElement, "focus");
+        (
+            wrapper.vm as unknown as { recoverForRecipients: (content: string) => void }
+        ).recoverForRecipients("plain message");
+        await flushPromises();
+        expect(
+            (wrapper.get('[data-testid="chat-input"]').element as HTMLTextAreaElement).value,
+        ).toBe("plain message");
+        expect(wrapper.find(RECEIPT).exists()).toBe(false);
+        expect(wrapper.find(HINT).exists()).toBe(true);
+        expect(focusRecipient).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
     });
 
     it("keeps the Enter send path equivalent to the button", async () => {
@@ -473,6 +501,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
+        await wrapper.get('[data-testid="chat-input"]').setValue("draft");
         expect(wrapper.find(HINT).exists()).toBe(true);
 
         await pickTo(wrapper, "Helper");
@@ -487,6 +516,8 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
+        await wrapper.get('[data-testid="chat-input"]').setValue("draft");
+        expect(wrapper.find(HINT).exists()).toBe(true);
 
         await wrapper.get('[data-testid="cc-expand"]').trigger("click");
         await flushPromises();
@@ -527,7 +558,8 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
             },
         });
         await flushPromises();
-        expect(zh.get(HINT).text()).toBe("未选择接收人：消息会保存到会话，暂不会有智能体回复");
+        await zh.get('[data-testid="chat-input"]').setValue("draft");
+        expect(zh.get(HINT).text()).toContain("未选择接收人时");
 
         const en = mount(InputArea, {
             props: { sessionId: "session-1" },
@@ -544,9 +576,8 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
             },
         });
         await flushPromises();
-        expect(en.get(HINT).text()).toBe(
-            "No recipients selected: the message will be saved to the conversation, but no agent will reply yet",
-        );
+        await en.get('[data-testid="chat-input"]').setValue("draft");
+        expect(en.get(HINT).text()).toContain("Without recipients, the message is saved only");
     });
 });
 

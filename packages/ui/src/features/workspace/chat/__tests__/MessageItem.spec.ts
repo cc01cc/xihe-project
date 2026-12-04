@@ -6,6 +6,10 @@ import type { Message } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
 import MessageItem from "../components/MessageItem.vue";
 import type { ResolvedDelivery } from "../deliveryView";
+import {
+    MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+    type MessageWithSendReceipt,
+} from "../composables/useChatSend";
 
 // PLAN-0683 T2.2: the attachment card opens the budgeted preview dialog. This spec only
 // checks the entry wiring, so preview fetches are replaced with a pending promise.
@@ -73,6 +77,61 @@ describe("MessageItem branch action", () => {
         expect(legacy.find('[data-testid="message-branch-button"]').exists()).toBe(false);
         active.unmount();
         legacy.unmount();
+    });
+});
+
+describe("MessageItem message-only no-recipient receipt (task-1894)", () => {
+    function mountReceipt(message: Partial<MessageWithSendReceipt> = {}) {
+        return mount(MessageItem, {
+            props: {
+                message: {
+                    id: "message-receipt",
+                    sessionId: "session-1",
+                    role: "user",
+                    content: "plain message",
+                    timestamp: "2026-12-04T00:00:00Z",
+                    ...message,
+                } as MessageWithSendReceipt,
+            },
+            global: { plugins: [i18n, createPinia()] },
+        });
+    }
+
+    it("renders the saved-but-unaddressed receipt on the message row", () => {
+        const wrapper = mountReceipt({
+            sendReceipt: { kind: MESSAGE_ONLY_NO_RECIPIENT_RECEIPT },
+        });
+
+        const receipt = wrapper.get('[data-testid="message-send-receipt"]');
+        expect(receipt.text()).toContain(i18n.global.t("chat.input.noRecipientReceipt"));
+        expect(receipt.text()).toContain(i18n.global.t("chat.input.noRecipientReceiptAction"));
+        expect(wrapper.find('[data-testid="composer-no-recipient-receipt"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("emits the original content when the user asks to choose recipients again", async () => {
+        const wrapper = mountReceipt({
+            content: "bring this back",
+            sendReceipt: { kind: MESSAGE_ONLY_NO_RECIPIENT_RECEIPT },
+        });
+
+        await wrapper.get('[data-testid="message-send-receipt-recover"]').trigger("click");
+
+        expect(wrapper.emitted("recoverRecipients")).toEqual([["bring this back"]]);
+        wrapper.unmount();
+    });
+
+    it("renders nothing without the explicit receipt or on a non-user message", () => {
+        const plain = mountReceipt();
+        expect(plain.find('[data-testid="message-send-receipt"]').exists()).toBe(false);
+        plain.unmount();
+
+        const assistant = mountReceipt({
+            role: "assistant",
+            sendReceipt: { kind: MESSAGE_ONLY_NO_RECIPIENT_RECEIPT },
+        });
+        expect(assistant.find('[data-testid="message-send-receipt"]').exists()).toBe(false);
+        assistant.unmount();
     });
 });
 

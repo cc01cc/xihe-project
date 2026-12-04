@@ -44,6 +44,10 @@ import ProcessRow from "./ProcessRow.vue";
 import AttachmentPreviewDialog from "./AttachmentPreviewDialog.vue";
 import { actorOf } from "../actorView";
 import type { ResolvedDelivery } from "../deliveryView";
+import {
+    MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+    type MessageWithSendReceipt,
+} from "../composables/useChatSend";
 
 const props = withDefaults(
     defineProps<{
@@ -139,7 +143,19 @@ const emit = defineEmits<{
     delete: [id: string];
     retry: [id: string];
     branch: [id: string];
+    recoverRecipients: [content: string];
 }>();
+
+const hasNoRecipientReceipt = computed(
+    () =>
+        isUser.value &&
+        (props.message as MessageWithSendReceipt).sendReceipt?.kind ===
+            MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+);
+
+function recoverRecipients(): void {
+    emit("recoverRecipients", props.message.content);
+}
 
 /**
  * PLAN-0572 / BL-555 G3：截断提示的展开态。
@@ -593,6 +609,23 @@ onUnmounted(() => {
                     <p v-else class="text-sm">{{ props.message.content }}</p>
                 </BubbleContent>
             </Bubble>
+
+            <div
+                v-if="hasNoRecipientReceipt"
+                class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border/70 bg-muted/25 px-2.5 py-2 text-xs text-muted-foreground"
+                role="status"
+                data-testid="message-send-receipt"
+            >
+                <span>{{ t("chat.input.noRecipientReceipt") }}</span>
+                <button
+                    type="button"
+                    class="font-medium text-primary underline-offset-2 hover:underline"
+                    data-testid="message-send-receipt-recover"
+                    @click="recoverRecipients"
+                >
+                    {{ t("chat.input.noRecipientReceiptAction") }}
+                </button>
+            </div>
 
             <div
                 v-if="message.error && message.role === 'assistant'"

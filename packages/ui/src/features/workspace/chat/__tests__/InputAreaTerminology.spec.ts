@@ -37,7 +37,7 @@ const messages = {
     "zh-CN": {
         chat: {
             placeholder: "输入消息…",
-            send: "发送",
+            send: "发送消息",
             stop: "停止",
             // task-135 起 InputArea 恒渲染 composer 元信息行；本夹具原先没这几个键，
             // 自 5829a5cf5 起就落在「裸 i18n 键」护栏上（既有红，非 task-154 引入）。
@@ -71,20 +71,21 @@ const messages = {
                 toLabel: "代发身份",
                 // task-114：夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
-                toTargetsLabel: "发送",
+                toTargetsLabel: "发送给",
                 // task-102：夹具跟产品走 —— 两条都回答「会不会被免打扰屏蔽」（旧夹具只有 cc 回答，
                 // 且写的是「可能被」而代码两侧都不吃 muted，等于夹具在替过期文案背书）。
                 toHint: "相当于 {'@'}，会作为重要通知送达，不会被免打扰屏蔽（可多选）",
                 ccHint: "普通抄送通知（不会被免打扰屏蔽）",
-                toEmptyHint: "本条不会通知任何参与者（消息仍会记录在当前会话）",
+                toEmptyHint:
+                    "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
                 ccRemove: "移除抄送",
                 ccCollapse: "收起抄送",
-                recipientPlaceholder: "输入名字…",
+                recipientPlaceholder: "添加成员…",
                 recipientRemove: "移除",
-                recipientHint: "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientEmpty: "没有匹配的成员",
                 recipientUnknown: "没有找到这个成员",
             },
@@ -192,8 +193,11 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
             "to-targets-bar",
         );
         // RecipientField 把 label 渲染成首段文本；这里断言两个栏各自的 label 不再互相撞词。
-        expect(wrapper.get('[data-testid="to-targets-bar"]').text()).toContain("发送");
+        expect(wrapper.get('[data-testid="to-targets-bar"]').text()).toContain("发送给");
         expect(wrapper.get('[data-testid="to-targets-bar"]').text()).not.toContain("代发");
+        expect(wrapper.get('[data-testid="chat-send-button"]').attributes("aria-label")).toBe(
+            "发送消息",
+        );
         // 负判据（防复活）：第三个栏不存在，界面上也不该再出现「代发身份」这四个字。
         expect(
             wrapper.find('[data-testid="speak-as-bar"]').exists(),

@@ -74,7 +74,7 @@ const { t } = useI18n();
             :hint="t('chat.input.ccEmptyHint')"
             hint-testid="cc-empty-hint"
         />
-        <div v-else class="flex min-w-0 w-full items-center gap-1 sm:w-auto sm:flex-none">
+        <div v-else class="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:flex-none">
             <button
                 v-if="!ccBarVisible"
                 type="button"
@@ -87,7 +87,7 @@ const { t } = useI18n();
             </button>
             <template v-else>
                 <RecipientField
-                    class="cc-field w-full max-w-full sm:w-56 sm:min-w-[13.5rem] sm:shrink-0"
+                    class="cc-field w-full min-w-0 max-w-full sm:w-[clamp(13rem,22vw,18rem)] sm:min-w-[13rem] sm:max-w-[18rem] sm:flex-none"
                     :label="t('chat.input.ccLabel')"
                     :model-value="ccIds"
                     :candidates="ccCandidates"
@@ -113,14 +113,3 @@ const { t } = useI18n();
         </div>
     </div>
 </template>
-
-<style scoped>
-/*
- * RecipientField 的内层输入自带 `min-w-[9rem]`（task-1814 卡面证据：cc-input 144px
- * 曾大于 cc-bar 110px，父容器把子元素裁成竖排）。该根因在共享字段组件里；本卡写域只到
- * input-area，故只在 CC 字段上解除这层最小宽，TO 的原有行为不变。
- */
-.cc-field :deep(.relative) {
-    min-width: 0;
-}
-</style>

@@ -24,14 +24,14 @@ const messages = {
             guidanceSubmit: "提交指导",
             guidanceSubmitting: "提交中…",
             input: {
-                toTargetsLabel: "发送",
+                toTargetsLabel: "发送给",
                 toHint: "消息会同时通知这些人",
-                recipientPlaceholder: "输入名字…",
+                recipientPlaceholder: "添加成员…",
                 ccLabel: "抄送",
                 ccHint: "只通知，不要求回复",
                 ccCollapse: "收起抄送",
                 recipientRemove: "移除",
-                recipientHint: "输入名字搜索",
+                recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientUnknown: "没有找到这个成员",
                 recipientEmpty: "没有匹配的成员",
             },
@@ -39,7 +39,6 @@ const messages = {
         },
         workspace: {
             participantUnknownName: "未知成员",
-            recipientSearchHint: "输入成员名搜索；可通知 {count} 位成员",
         },
         multimodal: { uploadFailed: "上传失败" },
         common: { removeFile: "移除文件", retry: "重试", files: "文件" },
@@ -102,13 +101,14 @@ describe("task-1814 CC 行几何", () => {
         expect(row.classes()).toContain("sm:flex-row");
         expect(row.classes()).toContain("sm:flex-wrap");
 
-        // cc-input 的 9rem（144px）是共享字段内层的最小内容宽；CC 字段在 sm+ 固定 14rem
-        // （224px），大于内层 9rem + 标签/内距，父容器不会再小于子输入。
+        // CC 字段在 sm+ 使用视口自适应宽度并保留 13rem 下限，不再用 14rem 固定宽把
+        // chip / 输入 / 收起按钮挤出容器。
         expect(ccBar.classes()).toContain("cc-field");
         expect(ccBar.classes()).toContain("w-full");
-        expect(ccBar.classes()).toContain("sm:w-56");
-        expect(ccBar.classes()).toContain("sm:min-w-[13.5rem]");
-        expect(14 * 16).toBeGreaterThan(9 * 16);
+        expect(ccBar.classes()).toContain("sm:w-[clamp(13rem,22vw,18rem)]");
+        expect(ccBar.classes()).toContain("sm:min-w-[13rem]");
+        expect(ccBar.classes()).toContain("sm:max-w-[18rem]");
+        expect(13 * 16).toBeGreaterThan(7 * 16);
 
         // CC 字段外层在窄视口独占整行，在 sm+ 才回到固定宽度。
         const ccSlot = ccBar.element.parentElement;
@@ -116,9 +116,9 @@ describe("task-1814 CC 行几何", () => {
         expect(ccSlot?.className).toContain("sm:w-auto");
         expect(ccSlot?.className).toContain("sm:flex-none");
 
-        // 内层输入仍保留自己的 9rem 最小宽；父级不再小于它。
+        // 内层输入保留可读的最小宽；父级不再小于它。
         const inputBox = wrapper.get('[data-testid="cc-input"]').element.parentElement;
-        expect(inputBox?.className).toContain("min-w-[9rem]");
+        expect(inputBox?.className).toContain("min-w-[7rem]");
         wrapper.unmount();
     });
 
@@ -137,6 +137,7 @@ describe("task-1814 CC 行几何", () => {
         const remove = withChip.get('[data-testid="cc-chip-remove"]');
         expect(remove.element.tagName).toBe("BUTTON");
         expect(remove.attributes("aria-label")).toBe("移除");
+        expect(remove.classes()).toContain("ml-0.5");
         await remove.trigger("click");
         expect(withChip.emitted("cc-change")?.at(-1)).toEqual([[]]);
         withChip.unmount();
