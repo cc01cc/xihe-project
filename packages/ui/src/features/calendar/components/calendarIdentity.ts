@@ -51,47 +51,15 @@ const IDENTITY_COLORS = [
 
 type IdentityColor = (typeof IDENTITY_COLORS)[number];
 
-const COLOR_MAP: Record<IdentityColor, { dot: string; chip: string; accent: string }> = {
-    sky: {
-        dot: "bg-sky-500",
-        chip: "border-sky-500/40 bg-sky-500/10 text-sky-900 dark:text-sky-100",
-        accent: "border-l-sky-500",
-    },
-    emerald: {
-        dot: "bg-emerald-500",
-        chip: "border-emerald-500/40 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100",
-        accent: "border-l-emerald-500",
-    },
-    amber: {
-        dot: "bg-amber-500",
-        chip: "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100",
-        accent: "border-l-amber-500",
-    },
-    violet: {
-        dot: "bg-violet-500",
-        chip: "border-violet-500/40 bg-violet-500/10 text-violet-900 dark:text-violet-100",
-        accent: "border-l-violet-500",
-    },
-    rose: {
-        dot: "bg-rose-500",
-        chip: "border-rose-500/40 bg-rose-500/10 text-rose-900 dark:text-rose-100",
-        accent: "border-l-rose-500",
-    },
-    cyan: {
-        dot: "bg-cyan-500",
-        chip: "border-cyan-500/40 bg-cyan-500/10 text-cyan-900 dark:text-cyan-100",
-        accent: "border-l-cyan-500",
-    },
-    lime: {
-        dot: "bg-lime-500",
-        chip: "border-lime-500/40 bg-lime-500/10 text-lime-900 dark:text-lime-100",
-        accent: "border-l-lime-500",
-    },
-    orange: {
-        dot: "bg-orange-500",
-        chip: "border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-100",
-        accent: "border-l-orange-500",
-    },
+const IDENTITY_DOT_CLASSES: Record<IdentityColor, string> = {
+    sky: "bg-sky-500",
+    emerald: "bg-emerald-500",
+    amber: "bg-amber-500",
+    violet: "bg-violet-500",
+    rose: "bg-rose-500",
+    cyan: "bg-cyan-500",
+    lime: "bg-lime-500",
+    orange: "bg-orange-500",
 };
 
 function hashIdentity(value: string): number {
@@ -127,15 +95,26 @@ export function calendarIdentityOf(event: CalendarEventRow): CalendarIdentity {
 }
 
 export function identityDotClass(identity: CalendarIdentity): string {
-    return COLOR_MAP[identityColor(identity.key)].dot;
+    return IDENTITY_DOT_CLASSES[identityColor(identity.key)];
 }
 
 export function identityChipClass(identity: CalendarIdentity): string {
-    return COLOR_MAP[identityColor(identity.key)].chip;
+    void identity;
+    return "border-[color:var(--calendar-identity-border)] bg-[color:var(--calendar-identity-background)] text-foreground";
 }
 
 export function identityAccentClass(identity: CalendarIdentity): string {
-    return COLOR_MAP[identityColor(identity.key)].accent;
+    void identity;
+    return "border-l-[color:var(--calendar-identity-accent)]";
+}
+
+export function identityChipStyle(identity: CalendarIdentity): Record<string, string> {
+    const color = `var(--color-${identityColor(identity.key)}-500)`;
+    return {
+        "--calendar-identity-background": `color-mix(in srgb, ${color} 10%, transparent)`,
+        "--calendar-identity-border": `color-mix(in srgb, ${color} 40%, transparent)`,
+        "--calendar-identity-accent": color,
+    };
 }
 
 export type CalendarSubscriptionGroup = "personal" | "agent" | "member";
@@ -228,20 +207,20 @@ export function calendarStatusStyle(status: CalendarStatus): CalendarStatusStyle
     if (status === "declined" || status === "cancelled") {
         return {
             badgeClass,
-            chipClass: "opacity-70 line-through",
+            chipClass: "border-solid opacity-70 line-through",
             mark: "",
         };
     }
     if (status === "confirmed") {
         return {
             badgeClass,
-            chipClass: "",
+            chipClass: "border-solid",
             mark: "—",
         };
     }
     return {
         badgeClass,
-        chipClass: "",
+        chipClass: "border-solid",
         mark: "",
     };
 }

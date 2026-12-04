@@ -75,6 +75,16 @@ function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
     };
 }
 
+function identityVariables(element: { attributes(name: string): string | undefined }) {
+    const style = element.attributes("style") ?? "";
+    return Object.fromEntries(
+        [...style.matchAll(/(--calendar-identity-[\w-]+):\s*([^;]+)/g)].map(([, name, value]) => [
+            name!,
+            value!.trim(),
+        ]),
+    );
+}
+
 async function mountView(options: { attach?: boolean } = {}): Promise<VueWrapper> {
     wrapper = mount(CalendarView, {
         global: { plugins: [i18n] },
@@ -138,6 +148,14 @@ describe("CalendarView", () => {
                             status: "proposed",
                             title: "Proposed chip",
                         }),
+                        event({
+                            id: "agent-identity-chip",
+                            creatorType: "agent",
+                            createdByAgentPrincipalId: "agent-2",
+                            startsAt: "2026-12-03T01:00:00Z",
+                            endsAt: "2026-12-03T02:00:00Z",
+                            title: "Agent identity chip",
+                        }),
                     ],
                 };
             }
@@ -155,15 +173,19 @@ describe("CalendarView", () => {
         expect(proposed.attributes("aria-label")).toContain("待接受");
         expect(cancelled.classes()).toContain("line-through");
         expect(proposed.classes()).toContain("border-dashed");
-        // Identity color is stable per calendar owner, not per status/source.
-        const firstIdentityClasses = cancelled.classes();
-        const secondIdentityClasses = proposed.classes();
-        expect(
-            [...firstIdentityClasses, ...secondIdentityClasses].some((name) =>
-                /^(border|bg|text)-(sky|emerald|amber|violet|rose|cyan|lime|orange)/.test(name),
-            ),
-        ).toBe(true);
-        expect(cancelled.classes()).not.toContain("border-dashed");
+        const identityColorClasses =
+            /(?:^|\s)(?:bg|border|text)-(?:sky|emerald|amber|violet|rose|cyan|lime|orange|teal)(?:-|\/|$)/;
+        expect(cancelled.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(proposed.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(identityVariables(cancelled)).toEqual(identityVariables(proposed));
+
+        const otherIdentity = view.get(
+            '[data-testid="calendar-month-event-2026-12-03-agent-identity-chip"]',
+        );
+        expect(otherIdentity.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(identityVariables(otherIdentity)["--calendar-identity-background"]).not.toBe(
+            identityVariables(proposed)["--calendar-identity-background"],
+        );
 
         await proposed.trigger("click");
         expect(view.get('[data-testid="calendar-grid-selected"]').text()).toContain(
@@ -379,6 +401,11 @@ describe("CalendarView", () => {
         const legend = view.get('[data-testid="calendar-source-legend"]');
         expect(legend.text()).toContain("关联运行记录");
         expect(legend.text()).toContain("🔗");
+        const monthSource = view.get(
+            '[data-testid="calendar-month-event-source-2026-12-02-actual-1"]',
+        );
+        expect(monthSource.text()).toContain("🔗");
+        expect(monthSource.text()).toContain("关联运行记录");
         expect(view.get('[data-testid="calendar-actual-source"]').text()).toBe("关联运行记录");
         expect(view.get('[data-testid="calendar-event-actual-1"]').text()).toContain(
             "确认方案边界并留下跟进项",

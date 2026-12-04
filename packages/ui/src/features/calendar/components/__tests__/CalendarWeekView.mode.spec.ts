@@ -46,6 +46,16 @@ function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
     };
 }
 
+function identityVariables(element: { attributes(name: string): string | undefined }) {
+    const style = element.attributes("style") ?? "";
+    return Object.fromEntries(
+        [...style.matchAll(/(--calendar-identity-[\w-]+):\s*([^;]+)/g)].map(([, name, value]) => [
+            name!,
+            value!.trim(),
+        ]),
+    );
+}
+
 function mountWeek(
     mode?: "schedule" | "actual",
     options: { events?: CalendarEventRow[]; anchor?: Date } = {},
@@ -115,6 +125,52 @@ describe("CalendarWeekView empty-state mode", () => {
         expect(view.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
     });
 
+    it("keeps week chip colors identity-only across statuses and principals", () => {
+        const view = mountWeek("actual", {
+            events: [
+                event({
+                    id: "proposed",
+                    view: "actual",
+                    status: "proposed",
+                    actualSource: "agent_reported",
+                }),
+                event({
+                    id: "accepted",
+                    view: "actual",
+                    status: "accepted",
+                    actualSource: "linked_run",
+                }),
+                event({
+                    id: "other-identity",
+                    view: "actual",
+                    status: "accepted",
+                    createdByAgentPrincipalId: "agent-2",
+                    actualSource: "system_observed",
+                }),
+            ],
+        });
+        const proposed = view.get('[data-testid="calendar-week-event-proposed-2026-12-02"]');
+        const accepted = view.get('[data-testid="calendar-week-event-accepted-2026-12-02"]');
+        const otherIdentity = view.get(
+            '[data-testid="calendar-week-event-other-identity-2026-12-02"]',
+        );
+        const identityColorClasses =
+            /(?:^|\s)(?:bg|border|text)-(?:sky|emerald|amber|violet|rose|cyan|lime|orange|teal)(?:-|\/|$)/;
+
+        expect(proposed.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(accepted.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(otherIdentity.classes().join(" ")).not.toMatch(identityColorClasses);
+        expect(identityVariables(proposed)).toEqual(identityVariables(accepted));
+        expect(identityVariables(otherIdentity)["--calendar-identity-background"]).not.toBe(
+            identityVariables(proposed)["--calendar-identity-background"],
+        );
+        expect(proposed.classes()).toContain("border-dashed");
+        expect(accepted.classes()).toContain("border-solid");
+        const source = view.get('[data-testid="calendar-week-event-source-proposed-2026-12-02"]');
+        expect(source.text()).toContain("智能体上报");
+        expect(source.text()).toContain("↗");
+    });
+
     it("exposes a readable initial scroll target for today with events", () => {
         const now = new Date();
         const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, 0);
@@ -124,8 +180,12 @@ describe("CalendarWeekView empty-state mode", () => {
             events: [event({ startsAt: start.toISOString(), endsAt: end.toISOString() })],
         });
 
-        const minute = Number(view.get('[data-testid="calendar-week-view"]').attributes("data-initial-minute"));
-        const reason = view.get('[data-testid="calendar-week-view"]').attributes("data-initial-reason");
+        const minute = Number(
+            view.get('[data-testid="calendar-week-view"]').attributes("data-initial-minute"),
+        );
+        const reason = view
+            .get('[data-testid="calendar-week-view"]')
+            .attributes("data-initial-reason");
         expect(minute).toBeGreaterThanOrEqual(0);
         expect(minute).toBeLessThanOrEqual(14 * 60);
         expect(["now", "event"]).toContain(reason);

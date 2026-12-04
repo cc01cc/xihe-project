@@ -12,6 +12,7 @@ import {
     calendarIdentityOf,
     calendarStatusStyle,
     identityChipClass,
+    identityChipStyle,
     identityDotClass,
     sourceIcon,
 } from "./calendarIdentity";
@@ -62,6 +63,7 @@ interface MonthEventRow {
     sourceIcon: string;
     identityDotClass: string;
     identityChipClass: string;
+    identityChipStyle: Record<string, string>;
     statusClass: string;
     statusMark: string;
     event: CalendarEventRow;
@@ -93,6 +95,7 @@ function rowFor(event: CalendarEventRow): MonthEventRow {
         sourceIcon: sourceIcon(event.actualSource),
         identityDotClass: identityDotClass(identity),
         identityChipClass: identityChipClass(identity),
+        identityChipStyle: identityChipStyle(identity),
         statusClass: statusStyle.chipClass,
         statusMark: statusStyle.mark,
         event,
@@ -232,6 +235,7 @@ function dayAriaLabel(cell: { key: string; isToday: boolean }): string {
                             type="button"
                             class="block w-full min-w-0 rounded border px-1 py-0.5 text-left text-[10px]"
                             :class="[row.identityChipClass, row.statusClass]"
+                            :style="row.identityChipStyle"
                             :data-testid="`calendar-month-event-${cell.key}-${row.id}`"
                             :aria-label="
                                 [row.label, row.status, row.source].filter(Boolean).join(' · ')
@@ -257,12 +261,20 @@ function dayAriaLabel(cell: { key: string; isToday: boolean }): string {
                             <span
                                 class="mt-0.5 flex min-w-0 flex-wrap items-center gap-1 text-[9px] text-muted-foreground"
                             >
-                                <span class="truncate rounded border border-border bg-card px-1">
+                                <span
+                                    class="truncate rounded border border-border bg-card px-1"
+                                    :data-testid="`calendar-month-event-status-${cell.key}-${row.id}`"
+                                >
                                     {{ row.status }}
                                 </span>
                                 <span v-if="showEventSource && row.source">
-                                    <span aria-hidden="true">{{ row.sourceIcon }}</span>
-                                    {{ row.source }}
+                                    <span
+                                        class="inline-flex min-w-0 items-center gap-0.5 rounded border border-border bg-card px-1"
+                                        :data-testid="`calendar-month-event-source-${cell.key}-${row.id}`"
+                                    >
+                                        <span aria-hidden="true">{{ row.sourceIcon }}</span>
+                                        <span class="truncate">{{ row.source }}</span>
+                                    </span>
                                 </span>
                             </span>
                         </button>

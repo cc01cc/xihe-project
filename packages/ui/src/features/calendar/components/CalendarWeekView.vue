@@ -26,6 +26,7 @@ import {
     calendarStatusStyle,
     identityAccentClass,
     identityChipClass,
+    identityChipStyle,
     sourceIcon,
 } from "./calendarIdentity";
 import { ACTUAL_SOURCE_LABEL_KEYS, STATUS_LABEL_KEYS } from "./calendarTypes";
@@ -161,6 +162,7 @@ function segmentStyle(segment: CalendarWeekSegment): Record<string, string> {
     const left = (segment.lane / segment.laneCount) * 100;
     const width = 100 / segment.laneCount;
     return {
+        ...identityChipStyle(calendarIdentityOf(segment.event)),
         top: `${top}%`,
         height: `max(1.5rem, ${height}%)`,
         left: `calc(${left}% + 1px)`,
@@ -339,9 +341,7 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                         >
                             <span class="flex min-w-0 items-center gap-0.5">
                                 <Clock3 class="size-2.5 shrink-0" aria-hidden="true" />
-                                <span class="truncate font-medium">{{
-                                    segment.event.title
-                                }}</span>
+                                <span class="truncate font-medium">{{ segment.event.title }}</span>
                             </span>
                             <span
                                 class="mt-0.5 flex min-w-0 items-center gap-0.5 text-[10px] opacity-80"
@@ -375,7 +375,9 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                                         sourceIcon(segment.event.actualSource)
                                     }}</span>
                                     <span class="truncate">
-                                        {{ t(ACTUAL_SOURCE_LABEL_KEYS[segment.event.actualSource]) }}
+                                        {{
+                                            t(ACTUAL_SOURCE_LABEL_KEYS[segment.event.actualSource])
+                                        }}
                                     </span>
                                 </span>
                             </span>
