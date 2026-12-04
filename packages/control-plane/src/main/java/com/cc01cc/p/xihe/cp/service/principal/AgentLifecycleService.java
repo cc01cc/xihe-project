@@ -216,15 +216,15 @@ public class AgentLifecycleService {
         // field-derived fallback. A renamed role or an org-unit grant must not silently lose the
         // previous instance-admin path, so both the instance atom and the concrete ownership
         // resource are checked through RequesterAuthority.
-        String actor = actorId == null ? null : actorId.toString();
-        boolean lifecycleManager = requesterAuthority != null && actor != null
-                && requesterAuthority.holdsActionAtom(actor,
+        boolean lifecycleManager = requesterAuthority != null && actorId != null
+                && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_AGENT_LIFECYCLE_MANAGE, null);
-        boolean instanceManager = requesterAuthority != null && actor != null
-                && requesterAuthority.holdsActionAtom(actor,
+        boolean instanceManager = requesterAuthority != null && actorId != null
+                && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, null);
         boolean owner = principal != null && requesterAuthority != null
-                && requesterAuthority.holdsActionAtom(actor,
+                && actorId != null
+                && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_AGENT_OWNER_STOP,
                         ResourceNamespaces.agentResource(principalId), null);
         if (!superAdmin && !lifecycleManager && !instanceManager && !owner) {
