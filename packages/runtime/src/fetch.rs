@@ -553,9 +553,14 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires public outbound network"]
     async fn public_https_small_response_is_readable() {
-        let result = web_fetch("https://example.com/", Some("text"), Some(10))
-            .await
-            .expect("public fetch");
+        let result = web_fetch_with_header_allowlist(
+            "https://example.com/",
+            Some("text"),
+            Some(10),
+            Some("example.com"),
+        )
+        .await
+        .expect("public fetch");
         assert!(!result.content.is_empty());
         assert!(
             result
