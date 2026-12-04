@@ -92,13 +92,6 @@ public final class WorkspaceWriteGuard {
             // callers never reach the controller.
             return Requirement.READ;
         }
-        if (isPathAddressedWorkspaceConfig(verb, path)) {
-            // task-1863: the owning workspace is the {workspaceId} in the PATH. The controller
-            // checks membership and WRITE_WORKSPACE_CONTENT against that path workspace; grading
-            // this face with the request-header context would reject a legitimate editor when the
-            // tab context points at another workspace.
-            return Requirement.READ;
-        }
         if (isWorkspaceDelete(verb, path)) {
             // BL-174: see Requirement#SERVICE_CHECKED.
             return Requirement.SERVICE_CHECKED;
@@ -115,12 +108,6 @@ public final class WorkspaceWriteGuard {
     /** PLAN-0608 C′: {@code POST /api/v1/workspaces/{id}/sessions} — see {@link #requirement}. */
     private static boolean isPathAddressedSessionCreation(String verb, String path) {
         return "POST".equals(verb) && path.matches("^/api/v1/workspaces/[^/]+/sessions$");
-    }
-
-    /** task-1863: {@code /api/v1/workspaces/{id}/config/{domain}} + domain/key writes. */
-    private static boolean isPathAddressedWorkspaceConfig(String verb, String path) {
-        return ("PUT".equals(verb) || "DELETE".equals(verb))
-                && path.matches("^/api/v1/workspaces/[^/]+/config/[^/]+(?:/[^/]+)?$");
     }
 
     public static boolean allows(String canonicalRole, Requirement requirement) {

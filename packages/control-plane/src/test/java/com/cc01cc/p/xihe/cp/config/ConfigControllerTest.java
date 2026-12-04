@@ -112,7 +112,10 @@ class ConfigControllerTest extends AbstractIntegrationTest {
             url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("imageProvider", "deepseek"), authHeaders(userToken())), Map.class);
 
-        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        // V201 declares model-config.imageProvider instance-only. The old 200 expectation
+        // contradicted that declaration; the service layer answers the key-level refusal.
+        assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode(), String.valueOf(resp.getBody()));
+        assertEquals("FORBIDDEN", resp.getBody().get("code"));
     }
 
     @Test

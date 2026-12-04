@@ -71,9 +71,11 @@ class WorkspaceWriteGuardTest {
 
     @Test
     void pathAddressedWorkspaceConfigIsGradedByItsController() {
-        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+        // The path workspace is the tenant context for this face (task-1863), so the guard
+        // grades it as a WRITE against that workspace's role; the controller keeps the atom gate.
+        assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
                 WorkspaceWriteGuard.requirement("PUT", "/api/v1/workspaces/abc/config/job-policy"));
-        assertEquals(WorkspaceWriteGuard.Requirement.READ,
+        assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
                 WorkspaceWriteGuard.requirement(
                         "DELETE", "/api/v1/workspaces/abc/config/job-policy/defaultTimeoutSecs"));
         // The old global route is retired; it must not stay write-classified.

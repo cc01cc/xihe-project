@@ -206,6 +206,13 @@ public class ConfigController {
 
     /** Returns a problem response when this member may not write this workspace's config. */
     private ResponseEntity<Map<String, Object>> requireWorkspaceConfigWriter(String wsId) {
+        String role = TenantContext.getWorkspaceRole();
+        if (role != null && WorkspaceWriteGuard.allows(role, WorkspaceWriteGuard.Requirement.READ)
+                && !WorkspaceWriteGuard.allows(role, WorkspaceWriteGuard.Requirement.WRITE)
+                && !WorkspaceWriteGuard.atomsFor(role).isEmpty()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "WORKSPACE_READ_ONLY",
+                    "Viewer cannot modify this workspace");
+        }
         if (!holdsWorkspaceAtom("h1", ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT, wsId)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Workspace configuration is not writable by this member");
@@ -506,13 +513,6 @@ public class ConfigController {
         if (key == null || key.isBlank()) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Config key is required");
-        }
-        if (!ConfigService.isLayerWritable("workspace", domain)
-                && !ConfigService.allowsTemplateOnlyWrite(
-                        "workspace", domain, Map.of(key, ""))) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "DOMAIN_NOT_WORKSPACE_WRITABLE",
-                    "Domain is not writable at the workspace layer: " + domain);
         }
         if (configService.envOverriddenKeys(domain).contains(key)) {
             return ProblemDetailsHandler.problemResponse(
