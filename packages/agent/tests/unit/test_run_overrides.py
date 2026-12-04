@@ -1,9 +1,9 @@
-"""PLAN-0307 T2.7: per-run config overrides (merge, validation, no side effects)."""
+"""task-1860: the per-layer override channel is retired; the frozen runConfig is the only base."""
 
 import pytest
 
 import xihe_agent.app_state as main
-from xihe_agent.config_snapshot import process_config_snapshot
+from xihe_agent.config_snapshot import RunConfigSnapshot, process_config_snapshot
 from xihe_agent.llm.base import LLMConfig
 
 PROVIDER_ENV_KEYS = (
@@ -19,77 +19,37 @@ def _snapshot():
     return process_config_snapshot(main.config_client)
 
 
-class TestRunOverrideValidation:
-    def test_missing_overrides_are_valid(self):
-        assert main._validate_run_overrides(None, "userOverrides") is None
+class TestLegacyRunOverrideFields:
+    def test_absent_fields_are_valid(self):
+        assert main._legacy_run_override_fields({"content": "hi"}) == ()
 
-    def test_non_object_is_rejected(self):
-        assert main._validate_run_overrides(["x"], "userOverrides") == ("userOverrides must be an object")
+    def test_each_legacy_field_is_reported(self):
+        assert main._legacy_run_override_fields({"userOverrides": {}}) == ("userOverrides",)
+        assert main._legacy_run_override_fields({"workspaceOverrides": {}}) == ("workspaceOverrides",)
+        assert main._legacy_run_override_fields(
+            {"userOverrides": {}, "workspaceOverrides": {}}
+        ) == ("userOverrides", "workspaceOverrides")
 
-    def test_non_object_domain_is_rejected(self):
-        assert (
-            main._validate_run_overrides({"model-config": ["x"]}, "userOverrides")
-            == "userOverrides.model-config must be an object"
-        )
-
-    def test_non_string_value_is_rejected(self):
-        assert (
-            main._validate_run_overrides({"model-config": {"timeout": 60}}, "userOverrides")
-            == "userOverrides.model-config.timeout must be a string"
-        )
-
-    def test_valid_shape_passes(self):
-        assert main._validate_run_overrides({"model-config": {"timeout": "60"}}, "userOverrides") is None
+    def test_non_object_payload_has_no_fields(self):
+        assert main._legacy_run_override_fields(["x"]) == ()
 
 
-class TestRunOverrideNormalize:
-    def test_invalid_shapes_become_empty(self):
-        assert main._normalize_run_overrides(None) == {}
-        assert main._normalize_run_overrides("nope") == {}
-        assert main._normalize_run_overrides({"model-config": "nope"}) == {}
-
-    def test_valid_shape_passes_through(self):
-        assert main._normalize_run_overrides({"model-config": {"timeout": "60"}}) == {
-            "model-config": {"timeout": "60"}
-        }
-
-
-class TestMergeRunDomain:
-    def test_workspace_beats_user_beats_pulled_effective(self, monkeypatch: pytest.MonkeyPatch):
+class TestFrozenSnapshotIsTheOnlyBase:
+    def test_domain_entries_come_only_from_the_frozen_document(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
             main.config_client,
             "_effective_cache",
             {"model-config": {"temperature": "0.9", "timeout": "30"}},
         )
-
-        merged = main._merge_run_domain(
-            _snapshot(),
-            "model-config",
-            {"model-config": {"temperature": "0.2", "maxTokens": "2048"}},
-            {"model-config": {"temperature": "0.1"}},
+        frozen = RunConfigSnapshot(
+            workspace_id="ws",
+            user_id="u",
+            fetched_at=0.0,
+            entries={"model-config": {"temperature": "0.1", "maxTokens": "2048"}},
+            revisions={},
         )
-
-        assert merged["temperature"] == "0.1"
-        assert merged["maxTokens"] == "2048"
-        assert merged["timeout"] == "30"
-
-    def test_has_no_side_effects_on_process_snapshot(self, monkeypatch: pytest.MonkeyPatch):
-        snapshot = {"temperature": "0.9"}
-        monkeypatch.setattr(main.config_client, "_effective_cache", {"model-config": snapshot})
-        before = main.llm_config
-
-        merged = main._merge_run_domain(
-            _snapshot(), "model-config", {"model-config": {"temperature": "0.2"}}, {}
-        )
-        merged["temperature"] = "mutated"
-
-        assert snapshot == {"temperature": "0.9"}
-        assert main.llm_config is before
-
-    def test_unknown_domain_returns_pulled_entries(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.setattr(main.config_client, "_effective_cache", {"model-config": {"a": "b"}})
-        assert main._merge_run_domain(_snapshot(), "model-config", {}, {}) == {"a": "b"}
-        assert main._merge_run_domain(_snapshot(), "unknown", {}, {}) == {}
+        assert frozen.domain_entries("model-config") == {"temperature": "0.1", "maxTokens": "2048"}
+        assert frozen.domain_entries("unknown") == {}
 
 
 class TestLLMConfigFromEntries:

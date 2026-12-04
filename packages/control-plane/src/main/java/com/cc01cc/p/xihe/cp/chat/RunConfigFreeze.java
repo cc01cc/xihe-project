@@ -6,6 +6,10 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.config.ConfigLayerBoundsService;
+import com.cc01cc.p.xihe.cp.config.ConfigEffectiveBounds;
+import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
+import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
@@ -48,6 +52,12 @@ public class RunConfigFreeze {
     private final GrantPrincipalPathResolver principalPaths;
     private final WorkspacePermissionRootsService permissionRoots;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SessionConfigSnapshotService sessionSnapshots;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ConfigLayerBoundsService boundsService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ConfigKeyRegistry registry;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
@@ -69,12 +79,59 @@ public class RunConfigFreeze {
     public void freeze(ChatRun run, Session session, String provider, String model,
                        String providerConnectionId, Long connectionRevision, boolean bound,
                        SessionParticipantService.Responder responder) {
-        run.setConfigSnapshot(session.getConfigSnapshot());
+        run.setConfigSnapshot(admissionSnapshot(session));
         run.setTemplateVersion(session.getContextTemplateVersion());
         run.setModelBindingFingerprint(
                 fingerprint(provider, model, providerConnectionId, connectionRevision));
         run.setPermissionSnapshot(permissionPath(run, session, !bound, responder));
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
+    }
+
+    /**
+     * task-1860: a Session snapshot is reused only while its recorded bounds map still equals the
+     * bounds this instance would resolve now. A changed bound is the one thing that makes the
+     * stored effective value stale; an ordinary value edit already rewrites the Session snapshot
+     * through SessionConfigWriteService, so it is not re-resolved here.
+     */
+    JsonNode admissionSnapshot(Session session) {
+        JsonNode frozen = session.getConfigSnapshot();
+        if (sessionSnapshots == null || boundsService == null || registry == null
+                || !boundsStale(frozen, session.getUserId(), session.getWorkspaceId())) {
+            return frozen;
+        }
+        JsonNode refreshed = sessionSnapshots.compute(
+                session.getUserId(), session.getWorkspaceId(), session.getId());
+        session.setConfigSnapshot(refreshed);
+        return refreshed;
+    }
+
+    private boolean boundsStale(JsonNode snapshot, String userId, String workspaceId) {
+        if (snapshot == null || !snapshot.isObject() || !snapshot.path("bounds").isObject()) {
+            return true;
+        }
+        for (ConfigKeyRegistry.KeyDecl declaration : registry.all()) {
+            if (!registry.sessionSurface(declaration.domain(), declaration.topLevelKey())) {
+                continue;
+            }
+            ConfigEffectiveBounds current =
+                    boundsService.effective(declaration, uuidOrNull(userId), uuidOrNull(workspaceId));
+            String frozenRevision = snapshot.path("bounds").path(declaration.key()).asText("");
+            if (!current.revision().equals(frozenRevision)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static UUID uuidOrNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value.trim());
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
     }
 
     /**

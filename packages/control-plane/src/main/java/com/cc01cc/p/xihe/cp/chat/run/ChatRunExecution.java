@@ -273,22 +273,11 @@ final class ChatRunExecution {
                 if (ctx.agentInstructions != null) {
                     ctx.agentRequest.put("instructions", ctx.agentInstructions);
                 }
-                // PLAN-0307 T2.7 (decision #3=#3a): run-scoped layer overrides are
-                // resolved per run from this request's workspace/user context and
-                // pushed with the payload; Agent merges without side effects.
-                ctx.userOverrides = c.configService.overrides(
-                        "user", ChatController.AGENT_RUN_OVERRIDE_DOMAINS,
-                        c.diagnostics.uuidOrNull(ctx.userId), c.diagnostics.uuidOrNull(ctx.workspaceId));
-                ctx.workspaceOverrides = ctx.workspaceId == null
-                        ? Map.of()
-                        : c.configService.overrides("workspace", ChatController.AGENT_RUN_OVERRIDE_DOMAINS,
-                                c.diagnostics.uuidOrNull(ctx.userId), c.diagnostics.uuidOrNull(ctx.workspaceId));
-                if (!ctx.userOverrides.isEmpty()) {
-                    ctx.agentRequest.put("userOverrides", ctx.userOverrides);
-                }
-                if (!ctx.workspaceOverrides.isEmpty()) {
-                    ctx.agentRequest.put("workspaceOverrides", ctx.workspaceOverrides);
-                }
+                // task-1860: this Run's admission-frozen Session document is the ONE configuration
+                // fact source. The projection below is a shape adapter only; it never re-reads
+                // config layers, so a later workspace/user edit cannot change an in-flight Run.
+                ctx.runConfig = RunConfigPayload.project(ctx.persistedRun.configSnapshot());
+                ctx.agentRequest.put("runConfig", ctx.runConfig);
                 // PLAN-0308 M1（spec S2.1）：CP 计算好的等待值随 run 下发（Agent 只消费）；
                 // per-call 原始值（T1.9）同批下发，供 Agent 随工具调用附带入站头。
                 // Pure chat has no MCP tool face; the timeout payload is workspace-scoped (cache key
@@ -329,8 +318,7 @@ final class ChatRunExecution {
                 // every layer (componentSources/instructions/overrides/images) exists (design D3).
                 // Fail-open: never blocks the run.
                 c.lifecycle.recordContextFingerprint(ctx.runId, ctx.sessionId, ctx.userId, ctx.workspaceId, ctx.persistedRun, ctx.content,
-                        ctx.componentSources, ctx.agentInstructions, ctx.userOverrides, ctx.workspaceOverrides,
-                        ctx.agentRequest);
+                        ctx.componentSources, ctx.agentInstructions, ctx.runConfig, ctx.agentRequest);
 
                 // PLAN-0341 T1.1 (decision #2/#3): at-most-once overflow retry.
                 // On CONTEXT_OVERFLOW: force-compact (bypass cooldown) → preflight →

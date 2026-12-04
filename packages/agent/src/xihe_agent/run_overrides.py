@@ -10,8 +10,6 @@ from typing import Any
 
 from loguru import logger
 
-from xihe_agent.config_snapshot import RunConfigSnapshot
-
 
 def _log_token_usage(result: Any) -> None:
     """Log token usage from LLM response for monitoring."""
@@ -28,29 +26,14 @@ def _log_token_usage(result: Any) -> None:
         logger.debug("Token usage metadata not available")
 
 
-def _validate_run_overrides(raw: Any, field: str) -> str | None:
-    """PLAN-0307 T2.7: payload override shape is {domain: {key: string}}."""
-    if raw is None:
-        return None
-    if not isinstance(raw, dict):
-        return f"{field} must be an object"
-    for domain, entries in raw.items():
-        if not isinstance(entries, dict):
-            return f"{field}.{domain} must be an object"
-        for key, value in entries.items():
-            if not isinstance(value, str):
-                return f"{field}.{domain}.{key} must be a string"
-    return None
+def _legacy_run_override_fields(payload: Any) -> tuple[str, ...]:
+    """task-1860: the per-layer override channel is retired, so its presence is a contract error.
 
-
-def _normalize_run_overrides(raw: Any) -> dict[str, dict[str, str]]:
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(domain): {str(key): str(value) for key, value in entries.items()}
-        for domain, entries in raw.items()
-        if isinstance(entries, dict)
-    }
+    Keeping a parser here would recreate the exact two-source resolution this card removes.
+    """
+    if not isinstance(payload, dict):
+        return ()
+    return tuple(field for field in ("userOverrides", "workspaceOverrides") if field in payload)
 
 
 def _normalize_tool_timeouts(raw: Any) -> dict[str, int]:
@@ -71,17 +54,3 @@ def _normalize_tool_timeouts(raw: Any) -> dict[str, int]:
             else:
                 logger.warning("Ignoring invalid toolTimeouts entry {}={!r}", tool_name, seconds)
     return values
-
-
-def _merge_run_domain(
-    snapshot: RunConfigSnapshot,
-    domain: str,
-    user_overrides: dict[str, dict[str, str]],
-    workspace_overrides: dict[str, dict[str, str]],
-) -> dict[str, str]:
-    """Run-local merge: run snapshot -> user -> workspace (PLAN-0307 T2.7).
-
-    PLAN-0590: the base is the run's own `(workspaceId, userId)` snapshot, never
-    the process-wide effective cache; this function must not read `config_client`.
-    """
-    return snapshot.merge(domain, user_overrides, workspace_overrides)

@@ -58,11 +58,9 @@ from xihe_agent.mcp_shards import (
     resolve_cp_url,  # noqa: F401  re-exported (test seam + route modules)
 )
 from xihe_agent.run_overrides import (
+    _legacy_run_override_fields,
     _log_token_usage,
-    _merge_run_domain,
-    _normalize_run_overrides,
     _normalize_tool_timeouts,
-    _validate_run_overrides,
 )
 
 # task-1335: run-budget / loop-guard / token-estimation helpers moved to
@@ -139,10 +137,8 @@ __all__ = [
     "_derive_llm_ready",
     "_llm_readiness_error_code",
     "_has_instance_fallback_credentials",
-    "_validate_run_overrides",
-    "_normalize_run_overrides",
+    "_legacy_run_override_fields",
     "_normalize_tool_timeouts",
-    "_merge_run_domain",
     "_classify_llm_exception",
     "_get_mcp_tools",
     "_get_tools_for_mode",

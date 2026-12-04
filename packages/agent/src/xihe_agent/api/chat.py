@@ -40,26 +40,22 @@ from xihe_agent.app_state import (
     _estimate_input_tokens,
     _estimate_native_body_tokens,
     _get_tools_for_mode,
-    _merge_run_domain,
     _model_window_tokens,
-    _normalize_run_overrides,
     _normalize_tool_timeouts,
     _resolve_loop_guard,
     _resolve_policy_for_model,
     _resolve_provider_audit_tier,
     _resolve_provider_fingerprint_enabled,
     _resolve_run_budget,
-    _validate_run_overrides,
     approval_tool,
     config_client,
     cp_context_service_client,
     cp_event_store_client,
     run_cancel_registry,
-    run_config_resolver,
     user_question_tool,
 )
 from xihe_agent.config_client import ProviderLeaseError
-from xihe_agent.config_snapshot import ConfigSnapshotUnavailableError, RunConfigSnapshot
+from xihe_agent.config_snapshot import RunConfigSnapshot, run_payload_snapshot
 from xihe_agent.config_state import ConfigUnavailableError, ensure_config_ready
 from xihe_agent.context.agent_memory import (
     render_from_component_sources as render_memory_from_component_sources,
@@ -87,6 +83,7 @@ from xihe_agent.llm.api_request import ApiRequestError, render_request, uses_rag
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
+from xihe_agent.run_overrides import _legacy_run_override_fields
 
 router = APIRouter()
 router.include_router(observability.router)
@@ -287,31 +284,17 @@ async def chat(request: Request):
     # silent drop from happening.
     path_mentions = parse_path_mentions(data.get("pathMentions"))
 
-    # PLAN-0307 T2.7 (decision #3=#3a): CP-resolved per-run layer overrides.
-    raw_user_overrides = data.get("userOverrides")
-    raw_workspace_overrides = data.get("workspaceOverrides")
-    for field, raw in (
-        ("userOverrides", raw_user_overrides),
-        ("workspaceOverrides", raw_workspace_overrides),
-    ):
-        validation_error = _validate_run_overrides(raw, field)
-        if validation_error:
-            return JSONResponse(
-                status_code=400,
-                media_type="application/problem+json",
-                headers={"X-Request-Id": request_id},
-                content={
-                    "type": "https://xihe.dev/problems/invalid-request",
-                    "title": "Invalid run overrides",
-                    "status": 400,
-                    "code": "INVALID_REQUEST",
-                    "detail": validation_error,
-                    "requestId": request_id,
-                    "runId": run_id,
-                },
-            )
-    user_overrides = _normalize_run_overrides(raw_user_overrides)
-    workspace_overrides = _normalize_run_overrides(raw_workspace_overrides)
+    # task-1860: the legacy per-layer override channel is retired with the frozen Run
+    # configuration. It never carries a legitimate value now, and accepting both shapes
+    # would recreate the two-source resolution this card removes.
+    legacy_fields = _legacy_run_override_fields(data)
+    if legacy_fields:
+        return problem_details(
+            request_id,
+            400,
+            "LEGACY_RUN_OVERRIDES_REMOVED",
+            f"{', '.join(legacy_fields)} no longer accepted; the Run config is the frozen runConfig",
+        )
 
     # PLAN-0632 D32-27 Step 2: this is the first point in a chat request that genuinely needs
     # the process-level config (provider/model/catalog), so it is where a pending process gets
@@ -334,29 +317,25 @@ async def chat(request: Request):
             "Agent configuration is not available",
         )
 
-    # PLAN-0590 (spec §1/§3, I1/I2): resolve ONE frozen config snapshot for this
-    # run from the CP-supplied identity; never from the process workspace binding.
+    # task-1860 (spec §1/§3, I1/I2): the Run's configuration arrives ALREADY frozen with
+    # the dispatch. There is no second effective pull on the chat path: a missing
+    # runConfig is a malformed dispatch and fails closed, never a live re-resolution.
     user_id: str | None = data.get("userId") if isinstance(data.get("userId"), str) else None
-    config_snapshot: RunConfigSnapshot
-    try:
-        config_snapshot = await run_config_resolver.resolve(workspace_id, user_id)
-    except ConfigSnapshotUnavailableError as exc:
+    config_snapshot: RunConfigSnapshot | None = run_payload_snapshot(
+        data.get("runConfig"), workspace_id, user_id
+    )
+    if config_snapshot is None:
         logger.error(
-            "[LIFECYCLE] service=agent event=config_snapshot_unavailable requestId={} sessionId={} workspaceId={} userId={} reason={}",
+            "[LIFECYCLE] service=agent event=run_config_absent requestId={} sessionId={} workspaceId={}",
             request_id,
             session_id,
             workspace_id or "none",
-            user_id or "none",
-            exc.detail,
         )
         return problem_details(
-            request_id,
-            503,
-            "AGENT_CONFIG_SNAPSHOT_UNAVAILABLE",
-            "Run configuration is unavailable",
+            request_id, 400, "RUN_CONFIG_MISSING", "Run configuration is missing from the dispatch"
         )
 
-    profile_entries = _merge_run_domain(config_snapshot, "agent-profile", user_overrides, workspace_overrides)
+    profile_entries = config_snapshot.domain_entries("agent-profile")
     user_name: str = data.get("userName") or profile_entries.get("userName") or "User"
 
     if tool_mode not in {"none", "workspace"}:
@@ -430,7 +409,7 @@ async def chat(request: Request):
         )
         return problem_details(request_id, 503, "PROVIDER_CONNECTION_UNAVAILABLE", "Provider connection unavailable")
 
-    run_llm_entries = _merge_run_domain(config_snapshot, "model-config", user_overrides, workspace_overrides)
+    run_llm_entries = config_snapshot.domain_entries("model-config")
     # PLAN-0523 decisions #9/#12: per-model sampling overrides from the layer
     # modelParams map. T3.6 (决策 #13): the legacy layer-global `timeout` key
     # is retired with the CP schema/migration — the default stays 60s.
@@ -517,9 +496,7 @@ async def chat(request: Request):
                         # resolver as the `usage` event below (one number feeds both the
                         # ledger and the CP compaction gate); without it the ledger
                         # degrades to the absolute pool and the window clamp never engages.
-                        "windowTokens": _model_window_tokens(
-                            request_config.model, config_snapshot, user_overrides, workspace_overrides
-                        ),
+                        "windowTokens": _model_window_tokens(request_config.model, config_snapshot),
                     }
                 )
 
@@ -594,9 +571,7 @@ async def chat(request: Request):
                         session_id,
                     )
 
-                policy = _resolve_policy_for_model(
-                    model_override or request_config.model, config_snapshot, user_overrides, workspace_overrides
-                )
+                policy = _resolve_policy_for_model(model_override or request_config.model, config_snapshot)
                 compaction: CompactionOutcome | None = None
                 if continuation is None:
                     # task-110: hybrid compaction — the switch decides WHEN stale tool-result
@@ -754,12 +729,8 @@ async def chat(request: Request):
                     transport_sink=transport_events.sink,
                     include_initial_messages=continuation is not None,
                     image_data_urls=image_data_urls,
-                    fingerprint_enabled=_resolve_provider_fingerprint_enabled(
-                        config_snapshot, user_overrides, workspace_overrides
-                    ),
-                    audit_tier=_resolve_provider_audit_tier(
-                        config_snapshot, user_overrides, workspace_overrides
-                    ),
+                    fingerprint_enabled=_resolve_provider_fingerprint_enabled(config_snapshot),
+                    audit_tier=_resolve_provider_audit_tier(config_snapshot),
                     # task-1202 / D-1956: chat egress is CP-mediated; provider
                     # credentials never reach this process.
                     cp_url=CP_URL,
@@ -773,9 +744,7 @@ async def chat(request: Request):
                 messages = [] if resume_pending else [TextMessage(role="human", content=prompt_content)]
                 has_template = True
 
-                loop_thresholds, loop_exempt_tools = _resolve_loop_guard(
-                    config_snapshot, user_overrides, workspace_overrides
-                )
+                loop_thresholds, loop_exempt_tools = _resolve_loop_guard(config_snapshot)
                 guidance_consumer = GuidanceConsumer(
                     base_url=CP_URL,
                     service_token=run_token,
@@ -789,7 +758,7 @@ async def chat(request: Request):
                     cancel_event=cancel_event,
                     # PLAN-0492 T2.1: CP-resolved cumulative budget (ceiling-clamped
                     # observation-only when 0); the runner only enforces.
-                    budget=_resolve_run_budget(config_snapshot, user_overrides, workspace_overrides),
+                    budget=_resolve_run_budget(config_snapshot),
                     # PLAN-0493 T2.1/T2.2: CP-resolved loop/no-progress guard
                     # (thresholds ceiling-clamped; exempt = builtin ∪ configured).
                     loop=loop_thresholds,
@@ -891,7 +860,7 @@ async def chat(request: Request):
                         # along so the CP compaction gate can evaluate the
                         # percentage threshold without a config dependency.
                         usage_data["windowTokens"] = _model_window_tokens(
-                            request_config.model, config_snapshot, user_overrides, workspace_overrides
+                            request_config.model, config_snapshot
                         )
                         # PLAN-0343 decision #10: the model string is the
                         # aggregation key and the CP pricing lookup key.

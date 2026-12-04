@@ -297,6 +297,7 @@ public class ChatRunReadService {
                         run.getConnectionRevision(), run.getUserMessageId(), run.getBranchId(),
                         run.getParentRunId(),
                         run.getRagContext(),
+                        run.getConfigSnapshot(),
                         new ContextTemplateSourceService.RunContext(
                         run.getId().toString(), run.getSessionId(), run.getWorkspaceId(), run.getUserId(),
                         run.getContextTemplateSnapshot(),
@@ -329,6 +330,7 @@ public class ChatRunReadService {
     record ExecutionRun(String provider, String model, String providerConnectionId, Long connectionRevision,
                         String userMessageId, String branchId, String parentRunId,
                         tools.jackson.databind.JsonNode ragContext,
+                        tools.jackson.databind.JsonNode configSnapshot,
                         ContextTemplateSourceService.RunContext context,
                         ContinuationDescriptor continuation) {
     }

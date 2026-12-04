@@ -471,8 +471,7 @@ class ChatRunLifecycle {
     void recordContextFingerprint(String runId, String sessionId, String userId, String workspaceId,
                                           ChatRunReadService.ExecutionRun persistedRun, String content,
                                           Map<String, Object> componentSources, String agentInstructions,
-                                          Map<String, Map<String, String>> userOverrides,
-                                          Map<String, Map<String, String>> workspaceOverrides,
+                                          Map<String, Object> runConfig,
                                           Map<String, Object> agentRequest) {
         try {
             c.contextFingerprintRecorder.recordFirstDispatch(new ContextFingerprintRecorder.RecordInput(
@@ -480,7 +479,7 @@ class ChatRunLifecycle {
                     persistedRun.context().contextTemplateSnapshot(),
                     persistedRun.context().skillsSnapshot(),
                     content, componentSources, agentInstructions,
-                    userOverrides, workspaceOverrides, agentRequest));
+                    runConfig, agentRequest));
         } catch (RuntimeException exception) {
             ChatController.logger.warn("[CONTEXT-FINGERPRINT] event=record_failed runId={} reason={}",
                     runId, exception.getClass().getSimpleName());

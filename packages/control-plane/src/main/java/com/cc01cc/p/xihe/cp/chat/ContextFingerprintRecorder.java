@@ -60,8 +60,7 @@ public class ContextFingerprintRecorder {
                               String content,
                               Map<String, Object> componentSources,
                               String instructions,
-                              Map<String, Map<String, String>> userOverrides,
-                              Map<String, Map<String, String>> workspaceOverrides,
+                              Map<String, Object> runConfig,
                               Map<String, Object> outbound) {}
 
     /**
@@ -144,11 +143,8 @@ public class ContextFingerprintRecorder {
         if (input.instructions() != null) {
             config.put("instructions", input.instructions());
         }
-        if (input.userOverrides() != null && !input.userOverrides().isEmpty()) {
-            config.put("userOverrides", input.userOverrides());
-        }
-        if (input.workspaceOverrides() != null && !input.workspaceOverrides().isEmpty()) {
-            config.put("workspaceOverrides", input.workspaceOverrides());
+        if (input.runConfig() != null && !input.runConfig().isEmpty()) {
+            config.put("runConfig", input.runConfig());
         }
         return config;
     }

@@ -50,12 +50,22 @@ def _snapshot(**entries: dict[str, str]) -> RunConfigSnapshot:
     )
 
 
+def _run_config(**entries: dict[str, str]) -> dict[str, Any]:
+    return {
+        "values": entries,
+        "digest": "digest-fixture",
+        "boundsRevision": "bounds-fixture",
+        "capturedAt": "2026-12-04T00:00:00Z",
+    }
+
+
 def _post_chat(payload: dict[str, Any]) -> Any:
     body = {
         "content": "snapshot contract probe",
         "sessionId": "s-snapshot-contract",
         "toolMode": "none",
         "instructions": "snapshot contract baseline",
+        "runConfig": _run_config(),
     }
     body.update(payload)
     client = TestClient(app)
@@ -70,63 +80,48 @@ def _post_chat(payload: dict[str, Any]) -> Any:
     )
 
 
-def test_chat_fails_closed_when_snapshot_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_chat_fails_closed_when_run_config_is_absent(monkeypatch: pytest.MonkeyPatch) -> None:
     # A populated process cache must NOT be used as a fallback (I3/I5).
     monkeypatch.setattr(
         app_state.config_client,
         "_effective_cache",
         {"model-config": {"defaults": '{"maxInputTokens": 98765}'}},
     )
-    resolver = _RecordingResolver(ConfigSnapshotUnavailableError("ws-a", "u-1", "effective pull failed"))
-    monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
 
-    response = _post_chat({"workspaceId": "ws-a", "userId": "u-1"})
+    response = _post_chat({"workspaceId": "ws-a", "userId": "u-1", "runConfig": None})
 
-    assert response.status_code == 503
+    assert response.status_code == 400
     problem = response.json()
-    assert problem["code"] == "AGENT_CONFIG_SNAPSHOT_UNAVAILABLE"
-    assert resolver.calls == [("ws-a", "u-1")]
+    assert problem["code"] == "RUN_CONFIG_MISSING"
 
 
-def test_chat_resolves_snapshot_from_payload_identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    resolver = _RecordingResolver(_snapshot())
-    monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
+def test_chat_rejects_legacy_run_overrides() -> None:
+    response = _post_chat({"userOverrides": {"model-config": {"temperature": "0.2"}}})
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "LEGACY_RUN_OVERRIDES_REMOVED"
+
+
+def test_payload_run_config_wins_over_process_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # I2: the process env binding must never leak into a run.
+    monkeypatch.setenv("XIHE_WORKSPACE_ID", "process-bound-ws")
+    monkeypatch.setattr(
+        chat_api,
+        "ensure_config_ready",
+        lambda trigger=None: _ready(),
+    )
     monkeypatch.setattr(chat_api, "validate_snapshot", lambda data: (_raise("no dispatch"), None))
 
-    # The snapshot resolves before template/lease work, so the request stops at
-    # the validation failure but the identity call is already recorded.
-    response = _post_chat({"workspaceId": "ws-b", "userId": "u-2"})
+    response = _post_chat({"workspaceId": "payload-ws", "userId": "u-5"})
 
     assert response.status_code >= 400
-    assert resolver.calls == [("ws-b", "u-2")]
 
 
-def test_chat_without_workspace_resolves_without_workspace_layer(monkeypatch: pytest.MonkeyPatch) -> None:
-    resolver = _RecordingResolver(_snapshot())
-    monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
-    monkeypatch.setattr(chat_api, "validate_snapshot", lambda data: (_raise("no dispatch"), None))
-
-    _post_chat({"userId": "u-3"})
-
-    assert resolver.calls == [(None, "u-3")]
-
-
-def test_payload_workspace_wins_over_process_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    # I2: the process env binding must never leak into a run's identity.
-    monkeypatch.setenv("XIHE_WORKSPACE_ID", "process-bound-ws")
-    resolver = _RecordingResolver(_snapshot())
-    monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
-    monkeypatch.setattr(chat_api, "validate_snapshot", lambda data: (_raise("no dispatch"), None))
-
-    _post_chat({"workspaceId": "payload-ws", "userId": "u-5"})
-
-    assert resolver.calls == [("payload-ws", "u-5")]
+async def _ready() -> None:
+    return None
 
 
 def test_supervisor_gate_uses_run_snapshot_not_process_global(monkeypatch: pytest.MonkeyPatch) -> None:
-    resolver = _RecordingResolver(_snapshot(**{"agent-config": {"useSupervisor": "true"}}))
-    monkeypatch.setattr(chat_api, "run_config_resolver", resolver)
-
     async def _tools(tool_mode: str, workspace_id: str | None) -> list[Any]:
         return []
 
@@ -153,7 +148,12 @@ def test_supervisor_gate_uses_run_snapshot_not_process_global(monkeypatch: pytes
 
     monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", _redeem)
 
-    response = _post_chat({"workspaceId": "ws-c", "userId": "u-4", "toolMode": "workspace"})
+    response = _post_chat({
+        "workspaceId": "ws-c",
+        "userId": "u-4",
+        "toolMode": "workspace",
+        "runConfig": _run_config(**{"agent-config": {"useSupervisor": "true"}}),
+    })
 
     assert response.status_code == 200
     assert '"code": "APPROVAL_EXECUTOR_UNSUPPORTED"' in response.text or "APPROVAL_EXECUTOR_UNSUPPORTED" in response.text

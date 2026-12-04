@@ -150,6 +150,37 @@ def process_config_snapshot(client: ConfigClient) -> RunConfigSnapshot:
     )
 
 
+def run_payload_snapshot(payload: Any, workspace_id: str | None, user_id: str | None) -> RunConfigSnapshot | None:
+    """CP admission-frozen Run configuration, projected to the Agent domain map.
+
+    ``None`` means the dispatch does not carry a ``runConfig`` (startup/readiness callers
+    are unaffected); the chat route treats that as fail-closed rather than falling back
+    to a live effective fetch. Only ``values`` is consumed; the CP-provided
+    ``boundsRevision``/``digest`` stay on the wire for audit, not for re-resolution.
+    """
+    if not isinstance(payload, dict):
+        return None
+    raw_values = payload.get("values")
+    if not isinstance(raw_values, dict):
+        return None
+    entries: dict[str, dict[str, str]] = {}
+    for domain, domain_values in raw_values.items():
+        if not isinstance(domain_values, dict):
+            continue
+        entries[str(domain)] = {
+            str(key): str(value)
+            for key, value in domain_values.items()
+            if value is not None
+        }
+    return RunConfigSnapshot(
+        workspace_id=workspace_id,
+        user_id=user_id,
+        fetched_at=time.monotonic(),
+        entries=entries,
+        revisions={},
+    )
+
+
 class RunConfigResolver:
     """Resolves and caches per-`(ws,user)` snapshots with TTL, LRU and single-flight."""
 
@@ -337,6 +368,7 @@ __all__ = [
     "RunConfigSnapshot",
     "SNAPSHOT_UNAVAILABLE_CODE",
     "process_config_snapshot",
+    "run_payload_snapshot",
     "snapshot_metrics",
 ]
 

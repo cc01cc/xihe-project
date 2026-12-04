@@ -37,8 +37,7 @@ final class ChatRunExecContext {
     List<Map<String, Object>> imageReferences;
     Map<String, Object> componentSources;
     String agentInstructions;
-    Map<String, Map<String, String>> userOverrides;
-    Map<String, Map<String, String>> workspaceOverrides;
+    Map<String, Object> runConfig;
     ChatRunRagContextService.RagContext ragContext;
     String agentRequestBody;
     String runToken;

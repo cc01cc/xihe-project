@@ -78,11 +78,27 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
         Session session = new Session(workspaceId, userId, "context fingerprint it");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(configSnapshot());
         sessionId = sessionRepository.save(session).getId().toString();
         UUID runUuid = UUID.randomUUID();
         runId = runUuid.toString();
         chatRunRepository.saveAndFlush(new ChatRun(runId, sessionId, userId, workspaceId,
                 "cf-key-" + runId, "hash", "provider", "model", "none", "accepted"));
+    }
+
+    /**
+     * task-1860: dispatch consumes the Run's frozen document. The fixture seeds the same
+     * {@code values} adapter shape the run payload projects, so this test exercises the
+     * real DataIntegrity guards (V204/V208) instead of an empty pre-V204 row.
+     */
+    private static tools.jackson.databind.JsonNode configSnapshot() {
+        var snapshot = MAPPER.createObjectNode();
+        snapshot.put("digest", "fixture-digest");
+        snapshot.put("boundsRevision", "fixture-bounds-revision");
+        snapshot.put("capturedAt", "2026-12-04T00:00:00Z");
+        snapshot.set("bounds", MAPPER.createObjectNode());
+        snapshot.set("values", MAPPER.createObjectNode());
+        return snapshot;
     }
 
     @Test
@@ -237,7 +253,8 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         outbound.put("toolMode", "none");
         return new ContextFingerprintRecorder.RecordInput(
                 runId, sessionId, BRANCH_ID, userId, workspaceId, template, skills, content,
-                componentSources, "system instructions", Map.of(), Map.of(), outbound);
+                componentSources, "system instructions",
+                Map.of("values", Map.of()), outbound);
     }
 
     private JsonNode storedDocument() {

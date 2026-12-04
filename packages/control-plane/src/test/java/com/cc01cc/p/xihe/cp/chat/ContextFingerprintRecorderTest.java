@@ -75,7 +75,7 @@ class ContextFingerprintRecorderTest {
         return new ContextFingerprintRecorder.RecordInput(
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID, template, skills, "hello",
                 componentSources, "system instructions",
-                Map.of("rag", Map.of("topK", "5")), Map.of(), outbound());
+                Map.of("values", Map.of("rag", Map.of("topK", "5"))), outbound());
     }
 
     @Test
@@ -114,7 +114,7 @@ class ContextFingerprintRecorderTest {
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID,
                 recordInput().templateSnapshot(), recordInput().skillsSnapshot(), "hello",
                 recordInput().componentSources(), recordInput().instructions(),
-                recordInput().userOverrides(), recordInput().workspaceOverrides(), volatileChanged);
+                recordInput().runConfig(), volatileChanged);
 
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
         recorder.recordFirstDispatch(recordInput());
@@ -189,7 +189,7 @@ class ContextFingerprintRecorderTest {
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID,
                 recordInput().templateSnapshot(), recordInput().skillsSnapshot(), "hello",
                 recordInput().componentSources(), recordInput().instructions(),
-                recordInput().userOverrides(), recordInput().workspaceOverrides(), brokenOutbound);
+                recordInput().runConfig(), brokenOutbound);
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
         recorder.recordFirstDispatch(broken);
         verify(chatRunRepository, org.mockito.Mockito.atLeast(1))
@@ -219,7 +219,7 @@ class ContextFingerprintRecorderTest {
     void blankRunIdIsSkippedWithoutTouchingTheDatabase() {
         ContextFingerprintRecorder.RecordInput blank = new ContextFingerprintRecorder.RecordInput(
                 " ", SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID, null, null, "x",
-                Map.of(), null, Map.of(), Map.of(), Map.of());
+                Map.of(), null, Map.of(), Map.of());
         recorder.recordFirstDispatch(blank);
         verify(chatRunRepository, never()).recordContextFingerprint(org.mockito.ArgumentMatchers.any(), anyString());
     }
@@ -316,6 +316,7 @@ class ContextFingerprintRecorderTest {
                                                                Map<String, Object> componentSources) {
         return new ContextFingerprintRecorder.RecordInput(
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID, template, skills, "hello",
-                componentSources, "system instructions", Map.of(), Map.of(), Map.of());
+                componentSources, "system instructions",
+                Map.of("values", Map.of()), Map.of());
     }
 }
