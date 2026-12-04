@@ -95,7 +95,27 @@ export const shardMessages = {
         agentSessionMissingDefault:
             "本工作区还没有可用的默认智能体。请选择一个智能体后重试，或到「智能体管理」完成绑定。",
         agentSessionChooseAction: "选择智能体",
-        openProviderSettings: "去设置默认模型",
+        openProviderSettings: "管理实例模型连接",
+        providerNoticeMissingConnection:
+            "没有可用的模型连接（缺凭据或连接未就绪）：新建会话需要一条「已启用且已验证」的对话模型连接。管理员请在「实例设置 → 模型连接」添加凭据并完成验证。",
+        providerNoticeAmbiguousConnection:
+            "同一模型提供方有多条可用连接，无法自动选择。请只保留一条，或在智能体默认模型/模型配置中显式指定连接。",
+        providerNoticeProfileConflict:
+            "当前生效的模型配置没有匹配到可用连接。请检查模型提供方、连接状态与模型配置指向。",
+        providerNoticeDefaultAgentMissing:
+            "没有可用的默认智能体：请先为本工作区选择一个默认「发送给」智能体，再新建会话。",
+        providerNoticeMemberHint:
+            "此事需要实例管理员处理：请联系实例管理员在「实例设置 → 模型连接」添加或修复连接；当前角色不能修改实例连接。",
+        providerNoticeAdminPath: "实例设置 → 模型连接",
+        providerNoticeMemberPath: "实例设置 → 模型连接",
+        providerNoticeCopyPath: "复制管理员交接信息",
+        providerNoticeCopied: "已复制管理员交接信息",
+        providerNoticeViewRole: "查看我的访问权限",
+        openMyModelSettings: "打开我的模型设置",
+        requestProviderAdminAction: "请求实例管理员处理",
+        returnToWorkspaceOverview: "返回工作区概览",
+        viewerSessionRecovery:
+            "当前为只读成员，不能新建会话。请联系工作区或实例管理员提升权限；仍可浏览概览与最近会话。",
         sourceReadFailed: "目录不可读取，请检查路径与权限后重试",
         runtimeUnavailable: "Runtime 暂不可达，请确认服务已启动后重试",
         preflightChecking: "正在读取 Runtime 后端能力…",
@@ -420,7 +440,27 @@ export const shardMessages = {
         agentSessionMissingDefault:
             "This workspace has no usable default agent. Choose an agent and retry, or bind one in Agent management.",
         agentSessionChooseAction: "Choose an agent",
-        openProviderSettings: "Set default model",
+        openProviderSettings: "Manage instance model connections",
+        providerNoticeMissingConnection:
+            "No usable model connection: creating a session needs one enabled and verified dialogue model connection. An administrator can add credentials and verification under “Instance settings → Model connections”.",
+        providerNoticeAmbiguousConnection:
+            "This model provider has multiple usable connections, so one cannot be selected automatically. Keep only one, or explicitly select a connection in the agent's default model or model settings.",
+        providerNoticeProfileConflict:
+            "The effective model settings matched no usable connection. Check the model provider, connection state, and model settings target.",
+        providerNoticeDefaultAgentMissing:
+            "No usable default agent: choose a default “To” agent for this workspace before creating a session.",
+        providerNoticeMemberHint:
+            "This requires an instance administrator. Ask an administrator to add or repair the connection under “Instance settings → Model connections”; your current role cannot change instance connections.",
+        providerNoticeAdminPath: "Instance settings → Model connections",
+        providerNoticeMemberPath: "Instance settings → Model connections",
+        providerNoticeCopyPath: "Copy administrator handoff",
+        providerNoticeCopied: "Administrator handoff copied",
+        providerNoticeViewRole: "View my access",
+        openMyModelSettings: "Open my model settings",
+        requestProviderAdminAction: "Request instance administrator action",
+        returnToWorkspaceOverview: "Return to Workspace overview",
+        viewerSessionRecovery:
+            "You are a read-only member and cannot create sessions. Ask a Workspace or instance administrator to grant access; the overview and recent sessions remain available.",
         sourceReadFailed: "The directory cannot be read; check the path and permissions",
         runtimeUnavailable:
             "Runtime is temporarily unavailable; confirm the service is running and retry",

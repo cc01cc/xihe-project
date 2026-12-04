@@ -166,14 +166,18 @@ const agentUnavailableCopy = computed(() => {
  * task-1126：首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
  */
 const agentSessionNotice = ref<ErrorPresentation | null>(null);
-const providerSetupRequired = computed(() => {
-    const code = agentSessionNotice.value?.code;
-    return (
-        code === "PROVIDER_REQUIRED" ||
-        code === "PROVIDER_CONNECTION_AMBIGUOUS" ||
-        code === "LLM_PROFILE_CONFLICT"
-    );
-});
+const canManageProviderConnections = computed(() => auth.isAdmin);
+const providerNoticeMemberHint = computed(() => t("workspace.providerNoticeMemberHint"));
+const providerNoticeMemberPath = computed(() => t("workspace.providerNoticeMemberPath"));
+
+function providerNoticeCopy(code: string | null | undefined): string | null {
+    if (code === "PROVIDER_REQUIRED") return t("workspace.providerNoticeMissingConnection");
+    if (code === "PROVIDER_CONNECTION_AMBIGUOUS") {
+        return t("workspace.providerNoticeAmbiguousConnection");
+    }
+    if (code === "LLM_PROFILE_CONFLICT") return t("workspace.providerNoticeProfileConflict");
+    return null;
+}
 
 const boundWorkspaceAgents = computed(() =>
     workspaceAgents.value.filter((agent) => agent.bound === true && agent.disabled !== true),
@@ -234,22 +238,40 @@ function handleOpenAgentsPanel(): void {
 }
 
 const agentSessionActionLabel = computed(() =>
-    boundWorkspaceAgents.value.length === 0
-        ? t("workspace.openAgentManagement")
+    !auth.canWriteWorkspace || boundWorkspaceAgents.value.length === 0
+        ? t("workspace.returnToWorkspaceOverview")
         : t("workspace.agentSessionChooseAction"),
 );
 
 function openAgentSessionRecovery(): void {
-    if (boundWorkspaceAgents.value.length === 0) {
+    if (boundWorkspaceAgents.value.length > 0) {
+        showAgentSelection.value = true;
+        return;
+    }
+    if (auth.canWriteWorkspace) {
         showAgentSelection.value = false;
         handleOpenAgentsPanel();
         return;
     }
-    showAgentSelection.value = true;
+    showAgentSelection.value = false;
+    void router.push(workspacePath(workspaceId.value));
 }
 
 function openProviderDefaultsSettings(): void {
-    void router.push(settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"));
+    void router.push(
+        settingsDomainPath(
+            canManageProviderConnections.value ? "instance" : "user",
+            "model-config",
+        ),
+    );
+}
+
+function openMemberSettings(): void {
+    void router.push(settingsDomainPath("user", "model-config"));
+}
+
+function openMyAccess(): void {
+    void router.push("/settings/authorization-overview");
 }
 
 const sessionId = computed(() => {
@@ -305,6 +327,7 @@ async function selectSessionForWorkspace() {
     try {
         await auth.selectWorkspace(targetWorkspaceId);
         if (sequence !== workspaceLoadSequence) return null;
+        void auth.ensureSelfPermissions();
         await sessionStore.loadSessions();
         if (sequence !== workspaceLoadSequence) return null;
         if (!routeSessionId.value) {
@@ -383,9 +406,11 @@ async function submitAgentSession(
                     technicalDetail ?? "",
                 );
             agentSessionNotice.value = {
-                copy: missingDefault
-                    ? t("workspace.agentSessionMissingDefault")
-                    : t("workspace.createSessionFailed"),
+                copy:
+                    providerNoticeCopy(cause instanceof ApiError ? cause.problem.code : null) ??
+                    (missingDefault
+                        ? t("workspace.providerNoticeDefaultAgentMissing")
+                        : t("workspace.createSessionFailed")),
                 code: cause instanceof ApiError ? (cause.problem.code ?? null) : null,
                 technicalDetail,
             };
@@ -418,6 +443,7 @@ async function createSessionForWorkspace() {
     if (!workspaceId.value) return null;
     try {
         await auth.selectWorkspace(workspaceId.value);
+        void auth.ensureSelfPermissions();
         workspaceAgents.value = await api.getWorkspaceAgents(workspaceId.value);
     } catch (cause) {
         // 列表**读失败** ≠ 没有绑定：403/网络失败必须说「读不到」，不能伪装成「尚未绑定」。
@@ -663,15 +689,36 @@ watch(isMobileViewport, (mobile) => {
                         <WorkspaceAgentSessionNotices
                             :notice="agentSessionNotice"
                             :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
-                            :unavailable-action-label="t('workspace.openAgentManagement')"
+                            :unavailable-action-label="agentSessionActionLabel"
                             :action-label="agentSessionActionLabel"
-                            :provider-setup-required="providerSetupRequired"
                             :provider-settings-label="t('workspace.openProviderSettings')"
+                            :provider-settings-hint="providerNoticeMemberPath"
+                            :can-manage-provider-connections="canManageProviderConnections"
+                            :provider-member-hint="providerNoticeMemberHint"
+                            :provider-my-settings-label="t('workspace.openMyModelSettings')"
+                            :provider-request-admin-label="
+                                t('workspace.requestProviderAdminAction')
+                            "
+                            :provider-request-admin-copied-label="
+                                t('workspace.providerNoticeCopied')
+                            "
+                            :provider-view-access-label="t('workspace.providerNoticeViewRole')"
+                            :provider-missing-connection-copy="
+                                t('workspace.providerNoticeMissingConnection')
+                            "
+                            :provider-ambiguous-connection-copy="
+                                t('workspace.providerNoticeAmbiguousConnection')
+                            "
+                            :provider-profile-conflict-copy="
+                                t('workspace.providerNoticeProfileConflict')
+                            "
                             :technical-detail-label="t('errors.technicalDetail')"
                             :error-code-label="t('errors.errorCodeLabel')"
-                            @manage-agents="handleOpenAgentsPanel"
+                            @manage-agents="openAgentSessionRecovery"
                             @recover="openAgentSessionRecovery"
                             @open-provider-settings="openProviderDefaultsSettings"
+                            @open-my-settings="openMemberSettings"
+                            @view-my-access="openMyAccess"
                         />
 
                         <ChatPanel
@@ -756,12 +803,9 @@ watch(isMobileViewport, (mobile) => {
                         type="button"
                         class="rounded border border-amber-500/50 px-2 py-0.5 text-amber-700"
                         data-testid="workspace-agent-picker-manage"
-                        @click="
-                            showAgentSelection = false;
-                            handleOpenAgentsPanel();
-                        "
+                        @click="openAgentSessionRecovery"
                     >
-                        {{ t("workspace.openAgentManagement") }}
+                        {{ agentSessionActionLabel }}
                     </button>
                 </div>
                 <Select v-else v-model="selectedAgentPrincipalId">

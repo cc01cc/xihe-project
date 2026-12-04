@@ -61,25 +61,60 @@ const boundWorkspaceAgents = computed(() =>
     workspaceAgents.value.filter((agent) => agent.bound === true && agent.disabled !== true),
 );
 const agentUnavailableCopy = computed(() => {
+    if (!auth.canWriteWorkspace) return t("workspace.viewerSessionRecovery");
     if (agentUnavailableReason.value === "all-disabled") return t("workspace.noEnabledAgent");
     if (agentUnavailableReason.value === "no-default") return t("workspace.noDefaultAgent");
     return t("workspace.noBoundAgent");
 });
-const providerSetupRequired = computed(() => {
-    const code = agentSessionNotice.value?.code;
-    return (
-        code === "PROVIDER_REQUIRED" ||
-        code === "PROVIDER_CONNECTION_AMBIGUOUS" ||
-        code === "LLM_PROFILE_CONFLICT"
-    );
-});
-const agentSessionActionLabel = computed(() =>
-    boundWorkspaceAgents.value.length === 0
+const agentUnavailableActionLabel = computed(() =>
+    canManageAgentsFromWorkspace.value
         ? t("workspace.openAgentManagement")
-        : t("workspace.agentSessionChooseAction"),
+        : t("workspace.returnToWorkspaceOverview"),
+);
+const showAgentUnavailableRecovery = computed(
+    () => !auth.canWriteWorkspace || boundWorkspaceAgents.value.length === 0,
+);
+const showNoticeRecovery = computed(
+    () => auth.canWriteWorkspace && boundWorkspaceAgents.value.length > 0,
+);
+const canManageAgentsFromWorkspace = computed(
+    () => auth.canWriteWorkspace && auth.canManageWorkspace,
+);
+const canManageProviderConnections = computed(() => auth.isAdmin);
+const providerNoticeMemberHint = computed(() => t("workspace.providerNoticeMemberHint"));
+const providerNoticeMemberPath = computed(() => t("workspace.providerNoticeMemberPath"));
+
+function providerNoticeCopy(code: string | null | undefined): string | null {
+    if (code === "PROVIDER_REQUIRED") return t("workspace.providerNoticeMissingConnection");
+    if (code === "PROVIDER_CONNECTION_AMBIGUOUS") {
+        return t("workspace.providerNoticeAmbiguousConnection");
+    }
+    if (code === "LLM_PROFILE_CONFLICT") return t("workspace.providerNoticeProfileConflict");
+    return null;
+}
+const agentSessionActionLabel = computed(() =>
+    !auth.canWriteWorkspace
+        ? t("workspace.returnToWorkspaceOverview")
+        : boundWorkspaceAgents.value.length === 0 && canManageAgentsFromWorkspace.value
+          ? t("workspace.openAgentManagement")
+          : boundWorkspaceAgents.value.length === 0
+            ? t("workspace.returnToWorkspaceOverview")
+            : t("workspace.agentSessionChooseAction"),
 );
 
 let loadSequence = 0;
+
+function openAgentManagement(): void {
+    void router.push({
+        name: "workspace-members",
+        params: { workspaceId: workspaceId.value },
+    });
+}
+
+function returnToWorkspaceOverview(): void {
+    showAgentSelection.value = false;
+    void router.push(workspacePath(workspaceId.value));
+}
 
 async function selectWorkspaceContext(): Promise<boolean> {
     const targetWorkspaceId = workspaceId.value;
@@ -88,6 +123,7 @@ async function selectWorkspaceContext(): Promise<boolean> {
     try {
         await auth.selectWorkspace(targetWorkspaceId);
         if (sequence !== loadSequence) return false;
+        void auth.ensureSelfPermissions();
         await sessionStore.loadSessions();
         if (sequence !== loadSequence) return false;
         sessionStore.clearCurrentSession();
@@ -127,9 +163,11 @@ async function submitAgentSession(
                     technicalDetail ?? "",
                 );
             agentSessionNotice.value = {
-                copy: missingDefault
-                    ? t("workspace.agentSessionMissingDefault")
-                    : t("workspace.createSessionFailed"),
+                copy:
+                    providerNoticeCopy(cause instanceof ApiError ? cause.problem.code : null) ??
+                    (missingDefault
+                        ? t("workspace.providerNoticeDefaultAgentMissing")
+                        : t("workspace.createSessionFailed")),
                 code: cause instanceof ApiError ? (cause.problem.code ?? null) : null,
                 technicalDetail,
             };
@@ -152,6 +190,11 @@ async function submitAgentSession(
 
 async function createSessionForWorkspace(): Promise<string | null> {
     if (!workspaceId.value) return null;
+    if (!auth.canWriteWorkspace) {
+        agentUnavailableReason.value = "none-bound";
+        showAgentSelection.value = false;
+        return null;
+    }
     try {
         await auth.selectWorkspace(workspaceId.value);
         workspaceAgents.value = await api.getWorkspaceAgents(workspaceId.value);
@@ -184,24 +227,34 @@ function openWorkspaceSession(targetSessionId: string): void {
     void router.push(workspaceSessionPath(workspaceId.value, targetSessionId));
 }
 
-function openAgentManagement(): void {
-    void router.push({
-        name: "workspace-members",
-        params: { workspaceId: workspaceId.value },
-    });
+function openProviderDefaultsSettings(): void {
+    void router.push(
+        settingsDomainPath(
+            canManageProviderConnections.value ? "instance" : "user",
+            "model-config",
+        ),
+    );
 }
 
-function openProviderDefaultsSettings(): void {
-    void router.push(settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"));
+function openMemberSettings(): void {
+    void router.push(settingsDomainPath("user", "model-config"));
+}
+
+function openMyAccess(): void {
+    void router.push("/settings/authorization-overview");
 }
 
 function recoverAgentSession(): void {
-    if (boundWorkspaceAgents.value.length === 0) {
+    if (boundWorkspaceAgents.value.length > 0) {
+        showAgentSelection.value = true;
+        return;
+    }
+    if (canManageAgentsFromWorkspace.value) {
         showAgentSelection.value = false;
         openAgentManagement();
         return;
     }
-    showAgentSelection.value = true;
+    returnToWorkspaceOverview();
 }
 
 async function confirmCreateAgentSession(): Promise<void> {
@@ -282,15 +335,28 @@ watch(workspaceId, () => {
         <WorkspaceAgentSessionNotices
             :notice="agentSessionNotice"
             :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
-            :unavailable-action-label="t('workspace.openAgentManagement')"
+            :unavailable-action-label="agentUnavailableActionLabel"
+            :unavailable-action-visible="showAgentUnavailableRecovery"
             :action-label="agentSessionActionLabel"
-            :provider-setup-required="providerSetupRequired"
+            :recover-action-visible="showNoticeRecovery"
             :provider-settings-label="t('workspace.openProviderSettings')"
+            :provider-settings-hint="providerNoticeMemberPath"
+            :can-manage-provider-connections="canManageProviderConnections"
+            :provider-member-hint="providerNoticeMemberHint"
+            :provider-my-settings-label="t('workspace.openMyModelSettings')"
+            :provider-request-admin-label="t('workspace.requestProviderAdminAction')"
+            :provider-request-admin-copied-label="t('workspace.providerNoticeCopied')"
+            :provider-view-access-label="t('workspace.providerNoticeViewRole')"
+            :provider-missing-connection-copy="t('workspace.providerNoticeMissingConnection')"
+            :provider-ambiguous-connection-copy="t('workspace.providerNoticeAmbiguousConnection')"
+            :provider-profile-conflict-copy="t('workspace.providerNoticeProfileConflict')"
             :technical-detail-label="t('errors.technicalDetail')"
             :error-code-label="t('errors.errorCodeLabel')"
-            @manage-agents="openAgentManagement"
+            @manage-agents="recoverAgentSession"
             @recover="recoverAgentSession"
             @open-provider-settings="openProviderDefaultsSettings"
+            @open-my-settings="openMemberSettings"
+            @view-my-access="openMyAccess"
         />
 
         <WorkspaceSourceImportDialog
@@ -320,12 +386,9 @@ watch(workspaceId, () => {
                         type="button"
                         class="rounded border border-amber-500/50 px-2 py-0.5 text-amber-700"
                         data-testid="workspace-agent-picker-manage"
-                        @click="
-                            showAgentSelection = false;
-                            openAgentManagement();
-                        "
+                        @click="recoverAgentSession"
                     >
-                        {{ t("workspace.openAgentManagement") }}
+                        {{ agentUnavailableActionLabel }}
                     </button>
                 </div>
                 <Select v-else v-model="selectedAgentPrincipalId">

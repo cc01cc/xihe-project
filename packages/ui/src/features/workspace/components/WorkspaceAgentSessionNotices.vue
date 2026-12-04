@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from "vue";
 import {
     Collapsible,
     CollapsibleContent,
@@ -17,22 +18,44 @@ import type { ErrorPresentation } from "../../../lib/errorMessages";
  * 只有一份实现，两个入口不可能各自漂移。本组件不自行取文案 —— 标签全部由调用方传入，
  * 与既有 i18n 口径一致。</p>
  */
-withDefaults(
+const props = withDefaults(
     defineProps<{
         notice: ErrorPresentation | null;
         unavailableCopy?: string;
         unavailableActionLabel?: string;
         actionLabel: string;
-        providerSetupRequired?: boolean;
         providerSettingsLabel?: string;
+        providerSettingsHint?: string;
+        canManageProviderConnections?: boolean;
+        providerMemberHint?: string;
+        providerMySettingsLabel?: string;
+        providerRequestAdminLabel?: string;
+        providerRequestAdminCopiedLabel?: string;
+        providerViewAccessLabel?: string;
+        providerMissingConnectionCopy?: string;
+        providerAmbiguousConnectionCopy?: string;
+        providerProfileConflictCopy?: string;
+        unavailableActionVisible?: boolean;
+        recoverActionVisible?: boolean;
         technicalDetailLabel: string;
         errorCodeLabel: string;
     }>(),
     {
         unavailableCopy: "",
         unavailableActionLabel: "",
-        providerSetupRequired: false,
         providerSettingsLabel: "",
+        providerSettingsHint: "",
+        canManageProviderConnections: false,
+        providerMemberHint: "",
+        providerMySettingsLabel: "",
+        providerRequestAdminLabel: "",
+        providerRequestAdminCopiedLabel: "",
+        providerViewAccessLabel: "",
+        providerMissingConnectionCopy: "",
+        providerAmbiguousConnectionCopy: "",
+        providerProfileConflictCopy: "",
+        unavailableActionVisible: true,
+        recoverActionVisible: true,
     },
 );
 
@@ -40,7 +63,68 @@ const emit = defineEmits<{
     manageAgents: [];
     recover: [];
     openProviderSettings: [];
+    openMySettings: [];
+    viewMyAccess: [];
 }>();
+
+const providerSetupReason = computed<
+    "missing-connection" | "ambiguous-connection" | "profile-conflict" | null
+>(() => {
+    const code = props.notice?.code;
+    if (code === "PROVIDER_REQUIRED") return "missing-connection";
+    if (code === "PROVIDER_CONNECTION_AMBIGUOUS") return "ambiguous-connection";
+    if (code === "LLM_PROFILE_CONFLICT") return "profile-conflict";
+    return null;
+});
+
+const displayCopy = computed(() => {
+    if (!props.notice) return "";
+    if (providerSetupReason.value === "missing-connection") {
+        return props.providerMissingConnectionCopy || props.notice?.copy || "";
+    }
+    if (providerSetupReason.value === "ambiguous-connection") {
+        return props.providerAmbiguousConnectionCopy || props.notice?.copy || "";
+    }
+    if (providerSetupReason.value === "profile-conflict") {
+        return props.providerProfileConflictCopy || props.notice?.copy || "";
+    }
+    return props.notice?.copy || "";
+});
+
+const copied = ref(false);
+let copiedResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function copyProviderRequest(): Promise<void> {
+    if (!props.notice || typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        return;
+    }
+    const request = [
+        props.providerMemberHint,
+        props.providerSettingsHint,
+        props.notice.code ? `${props.errorCodeLabel}: ${props.notice.code}` : "",
+        displayCopy.value,
+    ]
+        .filter((line) => line.length > 0)
+        .join("\n");
+    try {
+        await navigator.clipboard.writeText(request);
+        copied.value = true;
+        if (copiedResetTimer) clearTimeout(copiedResetTimer);
+        copiedResetTimer = setTimeout(() => {
+            copied.value = false;
+        }, 2000);
+    } catch {
+        copied.value = false;
+    }
+}
+
+function resetCopied(): void {
+    copied.value = false;
+}
+
+onBeforeUnmount(() => {
+    if (copiedResetTimer) clearTimeout(copiedResetTimer);
+});
 </script>
 
 <template>
@@ -51,6 +135,7 @@ const emit = defineEmits<{
     >
         <span>{{ unavailableCopy }}</span>
         <button
+            v-if="unavailableActionVisible"
             type="button"
             class="rounded border border-amber-500/50 px-2 py-0.5"
             data-testid="workspace-agent-unavailable-manage"
@@ -65,9 +150,11 @@ const emit = defineEmits<{
         class="mx-4 mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700"
         data-testid="workspace-agent-session-notice"
         role="alert"
+        @keydown.esc="resetCopied"
     >
-        <p>{{ notice.copy }}</p>
+        <p>{{ displayCopy }}</p>
         <button
+            v-if="recoverActionVisible"
             type="button"
             class="mt-2 rounded border border-amber-500/50 px-2 py-0.5"
             data-testid="workspace-agent-session-action"
@@ -76,7 +163,7 @@ const emit = defineEmits<{
             {{ actionLabel }}
         </button>
         <button
-            v-if="providerSetupRequired"
+            v-if="providerSetupReason && canManageProviderConnections"
             type="button"
             class="mt-2 ml-2 rounded border border-amber-500/50 px-2 py-0.5"
             data-testid="workspace-agent-provider-settings"
@@ -84,6 +171,49 @@ const emit = defineEmits<{
         >
             {{ providerSettingsLabel }}
         </button>
+        <div
+            v-if="providerSetupReason && !canManageProviderConnections"
+            class="mt-2 space-y-1"
+            data-testid="workspace-agent-provider-member-guidance"
+        >
+            <p data-testid="workspace-agent-provider-member-hint">{{ providerMemberHint }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+                <span
+                    v-if="providerSettingsHint"
+                    class="rounded border border-amber-500/40 bg-background/60 px-1.5 py-0.5 font-mono text-[11px] select-all"
+                    data-testid="workspace-agent-provider-settings-path"
+                >
+                    {{ providerSettingsHint }}
+                </span>
+                <button
+                    v-if="providerMySettingsLabel"
+                    type="button"
+                    class="rounded border border-amber-500/50 px-2 py-0.5"
+                    data-testid="workspace-agent-provider-open-my-settings"
+                    @click="emit('openMySettings')"
+                >
+                    {{ providerMySettingsLabel }}
+                </button>
+                <button
+                    v-if="providerRequestAdminLabel"
+                    type="button"
+                    class="rounded border border-amber-500/50 px-2 py-0.5"
+                    data-testid="workspace-agent-provider-request-admin"
+                    @click="copyProviderRequest"
+                >
+                    {{ copied ? providerRequestAdminCopiedLabel : providerRequestAdminLabel }}
+                </button>
+                <button
+                    v-if="providerViewAccessLabel"
+                    type="button"
+                    class="rounded border border-amber-500/50 px-2 py-0.5"
+                    data-testid="workspace-agent-provider-view-access"
+                    @click="emit('viewMyAccess')"
+                >
+                    {{ providerViewAccessLabel }}
+                </button>
+            </div>
+        </div>
         <Collapsible v-if="notice.code || notice.technicalDetail">
             <CollapsibleTrigger as-child>
                 <button

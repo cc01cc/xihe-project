@@ -217,11 +217,34 @@ const i18n = createI18n({
                 noBoundAgent: "No bound Agent",
                 noEnabledAgent: "The bound Agents are disabled",
                 noDefaultAgent: "This Workspace has no default TO Agent yet",
+                viewerReadOnly: globalCopy("workspace.viewerReadOnly"),
+                blankTab: globalCopy("workspace.blankTab"),
                 createSessionWithoutAgent: "Create without an Agent",
                 openAgentManagement: "Open Agent management",
                 agentSessionMissingDefault: globalCopy("workspace.agentSessionMissingDefault"),
                 agentSessionChooseAction: globalCopy("workspace.agentSessionChooseAction"),
                 openProviderSettings: globalCopy("workspace.openProviderSettings"),
+                providerNoticeMissingConnection: globalCopy(
+                    "workspace.providerNoticeMissingConnection",
+                ),
+                providerNoticeAmbiguousConnection: globalCopy(
+                    "workspace.providerNoticeAmbiguousConnection",
+                ),
+                providerNoticeProfileConflict: globalCopy(
+                    "workspace.providerNoticeProfileConflict",
+                ),
+                providerNoticeDefaultAgentMissing: globalCopy(
+                    "workspace.providerNoticeDefaultAgentMissing",
+                ),
+                providerNoticeMemberHint: globalCopy("workspace.providerNoticeMemberHint"),
+                providerNoticeAdminPath: globalCopy("workspace.providerNoticeAdminPath"),
+                providerNoticeMemberPath: globalCopy("workspace.providerNoticeMemberPath"),
+                providerNoticeCopyPath: globalCopy("workspace.providerNoticeCopyPath"),
+                providerNoticeCopied: globalCopy("workspace.providerNoticeCopied"),
+                providerNoticeViewRole: globalCopy("workspace.providerNoticeViewRole"),
+                openMyModelSettings: globalCopy("workspace.openMyModelSettings"),
+                requestProviderAdminAction: globalCopy("workspace.requestProviderAdminAction"),
+                returnToWorkspaceOverview: globalCopy("workspace.returnToWorkspaceOverview"),
                 agentLoadFailed: "Failed to load Agents",
                 agentManagement: "Agent management",
                 activeAgent: "Active Agent",
@@ -1149,7 +1172,7 @@ it("offers recovery when the default agent is rejected, then creates after manua
     expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
 });
 
-it("P0-03：PROVIDER_REQUIRED 错误态提供可点击的默认模型设置入口", async () => {
+it("P0-03：PROVIDER_REQUIRED 管理员可直达实例模型配置，成员只得到管理员处理指引", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
     mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
@@ -1170,6 +1193,43 @@ it("P0-03：PROVIDER_REQUIRED 错误态提供可点击的默认模型设置入�
     await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
     await flushPromises();
 
+    const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
+    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeMissingConnection"));
+    expect(notice.text()).toContain("Model connections");
+
+    // 普通成员：不显示可编辑入口，只显示“联系实例管理员”与可复制的真实路径。
+    expect(wrapper.find('[data-testid="workspace-agent-provider-settings"]').exists()).toBe(false);
+    const memberGuidance = wrapper.get('[data-testid="workspace-agent-provider-member-guidance"]');
+    expect(memberGuidance.text()).toContain(globalCopy("workspace.providerNoticeMemberHint"));
+    expect(wrapper.get('[data-testid="workspace-agent-provider-open-my-settings"]').text()).toBe(
+        globalCopy("workspace.openMyModelSettings"),
+    );
+    expect(wrapper.get('[data-testid="workspace-agent-provider-request-admin"]').text()).toBe(
+        globalCopy("workspace.requestProviderAdminAction"),
+    );
+    expect(wrapper.get('[data-testid="workspace-agent-provider-view-access"]').text()).toBe(
+        globalCopy("workspace.providerNoticeViewRole"),
+    );
+    expect(wrapper.get('[data-testid="workspace-agent-provider-settings-path"]').text()).toContain(
+        "Instance settings",
+    );
+
+    // 实例管理员：同一 notice 上出现直达按钮，落点是 instance/model-config。
+    const auth = (await import("../../../stores/auth")).useAuthStore();
+    auth.user = {
+        ...(auth.user ?? { id: "user-1" }),
+        capabilities: {
+            isInstanceAdmin: true,
+            isInstanceSuper: false,
+            workspaceAdminOf: ["workspace-1"],
+        },
+    } as never;
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
+        false,
+    );
     const providerSettings = wrapper.get('[data-testid="workspace-agent-provider-settings"]');
     expect(providerSettings.element.tagName).toBe("BUTTON");
     expect(providerSettings.attributes("disabled")).toBeUndefined();
@@ -1177,7 +1237,115 @@ it("P0-03：PROVIDER_REQUIRED 错误态提供可点击的默认模型设置入�
 
     await providerSettings.trigger("click");
     await flushPromises();
-    expect(routeState.path).toBe("/settings/user/model-config");
+    expect(routeState.path).toBe("/settings/instance/model-config");
+});
+
+it("Viewer：新建会话的恢复落到工作区概览，不提供成员页假入口", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
+    mockedApi.getSelfPermissions.mockResolvedValue({
+        userId: "user-1",
+        instanceCapabilities: [],
+        instancePermissions: [],
+        workspaces: [
+            {
+                workspaceId: "workspace-1",
+                workspaceAdmin: false,
+                permissions: [],
+            },
+        ],
+    } as never);
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-agent-principal-select"]').exists();
+    const empty = wrapper.find('[data-testid="workspace-agent-picker-empty"]');
+    expect(empty.exists()).toBe(true);
+    const action = wrapper.get('[data-testid="workspace-agent-picker-manage"]');
+    expect(action.attributes("disabled")).toBeUndefined();
+    expect(action.text()).toBe(globalCopy("workspace.returnToWorkspaceOverview"));
+});
+
+it("零 Agent 且无 MANAGE_WORKSPACE_AGENTS：恢复按钮回到概览而不是成员页", async () => {
+    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
+    mockedApi.getSelfPermissions.mockResolvedValue({
+        userId: "user-1",
+        instanceCapabilities: [],
+        instancePermissions: [],
+        workspaces: [
+            {
+                workspaceId: "workspace-1",
+                workspaceAdmin: false,
+                permissions: [],
+            },
+        ],
+    } as never);
+
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const action = wrapper.get('[data-testid="workspace-agent-picker-manage"]');
+    expect(action.text()).toBe(globalCopy("workspace.returnToWorkspaceOverview"));
+    expect(action.attributes("disabled")).toBeUndefined();
+});
+
+it("PROVIDER_CONNECTION_AMBIGUOUS：notice 指出多条连接并给出处置", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError({
+            status: 400,
+            code: "PROVIDER_CONNECTION_AMBIGUOUS",
+            detail: "Multiple usable chat connections (2)",
+            requestId: "req-provider-ambiguous",
+        }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
+    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeAmbiguousConnection"));
+    expect(notice.text()).toContain("multiple usable connections");
+    expect(wrapper.get('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
+        true,
+    );
+});
+
+it("默认智能体缺失：不显示 provider 按钮，只保留选择智能体入口", async () => {
+    mockedApi.createSession.mockClear();
+    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
+    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
+    mockedApi.createSession.mockRejectedValue(
+        new ApiError({
+            status: 400,
+            code: "INVALID_REQUEST",
+            detail: "agentPrincipalId is required: no usable default agent was resolved",
+            requestId: "req-default-missing",
+        }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="workspace-agent-provider-settings"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
+        false,
+    );
+    expect(wrapper.find('[data-testid="workspace-agent-session-action"]').exists()).toBe(true);
 });
 
 it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
@@ -1205,7 +1373,7 @@ it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 de
 
     const notice = wrapper.find('[data-testid="workspace-agent-session-notice"]');
     expect(notice.exists()).toBe(true);
-    expect(notice.text()).toContain(globalCopy("workspace.agentSessionMissingDefault"));
+    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeDefaultAgentMissing"));
     expect(notice.text()).not.toMatch(/https?:\/\/|\/api\/|\b(?:PUT|POST)\b/);
     const action = wrapper.find('[data-testid="workspace-agent-session-action"]');
     expect(action.exists()).toBe(true);
@@ -1296,7 +1464,7 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         const header = wrapper.get('[data-testid="workspace-session-title"]').element.parentElement;
         expect(header).not.toBeNull();
         const children = Array.from((header as HTMLElement).children).filter(
-            (node) => node.nodeType === 1,
+            (node) => node.nodeType === 1 && node.id !== "session-topbar-actions",
         );
         // 夹具里 canWriteWorkspace 为真 ⇒ 只读徽标不渲染，正常态就是 2（标题 + 右栏开关）。
         expect(children.length).toBeLessThanOrEqual(3);
