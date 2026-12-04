@@ -1,28 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-
-vi.mock("../../features/workspace/pages/WorkspaceView.vue", () => ({
-    default: {
-        props: { mode: { type: String, default: "" } },
-        template: '<div data-testid="workspace-surface" :data-mode="mode" />',
-    },
-}));
-
 import WorkbenchView from "../../features/workspace/pages/WorkbenchView.vue";
 import SessionWorkspaceView from "../../features/workspace/pages/SessionWorkspaceView.vue";
 import router from "../index";
 
+vi.mock("../../features/workspace/pages/WorkspaceRootView.vue", () => ({
+    default: {
+        template: '<div data-testid="workspace-root-surface" />',
+    },
+}));
+
+vi.mock("../../features/workspace/pages/WorkspaceView.vue", () => ({
+    default: {
+        template: '<div data-testid="workspace-workbench" />',
+    },
+}));
+
 describe("workbench page split", () => {
-    it("mounts distinct wrappers with explicit page modes", () => {
+    it("mounts distinct page wrappers: workspace root vs session workbench", () => {
         const workbench = mount(WorkbenchView);
         const session = mount(SessionWorkspaceView);
 
-        expect(workbench.get('[data-testid="workspace-surface"]').attributes("data-mode")).toBe(
-            "workbench",
-        );
-        expect(session.get('[data-testid="workspace-surface"]').attributes("data-mode")).toBe(
-            "session",
-        );
+        expect(workbench.find('[data-testid="workspace-root-surface"]').exists()).toBe(true);
+        expect(workbench.find('[data-testid="workspace-workbench"]').exists()).toBe(false);
+        expect(session.find('[data-testid="workspace-workbench"]').exists()).toBe(true);
     });
 
     it("maps the workbench root and /session/:id to different route components", async () => {
