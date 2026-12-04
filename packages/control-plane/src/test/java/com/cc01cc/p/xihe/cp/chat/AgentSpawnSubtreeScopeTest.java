@@ -187,7 +187,8 @@ class AgentSpawnSubtreeScopeTest {
         // to grant evaluation. Without the merge, `spawn_agent`'s class disappears and a caller
         // holding only clone would silently pass.
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
-        when(grants.allows(any())).thenReturn(true);
+        // PolicyEngine takes the run-scoped overload; the one-argument form is never called.
+        when(grants.allows(any(), any())).thenReturn(true);
         PolicyEngine engine = new PolicyEngine(mock(AuditLogger.class),
                 mock(PolicyContextProvider.class), grants);
 
@@ -196,7 +197,7 @@ class AgentSpawnSubtreeScopeTest {
                 List.of(ToolFaceRegistry.ACTION_CLONE));
 
         ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
-        verify(grants).allows(request.capture());
+        verify(grants).allows(request.capture(), org.mockito.ArgumentMatchers.isNull());
         assertTrue(request.getValue().actionClasses().containsAll(
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT, ToolFaceRegistry.ACTION_CLONE)),
                 "clone must be appended to, not substituted for, the spawn face's own class");

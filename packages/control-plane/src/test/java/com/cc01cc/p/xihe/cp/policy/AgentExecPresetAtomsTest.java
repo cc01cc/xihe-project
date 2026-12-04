@@ -46,10 +46,14 @@ class AgentExecPresetAtomsTest {
                 // task-1695: proposal and calendar authoring join the agent registration set.
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_CALENDAR_WRITE,
-                // task-935 / D-1935 (V187): clone joins the agent default stack.
-                ToolFaceRegistry.ACTION_CLONE,
+                // CLONE ruling: the ordinary agent default keeps SPAWN_AGENT (delegate to another
+                // principal) but no longer derives a second instance of itself. clone lives on
+                // AGENT_DELEGATOR only.
+                ToolFaceRegistry.ACTION_SPAWN_AGENT,
                 // task-1708 (V227): an agent owns and manages its own automation subscriptions.
-                ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE));
+                ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE,
+                // scratchpad owner-only atom joins the default agent surface.
+                ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
         // R2: the default workspace role — same removal, so the intersection cannot re-admit exec.
         table.put(SystemGrantPresetCatalog.WS_EDITOR, Set.of(
                 ToolFaceRegistry.ACTION_READ,
@@ -73,13 +77,11 @@ class AgentExecPresetAtomsTest {
         // R3: the three presets.
         table.put(SystemGrantPresetCatalog.AGENT_READER, Set.of(
                 ToolFaceRegistry.ACTION_READ,
-                ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME,
-                ToolFaceRegistry.ACTION_CLONE));
+                ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));
         table.put(SystemGrantPresetCatalog.AGENT_WORKER, Set.of(
                 ToolFaceRegistry.ACTION_READ,
                 ToolFaceRegistry.ACTION_WRITE,
-                ToolFaceRegistry.ACTION_DELETE,
-                ToolFaceRegistry.ACTION_CLONE));
+                ToolFaceRegistry.ACTION_DELETE));
         table.put(SystemGrantPresetCatalog.WS_RUNNER, Set.of(
                 ToolFaceRegistry.ACTION_EXEC,
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));

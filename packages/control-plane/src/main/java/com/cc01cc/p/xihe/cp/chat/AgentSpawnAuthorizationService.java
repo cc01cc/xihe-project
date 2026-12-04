@@ -194,15 +194,18 @@ public class AgentSpawnAuthorizationService {
     }
 
     /**
-     * task-961: when an explicit target is present, tell the policy extractor which object the
-     * spawn targets. {@code PolicyResourceExtractor} recognizes the {@code target} key, so the
-     * request carries {@code agent-unit:<target subtree>} instead of its resource-less {@code *}
-     * fallback. The durable authorization body is untouched (approval fingerprints keep their
-     * existing shape); only the evaluation copy is annotated.
+     * task-961 + CLONE ruling: tell the policy extractor which object the spawn targets.
+     * {@code PolicyResourceExtractor} recognizes the {@code target} key, so the request carries
+     * {@code agent-unit:<target subtree>} instead of its resource-less {@code *} fallback. A
+     * self-derivation (no target, or a target naming the caller) injects the caller's own subtree
+     * for the same reason — otherwise the extractor fallback would force a wildcard grant and a
+     * scoped {@code agent-unit:} grant could never authorize a self spawn. The durable
+     * authorization body is untouched (approval fingerprints keep their existing shape); only the
+     * evaluation copy is annotated.
      */
     private static String spawnPolicyBody(ChatSubmissionService.SpawnInvocation invocation,
                                           List<String> hierarchy) {
-        if (selfDerive(invocation) || hierarchy.isEmpty()) {
+        if (hierarchy.isEmpty()) {
             return invocation.authorizationBody();
         }
         try {

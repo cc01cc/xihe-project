@@ -80,7 +80,9 @@ class AgentSpawnTargetSelectionTest {
                 PolicyLayer.BUILTIN);
         when(contextProvider.load(any(), any(), any())).thenReturn(allowContext);
         grants = mock(GrantAuthorizationService.class);
-        when(grants.allows(any())).thenAnswer(call ->
+        // PolicyEngine calls the run-scoped overload ({@code allows(request, null)}) on the agent
+        // arm; stubbing only the one-argument method would silently deny every allowed case.
+        when(grants.allows(any(), any())).thenAnswer(call ->
                 evaluator.allows(call.getArgument(0), List.of(grantSet)));
         when(grants.allowsUserOnly(any())).thenAnswer(call ->
                 evaluator.allows(call.getArgument(0), List.of(grantSet)));
@@ -207,7 +209,9 @@ class AgentSpawnTargetSelectionTest {
 
     private PolicyRequest lastAgentRequest() {
         ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
-        org.mockito.Mockito.verify(grants, org.mockito.Mockito.atLeastOnce()).allows(request.capture());
+        // PolicyEngine evaluates the agent arm through the run-scoped overload.
+        org.mockito.Mockito.verify(grants, org.mockito.Mockito.atLeastOnce())
+                .allows(request.capture(), org.mockito.ArgumentMatchers.isNull());
         return request.getAllValues().get(request.getAllValues().size() - 1);
     }
 

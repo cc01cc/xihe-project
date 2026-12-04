@@ -79,18 +79,15 @@ class AgentSpawnAuthorizationServiceTest {
                 UUID.randomUUID(), "user-1", WORKSPACE_ID, PRINCIPAL_ID, "canonical-body");
 
         when(policy.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
-        // task-969 / D-1942: the agent arm asks for the spawn face PLUS `action:clone` and the
-        // caller's own `agent-unit:` subtree. Model "the caller holds both" at the policy seam:
-        // the 9-argument overload allows only when both buckets carry their atom. A fixture that
-        // (like the old ones) only held SPAWN_AGENT therefore reads as denied, exactly as the
-        // real grant path decides.
+        // task-969 / D-1942: the agent arm asks for the spawn face (PLUS `action:clone` only when
+        // self-deriving) and the target's `agent-unit:` subtree. Model "the caller holds the spawn
+        // face on the named subtree" at the policy seam; the denial cases below override this to
+        // false, and AgentSpawnTargetSelectionTest proves the clone AND on the real evaluator.
         when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 anyString(), anyString(), any(boolean.class), any(), any()))
                 .thenAnswer(call -> {
                     List<String> resources = call.getArgument(7);
-                    List<String> actions = call.getArgument(8);
-                    return actions.contains(ToolFaceRegistry.ACTION_CLONE)
-                            && resources.contains(UNIT_RESOURCE);
+                    return resources.contains(UNIT_RESOURCE);
                 });
         // Deliberately permissive on the old overloads: a gate that regressed to them would
         // pass every case below, so a green run cannot come from the wrong signature.
