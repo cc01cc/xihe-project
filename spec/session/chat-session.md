@@ -112,6 +112,15 @@ Session 负责连续对话上下文、消息、附件引用、模型绑定和 Ch
 6. **契约面**：OpenAPI `SessionMessage.participantId` 可空；fork/复制消息 MUST NOT 复制归属
    （子会话花名册未复制，父 id 会悬空/撞 FK）。
 
+## 团队树与子会话复用（task-1880）
+
+1. **树 = 团队作用域**：以 root session 为根、`spawned_from_session_id` 为边；不新增 `team_id`，
+   树身份由 `DelegationChainWalker` 的 root 统一计算。
+2. **子会话可复用**：`spawn_agent` 带 `targetSessionId` 时在既有 `kind=spawn` 子会话里新建一条 run，
+   不复制 session；目标必须同树、同 workspace、同 owner、同 PRIMARY agent，任一不符 fail closed。
+3. **会话仍是唯一容器**：复用不会把子会话升为 root，也不改动其 `spawned_from_*` provenance；
+   跨子会话通信走独立 inter-session message，不写进 message 表冒充会话历史。
+
 ## 派生态 anchor 消息投影
 
 > 用户 2026-11-18 裁定：「我认为应该是最开始的时间戳那儿作为状态 link 的消息组件，然后干完活儿回复，就自然会在最新的消息」。

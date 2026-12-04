@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnAuthorization;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnInvocation;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnResult;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.Submission;
-import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
@@ -28,7 +27,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,17 +57,11 @@ public class SpawnSubmissionCoordinator {
     private final McpInvocationService mcpInvocationService;
     private final DelegationBudgetService delegationBudgetService;
     private final ApprovalService approvalService;
-    private final AuditLogger auditLogger;
     private final SessionParticipantService sessionParticipantService;
     private final BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence;
-    private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
-    /** task-1520: the child's config document is derived from the parent's frozen snapshot. */
-    @Autowired
-    private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
-    /** task-1522: the child's allowed rows are written from the inherited document. */
-    @Autowired
-    private com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService sessionAllowedConfigService;
+    private final SpawnChildSessionFactory childSessionFactory;
+    private final SpawnAuditWriter spawnAuditWriter;
     /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
     /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
@@ -84,11 +76,11 @@ public class SpawnSubmissionCoordinator {
                                       McpInvocationService mcpInvocationService,
                                       DelegationBudgetService delegationBudgetService,
                                       ApprovalService approvalService,
-                                      AuditLogger auditLogger,
                                       SessionParticipantService sessionParticipantService,
                                       BranchPathService branchPathService,
                                       com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence,
-                                      com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService) {
+                                      SpawnChildSessionFactory childSessionFactory,
+                                      SpawnAuditWriter spawnAuditWriter) {
         this.chatRunRepository = chatRunRepository;
         this.sessionRepository = sessionRepository;
         this.dbLockTimeout = dbLockTimeout;
@@ -97,11 +89,11 @@ public class SpawnSubmissionCoordinator {
         this.mcpInvocationService = mcpInvocationService;
         this.delegationBudgetService = delegationBudgetService;
         this.approvalService = approvalService;
-        this.auditLogger = auditLogger;
         this.sessionParticipantService = sessionParticipantService;
         this.branchPathService = branchPathService;
         this.persistence = persistence;
-        this.agentPrincipalService = agentPrincipalService;
+        this.childSessionFactory = childSessionFactory;
+        this.spawnAuditWriter = spawnAuditWriter;
     }
 
     /** task-542: the setter moved with the child-Session creation it feeds. */
@@ -154,6 +146,10 @@ public class SpawnSubmissionCoordinator {
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
+        // task-1880: refuse a mode we cannot materialise before an approval row is ever created.
+        if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
+            throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
+        }
         return new SpawnInvocation(parentRunId, toolCallId, parentSession.getId().toString(),
                 invocation.id(), parentRun.getUserId(), parentRun.getWorkspaceId(),
                 SpawnAgents.uuidStr(parentRun.getAgentPrincipalId()), SpawnAgents.authorizationBody(arguments, objectMapper),
@@ -170,12 +166,19 @@ public class SpawnSubmissionCoordinator {
                     .readTree(mcpBody);
             JsonNode params = request == null ? null : request.get("params");
             JsonNode requestArguments = params == null ? null : params.get("arguments");
-            JsonNode expectedBody = objectMapper.readTree(invocation.authorizationBody());
-            JsonNode expectedArguments = expectedBody.path("params").path("arguments");
             if (request == null || !"tools/call".equals(request.path("method").asText())
                     || params == null || !ChatSubmissionService.SPAWN_TOOL_NAME.equals(params.path("name").asText())
-                    || requestArguments == null || !requestArguments.isObject()
-                    || !requestArguments.equals(expectedArguments)) {
+                    || requestArguments == null || !requestArguments.isObject()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_ARGUMENTS_CHANGED",
+                        "MCP spawn arguments do not match the durable Agent tool call");
+            }
+            // task-1880: compare the canonical form, not the raw object. A legacy prompt-only body
+            // and a body that spells out the same defaults normalise to the same spawn; any changed
+            // explicit value (prompt/target/mode/refs/snapshot) still differs and is refused.
+            SpawnAgents.SpawnArguments fromRequest = SpawnAgents.deriveSpawnArguments(
+                    requestArguments.toString(), objectMapper, logger);
+            if (!SpawnAgents.authorizationBody(fromRequest, objectMapper)
+                    .equals(invocation.authorizationBody())) {
                 throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_ARGUMENTS_CHANGED",
                         "MCP spawn arguments do not match the durable Agent tool call");
             }
@@ -211,6 +214,10 @@ public class SpawnSubmissionCoordinator {
         validateSpawnInvocation(parentRunId, invocation);
 
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
+        if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
+            spawnAuditWriter.refused(parentRun, arguments, "context_mode_unsupported");
+            throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
+        }
         String content = arguments.prompt();
         String authorizationBody = SpawnAgents.authorizationBody(arguments, objectMapper);
         if (!authorizationBody.equals(authorization.authorizationBody())) {
@@ -243,41 +250,12 @@ public class SpawnSubmissionCoordinator {
                     SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun), parentRun.getWorkspaceId());
         }
 
-        SessionRunConcurrencyGate.requireSingleSpawnChild(
-                sessionRepository.findBySpawnedFromRunIdAndKind(parentRun.getId(), Session.KIND_SPAWN), parentRun);
-
         // PLAN-0407 T2.5：cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
         // 拒绝路径零写入。PLAN-0464 把同一门提到 invocation 读取之前，使死 run
         // 报 admission conflict 而不是 lookup miss（行锁内状态不可能并发变化）。
 
-        // PLAN-0678 T2.2 (BL-347): a NULL-principal parent must be refused explicitly. Before this,
-        // the child copied the parent's NULL principal and persist() stamped NULL again, so the spawn
-        // chain produced runs no memory/skill component could resolve. Same guard shape as the other
-        // derived path, but with its own diagnostic code so the refusal is not mistaken for a
-        // permission/approval problem.
-        //
-        // PLAN-0689 A1 (T1.1 / design §3-C): the fact source is the initiating Run, not the parent
-        // Session column — the column is being dropped, and the Run responder is what the child
-        // actually inherits (invariant §2.4 "spawn 只继承发起者").
-        if (arguments.targetAgentPrincipalId() == null && parentRun.getAgentPrincipalId() == null) {
-            throw parentPrincipalMissing();
-        }
-        // task-1373 (was A7/D-54 P0-0c): the snapshot column is gone, so "the parent Session has no
-        // bound agent identity" is read from its PRIMARY participant row — the same source
-        // SessionReadService and GrantAuthorizationService use now. Fail closed, unchanged code.
-        if (sessionParticipantService.responderPrincipalIdFor(parentSession.getId(), null) == null) {
-            throw com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission.agentSessionForbidden();
-        }
-
-        // PLAN-0630 M1: the delegation budget gate. Position is load-bearing (INV-8 + INV-1) and must
-        // stay between the idempotency replay above and consumeApprovedGrant below:
-        //   - BEFORE the replay: a retry of the SAME tool call would be refused by the budget, because
-        //     the child it already created is the slot that makes the tree look full — the idempotency
-        //     contract ("same toolCallId replays the existing run") would break.
-        //   - AFTER consumeApprovedGrant: a refusal would burn the user's one-shot approval.
-        // It also has to sit inside the parent Session+Run row locks (lockSpawnParent above), otherwise
-        // two concurrent spawns both read a snapshot without each other and overshoot.
-        delegationBudgetService.requireWithinBudget(parentSession, parentRun, toolCallId);
+        requireParentInteractionSurface(parentSession, parentRun, arguments);
+        requireDelegationBudget(parentSession, parentRun, toolCallId);
 
         // PLAN-0689 A6 (design §3-B/B1): the child's cap used to be the intersection of the parent
         // Session's frozen snapshot with the chosen principal's current cap. That input is dropped —
@@ -302,51 +280,30 @@ public class SpawnSubmissionCoordinator {
         // what SessionReadService (A2c) reads. Only the snapshot column survives (A7/D-54), and a
         // child whose roster row is missing still fails closed with 403 in persist() → resolveAgent().
         String childAgentPrincipalId = SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun);
-        Session childSession = new Session(parentRun.getWorkspaceId(), parentRun.getUserId(),
-                parentSession.getTitle());
-        childSession.setId(UUID.randomUUID());
-        childSession.setKind(Session.KIND_SPAWN);
-        childSession.setSpawnedFromSessionId(parentSession.getId());
-        childSession.setSpawnedFromRunId(parentRun.getId());
-        childSession.setSpawnedAt(Instant.now());
-        // task-1373: no per-Session cap column any more — the child's cap is resolved live from its own
-        // principal at run time. The D-49 active-binding gate stays explicit here (fail-closed).
-        agentPrincipalService.requireActiveWorkspaceBinding(childAgentPrincipalId, parentRun.getWorkspaceId());
-        childSession.setModelProvider(parentSession.getModelProvider());
-        childSession.setModelName(parentSession.getModelName());
-        childSession.setProviderConnectionId(parentSession.getProviderConnectionId());
-        childSession.setConnectionRevision(parentSession.getConnectionRevision());
-        childSession.setApprovalMode(parentSession.getApprovalMode());
-        childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
-        childSession.setContextTemplateId(parentSession.getContextTemplateId());
-        childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
-        // task-1520 ruling 3: a child inherits the parent's frozen config and never re-merges the
-        // upper layers; a parent without a snapshot is a broken V208 invariant, not a fallback case.
-        childSession.setConfigSnapshot(sessionConfigSnapshotService
-                .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
-        sessionRepository.saveAndFlush(childSession);
-        sessionAllowedConfigService.freezeForChild(childSession.getId(),
-                new com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService.ParentSnapshot(
-                        parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
-                childSession.getConfigSnapshot());
-        // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session (README frozen ruling
-        // #1), so it must own exactly one PRIMARY — the same rule as create (SessionService.java:139)
-        // and fork (SessionService.java:173). Without it the child's roster is empty, so the 0624
-        // mention/wake chain silently no-ops inside the sub-conversation (the agent there could never
-        // wake anyone, and there was no "primary speaker" row either).
-        // Existing spawn children are deliberately NOT backfilled: XH has no deployment surface
-        // (0625 D25-19 precedent), so the fix covers new children only.
-        sessionParticipantService.ensurePrimaryParticipant(childSession.getId(),
-                childAgentPrincipalId);
+        // task-1880: targetSessionId reuses an existing child Session (default contextMode=continue).
+        // A null target keeps the historical create-a-child path (fresh).
+        Session childSession = arguments.targetSessionId() == null
+                ? childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId)
+                : childSessionFactory.resolveReuseTarget(arguments.targetSessionId(), parentSession,
+                        parentRun, childAgentPrincipalId, arguments);
 
         String requestId = UUID.randomUUID().toString();
         String childRunId = UUID.randomUUID().toString();
         String childBranchId = branchPathService.ensureRootBranchId(childSession.getId().toString());
+        // Reuse runs on the target Session's own binding; a fresh child inherited the parent's copy.
+        String runProvider = childSession.getModelProvider() != null
+                ? childSession.getModelProvider() : parentRun.getProvider();
+        String runModel = childSession.getModelName() != null
+                ? childSession.getModelName() : parentRun.getModel();
+        String runConnectionId = childSession.getProviderConnectionId() != null
+                ? childSession.getProviderConnectionId() : parentRun.getProviderConnectionId();
+        Long runConnectionRevision = childSession.getConnectionRevision() != null
+                ? childSession.getConnectionRevision() : parentRun.getConnectionRevision();
         Submission created = persistPublic(ChatRun.ORIGIN_SPAWN, childRunId, childSession.getId().toString(),
                 parentRun.getUserId(), parentRun.getWorkspaceId(), childBranchId, idempotencyKey,
                 requestHash,
-                parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
-                parentRun.getProviderConnectionId(), parentRun.getConnectionRevision(), null, requestId,
+                runProvider, runModel, parentRun.getToolMode(),
+                runConnectionId, runConnectionRevision, null, requestId,
                 content, "[]", List.of(), null, false, Message.VISIBILITY_USER, null,
                 null, null);
         // PLAN-0464 T2.1: the waiting link lives on the child run row itself.
@@ -356,31 +313,48 @@ public class SpawnSubmissionCoordinator {
         chatRunRepository.save(childRun);
         // task-1592: the parent-side mirror of the awaiting link, written in THIS transaction.
         // Without it nothing ever enters awaiting_child, so RunWakeupService has no parent to wake
-        // and the suspension columns stay dead. Single-child only: the columns are scalars (V191).
+        // and the suspension columns stay dead. The columns are scalars (V191), so a fan-out keeps
+        // the FIRST child as the join anchor; later children stay linked from the child side
+        // (waiting_on_run_id) and their terminal events simply find no awaiting parent.
         parentRun.setStatus(com.cc01cc.p.xihe.cp.chat.RunWakeupService.AWAITING_CHILD_STATUS);
-        parentRun.setAwaitingChildRunId(childRun.getId().toString());
-        parentRun.setAwaitingChildToolCallId(invocation.toolCallId());
+        if (parentRun.getAwaitingChildRunId() == null) {
+            parentRun.setAwaitingChildRunId(childRun.getId().toString());
+            parentRun.setAwaitingChildToolCallId(invocation.toolCallId());
+        }
         chatRunRepository.save(parentRun);
         publishSpawnedHint(parentSession.getId().toString(), childSession.getId().toString(),
                 childRun.getId().toString());
 
-        tools.jackson.databind.node.ObjectNode detail = objectMapper.createObjectNode();
-        detail.put("authorizationAction", "SPAWN_AGENT");
-        detail.put("parentSessionId", parentSession.getId().toString());
-        detail.put("parentRunId", parentRun.getId().toString());
-        detail.put("parentToolCallId", invocation.toolCallId());
-        detail.put("parentInvocationId", invocation.id().toString());
-        detail.put("childSessionId", childSession.getId().toString());
-        detail.put("childRunId", created.run().getId().toString());
-        detail.put("agentPrincipalId", childAgentPrincipalId);
-        if (authorization.approvalGrantId() != null) {
-            detail.put("approvalRequestId", authorization.approvalGrantId());
-        }
-        auditLogger.recordDurableChange(parentRun.getUserId(), parentRun.getWorkspaceId(),
-                "agent_spawn_created", "chat_session", childSession.getId().toString(), detail.toString());
+        spawnAuditWriter.created(parentRun, parentSession, childSession, created.run(),
+                childAgentPrincipalId, arguments, authorization.approvalGrantId());
 
         return new SpawnResult(childSession.getId().toString(), created.run().getId().toString(),
                 childAgentPrincipalId, parentRun.getWorkspaceId());
+    }
+
+    /**
+     * PLAN-0678 T2.2 (BL-347) + PLAN-0689 A1: the parent must have a usable agent principal on the
+     * initiating Run, and its Session a PRIMARY roster row. Same two refusals, moved out of the
+     * transaction body so {@code createSpawnFromParent} stays under the review length limit.
+     */
+    private void requireParentInteractionSurface(Session parentSession, ChatRun parentRun,
+                                                 SpawnAgents.SpawnArguments arguments) {
+        if (arguments.targetAgentPrincipalId() == null && parentRun.getAgentPrincipalId() == null) {
+            throw parentPrincipalMissing();
+        }
+        if (sessionParticipantService.responderPrincipalIdFor(parentSession.getId(), null) == null) {
+            throw com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission.agentSessionForbidden();
+        }
+    }
+
+    /**
+     * PLAN-0630 M1: the delegation budget gate. Position is load-bearing (INV-8 + INV-1): after the
+     * idempotency replay (a retry of the SAME tool call must not be refused by the slot it already
+     * owns) and before {@code consumeApprovedGrant} (a refusal must not burn a one-shot approval).
+     * It also runs inside the parent Session+Run locks, so two concurrent spawns cannot both pass.
+     */
+    private void requireDelegationBudget(Session parentSession, ChatRun parentRun, String toolCallId) {
+        delegationBudgetService.requireWithinBudget(parentSession, parentRun, toolCallId);
     }
 
     /**

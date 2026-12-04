@@ -28,7 +28,6 @@ from xihe_agent.adapters.approval_tool import (
 )
 from xihe_agent.adapters.user_question_tool import (
     ASK_USER_ENVELOPE_VERSION,
-    CODE_SUBAGENT_QUESTION_REFUSED,
     USER_QUESTION_EVENT_SINK_KEY,
     USER_QUESTION_RESUME_LOOKUP_KEY,
     PendingQuestion,
@@ -222,16 +221,6 @@ async def test_ask_user_validation_paths_envelope(payload, code) -> None:
 
 @pytest.mark.asyncio
 async def test_ask_user_refusal_paths_envelope() -> None:
-    # 子会话门
-    tool = UserQuestionTool()
-    context = _context()
-    context.metadata["parentRunId"] = "parent-run-1"
-    result = await tool.execute({"question": "Which env?"}, context)
-    envelope = _envelope_of(result)
-    tool.spec.checkpoint_safe_schema.project_output(envelope)
-    assert envelope["status"] == "refused"
-    assert envelope["code"] == CODE_SUBAGENT_QUESTION_REFUSED
-
     # QUESTION_ALREADY_PENDING
     tool2 = UserQuestionTool()
     context2 = _context()
@@ -596,15 +585,17 @@ async def test_adapter_emits_safe_tool_message_for_no_answer_ask() -> None:
 
 @pytest.mark.asyncio
 async def test_adapter_emits_safe_tool_message_for_refusal_and_error_paths() -> None:
-    # 子会话门 → refused envelope rides the safe branch (not the is_error path).
+    # QUESTION_ALREADY_PENDING → refused envelope rides the safe branch (not the is_error path).
     tool = UserQuestionTool()
     context = _context()
-    context.metadata["parentRunId"] = "parent-run-1"
+    tool.coordinator.pending_by_run["run-1"] = PendingQuestion(
+        local_id="x", run_id="run-1", session_id="session-1", payload={}
+    )
     adapter = LCToolAdapter(tool, context, None)
     output, _ = await adapter._arun(question="Which env?", tool_call_id="origin-ask-3")
     envelope = _safe_output_of(output)
     assert envelope["status"] == "refused"
-    assert envelope["code"] == CODE_SUBAGENT_QUESTION_REFUSED
+    assert envelope["code"] == "QUESTION_ALREADY_PENDING"
 
     # INVALID_QUESTION → error envelope on the safe branch too.
     tool2 = UserQuestionTool()

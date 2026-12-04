@@ -22,6 +22,9 @@
    - `writeScopeWarnings` = 与本行 `writeScopes` 有路径前缀重叠的**非终态**行，文案带 `task-<n>`。
    `writeScopes` **原文不出服务端**（投影里只有派生 warning）——advisory 面的存储形态不是 wire 契约。
 6. **无分页**（MVP 单投影全量，最多数百行）。加页是新增面，不是本批留白。
+7. **不引入 `team_id`（task-1880）**。团队 = 以 root session 为根的 session tree；同一棵树用
+   `DelegationChainWalker` 的 root 判定，spawn 复用、delegation budget 与任务板共享这一事实。
+   跨子会话通信走独立的 inter-session message，不并入任务板，也不把 handoff 扩成通用消息。
 
 ## 2 任务写面（agent 工具 `team_task_create` / `list` / `get` / `update`）
 

@@ -3,6 +3,8 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.UserQuestion;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
@@ -11,6 +13,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolShape;
 import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
 import org.slf4j.Logger;
@@ -122,6 +125,13 @@ public class UserQuestionService {
     private final TransactionTemplate transactionTemplate;
     private final ChatRunDispatchQueueService dispatchQueueService;
     /**
+     * task-1880: the caller-provenance half of the ask gate. Null in the mocked unit lanes, where
+     * the addressee/session checks alone apply (fail closed, never widen) — the same seam pattern the
+     * {@code requesterAuthority} field uses.
+     */
+    @Autowired(required = false)
+    private SessionParticipantRepository participantRepository;
+    /**
      * task-859: the approval authority is {@code (action:approve, this request's resource)}, not
      * "is the caller the run owner". Null in the clock-seam constructor used by unit tests, where
      * the addressee rule alone applies (fail closed, never widen).
@@ -226,12 +236,10 @@ public class UserQuestionService {
                 HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
                 "User question references an unknown chat run"));
         requireRunOwnership(run, expectedSessionId, expectedRunId, userId, workspaceId);
-        if (run.getParentRunId() != null) {
-            logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=child_run",
-                    expectedRunId);
-            throw new CpApiException(HttpStatus.CONFLICT, "SUBAGENT_QUESTION_REFUSED",
-                    "Only a root run may ask the user; the parent run asks on its behalf");
-        }
+        // task-1880: a child run is no longer refused just for having a parent_run_id. The gate is
+        // "the Session has a human interaction surface AND this caller may ask on its run" — a
+        // spawned sub-session is a first-class conversation, so its agent may ask its own human.
+        requireQuestionSurface(run, askedByParticipantId);
         // Both tables are read while the run row is locked, so this pair of checks is atomic.
         if (!approvals.findByRunIdAndStateIn(expectedRunId, APPROVAL_LIVE_STATES).isEmpty()) {
             logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=approval_pending",
@@ -255,6 +263,69 @@ public class UserQuestionService {
                         + " runId={} promptLength={}", saved.getId(), run.getSessionId(),
                 expectedRunId, body.length());
         return saved;
+    }
+
+    /**
+     * task-1880: the ask gate. Root and child runs use the SAME rule:
+     * <ul>
+     *   <li>the run's Session must exist, be readable by the addressee (the human who owns the
+     *       session), which is the interaction surface;</li>
+     *   <li>when the relay names the asking participant, that row must belong to this Session, be
+     *       enabled, be an AGENT, and carry the run's responder principal — otherwise the relay is
+     *       provenance-broken and is refused with the existing mismatch shape.</li>
+     * </ul>
+     * Both halves need the participant repository to distinguish "caller may not ask" from
+     * "session missing"; when it is absent (mocked unit lanes, no Spring wiring) the pre-task-1880
+     * addressee rule alone applies, which never widens access. Production always injects it.
+     */
+    private void requireQuestionSurface(ChatRun run, UUID askedByParticipantId) {
+        if (participantRepository == null) {
+            // Mocked unit lane (no Spring wiring): the addressee/session checks alone apply, the
+            // same fail-closed seam shape as {@code requesterAuthority}. Production always injects it.
+            return;
+        }
+        Session session;
+        try {
+            session = sessions.findById(UUID.fromString(run.getSessionId())).orElse(null);
+        } catch (RuntimeException invalid) {
+            session = null;
+        }
+        if (session == null || session.isArchived()) {
+            logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=session_unavailable",
+                    run.getId());
+            throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_SURFACE_UNAVAILABLE",
+                    "The run's Session is missing or archived; no human interaction surface exists");
+        }
+        if (askedByParticipantId != null) {
+            SessionParticipant participant = participantRepository
+                    .findByIdAndSessionId(askedByParticipantId, session.getId()).orElse(null);
+            boolean matchesRun = participant != null
+                    && participant.getDisabledAt() == null
+                    && SessionParticipant.KIND_AGENT.equals(participant.getPrincipalKind())
+                    && run.getAgentPrincipalId() != null
+                    && run.getAgentPrincipalId().toString()
+                            .equals(participant.getPrincipalId().toString());
+            if (!matchesRun) {
+                logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=caller_mismatch",
+                        run.getId());
+                throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
+                        "The asking participant does not belong to this run's responder");
+            }
+        }
+        boolean readable;
+        try {
+            readable = sessionReadAccess
+                    .resolve(run.getUserId(), run.getWorkspaceId(), run.getSessionId())
+                    .access().readAllowed();
+        } catch (CpApiException notVisible) {
+            readable = false;
+        }
+        if (!readable) {
+            logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=no_human_surface",
+                    run.getId());
+            throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_SURFACE_UNAVAILABLE",
+                    "The human addressee cannot read this run's Session");
+        }
     }
 
     // ---------------------------------------------------------------------------------------

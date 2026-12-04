@@ -13,10 +13,10 @@ Wire shape (CP relay consumer, ``ChatController.relayUserQuestion``): the publis
 carries only ``question`` and, for a timed ask, ``expiresAt``; ``askedByParticipantId`` is
 optional. The question body never enters a log line — only its length does.
 
-T5.16 (root-run gate / error mapping): only a **root run** may ask. CP refuses a child run's
-question with ``409 SUBAGENT_QUESTION_REFUSED`` (``UserQuestionService.recordPending`` — the
-``chat_runs.parent_run_id`` gate). The tool must never wait out an hour-long ceiling for that
-refusal: when the delivery path surfaces a refusal — an explicit
+T5.16 + task-1880 (refusal mapping): the Agent no longer decides which run may ask. CP admits an
+ask when the run's Session has a human interaction surface and the caller may speak for its run,
+so a spawned child asks directly instead of being refused on ``parent_run_id``. When the delivery
+path still surfaces a refusal — an explicit
 :class:`UserQuestionRefusedError`, an exception carrying a string ``code``, or an
 ``httpx.HTTPStatusError``-shaped 409 whose problem body has a ``code`` — the waiter is dropped
 and the model gets a readable ``status=error`` result with the CP code. It is never
@@ -149,19 +149,10 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
         metadata = context.metadata
         run_id = str(metadata.get("runId") or context.aggregate_id)
         session_id = str(metadata.get("sessionId", context.aggregate_id))
-        # PLAN-0660 T5.16 (LD-16=A): CP already told the Agent that this run was spawned, so the
-        # refusal happens at the door — nothing is published and nothing waits. That keeps the CP
-        # side clean (no ``session_question_asked`` event without a question row) and turns a
-        # one-hour wait into a model-readable error.
-        parent_run_id = metadata.get(PARENT_RUN_ID_KEY)
-        if isinstance(parent_run_id, str) and parent_run_id.strip():
-            logger.warning(
-                "User question refused before delivery: runId={} parentRunId={} code={}",
-                run_id,
-                parent_run_id,
-                CODE_SUBAGENT_QUESTION_REFUSED,
-            )
-            return _refusal_result(CODE_SUBAGENT_QUESTION_REFUSED)
+        # task-1880: whether a run may ask is CP's call. A spawned child is a first-class
+        # conversation member, so ``parentRunId`` no longer short-circuits the ask locally; CP
+        # admits it when the Session has a human interaction surface and the caller may speak
+        # for its run, and any refusal comes back through the normal refusal mapping below.
         self._purge_completed()
         if run_id in self.pending_by_run:
             logger.warning("User question refused: a question is already pending for runId={}", run_id)

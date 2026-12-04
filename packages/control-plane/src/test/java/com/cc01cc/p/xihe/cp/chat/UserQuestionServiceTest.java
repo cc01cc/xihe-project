@@ -162,18 +162,26 @@ class UserQuestionServiceTest {
         assertEquals(UUID.fromString(SESSION_ID), saved.getSessionId());
     }
 
+    /**
+     * task-1880: a child run is a first-class conversation member; {@code parent_run_id} alone is no
+     * longer a refusal. With no Spring wiring (this mocked lane) the addressee/session rule applies
+     * and the ask is accepted, exactly like a root run.
+     */
     @Test
-    void recordPending_refusesAChildRunWithTheFrozenCode() {
+    void recordPending_noLongerRefusesAChildRunForHavingAParentRun() {
         ChatRun child = rootRun();
         child.setParentRunId(PARENT_RUN_ID);
         when(runs.findByIdForUpdate(UUID.fromString(RUN_ID))).thenReturn(Optional.of(child));
+        when(approvals.findByRunIdAndStateIn(eq(RUN_ID), any())).thenReturn(List.of());
+        when(questions.existsByRunIdAndState(UUID.fromString(RUN_ID), UserQuestion.STATE_PENDING))
+                .thenReturn(false);
+        when(questions.save(any(UserQuestion.class))).thenAnswer(call -> call.getArgument(0));
 
-        CpApiException refused = assertThrows(CpApiException.class, () -> service.recordPending(
-                SESSION_ID, RUN_ID, USER_ID, WORKSPACE_ID, PROMPT, null, null));
+        UserQuestion saved = service.recordPending(SESSION_ID, RUN_ID, USER_ID, WORKSPACE_ID,
+                PROMPT, null, null);
 
-        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
-        assertEquals("SUBAGENT_QUESTION_REFUSED", refused.getCode());
-        verify(questions, never()).save(any());
+        assertEquals(UserQuestion.STATE_PENDING, saved.getState());
+        verify(questions).save(any(UserQuestion.class));
     }
 
     @Test

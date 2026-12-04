@@ -122,8 +122,11 @@
 
 ### 6a.4 relay 门、hint 与已知边界
 
-1. **relay 门**（`UserQuestionService.recordPending`，被拒一律**不破流、不推 hint**）：未知 run / 所有权不符 → `502 AGENT_EVENT_ID_MISMATCH`；**子 run → `409 SUBAGENT_QUESTION_REFUSED`**（只有 root run 可问）；同 run 已有 live approval → `409 QUESTION_APPROVAL_PENDING`；同 run 已有未决问句 → `409 QUESTION_ALREADY_PENDING`。CP 日志事件：`run_question_asked` / `run_question_refused` / `run_question_relay_refused` / `run_question_answered` / `run_question_expired` / `run_question_cancelled`（只带 questionId/runId 与长度）。
-2. **Agent 前置门（T5.16）**：CP 派发子 run 时在 Chat 请求体带 `parentRunId`（root run **不带该键**）；`ask_user` 在发给 CP **之前**看到非空 `parentRunId` 就直接返回 `code=SUBAGENT_QUESTION_REFUSED` 的 error 结果——不产生 `session_question_asked` 事件、不进入等待。CP 侧的同码拒绝仍是兜底。
+1. **relay 门**（`UserQuestionService.recordPending`，被拒一律**不破流、不推 hint**）：未知 run / 所有权不符 → `502 AGENT_EVENT_ID_MISMATCH`；提问参与者不属于该 run 的 responder → 同码 `502`；run 所属 Session 缺失/归档、或 addressee 读不到该 Session（无人可交互）→ `409 QUESTION_SURFACE_UNAVAILABLE`；同 run 已有 live approval → `409 QUESTION_APPROVAL_PENDING`；同 run 已有未决问句 → `409 QUESTION_ALREADY_PENDING`。CP 日志事件：`run_question_asked` / `run_question_refused` / `run_question_relay_refused` / `run_question_answered` / `run_question_expired` / `run_question_cancelled`（只带 questionId/runId 与长度）。
+2. **root / child 同一规则（task-1880）**：`parent_run_id` 不再是一刀切拒绝条件。
+   子会话是一等团队会话，child run 只要满足上一条的「Session 有可交互人类 + 调用方属于该 run」即可提问。
+   Agent 侧也不再按 `parentRunId` 本地拒绝，准入只由 CP 判定。
+   `409 SUBAGENT_QUESTION_REFUSED` 保留为历史码，不再用于新的 child-run 拒绝。
 3. **结算不推送**：`user_question` hint 只在提问落库后推一次（`state=pending`）；`answered`/`expired`/`cancelled` 不改推 hint——作答方从 `POST answer` 的响应收敛，其他标签页/其他设备靠重读投影收敛。
 4. **`first_delivered_at` 写点**：`pending` hint 只在成功投递给至少一个 live 用户连接后写首次值；
    无连接时保持 NULL，后续重试成功再写，且永不覆盖已存在值。推送失败不回滚 durable 问句。

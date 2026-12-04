@@ -203,8 +203,9 @@ final class ChatRunExecution {
                 ctx.agentRequest.put("workspaceId", ctx.workspaceId);
                 ctx.agentRequest.put("requestId", ctx.requestId);
                 ctx.agentRequest.put("runId", ctx.runId);
-                // PLAN-0660 T5.16 (LD-16=A): a spawned Run tells the Agent it is a child, so
-                // ask_user refuses at the door instead of waiting for a CP relay refusal.
+                // PLAN-0660 T5.16 + task-1880: the parent pointer still tells the Agent it is a
+                // child (wake framing, lineage), but it no longer gates ask_user — CP admits an
+                // ask from any run whose Session has a human interaction surface.
                 c.diagnostics.putParentRunId(ctx.agentRequest, ctx.persistedRun.parentRunId());
                 ctx.agentRequest.put("stream", true);
                 if (ctx.continuationContext != null) {

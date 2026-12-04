@@ -35,6 +35,18 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
 - Spawn 不接受调用方自行提交的 attachment JSON；CP 根据 File 表重建只读摘要并把规范化 fileId 纳入 request hash。附件必须归 child Session 所有，不隐式共享 parent Session 的 fileId；跨 Session 携带文件须走 fork 的显式复制或未来显式授权路径。
 - 工具关联使用 `toolCallId` 作为跨 Agent/CP/Runtime 关联键，禁止按事件时间或工具名启发式配对。
 
+### 团队 spawn 复用与 contextMode（task-1880）
+
+- 团队作用域 = 以 root session 为根的 session tree，不引入 `team_id`；树身份由 `DelegationChainWalker` 的同一 root 计算得出，spawn 复用与 delegation budget 共享这一事实。
+- `spawn_agent` 参数闭集：`prompt` / `agentPrincipalId` / `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId`；未知键一律 `400 SPAWN_ARGUMENTS_INVALID`，规范化参数整体进入 approval hash。
+- `contextMode` 默认值：新建 child 为 `fresh`，带 `targetSessionId` 为 `continue`；`continue` 缺 target 直接拒绝，不静默降级。
+- `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner、且 PRIMARY agent 与本次 spawn 目标一致的既有 `kind=spawn` 子会话；任一不符 fail closed（`SPAWN_TARGET_*`），不创建新 session。
+- fan-out 上限只看树级 `delegation_policy.maxCount`；“一 Run 一 child”硬限制已移除。
+- parent 侧 `awaiting_child_*` 仍是标量（V191）；fan-out 时保留第一个 child 作为唤醒锚点，其余 child 由 `waiting_on_run_id` 链接。
+- 多 child join 是后续项，不能伪装成已实现。
+- `contextMode=refs/snapshot/fork` 属于冻结词表但本切只判定、不物化：返回 `409 SPAWN_CONTEXT_MODE_UNSUPPORTED` 并写 `agent_spawn_refused` 审计，不降级为 `fresh`。
+- 成功与拒绝审计都记录 `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId` / `injectedAmount`；`continue/fresh` 的 `injectedAmount=0`。
+
 ## 状态与终态所有权
 
 ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`awaiting_approval`、`awaiting_child`、`dispatching`、`cancelling` 等非终态；终态包括 `succeeded`、`failed`、`partial`、`ambiguous`、`cancelled`。具体 transition 以 CP entity/repository/service 为事实源。

@@ -6,7 +6,7 @@ Six verification classes at the tool edge:
 * plain ask local ceiling (fail-closed unbounded wait),
 * run cancel (waiter is removed, no fabricated answer),
 * replayed / duplicate / protocol-error answers (idempotent or rejected, never guessed),
-* T5.16 refusal mapping (a child run's CP 409 ends the wait with a readable error, and only a
+* T5.16 refusal mapping (a CP refusal ends the wait with a readable error, and only a
   recognised refusal becomes a result — unknown transport failures still raise).
 
 The elapsed-budget exclusion is asserted in ``test_langgraph_runner_budget.py`` (it needs the
@@ -264,27 +264,25 @@ async def test_ask_user_without_event_sink_fails_closed():
     assert tool.get_pending() == []
 
 
-# -- T5.16: CP dispatch marks a spawned (child) run, so the tool refuses at the door -------------
+# -- task-1880: a spawned (child) run asks through CP like any other run -------------------------
 
 
 @pytest.mark.asyncio
-async def test_ask_user_child_run_is_refused_before_any_event_is_published():
-    """PLAN-0660 T5.16 (LD-16=A): ``parentRunId`` from the CP dispatch ends the ask locally."""
+async def test_ask_user_child_run_publishes_and_waits_like_a_root_run():
+    """task-1880: ``parentRunId`` no longer short-circuits the ask; CP owns the admission gate."""
     tool = UserQuestionTool()
     context = _context()
     context.metadata[PARENT_RUN_ID_KEY] = "parent-run-1"
     published: list[dict] = []
-    context.metadata[USER_QUESTION_EVENT_SINK_KEY] = _sink(published, asyncio.Event())
+    ready = asyncio.Event()
+    context.metadata[USER_QUESTION_EVENT_SINK_KEY] = _sink(published, ready)
 
-    result = await tool.execute({"question": "Which env?"}, context)
+    task = asyncio.create_task(tool.execute({"question": "Which env?"}, context))
+    await ready.wait()
 
-    # G3-a draft 判据 3 mapping: the 子会话门 is refused.
-    assert result["status"] == "refused"
-    assert result["code"] == CODE_SUBAGENT_QUESTION_REFUSED
-    assert result["message"] == SUBAGENT_QUESTION_REFUSED_CONTENT
-    assert published == [], "a child run must not append session_question_asked"
-    assert tool.coordinator.pending_by_run == {}
-    assert tool.get_pending() == []
+    assert published == [{"question": "Which env?"}]
+    assert tool.resolve_answer("q-1", "session-1", "run-1", "staging")[0] == "accepted"
+    assert (await task)["status"] == "answered"
 
 
 @pytest.mark.asyncio

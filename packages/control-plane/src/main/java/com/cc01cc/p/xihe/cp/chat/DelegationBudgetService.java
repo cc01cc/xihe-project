@@ -208,6 +208,14 @@ public class DelegationBudgetService {
     private record Walk(Session root, int depth, String rootPrincipalId) {}
 
     /**
+     * task-1880: the shared tree identity used by spawn reuse validation. It is the SAME root the
+     * budget gate walks to, so "same team" cannot drift from "same delegation budget".
+     */
+    public String rootSessionIdOf(Session session) {
+        return walkToRoot(session).root().getId().toString();
+    }
+
+    /**
      * T2.7: the walk itself now lives in {@link DelegationChainWalker} (shared with the wake chain).
      * Behavior is unchanged — same root, same depth, same 512-node cap. T2.8: a missing ancestor row
      * now refuses with {@code reason=ancestor_missing} (the shared determination) instead of the

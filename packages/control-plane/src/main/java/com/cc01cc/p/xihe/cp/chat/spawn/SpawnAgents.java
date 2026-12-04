@@ -11,6 +11,9 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.springframework.http.HttpStatus;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -25,12 +28,25 @@ final class SpawnAgents {
 
     static final int MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH = PreviewLimits.ARGUMENTS_PREVIEW_CHARS;
 
+    /** task-1880: the closed context-mode vocabulary; only continue/fresh execute in this cut. */
+    static final String CONTEXT_MODE_CONTINUE = "continue";
+    static final String CONTEXT_MODE_FRESH = "fresh";
+    static final String CONTEXT_MODE_FORK = "fork";
+    static final String CONTEXT_MODE_REFS = "refs";
+    static final String CONTEXT_MODE_SNAPSHOT = "snapshot";
+    static final Set<String> CONTEXT_MODES = Set.of(CONTEXT_MODE_CONTINUE, CONTEXT_MODE_FRESH,
+            CONTEXT_MODE_FORK, CONTEXT_MODE_REFS, CONTEXT_MODE_SNAPSHOT);
+    /** Anti-footgun rail: one durable context reference list cannot be unbounded. */
+    static final int MAX_CONTEXT_REFS = 32;
+
     private SpawnAgents() {
     }
 
     static boolean spawnArgumentKeys(JsonNode args) {
         for (String key : args.propertyNames()) {
-            if (!"prompt".equals(key) && !"agentPrincipalId".equals(key)) {
+            if (!"prompt".equals(key) && !"agentPrincipalId".equals(key)
+                    && !"targetSessionId".equals(key) && !"contextMode".equals(key)
+                    && !"contextRefs".equals(key) && !"snapshotId".equals(key)) {
                 return false;
             }
         }
@@ -50,6 +66,96 @@ final class SpawnAgents {
         } catch (IllegalArgumentException invalid) {
             throw invalidSpawnArguments();
         }
+    }
+
+    /** task-1880: the optional target Session being reused instead of creating a new child. */
+    static String spawnTargetSessionId(JsonNode target) {
+        if (target == null) {
+            return null;
+        }
+        if (!target.isTextual() || target.textValue().isBlank()) {
+            throw invalidSpawnArguments();
+        }
+        try {
+            return UUID.fromString(target.textValue().trim()).toString();
+        } catch (IllegalArgumentException invalid) {
+            throw invalidSpawnArguments();
+        }
+    }
+
+    /**
+     * task-1880: context-mode parsing with the card's defaults — a legacy prompt-only call (no
+     * {@code targetSessionId}) keeps the historical "new child, no inherited context" behaviour, and
+     * an explicit reuse defaults to {@code continue}.
+     */
+    static String spawnContextMode(JsonNode mode, String targetSessionId) {
+        String fallback = targetSessionId == null ? CONTEXT_MODE_FRESH : CONTEXT_MODE_CONTINUE;
+        if (mode == null) {
+            return fallback;
+        }
+        if (!mode.isTextual() || mode.textValue().isBlank()) {
+            throw invalidSpawnArguments();
+        }
+        String value = mode.textValue().trim();
+        if (!CONTEXT_MODES.contains(value)) {
+            throw invalidSpawnArguments();
+        }
+        if (CONTEXT_MODE_CONTINUE.equals(value) && targetSessionId == null) {
+            // "continue" without a target would silently degrade to fresh; refuse instead.
+            throw invalidSpawnArguments();
+        }
+        return value;
+    }
+
+    /** {@code contextRefs} is only meaningful for {@code contextMode=refs}; strict on purpose. */
+    static List<String> spawnContextRefs(JsonNode refs, String contextMode) {
+        if (refs == null || refs.isNull()) {
+            if (CONTEXT_MODE_REFS.equals(contextMode)) {
+                throw invalidSpawnArguments();
+            }
+            return List.of();
+        }
+        if (!CONTEXT_MODE_REFS.equals(contextMode) || !refs.isArray()) {
+            throw invalidSpawnArguments();
+        }
+        if (refs.isEmpty()) {
+            throw invalidSpawnArguments();
+        }
+        if (refs.size() > MAX_CONTEXT_REFS) {
+            throw invalidSpawnArguments();
+        }
+        List<String> values = new ArrayList<>(refs.size());
+        for (JsonNode ref : refs) {
+            if (!ref.isTextual() || ref.textValue().isBlank() || ref.textValue().length() > 512) {
+                throw invalidSpawnArguments();
+            }
+            values.add(ref.textValue().trim());
+        }
+        return List.copyOf(values);
+    }
+
+    /** {@code snapshotId} is only meaningful for {@code contextMode=snapshot}. */
+    static String spawnSnapshotId(JsonNode snapshot, String contextMode) {
+        if (snapshot == null || snapshot.isNull()) {
+            if (CONTEXT_MODE_SNAPSHOT.equals(contextMode)) {
+                throw invalidSpawnArguments();
+            }
+            return null;
+        }
+        if (!CONTEXT_MODE_SNAPSHOT.equals(contextMode) || !snapshot.isTextual()
+                || snapshot.textValue().isBlank() || snapshot.textValue().trim().length() > 200) {
+            throw invalidSpawnArguments();
+        }
+        return snapshot.textValue().trim();
+    }
+
+    /**
+     * This cut executes {@code fresh} (new child) and {@code continue} (reuse an existing child).
+     * {@code fork}/{@code refs}/{@code snapshot} are part of the frozen vocabulary but their
+     * materialisation lands with the follow-up cuts; they fail closed instead of degrading to fresh.
+     */
+    static boolean isExecutableContextMode(String contextMode) {
+        return CONTEXT_MODE_FRESH.equals(contextMode) || CONTEXT_MODE_CONTINUE.equals(contextMode);
     }
 
     static String childAgentPrincipalIdFor(SpawnArguments arguments, ChatRun parentRun) {
@@ -74,6 +180,10 @@ final class SpawnAgents {
             JsonNode prompt = args.get("prompt");
             JsonNode target = args.get("agentPrincipalId");
             boolean envelope = false;
+            JsonNode targetSession = args.get("targetSessionId");
+            JsonNode contextMode = args.get("contextMode");
+            JsonNode contextRefs = args.get("contextRefs");
+            JsonNode snapshotId = args.get("snapshotId");
             if (prompt == null && args.has("params")) {
                 // BL-220 read-side tolerance: 旧行可能是整条 JSON-RPC 信封 —— CP MCP 代理侧
                 // （McpProxyController 的 gate 写入）曾把 raw body 写进 preview，与 Agent 事件侧
@@ -87,16 +197,26 @@ final class SpawnAgents {
                     if (envelopeArguments != null && envelopeArguments.isObject()) {
                         prompt = envelopeArguments.get("prompt");
                         target = envelopeArguments.get("agentPrincipalId");
+                        targetSession = envelopeArguments.get("targetSessionId");
+                        contextMode = envelopeArguments.get("contextMode");
+                        contextRefs = envelopeArguments.get("contextRefs");
+                        snapshotId = envelopeArguments.get("snapshotId");
                         envelope = prompt != null;
                     }
                 }
             }
-            // 纯参数形态只接受 prompt 与可选的 agentPrincipalId（显式目标）。
+            // 纯参数形态只接受闭集参数：prompt / agentPrincipalId / targetSessionId / contextMode
+            // / contextRefs / snapshotId（task-1880）。
             if (prompt == null || !prompt.isTextual() || prompt.textValue().isBlank()
                     || (!envelope && !spawnArgumentKeys(args))) {
                 throw invalidSpawnArguments();
             }
-            return new SpawnArguments(prompt.textValue(), spawnTargetPrincipalId(target));
+            String normalizedTargetSession = spawnTargetSessionId(targetSession);
+            String normalizedContextMode = spawnContextMode(contextMode, normalizedTargetSession);
+            return new SpawnArguments(prompt.textValue(), spawnTargetPrincipalId(target),
+                    normalizedTargetSession, normalizedContextMode,
+                    spawnContextRefs(contextRefs, normalizedContextMode),
+                    spawnSnapshotId(snapshotId, normalizedContextMode));
         } catch (JacksonException e) {
             logger.warn("[LIFECYCLE] service=cp event=spawn_arguments_rejected failureType={}",
                     e.getClass().getSimpleName());
@@ -116,6 +236,17 @@ final class SpawnAgents {
         if (arguments.targetAgentPrincipalId() != null) {
             spawnArguments.put("agentPrincipalId", arguments.targetAgentPrincipalId());
         }
+        if (arguments.targetSessionId() != null) {
+            spawnArguments.put("targetSessionId", arguments.targetSessionId());
+        }
+        spawnArguments.put("contextMode", arguments.contextMode());
+        if (!arguments.contextRefs().isEmpty()) {
+            tools.jackson.databind.node.ArrayNode refs = spawnArguments.putArray("contextRefs");
+            arguments.contextRefs().forEach(refs::add);
+        }
+        if (arguments.snapshotId() != null) {
+            spawnArguments.put("snapshotId", arguments.snapshotId());
+        }
         return body.toString();
     }
 
@@ -123,8 +254,14 @@ final class SpawnAgents {
         return authorizationBody(new SpawnArguments(content, null), objectMapper);
     }
 
-    /** The two durable spawn arguments: the prompt plus the optional explicit target principal. */
-    record SpawnArguments(String prompt, String targetAgentPrincipalId) {}
+    /** The durable spawn arguments: prompt plus the optional target principal/session and context mode. */
+    record SpawnArguments(String prompt, String targetAgentPrincipalId, String targetSessionId,
+                          String contextMode, List<String> contextRefs, String snapshotId) {
+
+        SpawnArguments(String prompt, String targetAgentPrincipalId) {
+            this(prompt, targetAgentPrincipalId, null, CONTEXT_MODE_FRESH, List.of(), null);
+        }
+    }
 
     record LockedSpawnParent(Session session, ChatRun run) {}
 
@@ -156,5 +293,12 @@ final class SpawnAgents {
 
     static CpApiException agentSpawnForbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
+    }
+
+    /** task-1880: a context mode the frozen vocabulary names but this cut cannot materialise. */
+    static CpApiException contextModeUnsupported(String contextMode) {
+        return new CpApiException(HttpStatus.CONFLICT, "SPAWN_CONTEXT_MODE_UNSUPPORTED",
+                "contextMode=" + contextMode
+                        + " is not executable yet; this cut supports fresh and continue");
     }
 }

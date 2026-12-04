@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -388,12 +389,14 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1232 A2 (D-1958): a Run may spawn at most one child. The idempotent replay of the SAME
-     * toolCallId keeps returning the existing child (unchanged behaviour); a second, different
-     * toolCallId must be refused with {@code SPAWN_LIMIT_REACHED} instead of writing a second child.
+     * task-1880: the single-child hard limit is gone — the tree-level {@code delegation_policy.maxCount}
+     * is the only fan-out ceiling, so two different tool calls may each create a child while the same
+     * tool call still replays the existing one. The parent-side awaiting mirror is a scalar (V191), so
+     * a fan-out keeps the FIRST child as the wake anchor; later children remain linked from the child
+     * side ({@code waiting_on_run_id}). A full multi-child join is a follow-up, not a pretense here.
      */
     @Test
-    void secondSpawnIsRefusedWithoutOverwritingTheSingleChildAwaitingMirror() {
+    void secondSpawnIsAllowedWithinTheTreeBudgetAndReplayStillReturnsTheFirstChild() {
         ParentFixture parent = fixture(ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"first child\"}");
         ChatSubmissionService.SpawnResult first = spawnDirect(parent.parentRunId(), parent.toolCallId());
         ChatRun parentAfterFirst = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
@@ -415,24 +418,26 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 ChatSubmissionService.SPAWN_TOOL_NAME, "{\"prompt\":\"second child\"}");
         ChatSubmissionService.SpawnInvocation second =
                 submissionService.prepareSpawnInvocation(parent.parentRunId(), secondCallId);
-        CpApiException refused = assertThrows(CpApiException.class,
-                () -> submissionService.createSpawnFromParent(parent.parentRunId(), secondCallId,
-                        new ChatSubmissionService.SpawnAuthorization(second.authorizationBody(), null, null)));
-        assertEquals("SPAWN_LIMIT_REACHED", refused.getCode());
-        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        ChatSubmissionService.SpawnResult secondChild = submissionService.createSpawnFromParent(
+                parent.parentRunId(), secondCallId,
+                new ChatSubmissionService.SpawnAuthorization(second.authorizationBody(), null, null));
+        assertNotNull(secondChild.runId());
+        assertNotEquals(first.runId(), secondChild.runId(),
+                "a second tool call creates its own child while the tree budget allows it");
 
         long spawnChildren = chatRunRepository.findAll().stream()
                 .filter(run -> ChatRun.ORIGIN_SPAWN.equals(run.getOrigin()))
                 .filter(run -> parent.parentRunId().equals(run.getWaitingOnRunId()))
                 .count();
-        assertEquals(1, spawnChildren, "one Run keeps exactly one spawned child after the refusal");
-        ChatRun parentAfterRefusal = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
-        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterRefusal.getStatus(),
-                "the refused second spawn must leave the parent suspended");
-        assertEquals(first.runId(), parentAfterRefusal.getAwaitingChildRunId(),
-                "the refused second spawn must not overwrite the first child id");
-        assertEquals(parent.toolCallId(), parentAfterRefusal.getAwaitingChildToolCallId(),
-                "the refused second spawn must not overwrite the first tool call id");
+        assertEquals(2, spawnChildren,
+                "both children stay linked to the parent through waiting_on_run_id");
+        ChatRun parentAfterSecond = chatRunRepository.findById(UUID.fromString(parent.parentRunId())).orElseThrow();
+        assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterSecond.getStatus(),
+                "the fan-out leaves the parent suspended");
+        assertEquals(first.runId(), parentAfterSecond.getAwaitingChildRunId(),
+                "the scalar mirror keeps the first child as the wake anchor");
+        assertEquals(parent.toolCallId(), parentAfterSecond.getAwaitingChildToolCallId(),
+                "the scalar tool-call mirror is not overwritten by a later child");
     }
 
     /**
