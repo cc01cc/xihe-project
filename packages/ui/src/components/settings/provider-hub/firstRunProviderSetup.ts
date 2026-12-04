@@ -16,6 +16,7 @@ import type {
 export interface FirstRunProviderSetupInput {
     apiKey: string;
     instanceAdmin: boolean;
+    workspaceId?: string | null;
     configStore: {
         loadLayerDomains: (layer: "instance" | "user") => Promise<void>;
         putLayerConfig: (
@@ -28,6 +29,8 @@ export interface FirstRunProviderSetupInput {
         modelCache: {
             providers?: Record<string, ProviderCatalog | undefined>;
         };
+        ensureWorkspaceAgentDefaults?: (workspaceId: string | null) => Promise<void>;
+        invalidateWorkspaceAgentDefaults?: (workspaceId?: string) => void;
     };
 }
 
@@ -36,6 +39,7 @@ export interface FirstRunProviderSetupResult {
     model: string | null;
     models: string[];
     errorCode: string | null;
+    workspaceId?: string | null;
 }
 
 /**
@@ -160,13 +164,58 @@ export async function completeFirstRunProviderSetup(
             method: "POST",
             body: JSON.stringify({ providerId: current.providerId }),
         });
-    } catch {
+        const workspaceId = input.workspaceId ?? (await firstWorkspaceId());
+        if (!workspaceId) throw new Error("FIRST_RUN_WORKSPACE_MISSING");
+        await verifySeededLeadBinding(workspaceId, input.configStore);
+    } catch (cause) {
+        const code =
+            cause instanceof Error && cause.message === "FIRST_RUN_LEAD_MODEL_MISSING"
+                ? "FIRST_RUN_LEAD_MODEL_MISSING"
+                : "FIRST_RUN_AGENT_BINDING_FAILED";
         return {
             connection: current,
             model,
             models,
-            errorCode: "FIRST_RUN_AGENT_BINDING_FAILED",
+            errorCode: code,
         };
     }
     return { connection: current, model, models, errorCode: null };
+}
+
+/**
+ * The provider step is only complete when the next Session can actually resolve
+ * the seeded Lead's model. A READY provider profile is not enough: the Agent
+ * binding is a second write, and a partial failure there previously let the
+ * wizard announce success before the first "Agent unbound" screen.
+ */
+async function verifySeededLeadBinding(
+    workspaceId: string,
+    configStore: FirstRunProviderSetupInput["configStore"],
+): Promise<void> {
+    configStore.invalidateWorkspaceAgentDefaults?.(workspaceId);
+    if (configStore.ensureWorkspaceAgentDefaults) {
+        await configStore.ensureWorkspaceAgentDefaults(workspaceId);
+    }
+    const agents = await request<{
+        agents?: Array<{
+            principalId?: string;
+            name?: string;
+            isDefault?: boolean;
+            bound?: boolean;
+            disabled?: boolean;
+            defaultModelProvider?: string | null;
+            defaultModelName?: string | null;
+        }>;
+    }>(`/workspaces/${encodeURIComponent(workspaceId)}/agents`);
+    const lead = (agents.agents ?? []).find((agent) => agent.isDefault === true);
+    const hasModel =
+        Boolean((lead?.defaultModelProvider ?? "").trim()) &&
+        Boolean((lead?.defaultModelName ?? "").trim());
+    if (lead && lead.bound !== false && lead.disabled !== true && hasModel) return;
+    throw new Error("FIRST_RUN_LEAD_MODEL_MISSING");
+}
+
+async function firstWorkspaceId(): Promise<string | null> {
+    const workspaces = await request<Array<{ id?: string }>>("/workspaces");
+    return workspaces.length === 1 && workspaces[0]?.id ? workspaces[0].id : null;
 }
