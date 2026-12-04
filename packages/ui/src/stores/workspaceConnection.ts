@@ -24,8 +24,17 @@ export const USAGE_COST_NOTE_I18N_KEYS: Record<string, string> = {
     "no pricing entry": "workspace.usageCostNoteNoPricing",
 };
 
-/** 建连超过该时限仍未进入 connected/error ⇒ 由看门狗落到显式错误态。 */
-export const WORKSPACE_EVENT_CONNECT_TIMEOUT_MS = 5_000;
+/**
+ * CP `WorkspaceEventManager` 在订阅后最多 15 s 才发出第一条心跳；`SseEmitter` 的响应头
+ * 可能直到这第一条数据才真正 flush，因此浏览器 `fetch` 的 `onopen` 也会在此刻之前一直
+ * 等待。UI 的“已建立连接”读数必须覆盖这个服务端首心跳窗口，不能把正常窗口误判成断线。
+ *
+ * <p>来源：`WorkspaceEventManager.java:55` `HEARTBEAT_INTERVAL_MS = 15_000L`。这里额外留
+ * 5 s 给调度与网络抖动；它只约束**首连 ready**，不改变已连接后的健康判定。</p>
+ */
+export const WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS = 20_000;
+/** 兼容既有测试/消费者的常量名；语义已是“首连 ready 窗口”，不再是 5 s 快速失败。 */
+export const WORKSPACE_EVENT_CONNECT_TIMEOUT_MS = WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS;
 /** 建连看门狗产生的稳定错误码；UI 不展示裸码，只进详情与排障属性。 */
 export const WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE = "WORKSPACE_EVENTS_CONNECT_TIMEOUT";
 /** fetch/EventSource 失败的 Error.message 可能为空；空串不能冒充“无错误”。 */
@@ -103,7 +112,9 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
 
     function armConnectWatchdog(): void {
         clearConnectWatchdog();
-        if (!subscribed.value || !connecting.value) return;
+        // 已知真实错误时立即让位：看门狗只负责“没有任何连接结果”的场景，不能把
+        // 4xx/429/网络失败改写成超时，也不能在错误态继续挂一个会晚到的计时器。
+        if (!subscribed.value || !connecting.value || error.value !== null) return;
         const attempt = connectionAttempt;
         connectWatchdog = setTimeout(() => {
             connectWatchdog = null;

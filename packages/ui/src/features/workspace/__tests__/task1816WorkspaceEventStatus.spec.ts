@@ -8,6 +8,7 @@ import {
     WORKSPACE_EVENT_CONNECT_FAILED_CODE,
     WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
     WORKSPACE_EVENT_CONNECT_TIMEOUT_MS,
+    WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS,
 } from "../../../stores/workspaceConnection";
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import WorkspaceStatusBar from "../components/WorkspaceStatusBar.vue";
@@ -80,6 +81,28 @@ function mountStatusBar() {
 }
 
 describe("task-1816 文件事件连接状态机", () => {
+    it("首连窗口覆盖 CP 15 s 首心跳，不能在第 5 秒误报断线", () => {
+        // 来源：WorkspaceEventManager HEARTBEAT_INTERVAL_MS = 15_000。UI 看门狗必须
+        // 大于该窗口，否则 HTTP 200 的正常连接会在首心跳前被伪造成断线。
+        expect(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS).toBeGreaterThan(15_000);
+        expect(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS).toBe(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS);
+    });
+
+    it("HTTP 已 open（connected）后旧看门狗立即作废，20 s 内不误报", () => {
+        vi.useFakeTimers();
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({ connected: false, connecting: true, error: null });
+        vi.advanceTimersByTime(5_000);
+        store.publishConnection({ connected: true, connecting: false, error: null });
+
+        expect(store.connected).toBe(true);
+        expect(store.error).toBeNull();
+        vi.advanceTimersByTime(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS - 5_000);
+        expect(store.connected).toBe(true);
+        expect(store.error).toBeNull();
+        store.reset();
+    });
+
     it("connecting 超过时限 ⇒ error，不能永久停在连接中", () => {
         vi.useFakeTimers();
         const store = useWorkspaceConnectionStore();
