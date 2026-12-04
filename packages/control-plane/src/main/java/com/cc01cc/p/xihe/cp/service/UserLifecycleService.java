@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -61,6 +62,7 @@ public class UserLifecycleService {
     private final AuditLogger audit;
     private final DbLockTimeout dbLockTimeout;
     private final TransactionTemplate auditTransaction;
+    private final AgentLifecycleService agentLifecycle;
 
     public UserLifecycleService(UserRepository users,
                                 AgentPrincipalRepository principals,
@@ -71,6 +73,7 @@ public class UserLifecycleService {
                                 GrantDefaultService grantDefaults,
                                 AuditLogger audit,
                                 DbLockTimeout dbLockTimeout,
+                                AgentLifecycleService agentLifecycle,
                                 PlatformTransactionManager transactionManager) {
         this.users = users;
         this.principals = principals;
@@ -81,6 +84,7 @@ public class UserLifecycleService {
         this.grantDefaults = grantDefaults;
         this.audit = audit;
         this.dbLockTimeout = dbLockTimeout;
+        this.agentLifecycle = agentLifecycle;
         this.auditTransaction = new TransactionTemplate(transactionManager);
         this.auditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -253,6 +257,13 @@ public class UserLifecycleService {
      * workspace; workspace-scoped and system-preset Agents keep their workspace ownership and are
      * only covered by the owner-transfer guard above. The owner is re-pointed before the disable
      * because V247's trigger requires an ACTIVE human owner on every agent_principals write.
+     *
+     * <p>Every disable goes through {@link AgentLifecycleService#disableForAccountCascade} so the
+     * account door cannot bypass the single Agent lifecycle writer: run tokens are revoked,
+     * non-terminal runs are cancelled, scheduled/wake rows are cancelled, participants are
+     * disabled, SSE is notified and durable audit is written. The cascade stays in this human
+     * transaction (the target user row is already locked) and the audit actor is the retiring
+     * account, because the cascade is its lifecycle consequence.</p>
      */
     private int disablePersonalAgentsAfterGuard(UUID userId, UUID instanceOwnerId,
                                                  String actorUserId) {
@@ -265,7 +276,6 @@ public class UserLifecycleService {
             fallbackOwner = null;
         }
         int disabled = 0;
-        Instant at = Instant.now();
         List<AgentPrincipal> candidates = principals.findByCreatedByUserId(userId.toString());
         for (AgentPrincipal principal : candidates) {
             if (principal.getDisabledAt() != null
@@ -277,13 +287,9 @@ public class UserLifecycleService {
                         "A personal Agent needs an ACTIVE replacement human before the account "
                                 + "can be disabled");
             }
-            principal.setAgentOwnerUserId(fallbackOwner);
-            principal.setDisabledAt(at);
-            principals.save(principal);
-            disabled++;
-        }
-        if (disabled > 0) {
-            principals.flush();
+            if (agentLifecycle.disableForAccountCascade(userId, principal.getId(), fallbackOwner)) {
+                disabled++;
+            }
         }
         return disabled;
     }

@@ -1,10 +1,16 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.entity.UserStatus;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.policy.AccessScope;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
@@ -12,22 +18,31 @@ import com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
+import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +64,11 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
     @Autowired private WorkspaceMembershipService memberships;
     @Autowired private WorkspaceFixture workspaces;
     @Autowired private com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository workspaceAgents;
+    @Autowired private ChatRunRepository chatRuns;
+    @Autowired private SessionRepository sessions;
+    @Autowired private SessionParticipantRepository sessionParticipants;
+    @Autowired private ScheduledTaskRepository scheduledTasks;
+    @Autowired private AgentRunTokenService runTokens;
     @Autowired private JdbcTemplate jdbc;
 
     private UUID actor;
@@ -178,6 +198,106 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
         AgentPrincipal saved = principals.findById(personalId).orElseThrow();
         assertNotNull(saved.getDisabledAt(), "the personal Agent is disabled with its creator account");
         assertEquals(actor, saved.getAgentOwnerUserId(), "the owner is replaced before disabling");
+    }
+
+    @Test
+    void accountDisableUsesTheAgentLifecycleWriterAndLeavesWorkspaceAgentsAlone() {
+        UUID workspaceId = workspaces.createOwnedWorkspace("lifecycle", actor.toString()).getId();
+
+        AgentPrincipal personal = personalAgent(target, "personal");
+        UUID personalId = personal.getId();
+        Session personalSession = newSession(workspaceId, target);
+        bindAgentParticipant(personalSession, personalId);
+        ChatRun personalRun = newRunningRun(personalSession, target, personalId);
+        AgentRunTokenService.IssuedToken personalToken = runTokens.issue(personalRun.getId(),
+                UUID.fromString(personalRun.getSessionId()), workspaceId, personalId,
+                AgentRunTokenService.ISSUER_DISPATCH);
+        assertEquals(AgentRunTokenService.Status.VALID, runTokens.verify(personalToken.token()).status());
+
+        ScheduledTask scheduled = ScheduledTask.create();
+        scheduled.setWorkspaceId(workspaceId);
+        scheduled.setUserId(target);
+        scheduled.setAgentPrincipalId(personalId);
+        scheduled.setTriggerKind(ScheduledTask.TRIGGER_INTERVAL);
+        scheduled.setIntervalSeconds(60);
+        scheduled.setTimezone("UTC");
+        scheduled.setTargetKind(ScheduledTask.TARGET_PARTICIPANT_WAKE);
+        scheduled.setTargetSessionId(personalSession.getId());
+        scheduled.setPayload(JsonNodeFactory.instance.objectNode()
+                .put("participantId", personalId.toString()));
+        scheduled.setStatus(ScheduledTask.STATUS_SCHEDULED);
+        scheduled.setEnabled(true);
+        scheduled.setOrigin(ScheduledTask.ORIGIN_SYSTEM);
+        scheduled.setNextFireAt(Instant.now().minusSeconds(30));
+        scheduledTasks.saveAndFlush(scheduled);
+
+        AgentPrincipal workspaceScoped = new AgentPrincipal();
+        workspaceScoped.setName("workspace-scoped-" + UUID.randomUUID());
+        workspaceScoped.setCreatedByUserId(target.toString());
+        workspaceScoped.setAgentOwnerUserId(actor);
+        UUID workspaceScopedId = principals.saveAndFlush(workspaceScoped).getId();
+        workspaceAgents.saveAndFlush(new WorkspaceAgent(workspaceScopedId.toString(),
+                workspaceId.toString(), new ObjectMapper().createArrayNode()));
+        Session workspaceSession = newSession(workspaceId, target);
+        bindAgentParticipant(workspaceSession, workspaceScopedId);
+        ChatRun workspaceRun = newRunningRun(workspaceSession, target, workspaceScopedId);
+        AgentRunTokenService.IssuedToken workspaceToken = runTokens.issue(workspaceRun.getId(),
+                UUID.fromString(workspaceRun.getSessionId()), workspaceId, workspaceScopedId,
+                AgentRunTokenService.ISSUER_DISPATCH);
+
+        lifecycle.changeStatus(actor.toString(), target, UserStatus.DISABLED);
+
+        assertEquals(AgentRunTokenService.Status.REVOKED,
+                runTokens.verify(personalToken.token()).status(),
+                "the personal Agent's live run token is revoked by the account disable");
+        assertEquals("cancelled",
+                chatRuns.findById(personalRun.getId()).orElseThrow().getStatus(),
+                "the personal Agent's in-flight run reaches the cancel terminal state");
+        ScheduledTask cancelled = scheduledTasks.findById(scheduled.getId()).orElseThrow();
+        assertEquals(ScheduledTask.STATUS_CANCELLED, cancelled.getStatus());
+        assertFalse(cancelled.isEnabled(), "a cancelled wake time source is never scanned again");
+        assertFalse(scheduledTasks.findDueEnabled(Instant.now()).stream()
+                        .anyMatch(row -> row.getId().equals(scheduled.getId())),
+                "the disabled account's wake row cannot produce another run");
+
+        assertEquals(AgentRunTokenService.Status.VALID,
+                runTokens.verify(workspaceToken.token()).status(),
+                "workspace-scoped Agents keep their own lifecycle");
+        assertEquals("running",
+                chatRuns.findById(workspaceRun.getId()).orElseThrow().getStatus());
+        assertNull(principals.findById(workspaceScopedId).orElseThrow().getDisabledAt(),
+                "a workspace Agent owned by another human is not part of the personal cascade");
+    }
+
+    private AgentPrincipal personalAgent(UUID creatorAndOwner, String prefix) {
+        AgentPrincipal agent = new AgentPrincipal();
+        agent.setName(prefix + "-" + UUID.randomUUID());
+        agent.setCreatedByUserId(creatorAndOwner.toString());
+        agent.setAgentOwnerUserId(creatorAndOwner);
+        return principals.saveAndFlush(agent);
+    }
+
+    private Session newSession(UUID workspaceId, UUID owner) {
+        Session session = new Session(workspaceId.toString(), owner.toString(),
+                "lifecycle-" + UUID.randomUUID());
+        session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(new ObjectMapper().createObjectNode());
+        return sessions.saveAndFlush(session);
+    }
+
+    private void bindAgentParticipant(Session session, UUID agentPrincipalId) {
+        sessionParticipants.saveAndFlush(new SessionParticipant(session.getId(),
+                SessionParticipant.KIND_AGENT, agentPrincipalId, SessionParticipant.ROLE_PRIMARY, 10,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+    }
+
+    private ChatRun newRunningRun(Session session, UUID owner, UUID agentPrincipalId) {
+        UUID runId = UUID.randomUUID();
+        ChatRun run = new ChatRun(runId.toString(), session.getId().toString(), owner.toString(),
+                session.getWorkspaceId(), "idem-" + runId, "0".repeat(64), "openai",
+                "gpt-test", "none", "running");
+        run.setAgentPrincipalId(agentPrincipalId);
+        return chatRuns.saveAndFlush(run);
     }
 
     private UUID saveHuman(String suffix) {

@@ -22,9 +22,15 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,7 +63,9 @@ public class AgentLifecycleService {
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate deferredCancellationTransaction;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AgentLifecycleService(AgentPrincipalRepository principals, ChatRunRepository runs,
                                  SessionParticipantRepository participants,
                                  AgentRunTokenService runTokens,
@@ -67,7 +75,8 @@ public class AgentLifecycleService {
                                  TriggerDeliveryStore triggerDeliveries,
                                  SseEmitterManager sse, AuthzContext authz,
                                  RequesterAuthority requesterAuthority,
-                                 AuditLogger audit, ObjectMapper objectMapper) {
+                                 AuditLogger audit, ObjectMapper objectMapper,
+                                 PlatformTransactionManager transactionManager) {
         this.principals = principals;
         this.runs = runs;
         this.participants = participants;
@@ -81,6 +90,13 @@ public class AgentLifecycleService {
         this.requesterAuthority = requesterAuthority;
         this.audit = audit;
         this.objectMapper = objectMapper;
+        if (transactionManager == null) {
+            this.deferredCancellationTransaction = null;
+        } else {
+            this.deferredCancellationTransaction = new TransactionTemplate(transactionManager);
+            this.deferredCancellationTransaction.setPropagationBehavior(
+                    TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+        }
     }
 
     /**
@@ -92,9 +108,48 @@ public class AgentLifecycleService {
         requireLifecycleAuthority(actorId, principalId);
         AgentPrincipal principal = principals.findByIdForUpdate(principalId)
                 .orElseThrow(this::notFound);
+        return disableLocked(principal, actorId);
+    }
+
+    /**
+     * task-1853: a human account disable cascades into its personal Agents. The caller already
+     * locked the instance owner and the target user, and must keep the cascade in that transaction
+     * so a half-applied account disable cannot leave a live Agent. This overload therefore
+     * deliberately skips {@link #requireLifecycleAuthority}: the authority was the human lifecycle
+     * guard chain (self / instance owner / last admin / workspace owner / Agent owner transfer), not
+     * the Agent governance atoms. Every other step is the same single writer.
+     *
+     * <p>V247 rejects an ownerless or inactive-owned Agent on every write, and the retiring account
+     * is about to become DISABLED, so the replacement owner is written under the same row lock as
+     * the disable. An already-disabled Agent still gets the transfer (its owner must stay an ACTIVE
+     * human) but reports {@code false} because this call did not perform the disable transition.</p>
+     *
+     * <p>The audit actor is the human whose account is being disabled, not the administrator,
+     * because the cascade is a consequence of that account's lifecycle, not an administrative act
+     * on the Agent.
+     */
+    @Transactional
+    public boolean disableForAccountCascade(UUID accountUserId, UUID principalId,
+                                            UUID replacementOwnerUserId) {
+        AgentPrincipal principal = principals.findByIdForUpdate(principalId)
+                .orElseThrow(this::notFound);
+        if (replacementOwnerUserId != null
+                && !replacementOwnerUserId.equals(principal.getAgentOwnerUserId())) {
+            principal.setAgentOwnerUserId(replacementOwnerUserId);
+            principals.saveAndFlush(principal);
+        }
+        return disableLocked(principal, accountUserId);
+    }
+
+    /**
+     * Shared disable body. {@code auditActorId} is the row's responsible human: the requesting
+     * administrator for a direct governance call, the account owner for a lifecycle cascade.
+     */
+    private boolean disableLocked(AgentPrincipal principal, UUID auditActorId) {
         if (principal.getDisabledAt() != null) {
             return false;
         }
+        UUID principalId = principal.getId();
         Instant at = Instant.now();
         principal.setDisabledAt(at);
         principals.saveAndFlush(principal);
@@ -132,15 +187,30 @@ public class AgentLifecycleService {
         List<com.cc01cc.p.xihe.cp.entity.ChatRun> liveRuns = runs
                 .findByAgentPrincipalIdAndStatusIn(principalId,
                         ChatRunCancellationService.NON_TERMINAL_STATUSES);
+        List<Runnable> deferredCancellations = new ArrayList<>();
         for (var run : liveRuns) {
             affectedSessions.add(java.util.UUID.fromString(run.getSessionId()));
-            var claim = cancellations.cancelSerialized(run.getId().toString(), run.getSessionId(),
-                    null, run.getWorkspaceId(), "agent_disabled");
-            if (claim.outcome() != ChatRunCancellationService.CancelOutcome.NOT_FOUND
-                    && claim.outcome() != ChatRunCancellationService.CancelOutcome.NOT_CANCELLABLE) {
-                cancelledRuns++;
-            }
+            // Revocation is durable in this transaction: even if the process dies before the
+            // deferred cancellation runs, the Agent cannot continue speaking.
             revokedTokens += runTokens.revokeForRun(run.getId());
+            String runId = run.getId().toString();
+            String sessionId = run.getSessionId();
+            String workspaceId = run.getWorkspaceId();
+            deferredCancellations.add(() -> {
+                try {
+                    cancellations.cancelSerialized(runId, sessionId, null, workspaceId,
+                            "agent_disabled");
+                } catch (RuntimeException cancellationFailed) {
+                    // The durable disable and token revocation already committed. The run row stays
+                    // non-terminal but has no usable credential; the Agent callback or the restart
+                    // reconciliation closes it. Never roll the disable back for a remote failure.
+                    org.slf4j.LoggerFactory.getLogger(AgentLifecycleService.class).warn(
+                            "[LIFECYCLE] service=cp event=run_cancel_deferred_failed runId={}"
+                                    + " reason=agent_disabled error={}", runId,
+                            cancellationFailed.getMessage());
+                }
+            });
+            cancelledRuns++;
         }
         for (UUID sessionId : affectedSessions) {
             // SSE is a notification, not an authority. A broken stream must not roll back the
@@ -169,14 +239,18 @@ public class AgentLifecycleService {
         detail.put("policy", DISABLE_POLICY);
         detail.put("ownerUserId", principal.getAgentOwnerUserId().toString());
         detail.put("affectedSessions", affectedSessions.size());
-        detail.put("cancelledRuns", cancelledRuns);
+        // The cancellation claim/terminal write runs after this transaction commits; record the
+        // number scheduled, not a result that has not happened yet.
+        detail.put("deferredRunCancellations", cancelledRuns);
         detail.put("revokedTokens", revokedTokens);
         detail.put("disabledParticipants", disabledParticipants);
         detail.put("cancelledWakeProjections", cancelledProjections);
         detail.put("cancelledScheduledTasks", cancelledScheduledTasks);
         detail.put("cancelledTriggerDeliveries", cancelledTriggerDeliveries);
-        audit.recordDurableChange(actorId.toString(), null, "agent_principal_disabled",
+        audit.recordDurableChange(auditActorId == null ? null : auditActorId.toString(), null,
+                "agent_principal_disabled",
                 AUDIT_RESOURCE, principalId.toString(), detail.toString());
+        runAfterCommit(deferredCancellations);
         return true;
     }
 
@@ -238,5 +312,51 @@ public class AgentLifecycleService {
     private CpApiException notFound() {
         return new CpApiException(HttpStatus.NOT_FOUND,
                 "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
+    }
+
+    /**
+     * Cancellation must not run inside the disable transaction: the claim takes Session/Run row
+     * locks, and the terminal writer opens an independent transaction for the same rows. Running
+     * after commit releases those locks first, so the run reaches {@code cancelled} in the same
+     * request instead of being left {@code cancelling} until a remote Agent callback arrives.
+     *
+     * <p>When there is no transaction (unit fixtures, direct service probes) the callbacks run
+     * inline, which keeps the single-writer method testable. The durable disable has already been
+     * decided by then; a cancellation failure is logged per run and never resurrects the Agent.
+     */
+    private void runAfterCommit(List<Runnable> callbacks) {
+        if (callbacks.isEmpty()) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            callbacks.forEach(Runnable::run);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status != STATUS_COMMITTED) {
+                            return;
+                        }
+                        for (Runnable callback : callbacks) {
+                            try {
+                                if (deferredCancellationTransaction == null) {
+                                    callback.run();
+                                    continue;
+                                }
+                                deferredCancellationTransaction.executeWithoutResult(
+                                        transactionStatus -> callback.run());
+                            } catch (RuntimeException cancellationFailed) {
+                                // The disable already committed. A cancellation failure must not
+                                // surface as a failed account change or roll it back.
+                                org.slf4j.LoggerFactory.getLogger(AgentLifecycleService.class).warn(
+                                        "[LIFECYCLE] service=cp event=run_cancel_transaction_failed"
+                                                + " reason=agent_disabled error={}",
+                                        cancellationFailed.getMessage());
+                            }
+                        }
+                    }
+                });
     }
 }

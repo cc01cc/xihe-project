@@ -18,6 +18,7 @@ import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -54,7 +56,8 @@ class AgentLifecycleServiceTest {
     private final AgentLifecycleService service = new AgentLifecycleService(
             principals, runs, participants, runTokens, cancellations, wakeProjections,
             scheduledTasks, triggerDeliveries, sse,
-            authz, requesterAuthority, audit, new ObjectMapper());
+            authz, requesterAuthority, audit, new ObjectMapper(),
+            mock(PlatformTransactionManager.class));
 
     @Test
     void disableStopsEveryParticipantRowAndRevokesTheLiveToken() {
@@ -147,6 +150,62 @@ class AgentLifecycleServiceTest {
         when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
 
         assertFalse(service.disable(actor, principalId));
+    }
+
+    @Test
+    void accountCascadeTransfersTheOwnerUnderTheRowLockAndRunsTheSameSideEffects() {
+        UUID account = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        UUID replacement = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, account);
+        SessionParticipant row = new SessionParticipant();
+        row.setSessionId(UUID.randomUUID());
+        row.setPrincipalKind(SessionParticipant.KIND_AGENT);
+        row.setPrincipalId(principalId);
+        ChatRun run = mock(ChatRun.class);
+        when(run.getId()).thenReturn(UUID.randomUUID());
+        when(run.getSessionId()).thenReturn(row.getSessionId().toString());
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(
+                SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(row));
+        when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
+                ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        when(runTokens.revokeForRun(run.getId())).thenReturn(1);
+        when(cancellations.cancelSerialized(run.getId().toString(), run.getSessionId(),
+                null, null, "agent_disabled"))
+                .thenReturn(new ChatRunCancellationService.CancelClaim(
+                        ChatRunCancellationService.CancelOutcome.CLAIMED, "cancelling"));
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
+                List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
+                        ScheduledTask.STATUS_MISSED))).thenReturn(List.of());
+
+        assertTrue(service.disableForAccountCascade(account, principalId, replacement));
+        assertNotNull(principal.getDisabledAt());
+        assertEquals(replacement, principal.getAgentOwnerUserId(),
+                "the replacement owner is written by the single lifecycle writer");
+        verify(runTokens).revokeForRun(run.getId());
+        verify(wakeProjections).cancelProjection(row);
+        verify(audit).recordDurableChange(org.mockito.ArgumentMatchers.eq(account.toString()),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq("agent_principal_disabled"),
+                org.mockito.ArgumentMatchers.eq("agent_principal"),
+                org.mockito.ArgumentMatchers.eq(principalId.toString()),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void accountCascadeStillTransfersAnAlreadyDisabledAgentAndNeverCountsItTwice() {
+        UUID account = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        UUID replacement = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, account);
+        principal.setDisabledAt(java.time.Instant.now());
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+
+        assertFalse(service.disableForAccountCascade(account, principalId, replacement),
+                "the account cascade reports only transitions it performed");
+        assertEquals(replacement, principal.getAgentOwnerUserId(),
+                "V247 still requires an ACTIVE owner after the account becomes DISABLED");
     }
 
     @Test
