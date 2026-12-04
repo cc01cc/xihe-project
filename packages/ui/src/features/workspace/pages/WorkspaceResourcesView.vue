@@ -17,6 +17,7 @@ import {
     type ResourceLayer,
 } from "../../../lib/settingsIa";
 import { RESOURCE_VIEWS } from "../../../lib/resourceViews";
+import ToolDescriptorsView from "../../../views/resources/ToolDescriptorsView.vue";
 import ResourcePaneLoading from "../components/ResourcePaneLoading.vue";
 
 /**
@@ -62,6 +63,10 @@ const WORKSPACE_LAYER_RESOURCE_IDS: readonly ResourceId[] = RESOURCE_DEFS.filter
     def.layerRules.some((rule) => rule.layer === WORKSPACE_LAYER),
 ).map((def) => def.id);
 
+/** 工具参数是资源页的宿主面，不是 `RESOURCE_DEFS` 实体；它复用 descriptor 详情组件。 */
+const TOOL_PARAMETERS_TAB = "tool-parameters";
+type WorkspaceResourceTab = ResourceId | typeof TOOL_PARAMETERS_TAB;
+
 /**
  * 派生口径 ②：页签 = ① 减去「已迁到工作区设置」的层（D-1432 / task-41 的搬迁，task-145 起
  * 连指路卡都不再渲染 ⇒ 本页不需要单独持有「已迁清单」，只要过滤掉即可）。
@@ -69,6 +74,7 @@ const WORKSPACE_LAYER_RESOURCE_IDS: readonly ResourceId[] = RESOURCE_DEFS.filter
 const TAB_RESOURCE_IDS: readonly ResourceId[] = WORKSPACE_LAYER_RESOURCE_IDS.filter(
     (id) => !workspaceLayerMoved(id),
 );
+const TAB_IDS: readonly WorkspaceResourceTab[] = [...TAB_RESOURCE_IDS, TOOL_PARAMETERS_TAB];
 
 /**
  * 视图表只装载**本页会用到**的那几个（`markRaw` + 模块级建一次）：每次渲染都新建
@@ -110,13 +116,13 @@ const hintsOpen = ref(false);
  * <p>task-145：合法值 = **页签集合**（`TAB_RESOURCE_IDS`），不是「有 WORKSPACE 层的资源」——
  * 否则 `?resource=mcp` 会解析出一个不存在的页签（已迁层不再渲染任何面板）。</p>
  */
-function resourceFromQuery(q: unknown): ResourceId {
-    return typeof q === "string" && (TAB_RESOURCE_IDS as readonly string[]).includes(q)
-        ? (q as ResourceId)
-        : TAB_RESOURCE_IDS[0];
+function resourceFromQuery(q: unknown): WorkspaceResourceTab {
+    return typeof q === "string" && (TAB_IDS as readonly string[]).includes(q)
+        ? (q as WorkspaceResourceTab)
+        : TAB_IDS[0];
 }
 
-const activeResource = ref<ResourceId>(resourceFromQuery(route.query.resource));
+const activeResource = ref<WorkspaceResourceTab>(resourceFromQuery(route.query.resource));
 
 watch(
     () => route.query.resource,
@@ -127,35 +133,47 @@ watch(
 );
 
 const tabs = computed(() =>
-    TAB_RESOURCE_IDS.map((id) => ({ id, label: t(resourceDef(id).labelKey) })),
+    TAB_IDS.map((id) => ({
+        id,
+        label:
+            id === TOOL_PARAMETERS_TAB
+                ? t("resources.toolDescriptors.title")
+                : t(resourceDef(id).labelKey),
+    })),
 );
 /** 说明行的资源名与页签同一个派生源：迁走/新增资源时文案自动跟随，不再手写清单。 */
 const tabNames = computed(() => tabs.value.map((tab) => tab.label).join(" / "));
 
-function selectResource(id: ResourceId) {
+function selectResource(id: WorkspaceResourceTab) {
     if (id === activeResource.value) return;
     activeResource.value = id;
     // 深链可分享：选中项进 URL（与设置页 `?tab=` 同一手法），刷新/前进后退都能回到同一资源。
     void router.replace({ query: { ...route.query, resource: id } });
 }
 
-const activeView = computed(() => RESOURCE_VIEW_COMPONENTS.get(activeResource.value));
+const activeView = computed(() => {
+    if (activeResource.value === TOOL_PARAMETERS_TAB) return null;
+    return RESOURCE_VIEW_COMPONENTS.get(activeResource.value);
+});
 
 /**
  * 其它层（平台 / 用户）—— **只作只读引用**。取自同一份 `layerRules`（顺序由 `RESOURCE_LAYERS`
  * 决定），因此不会与全局资源页的层 tab 漂开。
  */
-const referenceLayers = computed<ResourceLayer[]>(() =>
-    resourceDef(activeResource.value)
+const referenceLayers = computed<ResourceLayer[]>(() => {
+    if (activeResource.value === TOOL_PARAMETERS_TAB) return [];
+    return resourceDef(activeResource.value)
         .layerRules.map((rule) => rule.layer)
-        .filter((layer) => layer !== WORKSPACE_LAYER),
-);
+        .filter((layer) => layer !== WORKSPACE_LAYER);
+});
 
-function layerLabel(id: ResourceId, layer: ResourceLayer): string {
+function layerLabel(id: WorkspaceResourceTab, layer: ResourceLayer): string {
+    if (id === TOOL_PARAMETERS_TAB) return "";
     return t(`resources.layerTab.${id}.${layer}`);
 }
 
-function referenceHref(id: ResourceId, layer: ResourceLayer): string {
+function referenceHref(id: WorkspaceResourceTab, layer: ResourceLayer): string {
+    if (id === TOOL_PARAMETERS_TAB) return "";
     return `${resourcePath(id)}?layer=${layer}`;
 }
 </script>
@@ -300,7 +318,13 @@ function referenceHref(id: ResourceId, layer: ResourceLayer): string {
                 竖向节奏（上方贴说明条、无上边距）与资源区不一致，视觉上仍是两套。
             -->
             <div class="mx-auto w-full max-w-6xl px-6 py-6">
+                <ToolDescriptorsView
+                    v-if="activeResource === TOOL_PARAMETERS_TAB"
+                    :workspace-id="workspaceId"
+                    embedded
+                />
                 <component
+                    v-else
                     :is="activeView"
                     v-if="activeView"
                     :layer="WORKSPACE_LAYER"

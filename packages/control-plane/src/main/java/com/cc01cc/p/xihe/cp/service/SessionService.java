@@ -475,6 +475,18 @@ public class SessionService {
         return sessionReadAccess.requireOwned(userId, workspaceId, sessionId);
     }
 
+    /** task-1857: resolve one session only when it belongs to the requested workspace. */
+    @Transactional(readOnly = true)
+    public Session requireWorkspaceContext(String sessionId, String workspaceId) {
+        Session session = sessionRepository.findById(UUID.fromString(sessionId))
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "SESSION_NOT_FOUND", "Session not found"));
+        if (workspaceId == null || !workspaceId.equals(session.getWorkspaceId())) {
+            throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
+        }
+        return session;
+    }
+
     /**
      * PLAN-0668 D1/D1b read face: owner or invited enabled HUMAN participant. Managers are
      * deliberately excluded (they keep the existing roster read only); 404 otherwise.

@@ -42,6 +42,11 @@ export const shardMessages = {
         domainMcp: "MCP 服务",
         domainRag: "RAG 设置",
         builtInTools: "内置工具",
+        builtInToolsClassification: "工具分类与审批形状",
+        builtInToolsClassificationTitle: "工具分类与审批形状",
+        builtInToolsClassificationDescription:
+            "工具名到动作类别与形态的映射；参数配置不在这里，请到内置工具详情页。",
+        builtInToolsClassificationReadOnly: "只读：只有实例管理员可以修改分类与审批形状。",
         jsonPlaceholder:
             '{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"]\n    }\n  }\n}',
         invalidJson: "JSON 格式无效，请检查",
@@ -114,6 +119,12 @@ export const shardMessages = {
         domainMcp: "MCP Servers",
         domainRag: "RAG Settings",
         builtInTools: "Built-in Tools",
+        builtInToolsClassification: "Tool classification & approval shape",
+        builtInToolsClassificationTitle: "Tool classification & approval shape",
+        builtInToolsClassificationDescription:
+            "Maps tool names to action classes and shapes. Runtime parameter values live on the built-in tool detail page, not here.",
+        builtInToolsClassificationReadOnly:
+            "Read-only: only an instance admin can change classifications and shapes.",
         jsonPlaceholder:
             '{\n  "mcpServers": {\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"]\n    }\n  }\n}',
         invalidJson: "Invalid JSON format",

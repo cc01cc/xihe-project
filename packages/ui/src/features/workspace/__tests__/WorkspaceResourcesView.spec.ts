@@ -35,6 +35,7 @@ const messages = {
         // task-145 / DSD-1511：原先这里有 5 条「已迁到工作区设置」指路文案的夹具 —— 指路卡
         // 整块删除后夹具一并删除（留着夹具等于替已删除的文案背书）。
         resources: {
+            toolDescriptors: { title: "工具参数" },
             // task-52 / batch-02 ③：说明合并成可折叠摘要（默认收起）。
             resourcesHintSummary: "{resources} 固定在本工作区层；平台 / 个人层的同类资源只读引用。",
             resourcesHintShow: "查看说明",
@@ -103,6 +104,19 @@ vi.mock("../../../lib/resourceViews", async () => {
     };
 });
 
+vi.mock("../../../views/resources/ToolDescriptorsView.vue", () => ({
+    default: {
+        name: "ToolDescriptorsView",
+        props: {
+            workspaceId: { type: String, default: "" },
+            sessionId: { type: String, default: "" },
+            embedded: { type: Boolean, default: false },
+        },
+        template:
+            '<div data-testid="tool-descriptors-view" :data-workspace-id="workspaceId" :data-embedded="embedded" />',
+    },
+}));
+
 const i18n = createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages });
 
 const RouterLinkStub = {
@@ -118,7 +132,10 @@ const DERIVED_IDS = RESOURCE_DEFS.filter((def) =>
 ).map((def) => def.id);
 /** D-1432 / task-41：已迁到工作区设置的资源 —— 页签里去掉、改指路（独立复算，不读页面常量）。 */
 const MOVED_IDS = ["mcp", "skills"] as const;
-const TAB_IDS = DERIVED_IDS.filter((id) => !(MOVED_IDS as readonly string[]).includes(id));
+const TAB_IDS = [
+    ...DERIVED_IDS.filter((id) => !(MOVED_IDS as readonly string[]).includes(id)),
+    "tool-parameters",
+];
 
 /**
  * task-52 / batch-02 ③：顶部说明默认**折叠**（`hintsOpen = false`）。
@@ -204,7 +221,7 @@ describe("工作区资源页（M4-2 / task-210）", () => {
         // 派生结果本身钉住一次（矩阵顺序），防止有人把 filter 条件改成「全部资源」还绿。
         // task-96：智能体撤出资源面 ⇒ 派生集合里不再有它（工作区层入口在 dock tab 与管理弹窗，不在这页）。
         expect([...DERIVED_IDS]).toEqual(["credentials", "mcp", "skills"]);
-        expect([...TAB_IDS]).toEqual(["credentials"]);
+        expect([...TAB_IDS]).toEqual(["credentials", "tool-parameters"]);
         // 已迁走的两个既不进页签、也不再有任何指路节点（task-145 / DSD-1511）。
         expect(wrapper.find('[data-testid="ws-resources-tab-mcp"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-resources-tab-skills"]').exists()).toBe(false);
@@ -230,18 +247,22 @@ describe("工作区资源页（M4-2 / task-210）", () => {
         expect(wrapper.find('[data-testid^="resource-layer-tab-"]').exists()).toBe(false);
     });
 
-    it("页签只剩 credentials（mcp/skills 已迁、智能体随资源区摘除）⇒ 不渲染页签条，也不写 URL", async () => {
+    it("凭据与工具参数两个页签可切换；工具参数复用 descriptor 组件并传 workspaceId", async () => {
         const wrapper = await mountPage();
-        // task-162：单一页签不再渲染（1920×1080 真栈实测：原先这条 43px 高、满宽分隔线的带里
-        // 只有「凭据」一个字，点开不动任何东西）。资源名由 h1 + 面板自带标题表达，不靠这条带。
-        expect(wrapper.findAll('[data-testid^="ws-resources-tab-"]')).toHaveLength(0);
-        expect(wrapper.findAll('[role="tablist"]')).toHaveLength(0);
+        expect(
+            wrapper
+                .findAll('[data-testid^="ws-resources-tab-"]')
+                .map((tab) => tab.attributes("data-testid")),
+        ).toEqual(["ws-resources-tab-credentials", "ws-resources-tab-tool-parameters"]);
         expect(wrapper.find('[data-testid="resource-view-credentials"]').exists()).toBe(true);
-        // 深链写回只发生在**切换**时；现在没有任何可点页签，挂载本身也不该写 URL
-        // （否则每次进页多一条历史）。原先这条是靠「点唯一页签 → 断言没 replace」咬住的，
-        // 页签不渲染后改成直接断言挂载后 replace 未被调用，承重不变。
+        await wrapper.get('[data-testid="ws-resources-tab-tool-parameters"]').trigger("click");
         await flushPromises();
-        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(replaceSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                query: expect.objectContaining({ resource: "tool-parameters" }),
+            }),
+        );
+        expect(wrapper.find('[data-testid="tool-descriptors-view"]').exists()).toBe(true);
     });
 
     it("深链：?resource=mcp（已迁）⇒ 静默回落首个可用资源，页面上没有任何指路节点", async () => {
