@@ -94,6 +94,7 @@ assignDomain('session', [
   'session_temporary_grants',
   'messages',
   'chat_runs',
+  'chat_run_child_joins',
   'chat_run_guidance',
   'chat_run_history',
   'chat_run_provider_requests',
