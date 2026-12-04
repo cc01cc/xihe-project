@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { i18n } from "../../../../i18n";
 import MessageList from "../components/MessageList.vue";
@@ -75,25 +75,32 @@ const RUNS: SessionRunSummary[] = [
     runSummary(RUN_B, "succeeded", "2026-11-18T10:10:00.000Z", "2026-11-18T10:10:05.000Z"),
 ];
 
-function mountList(anchors: DerivedRunAnchor[], extra: Record<string, unknown> = {}) {
+function mountList(
+    anchors: DerivedRunAnchor[],
+    extra: Record<string, unknown> = {},
+    options: { realSearch?: boolean; attachTo?: HTMLElement } = {},
+) {
+    const stubs: Record<string, unknown> = {
+        MessageScrollerProvider: { template: "<div><slot /></div>" },
+        MessageScroller: { template: "<div><slot /></div>" },
+        MessageScrollerViewport: { template: "<div><slot /></div>" },
+        MessageScrollerContent: { template: "<div><slot /></div>" },
+        MessageScrollerItem: { template: "<div><slot /></div>" },
+        MessageScrollerButton: true,
+        MessageSearch: true,
+        Marker: { template: "<div><slot /></div>" },
+        MessageItem: {
+            props: ["message"],
+            template: `<div data-testid="stub-message">{{ message.id }}</div>`,
+        },
+    };
+    if (options.realSearch) delete stubs.MessageSearch;
     return mount(MessageList, {
         props: { messages: MESSAGES, runs: RUNS, anchors, ...extra },
+        ...(options.attachTo ? { attachTo: options.attachTo } : {}),
         global: {
             plugins: [i18n, createPinia()],
-            stubs: {
-                MessageScrollerProvider: { template: "<div><slot /></div>" },
-                MessageScroller: { template: "<div><slot /></div>" },
-                MessageScrollerViewport: { template: "<div><slot /></div>" },
-                MessageScrollerContent: { template: "<div><slot /></div>" },
-                MessageScrollerItem: { template: "<div><slot /></div>" },
-                MessageScrollerButton: true,
-                MessageSearch: true,
-                Marker: { template: "<div><slot /></div>" },
-                MessageItem: {
-                    props: ["message"],
-                    template: `<div data-testid="stub-message">{{ message.id }}</div>`,
-                },
-            },
+            stubs,
         },
     });
 }
@@ -165,14 +172,64 @@ describe("MessageList derived anchors (task-1)", () => {
         expect(after[after.length - 1]).toBe("a-follow-up");
     });
 
-    it("emits openSession with the child session id when the anchor is clicked (N3)", async () => {
+    it("renders the anchor as a real link to the child run focus (N3)", () => {
         const wrapper = mountList([anchor()]);
-        await wrapper.get('[data-testid="run-anchor-open"]').trigger("click");
-        expect(wrapper.emitted("openSession")).toEqual([["child-a"]]);
+        const link = wrapper.get('[data-testid="run-anchor-open"]');
+        expect(link.element.tagName).toBe("A");
+        expect(link.attributes("href")).toBe(
+            "/workbench/workspace-1/session/child-a?focus=run:cccccccc-1111-2222-3333-444444444444",
+        );
     });
 
     it("tells the user when anchors were folded by the cap (never silent)", () => {
         const wrapper = mountList([anchor()], { anchorsHiddenCount: 3 });
         expect(wrapper.get('[data-testid="run-anchor-truncated"]').text()).toContain("3");
+    });
+
+    it("keeps message search in its own toolbar and returns focus to the trigger", async () => {
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        let wrapper: ReturnType<typeof mountList> | null = null;
+        try {
+            wrapper = mountList([], {}, { realSearch: true, attachTo: host });
+
+            const toolbar = wrapper.get('[data-testid="message-search-toolbar"]');
+            const scroller = wrapper.get('[data-testid="message-scroller-shell"]');
+            expect(toolbar.classes()).not.toContain("absolute");
+            expect(scroller.element.contains(toolbar.element)).toBe(false);
+            expect(wrapper.get('[data-testid="message-scroller-content"]').classes()).not.toContain(
+                "pt-12",
+            );
+
+            const toggle = wrapper.get('[data-testid="message-search-toggle"]');
+            await toggle.trigger("click");
+            await flushPromises();
+
+            const input = wrapper.get('[data-testid="message-search-input"]');
+            expect(input.attributes("aria-label")).toBe("Search messages");
+            expect(document.activeElement).toBe(input.element);
+
+            await input.trigger("keydown", { key: "Escape" });
+            await flushPromises();
+
+            expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(false);
+            expect(document.activeElement).toBe(
+                wrapper.get('[data-testid="message-search-toggle"]').element,
+            );
+
+            await wrapper.get('[data-testid="message-search-toggle"]').trigger("click");
+            await flushPromises();
+            expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(true);
+
+            document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+            await flushPromises();
+            expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(false);
+        } finally {
+            wrapper?.unmount();
+            host.remove();
+            i18n.global.locale.value = previousLocale;
+        }
     });
 });

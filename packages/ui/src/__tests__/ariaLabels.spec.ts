@@ -17,6 +17,7 @@ const i18n = createI18n({
                 closeTab: "关闭标签页",
             },
             chat: {
+                searchMessages: "搜索消息",
                 searchPlaceholder: "Search messages…",
             },
         },

@@ -567,9 +567,12 @@ onUnmounted(() => {
                     </AttachmentContent>
                     <AttachmentActions>
                         <AttachmentAction
+                            data-testid="message-attachment-download"
+                            :aria-label="t('files.downloadNamed', { name: attachment.name })"
+                            :title="t('files.downloadNamed', { name: attachment.name })"
                             @click="downloadAttachment(attachmentUrl(attachment), attachment.name)"
                         >
-                            <Download class="size-4" />
+                            <Download class="size-4" aria-hidden="true" />
                         </AttachmentAction>
                     </AttachmentActions>
                     <!-- PLAN-0683 T2.2: whole card opens the budgeted preview; the download
@@ -806,12 +809,13 @@ onUnmounted(() => {
                 <span class="px-1 text-xs text-muted-foreground">{{ timestamp }}</span>
                 <button
                     v-if="canDelete"
+                    type="button"
                     data-testid="message-delete-button"
                     class="p-1 rounded text-xs text-muted-foreground hover:text-destructive transition-colors"
-                    :aria-label="'Delete message'"
+                    :aria-label="t('chat.deleteMessage')"
                     @click="handleDelete"
                 >
-                    <Trash2 class="size-3" />
+                    <Trash2 class="size-3" aria-hidden="true" />
                 </button>
                 <button
                     v-if="canCreateBranch"

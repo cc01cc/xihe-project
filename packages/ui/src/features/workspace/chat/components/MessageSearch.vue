@@ -7,20 +7,31 @@ const { t } = useI18n();
 const model = defineModel<string>("modelValue", { required: true }),
     emit = defineEmits<{ close: [] }>();
 const inputRef = ref<HTMLInputElement | null>(null);
-void inputRef;
+
+function focusInput(): void {
+    inputRef.value?.focus();
+}
+
+defineExpose({ focusInput });
 </script>
 
 <template>
-    <div class="flex items-center gap-1 bg-background border rounded-lg shadow-lg px-3 py-1.5">
+    <div
+        role="search"
+        class="flex items-center gap-1 bg-background border rounded-lg shadow-lg px-3 py-1.5"
+    >
         <input
             ref="inputRef"
             v-model="model"
-            type="text"
+            type="search"
+            data-testid="message-search-input"
+            :aria-label="t('chat.searchMessages')"
             :placeholder="t('chat.searchPlaceholder')"
             class="w-48 text-xs bg-transparent outline-none placeholder:text-muted-foreground"
-            autofocus
+            @keydown.esc.stop.prevent="emit('close')"
         />
         <button
+            type="button"
             class="text-muted-foreground hover:text-foreground transition-colors"
             :aria-label="t('common.closeSearch')"
             @click="emit('close')"
@@ -32,6 +43,7 @@ void inputRef;
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
+                aria-hidden="true"
             >
                 <path d="M18 6L6 18M6 6l12 12" />
             </svg>

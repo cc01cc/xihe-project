@@ -7,6 +7,7 @@ import { api, ApiError } from "../../../../composables/api";
 import { useChatStore } from "../stores/chat.ts";
 import InputArea from "../components/InputArea.vue";
 import type { AttachmentFile } from "../../../../types";
+import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 
 const mockedUpload = vi.hoisted(() =>
     vi.fn<
@@ -67,10 +68,33 @@ const messages = {
         multimodal: { image: "图片", screenshot: "截图", voice: "语音" },
         common: { cancel: "取消" },
     },
+    en: {
+        chat: {
+            placeholder: "Type a message...",
+            commands: { failed: "Command failed", description: { export: "Export session" } },
+            send: "Send",
+            stop: "Stop",
+            followUpEnqueue: "Queue",
+            followUpEnqueuing: "Queueing…",
+            followUpPlaceholder: "Add a follow-up task…",
+            followUpComposerNotice: "Runs after the current task",
+            followUpPausedNotice: "Appended to the paused queue",
+            followUpFullNotice: "Queue is full; the draft is preserved",
+        },
+        multimodal: { image: "Image", screenshot: "Screenshot", voice: "Voice" },
+        common: { cancel: "Cancel" },
+    },
 };
 
-function createI18nInstance() {
-    return createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages });
+function createI18nInstance(locale = "zh-CN") {
+    return createI18n({
+        legacy: false,
+        locale,
+        fallbackLocale: "zh-CN",
+        messages,
+        missingWarn: false,
+        fallbackWarn: false,
+    });
 }
 
 const stubs = {
@@ -96,10 +120,10 @@ const stubs = {
     Send: { template: "<span />" },
 };
 
-function mountInputArea(props = {}, stubOverrides: Record<string, unknown> = {}) {
+function mountInputArea(props = {}, stubOverrides: Record<string, unknown> = {}, locale = "zh-CN") {
     return mount(InputArea, {
         props: { sessionId: "test-session", ...props },
-        global: { plugins: [createI18nInstance()], stubs: { ...stubs, ...stubOverrides } },
+        global: { plugins: [createI18nInstance(locale)], stubs: { ...stubs, ...stubOverrides } },
     });
 }
 
@@ -130,6 +154,28 @@ describe("InputArea", () => {
         const wrapper = mountInputArea(),
             textarea = wrapper.find("textarea");
         expect(textarea.attributes("placeholder")).toBeDefined();
+    });
+
+    it.each([
+        ["zh-CN", "输入消息..."],
+        ["en", "Type a message..."],
+    ])("textarea has a localized accessible name (%s)", (locale, label) => {
+        const wrapper = mountInputArea({}, {}, locale);
+        expect(wrapper.get('[data-testid="chat-input"]').attributes("aria-label")).toBe(label);
+        wrapper.unmount();
+    });
+
+    it("textarea points to the visible no-agent explanation when sending is unavailable", () => {
+        const participants = useSessionParticipantsStore();
+        participants.sessionId = "test-session";
+        participants.participants = [];
+
+        const wrapper = mountInputArea();
+        expect(wrapper.get('[data-testid="chat-input"]').attributes("aria-describedby")).toBe(
+            "composer-no-agent",
+        );
+        expect(wrapper.get("#composer-no-agent").exists()).toBe(true);
+        wrapper.unmount();
     });
 
     it("renders send button", () => {

@@ -864,6 +864,8 @@ defineExpose({
                     ref="textareaRef"
                     v-model="input"
                     data-testid="chat-input"
+                    :aria-label="queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')"
+                    :aria-describedby="noAgentRecipient ? 'composer-no-agent' : undefined"
                     class="block w-full min-h-[40px] max-h-[240px] rounded-none bg-transparent px-1 py-0.5 text-sm leading-relaxed field-sizing-content resize-none placeholder:text-xs placeholder:text-muted-foreground/70 focus:outline-none focus-visible:outline-none"
                     :placeholder="queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')"
                     rows="1"

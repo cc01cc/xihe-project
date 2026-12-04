@@ -986,6 +986,33 @@ describe("MessageItem attachment preview (PLAN-0683)", () => {
         wrapper.unmount();
     });
 
+    it.each(["zh-Hans", "en"] as const)(
+        "names attachment download and message delete actions (%s)",
+        (locale) => {
+            const previous = i18n.global.locale.value;
+            i18n.global.locale.value = locale;
+            try {
+                const wrapper = mount(MessageItem, {
+                    props: { message: attachmentMessage(33) },
+                    global: { plugins: [i18n, createPinia()] },
+                });
+
+                const download = wrapper.get('[data-testid="message-attachment-download"]');
+                expect(download.attributes("aria-label")).toBe(
+                    i18n.global.t("files.downloadNamed", { name: "notes.txt" }),
+                );
+                expect(download.get("svg").attributes("aria-hidden")).toBe("true");
+
+                const remove = wrapper.get('[data-testid="message-delete-button"]');
+                expect(remove.attributes("aria-label")).toBe(i18n.global.t("chat.deleteMessage"));
+                expect(remove.get("svg").attributes("aria-hidden")).toBe("true");
+                wrapper.unmount();
+            } finally {
+                i18n.global.locale.value = previous;
+            }
+        },
+    );
+
     function messageWithAttachment(): Message {
         return {
             id: "message-attachment",

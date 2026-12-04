@@ -148,6 +148,29 @@ const emit = defineEmits<{
 
 const showSearch = ref(false),
     searchQuery = ref("");
+const searchToggleRef = ref<HTMLButtonElement | null>(null),
+    searchPanelRef = ref<InstanceType<typeof MessageSearch> | null>(null),
+    searchToolbarRef = ref<HTMLDivElement | null>(null);
+
+async function openSearch(): Promise<void> {
+    showSearch.value = true;
+    await nextTick();
+    searchPanelRef.value?.focusInput();
+}
+
+async function closeSearch(restoreFocus = true): Promise<void> {
+    showSearch.value = false;
+    searchQuery.value = "";
+    if (!restoreFocus) return;
+    await nextTick();
+    searchToggleRef.value?.focus();
+}
+
+function handleDocumentPointerDown(event: PointerEvent): void {
+    if (!showSearch.value) return;
+    if (searchToolbarRef.value?.contains(event.target as Node)) return;
+    void closeSearch(false);
+}
 
 const filteredMessages = computed(() => {
     if (!searchQuery.value) {
@@ -511,8 +534,12 @@ const {
 onMounted(async () => {
     await nextTick();
     attachViewport(resolveViewportElement());
+    document.addEventListener("pointerdown", handleDocumentPointerDown, true);
 });
-onBeforeUnmount(() => attachViewport(null));
+onBeforeUnmount(() => {
+    attachViewport(null);
+    document.removeEventListener("pointerdown", handleDocumentPointerDown, true);
+});
 
 /** 只渲染窗口内的行；未启用窗口化时保持全量（搜索/小列表语义逐字节不变）。 */
 const visibleRows = computed(() => {
@@ -712,21 +739,31 @@ watch(
             data-testid="message-list"
             class="relative mx-auto flex w-full max-w-(--chat-column-max) flex-1 flex-col min-h-0"
         >
-            <div v-if="showSearch" class="absolute right-12 top-2 z-10">
-                <MessageSearch v-model="searchQuery" @close="showSearch = false" />
-            </div>
-            <button
-                v-else
-                type="button"
-                data-testid="message-search-toggle"
-                :aria-label="t('chat.searchMessages')"
-                class="absolute right-2 top-2 z-10 rounded-md border bg-background/90 p-1.5 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
-                @click="showSearch = true"
+            <div
+                ref="searchToolbarRef"
+                data-testid="message-search-toolbar"
+                class="flex h-9 shrink-0 items-center justify-end px-2"
             >
-                <Search class="size-3.5" aria-hidden="true" />
-            </button>
+                <MessageSearch
+                    v-if="showSearch"
+                    ref="searchPanelRef"
+                    v-model="searchQuery"
+                    @close="closeSearch"
+                />
+                <button
+                    v-else
+                    ref="searchToggleRef"
+                    type="button"
+                    data-testid="message-search-toggle"
+                    :aria-label="t('chat.searchMessages')"
+                    class="rounded-md border bg-background/90 p-1.5 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
+                    @click="openSearch"
+                >
+                    <Search class="size-3.5" aria-hidden="true" />
+                </button>
+            </div>
 
-            <MessageScroller class="flex-1">
+            <MessageScroller data-testid="message-scroller-shell" class="min-h-0 flex-1">
                 <!--
                     task-259 / BL-340 —— **关掉浏览器原生滚动锚定**：本视口由虚拟器自己做锚定，
                     两者叠加会互相打架。实测（冷启动连打 40×2000 上滚）：开着 overflow-anchor 时
@@ -740,7 +777,7 @@ watch(
                     preserve-scroll-on-prepend
                     class="[overflow-anchor:none]"
                 >
-                    <MessageScrollerContent :class="showSearch ? 'pt-12' : undefined">
+                    <MessageScrollerContent data-testid="message-scroller-content">
                         <!-- task-1 / D-1846：anchor 超上限时显式告知（保留最近 N 条），不静默丢弃。 -->
                         <p
                             v-if="(anchorsHiddenCount ?? 0) > 0"
