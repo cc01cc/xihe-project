@@ -38,6 +38,7 @@ class HarnessHistoryPostgresTest {
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate adminJdbc;
     private static JdbcHarnessHistoryStore store;
+    private static JdbcHarnessIngressStore ingress;
     private static String appRole;
     private static String appPassword;
 
@@ -69,7 +70,8 @@ class HarnessHistoryPostgresTest {
             statement.execute("GRANT USAGE ON SCHEMA public TO \"" + appRole + "\"");
             statement.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE"
                     + " harness_sources, harness_sessions, harness_events,"
-                    + " harness_event_chunks, harness_attachment_links TO \"" + appRole + "\"");
+                    + " harness_event_chunks, harness_attachment_links,"
+                    + " harness_imports, harness_import_items TO \"" + appRole + "\"");
             statement.execute("GRANT SELECT ON TABLE files, blob_objects TO \"" + appRole + "\"");
         }
 
@@ -78,11 +80,15 @@ class HarnessHistoryPostgresTest {
         store = new JdbcHarnessHistoryStore(
                 new JdbcTemplate(appDataSource),
                 new DataSourceTransactionManager(appDataSource));
+        ingress = new JdbcHarnessIngressStore(
+                new JdbcTemplate(appDataSource),
+                new DataSourceTransactionManager(appDataSource));
     }
 
     @BeforeEach
     void seedWorkspaceAndCleanHistory() {
-        adminJdbc.execute("TRUNCATE harness_attachment_links, harness_event_chunks,"
+        adminJdbc.execute("TRUNCATE harness_import_items, harness_imports,"
+                + " harness_attachment_links, harness_event_chunks,"
                 + " harness_events, harness_sessions, harness_sources, files, blob_objects CASCADE");
         workspace = UUID.randomUUID();
         otherWorkspace = UUID.randomUUID();
@@ -160,6 +166,8 @@ class HarnessHistoryPostgresTest {
             assertEquals(0, countAsApp(connection, "harness_events"));
             assertEquals(0, countAsApp(connection, "harness_event_chunks"));
             assertEquals(0, countAsApp(connection, "harness_attachment_links"));
+            assertEquals(0, countAsApp(connection, "harness_imports"));
+            assertEquals(0, countAsApp(connection, "harness_import_items"));
             connection.rollback();
         }
     }
@@ -205,13 +213,15 @@ class HarnessHistoryPostgresTest {
     }
 
     @Test
-    void forceRlsIsEnabledOnAllFiveTables() {
+    void forceRlsIsEnabledOnAllHarnessTables() {
         for (String table : List.of(
                 "harness_sources",
                 "harness_sessions",
                 "harness_events",
                 "harness_event_chunks",
-                "harness_attachment_links")) {
+                "harness_attachment_links",
+                "harness_imports",
+                "harness_import_items")) {
             Boolean enabled = adminJdbc.queryForObject(
                     "SELECT relrowsecurity FROM pg_class WHERE oid = ?::regclass",
                     Boolean.class, "public." + table);
@@ -242,6 +252,29 @@ class HarnessHistoryPostgresTest {
         }
     }
 
+    @Test
+    void recordsImportJobDetectionAndFormatDomain() {
+        seedMaterializedFile(workspace);
+        HarnessImportService.ImportReport report =
+                service(HarnessImportFixture.standard()).run(owner.toString(), workspace, false);
+
+        assertEquals(1, report.imported());
+        assertEquals(1, report.failed());
+        assertEquals(1, count("harness_imports"));
+        assertEquals(2, count("harness_import_items"));
+        assertEquals("completed_with_failures", adminJdbc.queryForObject(
+                "SELECT status FROM harness_imports", String.class));
+        assertEquals("fixture.session", adminJdbc.queryForObject(
+                "SELECT s.format_family FROM harness_sessions hs"
+                        + " JOIN harness_sources s ON s.id = hs.source_id", String.class));
+        assertEquals(1, adminJdbc.queryForObject(
+                "SELECT source_format_version FROM harness_sessions", Integer.class));
+        assertEquals("full", adminJdbc.queryForObject(
+                "SELECT completeness FROM harness_sessions", String.class));
+        assertEquals("harness_fixture_v1", adminJdbc.queryForObject(
+                "SELECT projection_domain FROM harness_sessions", String.class));
+    }
+
     private HarnessImportService service(HarnessSourceAdapter adapter) {
         return new HarnessImportService(
                 store,
@@ -250,7 +283,11 @@ class HarnessHistoryPostgresTest {
                 },
                 event -> {
                 },
-                Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
+                null,
+                null,
+                Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC),
+                60_000L,
+                ingress);
     }
 
     private void seedMaterializedFile(UUID fileWorkspace) {

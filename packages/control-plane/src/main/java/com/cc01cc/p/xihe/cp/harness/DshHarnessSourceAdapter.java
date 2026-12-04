@@ -20,6 +20,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -71,6 +72,38 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
     @Override
     public String label() {
         return "DeepSeek Harness";
+    }
+
+    @Override
+    public HarnessFormatRegistry.AdapterFormat format() {
+        return new HarnessFormatRegistry.AdapterFormat(
+                "dsh",
+                "dsh.session",
+                4,
+                "dsh-adapter/2",
+                "harness-dsh-v4/1",
+                "harness_dsh_v4",
+                Set.of(4),
+                Set.of("sessions", "events", "edges", "tasks", "todos",
+                        "subagents", "attachments", "raw_snapshot"));
+    }
+
+    @Override
+    public HarnessFormatRegistry.Detection detectFormat(String sourceSessionId)
+            throws IOException {
+        Header header = header(file(sourceSessionId));
+        if (header == null) {
+            return HarnessFormatRegistry.Detection.unverified(
+                    "dsh", "dsh.session", 0, "session header is unavailable");
+        }
+        if (header.formatVersion() <= 0) {
+            return HarnessFormatRegistry.Detection.unverified(
+                    "dsh", "dsh.session", 0, "session header has no version");
+        }
+        return new HarnessFormatRegistry.Detection(
+                "dsh", "dsh.session", header.formatVersion(),
+                HarnessFormatRegistry.Confidence.HIGH,
+                "session.header.version=" + header.formatVersion());
     }
 
     @Override
@@ -219,7 +252,11 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                             id,
                             node.path("cwd").asText(""),
                             "",
-                            instant(node.path("createdAt").asLong(0)));
+                            instant(node.path("createdAt").asLong(0)),
+                            node.path("version").asInt(0),
+                            node.path("parentSession").asText(""),
+                            node.path("origin").asText(""),
+                            node.path("delegationDepth").asInt(0));
                 }
             }
         }
@@ -360,7 +397,14 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
     }
 
     private record Header(
-            String sessionId, String cwd, String title, Instant startedAt) {
+            String sessionId,
+            String cwd,
+            String title,
+            Instant startedAt,
+            int formatVersion,
+            String parentSessionId,
+            String origin,
+            int delegationDepth) {
     }
 
     private static final class Counter {

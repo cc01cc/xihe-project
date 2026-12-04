@@ -438,6 +438,8 @@ capabilities:
       - harness_sessions
       - harness_events
       - harness_event_chunks
+      - harness_imports
+      - harness_import_items
     apis: []
     events: { produced: [], consumed: [] }
     allowedDependencies:

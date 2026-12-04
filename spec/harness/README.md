@@ -52,6 +52,19 @@ harness_<harnessKind>_<formatMajor>_<object>
 | 版本化投影域 | sessions、events、edges、tasks、todos、subagents、attachments | 可重建 |
 | Raw snapshot/replay | 原始会话压缩副本或引用、版本戳、offset | 原始事实源 |
 
+接入层已落表（V255）：
+
+| 表 | 职责 |
+| --- | --- |
+| `harness_sources` | 源身份 + 检测到的 family/version/adapter/confidence |
+| `harness_imports` | 一次导入任务的预算、计数、状态与版本快照 |
+| `harness_import_items` | 会话级 detection、outcome、completeness、错误码 |
+
+`HarnessFormatRegistry` 从 adapter 自声明的支持矩阵构建；DSH 以 session
+header `version` 为唯一判定键。未知主版本 fail closed：只写 source 检测与
+import item，不写 `harness_sessions`/`harness_events`；低置信度只写
+`metadata_only`。V255 的两张 ingress 表同样 ENABLE/FORCE RLS。
+
 外部历史 MUST NOT 写入 XH 原生 `sessions`、`messages`、`chat_runs`、
 `workspace_tasks`、`team_tasks`，也 MUST NOT 默认进入 Agent 上下文。
 

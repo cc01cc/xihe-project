@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,6 +29,39 @@ public interface HarnessSourceAdapter {
 
     default String unavailableReason() {
         return available() ? "" : "SOURCE_UNAVAILABLE";
+    }
+
+    /**
+     * Declares the source format this adapter can read and the projection
+     * domain that will hold normalized rows. Detection may narrow the version
+     * per session; it can never widen the declared support set.
+     */
+    default HarnessFormatRegistry.AdapterFormat format() {
+        String kind = sourceKind();
+        String domainKind = kind.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]", "_");
+        return new HarnessFormatRegistry.AdapterFormat(
+                kind,
+                kind + ".session",
+                1,
+                kind + "-adapter/1",
+                "harness-" + kind + "-v1/1",
+                "harness_" + domainKind + "_v1",
+                Set.of(1),
+                Set.of("sessions", "events", "attachments"));
+    }
+
+    /**
+     * Detects the format for one source session. Adapters with an explicit
+     * header or metadata marker must override this; the default is only safe
+     * when the adapter's format has no per-session version.
+     */
+    default HarnessFormatRegistry.Detection detectFormat(String sourceSessionId)
+            throws IOException {
+        HarnessFormatRegistry.AdapterFormat format = format();
+        return new HarnessFormatRegistry.Detection(
+                format.harnessKind(), format.family(), format.version(),
+                HarnessFormatRegistry.Confidence.HIGH, "adapter-declared");
     }
 
     List<SessionDescriptor> listSessions() throws IOException;

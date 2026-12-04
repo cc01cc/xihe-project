@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DshHarnessSourceAdapterTest {
 
@@ -23,7 +24,7 @@ class DshHarnessSourceAdapterTest {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
         Path file = session.resolve("session.v4.jsonl.zstd");
         HarnessZstdFixture.write(file,
-                "{\"type\":\"session\",\"id\":\"abc-123\","
+                "{\"type\":\"session\",\"version\":4,\"id\":\"abc-123\","
                         + "\"createdAt\":1000,\"cwd\":\"H:/work\"}",
                 "{\"type\":\"session/title\",\"seq\":0,\"time\":1000,"
                         + "\"data\":{\"title\":\"DSH title\"}}",
@@ -71,7 +72,7 @@ class DshHarnessSourceAdapterTest {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
         Path file = session.resolve("session.v4.jsonl.zstd");
         HarnessZstdFixture.write(file,
-                "{\"type\":\"session\",\"id\":\"abc-123\","
+                "{\"type\":\"session\",\"version\":4,\"id\":\"abc-123\","
                         + "\"createdAt\":1000,\"cwd\":\"H:/work\"}",
                 "{\"type\":\"user/message\",\"seq\":1,\"time\":1001,"
                         + "\"data\":{\"source\":{\"kind\":\"user\"},"
@@ -96,5 +97,58 @@ class DshHarnessSourceAdapterTest {
         assertEquals(1, report.imported());
         assertEquals(2, report.eventCount());
         assertEquals("abc-123", store.onlySession().sourceSessionId());
+    }
+
+    @Test
+    void detectsFormatFromSessionHeaderVersion() throws Throwable {
+        Path session = temp.resolve("sessions/--H-test--/abc-123");
+        HarnessZstdFixture.write(session.resolve("session.v4.jsonl.zstd"),
+                "{\"type\":\"session\",\"version\":4,\"id\":\"abc-123\"}");
+
+        HarnessFormatRegistry.Detection detection =
+                new DshHarnessSourceAdapter(temp).detectFormat("abc-123");
+
+        assertEquals("dsh.session", detection.formatFamily());
+        assertEquals(4, detection.formatVersion());
+        assertEquals(HarnessFormatRegistry.Confidence.HIGH, detection.confidence());
+        assertTrue(detection.evidence().contains("session.header.version=4"));
+    }
+
+    @Test
+    void missingHeaderVersionIsUnverified() throws Throwable {
+        Path session = temp.resolve("sessions/--H-test--/abc-123");
+        HarnessZstdFixture.write(session.resolve("session.v4.jsonl.zstd"),
+                "{\"type\":\"session\",\"id\":\"abc-123\"}");
+
+        HarnessFormatRegistry.Detection detection =
+                new DshHarnessSourceAdapter(temp).detectFormat("abc-123");
+
+        assertEquals(HarnessFormatRegistry.Confidence.UNVERIFIED, detection.confidence());
+    }
+
+    @Test
+    void unknownMajorVersionWritesNoProjection() throws Throwable {
+        Path session = temp.resolve("sessions/--H-test--/abc-123");
+        HarnessZstdFixture.write(session.resolve("session.v5.jsonl.zstd"),
+                "{\"type\":\"session\",\"version\":5,\"id\":\"abc-123\"}",
+                "{\"type\":\"user/message\",\"seq\":1,"
+                        + "\"data\":{\"source\":{\"kind\":\"user\"},"
+                        + "\"content\":[{\"type\":\"text\",\"text\":\"future\"}]}}");
+        InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
+        HarnessImportService service = new HarnessImportService(
+                store,
+                new DshHarnessSourceAdapter(temp),
+                (principal, kind) -> {
+                },
+                event -> {
+                },
+                Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
+
+        HarnessImportService.ImportReport report = service.run("owner", false);
+
+        assertEquals(1, report.failed());
+        assertEquals("HARNESS_FORMAT_UNSUPPORTED", report.outcomes().getFirst().errorCode());
+        assertEquals(0, store.sessionCount());
+        assertEquals(0, store.eventCount());
     }
 }

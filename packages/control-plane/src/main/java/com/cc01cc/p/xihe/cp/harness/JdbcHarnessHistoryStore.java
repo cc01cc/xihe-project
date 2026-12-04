@@ -55,19 +55,46 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
 
     @Override
     public HarnessSource ensureSource(UUID workspaceId, NewSource source) {
+        return ensureSource(workspaceId, source, null);
+    }
+
+    @Override
+    public HarnessSource ensureSource(
+            UUID workspaceId, NewSource source, SourceFormat format) {
         requireWorkspace(workspaceId);
         return inWorkspace(workspaceId, ignored -> {
             UUID sourceRowId = UUID.randomUUID();
             jdbc.update(
                     "INSERT INTO harness_sources"
                             + " (id, workspace_id, source_kind, source_id, label, owner_user_id,"
-                            + " visibility, created_at, last_import_at)"
-                            + " VALUES (?, ?, ?, ?, ?, ?, 'private', NOW(), NULL)"
+                            + " visibility, created_at, last_import_at,"
+                            + " format_family, detected_format_version, adapter_version,"
+                            + " detection_confidence, detection_evidence, last_detected_at)"
+                            + " VALUES (?, ?, ?, ?, ?, ?, 'private', NOW(), NULL,"
+                            + " ?, ?, ?, ?, ?, NOW())"
                             + " ON CONFLICT (workspace_id, source_kind, source_id)"
                             + " DO UPDATE SET label = EXCLUDED.label,"
-                            + " owner_user_id = EXCLUDED.owner_user_id",
+                            + " owner_user_id = EXCLUDED.owner_user_id,"
+                            + " format_family = COALESCE(EXCLUDED.format_family,"
+                            + " harness_sources.format_family),"
+                            + " detected_format_version = COALESCE("
+                            + " EXCLUDED.detected_format_version,"
+                            + " harness_sources.detected_format_version),"
+                            + " adapter_version = COALESCE(EXCLUDED.adapter_version,"
+                            + " harness_sources.adapter_version),"
+                            + " detection_confidence = COALESCE("
+                            + " EXCLUDED.detection_confidence,"
+                            + " harness_sources.detection_confidence),"
+                            + " detection_evidence = COALESCE(EXCLUDED.detection_evidence,"
+                            + " harness_sources.detection_evidence),"
+                            + " last_detected_at = NOW()",
                     sourceRowId, workspaceId, source.sourceKind(), source.sourceId(),
-                    source.label(), principalId(source.ownerPrincipalId()));
+                    source.label(), principalId(source.ownerPrincipalId()),
+                    format == null ? null : format.formatFamily(),
+                    format == null ? null : format.formatVersion(),
+                    format == null ? null : format.adapterVersion(),
+                    format == null ? null : format.detectionConfidence(),
+                    format == null ? null : format.detectionEvidence());
             return jdbc.query(
                     "SELECT id, source_kind, source_id, label, owner_user_id, visibility, created_at,"
                             + " last_import_at"
@@ -146,7 +173,7 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
     public void applySession(UUID workspaceId, SessionBatch batch) {
         requireWorkspace(workspaceId);
         inWorkspace(workspaceId, ignored -> {
-            upsertSession(workspaceId, batch.session());
+            upsertSession(workspaceId, batch);
             for (EventBatch eventBatch : batch.events()) {
                 upsertEvent(workspaceId, eventBatch.event());
                 deleteEventChunks(workspaceId, eventBatch.event().id());
@@ -245,13 +272,17 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 Integer.class, fileId, workspaceId).isEmpty());
     }
 
-    private void upsertSession(UUID workspaceId, HarnessSession session) {
+    private void upsertSession(UUID workspaceId, SessionBatch batch) {
+        HarnessSession session = batch.session();
+        SessionFormat format = batch.format() == null
+                ? SessionFormat.empty() : batch.format();
         jdbc.update(
                 "INSERT INTO harness_sessions"
                         + " (id, workspace_id, source_id, source_session_id, title, cwd_label,"
                         + " started_at, ended_at, source_hash, cursor, owner_user_id, visibility,"
-                        + " last_imported_at, created_at)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                        + " last_imported_at, created_at, source_format_version, adapter_version,"
+                        + " normalized_schema_version, completeness, projection_domain)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, ?)"
                         + " ON CONFLICT (workspace_id, id) DO UPDATE SET"
                         + " source_id = EXCLUDED.source_id,"
                         + " source_session_id = EXCLUDED.source_session_id,"
@@ -260,13 +291,23 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         + " source_hash = EXCLUDED.source_hash, cursor = EXCLUDED.cursor,"
                         + " owner_user_id = EXCLUDED.owner_user_id,"
                         + " visibility = EXCLUDED.visibility,"
-                        + " last_imported_at = EXCLUDED.last_imported_at",
+                        + " last_imported_at = EXCLUDED.last_imported_at,"
+                        + " source_format_version = EXCLUDED.source_format_version,"
+                        + " adapter_version = EXCLUDED.adapter_version,"
+                        + " normalized_schema_version = EXCLUDED.normalized_schema_version,"
+                        + " completeness = EXCLUDED.completeness,"
+                        + " projection_domain = EXCLUDED.projection_domain",
                 session.id(), workspaceId, session.sourceId(), session.sourceSessionId(),
                 session.title(), session.cwdLabel(), timestamp(session.startedAt()),
                 timestamp(session.endedAt()), session.sourceHash(), session.cursor(),
                 principalId(session.ownerPrincipalId()),
                 session.visibility().name().toLowerCase(Locale.ROOT),
-                timestamp(session.lastImportedAt()));
+                timestamp(session.lastImportedAt()),
+                format.formatVersion(),
+                format.adapterVersion(),
+                format.normalizedSchemaVersion(),
+                format.completeness() == null ? "full" : format.completeness(),
+                format.projectionDomain());
     }
 
     private void deleteEventChunks(UUID workspaceId, UUID eventId) {

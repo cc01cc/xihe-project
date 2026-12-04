@@ -50,7 +50,7 @@ final class HarnessImportReports {
         void add(SessionOutcome outcome) {
             switch (outcome.status()) {
                 case IMPORTED -> imported++;
-                case SKIPPED -> skipped++;
+                case SKIPPED, METADATA_ONLY -> skipped++;
                 case WOULD_IMPORT, WOULD_SKIP -> {
                     // Dry-run outcomes are not counted as persisted imports.
                 }

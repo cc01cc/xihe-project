@@ -18,6 +18,16 @@ public interface HarnessHistoryStore {
 
     HarnessSource ensureSource(UUID workspaceId, NewSource source);
 
+    /**
+     * Registers or updates the source together with its detected format.
+     * Stores that do not persist detection metadata may keep the plain
+     * overload; the JDBC store writes the V255 columns.
+     */
+    default HarnessSource ensureSource(
+            UUID workspaceId, NewSource source, SourceFormat format) {
+        return ensureSource(workspaceId, source);
+    }
+
     Optional<HarnessSession> findSession(
             UUID workspaceId, UUID sourceId, String sourceSessionId);
 
@@ -61,6 +71,14 @@ public interface HarnessHistoryStore {
             String sourceId,
             String label,
             String ownerPrincipalId) {
+    }
+
+    record SourceFormat(
+            String formatFamily,
+            Integer formatVersion,
+            String adapterVersion,
+            String detectionConfidence,
+            String detectionEvidence) {
     }
 
     record HarnessSource(
@@ -145,7 +163,24 @@ public interface HarnessHistoryStore {
 
     record SessionBatch(
             HarnessSession session,
-            List<EventBatch> events) {
+            List<EventBatch> events,
+            SessionFormat format) {
+
+        public SessionBatch(HarnessSession session, List<EventBatch> events) {
+            this(session, events, SessionFormat.empty());
+        }
+    }
+
+    record SessionFormat(
+            Integer formatVersion,
+            String adapterVersion,
+            String normalizedSchemaVersion,
+            String completeness,
+            String projectionDomain) {
+
+        public static SessionFormat empty() {
+            return new SessionFormat(null, null, null, null, null);
+        }
     }
 
     record EventBatch(
