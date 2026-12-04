@@ -26,37 +26,41 @@ vi.mock("vue-router", () => ({
 const requestMock = vi.mocked(request);
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const DECISION = "22222222-2222-4222-8222-222222222222";
+const TASK = "33333333-3333-4333-8333-333333333333";
+
+function decisionRow(overrides: Record<string, unknown> = {}) {
+    return {
+        id: DECISION,
+        workspaceId: WORKSPACE,
+        projectKey: "XH",
+        title: "Ship rollout",
+        summary: "Finish the release gate.",
+        status: "effective",
+        visibility: "workspace",
+        decidedBy: null,
+        decidedByType: null,
+        decidedAt: null,
+        replaces: [],
+        revisitWhen: null,
+        deferUntil: null,
+        refs: [],
+        evidence: [],
+        optionsConsidered: [],
+        createdBy: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        createdByType: "human",
+        createdAt: "2026-12-02T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+        voidReason: null,
+        unfulfilled: true,
+        reviewDue: false,
+        ...overrides,
+    };
+}
 
 beforeEach(() => {
     vi.clearAllMocks();
     routeState.query = { focus: `decision:${DECISION}` };
-    requestMock.mockResolvedValue([
-        {
-            id: DECISION,
-            workspaceId: WORKSPACE,
-            projectKey: "XH",
-            title: "Ship rollout",
-            summary: "Finish the release gate.",
-            status: "effective",
-            visibility: "workspace",
-            decidedBy: null,
-            decidedByType: null,
-            decidedAt: null,
-            replaces: [],
-            revisitWhen: null,
-            deferUntil: null,
-            refs: [],
-            evidence: [],
-            optionsConsidered: [],
-            createdBy: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            createdByType: "human",
-            createdAt: "2026-12-02T00:00:00Z",
-            updatedAt: "2026-12-02T00:00:00Z",
-            voidReason: null,
-            unfulfilled: true,
-            reviewDue: false,
-        },
-    ]);
+    requestMock.mockResolvedValue([decisionRow()]);
 });
 
 describe("DecisionsView focus", () => {
@@ -71,6 +75,30 @@ describe("DecisionsView focus", () => {
             "true",
         );
         expect(wrapper.find('[data-testid="decisions-empty-unfulfilled"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("renders known refs as entity links and keeps unknown refs readable", async () => {
+        requestMock.mockResolvedValue([
+            decisionRow({
+                refs: [
+                    { type: "task", id: TASK },
+                    { type: "mystery", id: "opaque" },
+                ],
+            }),
+        ]);
+
+        const wrapper = mount(DecisionsView, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.get(`[data-testid="decision-ref-task:${TASK}"]`).attributes("href")).toBe(
+            `/workbench/${WORKSPACE}/tasks?focus=task:${TASK}`,
+        );
+        expect(wrapper.text()).toContain("mystery:opaque");
+        expect(wrapper.find('[data-testid="decision-ref-mystery:opaque"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });

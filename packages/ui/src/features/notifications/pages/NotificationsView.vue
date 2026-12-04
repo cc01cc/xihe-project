@@ -17,14 +17,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import {
-    ChevronDown,
-    Megaphone,
-    Plus,
-    RefreshCw,
-    MessageCircleQuestion,
-    ShieldCheck,
-} from "@lucide/vue";
+import { Megaphone, Plus, RefreshCw, MessageCircleQuestion, ShieldCheck } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
@@ -34,12 +27,14 @@ import { formatDateTime } from "../../../lib/dateFormat";
 import { presentCauseError } from "../../../lib/errorMessages";
 import { shortId } from "../../../lib/shortId";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
+import { entityRoute } from "../../../lib/entityRoutes";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
 import DecisionGapAlert from "../components/DecisionGapAlert.vue";
+import NotificationAnnouncementRow from "../components/NotificationAnnouncementRow.vue";
 import { questionErrorKey } from "../../workspace/composables/userQuestionError";
 import type { UserQuestionView } from "../../../types/userQuestion";
 
@@ -383,7 +378,7 @@ async function submit(question: UserQuestionView, text: string): Promise<void> {
  * 解析失败（会话已删 / 无权读）时不跳空页：给一条可读提示，留在本页。
  * 独立会话（`workspaceId = null`）走 `/chat/<sid>`，与既有独立会话路径同形。
  */
-async function openSession(sessionId: string): Promise<void> {
+async function openSession(sessionId: string, runId?: string | null): Promise<void> {
     if (workspaceBySessionId.value[sessionId] === undefined) {
         resolvingSession.value = sessionId;
         try {
@@ -399,6 +394,18 @@ async function openSession(sessionId: string): Promise<void> {
         }
     }
     const workspaceId = workspaceBySessionId.value[sessionId];
+    if (runId) {
+        const target = entityRoute({
+            kind: "run",
+            id: runId,
+            sessionId,
+            workspaceId,
+        });
+        if (target) {
+            void router.push(target);
+            return;
+        }
+    }
     void router.push(
         workspaceId ? workspaceSessionPath(workspaceId, sessionId) : standaloneChatPath(sessionId),
     );
@@ -661,64 +668,17 @@ onMounted(() => {
                 </EmptyHeader>
             </Empty>
             <div v-else class="flex flex-col gap-2">
-                <article
+                <NotificationAnnouncementRow
                     v-for="row in visibleAnnouncements"
                     :key="row.id"
-                    class="overflow-hidden rounded-md border transition-colors"
-                    :class="
-                        highlightedAnnouncementId === row.id
-                            ? 'border-primary ring-2 ring-primary/40'
-                            : 'border-border/60'
-                    "
-                    :data-testid="`notifications-announcement-${row.id}`"
-                    :data-announcement-id="row.id"
-                    :data-focused="highlightedAnnouncementId === row.id ? 'true' : undefined"
-                >
-                    <button
-                        type="button"
-                        class="flex w-full items-center gap-2 px-3 py-2 text-left"
-                        :aria-expanded="expandedAnnouncements.has(row.id)"
-                        @click="toggleAnnouncement(row)"
-                    >
-                        <span
-                            class="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
-                        >
-                            {{ channelLabel(row.channel) }}
-                        </span>
-                        <span class="min-w-0 flex-1 truncate text-sm font-medium">
-                            {{ row.title }}
-                        </span>
-                        <span
-                            v-if="!row.read"
-                            class="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground"
-                        >
-                            {{ t("userQuestions.announcements.unread") }}
-                        </span>
-                        <span class="shrink-0 text-xs text-muted-foreground">
-                            {{ formatDateTime(row.createdAt) }}
-                        </span>
-                        <ChevronDown
-                            class="size-3.5 shrink-0 text-muted-foreground transition-transform"
-                            :class="expandedAnnouncements.has(row.id) ? 'rotate-180' : ''"
-                            aria-hidden="true"
-                        />
-                    </button>
-                    <div
-                        v-if="expandedAnnouncements.has(row.id)"
-                        class="border-t border-border/60 px-3 py-2"
-                    >
-                        <p class="whitespace-pre-wrap text-sm">{{ row.body }}</p>
-                        <div
-                            class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
-                        >
-                            <span>{{ visibilityLabel(row.visibility) }}</span>
-                            <span>·</span>
-                            <span>{{ notifyLabel(row.notify) }}</span>
-                            <span>·</span>
-                            <span>{{ shortId(row.authorId) }}</span>
-                        </div>
-                    </div>
-                </article>
+                    :row="row"
+                    :channel-label="channelLabel(row.channel)"
+                    :visibility-label="visibilityLabel(row.visibility)"
+                    :notify-label="notifyLabel(row.notify)"
+                    :expanded="expandedAnnouncements.has(row.id)"
+                    :highlighted="highlightedAnnouncementId === row.id"
+                    @toggle="toggleAnnouncement(row)"
+                />
             </div>
         </div>
 
@@ -788,7 +748,7 @@ onMounted(() => {
                         class="self-start"
                         :disabled="resolvingSession === row.sessionId"
                         :data-testid="`notifications-go-answer-${row.id}`"
-                        @click="openSession(row.sessionId)"
+                        @click="openSession(row.sessionId, row.runId)"
                     >
                         <MessageCircleQuestion class="size-3.5" aria-hidden="true" />
                         {{ t("userQuestions.goAnswer") }}

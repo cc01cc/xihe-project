@@ -7,6 +7,7 @@ import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
+import type { EntityRef } from "../../../lib/entityRoutes";
 import {
     presentCauseError,
     presentLocalError,
@@ -417,10 +418,47 @@ function decisionPeek(row: DecisionRow): EntityPeekProjection {
     };
 }
 
-function refsText(row: DecisionRow): string {
-    return row.refs.length === 0
-        ? copy.value.noRefs
-        : row.refs.map((entry) => `${entry.type}:${entry.id}`).join(" · ");
+const DECISION_REF_KINDS = ["task", "decision", "calendar", "announcement", "session"] as const;
+type DecisionRefKind = (typeof DECISION_REF_KINDS)[number];
+
+function decisionRefKind(type: string): DecisionRefKind | null {
+    return (DECISION_REF_KINDS as readonly string[]).includes(type)
+        ? (type as DecisionRefKind)
+        : null;
+}
+
+interface LinkedDecisionRef {
+    key: string;
+    label: string;
+    entity: EntityRef;
+    peek: EntityPeekProjection;
+}
+
+function linkedRefs(row: DecisionRow): LinkedDecisionRef[] {
+    const workspace = row.workspaceId || workspaceId.value;
+    const linked: LinkedDecisionRef[] = [];
+    for (const entry of row.refs) {
+        const kind = decisionRefKind(entry.type);
+        const id = entry.id.trim();
+        if (!kind || id.length === 0) continue;
+        const label = `${entry.type}:${shortId(entry.id)}`;
+        linked.push({
+            key: `${entry.type}:${entry.id}`,
+            label,
+            entity: { kind, id, workspaceId: workspace },
+            peek: { kind, id, workspaceId: workspace, title: label },
+        });
+    }
+    return linked;
+}
+
+function plainRefs(row: DecisionRow): Array<{ key: string; label: string }> {
+    return row.refs
+        .filter((entry) => !decisionRefKind(entry.type) || entry.id.trim().length === 0)
+        .map((entry) => ({
+            key: `${entry.type}:${entry.id}`,
+            label: `${entry.type}:${shortId(entry.id)}`,
+        }));
 }
 
 watch(workspaceId, () => {
@@ -669,7 +707,32 @@ onMounted(() => {
                         <div
                             class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground"
                         >
-                            <span>{{ copy.refs }}: {{ refsText(row) }}</span>
+                            <div class="inline-flex flex-wrap items-center gap-1.5">
+                                <span>{{ copy.refs }}:</span>
+                                <span v-if="row.refs.length === 0" class="text-muted-foreground">
+                                    {{ copy.noRefs }}
+                                </span>
+                                <template v-else>
+                                    <EntityPeekTrigger
+                                        v-for="ref in linkedRefs(row)"
+                                        :key="ref.key"
+                                        :ref-value="ref.entity"
+                                        :projection="ref.peek"
+                                        trigger-class="rounded border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        :data-testid="`decision-ref-${ref.key}`"
+                                    >
+                                        {{ ref.label }}
+                                    </EntityPeekTrigger>
+                                    <span
+                                        v-for="ref in plainRefs(row)"
+                                        :key="ref.key"
+                                        class="font-mono"
+                                        :title="ref.label"
+                                    >
+                                        {{ ref.label }}
+                                    </span>
+                                </template>
+                            </div>
                             <span v-if="row.decidedBy">
                                 {{ copy.decided }}: {{ shortId(row.decidedBy) }}
                                 {{ row.decidedAt ? formatDateTime(row.decidedAt) : "" }}

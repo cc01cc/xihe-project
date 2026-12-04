@@ -222,6 +222,26 @@ describe("NotificationsView", () => {
         );
     });
 
+    it("locates a pending question at its run anchor in the session", async () => {
+        const row = question();
+        const questions = useUserQuestionsStore();
+        questions.items = [row];
+        const session = useSessionStore();
+        vi.spyOn(session, "loadSession").mockResolvedValue({
+            id: row.sessionId,
+            workspaceId: "55555555-5555-4555-8555-555555555555",
+        } as never);
+
+        const { wrapper, router } = await mountPage();
+        await wrapper.get(`[data-testid="notifications-go-answer-${row.id}"]`).trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.path).toBe(
+            `/workbench/55555555-5555-4555-8555-555555555555/session/${row.sessionId}`,
+        );
+        expect(router.currentRoute.value.query.focus).toBe(`run:${row.runId}`);
+    });
+
     it("expands and marks the announcement addressed by the shared focus contract", async () => {
         const announcementId = "66666666-6666-4666-8666-666666666666";
         requestMock.mockImplementation(async (url) => {
@@ -253,6 +273,15 @@ describe("NotificationsView", () => {
         const row = wrapper.get(`[data-testid="notifications-announcement-${announcementId}"]`);
         expect(row.attributes("data-focused")).toBe("true");
         expect(row.text()).toContain("The focused announcement body.");
+        expect(
+            row
+                .get(`[data-testid="notifications-announcement-link-${announcementId}"]`)
+                .attributes("href"),
+        ).toBe(
+            `/notifications?section=announcements&focus=${encodeURIComponent(
+                `announcement:${announcementId}`,
+            )}`,
+        );
         wrapper.unmount();
     });
 });

@@ -8,6 +8,7 @@ import { formatDate } from "../../../lib/dateFormat";
 import { shortId } from "../../../lib/shortId";
 import { useAuthStore } from "../../../stores/auth";
 import { Badge } from "../../../components/ui/badge";
+import EntityLink from "../../../components/EntityLink.vue";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import { Button } from "../../../components/ui/button";
 import {
@@ -37,6 +38,7 @@ import { Textarea } from "../../../components/ui/textarea";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
+import type { EntityRef } from "../../../lib/entityRoutes";
 import TeamBoardPanel from "../chat/components/TeamBoardPanel.vue";
 import {
     normalizeTeamTaskProjection,
@@ -47,6 +49,7 @@ import {
     countWorkspaceTasks,
     normalizeWorkspaceTaskProjection,
     workspaceTasksApi,
+    type ApiWorkspaceTaskRef,
     type WorkspaceTaskView,
 } from "../workspaceTasks";
 
@@ -159,6 +162,97 @@ function taskPeek(task: WorkspaceTaskView): EntityPeekProjection {
         participants: task.ownerName ? [task.ownerName] : [],
     };
 }
+
+const TASK_REF_KINDS = ["task", "decision", "calendar", "announcement", "session"] as const;
+type TaskRefKind = (typeof TASK_REF_KINDS)[number];
+
+function taskRefKind(kind: string): TaskRefKind | null {
+    return (TASK_REF_KINDS as readonly string[]).includes(kind) ? (kind as TaskRefKind) : null;
+}
+
+function taskRefEntity(entry: ApiWorkspaceTaskRef): EntityRef | null {
+    const kind = taskRefKind(entry.kind);
+    const id = entry.id.trim();
+    if (!kind || id.length === 0) return null;
+    return { kind, id, workspaceId: props.workspaceId };
+}
+
+function dependencyEntity(taskId: string): EntityRef | null {
+    const id = taskId.trim();
+    return id.length === 0 ? null : { kind: "task", id, workspaceId: props.workspaceId };
+}
+
+function dependencyPeek(taskId: string): EntityPeekProjection {
+    const task = taskList.value.rows.find((row) => row.taskId === taskId);
+    if (task) return taskPeek(task);
+    return {
+        kind: "task",
+        id: taskId,
+        workspaceId: props.workspaceId,
+        title: dependencyLabel(taskId),
+    };
+}
+
+function refPeek(entry: ApiWorkspaceTaskRef, kind: TaskRefKind): EntityPeekProjection {
+    return {
+        kind,
+        id: entry.id,
+        workspaceId: props.workspaceId,
+        title: `${entry.kind}:${shortId(entry.id)}`,
+    };
+}
+
+const blockedByRows = computed(() =>
+    (selected.value?.blockedBy ?? []).map((taskId) => ({
+        taskId,
+        label: dependencyLabel(taskId),
+        entity: dependencyEntity(taskId),
+        peek: dependencyPeek(taskId),
+    })),
+);
+
+const detailRefRows = computed(() =>
+    (selected.value?.refs ?? []).map((entry) => {
+        const kind = taskRefKind(entry.kind);
+        return {
+            key: `${entry.kind}:${entry.id}`,
+            label: `${entry.kind}:${shortId(entry.id)}`,
+            entity: taskRefEntity(entry),
+            peek: kind ? refPeek(entry, kind) : null,
+        };
+    }),
+);
+
+type ExecutionRow = WorkspaceTaskView["executions"][number] & {
+    sessionEntity: EntityRef | null;
+    runEntity: EntityRef | null;
+};
+
+const executionRows = computed(() => {
+    const rows: ExecutionRow[] = [];
+    for (const execution of selected.value?.executions ?? []) {
+        rows.push({
+            ...execution,
+            sessionEntity: execution.sessionId
+                ? ({
+                      kind: "session",
+                      id: execution.sessionId,
+                      workspaceId: props.workspaceId,
+                  } satisfies EntityRef)
+                : null,
+            runEntity:
+                execution.runId && execution.sessionId
+                    ? ({
+                          kind: "run",
+                          id: execution.runId,
+                          sessionId: execution.sessionId,
+                          workspaceId: props.workspaceId,
+                      } satisfies EntityRef)
+                    : null,
+        });
+    }
+    return rows;
+});
 
 function sessionLinked(task: WorkspaceTaskView): boolean {
     return task.executions.some(
@@ -659,14 +753,20 @@ watch(
                 <div v-if="selected.blockedBy.length > 0">
                     <dt class="text-xs text-muted-foreground">{{ t(K + "blockedBy") }}</dt>
                     <dd class="mt-1 flex flex-wrap gap-1.5">
-                        <Badge
-                            v-for="dependency in selected.blockedBy"
-                            :key="dependency"
-                            variant="outline"
-                            class="font-mono"
-                        >
-                            {{ dependencyLabel(dependency) }}
-                        </Badge>
+                        <template v-for="row in blockedByRows" :key="row.taskId">
+                            <EntityPeekTrigger
+                                v-if="row.entity"
+                                :ref-value="row.entity"
+                                :projection="row.peek"
+                                trigger-class="rounded border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :data-testid="`workspace-task-blocked-${row.taskId}`"
+                            >
+                                {{ row.label }}
+                            </EntityPeekTrigger>
+                            <Badge v-else variant="outline" class="font-mono" :title="row.label">
+                                {{ row.label }}
+                            </Badge>
+                        </template>
                     </dd>
                 </div>
                 <div>
@@ -675,14 +775,20 @@ watch(
                         {{ t(K + "notSet") }}
                     </dd>
                     <dd v-else class="mt-1 flex flex-wrap gap-1.5">
-                        <Badge
-                            v-for="ref in selected.refs"
-                            :key="ref.kind + ':' + ref.id"
-                            variant="secondary"
-                            class="font-mono"
-                        >
-                            {{ ref.kind }}:{{ shortId(ref.id) }}
-                        </Badge>
+                        <template v-for="row in detailRefRows" :key="row.key">
+                            <EntityPeekTrigger
+                                v-if="row.entity"
+                                :ref-value="row.entity"
+                                :projection="row.peek"
+                                trigger-class="rounded border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground underline-offset-2 hover:bg-accent hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :data-testid="`workspace-task-ref-${row.key}`"
+                            >
+                                {{ row.label }}
+                            </EntityPeekTrigger>
+                            <Badge v-else variant="secondary" class="font-mono" :title="row.label">
+                                {{ row.label }}
+                            </Badge>
+                        </template>
                     </dd>
                 </div>
                 <div>
@@ -692,14 +798,36 @@ watch(
                     </dd>
                     <ul v-else class="mt-1 divide-y rounded-md border">
                         <li
-                            v-for="execution in selected.executions"
+                            v-for="execution in executionRows"
                             :key="execution.linkId"
                             class="flex flex-wrap items-center gap-2 px-2 py-1.5 text-xs"
                         >
-                            <Badge v-if="execution.sessionId" variant="outline" class="font-mono">
-                                {{ t(K + "session") }}:{{ shortId(execution.sessionId) }}
-                            </Badge>
-                            <Badge v-if="execution.runId" variant="outline" class="font-mono">
+                            <EntityLink
+                                v-if="execution.sessionEntity"
+                                :ref-value="execution.sessionEntity"
+                                class="inline-flex"
+                                :data-testid="`workspace-task-execution-session-${execution.linkId}`"
+                            >
+                                <Badge variant="outline" class="font-mono">
+                                    {{ t(K + "session") }}:{{ shortId(execution.sessionEntity.id) }}
+                                </Badge>
+                            </EntityLink>
+                            <EntityLink
+                                v-if="execution.runEntity"
+                                :ref-value="execution.runEntity"
+                                class="inline-flex"
+                                :data-testid="`workspace-task-execution-run-${execution.linkId}`"
+                            >
+                                <Badge variant="outline" class="font-mono">
+                                    {{ t(K + "run") }}:{{ shortId(execution.runEntity.id) }}
+                                </Badge>
+                            </EntityLink>
+                            <Badge
+                                v-else-if="execution.runId"
+                                variant="outline"
+                                class="font-mono"
+                                :title="t(K + 'run') + ':' + execution.runId"
+                            >
                                 {{ t(K + "run") }}:{{ shortId(execution.runId) }}
                             </Badge>
                             <Badge

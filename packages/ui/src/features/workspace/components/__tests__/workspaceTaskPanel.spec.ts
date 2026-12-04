@@ -28,6 +28,10 @@ vi.mock("../../workspaceTasks", async (importOriginal) => {
 
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const TASK_1 = "aaaaaaaa-0000-4000-8000-000000000001";
+const TASK_2 = "aaaaaaaa-0000-4000-8000-000000000002";
+const DECISION = "bbbbbbbb-0000-4000-8000-000000000001";
+const SESSION = "cccccccc-0000-4000-8000-000000000001";
+const RUN = "dddddddd-0000-4000-8000-000000000001";
 
 function wireTask(overrides: Partial<ApiWorkspaceTask> = {}): ApiWorkspaceTask {
     return {
@@ -176,6 +180,54 @@ describe("WorkspaceTaskPanel four states", () => {
         const wrapper = await mountPanel({ tasks: [wireTask()], taskId: TASK_1 });
         expect(wrapper.get(`[data-task-id="${TASK_1}"]`).attributes("data-focused")).toBe("true");
         expect(wrapper.find('[data-testid="workspace-task-detail"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("turns detail refs, blockedBy and execution ids into entity links", async () => {
+        const wrapper = await mountPanel({
+            tasks: [
+                wireTask({
+                    blockedBy: [TASK_2],
+                    refs: [
+                        { kind: "decision", id: DECISION },
+                        { kind: "mystery", id: "opaque" },
+                    ],
+                    executions: [
+                        {
+                            linkId: "link-1",
+                            sessionId: SESSION,
+                            runId: RUN,
+                            agentPrincipalId: null,
+                            retired: false,
+                            retiredAt: null,
+                            createdAt: "2026-12-02T00:00:00Z",
+                        },
+                    ],
+                }),
+            ],
+            taskId: TASK_1,
+        });
+
+        expect(
+            wrapper.get(`[data-testid="workspace-task-blocked-${TASK_2}"]`).attributes("href"),
+        ).toBe(`/workbench/${WORKSPACE}/tasks?focus=task:${TASK_2}`);
+        expect(
+            wrapper
+                .get(`[data-testid="workspace-task-ref-decision:${DECISION}"]`)
+                .attributes("href"),
+        ).toBe(`/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`);
+        expect(wrapper.text()).toContain("mystery:opaque");
+        expect(wrapper.find(`[data-testid="workspace-task-ref-mystery:opaque"]`).exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper
+                .get(`[data-testid="workspace-task-execution-session-link-1"]`)
+                .attributes("href"),
+        ).toBe(`/workbench/${WORKSPACE}/session/${SESSION}?focus=session:${SESSION}`);
+        expect(
+            wrapper.get(`[data-testid="workspace-task-execution-run-link-1"]`).attributes("href"),
+        ).toBe(`/workbench/${WORKSPACE}/session/${SESSION}?focus=run:${RUN}`);
         wrapper.unmount();
     });
 });
