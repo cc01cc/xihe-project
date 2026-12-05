@@ -35,9 +35,9 @@ function location(
 }
 
 describe("资源详情路由表形状（task-228）", () => {
-    // task-96：智能体撤出资源区 ⇒ 可管理资源由 4 变 3（knowledge 仍不在集合里，它是 G3 缺口）。
-    it("三个可管理资源各一条详情路由；knowledge 不在「可管理资源」集合里", () => {
-        expect([...RESOURCE_DETAIL_IDS]).toEqual(["credentials", "mcp", "skills"]);
+    // knowledge remains a G3 gap; scratchpad is a personal resource with a detail route.
+    it("可管理资源各一条详情路由；knowledge 不在「可管理资源」集合里", () => {
+        expect([...RESOURCE_DETAIL_IDS]).toEqual(["scratchpad", "credentials", "mcp", "skills"]);
     });
 
     it("路由名 = resources-<id>-detail，路径段 = <id>/:pk", () => {
