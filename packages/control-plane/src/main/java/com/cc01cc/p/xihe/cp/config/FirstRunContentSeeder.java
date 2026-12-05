@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -108,6 +109,9 @@ public class FirstRunContentSeeder {
     private static final Logger logger = LoggerFactory.getLogger(FirstRunContentSeeder.class);
     /** task-1727: first-run Agent binding is incomplete, not a provider failure. */
     public static final String FIRST_RUN_AGENT_BINDING_FAILED_CODE = "FIRST_RUN_AGENT_BINDING_FAILED";
+    /** task-1854: stable, actionable copy; provider and principal diagnostics stay in logs. */
+    static final String PROVIDER_REQUIRED_DETAIL =
+            "Choose a provider and a model declared by the provider catalog, then retry.";
 
     /** Independently retryable first-run units. Order is the dependency order. */
     static final String GROUP_CONNECTIONS = "connections";
@@ -997,61 +1001,176 @@ public class FirstRunContentSeeder {
      * already has an intent is left untouched, so a later operator edit is not overwritten.</p>
      */
     public int applyModelIntentToSeededSubjects(User owner, String providerId) {
-        FirstRunSeedModelIntent.Intent intent = FirstRunSeedModelIntent.fromCatalog(
-                providerCatalog, providerId);
-        if (intent.pendingBinding()) {
+        SeededModelBindingPlan plan = planSeededModelIntent(owner, providerId);
+        if (plan.intent().pendingBinding()) {
             return 0;
         }
+        return applyModelRepairs(owner, plan);
+    }
+
+    /**
+     * task-1854: the HTTP provider step binds the initial model fields before it selects Lead as
+     * {@code defaultAgentPrincipalId}. The whole seeded set is validated before the first write:
+     * a non-empty model that the catalog cannot resolve is a named failure, never an idempotent
+     * "already bound" success.
+     */
+    public int bindSeededAgentsToProvider(User owner, String providerId) {
+        SeededModelBindingPlan plan = planSeededModelIntent(owner, providerId);
+        if (plan.intent().pendingBinding()) {
+            logger.warn("seed-content: first-run provider has no resolvable model provider={}",
+                    providerId);
+            throw providerRequired();
+        }
+        if (!plan.seedSubjectSetComplete()) {
+            logger.warn("seed-content: first-run model bind skipped provider={}"
+                    + " reason=seed-subject-set-incomplete", providerId);
+            throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
+                    FIRST_RUN_AGENT_BINDING_FAILED_CODE,
+                    "The seeded agent subjects do not have a resolvable model intent");
+        }
+        int updated = applyModelRepairs(owner, plan);
+        ensureDefaultAgentBinding(owner);
+        return updated;
+    }
+
+    private int applyModelRepairs(User owner, SeededModelBindingPlan plan) {
         int updated = 0;
-        for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(owner.getId().toString())) {
-            if (!seedSubjectNames().contains(subject.getName())) {
-                continue;
-            }
-            if (subject.getDefaultModelProvider() != null && !subject.getDefaultModelProvider().isBlank()
-                    && subject.getDefaultModelName() != null && !subject.getDefaultModelName().isBlank()) {
-                continue;
-            }
-            agentPrincipalService.applyPrincipalSettings(owner.getId().toString(), subject.getId(),
-                    new AgentPrincipalService.PrincipalSettingsPatch(
-                            null, false, null, false, null, false,
-                            intent.provider(), true, intent.model(), true, null, false, null, false));
+        for (SeededModelBinding binding : plan.repairs()) {
+            agentPrincipalService.applyPrincipalSettings(owner.getId().toString(),
+                    binding.subject().getId(), binding.repair().toPatch());
+            String effectiveProvider = binding.repair().providerPresent()
+                    ? binding.repair().provider()
+                    : trimToNull(binding.subject().getDefaultModelProvider());
+            String effectiveModel = binding.repair().modelPresent()
+                    ? binding.repair().model()
+                    : trimToNull(binding.subject().getDefaultModelName());
+            logger.info("seed-content: repaired seeded Agent model subject={} provider={} model={}",
+                    binding.subject().getName(), effectiveProvider, effectiveModel);
             updated++;
         }
         if (updated > 0) {
-            logger.info("seed-content: applied model intent to seeded subjects provider={} model={} updated={}",
-                    intent.provider(), intent.model(), updated);
+            logger.info("seed-content: applied model repairs to seeded subjects updated={}", updated);
         }
         return updated;
     }
 
-    /**
-     * task-1727: the onboarding credential step calls this after the provider profile is written with
-     * the first-run owner resolved by the caller. It never trusts a caller-supplied principal list and
-     * binds only the seed's own subject names. A missing/incomplete seed is a named
-     * {@code FIRST_RUN_AGENT_BINDING_FAILED}, not a silent success.
-     */
-    public int bindSeededAgentsToProvider(User owner, String providerId) {
-        int updated = applyModelIntentToSeededSubjects(owner, providerId);
-        if (updated == 0) {
-            List<AgentPrincipal> found = agentPrincipals.findByCreatedByUserId(owner.getId().toString())
-                    .stream()
-                    .filter(subject -> seedSubjectNames().contains(subject.getName()))
-                    .toList();
-            boolean alreadyBound = found.size() == seedSubjectNames().size()
-                    && found.stream().allMatch(subject ->
-                            subject.getDefaultModelProvider() != null
-                                    && !subject.getDefaultModelProvider().isBlank()
-                                    && subject.getDefaultModelName() != null
-                                    && !subject.getDefaultModelName().isBlank());
-            if (!alreadyBound) {
-                logger.warn("seed-content: first-run model bind skipped provider={} owner={}",
-                        providerId, owner.getId());
-                throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
-                        FIRST_RUN_AGENT_BINDING_FAILED_CODE,
-                        "The seeded agent subjects do not have a resolvable model intent");
+    private SeededModelBindingPlan planSeededModelIntent(User owner, String providerId) {
+        FirstRunSeedModelIntent.Intent intent = FirstRunSeedModelIntent.fromCatalog(
+                providerCatalog, providerId);
+        List<AgentPrincipal> subjects = agentPrincipals
+                .findByCreatedByUserId(owner.getId().toString())
+                .stream()
+                .filter(subject -> seedSubjectNames().contains(subject.getName()))
+                .toList();
+        List<SeededModelBinding> repairs = new ArrayList<>();
+        for (AgentPrincipal subject : subjects) {
+            ModelRepair repair = planModelRepair(subject, intent);
+            if (repair != null) {
+                repairs.add(new SeededModelBinding(subject, repair));
             }
         }
-        return updated;
+        return new SeededModelBindingPlan(intent, repairs,
+                subjects.size() == seedSubjectNames().size());
+    }
+
+    private ModelRepair planModelRepair(AgentPrincipal subject,
+                                        FirstRunSeedModelIntent.Intent selected) {
+        String provider = trimToNull(subject.getDefaultModelProvider());
+        String model = trimToNull(subject.getDefaultModelName());
+        if (provider == null && model == null) {
+            return selected.pendingBinding()
+                    ? null
+                    : new ModelRepair(selected.provider(), true, selected.model(), true);
+        }
+        if (provider != null && model == null) {
+            Set<String> catalogIds = catalogModelIds(provider);
+            String replacement = catalogIds.stream().findFirst().orElse(null);
+            if (replacement == null) {
+                logger.warn("seed-content: provider catalog has no model provider={} subject={}",
+                        provider, subject.getName());
+                throw providerRequired();
+            }
+            return new ModelRepair(null, false, replacement, true);
+        }
+        if (provider == null) {
+            if (selected.pendingBinding()
+                    || !FirstRunSeedModelIntent.modelIds(
+                            providerCatalog.require(selected.provider())).contains(model)) {
+                logger.warn("seed-content: existing model is not declared by selected provider={}"
+                        + " subject={}", selected.provider(), subject.getName());
+                throw providerRequired();
+            }
+            return new ModelRepair(selected.provider(), true, null, false);
+        }
+        if (!catalogModelIds(provider).contains(model)) {
+            logger.warn("seed-content: provider catalog does not declare the existing model"
+                    + " provider={} subject={}", provider, subject.getName());
+            throw providerRequired();
+        }
+        return null;
+    }
+
+    private Set<String> catalogModelIds(String providerId) {
+        if (providerCatalog == null) {
+            logger.warn("seed-content: provider catalog is unavailable provider={}", providerId);
+            throw providerRequired();
+        }
+        try {
+            return FirstRunSeedModelIntent.modelIds(providerCatalog.require(providerId));
+        } catch (IllegalArgumentException unknownProvider) {
+            logger.warn("seed-content: provider is not declared in the catalog provider={}",
+                    providerId);
+            throw providerRequired();
+        }
+    }
+
+    private static CpApiException providerRequired() {
+        return new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                "PROVIDER_REQUIRED", PROVIDER_REQUIRED_DETAIL);
+    }
+
+    private record SeededModelBinding(AgentPrincipal subject, ModelRepair repair) {
+    }
+
+    private record SeededModelBindingPlan(FirstRunSeedModelIntent.Intent intent,
+                                          List<SeededModelBinding> repairs,
+                                          boolean seedSubjectSetComplete) {
+    }
+
+    private record ModelRepair(String provider, boolean providerPresent,
+                               String model, boolean modelPresent) {
+        AgentPrincipalService.PrincipalSettingsPatch toPatch() {
+            return new AgentPrincipalService.PrincipalSettingsPatch(
+                    null, false, null, false, null, false,
+                    provider, providerPresent, model, modelPresent,
+                    null, false, null, false, null);
+        }
+    }
+
+    /**
+     * task-1854: new sessions resolve their responder through {@code agent-config.defaultAgentPrincipalId}.
+     * Repair the pointer when the first-run seed left it empty, while preserving an existing operator choice.
+     */
+    private int ensureDefaultAgentBinding(User owner) {
+        String key = "defaultAgentPrincipalId";
+        if (configService.envOverridden("agent-config").containsKey(key)
+                || configService.isAdminLocked("agent-config", key)) {
+            return 0;
+        }
+        if (trimToNull(configService.instanceValue("agent-config", key)) != null) {
+            return 0;
+        }
+        for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(owner.getId().toString())) {
+            if (!LEAD_NAME.equals(subject.getName()) || subject.getDisabledAt() != null) {
+                continue;
+            }
+            configService.putLayer("instance", "agent-config",
+                    Map.of(key, subject.getId().toString()), "first-run-seed", null, null);
+            logger.info("seed-content: repaired defaultAgentPrincipalId principalId={}", subject.getId());
+            return 1;
+        }
+        logger.warn("seed-content: defaultAgentPrincipalId still empty -- no usable Lead subject");
+        return 0;
     }
 
     private void loadStatus() {

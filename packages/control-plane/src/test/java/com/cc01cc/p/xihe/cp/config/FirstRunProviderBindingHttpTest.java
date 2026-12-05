@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -66,11 +67,13 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
     void seedSubjectsAndLogin() {
         restClient.setLenientStatusHandling(true);
         owner = users.findByEmail("admin@xihe.local").orElseThrow();
+        clearDefaultAgentPointer();
         removeSeededSubjects();
         for (String name : SUBJECT_NAMES) {
             AgentPrincipal principal = new AgentPrincipal();
             principal.setName(name);
             principal.setCreatedByUserId(owner.getId().toString());
+            principal.setAgentOwnerUserId(owner.getId());
             principals.saveAndFlush(principal);
         }
         ownerToken = login("admin@xihe.local", DataSeeder.seededAdminPassword());
@@ -83,6 +86,7 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
                             + " assigned_at = NOW() WHERE id = 1",
                     owner.getId().toString());
         }
+        clearDefaultAgentPointer();
         removeSeededSubjects();
     }
 
@@ -137,12 +141,42 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
         assertEquals(3, number(first.getBody().get("updated")));
         assertEquals(PROVIDER, first.getBody().get("providerId"));
         assertBound();
+        assertLeadIsTheDefaultAgent();
 
         ResponseEntity<Map> replay = bind(ownerToken, PROVIDER);
 
         assertEquals(HttpStatus.OK, replay.getStatusCode(), "body: " + replay.getBody());
         assertEquals(0, number(replay.getBody().get("updated")));
         assertBound();
+        assertLeadIsTheDefaultAgent();
+    }
+
+    @Test
+    void anExistingCatalogUnknownModelFailsClosedBeforeAnyWriteOrPointerRepair() {
+        String leadId = seededSubjects().stream()
+                .filter(subject -> FirstRunContentSeeder.LEAD_NAME.equals(subject.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getId()
+                .toString();
+        jdbc.update("UPDATE agent_principals SET default_model_provider = ?, default_model_name = ?"
+                        + " WHERE id = CAST(? AS UUID)",
+                "deepseek", "not-in-catalog", leadId);
+
+        ResponseEntity<Map> failure = bind(ownerToken, PROVIDER);
+
+        assertEquals(HttpStatus.BAD_REQUEST, failure.getStatusCode(),
+                "body: " + failure.getBody());
+        assertEquals("PROVIDER_REQUIRED", failure.getBody().get("code"));
+        assertEquals(FirstRunContentSeeder.PROVIDER_REQUIRED_DETAIL, failure.getBody().get("detail"),
+                "the user-facing detail is stable and contains no internal principal id");
+        assertNull(readInstanceAgentConfig().get("defaultAgentPrincipalId"),
+                "a failed validation must not repair the pointer");
+        String leadModel = jdbc.queryForObject(
+                "SELECT default_model_name FROM agent_principals WHERE id = CAST(? AS UUID)",
+                String.class, leadId);
+        assertEquals("not-in-catalog", leadModel,
+                "the existing operator model is preserved when the request fails closed");
     }
 
     @Test
@@ -202,6 +236,17 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
                         && MODEL.equals(principal.getDefaultModelName())));
     }
 
+    private void assertLeadIsTheDefaultAgent() {
+        assertEquals(seededSubjects().stream()
+                        .filter(subject -> FirstRunContentSeeder.LEAD_NAME.equals(subject.getName()))
+                        .findFirst()
+                        .orElseThrow()
+                        .getId()
+                        .toString(),
+                readInstanceAgentConfig().get("defaultAgentPrincipalId"),
+                "the successful call must point both fresh install and replay at the seeded Lead");
+    }
+
     private void assertUnbound() {
         List<AgentPrincipal> subjects = seededSubjects();
         assertEquals(3, subjects.size());
@@ -219,6 +264,26 @@ class FirstRunProviderBindingHttpTest extends AbstractIntegrationTest {
     private void removeSeededSubjects() {
         principals.deleteAll(seededSubjects());
         principals.flush();
+    }
+
+    private void clearDefaultAgentPointer() {
+        jdbc.update("DELETE FROM config WHERE layer = 'instance' AND domain = 'agent-config'"
+                + " AND config_key = 'defaultAgentPrincipalId'");
+    }
+
+    private Map<String, Object> readInstanceAgentConfig() {
+        ResponseEntity<Map> response = restClient.exchange(
+                url("/api/v1/config/agent-config?layer=instance"), HttpMethod.GET,
+                new HttpEntity<>(authHeaders(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode(), "body: " + response.getBody());
+        assertNotNull(response.getBody());
+        return response.getBody();
+    }
+
+    private HttpHeaders authHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
     }
 
     private static int number(Object value) {
