@@ -28,8 +28,8 @@ export const shardMessages = {
         // 投递语义（TO/CC）已在 `messages.delivery` jsonb 持久（V120 / PLAN-0665 D3，
         // BL-239 已关账），跨刷新仍在；`@` 仍从正文+花名册重建、不入库。
         delivery: {
-            to: "发送→{name}",
-            cc: "抄送→{names}",
+            to: "接收人 → {name}",
+            cc: "抄送 → {names}",
             // vue-i18n 里 `@` 是 link 语法修饰符，字面量必须用 `{'@'}` 转义。
             mentioned: "被 {'@'}：{name}",
             // task-66①：花名册解析不掉的原文 @token（不可信文本，纯文本渲染，不做 id 匹配）。
@@ -41,6 +41,7 @@ export const shardMessages = {
         reasoning: "思考",
         // task-1894：placeholder 只承担“这里可以输入什么”；键盘说明不常驻。
         placeholder: "输入消息…",
+        keyboardHelp: "Enter 发送 · Shift+Enter 换行",
     },
     en: {
         send: "Send message",
@@ -62,7 +63,7 @@ export const shardMessages = {
         // `messages.delivery` jsonb (V120 / PLAN-0665 D3, BL-239 closed), so they survive a
         // reload; @ is still rebuilt from the message body + roster (never persisted).
         delivery: {
-            to: "To → {name}",
+            to: "Recipient → {name}",
             cc: "Cc → {names}",
             // task-66①: raw @tokens the roster could not resolve (untrusted text; plain-text
             // render, never id-matched).
@@ -73,5 +74,6 @@ export const shardMessages = {
         },
         reasoning: "Reasoning",
         placeholder: "Message…",
+        keyboardHelp: "Enter to send · Shift+Enter for a newline",
     },
 };

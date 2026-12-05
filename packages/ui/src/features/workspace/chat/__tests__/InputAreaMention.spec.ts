@@ -52,6 +52,7 @@ const messages = {
     en: {
         chat: {
             placeholder: "Type a message...",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "Send",
             stop: "Stop",
             input: {

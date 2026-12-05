@@ -16,7 +16,8 @@ import { isWorkspaceLessRoute } from "../workspaceLess";
 import { useChatStore } from "../stores/chat";
 import type { AttachmentFile } from "../../../../types";
 import { toast } from "vue-sonner";
-import { Send } from "@lucide/vue";
+import { Info, Send } from "@lucide/vue";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import InputToolbar from "./InputToolbar.vue";
 import RecipientRow from "./input-area/RecipientRow.vue";
@@ -881,6 +882,21 @@ defineExpose({
                 />
                 <div class="flex min-w-0 items-center gap-2">
                     <InputToolbar :actions="toolbarActions" />
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <button
+                                    type="button"
+                                    data-testid="composer-keyboard-help-trigger"
+                                    :aria-label="t('chat.keyboardHelp')"
+                                    class="hidden size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:inline-flex"
+                                >
+                                    <Info class="size-3" aria-hidden="true" />
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{{ t("chat.keyboardHelp") }}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                     <MotionStateIcon
                         v-if="isUploading"
                         data-testid="attachment-uploading-indicator"

@@ -106,6 +106,7 @@ const messages = {
                     "本地模型清单里没有它；发送口径仍以来源为准，清单只用于候选项与角标。",
             },
             placeholder: "输入消息...",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "发送",
             stop: "停止",
             image: "图片",

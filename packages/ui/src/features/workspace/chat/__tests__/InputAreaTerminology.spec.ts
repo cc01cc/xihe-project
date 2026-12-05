@@ -37,6 +37,7 @@ const messages = {
     "zh-CN": {
         chat: {
             placeholder: "输入消息…",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "发送消息",
             stop: "停止",
             // task-135 起 InputArea 恒渲染 composer 元信息行；本夹具原先没这几个键，
@@ -198,6 +199,14 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
         expect(wrapper.get('[data-testid="chat-send-button"]').attributes("aria-label")).toBe(
             "发送消息",
         );
+        const keyboardHelp = wrapper.get('[data-testid="composer-keyboard-help-trigger"]');
+        expect(keyboardHelp.element.tagName).toBe("BUTTON");
+        expect(keyboardHelp.attributes("aria-label")).toContain("Enter 发送");
+        expect(wrapper.get('[data-testid="chat-input"]').attributes("placeholder")).toBe(
+            "输入消息…",
+        );
+        expect(wrapper.text()).not.toContain("Shift+Enter 换行");
+        expect(wrapper.text()).not.toContain("未选择接收人时");
         // 负判据（防复活）：第三个栏不存在，界面上也不该再出现「代发身份」这四个字。
         expect(
             wrapper.find('[data-testid="speak-as-bar"]').exists(),

@@ -55,6 +55,7 @@ const messages = {
     "zh-CN": {
         chat: {
             placeholder: "输入消息...",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             commands: { failed: "命令执行失败", description: { export: "导出会话" } },
             send: "发送",
             stop: "停止",
@@ -71,6 +72,7 @@ const messages = {
     en: {
         chat: {
             placeholder: "Type a message...",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             commands: { failed: "Command failed", description: { export: "Export session" } },
             send: "Send",
             stop: "Stop",

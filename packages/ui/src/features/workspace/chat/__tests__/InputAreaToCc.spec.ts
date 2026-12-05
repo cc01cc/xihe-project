@@ -32,6 +32,7 @@ const messages = {
     "zh-CN": {
         chat: {
             placeholder: "输入消息...",
+            keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "发送",
             stop: "停止",
             input: {
