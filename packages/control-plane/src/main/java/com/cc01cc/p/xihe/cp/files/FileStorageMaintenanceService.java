@@ -180,9 +180,22 @@ final class FileStorageMaintenanceService {
                     "Blob storage root still has referenced objects");
         }
         BlobStore store = blobStores.findStore(rootId).orElse(null);
-        if (store != null && store.available() && !store.listObjectKeys().isEmpty()) {
+        if (store == null || !store.available()) {
             throw new FileStorageException(FileStorageException.Code.FILE_STORAGE_ROOT_IN_USE,
-                    "Blob storage root contains physical orphan objects");
+                    "Blob storage root is offline; restore it before removal");
+        }
+        try {
+            if (!store.listObjectKeys().isEmpty()) {
+                throw new FileStorageException(FileStorageException.Code.FILE_STORAGE_ROOT_IN_USE,
+                        "Blob storage root contains physical orphan objects");
+            }
+        } catch (BlobStoreException e) {
+            throw new FileStorageException(FileStorageException.Code.FILE_STORAGE_ROOT_IN_USE,
+                    "Blob storage root is offline; restore it before removal", e);
+        }
+        if (!store.available()) {
+            throw new FileStorageException(FileStorageException.Code.FILE_STORAGE_ROOT_IN_USE,
+                    "Blob storage root is offline; restore it before removal");
         }
         blobStores.removeRoot(rootId);
     }

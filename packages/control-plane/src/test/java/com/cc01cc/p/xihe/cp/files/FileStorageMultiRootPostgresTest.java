@@ -37,6 +37,7 @@ class FileStorageMultiRootPostgresTest {
     private static FileStorageService storage;
     private static BlobStoreRegistry registry;
     private static FileStorageRouter router;
+    private static DataSource dataSource;
     private static Path defaultRoot;
     private static Path secondaryRoot;
     private static Path spareRoot;
@@ -51,7 +52,7 @@ class FileStorageMultiRootPostgresTest {
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
-        DataSource dataSource = new DriverManagerDataSource(
+        dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password());
         jdbc = new JdbcTemplate(dataSource);
         defaultRoot = Files.createDirectories(tempDir.resolve("default"));
@@ -199,6 +200,42 @@ class FileStorageMultiRootPostgresTest {
 
         storage.removeStorageRoot("spare");
         assertFalse(router.isAvailable("spare"));
+    }
+
+    @Test
+    void offline_root_with_physical_objects_cannot_be_removed_until_restored() throws Exception {
+        Path testSpare = tempDir.resolve("spare-offline-test");
+        Path movedSpare = tempDir.resolve("spare-offline-test-moved");
+        Files.createDirectories(testSpare);
+        BlobStoreRegistry testRegistry = new BlobStoreRegistry(List.of(
+                BlobStorageRoot.defaultRoot(defaultRoot, 6),
+                root("secondary", secondaryRoot, 1024, 50),
+                root("spare", testSpare, 1024, 0)));
+        FileStorageRouter testRouter = new FileStorageRouter(testRegistry);
+        FileStorageService testStorage = new FileStorageService(
+                testRegistry, testRouter, jdbc,
+                new DataSourceTransactionManager(dataSource), new ObjectMapper());
+        String storageKey = "aa/bb/" + "a".repeat(64);
+        Path physicalObject = testSpare.resolve("objects").resolve(storageKey);
+        Files.createDirectories(physicalObject.getParent());
+        Files.writeString(physicalObject, "orphan", StandardCharsets.UTF_8);
+        Files.move(testSpare, movedSpare);
+
+        FileStorageException refused = assertThrows(FileStorageException.class,
+                () -> testStorage.removeStorageRoot("spare"));
+        assertEquals(FileStorageException.Code.FILE_STORAGE_ROOT_IN_USE, refused.code());
+        assertTrue(refused.getMessage().contains("offline"));
+        assertFalse(testRouter.isAvailable("spare"));
+        assertTrue(testRegistry.root("spare").isPresent());
+
+        Files.move(movedSpare, testSpare);
+        BlobStore restoredStore = testRegistry.findStore("spare").orElseThrow();
+        try (var input = restoredStore.open(storageKey)) {
+            assertArrayEquals(bytes("orphan"), input.readAllBytes());
+        }
+        restoredStore.delete(storageKey);
+        testStorage.removeStorageRoot("spare");
+        assertFalse(testRouter.isAvailable("spare"));
     }
 
     @Test
