@@ -11,6 +11,7 @@ import { useChatStore } from "../stores/chat.ts";
 import { useCheckpointStore } from "../../../../stores/checkpoint";
 import { onSessionSignals } from "../sessionEvents";
 import { clearTransportLive, liveRunAttempts } from "../transportLive";
+import { ApiError } from "../../../../composables/api";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     BRANCH_ID = "11111111-1111-4111-8111-111111111111",
@@ -83,6 +84,10 @@ function createTransportController() {
     };
 }
 
+function createFailingTransport(error: Error): void {
+    vi.mocked(chatTransport.sendMessages).mockImplementation(() => Promise.reject(error));
+}
+
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.mocked(chatTransport.sendMessages).mockClear();
@@ -137,6 +142,74 @@ describe("useSSE", () => {
         await flushPromises();
         await transport.simulateOpen();
         expect(isConnected.value).toBe(true);
+    });
+
+    it("reports connected after onopen, reconnecting after a retryable close, and connected again after reopen", async () => {
+        const transport = createTransportController(),
+            { connect, connectionState } = useSSE(SESSION_ID);
+
+        expect(connectionState.value).toBe("disconnected");
+        connect();
+        await flushPromises();
+        expect(connectionState.value).toBe("reconnecting");
+
+        await transport.simulateOpen();
+        expect(connectionState.value).toBe("connected");
+
+        await transport.simulateClose();
+        expect(connectionState.value).toBe("reconnecting");
+
+        await transport.simulateOpen();
+        expect(connectionState.value).toBe("connected");
+    });
+
+    it("reports disconnected after an explicit stop and retryable errors stay reconnecting", async () => {
+        const transport = createTransportController(),
+            { connect, disconnect, connectionState } = useSSE(SESSION_ID);
+
+        connect();
+        await flushPromises();
+        await transport.simulateOpen();
+        expect(connectionState.value).toBe("connected");
+
+        await transport.simulateError("network failure");
+        expect(connectionState.value).toBe("reconnecting");
+
+        disconnect();
+        expect(connectionState.value).toBe("disconnected");
+    });
+
+    it("manual reconnect resets the session stream to reconnecting without retrying other channels", async () => {
+        const transport = createTransportController(),
+            { connect, reconnect, connectionState } = useSSE(SESSION_ID);
+
+        connect();
+        await flushPromises();
+        await transport.simulateOpen();
+        expect(connectionState.value).toBe("connected");
+
+        reconnect();
+        await flushPromises();
+        expect(connectionState.value).toBe("reconnecting");
+        expect(chatTransport.sendMessages).toHaveBeenLastCalledWith(
+            SESSION_ID,
+            expect.objectContaining({ url: `/api/v1/events?sessionId=${SESSION_ID}` }),
+        );
+
+        await transport.simulateOpen();
+        expect(connectionState.value).toBe("connected");
+    });
+
+    it("reports disconnected for a terminal connection failure instead of claiming it will retry", async () => {
+        const { connect, connectionState } = useSSE(SESSION_ID);
+        createFailingTransport(
+            new ApiError({ status: 403, code: "FORBIDDEN", requestId: "terminal-403" }),
+        );
+
+        connect();
+        await flushPromises();
+
+        expect(connectionState.value).toBe("disconnected");
     });
 
     it("reports initial and reconnect open as durable-state refresh signals", async () => {

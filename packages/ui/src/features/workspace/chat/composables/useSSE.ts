@@ -40,6 +40,16 @@ export type {
     SendMessageOptions,
 } from "./sse/types";
 
+/**
+ * task-1954：会话实时流的三态。
+ *
+ * <p>状态 owner 是 `useSSE`，不是全局横幅或 footer。`reconnecting` 表示客户端仍会
+ * 自动重试（网络错误、普通 close、非终态 429）；`disconnected` 表示终态失败或调用方
+ * 显式停止。UI 只能在读取这一条状态后展示文案，不能再用“实时更新”把文件事件或 CP
+ * 健康混进同一个判断。</p>
+ */
+export type SessionStreamState = "connected" | "reconnecting" | "disconnected";
+
 function getAgentStoreOrNull() {
     const pinia = getActivePinia();
     return pinia ? useAgentStore(pinia) : null;
@@ -58,6 +68,7 @@ function getChatStoreOrNull() {
 export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     const agentStore = getAgentStoreOrNull(),
         isConnected = ref(false),
+        connectionState = ref<SessionStreamState>("disconnected"),
         isStreaming = ref(false),
         error = ref<string | null>(null);
     /**
@@ -72,6 +83,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     let currentCallbacks: SSECallbacks = {},
         streamTimeout: ReturnType<typeof setTimeout> | null = null,
         connectionErrorReported = false,
+        terminalConnectionFailure = false,
         activeSessionId: string | null = null,
         connectionGeneration = 0,
         activeApprovalEpoch: string | null = null;
@@ -111,6 +123,26 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             retryable: true,
             outcome: "error",
         };
+    }
+
+    /**
+     * 与 `chatTransport.isFatalError` 保持同一条行为边界：4xx（429 除外）是终态。
+     * 这里不重试、不猜测；429 仍由 transport 的退避重试处理，归入 `reconnecting`。
+     */
+    function isTerminalConnectionFailure(cause: unknown): boolean {
+        if (!(cause instanceof ApiError)) return false;
+        const status = cause.problem.status;
+        return status >= 400 && status < 500 && status !== 429;
+    }
+
+    function markDisconnected(): void {
+        isConnected.value = false;
+        connectionState.value = "disconnected";
+    }
+
+    function markReconnecting(): void {
+        isConnected.value = false;
+        connectionState.value = "reconnecting";
     }
 
     /**
@@ -652,6 +684,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         disconnect();
         const generation = ++connectionGeneration;
         currentCallbacks = callbacks;
+        terminalConnectionFailure = false;
+        connectionState.value = "reconnecting";
         runScopes.clear();
         syncStreamingState();
 
@@ -672,6 +706,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 onopen: () => {
                     if (generation !== connectionGeneration) return;
                     isConnected.value = true;
+                    connectionState.value = "connected";
+                    terminalConnectionFailure = false;
                     error.value = null;
                     connectionErrorReported = false;
                     currentCallbacks.onOpen?.();
@@ -683,6 +719,9 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 onerror: (err) => {
                     if (generation !== connectionGeneration) return;
                     logger.warn("useSSE connection error", err);
+                    terminalConnectionFailure = isTerminalConnectionFailure(err);
+                    if (terminalConnectionFailure) markDisconnected();
+                    else markReconnecting();
                     // task-846：连接错误也只保留本地化文案（原始错误进 logger），不把
                     // `err.message`（可能是英文/浏览器厂商串）当作用户可见文本。
                     error.value = i18n.global.t("chat.sseNotConnected");
@@ -690,13 +729,17 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 },
                 onclose: () => {
                     if (generation !== connectionGeneration) return;
-                    isConnected.value = false;
+                    if (terminalConnectionFailure) markDisconnected();
+                    else markReconnecting();
                 },
             })
             .catch((err: Error) => {
                 if (generation !== connectionGeneration) return;
                 if (err.name === "AbortError") return;
                 logger.warn("useSSE connect failed", err);
+                terminalConnectionFailure = isTerminalConnectionFailure(err);
+                if (terminalConnectionFailure) markDisconnected();
+                else markReconnecting();
                 const payload = asErrorPayload(err, "SSE_CONNECTION_FAILED");
                 error.value = errorText(payload);
                 notifySessionConnection(currentSessionId, "offline");
@@ -713,10 +756,30 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         chatTransport.stop(sessionToStop);
         activeSessionId = null;
         activeApprovalEpoch = null;
-        isConnected.value = false;
+        terminalConnectionFailure = false;
+        markDisconnected();
         runScopes.clear();
         syncStreamingState();
         clearStreamTimeout();
+    }
+
+    /**
+     * task-1954：唯一的手动重连入口，只重建本会话的 SSE。
+     *
+     * <p>不触碰 `workspaceConnection`（文件事件）、`cpConnection`（CP 探针）或全局横幅。
+     * 先推进连接代号，把旧连接作废，再停 transport；这里**不调用 `disconnect()`**，
+     * 因为那条路径会发 `offline` 通知并短暂落成 `disconnected`，用户点重连时反而会先看到
+     * 一次“断开”。旧连接的回调随后都会被代号拦掉。新连接在 `onopen` 前保持
+     * `reconnecting`，成功后由同一状态机恢复为 `connected`。</p>
+     */
+    function reconnect(): void {
+        connectionGeneration += 1;
+        const sessionToRetry = activeSessionId ?? toValue(sessionId);
+        chatTransport.stop(sessionToRetry);
+        terminalConnectionFailure = false;
+        markReconnecting();
+        error.value = null;
+        connect(currentCallbacks);
     }
 
     async function sendMessage({
@@ -806,9 +869,11 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
 
     return {
         isConnected,
+        connectionState,
         isStreaming,
         error,
         connect,
+        reconnect,
         disconnect,
         sendMessage,
     };
