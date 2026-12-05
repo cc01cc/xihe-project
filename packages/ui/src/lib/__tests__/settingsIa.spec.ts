@@ -13,6 +13,7 @@ import {
     domainsForLayer,
     instanceOpsGroups,
     isInstanceOnlyForUser,
+    isResourceId,
     layersForDomain,
     layersForResource,
     navItemsForLayer,
@@ -22,6 +23,7 @@ import {
     RESOURCES_ENTRY_PATH,
     resourceDef,
     resourceGroups,
+    resourceNavGroups,
     resourceLayerPath,
     resourcePath,
     SETTINGS_LAYERS,
@@ -465,6 +467,22 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(gapped.map((item) => item.id)).toEqual(["knowledge"]);
         expect(gapped.flatMap((item) => item.gaps ?? [])).toEqual(["G3"]);
         expect(gapped.every((item) => !!item.gapNoteKey)).toBe(true);
+    });
+
+    it("task-1857：内置工具 descriptor 与工具分类是两个资源页，不和实体资源混在一起", () => {
+        const entityIds = resourceGroups().map((item) => item.id);
+        const pageIds = resourceNavGroups().map((item) => item.id);
+
+        expect(isResourceId("tool-descriptors")).toBe(true);
+        expect(isResourceId("tool-faces")).toBe(true);
+        expect(entityIds).not.toContain("tool-descriptors");
+        expect(entityIds).not.toContain("tool-faces");
+        expect(pageIds).toEqual(expect.arrayContaining(["tool-descriptors", "tool-faces"]));
+
+        expect(layersForResource("tool-descriptors")).toEqual(["INSTANCE", "WORKSPACE"]);
+        expect(resourceDef("tool-descriptors").defaultLayer).toBe("INSTANCE");
+        expect(layersForResource("tool-faces")).toEqual(["INSTANCE"]);
+        expect(resourceDef("tool-faces").defaultLayer).toBe("INSTANCE");
     });
 
     it("`?layer` 解析：大小写都收、非法回落默认层、不存在的层回落默认层", () => {
