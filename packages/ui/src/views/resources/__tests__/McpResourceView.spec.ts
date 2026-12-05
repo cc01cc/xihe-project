@@ -1,5 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import type * as vueRouterModule from "vue-router";
 import McpResourceView from "../McpResourceView.vue";
 import { i18n } from "../../../i18n";
 
@@ -18,10 +20,33 @@ import { i18n } from "../../../i18n";
  * 工作区设置页（`features/workspace/__tests__/WorkspaceSettingsView.spec.ts` 钉）。这里保留
  * 一句反向说明，防止下一个人在本文件里再找一遍。</p>
  */
-const mocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: mocks.query }) }));
+const mocks = vi.hoisted(() => ({
+    query: {} as Record<string, unknown>,
+    push: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+    replace: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+    admin: { hasInstanceAdminCapability: true },
+}));
+vi.mock("vue-router", async (importOriginal) => {
+    const actual = await importOriginal<typeof vueRouterModule>();
+    return {
+        ...actual,
+        useRoute: () => ({ query: mocks.query }),
+        useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+    };
+});
 vi.mock("../../../components/settings/InstanceMcpPanel.vue", () => ({
     default: { name: "InstanceMcpPanel", template: "<div data-testid='stub-mcp-instance' />" },
+}));
+vi.mock("../../../features/resources/mcp/McpBudgetPanel.vue", () => ({
+    default: {
+        name: "McpBudgetPanel",
+        props: ["layer", "workspaceId", "canManage"],
+        template:
+            "<div data-testid='stub-mcp-budget' :data-layer='layer' :data-workspace-id='workspaceId' :data-can-manage='String(canManage)' />",
+    },
+}));
+vi.mock("../../../stores/auth", () => ({
+    useAuthStore: () => mocks.admin,
 }));
 
 function mountView(props: Record<string, unknown> = {}) {
@@ -29,7 +54,11 @@ function mountView(props: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+    setActivePinia(createPinia());
     mocks.query = {};
+    mocks.push.mockClear();
+    mocks.replace.mockClear();
+    mocks.admin.hasInstanceAdminCapability = true;
 });
 
 describe("McpResourceView — 层映射（task-145 后：只剩实例层，已迁层静默回落）", () => {
@@ -59,6 +88,40 @@ describe("McpResourceView — 层映射（task-145 后：只剩实例层，已�
     it("task-210：prop 钉层盖过 ?layer=（深链交给调用方决定）", () => {
         mocks.query = { layer: "WORKSPACE" };
         const w = mountView({ layer: "INSTANCE" });
+        expect(w.find('[data-testid="stub-mcp-instance"]').exists()).toBe(true);
+    });
+
+    it("budget entry is a real clickable entry with a return path", async () => {
+        mocks.query = { layer: "INSTANCE" };
+        const w = mountView();
+        await w.get('[data-testid="mcp-budget-resource-entry-action"]').trigger("click");
+        expect(mocks.replace).toHaveBeenCalledWith({
+            query: { layer: "INSTANCE", tab: "budget" },
+        });
+    });
+
+    it("budget tab is not a dead end: the servers panel is replaced and the button returns", async () => {
+        mocks.query = { layer: "INSTANCE", tab: "budget" };
+        const w = mountView();
+        expect(w.find('[data-testid="mcp-budget-resource-view"]').exists()).toBe(true);
+        expect(w.find('[data-testid="stub-mcp-instance"]').exists()).toBe(false);
+        const budget = w.get('[data-testid="stub-mcp-budget"]');
+        expect(budget.attributes("data-layer")).toBe("instance");
+        expect(budget.attributes("data-can-manage")).toBe("true");
+        const action = w.get('[data-testid="mcp-budget-resource-entry-action"]');
+        expect(action.attributes("aria-pressed")).toBe("true");
+        await action.trigger("click");
+        expect(mocks.replace).toHaveBeenLastCalledWith({
+            query: { layer: "INSTANCE" },
+        });
+    });
+
+    it("does not expose an instance budget deep link that can only answer 403", () => {
+        mocks.admin.hasInstanceAdminCapability = false;
+        mocks.query = { layer: "INSTANCE", tab: "budget" };
+        const w = mountView();
+        expect(w.find('[data-testid="mcp-budget-resource-entry-action"]').exists()).toBe(false);
+        expect(w.find('[data-testid="mcp-budget-resource-view"]').exists()).toBe(false);
         expect(w.find('[data-testid="stub-mcp-instance"]').exists()).toBe(true);
     });
 });

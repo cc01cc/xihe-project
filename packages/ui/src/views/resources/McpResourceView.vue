@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { Gauge } from "@lucide/vue";
+import { useI18n } from "vue-i18n";
 import InstanceMcpPanel from "../../components/settings/InstanceMcpPanel.vue";
 import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
+import { Button } from "../../components/ui/button";
+import McpBudgetPanel from "../../features/resources/mcp/McpBudgetPanel.vue";
+import { useAuthStore } from "../../stores/auth";
 
 /**
  * PLAN-0772 M2：MCP 资源页（`/resources/mcp?layer=WORKSPACE|INSTANCE`）。
@@ -29,10 +34,63 @@ import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
 const props = defineProps<{ layer?: ResourceLayer }>();
 
 const route = useRoute();
+const router = useRouter();
+const { t } = useI18n();
+const auth = useAuthStore();
 const layer = computed(() => props.layer ?? resolveResourceLayer("mcp", route.query.layer));
+const canManageInstance = computed(() => auth.hasInstanceAdminCapability);
+const budgetOpen = computed(
+    () => canManageInstance.value && layer.value === "INSTANCE" && route.query.tab === "budget",
+);
+
+function setBudgetOpen(open: boolean): void {
+    if (!canManageInstance.value) return;
+    const query = { ...route.query };
+    if (open) query.tab = "budget";
+    else delete query.tab;
+    void router.replace({ query });
+}
 </script>
 
 <template>
     <!-- task-145：只剩实例层（已迁的 WORKSPACE 层不再渲染任何东西，深链已静默回落）。 -->
-    <InstanceMcpPanel v-if="layer === 'INSTANCE'" />
+    <div v-if="layer === 'INSTANCE'" class="space-y-3">
+        <div
+            v-if="canManageInstance"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-4 py-3"
+        >
+            <div class="min-w-0">
+                <p class="text-sm font-medium">
+                    {{ t("settings.instanceResources.mcpBudget.title") }}
+                </p>
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                    {{ t("settings.instanceResources.mcpBudget.subtitle") }}
+                </p>
+            </div>
+            <Button
+                size="sm"
+                variant="outline"
+                data-testid="mcp-budget-resource-entry-action"
+                :aria-pressed="budgetOpen"
+                @click="setBudgetOpen(!budgetOpen)"
+            >
+                <Gauge class="mr-1 size-3.5" aria-hidden="true" />
+                {{
+                    budgetOpen
+                        ? t("settings.instanceResources.mcpBudget.backToServers")
+                        : t("settings.instanceResources.mcpBudget.open")
+                }}
+            </Button>
+        </div>
+        <div v-if="budgetOpen" data-testid="mcp-budget-resource-view">
+            <McpBudgetPanel
+                layer="instance"
+                :workspace-id="
+                    typeof route.query.workspaceId === 'string' ? route.query.workspaceId : ''
+                "
+                :can-manage="canManageInstance"
+            />
+        </div>
+        <InstanceMcpPanel v-else />
+    </div>
 </template>

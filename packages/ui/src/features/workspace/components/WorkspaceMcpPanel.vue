@@ -12,6 +12,7 @@ import {
     saveWorkspaceMcpDisabled,
     type WorkspaceMcpTool,
 } from "../../../services/workspaceMcp";
+import McpBudgetPanel from "../../resources/mcp/McpBudgetPanel.vue";
 
 /**
  * task-1505 / tool-and-mcp-design §7：工作区「工具」页里的 MCP 开关列表。
@@ -334,4 +335,11 @@ watch(() => props.workspaceId, load);
             </p>
         </div>
     </div>
+    <McpBudgetPanel
+        v-if="workspaceId"
+        layer="workspace"
+        :workspace-id="workspaceId"
+        :workspace-admin="writable"
+        :server-names="rows.map((row) => row.name)"
+    />
 </template>
