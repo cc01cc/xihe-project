@@ -13,7 +13,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -104,4 +104,43 @@ test('cp-mvn: 裸 mvn validate 对非法值先失败且不建仓库目录', { sk
     assert.match(result.stderr || result.stdout, /xihe\.target\.dir|enforcer/i)
     assert.equal(existsSync(repositoryDirectory), false)
     assert.equal(existsSync(join(repo, 'packages', 'control-plane', targetName)), false)
+})
+
+test('cp-mvn: Testcontainers 使用活动 Docker context 的环境策略', { skip: !win }, () => {
+    const fakeMvnDir = join(here, '..', '..', '.tmp', `cp-mvn-env-${String(Math.random()).slice(2, 10)}`)
+    const fakeMvn = join(fakeMvnDir, 'mvn.cmd')
+    const envOutput = join(fakeMvnDir, 'env.txt')
+    mkdirSync(fakeMvnDir, { recursive: true })
+    writeFileSync(
+        fakeMvn,
+        [
+            '@echo off',
+            '> "%CP_MVN_ENV_OUTPUT%" echo strategy=%TESTCONTAINERS_DOCKER_CLIENT_STRATEGY%',
+            '>> "%CP_MVN_ENV_OUTPUT%" echo host=%DOCKER_HOST%',
+            'exit /b 0',
+            '',
+        ].join('\r\n'),
+    )
+
+    const result = spawnSync(
+        'pwsh',
+        [
+            '-NoProfile',
+            '-Command',
+            [
+                `$env:PATH='${fakeMvnDir.replace(/\\/g, '/')};' + $env:PATH`,
+                `$env:CP_MVN_ENV_OUTPUT='${envOutput.replace(/\\/g, '/')}'`,
+                `$env:TESTCONTAINERS_DOCKER_CLIENT_STRATEGY=''`,
+                `$env:DOCKER_HOST=''`,
+                `& '${script}' -TargetDir 'C:/zeotmp/cp-build-env-probe' test`,
+            ].join('; '),
+        ],
+        { encoding: 'utf8' },
+    )
+
+    assert.equal(result.status, 0, result.stderr || result.stdout)
+    const output = readFileSync(envOutput, 'utf8')
+    assert.match(output, /strategy=org\.testcontainers\.dockerclient\.EnvironmentAndSystemPropertyClientProviderStrategy/u)
+    assert.match(output, /host=npipe:\/\/\/\/\.\/pipe\/(?:docker_engine|dockerDesktopLinuxEngine)/u)
+    rmSync(fakeMvnDir, { recursive: true, force: true })
 })

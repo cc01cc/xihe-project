@@ -30,6 +30,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
@@ -170,6 +171,9 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
     private WorkspaceRepository workspaceRepository;
 
     @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
     private GrantAuthorizationService grantAuthorizationService;
 
     @Autowired
@@ -220,6 +224,9 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
             foreignWorkspaceId = null;
         }
         if (userId != null) {
+            // V239 moved chat attachments to CP-owned files; the retired attachment rows are
+            // soft-deleted, so the owner row still has an FK until the file rows are removed.
+            jdbc.update("DELETE FROM files WHERE owner_user_id = ?", UUID.fromString(userId));
             userRepository.deleteById(UUID.fromString(userId));
         }
     }

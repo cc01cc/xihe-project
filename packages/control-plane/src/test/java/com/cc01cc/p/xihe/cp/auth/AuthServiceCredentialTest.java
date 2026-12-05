@@ -65,6 +65,7 @@ class AuthServiceCredentialTest {
         return new AuthService(repository, encoder, mock(JwtTokenProvider.class),
                 mock(GrantDefaultService.class),
                 mock(com.cc01cc.p.xihe.cp.service.InstanceOwnershipService.class),
-                mock(CapabilityProjectionService.class));
+                mock(CapabilityProjectionService.class),
+                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
     }
 }

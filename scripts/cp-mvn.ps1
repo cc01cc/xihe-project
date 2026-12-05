@@ -81,6 +81,43 @@ if ($CheckOnly) {
     exit 0
 }
 
+function Resolve-ActiveDockerHost {
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $hostValue = (& docker context inspect --format '{{.Endpoints.docker.Host}}' 2>$null) -join ''
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($hostValue)) {
+            return $null
+        }
+        return $hostValue.Trim()
+    }
+    catch {
+        return $null
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+}
+
+# Testcontainers 2.0.x may persist NpipeSocketClientProviderStrategy in
+# ~/.testcontainers.properties. That strategy hard-codes \\.\pipe\docker_engine,
+# which is not necessarily the active Docker Desktop context (desktop-linux uses
+# \\.\pipe\dockerDesktopLinuxEngine). Use the environment strategy and bind it to
+# the active context so every surefire fork sees the same reachable daemon.
+if ([string]::IsNullOrWhiteSpace($env:TESTCONTAINERS_DOCKER_CLIENT_STRATEGY)) {
+    $env:TESTCONTAINERS_DOCKER_CLIENT_STRATEGY = 'org.testcontainers.dockerclient.EnvironmentAndSystemPropertyClientProviderStrategy'
+}
+if ([string]::IsNullOrWhiteSpace($env:DOCKER_HOST)) {
+    $activeDockerHost = Resolve-ActiveDockerHost
+    if ($null -ne $activeDockerHost) {
+        $env:DOCKER_HOST = $activeDockerHost
+        [Console]::Out.WriteLine("[cp-mvn] DOCKER_HOST 使用活动 context：$activeDockerHost")
+    }
+    else {
+        [Console]::Error.WriteLine('[cp-mvn] 无法解析 Docker context endpoint；Testcontainers 集成测试可能失败')
+    }
+}
+
 $mavenArgs = @("-Dxihe.target.dir=$TargetDir") + $mavenArgs
 & mvn @mavenArgs
 exit $LASTEXITCODE

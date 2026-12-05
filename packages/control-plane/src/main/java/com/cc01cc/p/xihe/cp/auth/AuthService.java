@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
@@ -39,18 +40,22 @@ public class AuthService {
     private final InstanceOwnershipService instanceOwnershipService;
     /** PLAN-0610 W3-2b: capability projection for the auth/user wire shapes. */
     private final CapabilityProjectionService capabilityProjection;
+    /** MULTIUSER-001: registration is an account-create door, so the same cap must apply. */
+    private final MultiuserUsageService multiuserUsage;
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtTokenProvider jwtTokenProvider, GrantDefaultService grantDefaultService,
                        @Lazy InstanceOwnershipService instanceOwnershipService,
-                       CapabilityProjectionService capabilityProjection) {
+                       CapabilityProjectionService capabilityProjection,
+                       MultiuserUsageService multiuserUsage) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.grantDefaultService = grantDefaultService;
         this.instanceOwnershipService = instanceOwnershipService;
         this.capabilityProjection = capabilityProjection;
+        this.multiuserUsage = multiuserUsage;
         // PLAN-0558: unknown accounts must cost one BCrypt verification too, so
         // response timing cannot distinguish "no such user" from a wrong password.
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -80,6 +85,7 @@ public class AuthService {
         }
 
         String username = resolveUsername(request.getUsername(), email);
+        multiuserUsage.requireUserCreateAllowed();
         // D-1912: decide before the insert — after the save this answer would always be true.
         boolean firstAccount = !hasAnyUser();
         // No email means the name defaults to the resolved username instead of an email local part.

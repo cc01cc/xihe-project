@@ -113,6 +113,7 @@ class AuthServiceEmailNullableTest {
         return new AuthService(repository, encoder, jwt(),
                 mock(GrantDefaultService.class),
                 mock(InstanceOwnershipService.class),
-                mock(CapabilityProjectionService.class));
+                mock(CapabilityProjectionService.class),
+                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
     }
 }
