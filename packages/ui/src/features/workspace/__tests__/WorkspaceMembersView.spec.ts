@@ -334,6 +334,65 @@ describe("合并的成员列表（task-1410 N1）", () => {
     });
 });
 
+describe("成员空态的可执行下一步（task-1953）", () => {
+    it("有管理权限时只给一个主行动，并聚焦既有加人输入", async () => {
+        const auth = (await import("../../../stores/auth")).useAuthStore();
+        auth.user = {
+            id: "u1",
+            email: "owner@test.com",
+            capabilities: {
+                isInstanceAdmin: false,
+                isInstanceSuper: false,
+                workspaceAdminOf: [WORKSPACE_ID],
+            },
+        } as never;
+        auth.workspace = { id: WORKSPACE_ID, name: "Ws", workspaceRole: "OWNER" } as never;
+        const wrapper = await mountPage();
+        const empty = wrapper.get('[data-testid="ws-members-empty"]');
+        const actions = empty.findAll('[data-testid="ws-members-empty-action"]');
+        expect(actions).toHaveLength(1);
+        expect(actions[0].text()).toContain("添加第一个成员");
+        expect(empty.text()).toContain("还没有成员");
+
+        const input = wrapper.get('[data-testid="ws-members-add-input"]');
+        expect((input.element as HTMLInputElement).disabled).toBe(false);
+        expect(actions[0].attributes("type")).toBe("button");
+        wrapper.unmount();
+    });
+
+    it("确定只读时不伪造按钮，只显示权限原因", async () => {
+        const auth = (await import("../../../stores/auth")).useAuthStore();
+        auth.user = {
+            id: "u1",
+            email: "editor@test.com",
+            capabilities: {
+                isInstanceAdmin: false,
+                isInstanceSuper: false,
+                workspaceAdminOf: [],
+            },
+        } as never;
+        auth.workspace = { id: WORKSPACE_ID, name: "Ws", workspaceRole: "EDITOR" } as never;
+        const wrapper = await mountPage();
+        const empty = wrapper.get('[data-testid="ws-members-empty"]');
+        expect(empty.find('[data-testid="ws-members-empty-action"]').exists()).toBe(false);
+        expect(empty.get('[data-testid="ws-members-empty-readonly"]').text()).toContain(
+            "仅工作区所有者可以管理成员",
+        );
+        wrapper.unmount();
+    });
+
+    it("权限尚未解析时显示读取状态，不把未知当成只读或无权", async () => {
+        const wrapper = await mountPage();
+        const empty = wrapper.get('[data-testid="ws-members-empty"]');
+        expect(empty.find('[data-testid="ws-members-empty-action"]').exists()).toBe(false);
+        expect(empty.find('[data-testid="ws-members-empty-readonly"]').exists()).toBe(false);
+        expect(empty.find('[data-testid="ws-members-empty-permissions"]').text()).toContain(
+            i18n.global.t("common.loading"),
+        );
+        wrapper.unmount();
+    });
+});
+
 /**
  * task-1897 / 390px P1-1：成员表在手机上被压成不可读列。
  * 结构性判据：移动端每个单元格带可见列名（可发现），桌面表头仍在（外观不变）。

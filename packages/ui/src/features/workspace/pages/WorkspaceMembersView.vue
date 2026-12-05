@@ -519,11 +519,7 @@ function openPermissionDefaults(row: MemberRow): void {
                             >
                                 {{ t("workspace.membersReadOnlyHint") }}
                             </p>
-                            <p
-                                v-else
-                                class="text-xs"
-                                data-testid="ws-members-empty-permissions"
-                            >
+                            <p v-else class="text-xs" data-testid="ws-members-empty-permissions">
                                 {{ t("common.loading") }}
                             </p>
                         </div>

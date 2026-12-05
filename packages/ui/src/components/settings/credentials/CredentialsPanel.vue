@@ -248,9 +248,13 @@ onMounted(async () => {
             <div
                 v-else-if="store.credentials.length === 0"
                 data-testid="credentials-empty"
-                class="p-8 text-center text-sm text-muted-foreground"
+                class="space-y-2 p-8 text-center text-sm text-muted-foreground"
             >
-                {{ t("credentials.empty") }}
+                <p class="font-medium text-foreground">{{ t("credentials.empty") }}</p>
+                <p v-if="canManage" data-testid="credentials-empty-next-step">
+                    {{ t("credentials.createDesc") }}
+                </p>
+                <p v-if="scopeNote" data-testid="credentials-empty-scope">{{ scopeNote }}</p>
             </div>
             <ul v-else data-testid="credentials-list" class="divide-y divide-border">
                 <li

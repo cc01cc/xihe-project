@@ -132,8 +132,12 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
     it("shows the empty state when the owner has no credentials", async () => {
         mockedApi.listCredentials.mockResolvedValue({ credentials: [], count: 0 });
 
-        await mountPanel();
+        const wrapper = await mountPanel();
         expect(bodyEl('[data-testid="credentials-empty"]')?.textContent).toContain("暂无凭据");
+        expect(bodyEl('[data-testid="credentials-empty-next-step"]')?.textContent).toContain(
+            i18n.global.t("credentials.createDesc"),
+        );
+        expect(wrapper.find('[data-testid="credentials-create-button"]').exists()).toBe(true);
     });
 
     it("localizes a failed load and reissues the request from the error surface (task-189)", async () => {

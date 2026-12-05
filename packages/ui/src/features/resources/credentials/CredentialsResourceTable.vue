@@ -323,6 +323,17 @@ onMounted(async () => {
                 clear-filters-test-id="credentials-filter-clear"
                 @clear-filters="clearFilters"
             >
+                <template #empty>
+                    <div class="space-y-2" data-testid="credentials-empty-state">
+                        <p class="font-medium text-foreground">{{ t("credentials.empty") }}</p>
+                        <p v-if="canManage" data-testid="credentials-empty-next-step">
+                            {{ t("credentials.createDesc") }}
+                        </p>
+                        <p v-if="workspaceId" data-testid="credentials-empty-scope">
+                            {{ t("credentials.scopeWorkspaceNote") }}
+                        </p>
+                    </div>
+                </template>
                 <template #filters>
                     <div
                         data-testid="credentials-filters"

@@ -48,7 +48,9 @@ const addRowContainer = useTemplateRef<HTMLElement>("addRowContainer");
 /** 空态主行动的落点：只聚焦既有输入，不新增第二份加人表单。 */
 function focusAddInput(): void {
     if (!addFormInteractive.value) return;
-    const input = addRowContainer.value?.querySelector<HTMLInputElement>("input:not([disabled])");
+    const input = addRowContainer.value?.querySelector<HTMLInputElement>(
+        '[data-testid="ws-members-add-input"]',
+    );
     input?.focus();
 }
 
