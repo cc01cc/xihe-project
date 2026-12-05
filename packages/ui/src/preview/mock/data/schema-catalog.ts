@@ -440,6 +440,28 @@ const CATALOG_JSON = `{
             "description": "按模型绑定（JSON 对象文本）"
         }
     ],
+    "multiuser-policy": [
+        {
+            "key": "maxUsers",
+            "type": "integer"
+        },
+        {
+            "key": "maxWorkspacesPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxActiveSessionsPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxBlobBytesPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxHarnessImportBytesPerUser",
+            "type": "integer"
+        }
+    ],
     "pricing": [
         {
             "key": "models",

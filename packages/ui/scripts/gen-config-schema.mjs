@@ -1,7 +1,7 @@
 /**
  * gen-config-schema.mjs — PLAN-0764 T1.1 / task-138：从 CP config-schemas 生成前端 configSchemaCatalog.ts。
  *
- * Why：实例层 12 域要字段级表单（T1.2 generic 渲染器 + T1.3 中文适配），字段清单手抄必然漂移（D-889）。
+ * Why：实例层各域要字段级表单（T1.2 generic 渲染器 + T1.3 中文适配），字段清单手抄必然漂移（D-889）。
  * 参照物 = mock 侧 scripts/gen-mock-schema-catalog.mjs（task-127 已验证「生成器 + --check + 负例自红」）。
  * 本文件是产品侧唯一一份 schema 展平实现；mock 侧改为 import 本模块产物（Lead 2026-11-11 契约定死，防两套生成器漂移）。
  *

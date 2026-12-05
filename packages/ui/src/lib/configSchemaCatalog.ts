@@ -3,7 +3,7 @@
  * 再生成（cwd=packages/ui）：node scripts/gen-config-schema.mjs
  * 漂移自查：node scripts/gen-config-schema.mjs --check（生成物与真源不一致 ⇒ exit 1）
  *
- * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（11 域）
+ * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（12 域）
  * 展平规则：嵌套 object → 点号键；additionalProperties 为对象 → type "map"；type 数组取首标量；
  * "map" 额外带 mapValueFields（值对象属性，供按行渲染）；
  * enum → type "enum" + enumValues（中文 label 见 fieldLabels.ts，不并入本模块）。
@@ -649,6 +649,28 @@ const CATALOG_JSON = `{
             "key": "providerModelBindings",
             "type": "string",
             "description": "按模型绑定（JSON 对象文本）"
+        }
+    ],
+    "multiuser-policy": [
+        {
+            "key": "maxUsers",
+            "type": "integer"
+        },
+        {
+            "key": "maxWorkspacesPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxActiveSessionsPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxBlobBytesPerUser",
+            "type": "integer"
+        },
+        {
+            "key": "maxHarnessImportBytesPerUser",
+            "type": "integer"
         }
     ],
     "pricing": [

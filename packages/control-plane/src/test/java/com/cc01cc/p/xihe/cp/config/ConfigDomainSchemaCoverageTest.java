@@ -1,12 +1,10 @@
 package com.cc01cc.p.xihe.cp.config;
 
+import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
 import java.util.Set;
@@ -24,22 +22,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ({@code model-config}) is carried whole by {@code ApiRequestTemplateService}, which
  * {@link ConfigService#putLayerInternal} forwards to before any schema validation could run.
  *
- * <p>This gate pins both halves of that statement so the exception stays explicit:
+ * <p>This gate pins both halves of that statement:
  * <ul>
- *   <li>the set difference is exactly the one service-carried domain — a new schema-less domain, or
- *       an orphan schema file for a domain that does not exist, turns this red;</li>
- *   <li>the exception cannot be written through the generic path with arbitrary keys — if the
- *       forward in {@code putLayerInternal} is ever removed, the generic path would accept any key
- *       (no schema, so {@code validateBySchema} passes) and this turns red.</li>
+ *   <li>every registered domain owns a schema file, and no orphan schema file exists;</li>
+ *   <li>the template keys cannot be cleared through the generic path and must carry the declared
+ *       {@code constraint.locked=clear} that the dedicated delete guard consumes.</li>
  * </ul>
  *
- * <p>History note: AGENTS.md used to claim a "yaml enum == schema file names" gate that never
- * existed; this is the real, executable replacement (task-381 reading, task-384 ruling B).
+ * <p>task-1988: the class runs on the PostgreSQL integration lane. The H2 lane only seeded three
+ * {@code config_keys} rows, so it could not prove that the Flyway declarations carry the
+ * template-key clear guard; a migrated template database is the only lane where that assertion
+ * has its real premise.
  */
-@SpringBootTest
-@ActiveProfiles("h2")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class ConfigDomainSchemaCoverageTest {
+class ConfigDomainSchemaCoverageTest extends AbstractIntegrationTest {
 
     @Autowired
     private ConfigService configService;
@@ -71,8 +66,13 @@ class ConfigDomainSchemaCoverageTest {
                             "probe", null, null));
             assertEquals("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", rejected.getCode(),
                     "model-config.templates must still be guarded by the template service");
-            assertTrue(rejected.getMessage().contains("published template revisions are immutable"),
-                    "the rejection must come from the template-key guard, got: " + rejected.getMessage());
+            // The declaration itself, not the message wording, is the stable contract: the registry
+            // carries constraint.locked and deleteKeyInternal maps it to the dedicated error code.
+            String declaredReason = ConfigPolicy.blockedClearReason("model-config", "templates");
+            assertNotNull(declaredReason,
+                    "model-config.templates must declare a clear lock in config_keys");
+            assertEquals("clear", declaredReason,
+                    "the declaration must carry the clear guard that the delete path consumes");
 
             // 同域的非模板键不受这条守卫影响（证明判据是 key 级，不是域级）。
             assertNotNull(configService.deleteKey("instance", "model-config", "profile",

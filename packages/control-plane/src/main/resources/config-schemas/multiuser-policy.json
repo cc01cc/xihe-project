@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.dev/config-schemas/multiuser-policy.json",
+  "description": "MULTIUSER-001: instance-scope multiuser policy. Five declared keys, all defaulting to 0 = unlimited. Instance only; a workspace owner cannot raise their own instance quota.",
+  "type": "object",
+  "properties": {
+    "maxUsers": { "type": ["integer", "string"], "minimum": 0, "pattern": "^(0|[1-9][0-9]*)$" },
+    "maxWorkspacesPerUser": { "type": ["integer", "string"], "minimum": 0, "pattern": "^(0|[1-9][0-9]*)$" },
+    "maxActiveSessionsPerUser": { "type": ["integer", "string"], "minimum": 0, "pattern": "^(0|[1-9][0-9]*)$" },
+    "maxBlobBytesPerUser": { "type": ["integer", "string"], "minimum": 0, "pattern": "^(0|[1-9][0-9]*)$" },
+    "maxHarnessImportBytesPerUser": { "type": ["integer", "string"], "minimum": 0, "pattern": "^(0|[1-9][0-9]*)$" }
+  },
+  "additionalProperties": false
+}
