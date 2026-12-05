@@ -52,7 +52,10 @@ const statusLabel = computed(() => view.value.statusLabel ?? view.value.status ?
                     {{ kindLabel }}
                 </p>
                 <h3 class="mt-0.5 min-w-0 truncate text-sm font-semibold">
-                    <EntityLink :refValue="refValue">
+                    <EntityLink
+                        :refValue="refValue"
+                        class="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                         {{ view.masked ? t("common.entityPeek.maskedTitle") : view.title }}
                     </EntityLink>
                 </h3>
@@ -87,7 +90,7 @@ const statusLabel = computed(() => view.value.statusLabel ?? view.value.status ?
             <li v-for="link in linkRefs" :key="`${link.kind}:${link.id}`">
                 <EntityLink
                     :refValue="link"
-                    class="inline-flex max-w-full items-center gap-0.5 truncate text-[11px] text-muted-foreground"
+                    class="inline-flex max-w-full items-center gap-0.5 truncate rounded-sm text-[11px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <Link2 class="size-3 shrink-0" aria-hidden="true" />
                     {{ t(`common.entityPeek.kind.${link.kind}`) }}
