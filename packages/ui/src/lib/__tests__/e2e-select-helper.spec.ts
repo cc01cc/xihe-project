@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
     copyForKey,
     SELECT_LABEL_KEYS,
@@ -32,11 +34,34 @@ function copyOf(locale: string, path: string): string {
     return typeof node === "string" ? node : "<missing:" + path + ">";
 }
 
-const zhCopy = (path: string): string => copyOf("zh-CN", path);
+const zhCopy = (path: string): string => copyOf("zh-Hans", path);
+
+/**
+ * 已在产品面退役、但仍留在适配表里的 testid。
+ *
+ * <p>`session-tier-select` 的独立审批模式下拉已退役（写入口换成会话权限三档），
+ * `approval-policy.spec.ts` 也断言它不存在。它的旧键表条目不再属于「登记键」，
+ * 但适配表清理归 e2e helper owner；本 spec 只证明它没有在产品源码里复活。</p>
+ */
+const RETIRED_SELECT_TEST_IDS = new Set(["session-tier-select"]);
+
+function runtimeSources(dir: string, out: string[] = []): string[] {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === "node_modules" || entry.name === "__tests__") continue;
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            runtimeSources(full, out);
+        } else if (/\.(ts|vue)$/.test(entry.name) && !/\.(spec|test)\./.test(entry.name)) {
+            out.push(full);
+        }
+    }
+    return out;
+}
 
 describe("e2e select helper", () => {
     it("① 每个登记键在语言包可解析，且 selectLabelFor 与语言包同源", () => {
         for (const [testId, entries] of Object.entries(SELECT_LABEL_KEYS)) {
+            if (RETIRED_SELECT_TEST_IDS.has(testId)) continue;
             for (const [value, key] of Object.entries(entries)) {
                 const copy = zhCopy(key);
                 expect(copy, `${testId}/${value} 的 i18n 键 ${key} 必须存在`).not.toMatch(
@@ -50,12 +75,13 @@ describe("e2e select helper", () => {
     it("② 键表 zh/en 双侧对齐（新增映射必须两侧都给键，防单边漂移）", () => {
         const drift: string[] = [];
         for (const [testId, entries] of Object.entries(SELECT_LABEL_KEYS)) {
+            if (RETIRED_SELECT_TEST_IDS.has(testId)) continue;
             for (const [value, key] of Object.entries(entries)) {
-                if (copyOf("en-US", key).startsWith("<missing:"))
+                if (copyOf("en", key).startsWith("<missing:"))
                     drift.push(`${testId}/${value} ⇒ ${key}`);
             }
         }
-        expect(drift, "en-US 侧缺键：" + drift.join(", ")).toEqual([]);
+        expect(drift, "en 侧缺键：" + drift.join(", ")).toEqual([]);
     });
 
     it("③ 未登记的 (testid, value) 回退原值（不静默改写；Playwright 报错会带该文案便于定位）", () => {
@@ -78,5 +104,14 @@ describe("e2e select helper", () => {
             triggerLabel(fakePage(`  ${someCopy} \n`), "approval-rule-layer"),
         ).resolves.toBe(someCopy);
         await expect(triggerLabel(fakePage("   "), "approval-rule-layer")).resolves.toBe("");
+    });
+
+    it("⑥ 退役下拉没有被悄悄接回产品源码", () => {
+        const sources = runtimeSources(resolve(process.cwd(), "src"));
+        for (const testId of RETIRED_SELECT_TEST_IDS) {
+            const marker = `data-testid="${testId}"`;
+            const hits = sources.filter((file) => readFileSync(file, "utf8").includes(marker));
+            expect(hits, `${testId} 已退役却重新出现在产品源码`).toEqual([]);
+        }
     });
 });

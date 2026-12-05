@@ -15,7 +15,7 @@ import {
     validateForm,
 } from "../formValidation";
 
-function messageAt(locale: "zh-CN" | "en-US", key: string): unknown {
+function messageAt(locale: "zh-Hans" | "en", key: string): unknown {
     const tree = i18n.global.getLocaleMessage(locale) as Record<string, unknown>;
     return key.split(".").reduce<unknown>((node, part) => {
         if (typeof node !== "object" || node === null) return undefined;
@@ -208,15 +208,15 @@ describe("rule table ↔ i18n helper text", () => {
     it("every hint declared by the rule table matches i18n word-for-word (zh + en)", () => {
         expect(FORM_RULE_HINTS.length).toBeGreaterThan(0);
         for (const { hintKey, hint } of FORM_RULE_HINTS) {
-            expect(messageAt("zh-CN", hintKey)).toBe(hint.zh);
-            expect(messageAt("en-US", hintKey)).toBe(hint.en);
+            expect(messageAt("zh-Hans", hintKey)).toBe(hint.zh);
+            expect(messageAt("en", hintKey)).toBe(hint.en);
         }
     });
 
     it("every message key declared by a rule resolves in both locales", () => {
         for (const key of allMessageKeys()) {
-            expect(typeof messageAt("zh-CN", key)).toBe("string");
-            expect(typeof messageAt("en-US", key)).toBe("string");
+            expect(typeof messageAt("zh-Hans", key)).toBe("string");
+            expect(typeof messageAt("en", key)).toBe("string");
         }
     });
 

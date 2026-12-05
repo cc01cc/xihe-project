@@ -20,13 +20,13 @@ import { describe, expect, it } from "vitest";
  * 盲区清零。判据形态见 `BROWSER_LOCALE_INTL` 的三条正则与它们的正/负例。</p>
  *
  * <p>**为什么不是「扫所有 `Intl.DateTimeFormat(`」**：带 locale 的构造（`new Intl.DateTimeFormat(locale.value, …)`）
- * 是显式语言，与 `toLocaleString("zh-CN")` 同性质，不在禁令内；而 `Intl.DateTimeFormat().resolvedOptions().timeZone`
+ * 是显式语言，与 `toLocaleString("zh-Hans")` 同性质，不在禁令内；而 `Intl.DateTimeFormat().resolvedOptions().timeZone`
  * 读的是**时区**不是语言（`ScheduledTaskCreateDialog` 的排程初值用它），也豁免 —— 唯一剩下的裸读是
  * `resolvedOptions().locale`，它确实属于本族，故只在 `.timeZone` 上开豁免口子。</p>
  *
- * <p>豁免只有两处，都**不是**用户可见日期：`lib/logger.ts`（控制台日志前缀，固定 `zh-CN` 是有意的，
+ * <p>豁免项都**不是**用户可见日期：`lib/logger.ts`（控制台日志前缀，固定 `zh` 是有意的，
  * 日志不是产品文案）与 `lib/dateFormat.ts`（唯一入口自身，其文档注释里必须提到旧写法）。
- * 另加 `components/settings/ProviderHub.vue` 的 `Number#toLocaleString()`
+ * 另加 `components/settings/provider-hub/providerHubDisplay.ts` 的 `Number#toLocaleString()`
  * （数字千分位、语言无关，不在本卡的日期轴内）。</p>
  */
 
@@ -34,9 +34,12 @@ const SRC = resolve(process.cwd(), "src");
 
 /** 豁免清单一律带理由；下面的用例会校验这些文件真实存在（防止清单腐烂）。 */
 const ALLOWED = new Map<string, string>([
-    ["lib/logger.ts", "控制台日志前缀：固定 zh-CN 是有意的，日志不是产品文案"],
+    ["lib/logger.ts", "控制台日志前缀：固定 zh 是有意的，日志不是产品文案"],
     ["lib/dateFormat.ts", "唯一入口本体：文档注释里必须能提到旧写法"],
-    ["components/settings/ProviderHub.vue", "Number#toLocaleString() 千分位：数字轴，与日期轴无关"],
+    [
+        "components/settings/provider-hub/providerHubDisplay.ts",
+        "Number#toLocaleString() 千分位：数字轴，与日期轴无关",
+    ],
     [
         "lib/__tests__/dateFormatGate.spec.ts",
         "反回归门自身：负例必须把这些形态**写成字符串**才验得出正则没写错；它是测试文件，不渲染任何界面",
@@ -59,7 +62,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 /**
- * 无参 `toLocaleString()`：有参形态（`toLocaleString("zh-CN")`）是显式语言，不在禁令内。
+ * 无参 `toLocaleString()`：有参形态（`toLocaleString("zh-Hans")`）是显式语言，不在禁令内。
  *
  * <p>后三条同族：`Intl.DateTimeFormat` **不带 locale 参数**的两种写法 —— `(undefined, …)` 与 `()`。
  * 它们同样落回浏览器 locale（`task-91` 之前是登记在册的盲区，现在是实检）。</p>
@@ -124,7 +127,7 @@ describe("日期渲染反回归门（task-73）", () => {
             return new RegExp(pattern.source).test(bad);
         });
         expect(hits.map((hit) => hit.form)).toEqual([".toLocaleDateString()", ".toLocaleString()"]);
-        const good = stripComments('formatDateTime(x);\nnew Date(x).toLocaleString("zh-CN");\n');
+        const good = stripComments('formatDateTime(x);\nnew Date(x).toLocaleString("zh-Hans");\n');
         for (const { pattern } of BARE_CALLS) {
             expect(new RegExp(pattern.source).test(good), pattern.source).toBe(false);
         }
@@ -143,7 +146,7 @@ describe("日期渲染反回归门（task-73）", () => {
         const cleanSample = stripComments(
             [
                 'new Intl.DateTimeFormat(locale.value, { dateStyle: "medium" }).format(d);',
-                'Intl.DateTimeFormat("zh-CN", opts).format(d);',
+                'Intl.DateTimeFormat("zh-Hans", opts).format(d);',
                 "Intl.DateTimeFormat().resolvedOptions().timeZone;",
             ].join("\n"),
         );

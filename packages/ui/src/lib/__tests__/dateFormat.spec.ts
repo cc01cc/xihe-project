@@ -22,20 +22,20 @@ const ISO = "2026-11-01T17:00:00Z";
 
 /** 语言只经 `applyLocale`（唯一入口），用例结束一律回中文，避免跨文件串味。 */
 afterEach(() => {
-    applyLocale("zh-CN");
+    applyLocale("zh-Hans");
 });
 
 describe("formatDateTime / formatDate / formatTime · 跟随界面语言", () => {
-    it("zh-CN：中文界面的日期是 年/月/日 形态，不带 US 斜杠月日、不带 AM/PM", () => {
-        applyLocale("zh-CN");
+    it("zh-Hans：中文界面的日期是 年/月/日 形态，不带 US 斜杠月日、不带 AM/PM", () => {
+        applyLocale("zh-Hans");
         expect(formatDateTime(ISO)).toBe("2026/11/2 01:00:00");
         expect(formatDate(ISO)).toBe("2026/11/2");
         expect(formatTime(ISO)).toBe("01:00");
         expect(formatTime(ISO, { seconds: true })).toBe("01:00:00");
     });
 
-    it("en-US：同一 ISO 换成英文形态（证明读的是界面语言，不是硬编码 zh）", () => {
-        applyLocale("en-US");
+    it("en：同一 ISO 换成英文形态（证明读的是界面语言，不是硬编码 zh）", () => {
+        applyLocale("en");
         expect(formatDateTime(ISO)).toBe("11/2/2026, 01:00:00 AM");
         expect(formatDate(ISO)).toBe("11/2/2026");
         expect(formatTime(ISO)).toBe("01:00 AM");
@@ -43,11 +43,11 @@ describe("formatDateTime / formatDate / formatTime · 跟随界面语言", () =>
     });
 
     it("两种语言之间切换立刻生效（helper 不缓存语言）", () => {
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         const zh = formatDateTime(ISO);
-        applyLocale("en-US");
+        applyLocale("en");
         const en = formatDateTime(ISO);
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         expect(formatDateTime(ISO)).toBe(zh);
         expect(en).not.toBe(zh);
     });
@@ -58,7 +58,7 @@ describe("formatDateTimeMedium · 月份短名这一档（task-91 起的两个�
         // 判据形态刻意是「与**显式** locale 的 Intl 结果相等」而不是与硬编码字面量相等：
         // 前者在任意宿主时区都成立（两边的时区来源相同），后者会随宿主时区变而假红。
         // 更关键的是：这一条与下一条合起来能把「locale 传 undefined」的变异判红 ——
-        // undefined 只能产出一份固定字符串，不可能同时等于 zh-CN 与 en-US 两种结果。
+        // undefined 只能产出一份固定字符串，不可能同时等于 zh-Hans 与 en 两种结果。
         const options: Intl.DateTimeFormatOptions = {
             year: "numeric",
             month: "short",
@@ -67,17 +67,17 @@ describe("formatDateTimeMedium · 月份短名这一档（task-91 起的两个�
             minute: "2-digit",
             second: "2-digit",
         };
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         const zh = formatDateTimeMedium(ISO);
-        expect(zh).toBe(new Intl.DateTimeFormat("zh-CN", options).format(new Date(ISO)));
-        applyLocale("en-US");
+        expect(zh).toBe(new Intl.DateTimeFormat("zh-Hans", options).format(new Date(ISO)));
+        applyLocale("en");
         const en = formatDateTimeMedium(ISO);
-        expect(en).toBe(new Intl.DateTimeFormat("en-US", options).format(new Date(ISO)));
+        expect(en).toBe(new Intl.DateTimeFormat("en", options).format(new Date(ISO)));
         expect(zh).not.toBe(en);
     });
 
     it("缺值走同一个占位，不需要再定义第二种形态", () => {
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         expect(formatDateTimeMedium(null)).toBe(DATE_FALLBACK);
         expect(formatDateTimeMedium("")).toBe(DATE_FALLBACK);
         expect(formatDateTimeMedium("not-a-date")).toBe(DATE_FALLBACK);
@@ -87,7 +87,7 @@ describe("formatDateTimeMedium · 月份短名这一档（task-91 起的两个�
 
 describe("缺值与不可解析值 · 全包唯一种占位形态", () => {
     it("null / undefined / 空串 / 垃圾串 / Invalid Date 全走同一个占位", () => {
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         for (const value of [null, undefined, "", "not-a-date", new Date("x")]) {
             expect(formatDateTime(value)).toBe(DATE_FALLBACK);
             expect(formatDate(value)).toBe(DATE_FALLBACK);
@@ -112,7 +112,7 @@ describe("缺值与不可解析值 · 全包唯一种占位形态", () => {
 
 describe("时区 · 默认用本地墙上时间（不是 UTC）", () => {
     it("与 Intl 本地渲染同源（宿主时区变则两边一起变）", () => {
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
         const options: Intl.DateTimeFormatOptions = {
             year: "numeric",
             month: "numeric",
@@ -121,13 +121,13 @@ describe("时区 · 默认用本地墙上时间（不是 UTC）", () => {
             minute: "2-digit",
             second: "2-digit",
         };
-        const local = new Intl.DateTimeFormat("zh-CN", options).format(new Date(ISO));
+        const local = new Intl.DateTimeFormat("zh-Hans", options).format(new Date(ISO));
         expect(formatDateTime(ISO)).toBe(local);
     });
 
     it("与 UTC 渲染不同（宿主不在 UTC 时区时）——这就是「不许传 UTC」的可执行判据", () => {
-        applyLocale("zh-CN");
-        const utc = new Intl.DateTimeFormat("zh-CN", {
+        applyLocale("zh-Hans");
+        const utc = new Intl.DateTimeFormat("zh-Hans", {
             year: "numeric",
             month: "numeric",
             day: "numeric",
@@ -145,7 +145,7 @@ describe("时区 · 默认用本地墙上时间（不是 UTC）", () => {
     });
 
     it("timeZone 显式指定时（排程 nextFire 用）只影响时区，不影响语言", () => {
-        applyLocale("en-US");
+        applyLocale("en");
         const utc = formatDateTime(ISO, undefined, { timeZone: "UTC", seconds: false });
         const shanghai = formatDateTime(ISO, undefined, {
             timeZone: "Asia/Shanghai",
@@ -158,8 +158,8 @@ describe("时区 · 默认用本地墙上时间（不是 UTC）", () => {
 
 describe("i18n 接线", () => {
     it("读取的是 i18n.global.locale（applyLocale 的写入点）", () => {
-        applyLocale("en-US");
-        expect(i18n.global.locale.value).toBe("en-US");
+        applyLocale("en");
+        expect(i18n.global.locale.value).toBe("en");
         expect(formatDate(ISO)).toBe("11/2/2026");
     });
 });
