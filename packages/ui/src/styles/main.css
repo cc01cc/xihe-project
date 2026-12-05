@@ -73,6 +73,31 @@
     margin: 0;
 }
 
+.xihe-chat-markdown {
+    inline-size: 100%;
+    max-inline-size: 70ch;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.xihe-chat-markdown pre,
+.xihe-chat-markdown table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+}
+
+.xihe-chat-markdown table {
+    display: block;
+}
+
+[data-testid="message-attachment"] [data-slot="attachment-title"] {
+    max-inline-size: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /*

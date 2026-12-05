@@ -63,7 +63,7 @@ function typeLabel(file: File): string {
                 </div>
                 <div class="min-w-0 flex-1">
                     <p
-                        class="truncate text-xs font-medium text-foreground"
+                        class="whitespace-normal break-words text-xs font-medium text-foreground"
                         :title="file.name"
                         data-testid="attachment-name"
                     >

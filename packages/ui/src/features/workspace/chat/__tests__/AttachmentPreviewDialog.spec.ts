@@ -82,9 +82,9 @@ describe("AttachmentPreviewDialog", () => {
         const wrapper = mountDialog({ file: attachment({ size: 33 }) });
         await flushPromises();
 
-        const describedBy = wrapper.get('[data-testid="attachment-preview-dialog"]').attributes(
-            "aria-describedby",
-        );
+        const describedBy = wrapper
+            .get('[data-testid="attachment-preview-dialog"]')
+            .attributes("aria-describedby");
         expect(describedBy).toBeDefined();
         expect(wrapper.find(`[id="${describedBy}"]`).text()).toContain("33 B");
         wrapper.unmount();
@@ -118,6 +118,32 @@ describe("AttachmentPreviewDialog", () => {
         expect(truncated.text()).toContain("预览预算 8.0 MiB");
         expect(wrapper.find('[data-testid="attachment-preview-load-rest"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="attachment-preview-download"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("explains unsupported types and offers only the original download", async () => {
+        previewMock.mockResolvedValueOnce({
+            bytes: new Uint8Array([0, 1, 2]),
+            mimeType: "application/zip",
+            totalBytes: 12,
+            truncated: true,
+        });
+
+        const wrapper = mountDialog({
+            file: attachment({ name: "archive.zip", type: "application/zip" }),
+        });
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="attachment-preview-unsupported"]').text()).toBe(
+            i18n.global.t("files.previewUnsupported"),
+        );
+        expect(wrapper.find('[data-testid="attachment-preview-load-rest"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="attachment-preview-truncated"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="attachment-preview-retry"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="attachment-preview-download"]').text()).toContain(
+            i18n.global.t("files.previewDownloadOriginal"),
+        );
+        expect(wrapper.find('[data-testid="attachment-preview-budget-note"]').exists()).toBe(false);
         wrapper.unmount();
     });
 

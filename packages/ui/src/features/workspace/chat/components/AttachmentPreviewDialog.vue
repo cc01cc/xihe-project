@@ -143,6 +143,7 @@ const isImage = computed(() => isImageAttachment(mimeType.value, props.attachmen
 const isText = computed(
     () => !isImage.value && isTextAttachment(mimeType.value, props.attachment.name),
 );
+const canPreviewInline = computed(() => isImage.value || isText.value);
 const extensionLabel = computed(() => extensionOf(props.attachment.name).toUpperCase());
 const loadedBytes = computed(() => bytes.value.byteLength);
 const remainingBytes = computed(() =>
@@ -428,7 +429,11 @@ onBeforeUnmount(reset);
                         textContent
                     }}</pre>
                 </div>
-                <div v-else class="flex flex-col items-center gap-2 py-10 text-center">
+                <div
+                    v-else
+                    data-testid="attachment-preview-unsupported"
+                    class="flex flex-col items-center gap-2 py-10 text-center"
+                >
                     <FileText class="size-12 text-muted-foreground/40" aria-hidden="true" />
                     <p class="text-sm text-muted-foreground">
                         {{ t("files.previewUnsupported") }}
@@ -436,7 +441,7 @@ onBeforeUnmount(reset);
                 </div>
 
                 <div
-                    v-if="truncated"
+                    v-if="truncated && canPreviewInline"
                     data-testid="attachment-preview-truncated"
                     class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
                 >
@@ -467,10 +472,19 @@ onBeforeUnmount(reset);
                     </div>
                 </div>
                 <DialogFooter v-else class="items-center justify-between gap-2">
-                    <span class="text-xs text-muted-foreground">
+                    <span
+                        v-if="canPreviewInline"
+                        data-testid="attachment-preview-budget-note"
+                        class="text-xs text-muted-foreground"
+                    >
                         {{ t("files.previewBudgetNote", { budget: formatMiB(budget) }) }}
                     </span>
-                    <Button size="sm" variant="outline" @click="download">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        data-testid="attachment-preview-download"
+                        @click="download"
+                    >
                         <Download class="size-4" />
                         {{ t("files.previewDownloadOriginal") }}
                     </Button>
