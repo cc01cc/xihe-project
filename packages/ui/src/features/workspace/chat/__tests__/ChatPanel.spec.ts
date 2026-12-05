@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { nextTick, ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useSessionStore } from "../../../../stores/session";
@@ -1354,6 +1354,62 @@ describe("ChatPanel approval waiting surface", () => {
         };
         await nextTick();
         expect(wrapper.get('[data-testid="run-recovery-banner"]').attributes("role")).toBe("alert");
+    });
+});
+
+describe("task-1956 session stream status wiring", () => {
+    function mountWithStream(
+        connectionState: "connected" | "reconnecting" | "disconnected",
+        reconnect = vi.fn<() => void>(),
+    ) {
+        return mount(ChatPanel, {
+            props: { sessionId: SESSION_ID },
+            global: {
+                plugins: [i18n, testRouter()],
+                stubs: {
+                    SSEStream: {
+                        template: "<span />",
+                        setup: () => ({
+                            connectionState: ref(connectionState),
+                            connectionError: ref(null),
+                            reconnect,
+                        }),
+                    },
+                    InputArea: true,
+                    MessageList: true,
+                    SessionPolicyControls: true,
+                    SessionContextTemplate: true,
+                    ContextSourcesU1: true,
+                },
+            },
+        });
+    }
+
+    it("shows a reconnectable banner only when the session stream is disconnected", async () => {
+        const wrapper = mountWithStream("connected");
+        expect(wrapper.find('[data-testid="session-stream-banner"]').exists()).toBe(false);
+        wrapper.unmount();
+
+        const reconnecting = mountWithStream("reconnecting");
+        await nextTick();
+        const status = reconnecting.get('[data-testid="session-stream-banner"]');
+        expect(status.attributes("role")).toBe("status");
+        expect(status.text()).toContain(i18n.global.t("chat.sessionStreamReconnecting"));
+        expect(reconnecting.find('[data-testid="session-stream-reconnect"]').exists()).toBe(false);
+        reconnecting.unmount();
+
+        const reconnect = vi.fn<() => void>();
+        const disconnected = mountWithStream("disconnected", reconnect);
+        await nextTick();
+        expect(disconnected.get('[data-testid="session-stream-banner"]').attributes("role")).toBe(
+            "alert",
+        );
+        expect(disconnected.text()).toContain(i18n.global.t("chat.sessionStreamDisconnected"));
+        const reconnectButton = disconnected.get('[data-testid="session-stream-reconnect"]');
+        expect(reconnectButton.exists()).toBe(true);
+        await reconnectButton.trigger("click");
+        expect(reconnect).toHaveBeenCalledTimes(1);
+        disconnected.unmount();
     });
 });
 

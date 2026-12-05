@@ -37,9 +37,16 @@ const chatStore = useChatStore(),
 const { t } = useI18n();
 const { handleToolCall, handleToolResult } = useWorkspaceAgentSync();
 
-const { isConnected, isStreaming, connect, sendMessage, disconnect } = useSSE(
-    computed(() => props.sessionId),
-);
+const {
+    isConnected,
+    isStreaming,
+    connectionState,
+    error: connectionError,
+    connect,
+    reconnect,
+    sendMessage,
+    disconnect,
+} = useSSE(computed(() => props.sessionId));
 let activeRunId: string | undefined, activeBranchId: string | undefined;
 const terminalReconcileTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -484,7 +491,15 @@ function stopStreaming() {
     agentStore.setStatus("idle");
 }
 
-defineExpose({ sendMessage: handleSend, stopStreaming, isConnected, isStreaming });
+defineExpose({
+    sendMessage: handleSend,
+    stopStreaming,
+    isConnected,
+    isStreaming,
+    connectionState,
+    connectionError,
+    reconnect,
+});
 </script>
 
 <template></template>

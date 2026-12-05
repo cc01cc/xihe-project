@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, unref, watch } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
@@ -136,6 +136,14 @@ const { selectedBranchId, branchOptions, branchLabels, mainBranchId } = useSessi
 const guidancePanelRef = ref<InstanceType<typeof GuidancePanel> | null>(null);
 const streamComponent = ref<InstanceType<typeof SSEStream> | null>(null);
 const inputComponent = ref<InstanceType<typeof InputArea> | null>(null);
+/**
+ * task-1956: the session stream state is exposed by the single `SSEStream` instance.
+ * Before that child mounts there is no banner; never create a second SSE owner here.
+ */
+const sessionStreamState = computed(() =>
+    unref(streamComponent.value?.connectionState ?? "connected"),
+);
+const sessionStreamDetail = computed(() => unref(streamComponent.value?.connectionError ?? null));
 
 let sendApi: ReturnType<typeof useChatSend> | null = null;
 const providerBinding = useChatProviderBinding({
@@ -395,7 +403,10 @@ watch(isStreaming, (streaming, previous) => {
             :recovery="runRecovery"
             :recovery-class="recoveryBannerClass"
             :recovery-role="recoveryBannerRole"
+            :session-stream-state="sessionStreamState"
+            :session-stream-detail="sessionStreamDetail"
             @dismiss-recovery="chatStore.dismissRunRecovery(sessionId)"
+            @reconnect-session-stream="streamComponent?.reconnect()"
         />
 
         <SessionDerivedStatePanel
