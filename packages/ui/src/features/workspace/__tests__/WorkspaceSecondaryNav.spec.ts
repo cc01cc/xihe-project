@@ -176,3 +176,57 @@ describe("WorkspaceSecondaryNav 溢出提示（390px）", () => {
         wrapper.unmount();
     });
 });
+
+/**
+ * task-1897 / 390px P1-8：只靠细箭头 + 横滚条不可发现。
+ * 移动断点必须提供可聚焦的「更多页面」入口，当前页在菜单中可读，桌面 tablist 原样保留。
+ */
+describe("WorkspaceSecondaryNav 390px 更多页面（P1-8）", () => {
+    async function mountMobileNav() {
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            onchange: null,
+            addListener: vi.fn<() => void>(),
+            removeListener: vi.fn<() => void>(),
+            addEventListener: vi.fn<() => void>(),
+            removeEventListener: vi.fn<() => void>(),
+            dispatchEvent: vi.fn<() => boolean>(),
+        })) as unknown as typeof window.matchMedia;
+        const wrapper = await mountNav();
+        return { wrapper, restore: () => (window.matchMedia = original) };
+    }
+
+    it("移动端提供可聚焦的更多页面触发器，当前页文案来自 active", async () => {
+        const { wrapper, restore } = await mountMobileNav();
+        const more = wrapper.get('[data-testid="workspace-secondary-nav-more-pages"]');
+        expect(more.element.tagName).toBe("BUTTON");
+        expect(more.attributes("aria-label")).toBe(i18n.global.t("workspaceNav.morePages"));
+        expect(more.text()).toBe(i18n.global.t("workspaceNav.environment"));
+        // 桌面窄箭头不再作为移动端唯一入口。
+        expect(wrapper.find('[data-testid="workspace-secondary-nav-more"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="workspace-nav-environment"]').exists()).toBe(false);
+        wrapper.unmount();
+        restore();
+    });
+
+    it("更多页面菜单含全部工作区页，当前页带“当前”标记", async () => {
+        const { wrapper, restore } = await mountMobileNav();
+        await wrapper.get('[data-testid="workspace-secondary-nav-more-pages"]').trigger("click");
+        await flushPromises();
+        const items = wrapper.findAll('[data-testid^="workspace-secondary-nav-item-"]');
+        expect(items.length).toBe(2);
+        const current = items.find((item) => item.attributes("data-active") === "true");
+        expect(current).toBeTruthy();
+        expect(current?.attributes("aria-current")).toBe("page");
+        expect(current?.text()).toContain(i18n.global.t("workspaceNav.currentPage"));
+        expect(
+            wrapper
+                .get('[data-testid="workspace-secondary-nav-more-pages"]')
+                .attributes("aria-expanded"),
+        ).toBe("true");
+        wrapper.unmount();
+        restore();
+    });
+});

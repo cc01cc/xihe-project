@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronRight, Circle } from "@lucide/vue";
+import { useMediaQuery } from "@vueuse/core";
+import { ChevronDown, ChevronRight, Circle } from "@lucide/vue";
+import { useRouter } from "vue-router";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "../../../components/ui/dropdown-menu";
 
 /**
  * 工作区内部**一行导航**（PLAN-0773 `M4-4` / `task-190`；task-160 / S2a 收成一行）。
@@ -29,9 +37,19 @@ import { useWorkspaceNav } from "../composables/useWorkspaceNav";
  */
 const { t } = useI18n();
 const { items, active } = useWorkspaceNav();
+const router = useRouter();
+/**
+ * 390px：细箭头 + 横滚条不可发现、不可触达；移动断点改用可聚焦的「更多页面」菜单。
+ * 桌面继续沿用既有滚动箭头语义（task-1897 已提交的 A2 导航不改）。
+ */
+const isMobile = useMediaQuery("(max-width: 767px)");
 const nav = ref<HTMLElement | null>(null);
 const canScrollBack = ref(false);
 const canScrollForward = ref(false);
+
+function goTo(path: string) {
+    void router.push(path);
+}
 
 function measureOverflow() {
     const el = nav.value;
@@ -80,62 +98,105 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative flex h-8 shrink-0 items-center border-b border-border/70 bg-muted/20">
-        <button
-            v-if="canScrollBack"
-            type="button"
-            data-testid="workspace-secondary-nav-back"
-            class="absolute left-0 z-10 inline-flex h-7 w-6 items-center justify-center rounded-r bg-linear-to-r from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :aria-label="t('workspaceNav.scrollBack')"
-            @click="scrollBack"
-        >
-            <ChevronRight class="size-3.5 rotate-180" aria-hidden="true" />
-        </button>
-        <nav
-            ref="nav"
-            data-testid="workspace-secondary-nav"
-            :aria-label="t('workspaceNav.ariaLabel')"
-            class="workspace-secondary-nav flex h-8 min-w-0 flex-1 shrink-0 items-center overflow-x-auto px-4 scroll-smooth"
-            @scroll.passive="measureOverflow"
-        >
-            <ul class="flex min-w-max items-center gap-1" role="tablist">
-                <li v-for="item in items" :key="item.id" role="none">
-                    <RouterLink
-                        :to="item.path"
-                        role="tab"
-                        :data-testid="`workspace-nav-${item.id}`"
-                        :aria-selected="active?.name === item.name"
-                        aria-current-value="false"
-                        class="workspace-secondary-nav__link inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        :class="{ 'is-active': active?.name === item.name }"
-                    >
-                        <component
-                            :is="item.icon ?? Circle"
-                            class="inline-block size-3.5 shrink-0 align-middle"
-                            aria-hidden="true"
-                        />
-                        {{ t(item.labelKey) }}
-                    </RouterLink>
-                </li>
-            </ul>
-        </nav>
-        <button
-            v-if="canScrollForward"
-            type="button"
-            data-testid="workspace-secondary-nav-more"
-            class="absolute right-0 z-20 inline-flex h-7 w-7 items-center justify-center rounded-l bg-linear-to-l from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :aria-label="t('workspaceNav.scrollForward')"
-            :title="t('workspaceNav.scrollForward')"
-            @click="scrollForward"
-        >
-            <ChevronRight class="size-3.5" aria-hidden="true" />
-        </button>
-        <span
-            v-if="canScrollForward"
-            data-testid="workspace-secondary-nav-fade-end"
-            class="pointer-events-none absolute right-0 top-0 z-10 h-full w-10 bg-linear-to-l from-background to-transparent"
-            aria-hidden="true"
-        />
+    <div
+        class="relative flex h-8 min-w-0 shrink-0 items-center border-b border-border/70 bg-muted/20"
+        data-testid="workspace-secondary-nav-shell"
+    >
+        <!-- 移动端：可聚焦、可点击、可键盘操作的「更多页面」，代替只靠细箭头/滚动条。 -->
+        <DropdownMenu v-if="isMobile">
+            <DropdownMenuTrigger as-child>
+                <button
+                    type="button"
+                    data-testid="workspace-secondary-nav-more-pages"
+                    class="inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-label="t('workspaceNav.morePages')"
+                    :title="t('workspaceNav.morePages')"
+                >
+                    <ChevronDown class="size-3.5 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{
+                        active ? t(active.labelKey) : t("workspaceNav.morePages")
+                    }}</span>
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" class="w-56 p-1.5">
+                <DropdownMenuItem
+                    v-for="item in items"
+                    :key="item.id"
+                    :data-testid="`workspace-secondary-nav-item-${item.id}`"
+                    :data-active="active?.name === item.name ? 'true' : undefined"
+                    :aria-current="active?.name === item.name ? 'page' : undefined"
+                    class="gap-2 rounded-lg px-2 py-1.5"
+                    @select="goTo(item.path)"
+                >
+                    <component
+                        :is="item.icon ?? Circle"
+                        class="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+                    <span v-if="active?.name === item.name" class="text-xs text-muted-foreground">
+                        {{ t("workspaceNav.currentPage") }}
+                    </span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+        <div v-else class="relative flex min-w-0 flex-1 items-center">
+            <button
+                v-if="canScrollBack && !isMobile"
+                type="button"
+                data-testid="workspace-secondary-nav-back"
+                class="absolute left-0 z-10 inline-flex h-7 w-6 items-center justify-center rounded-r bg-linear-to-r from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="t('workspaceNav.scrollBack')"
+                @click="scrollBack"
+            >
+                <ChevronRight class="size-3.5 rotate-180" aria-hidden="true" />
+            </button>
+            <nav
+                ref="nav"
+                data-testid="workspace-secondary-nav"
+                :aria-label="t('workspaceNav.ariaLabel')"
+                class="workspace-secondary-nav flex h-8 min-w-0 flex-1 shrink-0 items-center overflow-x-auto px-4 scroll-smooth"
+                @scroll.passive="measureOverflow"
+            >
+                <ul class="flex min-w-max items-center gap-1" role="tablist">
+                    <li v-for="item in items" :key="item.id" role="none">
+                        <RouterLink
+                            :to="item.path"
+                            role="tab"
+                            :data-testid="`workspace-nav-${item.id}`"
+                            :aria-selected="active?.name === item.name"
+                            aria-current-value="false"
+                            class="workspace-secondary-nav__link inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            :class="{ 'is-active': active?.name === item.name }"
+                        >
+                            <component
+                                :is="item.icon ?? Circle"
+                                class="inline-block size-3.5 shrink-0 align-middle"
+                                aria-hidden="true"
+                            />
+                            {{ t(item.labelKey) }}
+                        </RouterLink>
+                    </li>
+                </ul>
+            </nav>
+            <button
+                v-if="canScrollForward && !isMobile"
+                type="button"
+                data-testid="workspace-secondary-nav-more"
+                class="absolute right-0 z-20 inline-flex h-7 w-7 items-center justify-center rounded-l bg-linear-to-l from-background via-background/80 to-transparent text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :aria-label="t('workspaceNav.scrollForward')"
+                :title="t('workspaceNav.scrollForward')"
+                @click="scrollForward"
+            >
+                <ChevronRight class="size-3.5" aria-hidden="true" />
+            </button>
+            <span
+                v-if="canScrollForward && !isMobile"
+                data-testid="workspace-secondary-nav-fade-end"
+                class="pointer-events-none absolute right-0 top-0 z-10 h-full w-10 bg-linear-to-l from-background to-transparent"
+                aria-hidden="true"
+            />
+        </div>
         <!--
             task-118（D-1907 rev7）：面板开关簇的挂载点 `#workspace-nav-actions` 已迁到
             `WorkspaceWorkbench.vue` 主列容器页签行的 `#actions` 槽（一级列头右侧）。

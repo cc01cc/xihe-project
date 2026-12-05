@@ -3,6 +3,8 @@ export const messages = {
         workspaceNav: {
             scrollForward: "更多页面",
             scrollBack: "返回前面的页面",
+            morePages: "更多页面",
+            currentPage: "当前",
             // PLAN-0773 M4-4（task-190）：工作区内部二级导航与面包屑的文案。
             // 页面清单不在这里 —— 标签 key 挂在路由 `meta.workspacePage.labelKey` 上。
             ariaLabel: "工作区导航",
@@ -249,6 +251,8 @@ export const messages = {
         workspaceNav: {
             scrollForward: "More pages",
             scrollBack: "Back to earlier pages",
+            morePages: "More pages",
+            currentPage: "Current",
             ariaLabel: "Workspace navigation",
             breadcrumbLabel: "Workspace location",
             workspaceContainer: "Workspace",
