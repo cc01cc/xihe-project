@@ -89,6 +89,19 @@ manifest 至少包含：
 - 每个实例的 dataRoot、DB、blobs、workspaces、secrets、logs、pid、ports 和 backup 独立。
 - 共享的只有只读、版本化、可校验的程序目录；不共享可写业务状态。
 
+## 5.1 实例内多用户边界
+
+- 实例是部署、数据库、blob、端口和备份边界；用户/principal 是实例内的身份与资源归属。
+- 工作区是用户之间的协作边界，不是部署边界；组织单元是可见范围与组织治理，不是授权资源轴。
+- 会话属于工作区/用户上下文，不能反过来定义实例或工作区归属。
+- 停用或软删账号必须经过单一生命周期服务；组织成员移除、用户管理 API 和未来入口共用同一守卫链。
+- 守卫链至少包含 self、instance owner、last admin、workspace owner 和 owned agent principal。
+- 仍是任一 workspace owner 的用户不得被删除，必须先转移 owner；不允许留下悬空 owner binding。
+- 用户软删时同事务停用其个人 Agent principal；workspace-scoped Agent 不随个人账号删除。
+- 成员列表、owner 统计和 last-owner 判定只计 ACTIVE 且未软删的账号。
+- 多用户配额以权威表聚合，不新增第二套用量真相表；默认 `0=unlimited`，开启硬配额时事务内锁定目标用户后统计，超限返回 `409 PRINCIPAL_QUOTA_EXCEEDED`。
+- 删除、停用、退出组织单元是三种不同语义；UI 与 API 文案不得把停用伪装成“移除成员”。
+
 ## 6. 验收
 
 - `instance.json`、runtime cache、backup-v1 manifest 均有版本字段和 schema 校验。
@@ -98,3 +111,6 @@ manifest 至少包含：
 - 同版本空/停止实例恢复成功；活实例、跨版本和普通文件损坏均拒绝。
 - 升级失败能从同版本 backup-v1 恢复；不存在 down migration 路径。
 - 卸载 A 保留 B；candidate 不能自晋升或共享可写状态。
+- 实例 owner 与最后管理员不能经组织成员移除路径被停用；workspace owner 删除被拒并可转移。
+- 软删用户不出现在成员列表和 owner 统计；其个人 Agent 不可再创建新 run。
+- 用量读面返回真实聚合；默认不阻断，开启硬配额后并发创建/上传不超卖。
