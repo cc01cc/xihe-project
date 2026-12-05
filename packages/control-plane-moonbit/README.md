@@ -102,8 +102,10 @@ recorded implementation boundaries; any other mismatch is `FAIL`.
 The event-catalog structure test reads the shared `spec/events/asyncapi.json`
 and `spec/events/fixtures/manifest.json`. It checks 8 channels, 8 operations, 8
 event types, 6 valid and 4 invalid fixtures, 3 dedupe cases, and the advice
-versus automation action split. It does not validate JSON Schema instances,
-evaluate subscription filtering, persist deliveries or execute any action.
+versus automation action split. The 2026-12-04 rerun also requires every channel
+to declare a known advice/automation delivery and active/reserved status: 7
+active, 1 reserved. It does not validate JSON Schema instances, evaluate
+subscription filtering, persist deliveries or execute any action.
 
 The event-automation contract runner also reads the shared manifest, but
 evaluates the three `dedupeCases` against a pure in-memory outbox model and
@@ -127,6 +129,11 @@ Fixture runner command:
 ```powershell
 ./scripts/jwt-conformance.ps1
 ```
+
+The JWT, event, HTTP smoke, and Go HTTP compatibility runners accept
+`-ResultPath`; the HTTP runners also accept `-TempRoot`. These optional
+parameters let a conformance pass write a new raw result bundle without
+replacing the checked-in result files.
 
 The fixture separates `PASS`, `SKIP`, and `FAIL`:
 

@@ -158,6 +158,7 @@ func runCatalog(ctx context.Context, bundle *Bundle) GroupResult {
 			break
 		}
 		channel := bundle.Channels[eventType]
+		contractError := channelCatalogError(eventType, channel)
 		var valid bool
 		switch {
 		case channel.Delivery == "advice":
@@ -167,13 +168,96 @@ func runCatalog(ctx context.Context, bundle *Bundle) GroupResult {
 		default:
 			valid = false
 		}
-		detail := fmt.Sprintf("delivery=%s actions=%s visibility=%s", channel.Delivery, joinSorted(channel.Actions), channel.Visibility)
+		if contractError == nil {
+			contractError = adviceOnlyMismatch(channel)
+		}
+		if contractError != nil {
+			valid = false
+		}
+		detail := fmt.Sprintf("delivery=%s actions=%s visibility=%s origin=%s",
+			channel.Delivery, joinSorted(channel.Actions), channel.Visibility,
+			joinSorted(channel.Origin))
+		if contractError != nil {
+			detail = contractError.Error() + "; " + detail
+		}
 		group.Cases = append(group.Cases, makeResult(
 			"event.channel."+slug(eventType), "channel-matrix",
 			"valid handler/action pair", passFail(valid, detail, detail)))
 	}
 	finalizeGroup(&group)
 	return group
+}
+
+func adviceOnlyMismatch(channel Channel) error {
+	if channel.AdviceOnly != (channel.Delivery == "advice") {
+		return fmt.Errorf("x-xh-advice-only must match delivery")
+	}
+	return nil
+}
+
+type catalogExpectation struct {
+	origin     string
+	visibility string
+}
+
+var catalogExpectations = map[string]catalogExpectation{
+	"approval.requested": {
+		origin: "control_plane", visibility: "session",
+	},
+	"chat.run.terminal": {
+		origin: "control_plane", visibility: "session",
+	},
+	"job.terminal": {
+		origin: "control_plane", visibility: "workspace",
+	},
+	"workspace.file.changed": {
+		origin: "runtime", visibility: "workspace",
+	},
+	"schedule.due": {
+		origin: "scheduler", visibility: "owner",
+	},
+	"calendar.event.starting_soon": {
+		origin: "calendar", visibility: "participants",
+	},
+	"workspace_task.completed": {
+		origin: "control_plane", visibility: "workspace",
+	},
+	"webhook.received": {
+		origin: "webhook", visibility: "workspace",
+	},
+}
+
+func channelCatalogError(eventType string, channel Channel) error {
+	expected, ok := catalogExpectations[eventType]
+	if !ok {
+		return fmt.Errorf("event type %q has no catalog expectation", eventType)
+	}
+	if channel.Visibility != expected.visibility {
+		return fmt.Errorf("visibility=%s, want %s", channel.Visibility, expected.visibility)
+	}
+	if len(channel.Origin) != 1 || channel.Origin[0] != expected.origin {
+		return fmt.Errorf("origin=%s, want [%s]", joinSorted(channel.Origin), expected.origin)
+	}
+	if eventType == "workspace.file.changed" && !channel.RequiresSourceEventID {
+		return fmt.Errorf("workspace.file.changed requires sourceEventId")
+	}
+	if eventType == "workspace.file.changed" &&
+		channel.DirectObjectCreation != nil && *channel.DirectObjectCreation {
+		return fmt.Errorf("workspace.file.changed must not create objects directly")
+	}
+	if (eventType == "schedule.due" || eventType == "calendar.event.starting_soon") &&
+		!channel.RequiresOccurrenceKey {
+		return fmt.Errorf("%s requires occurrenceKey", eventType)
+	}
+	if eventType == "workspace_task.completed" {
+		if channel.CAS != "in_progress->done" {
+			return fmt.Errorf("CAS transition=%q, want in_progress->done", channel.CAS)
+		}
+		if !channel.BlockedIsDerived {
+			return fmt.Errorf("blocked must be marked as derived")
+		}
+	}
+	return nil
 }
 
 func runSchema(ctx context.Context, bundle *Bundle, compiled *compiledSchemas) GroupResult {

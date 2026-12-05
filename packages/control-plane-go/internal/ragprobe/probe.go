@@ -844,10 +844,10 @@ func (state *probeState) insertChunk(
 			 model_id, dimension, doc_id, filename)
 		VALUES
 			($1, $2, CAST($3 AS vector), '{}'::jsonb, $4, 'USER', $5, $6,
-			 $7, $8, $9, $10, $11, $12, 'probe.txt')
+			 $7, $8, $9, $10, $11, $12)
 	`, chunkID, content, vectorLiteral(first, second), profile.WorkspaceID,
 		profile.ConnectionOwnerID, profile.ProviderConnectionID, profile.APITypeID,
-		profile.APITypeVersion, profile.ModelID, profile.Dimension, docID)
+		profile.APITypeVersion, profile.ModelID, profile.Dimension, docID, "probe.txt")
 	return err
 }
 
@@ -865,7 +865,7 @@ func (state *probeState) upsertChunk(
 			 model_id, dimension, doc_id, filename)
 		VALUES
 			($1, $2, CAST($3 AS vector), '{}'::jsonb, $4, 'USER', $5, $6,
-			 $7, $8, $9, $10, $11, 'probe.txt')
+			 $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (id) DO UPDATE SET
 			content = EXCLUDED.content,
 			embedding = EXCLUDED.embedding,
@@ -873,7 +873,7 @@ func (state *probeState) upsertChunk(
 			filename = EXCLUDED.filename
 	`, chunkID, content, vectorLiteral(first, second), profile.WorkspaceID,
 		profile.ConnectionOwnerID, profile.ProviderConnectionID, profile.APITypeID,
-		profile.APITypeVersion, profile.ModelID, profile.Dimension, docID)
+		profile.APITypeVersion, profile.ModelID, profile.Dimension, docID, "probe.txt")
 	return err
 }
 

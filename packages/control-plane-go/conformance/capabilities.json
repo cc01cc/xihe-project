@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-only",
+  "aggregateConformanceClaim": false,
+  "capabilities": [
+    {
+      "id": "go-http-system",
+      "language": "go",
+      "name": "HTTP system surface",
+      "implementationStatus": "implemented",
+      "runnerResult": "http-basic.json",
+      "canonicalResult": "conformance/results/http-basic.json",
+      "implemented": [
+        "Generated OpenAPI chi router with explicit research handlers for health, status, version, log ingress, and telemetry ingress.",
+        "HTTP fixture covers auth boundary, request IDs, error envelope, explicit unsupported routes, and unknown paths."
+      ],
+      "knownGaps": [
+        "Authorization uses one static research bearer token; production JWT, session, workspace, and atom policy are absent.",
+        "Generated business operations without handlers return explicit 501."
+      ],
+      "unverified": [
+        "Java CP HTTP parity and production deployment integration."
+      ]
+    },
+    {
+      "id": "go-auth-policy",
+      "language": "go",
+      "name": "JWT, BCrypt, and atom fixtures",
+      "implementationStatus": "implemented",
+      "runnerResult": "auth-policy.json",
+      "canonicalResult": "conformance/results/auth-policy.json",
+      "implemented": [
+        "Consumes shared auth-policy fixtures and reports per-case PASS, KNOWN_GAP, or FAIL."
+      ],
+      "knownGaps": [
+        "JWT issuer/audience validation, missing-exp rejection, and long-password BCrypt behavior remain declared gaps."
+      ],
+      "unverified": [
+        "Production JWT filter integration, database-backed grant resolution, and live Java parity."
+      ]
+    },
+    {
+      "id": "go-event-contract",
+      "language": "go",
+      "name": "Event catalog and automation semantics",
+      "implementationStatus": "implemented",
+      "runnerResult": "event-catalog.json",
+      "canonicalResult": "conformance/results/event-catalog.json",
+      "implemented": [
+        "Validates event catalog, schema fixtures, delivery kinds, origin/visibility, occurrence identity, and task revision flags."
+      ],
+      "knownGaps": [
+        "The pure automation model and catalog runner do not by themselves prove Java event-handler or production worker parity."
+      ],
+      "unverified": [
+        "Full subscription filtering and end-to-end Java producer/consumer parity."
+      ]
+    },
+    {
+      "id": "go-trigger-outbox",
+      "language": "go",
+      "name": "Trigger outbox and worker slice",
+      "implementationStatus": "implemented",
+      "runnerResult": null,
+      "canonicalResult": "conformance/results/trigger-runtime.json",
+      "implemented": [
+        "Disposable PostgreSQL probes cover transactional outbox, lease claims, retries, cancellation, and durable notify_human execution."
+      ],
+      "knownGaps": [
+        "wake_agent, start_agent_run, start_workspace_job, webhook ingress, and durable workspace file-event production are unsupported."
+      ],
+      "unverified": [
+        "Current-run database probe without an isolated trigger DSN, lease race stress, and Java action parity."
+      ]
+    },
+    {
+      "id": "go-rag-data-plane",
+      "language": "go",
+      "name": "RAG data plane probe",
+      "implementationStatus": "implemented",
+      "runnerResult": null,
+      "canonicalResult": "conformance/results/rag-data-plane.json",
+      "implemented": [
+        "Research probe models isolated PostgreSQL/pgvector ingest, search, RLS, profile isolation, lease hash storage, and audit."
+      ],
+      "knownGaps": [
+        "The Go research probe is not wired to Java CP RAG HTTP routes or its provider-dispatch chain."
+      ],
+      "unverified": [
+        "Current-run PostgreSQL probe without an isolated RAG DSN, production Flyway ownership, and Java provider lease parity."
+      ]
+    },
+    {
+      "id": "go-windows-service",
+      "language": "go",
+      "name": "Single binary and Windows SCM handler",
+      "implementationStatus": "implemented",
+      "runnerResult": null,
+      "canonicalResult": null,
+      "implemented": [
+        "One xh-go-cp executable contains the console server and Windows SCM handler; lifecycle unit tests exist."
+      ],
+      "knownGaps": [
+        "The service is not registered; the handler is not a Java installer, SCM installer, or XH product integration."
+      ],
+      "unverified": [
+        "Installed-service start/stop, service account and ACL behavior, upgrades, and same-method full Java CP performance comparison."
+      ]
+    },
+    {
+      "id": "moonbit-http",
+      "language": "moonbit",
+      "name": "HTTP research listener",
+      "implementationStatus": "implemented",
+      "runnerResult": "http-basic.json",
+      "canonicalResult": "conformance/results/http-basic.json",
+      "implemented": [
+        "Native research listener covers health, degraded status, version, bearer gate, request IDs, problem details, bounded shutdown, and port conflict."
+      ],
+      "knownGaps": [
+        "No business HTTP handlers, keep-alive reuse, OS signal path, JWT-authenticated session routes, or constant-time token comparison."
+      ],
+      "unverified": [
+        "Production CP integration, TLS, long-running load, and concurrent request behavior."
+      ]
+    },
+    {
+      "id": "moonbit-jwt-policy",
+      "language": "moonbit",
+      "name": "JWT and atom fixture slice",
+      "implementationStatus": "implemented",
+      "runnerResult": "jwt-fixtures.json",
+      "canonicalResult": "conformance/results/jwt-fixtures.json",
+      "implemented": [
+        "JWT vectors and non-canonical atom decisions consume shared fixtures; known differences stay visible in result statuses."
+      ],
+      "knownGaps": [
+        "JWT issuer/audience and missing-exp behavior remain gaps; BCrypt and canonical atom digest validation are not implemented."
+      ],
+      "unverified": [
+        "Production authentication integration and Java runtime parity."
+      ]
+    },
+    {
+      "id": "moonbit-event",
+      "language": "moonbit",
+      "name": "Event catalog and in-memory automation",
+      "implementationStatus": "implemented",
+      "runnerResult": "event-automation.json",
+      "canonicalResult": "conformance/results/event-automation.json",
+      "implemented": [
+        "Reads the shared event manifest and evaluates catalog shape, dedupe, retry, dead-letter, and cancellation semantics."
+      ],
+      "knownGaps": [
+        "PostgreSQL outbox and concurrent worker cases are explicit SKIP; no event schema or production action execution is claimed."
+      ],
+      "unverified": [
+        "Database-backed delivery, worker concurrency, event schema instance validation, and Java runtime parity."
+      ]
+    },
+    {
+      "id": "moonbit-go-http-compat",
+      "language": "moonbit",
+      "name": "Go HTTP fixture compatibility",
+      "implementationStatus": "implemented",
+      "runnerResult": "go-http-compat.json",
+      "canonicalResult": "conformance/results/go-http-compat.json",
+      "implemented": [
+        "Exercises the shared Go HTTP fixture against the real MoonBit listener."
+      ],
+      "knownGaps": [
+        "Four recorded differences cover service identity, configured stack identity, request ID validation, and generated-route 501 behavior."
+      ],
+      "unverified": [
+        "Full OpenAPI business-route parity and production server parity."
+      ]
+    },
+    {
+      "id": "moonbit-postgres",
+      "language": "moonbit",
+      "name": "PostgreSQL and pgvector probe",
+      "implementationStatus": "implemented",
+      "runnerResult": null,
+      "canonicalResult": "conformance/results/pg-probe.json",
+      "implemented": [
+        "A separate MoonBit research probe connected to isolated PostgreSQL 17 with pgvector and checked transaction, vector, and workspace visibility behavior."
+      ],
+      "knownGaps": [
+        "Probe used plaintext localhost and SET ROLE on one connection; TLS, SCRAM, separate non-superuser login, production Flyway schema, and pool concurrency were not verified."
+      ],
+      "unverified": [
+        "Current-run PostgreSQL probe; this is not a production RLS or database integration claim."
+      ]
+    },
+    {
+      "id": "moonbit-packaging",
+      "language": "moonbit",
+      "name": "Native artifact and Windows service",
+      "implementationStatus": "known_gap",
+      "runnerResult": null,
+      "canonicalResult": null,
+      "implemented": [
+        "The package can build a native research executable."
+      ],
+      "knownGaps": [
+        "No installer, Windows SCM service host, registration, or XH launcher integration exists."
+      ],
+      "unverified": [
+        "Installed Windows service lifecycle and product packaging."
+      ]
+    },
+    {
+      "id": "go-production-integration",
+      "language": "go",
+      "name": "Production CP integration",
+      "implementationStatus": "unverified",
+      "runnerResult": null,
+      "canonicalResult": null,
+      "implemented": [],
+      "knownGaps": [
+        "Research package remains disconnected from Java CP, UI, Agent, Runtime, installer, and product gates."
+      ],
+      "unverified": [
+        "Production auth, persistence ownership, routes, service lifecycle, and release operation."
+      ]
+    },
+    {
+      "id": "moonbit-production-integration",
+      "language": "moonbit",
+      "name": "Production CP integration",
+      "implementationStatus": "unverified",
+      "runnerResult": null,
+      "canonicalResult": null,
+      "implemented": [],
+      "knownGaps": [
+        "Research package remains disconnected from Java CP, Go, UI, Agent, Runtime, installer, and product gates."
+      ],
+      "unverified": [
+        "Production auth, persistence ownership, routes, service lifecycle, and release operation."
+      ]
+    }
+  ]
+}

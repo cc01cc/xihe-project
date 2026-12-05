@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+  [string]$ResultPath
+)
 
 $ErrorActionPreference = "Stop"
 $packageRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -13,7 +15,14 @@ if (-not (Test-Path -LiteralPath $moon)) {
   throw "moon.exe not found in .toolchain or user install"
 }
 $fixture = Join-Path $repoRoot "spec\fixtures\auth-policy\jwt-vectors.json"
-$result = Join-Path $packageRoot "conformance\results\jwt-fixtures.json"
+$result = if ([string]::IsNullOrWhiteSpace($ResultPath)) {
+  Join-Path $packageRoot "conformance\results\jwt-fixtures.json"
+} elseif ([System.IO.Path]::IsPathRooted($ResultPath)) {
+  [System.IO.Path]::GetFullPath($ResultPath)
+} else {
+  [System.IO.Path]::GetFullPath((Join-Path $packageRoot $ResultPath))
+}
+[System.IO.Directory]::CreateDirectory((Split-Path -Parent $result)) | Out-Null
 $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
 $moonVersion = ((& $moon version --all | Out-String) -split "`r?`n" |
   ForEach-Object { $_ -replace "\s+[A-Za-z]:\\.*$", "" }) -join "`n"

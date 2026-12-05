@@ -10,6 +10,8 @@ pub(all) struct EventCatalogSummary {
   dedupe_cases : Int32
   automation_actions : Int32
   advice_actions : Int32
+  active_channels : Int32
+  reserved_channels : Int32
 }
 
 ///|
@@ -66,6 +68,9 @@ pub fn inspect_event_catalog(
     @json.Json::Number(number, ..) => number.to_int()
     _ => return None
   }
+  if version != 1 {
+    return None
+  }
   let channels = event_catalog_object(
     asyncapi_map.get_or_default("channels", @json.Json::object({})),
   )
@@ -80,6 +85,8 @@ pub fn inspect_event_catalog(
   let mut advice_actions = 0
   let mut automation_actions = 0
   let mut event_types = 0
+  let mut active_channels = 0
+  let mut reserved_channels = 0
   for channel_pair in channels_map {
     let (_channel_name, channel_json) = channel_pair
     let channel = match event_catalog_object(channel_json) {
@@ -95,11 +102,23 @@ pub fn inspect_event_catalog(
     let delivery = event_catalog_string(
       channel.get_or_default("x-xh-delivery", @json.Json::string("")),
     ).unwrap_or("")
+    let status = event_catalog_string(
+      channel.get_or_default("x-xh-status", @json.Json::string("")),
+    ).unwrap_or("")
     let action_total = channel_map_strings(channel, "x-xh-actions").length()
     if delivery == "advice" {
       advice_actions = advice_actions + action_total
     } else if delivery == "automation" {
       automation_actions = automation_actions + action_total
+    } else {
+      return None
+    }
+    if status == "active" {
+      active_channels = active_channels + 1
+    } else if status == "reserved" {
+      reserved_channels = reserved_channels + 1
+    } else {
+      return None
     }
   }
   let valid = event_catalog_array(
@@ -122,6 +141,8 @@ pub fn inspect_event_catalog(
     dedupe_cases: dedupe.length(),
     automation_actions,
     advice_actions,
+    active_channels,
+    reserved_channels,
   })
 }
 

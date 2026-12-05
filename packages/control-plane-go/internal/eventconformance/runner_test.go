@@ -151,3 +151,35 @@ func TestBindingsAndDedupeTemplates(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogContractFlagsFailClosed(t *testing.T) {
+	bundle, err := Load(fixtureDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calendar := bundle.Channels["calendar.event.starting_soon"]
+	calendar.RequiresOccurrenceKey = false
+	if channelCatalogError("calendar.event.starting_soon", calendar) == nil {
+		t.Fatal("calendar occurrenceKey drift was accepted")
+	}
+
+	fileChanged := bundle.Channels["workspace.file.changed"]
+	allow := true
+	fileChanged.DirectObjectCreation = &allow
+	if channelCatalogError("workspace.file.changed", fileChanged) == nil {
+		t.Fatal("file direct-object-creation drift was accepted")
+	}
+
+	task := bundle.Channels["workspace_task.completed"]
+	task.CAS = ""
+	if channelCatalogError("workspace_task.completed", task) == nil {
+		t.Fatal("task CAS drift was accepted")
+	}
+
+	calendar = bundle.Channels["calendar.event.starting_soon"]
+	calendar.AdviceOnly = true
+	if adviceOnlyMismatch(calendar) == nil {
+		t.Fatal("advice-only drift was accepted")
+	}
+}

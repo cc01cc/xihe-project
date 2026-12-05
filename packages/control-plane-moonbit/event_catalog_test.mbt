@@ -17,6 +17,8 @@ async test "shared event catalog is structurally consumable" {
   assert_eq(summary.dedupe_cases, 3)
   assert_eq(summary.advice_actions, 1)
   assert_eq(summary.automation_actions, 23)
+  assert_eq(summary.active_channels, 7)
+  assert_eq(summary.reserved_channels, 1)
 }
 
 ///|
@@ -33,4 +35,13 @@ test "event catalog rejects a wrong contract name" {
   let manifest = "{\"contract\":\"other\",\"version\":1}"
   let summary = @app.inspect_event_catalog(asyncapi, manifest)
   assert_true(summary is None)
+}
+
+///|
+test "event catalog rejects unknown delivery or status" {
+  let manifest = "{\"contract\":\"event-catalog\",\"version\":1}"
+  let unknown_delivery = "{\"channels\":{\"x\":{\"x-xh-delivery\":\"batch\",\"x-xh-status\":\"active\"}},\"operations\":{}}"
+  assert_true(@app.inspect_event_catalog(unknown_delivery, manifest) is None)
+  let unknown_status = "{\"channels\":{\"x\":{\"x-xh-delivery\":\"automation\",\"x-xh-status\":\"draft\"}},\"operations\":{}}"
+  assert_true(@app.inspect_event_catalog(unknown_status, manifest) is None)
 }

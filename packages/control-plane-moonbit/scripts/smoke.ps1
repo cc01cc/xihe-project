@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
   [switch]$SkipBuild,
-  [int]$RequestTimeoutSec = 3
+  [int]$RequestTimeoutSec = 3,
+  [string]$ResultPath,
+  [string]$TempRoot
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,11 +11,23 @@ $packageRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $repoRoot = (Resolve-Path (Join-Path $packageRoot "..\..")).Path
 $artifact = Join-Path $packageRoot "_build\native\release\build\cmd\main\main.exe"
 $fixturePath = Join-Path $packageRoot "conformance\fixtures\http-basic.json"
-$resultPath = Join-Path $packageRoot "conformance\results\http-basic.json"
-$tempRoot = if (Test-Path -LiteralPath "G:\zeotmp") {
-  Join-Path "G:\zeotmp" "task-1765"
+$resultPath = if ([string]::IsNullOrWhiteSpace($ResultPath)) {
+  Join-Path $packageRoot "conformance\results\http-basic.json"
+} elseif ([System.IO.Path]::IsPathRooted($ResultPath)) {
+  [System.IO.Path]::GetFullPath($ResultPath)
 } else {
-  Join-Path ([System.IO.Path]::GetTempPath()) "xh-moonbit-1765"
+  [System.IO.Path]::GetFullPath((Join-Path $packageRoot $ResultPath))
+}
+$tempRoot = if ([string]::IsNullOrWhiteSpace($TempRoot)) {
+  if (Test-Path -LiteralPath "G:\zeotmp") {
+    Join-Path "G:\zeotmp" "task-1765"
+  } else {
+    Join-Path ([System.IO.Path]::GetTempPath()) "xh-moonbit-1765"
+  }
+} elseif ([System.IO.Path]::IsPathRooted($TempRoot)) {
+  [System.IO.Path]::GetFullPath($TempRoot)
+} else {
+  [System.IO.Path]::GetFullPath((Join-Path $packageRoot $TempRoot))
 }
 New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $resultPath) | Out-Null

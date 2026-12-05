@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+  [string]$ResultPath
+)
 
 $ErrorActionPreference = "Stop"
 $packageRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -13,7 +15,14 @@ if (-not (Test-Path -LiteralPath $moon)) {
   throw "moon.exe not found in .toolchain or user install"
 }
 $fixture = Join-Path $repoRoot "spec\events\fixtures\manifest.json"
-$result = Join-Path $packageRoot "conformance\results\event-automation.json"
+$result = if ([string]::IsNullOrWhiteSpace($ResultPath)) {
+  Join-Path $packageRoot "conformance\results\event-automation.json"
+} elseif ([System.IO.Path]::IsPathRooted($ResultPath)) {
+  [System.IO.Path]::GetFullPath($ResultPath)
+} else {
+  [System.IO.Path]::GetFullPath((Join-Path $packageRoot $ResultPath))
+}
+[System.IO.Directory]::CreateDirectory((Split-Path -Parent $result)) | Out-Null
 $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
 $worktreeStatus = @(& git -C $repoRoot status --short)
 $worktreeDirty = $worktreeStatus.Count -gt 0

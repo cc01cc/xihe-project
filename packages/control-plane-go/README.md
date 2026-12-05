@@ -214,6 +214,54 @@ the frozen AsyncAPI metadata. Subscription filter shape remains research-only;
 subscription schema but are not yet exposed by the OpenAPI automation-filter
 face.
 
+## Capability status check
+
+The cross-language inventory is `conformance/capabilities.json`. It keeps the
+implemented research slice, known gaps, and unverified production behavior
+separate for Go and MoonBit. It does not produce one aggregate "conformant"
+claim.
+
+```powershell
+./scripts/conformance-status.ps1
+```
+
+Pass `-RunId <id>` to inspect a fresh, non-overwriting result bundle created
+under each package's `conformance/results/raw/<id>/` directory. The checker
+compares stable case IDs and statuses with the checked-in result files; volatile
+timestamps, ports, request IDs, and database-generated IDs are not compared.
+Database probes without an isolated DSN remain explicitly unverified for that
+run.
+
+Create a fresh non-database result bundle from the Go package root:
+
+```powershell
+$runId = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
+$goOut = Join-Path (Get-Location) "conformance/results/raw/$runId"
+$moonRoot = (Resolve-Path ..\control-plane-moonbit).Path
+$moonOut = Join-Path $moonRoot "conformance/results/raw/$runId"
+if ((Test-Path $goOut) -or (Test-Path $moonOut)) { throw "Run ID already exists" }
+New-Item -ItemType Directory -Force -Path $goOut, $moonOut | Out-Null
+go run ./cmd/xh-go-cp-http-conformance -out (Join-Path $goOut 'http-basic.json')
+go run ./cmd/xh-go-cp-auth-conformance -out (Join-Path $goOut 'auth-policy.json')
+go run ./cmd/xh-go-cp-event-conformance -out (Join-Path $goOut 'event-catalog.json')
+Push-Location $moonRoot
+try {
+  ./scripts/build.ps1
+  ./scripts/jwt-conformance.ps1 -ResultPath (Join-Path $moonOut 'jwt-fixtures.json')
+  ./scripts/event-conformance.ps1 -ResultPath (Join-Path $moonOut 'event-automation.json')
+  ./scripts/smoke.ps1 -SkipBuild -ResultPath (Join-Path $moonOut 'http-basic.json') -TempRoot (Join-Path $moonOut 'tmp/smoke')
+  ./scripts/go-http-compat.ps1 -SkipBuild -ResultPath (Join-Path $moonOut 'go-http-compat.json') -TempRoot (Join-Path $moonOut 'tmp/compat')
+} finally {
+  Pop-Location
+}
+./scripts/conformance-status.ps1 -RunId $runId
+```
+
+Go RAG/trigger and MoonBit PostgreSQL probes require isolated database
+configuration. The status checker reports their stored evidence as historical
+until those probes are explicitly rerun; it does not replace them with a
+no-DSN `SKIP`.
+
 ## Trigger outbox database probe
 
 `internal/triggerdb` is the GO-CP-004 database probe. It mirrors the V224/V231
