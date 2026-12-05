@@ -78,7 +78,7 @@ export const messages = {
                 team: "团队忙闲",
                 teamHint: "只显示时间块、归属与忙闲，不显示标题或参与者。",
                 availabilityHint:
-                    "左侧只分“我的日历 / 我负责的 Agent / 成员”三组；取消订阅只隐藏该日历的事件，团队忙闲仍只显示时间块与忙闲。",
+                    "左侧只分“我的日历 / 我负责的智能体 / 成员”三组；取消订阅只隐藏该日历的事件，团队忙闲仍只显示时间块与忙闲。",
                 identityFallback: "成员 {id}",
                 teamLoading: "团队忙闲加载中…",
                 today: "今天",

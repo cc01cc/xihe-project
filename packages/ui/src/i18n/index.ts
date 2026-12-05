@@ -59,6 +59,7 @@ import { shardMessages as settingsLlmProviderMessages } from "./messages/setting
 import { shardMessages as settingsPreferencesMessages } from "./messages/settings-preferences";
 import { shardMessages as settingsPresetsMessages } from "./messages/settings-presets";
 import { shardMessages as settingsInstanceDataMessages } from "./messages/settings-instance-data";
+import { shardMessages as settingsResourcesMessages } from "./messages/settings-resources";
 import { shardMessages as settingsObservabilityMessages } from "./messages/settings-observability";
 import { shardMessages as workspaceShellMessages } from "./messages/workspace-shell";
 import { shardMessages as workspaceFilesMessages } from "./messages/workspace-files";
@@ -126,6 +127,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "settings", bundle: settingsPreferencesMessages },
     { root: "settings", bundle: settingsPresetsMessages },
     { root: "settings", bundle: settingsInstanceDataMessages },
+    { root: "settings", bundle: settingsResourcesMessages },
     { root: "settings", bundle: settingsObservabilityMessages },
     { bundle: settingsLlmMessages },
     { bundle: multimodalMessages },

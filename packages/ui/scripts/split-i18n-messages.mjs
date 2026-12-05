@@ -20,6 +20,11 @@
 //       消失则直接报错（丢键不是漂移）。
 //   node scripts/split-i18n-messages.mjs --shard all --check
 //     → 对 `messages/*.shards.json` 全部域逐个跑 --check；任一域 findings>0 即 exit 1。
+//   node scripts/split-i18n-messages.mjs --shard settings --split settings-resources:settings-instance-data:instanceResources --write
+//     → task-1972：从已落盘分片再拆一个子树到新分片。格式 `<目标文件>:<源文件>:<点路径>`；
+//       目标必须已在清单里登记，源文件必须是清单里的既有分片，点路径必须在该分片的 zh/en
+//       两个 locale 下都存在且形状相同。写入后源分片删除该子树、目标分片生成同根外壳；
+//       之后仍需 `--shard <domain> --write-manifest` 重算叶子数。
 //   node scripts/split-i18n-messages.mjs --selftest
 //     → task-1498：正反夹具，钉住生成器只写规范 locale 根键（`zh-Hans` / `en`），
 //       旧值 `zh-CN` / `en-US` 一律拒绝。1440 的根键规范化靠这里防复发。
@@ -337,6 +342,177 @@ function renderShardFile(manifest, group, locales) {
     ].join("\n");
 }
 
+/**
+ * task-1972：已落盘分片的子树拆分。
+ *
+ * <p>输入 `<目标文件>:<源文件>:<点路径>`。点路径从分片 `i18nRoot` 下的顶层键开始，
+ * 如 `instanceResources` 或 `instanceResources.mcpBudget`。源文件必须是清单已有的分片；
+ * 目标文件也必须已登记（否则 `--write-manifest` 找不到回填组）。生成后的目标文件仍带
+ * 同一个 `i18nRoot`，由 manifest 回填把新键登记进目标组。</p>
+ *
+ * <p>这里只做结构搬移：源码切片按 TypeScript AST 的原位置提取，键名/值/前导注释
+ * 不自造。删源与插目标都使用同一段原文本；插入目标时按目标 locale 的节点位置生成
+ * 合法逗号/缩进，不产生 `i18nRoot: "..."` 之外的额外包装。</p>
+ */
+function parseSplitSpec(spec) {
+    const parts = spec.split(":");
+    if (parts.length !== 3 || parts.some((part) => part.trim() === "")) {
+        throw new Error(
+            "[split-i18n] --split 需要 <目标文件>:<源文件>:<点路径>（例如 " +
+                "settings-resources:settings-instance-data:instanceResources）",
+        );
+    }
+    const [targetFile, sourceFile, dottedPath] = parts.map((part) => part.trim());
+    const pathParts = dottedPath.split(".");
+    if (pathParts.some((part) => part === "")) {
+        throw new Error(`[split-i18n] --split 路径不合法：${dottedPath}`);
+    }
+    return { targetFile, sourceFile, pathParts };
+}
+
+function readShardSubtree(source, filePath, pathParts) {
+    const sourceFile = ts.createSourceFile(
+        filePath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    const literal = findMessagesLiteral(sourceFile, "shardMessages");
+    if (!literal) throw new Error(`[split-i18n] ${filePath} 没有 shardMessages 对象`);
+    const byLocale = {};
+    for (const localeProp of literal.properties) {
+        if (
+            !ts.isPropertyAssignment(localeProp) ||
+            !ts.isObjectLiteralExpression(localeProp.initializer)
+        ) {
+            throw new Error(`[split-i18n] ${filePath} 的 locale 不是对象字面量`);
+        }
+        const locale = propertyName(localeProp.name, sourceFile);
+        let current = localeProp.initializer;
+        let node = null;
+        for (const part of pathParts) {
+            const prop = current.properties.find(
+                (item) =>
+                    ts.isPropertyAssignment(item) && propertyName(item.name, sourceFile) === part,
+            );
+            if (!prop) {
+                throw new Error(
+                    `[split-i18n] ${filePath} 的 ${locale} 下找不到 ${pathParts.join(".")}`,
+                );
+            }
+            node = prop;
+            if (!ts.isObjectLiteralExpression(prop.initializer)) {
+                throw new Error(
+                    `[split-i18n] ${filePath} 的 ${locale} 下 ${pathParts.join(".")} 不是对象`,
+                );
+            }
+            current = prop.initializer;
+        }
+        byLocale[locale] = {
+            text: source.slice(node.getFullStart(), node.getEnd()),
+            removeStart: node.getFullStart(),
+            removeEnd: node.getEnd(),
+        };
+    }
+    return byLocale;
+}
+
+function applyPatches(source, patches) {
+    const ordered = [...patches].sort((a, b) => b.at - a.at);
+    let text = source;
+    for (const patch of ordered) {
+        text = text.slice(0, patch.at) + patch.text + text.slice(patch.end ?? patch.at);
+    }
+    return text;
+}
+
+function applyRemovePatches(source, patches) {
+    return applyPatches(source, patches);
+}
+
+function removePatch(source, node) {
+    let from = node.removeStart;
+    while (from > 0 && /\s/.test(source[from - 1])) from -= 1;
+    let to = node.removeEnd;
+    while (to < source.length && /\s/.test(source[to])) to += 1;
+    if (source[to] === ",") to += 1;
+    return { at: from, end: to, text: "" };
+}
+
+function planSplit(manifest, spec, messagesDir = MESSAGES_DIR) {
+    const { targetFile, sourceFile, pathParts } = parseSplitSpec(spec);
+    if (targetFile === sourceFile) {
+        throw new Error("[split-i18n] 目标分片与源分片不能相同");
+    }
+    const declared = manifest.groups.map((group) => group.file);
+    if (!declared.includes(targetFile)) {
+        throw new Error(`[split-i18n] 目标分片 ${targetFile} 未登记在清单里，无法回填`);
+    }
+    if (!declared.includes(sourceFile)) {
+        throw new Error(`[split-i18n] 源分片 ${sourceFile} 未登记在清单里`);
+    }
+    const sourcePath = path.join(messagesDir, `${sourceFile}.ts`);
+    const targetPath = path.join(messagesDir, `${targetFile}.ts`);
+    const sourceText = fs.readFileSync(sourcePath, "utf8");
+    const targetText = fs.existsSync(targetPath)
+        ? fs.readFileSync(targetPath, "utf8")
+        : renderShardFile(
+              manifest,
+              manifest.groups.find((group) => group.file === targetFile),
+              { [ZH]: new Map(), [EN]: new Map() },
+          );
+    const subtree = readShardSubtree(sourceText, sourcePath, pathParts);
+    if (!subtree[ZH] || !subtree[EN]) {
+        throw new Error(`[split-i18n] ${sourceFile} 缺一个 locale 的 ${pathParts.join(".")}`);
+    }
+    const sourceAfter = applyRemovePatches(sourceText, [
+        removePatch(sourceText, subtree[ZH]),
+        removePatch(sourceText, subtree[EN]),
+    ]);
+    const targetFileSource = ts.createSourceFile(
+        targetPath,
+        targetText,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    const targetLiteral = findMessagesLiteral(targetFileSource, "shardMessages");
+    if (!targetLiteral) throw new Error(`[split-i18n] ${targetFile} 没有 shardMessages 对象`);
+    const targetLocales = {};
+    for (const localeProp of targetLiteral.properties) {
+        if (ts.isPropertyAssignment(localeProp)) {
+            targetLocales[propertyName(localeProp.name, targetFileSource)] = localeProp.initializer;
+        }
+    }
+    const targetAfter = applyInsertPatches(
+        targetText,
+        targetLocales[ZH],
+        targetLocales[EN],
+        subtree[ZH].text,
+        subtree[EN].text,
+    );
+    return { sourcePath, targetPath, sourceAfter, targetAfter, pathParts };
+}
+
+function applyInsertPatches(source, zhNode, enNode, zhText, enText) {
+    const ordered = [
+        { node: zhNode, text: zhText },
+        { node: enNode, text: enText },
+    ].sort((a, b) => b.node.getEnd() - a.node.getEnd());
+    let target = source;
+    for (const item of ordered) {
+        const close = item.node.getEnd() - 1;
+        const head = target.slice(0, close);
+        const trimmed = head.trimEnd();
+        const contentEnd = trimmed.endsWith(",") ? trimmed.length - 1 : trimmed.length;
+        const hasContent = /[}\w"']$/.test(trimmed.slice(0, contentEnd));
+        const insert = (hasContent ? ",\n" : "\n") + "        " + item.text.trim() + "\n    ";
+        target = target.slice(0, close) + insert + target.slice(close);
+    }
+    return target;
+}
+
 /** 清单 ↔ 源文件三向覆盖：每个源键恰好归一个组；组内键不少于 SHARD_MIN_KEYS。 */
 function planShardGroups(manifest, extracted) {
     const grouped = manifest.groups.flatMap((group) => group.keys);
@@ -525,8 +701,8 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
     const beforeLeaves = raw.expectedLeaves;
     raw.expectedLeaves = leavesByLocale[ZH];
     raw.$comment = String(raw.$comment ?? "").replace(
-        /--shard <domain> --write 消费/,
-        "--shard <domain> --write 消费、--write-manifest 回填",
+        /--write 消费[^；。]*/,
+        "--write 消费、--write-manifest 回填",
     );
     fs.writeFileSync(manifestPath, JSON.stringify(raw, null, 4) + "\n", "utf8");
     return { domain, beforeLeaves, afterLeaves: raw.expectedLeaves, appended };
@@ -584,6 +760,69 @@ function runShardMode(options) {
         );
         manifest = readShardManifest(options.shard, messagesDir);
         if (!options.check && !options.write) return;
+    }
+    if (options.split) {
+        const planned = planSplit(manifest, options.split, messagesDir);
+        console.log(
+            `[split-i18n] split=${planned.pathParts.join(".")} ` +
+                `source=${path.basename(planned.sourcePath)} target=${path.basename(planned.targetPath)}`,
+        );
+        if (!options.write) {
+            console.log("[split-i18n] 未传 --write，只打印拆分计划。");
+            return;
+        }
+        fs.writeFileSync(planned.sourcePath, planned.sourceAfter, "utf8");
+        fs.writeFileSync(planned.targetPath, planned.targetAfter, "utf8");
+        console.log(
+            "[split-i18n] 已写子树拆分；下一步跑 --shard " + options.shard + " --write-manifest",
+        );
+        return;
+    }
+    if (options.normalizeShard) {
+        const filePath = path.join(messagesDir, `${options.normalizeShard}.ts`);
+        const group = manifest.groups.find((item) => item.file === options.normalizeShard);
+        if (!group) throw new Error(`[split-i18n] ${options.normalizeShard} 不在清单里`);
+        if (!fs.existsSync(filePath))
+            throw new Error(`E_MISSING_SHARD ${options.normalizeShard}.ts`);
+        const source = fs.readFileSync(filePath, "utf8");
+        const sourceFile = ts.createSourceFile(
+            filePath,
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TS,
+        );
+        const literal = findMessagesLiteral(sourceFile, "shardMessages");
+        if (!literal) throw new Error(`[split-i18n] ${options.normalizeShard} 没有 shardMessages`);
+        const extractedLocales = {};
+        for (const localeProp of literal.properties) {
+            if (
+                !ts.isPropertyAssignment(localeProp) ||
+                !ts.isObjectLiteralExpression(localeProp.initializer)
+            ) {
+                throw new Error(`[split-i18n] ${options.normalizeShard} 的 locale 不是对象字面量`);
+            }
+            const locale = propertyName(localeProp.name, sourceFile);
+            const byKey = new Map();
+            for (const prop of localeProp.initializer.properties) {
+                if (!ts.isPropertyAssignment(prop)) continue;
+                const key = propertyName(prop.name, sourceFile);
+                byKey.set(key, source.slice(prop.getFullStart(), prop.getEnd()));
+            }
+            extractedLocales[locale] = byKey;
+        }
+        const content = renderShardFile(manifest, group, extractedLocales);
+        console.log(
+            `[split-i18n] normalize=${options.normalizeShard} keys=${group.keys.length} ` +
+                `lines=${content.split("\n").length - 1}`,
+        );
+        if (!options.write) {
+            console.log("[split-i18n] 未传 --write，只打印规范化结果。");
+            return;
+        }
+        fs.writeFileSync(filePath, content, "utf8");
+        console.log("[split-i18n] 已规范化分片");
+        return;
     }
     if (options.check) {
         const { findings, leaves } = checkShardFiles(manifest, messagesDir);
@@ -719,6 +958,54 @@ export function selftest() {
     }
     expect("旧根键源必须被拒绝（不留双向兼容）", rejected);
 
+    /* task-1972：子树拆分的正反夹具（临时目录，不碰产品树）。 */
+    const splitTmp = fs.mkdtempSync(path.join(os.tmpdir(), "xh-shard-split-"));
+    try {
+        const dir = path.join(splitTmp, "messages");
+        fs.mkdirSync(dir);
+        const manifestPath = path.join(dir, "settings.shards.json");
+        const manifest = {
+            $comment: "fixture",
+            domain: "settings",
+            root: "settings",
+            expectedLeaves: 2,
+            groups: [
+                { file: "settings-a", family: "a", keys: ["a"] },
+                { file: "settings-b", family: "b", keys: ["b"] },
+            ],
+        };
+        const sourceText =
+            'export const i18nRoot = "settings";\n' +
+            "export const shardMessages = {\n" +
+            `    "${ZH}": {\n        a: { x: "甲" },\n        b: { y: "乙" },\n    },\n` +
+            `    "${EN}": {\n        a: { x: "A" },\n        b: { y: "B" },\n    },\n` +
+            "};\n";
+        const targetText =
+            'export const i18nRoot = "settings";\n' +
+            "export const shardMessages = {\n" +
+            `    "${ZH}": {\n    },\n` +
+            `    "${EN}": {\n    },\n` +
+            "};\n";
+        fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 4) + "\n", "utf8");
+        fs.writeFileSync(path.join(dir, "settings-a.ts"), sourceText, "utf8");
+        fs.writeFileSync(path.join(dir, "settings-b.ts"), targetText, "utf8");
+        const planned = planSplit(manifest, "settings-b:settings-a:b", dir);
+        expect("拆出后源分片不再声明 b", !planned.sourceAfter.includes("b:"), planned.sourceAfter);
+        expect(
+            "拆出后目标分片同根保留 b",
+            planned.targetAfter.includes("b:") && planned.targetAfter.includes("i18nRoot"),
+            planned.targetAfter,
+        );
+        expect(
+            "拆出后目标分片可解析",
+            ts.createSourceFile("x.ts", planned.targetAfter, ts.ScriptTarget.Latest, true)
+                .parseDiagnostics.length === 0,
+            planned.targetAfter,
+        );
+    } finally {
+        fs.rmSync(splitTmp, { recursive: true, force: true });
+    }
+
     /* task-1500：清单回填正反两向（临时目录，不碰产品树）。 */
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "xh-shard-manifest-"));
     try {
@@ -789,11 +1076,15 @@ function parseArgs(argv) {
         i18nDir: null,
         selftest: false,
         writeManifest: false,
+        split: null,
+        normalizeShard: null,
     };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--write") options.write = true;
         else if (arg === "--write-manifest") options.writeManifest = true;
+        else if (arg === "--split") options.split = argv[++i];
+        else if (arg === "--normalize-shard") options.normalizeShard = argv[++i];
         else if (arg === "--check") options.check = true;
         else if (arg === "--selftest") options.selftest = true;
         else if (arg === "--shard") options.shard = argv[++i];
@@ -828,6 +1119,8 @@ async function main() {
         console.log(
             "用法：node scripts/split-i18n-messages.mjs [--write] [--evidence <dir>]\n" +
                 "      node scripts/split-i18n-messages.mjs --shard <domain> [--write|--check]\n" +
+                "      node scripts/split-i18n-messages.mjs --shard <domain> --split <target:source:path> [--write]\n" +
+                "      node scripts/split-i18n-messages.mjs --shard <domain> --normalize-shard <file> [--write]\n" +
                 "      node scripts/split-i18n-messages.mjs --selftest",
         );
         return;
