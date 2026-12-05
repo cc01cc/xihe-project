@@ -526,11 +526,7 @@
         {
             "file": "settings-resources",
             "family": "设置区资源：错误面分组、知识库/技能与实例资源（含 MCP 服务器与预算）",
-            "keys": [
-                "errorSurface",
-                "skills",
-                "instanceResources"
-            ]
+            "keys": ["errorSurface", "skills", "instanceResources"]
         },
         {
             "file": "settings-observability",
