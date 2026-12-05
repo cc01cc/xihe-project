@@ -5,6 +5,9 @@ import { createPinia, setActivePinia } from "pinia";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../i18n";
 import WorkspaceMembersPanel from "../components/WorkspaceMembersPanel.vue";
+import { expectModalDialog } from "../../../test-utils/modalDialog";
+import { useAuthStore } from "../../../stores/auth";
+import { setSelectValue } from "../../../test-utils/select";
 
 /**
  * PLAN-0773 M4-3（task-236）`/workspace/:id/members` 的机器判据：
@@ -187,6 +190,32 @@ function mockMembersWithOneHuman() {
     });
 }
 
+function mockMembersWithHumans(members: Array<Record<string, unknown>>) {
+    return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url =
+                typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+            parsed = new URL(url, "http://localhost");
+        if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
+            return Promise.resolve(new Response(JSON.stringify(members), { status: 200 }));
+        }
+        return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+}
+
+function grantWorkspaceAdmin() {
+    const auth = useAuthStore();
+    auth.user = {
+        id: "u1",
+        email: "owner@test.com",
+        capabilities: {
+            isInstanceAdmin: false,
+            isInstanceSuper: false,
+            workspaceAdminOf: [WORKSPACE_ID],
+        },
+    } as never;
+    auth.workspace = { id: WORKSPACE_ID, name: "Ws", workspaceRole: "OWNER" } as never;
+}
+
 beforeEach(() => {
     document.body.innerHTML = "";
     setActivePinia(createPinia());
@@ -332,6 +361,243 @@ describe("合并的成员列表（task-1410 N1）", () => {
         expect(
             wrapper.get('[data-testid="agents-panel-stub"]').attributes("data-expand-principal"),
         ).toBe("principal-123");
+        wrapper.unmount();
+    });
+});
+
+describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec）", () => {
+    it("列表渲染人类身份字段与角色，加人表单不再重复渲染列表", async () => {
+        mockMembersWithHumans([
+            {
+                userId: "u-owner",
+                username: "owner",
+                name: "Owner",
+                email: "owner@example.com",
+                role: "OWNER",
+                createdAt: "2026-01-02T03:04:05Z",
+            },
+            {
+                userId: "u-editor",
+                username: "editor",
+                name: "Editor",
+                email: "editor@example.com",
+                role: "EDITOR",
+                createdAt: "2026-01-03T03:04:05Z",
+            },
+        ]);
+        const wrapper = await mountPage();
+
+        expect(wrapper.findAll('[data-testid="ws-members-row"]')).toHaveLength(2);
+        expect(wrapper.text()).toContain("owner");
+        expect(wrapper.text()).toContain("editor@example.com");
+        expect(wrapper.findComponent(WorkspaceMembersPanel).text()).not.toContain(
+            "editor@example.com",
+        );
+        wrapper.unmount();
+    });
+
+    it("加载态显示成员加载文案，不先渲染空态或表格", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.href
+                          : input.url,
+                parsed = new URL(url, "http://localhost");
+            if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
+                return new Promise<Response>(() => {});
+            }
+            return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+        });
+        const wrapper = await mountPage();
+
+        const busy = wrapper.get('[aria-busy="true"]');
+        expect(busy.text()).toContain(i18n.global.t("workspace.membersLoading"));
+        expect(wrapper.find('[data-testid="workspace-members-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="ws-members-empty"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("列表错误显示本地化主文案与稳定错误码，不泄露后端 detail", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.href
+                          : input.url,
+                parsed = new URL(url, "http://localhost");
+            if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
+                return Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            status: 500,
+                            code: "WORKSPACE_INTERNAL",
+                            detail: "SQLSTATE 42P01 backend exploded",
+                        }),
+                        { status: 500, headers: { "Content-Type": "application/problem+json" } },
+                    ),
+                );
+            }
+            return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+        });
+        const wrapper = await mountPage();
+
+        const error = wrapper.get('[data-testid="ws-members-error"]');
+        expect(error.text()).toContain(i18n.global.t("workspace.membersLoadFailed"));
+        expect(wrapper.get('[data-testid="ws-members-error-code"]').text()).toContain(
+            "WORKSPACE_INTERNAL",
+        );
+        expect(wrapper.text()).not.toContain("SQLSTATE 42P01 backend exploded");
+        wrapper.unmount();
+    });
+
+    it("非 ApiError 的英文异常不得成为列表主文案", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+            const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.href
+                          : input.url,
+                parsed = new URL(url, "http://localhost");
+            if (parsed.pathname.endsWith(`/workspaces/${WORKSPACE_ID}/members`)) {
+                return Promise.reject(
+                    new Error("Backend exploded: permission denied for table members"),
+                );
+            }
+            return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+        });
+        const wrapper = await mountPage();
+
+        const error = wrapper.get('[data-testid="ws-members-error"]');
+        expect(error.text()).toContain(i18n.global.t("workspace.membersLoadFailed"));
+        expect(wrapper.text()).not.toContain("Backend exploded");
+        expect(wrapper.find('[data-testid="ws-members-error-code"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("唯一所有者行不渲染空角色选择器，移除入口禁用并给出原因", async () => {
+        mockMembersWithHumans([
+            {
+                userId: "u-owner",
+                username: "owner",
+                name: "Owner",
+                email: "owner@example.com",
+                role: "OWNER",
+                createdAt: "2026-01-02T03:04:05Z",
+            },
+        ]);
+        grantWorkspaceAdmin();
+        const wrapper = await mountPage();
+        const ownerRow = wrapper.get('[data-testid="ws-members-row"]');
+
+        expect(ownerRow.findAll('[data-slot="select-trigger"]')).toHaveLength(0);
+        const removeButton = ownerRow.get('[data-testid="ws-members-remove-u-owner"]');
+        expect(removeButton.attributes("disabled")).toBeDefined();
+        expect(removeButton.attributes("title")).toBe(i18n.global.t("workspace.membersLastOwner"));
+        wrapper.unmount();
+    });
+
+    it("非最后一名 OWNER 的移除按钮保持可用", async () => {
+        mockMembersWithHumans([
+            {
+                userId: "u-owner-1",
+                username: "owner1",
+                name: "Owner One",
+                email: "owner1@example.com",
+                role: "OWNER",
+                createdAt: "2026-01-02T03:04:05Z",
+            },
+            {
+                userId: "u-owner-2",
+                username: "owner2",
+                name: "Owner Two",
+                email: "owner2@example.com",
+                role: "OWNER",
+                createdAt: "2026-01-03T03:04:05Z",
+            },
+        ]);
+        grantWorkspaceAdmin();
+        const wrapper = await mountPage();
+
+        const removeButtons = wrapper.findAll('[data-testid^="ws-members-remove-"]');
+        expect(removeButtons).toHaveLength(2);
+        for (const button of removeButtons) {
+            expect(button.attributes("disabled")).toBeUndefined();
+        }
+        wrapper.unmount();
+    });
+
+    it("普通成员行的角色下拉可修改为更窄角色", async () => {
+        const fetchSpy = mockMembersWithHumans([
+            {
+                userId: "u-editor",
+                username: "editor",
+                name: "Editor",
+                email: "editor@example.com",
+                role: "EDITOR",
+                createdAt: "2026-01-03T03:04:05Z",
+            },
+        ]);
+        grantWorkspaceAdmin();
+        const wrapper = await mountPage();
+        const callsBefore = fetchSpy.mock.calls.length;
+
+        await setSelectValue(wrapper, '[data-testid="ws-members-role-u-editor"]', "VIEWER");
+        await flushPromises();
+
+        const patchCall = fetchSpy.mock.calls
+            .slice(callsBefore)
+            .find(([, init]) => init?.method === "PATCH");
+        expect(patchCall, "改角色必须调用 PATCH 成员接口").toBeDefined();
+        const patchUrl = String(
+            typeof patchCall?.[0] === "string" ? patchCall[0] : patchCall?.[0]?.url,
+        );
+        expect(patchUrl).toContain(`/workspaces/${WORKSPACE_ID}/members/u-editor`);
+        expect(String(patchCall?.[1]?.body)).toContain('"role":"VIEWER"');
+        wrapper.unmount();
+    });
+
+    it("移除入口保持中性，确认弹窗承担危险视觉并调用删除接口", async () => {
+        const fetchSpy = mockMembersWithHumans([
+            {
+                userId: "u-editor",
+                username: "editor",
+                name: "Editor",
+                email: "editor@example.com",
+                role: "EDITOR",
+                createdAt: "2026-01-03T03:04:05Z",
+            },
+        ]);
+        grantWorkspaceAdmin();
+        const wrapper = await mountPage();
+        const rowRemove = wrapper.get('[data-testid="ws-members-remove-u-editor"]');
+
+        expect(rowRemove.attributes("data-variant")).toBe("outline");
+        expect(rowRemove.text()).toBe(i18n.global.t("workspace.membersRemove"));
+        await rowRemove.trigger("click");
+        await flushPromises();
+
+        expectModalDialog(
+            "ws-members-remove-confirm",
+            "alertdialog",
+            i18n.global.t("workspace.membersRemoveTitle"),
+        );
+        const confirm = document.body.querySelector(
+            '[data-testid="ws-members-remove-btn"]',
+        ) as HTMLButtonElement | null;
+        expect(confirm?.getAttribute("data-variant")).toBe("destructive");
+        confirm?.click();
+        await flushPromises();
+
+        const deleteCall = fetchSpy.mock.calls.find(([, init]) => init?.method === "DELETE");
+        expect(deleteCall).toBeDefined();
+        const deleteUrl = String(
+            typeof deleteCall?.[0] === "string" ? deleteCall[0] : deleteCall?.[0]?.url,
+        );
+        expect(deleteUrl).toContain(`/workspaces/${WORKSPACE_ID}/members/u-editor`);
         wrapper.unmount();
     });
 });
