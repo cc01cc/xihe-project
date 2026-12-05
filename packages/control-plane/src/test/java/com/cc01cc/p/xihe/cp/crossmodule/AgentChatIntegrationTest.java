@@ -345,9 +345,9 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     }
 
     @Test
-    void chatForwardsRunOverridesResolvedFromUserAndWorkspaceLayers() {
+    void chatForwardsOnlyTheAdmissionFrozenRunConfig() {
         String sessionId = UUID.randomUUID().toString();
-        createAgentSession(sessionId, "Agent override test");
+        createAgentSession(sessionId, "Agent runConfig test");
         UUID uid = UUID.fromString(userId);
         UUID wid = UUID.fromString(workspaceId);
         configService.putLayer("user", "model-config",
@@ -356,18 +356,19 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 Map.of("userName", "Alice"), "test", uid, null);
         configService.putLayer("user", "rag",
                 Map.of("chunkSize", "512"), "test", uid, null);
-        // PLAN-0485: the embedding domain is a whole-unit profile and no longer
-        // participates in Chat userOverrides/workspaceOverrides.
-        // D-1122 / PLAN-0766 T2.4 (cp-2): the four model domains (model-config among them)
-        // LEFT the workspace layer by design, so the old workspace-layer model-config premise
-        // of this test now refuses -- pinned here. The only workspace-writable domain the chat
-        // run-override resolution still forwards to the Agent is agent-config.
+        // PLAN-0485: the embedding domain is a whole-unit profile and never travels as a layer
+        // override. D-1122 / PLAN-0766 T2.4 (cp-2): the four model domains LEFT the workspace
+        // layer by design; agent-config is the only surviving workspace-writable chat domain.
         ConfigService.ConfigAccessException refused = assertThrows(ConfigService.ConfigAccessException.class,
                 () -> configService.putLayer("workspace", "model-config",
                         Map.of("modelParams", "{\"m-1\":{\"temperature\":0.2}}"), "test", uid, wid));
         assertTrue(refused.getMessage().contains("workspace layer"), refused.getMessage());
         configService.putLayer("workspace", "agent-config",
                 Map.of("useRegistry", "true"), "test", uid, wid);
+        String participantId = sessionParticipantService
+                .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
+                .orElseThrow()
+                .toString();
 
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/chat"))
                 .willReturn(aResponse()
@@ -378,9 +379,10 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         Map<String, Object> body = Map.of(
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
-                "content", "Hello overrides",
+                "content", "Hello runConfig",
                 "userId", userId,
-                "workspaceId", workspaceId
+                "workspaceId", workspaceId,
+                "toParticipantIds", List.of(participantId)
         );
 
         ResponseEntity<Map> response = restClient.exchange(
@@ -397,17 +399,21 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         }
 
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
-                .withRequestBody(matchingJsonPath(
-                        "$.userOverrides['model-config'].modelParams",
-                        equalTo("{\"m-1\":{\"temperature\":0.5}}")))
-                .withRequestBody(matchingJsonPath(
-                        "$.userOverrides['agent-profile'].userName", equalTo("Alice")))
-                .withRequestBody(matchingJsonPath(
-                        "$.userOverrides['rag'].chunkSize", equalTo("512")))
-                // T2.4: no workspace-layer model-config override exists or travels anymore;
-                // agent-config is the surviving workspace-layer override domain.
-                .withRequestBody(matchingJsonPath(
-                        "$.workspaceOverrides['agent-config'].useRegistry", equalTo("true"))));
+                .withRequestBody(matchingJsonPath("$.runConfig.values"))
+                .withRequestBody(matchingJsonPath("$.runConfig.digest"))
+                .withRequestBody(matchingJsonPath("$.runConfig.boundsRevision")));
+
+        String forwarded = wireMock.findAll(postRequestedFor(urlEqualTo("/internal/v1/agent/chat")))
+                .getFirst().getBodyAsString();
+        JsonNode payload = objectMapper.readTree(forwarded);
+        assertTrue(payload.path("runConfig").path("values").isObject(),
+                "runConfig.values must carry the frozen per-domain value map");
+        assertFalse(payload.path("runConfig").path("digest").asText("").isBlank());
+        assertFalse(payload.path("runConfig").path("boundsRevision").asText("").isBlank());
+        assertFalse(payload.has("userOverrides"),
+                "the dispatch payload must not restore the retired userOverrides field");
+        assertFalse(payload.has("workspaceOverrides"),
+                "the dispatch payload must not restore the retired workspaceOverrides field");
 
         configService.deleteKey("user", "model-config", "modelParams", "test", uid, null);
         configService.deleteKey("user", "agent-profile", "userName", "test", uid, null);

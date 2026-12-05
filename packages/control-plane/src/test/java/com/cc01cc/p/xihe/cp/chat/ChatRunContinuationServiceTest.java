@@ -31,6 +31,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -110,6 +111,36 @@ class ChatRunContinuationServiceTest {
         assertEquals("alpha", child.getSkillsSnapshot().path("items").get(0).path("name").asText());
         assertEquals("frozen", source.getSkillsSnapshot().path("snapshotSource").asText(),
                 "inheritance must not rewrite the parent record");
+    }
+
+    /**
+     * task-1972: the child continues the parent's frozen configuration, and the entity setter
+     * deep-copies it. Mutating the child must never rewrite what the parent already dispatched.
+     */
+    @Test
+    void childInheritsTheParentConfigSnapshotWithoutSharingItsMutableTree() throws Exception {
+        stubNewChildCreation();
+        ObjectMapper mapper = new ObjectMapper();
+        source.setConfigSnapshot(mapper.readTree(
+                "{\"values\":{\"agent-config.runMaxTokens\":{\"v\":\"500000\","
+                        + "\"src\":\"instance\"}},\"digest\":\"fixture-digest\","
+                        + "\"boundsRevision\":\"fixture-bounds\"}"));
+
+        service.continueRun(SOURCE_RUN_ID, USER_ID, WORKSPACE_ID, "continuation-key",
+                new ChatRunContinuationRequest(ChatRunContinuationRequest.RESUME_PENDING, null));
+
+        ChatRun child = savedChild();
+        assertEquals(source.getConfigSnapshot(), child.getConfigSnapshot(),
+                "the continuation must inherit the parent Run's frozen document verbatim");
+        assertNotSame(source.getConfigSnapshot(), child.getConfigSnapshot(),
+                "ChatRun.setConfigSnapshot must deep-copy, not alias the parent mutable tree");
+
+        ((tools.jackson.databind.node.ObjectNode) child.getConfigSnapshot())
+                .putObject("values").putObject("agent-config.runMaxTokens").put("v", "mutated");
+
+        assertEquals("500000", source.getConfigSnapshot()
+                .path("values").path("agent-config.runMaxTokens").path("v").asText(),
+                "a child-side mutation must not leak back into the parent");
     }
 
     @Test

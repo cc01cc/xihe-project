@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.chat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.slf4j.Logger;
@@ -36,16 +35,13 @@ public class ContextFingerprintRecorder {
 
     private final ChatRunRepository chatRunRepository;
     private final ContextProjectionService projectionService;
-    private final ConfigService configService;
     private final ObjectMapper objectMapper;
 
     public ContextFingerprintRecorder(ChatRunRepository chatRunRepository,
                                       ContextProjectionService projectionService,
-                                      ConfigService configService,
                                       ObjectMapper objectMapper) {
         this.chatRunRepository = chatRunRepository;
         this.projectionService = projectionService;
-        this.configService = configService;
         this.objectMapper = objectMapper;
     }
 
@@ -73,7 +69,7 @@ public class ContextFingerprintRecorder {
             return;
         }
         try {
-            ObjectNode document = workspaceEnabled(input.userId(), input.workspaceId())
+            ObjectNode document = workspaceEnabled(input)
                     ? buildDocument(input)
                     : ContextFingerprintCalculator.disabled();
             write(input.runId(), document);
@@ -123,11 +119,6 @@ public class ContextFingerprintRecorder {
         }
     }
 
-    /** History = the stored projection's messages *before* this turn (the Agent appends the prompt). */
-    private JsonNode historyMessages(String sessionId, String branchId) {
-        return projectionService.currentHistoryMessages(sessionId, branchId);
-    }
-
     private static Map<String, Object> attachments(Map<String, Object> outbound) {
         Map<String, Object> attachments = new LinkedHashMap<>();
         for (String key : List.of("images", "attachments", "pathMentions")) {
@@ -164,23 +155,27 @@ public class ContextFingerprintRecorder {
 
     /**
      * D5 workspace switch: {@code model-config.defaults.fingerprintEnabled}, default true.
-     * A broken config read must not disable observability silently, so it defaults to enabled.
+     *
+     * <p>task-1972: this reads the same frozen {@code runConfig} that dispatch sends. It must not
+     * resolve live configuration — an in-flight Run keeps the switch it was admitted with.</p>
      */
-    private boolean workspaceEnabled(String userId, String workspaceId) {
+    private boolean workspaceEnabled(RecordInput input) {
         try {
-            Map<String, String> domain = configService.resolveDomain(
-                    CONTEXT_POLICY_DOMAIN, uuidOrNull(userId), uuidOrNull(workspaceId));
-            if (domain == null) {
+            Map<String, Object> runConfig = input.runConfig();
+            if (runConfig == null) {
                 return true;
             }
-            String defaults = domain.get("defaults");
-            if (defaults == null || defaults.isBlank()) {
+            JsonNode defaults = objectMapper.valueToTree(runConfig)
+                    .path("values").path(CONTEXT_POLICY_DOMAIN).path("defaults");
+            if (defaults.isMissingNode() || defaults.isNull()) {
                 return true;
             }
-            JsonNode flag = objectMapper.readTree(defaults).path(FINGERPRINT_FLAG);
+            JsonNode flag = defaults.isTextual()
+                    ? objectMapper.readTree(defaults.asText()).path(FINGERPRINT_FLAG)
+                    : defaults.path(FINGERPRINT_FLAG);
             return !flag.isBoolean() || flag.asBoolean();
         } catch (RuntimeException exception) {
-            log.warn("[CONTEXT-FINGERPRINT] event=config_read_failed default=enabled reason={}",
+            log.warn("[CONTEXT-FINGERPRINT] event=run_config_read_failed default=enabled reason={}",
                     exception.getClass().getSimpleName());
             return true;
         }
@@ -199,14 +194,4 @@ public class ContextFingerprintRecorder {
         }
     }
 
-    private static UUID uuidOrNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
-    }
 }

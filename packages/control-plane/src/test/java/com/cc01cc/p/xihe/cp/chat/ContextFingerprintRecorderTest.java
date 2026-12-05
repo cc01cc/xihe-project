@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,18 +39,16 @@ class ContextFingerprintRecorderTest {
 
     private ChatRunRepository chatRunRepository;
     private ContextProjectionService projectionService;
-    private ConfigService configService;
     private ContextFingerprintRecorder recorder;
 
     @BeforeEach
     void setUp() {
         chatRunRepository = mock(ChatRunRepository.class);
         projectionService = mock(ContextProjectionService.class);
-        configService = mock(ConfigService.class);
         when(chatRunRepository.recordContextFingerprint(org.mockito.ArgumentMatchers.any(),
                 anyString())).thenReturn(1);
         recorder = new ContextFingerprintRecorder(
-                chatRunRepository, projectionService, configService, new ObjectMapper());
+                chatRunRepository, projectionService, new ObjectMapper());
     }
 
     private static Map<String, Object> outbound() {
@@ -80,8 +76,6 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void recordsAllLayersAndKeepsToolsUnavailable() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -102,8 +96,6 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void volatileDispatchFieldsNeverEnterTheOutboundHash() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
         Map<String, Object> volatileChanged = new LinkedHashMap<>(outbound());
@@ -139,11 +131,8 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void workspaceSwitchStoresAnExplicitDisabledDocument() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any()))
-                .thenReturn(Map.of("defaults", "{\"fingerprintEnabled\":false}"));
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
-        recorder.recordFirstDispatch(recordInput());
+        recorder.recordFirstDispatch(disabledInput());
         verify(chatRunRepository).recordContextFingerprint(org.mockito.ArgumentMatchers.any(), json.capture());
         try {
             JsonNode document = new ObjectMapper().readTree(json.getValue());
@@ -158,8 +147,6 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void unreadableHistoryDegradesOnlyThatLayer() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenThrow(new IllegalStateException("projection unreadable"));
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -179,8 +166,6 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void calculatorFailureIsWrittenAsErrorAndNeverThrows() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
         Map<String, Object> brokenOutbound = new LinkedHashMap<>(outbound());
@@ -206,8 +191,6 @@ class ContextFingerprintRecorderTest {
 
     @Test
     void writeFailureIsSwallowed() {
-        when(configService.resolveDomain(eq("model-config"), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("defaults", "{}"));
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(new ObjectMapper().createArrayNode());
         when(chatRunRepository.recordContextFingerprint(org.mockito.ArgumentMatchers.any(), anyString()))
@@ -225,7 +208,10 @@ class ContextFingerprintRecorderTest {
     }
 
     /**
-     * BL-285 follow-up: the long-term guard for the whole class of "volatile field in a layer" bugs.
+     * task-1972: the run snapshot is the input, so the switch itself cannot be re-resolved live.
+     * The test below only varies timestamps and must still hash identically.
+     *
+     * <p>BL-285 follow-up: the long-term guard for the whole class of "volatile field in a layer" bugs.
      * Two dispatches over the SAME context state — only timestamps differ — must produce identical
      * layer hashes; any future payload field that changes per dispatch fails here instead of silently
      * turning a layer into "always changed".
@@ -318,5 +304,14 @@ class ContextFingerprintRecorderTest {
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID, template, skills, "hello",
                 componentSources, "system instructions",
                 Map.of("values", Map.of()), Map.of());
+    }
+
+    private static ContextFingerprintRecorder.RecordInput disabledInput() {
+        return new ContextFingerprintRecorder.RecordInput(
+                RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID,
+                recordInput().templateSnapshot(), recordInput().skillsSnapshot(), "hello",
+                recordInput().componentSources(), recordInput().instructions(),
+                Map.of("values", Map.of("model-config",
+                        Map.of("defaults", "{\"fingerprintEnabled\":false}"))), Map.of());
     }
 }
