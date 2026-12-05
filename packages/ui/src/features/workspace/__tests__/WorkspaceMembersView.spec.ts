@@ -154,6 +154,7 @@ async function mountPage(options: { agents?: Array<Record<string, unknown>> } = 
                     : AgentsPanelStub,
             },
         },
+        attachTo: document.body,
     });
     await flushPromises();
     return wrapper;
@@ -187,6 +188,7 @@ function mockMembersWithOneHuman() {
 }
 
 beforeEach(() => {
+    document.body.innerHTML = "";
     setActivePinia(createPinia());
     routeState.query = {};
     localStorage.clear();
@@ -335,7 +337,7 @@ describe("合并的成员列表（task-1410 N1）", () => {
 });
 
 describe("成员空态的可执行下一步（task-1953）", () => {
-    it("有管理权限时只给一个主行动，并聚焦既有加人输入", async () => {
+    it("有管理权限时只给一个主行动，点击后焦点落到既有加人输入", async () => {
         const auth = (await import("../../../stores/auth")).useAuthStore();
         auth.user = {
             id: "u1",
@@ -357,6 +359,8 @@ describe("成员空态的可执行下一步（task-1953）", () => {
         const input = wrapper.get('[data-testid="ws-members-add-input"]');
         expect((input.element as HTMLInputElement).disabled).toBe(false);
         expect(actions[0].attributes("type")).toBe("button");
+        await actions[0].trigger("click");
+        expect(document.activeElement).toBe(input.element);
         wrapper.unmount();
     });
 
@@ -378,6 +382,9 @@ describe("成员空态的可执行下一步（task-1953）", () => {
         expect(empty.get('[data-testid="ws-members-empty-readonly"]').text()).toContain(
             "仅工作区所有者可以管理成员",
         );
+        expect(document.activeElement).not.toBe(
+            wrapper.get('[data-testid="ws-members-add-input"]').element,
+        );
         wrapper.unmount();
     });
 
@@ -389,6 +396,9 @@ describe("成员空态的可执行下一步（task-1953）", () => {
         expect(empty.find('[data-testid="ws-members-empty-permissions"]').text()).toContain(
             i18n.global.t("common.loading"),
         );
+        const input = wrapper.get('[data-testid="ws-members-add-input"]');
+        expect((input.element as HTMLInputElement).disabled).toBe(true);
+        expect(document.activeElement).not.toBe(input.element);
         wrapper.unmount();
     });
 });

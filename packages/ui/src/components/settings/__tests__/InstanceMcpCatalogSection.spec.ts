@@ -234,7 +234,7 @@ describe("InstanceMcpCatalogSection", () => {
         wrapper.unmount();
     });
 
-    it("没有父级安装动作时给出明确资源页链接，不渲染死按钮", async () => {
+    it("没有父级安装动作时只给状态，不渲染安装按钮或重复链接", async () => {
         const wrapper = mountSection({ runtimeInstallAction: false, runtimeInstalled: false });
         await flushPromises();
 
@@ -242,13 +242,11 @@ describe("InstanceMcpCatalogSection", () => {
             wrapper.find('[data-testid="instance-mcp-catalog-runtime-blocker-install"]').exists(),
         ).toBe(false);
         expect(
-            wrapper
-                .get('[data-testid="instance-mcp-catalog-runtime-blocker-link"]')
-                .attributes("href"),
-        ).toBe("/resources/mcp");
-        const link = wrapper.find('[data-testid="instance-mcp-catalog-runtime-link-playwright"]');
-        expect(link.exists()).toBe(true);
-        expect(link.attributes("href")).toBe("/resources/mcp");
+            wrapper.get('[data-testid="instance-mcp-catalog-runtime-blocker-status"]').text(),
+        ).toContain(i18n.global.t("settings.mcpCatalog.unavailableRuntime"));
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-runtime-link-playwright"]').exists(),
+        ).toBe(false);
         wrapper.unmount();
     });
 

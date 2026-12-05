@@ -250,10 +250,35 @@ describe("我的技能面板（T2b.3）", () => {
         const action = empty.get("[data-testid='personal-skills-empty-create']");
         expect(action.text()).toContain(i18n.global.t("resources.skills.create.cta"));
         expect(wrapper.findAll("[data-testid='personal-skills-empty-create']")).toHaveLength(1);
+        expect(wrapper.find("[data-testid='personal-skills-create']").exists()).toBe(false);
 
         await action.trigger("click");
         await nextTick();
         expect(q("[data-testid='personal-skill-create-name']")).toBeTruthy();
+        wrapper.unmount();
+    });
+
+    it("已有列表时头部保留新建入口，空态主行动不再同屏出现", async () => {
+        authState.atoms.add("MANAGE_PERSONAL_SKILLS");
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        expect(wrapper.find("[data-testid='personal-skills-empty']").exists()).toBe(false);
+        expect(wrapper.find("[data-testid='personal-skills-create']").exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("读取失败时保留头部新建入口，不把接口失败变成空库", async () => {
+        authState.atoms.add("MANAGE_PERSONAL_SKILLS");
+        listPersonalSkills.mockRejectedValue(new Error("network down"));
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        expect(wrapper.find("[data-testid='personal-skills-error']").exists()).toBe(true);
+        expect(wrapper.find("[data-testid='personal-skills-empty']").exists()).toBe(false);
+        expect(wrapper.find("[data-testid='personal-skills-create']").exists()).toBe(true);
         wrapper.unmount();
     });
 

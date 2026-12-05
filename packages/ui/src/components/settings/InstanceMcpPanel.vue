@@ -593,8 +593,6 @@ async function confirmDelete(): Promise<void> {
                     :runtime-version="nodeRuntime?.probedVersion ?? nodeRuntime?.version ?? null"
                     :runtime-installed-bytes="nodeRuntime?.installedBytes ?? 0"
                     :runtime-busy="nodeRuntimeBusy || nodeRuntimeSubmitting"
-                    runtime-install-action
-                    @install-runtime="nodeRuntimeInstallConfirmOpen = true"
                     @added="load"
                 />
 

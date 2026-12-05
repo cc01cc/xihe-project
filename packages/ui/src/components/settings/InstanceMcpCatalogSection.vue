@@ -461,14 +461,13 @@ onMounted(() => {
                     <Plus v-else class="size-3.5" aria-hidden="true" />
                     {{ t("settings.mcpCatalog.add") }} Node.js
                 </Button>
-                <a
+                <span
                     v-else
-                    href="/resources/mcp"
-                    class="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                    data-testid="instance-mcp-catalog-runtime-blocker-link"
+                    class="text-xs text-muted-foreground"
+                    data-testid="instance-mcp-catalog-runtime-blocker-status"
                 >
-                    Node.js · /resources/mcp
-                </a>
+                    Node.js · {{ t("settings.mcpCatalog.unavailableRuntime") }}
+                </span>
             </div>
             <section
                 v-for="group in groups"
@@ -595,14 +594,6 @@ onMounted(() => {
                                         <Badge variant="outline" class="font-normal">
                                             {{ availabilityLabel(entry) }}
                                         </Badge>
-                                        <a
-                                            v-if="!runtimeInstallAction"
-                                            href="/resources/mcp"
-                                            class="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                                            :data-testid="`instance-mcp-catalog-runtime-link-${entry.id}`"
-                                        >
-                                            Node.js · /resources/mcp
-                                        </a>
                                     </template>
                                     <template v-else>
                                         <Badge

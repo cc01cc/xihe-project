@@ -108,16 +108,20 @@ beforeEach(() => {
 });
 
 describe("InstanceMcpPanel catalog runtime wiring", () => {
-    it("未装 Node 时从推荐卡触发既有安装确认，不另发安装请求", async () => {
+    it("未装 Node 时只保留运行时卡片一个安装入口，推荐横幅退为状态", async () => {
         const wrapper = mount(InstanceMcpPanel, {
             global: { plugins: [i18n] },
         });
         await flushPromises();
 
-        const install = wrapper.find(
-            '[data-testid="instance-mcp-catalog-runtime-blocker-install"]',
-        );
+        const install = wrapper.find('[data-testid="instance-node-runtime-install"]');
         expect(install.exists()).toBe(true);
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-runtime-blocker-install"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-testid="instance-mcp-catalog-runtime-blocker-status"]').exists(),
+        ).toBe(true);
         await install.trigger("click");
 
         expect(wrapper.find('[data-testid="instance-node-runtime-install-dialog"]').exists()).toBe(

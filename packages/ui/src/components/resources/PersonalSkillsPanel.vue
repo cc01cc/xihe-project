@@ -157,9 +157,10 @@ onMounted(() => {
                 {{ countLabel }}
             </span>
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                <!-- 两个入口恒在：无权时置灰 + 理由，不隐藏（隐藏 = 让人以为产品没有个人技能库）。
-                     「新建」是主 CTA（单条字段表单），「导入」是 JSON 批的次入口。 -->
+                <!-- 已有内容或读取失败时保留头部入口；真正空态只由空态主 CTA 承载「新建」，
+                     避免同屏重复。无权时入口仍置灰并给出理由，不让权限受限看起来像功能缺失。 -->
                 <Button
+                    v-if="!(visibleSkills.length === 0 && !loading && !loadError)"
                     data-testid="personal-skills-create"
                     size="sm"
                     :disabled="!canImport"
