@@ -4,7 +4,6 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
     CircleAlert,
-    LoaderCircle,
     MessageSquarePlus,
     MoreHorizontal,
     PanelLeftOpen,
@@ -24,6 +23,7 @@ import { writeTabWorkspace } from "../../lib/workspaceContext";
 import { workspaceDisplayName } from "../../lib/workspaceName";
 import { useChatStore } from "../../features/workspace/chat/stores/chat";
 import { sessionDisplayTitle } from "../../features/workspace/lib/sessionTitle";
+import MotionStateIcon from "../MotionStateIcon.vue";
 import {
     compactBadgeCount,
     pendingCountForWorkspace,
@@ -438,10 +438,7 @@ onMounted(() => {
                 role="status"
                 :aria-label="t('sidebar.groupsLoading')"
             >
-                <LoaderCircle
-                    class="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
-                    aria-hidden="true"
-                />
+                <MotionStateIcon class="size-4 text-muted-foreground" state="running" />
             </div>
             <button
                 v-else-if="listError"
@@ -519,9 +516,9 @@ onMounted(() => {
                                 t('sidebar.railGroupLoading', { name: workspaceLabel(workspace) })
                             "
                         >
-                            <LoaderCircle
-                                class="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none"
-                                aria-hidden="true"
+                            <MotionStateIcon
+                                class="size-3.5 text-muted-foreground"
+                                state="running"
                             />
                         </div>
                         <button
@@ -576,10 +573,10 @@ onMounted(() => {
                                 >
                                     {{ compactBadgeCount(pendingForSession(session.id)) }}
                                 </span>
-                                <LoaderCircle
+                                <MotionStateIcon
                                     v-else-if="sessionRunTone(session.id) === 'running'"
-                                    class="absolute -bottom-1 -right-1 size-3 animate-spin rounded-full bg-sidebar text-blue-600 motion-reduce:animate-none"
-                                    aria-hidden="true"
+                                    class="absolute -bottom-1 -right-1 size-3 rounded-full bg-sidebar text-blue-600"
+                                    state="running"
                                 />
                                 <CircleAlert
                                     v-else-if="sessionRunTone(session.id) === 'failed'"
