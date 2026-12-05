@@ -26,9 +26,8 @@ import AlertDialogTitle from "../../../components/ui/alert-dialog/AlertDialogTit
 import AlertDialogDescription from "../../../components/ui/alert-dialog/AlertDialogDescription.vue";
 import AlertDialogFooter from "../../../components/ui/alert-dialog/AlertDialogFooter.vue";
 import AlertDialogCancel from "../../../components/ui/alert-dialog/AlertDialogCancel.vue";
-// task-81 P1-2：vendor Tabs（同包 WorkspaceMembersView.vue 已是这个用法）。
-import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import WorkspaceTechnicalDetails from "../components/WorkspaceTechnicalDetails.vue";
+import WorkspaceSettingsTabs from "../components/mobile/WorkspaceSettingsTabs.vue";
 
 // PLAN-0560：每工作区设置页（常规/成员）。
 // PLAN-0565：「成员」tab（裁定 #2——EDITOR 只读可见、VIEWER 不渲染）。
@@ -351,7 +350,10 @@ onMounted(async () => {
 </script>
 
 <template>
-    <section class="min-h-full" data-testid="workspace-settings-page">
+    <section
+        class="min-h-full min-w-0 max-w-full max-md:overflow-x-hidden"
+        data-testid="workspace-settings-page"
+    >
         <!-- task-253：工作区设置不再是「设置区的一层」（全局设置只有实例/用户两层），
              所以不再复用 SettingsLayerHeader 的「设置 › 工作区层」面包屑，页面自带标题头。
              工作区配置 tab 与域段路由同时移除 —— 那块面走的是已废弃的 /config/workspace/**。 -->
@@ -402,8 +404,11 @@ onMounted(async () => {
                 </div>
             </div>
         </header>
-        <div>
-            <div class="mx-auto w-full max-w-6xl px-6 py-6" data-testid="ws-settings-content">
+        <div class="min-w-0 max-w-full">
+            <div
+                class="mx-auto w-full min-w-0 max-w-6xl px-6 py-6"
+                data-testid="ws-settings-content"
+            >
                 <div
                     v-if="loadError"
                     class="mb-3 flex flex-wrap items-center gap-2 px-3 py-2 text-sm bg-red-100 text-red-800 rounded"
@@ -442,39 +447,12 @@ onMounted(async () => {
                         `data-testid` 原样保留（`config-settings.spec.ts` / `WorkspaceSettingsView.spec.ts`
                         依赖 `ws-settings-tab-*`）。
                     -->
-                    <Tabs
+                    <WorkspaceSettingsTabs
                         :model-value="activeTab"
-                        class="mb-4"
-                        @update:model-value="(v) => switchTab(v as SettingsTab)"
-                    >
-                        <!--
-                            `aria-label` 必须落在**有 `role=tablist` 的那个元素**上（即 `TabsList`）。
-                            实测（本 spec 的 tablist 名字断言）：放在 `Tabs` 根上时，label 会挂到
-                            无 role 的外层 div，`tablist` 自身名字仍是空 ⇒ 屏幕阅读器念不到组名，
-                            「有 aria-label」看起来满足了却没说上话。
-                        -->
-                        <TabsList
-                            variant="line"
-                            :aria-label="t('workspace.settingsTabsLabel')"
-                            class="w-full justify-start gap-1 border-b"
-                        >
-                            <!--
-                                task-60（SC 2.5.8 24×24 AA，D-1751）：移动端实测页签只有 **20.8 高**
-                                （ui-2 batch-4 开抽屉复测，桌面档 26.2 也不富余）⇒ 补 `min-h-7`
-                                （4px × 7 = 28px；3.5px 栅格时代是 24.5px）顶命中盒，字号/档位不动。
-                                jsdom 不求值 Tailwind ⇒ 类名锁在 WorkspaceSettingsView.spec。
-                            -->
-                            <TabsTrigger
-                                v-for="tab in tabs"
-                                :key="tab.key"
-                                :value="tab.key"
-                                :data-testid="`ws-settings-tab-${tab.key}`"
-                                class="min-h-7 px-4 py-2 text-sm"
-                            >
-                                {{ tab.label }}
-                            </TabsTrigger>
-                        </TabsList>
-                    </Tabs>
+                        :tabs="tabs"
+                        :tabs-label="t('workspace.settingsTabsLabel')"
+                        @update:model-value="(value) => switchTab(value as SettingsTab)"
+                    />
 
                     <!--
                         task-145 / DSD-1511：原 D-1019 的「已迁到资源区」指路条整块删除。
@@ -544,7 +522,7 @@ onMounted(async () => {
                                         }}</span>
                                         <span
                                             data-testid="ws-settings-host-path"
-                                            class="font-mono text-xs break-all"
+                                            class="min-w-0 font-mono text-xs break-all select-all"
                                         >
                                             {{ disclosedHostPath }}
                                         </span>
@@ -552,7 +530,7 @@ onMounted(async () => {
                                     <span class="text-muted-foreground">{{
                                         t("workspace.settingsExecutionMode")
                                     }}</span>
-                                    <span class="flex items-center gap-2">
+                                    <span class="flex min-w-0 flex-wrap items-center gap-2">
                                         <span data-testid="ws-settings-execution-mode">{{
                                             executionModeLabel
                                         }}</span>
@@ -624,7 +602,9 @@ onMounted(async () => {
                                     <span class="text-muted-foreground">{{
                                         t("workspace.settingsDescription")
                                     }}</span>
-                                    <span>{{ auth.workspace?.description || "—" }}</span>
+                                    <span class="min-w-0 break-words">{{
+                                        auth.workspace?.description || "—"
+                                    }}</span>
                                 </div>
                                 <div class="flex justify-between gap-3">
                                     <span class="text-muted-foreground">{{
@@ -640,7 +620,7 @@ onMounted(async () => {
                                     }}</span>
                                     <span
                                         data-testid="ws-settings-host-path"
-                                        class="font-mono text-xs break-all"
+                                        class="min-w-0 font-mono text-xs break-all select-all"
                                     >
                                         {{ disclosedHostPath }}
                                     </span>

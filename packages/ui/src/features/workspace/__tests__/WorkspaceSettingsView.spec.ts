@@ -559,6 +559,61 @@ describe("WorkspaceSettingsView 工具行不再压页签 (task-1132 A-03)", () =
 });
 
 /**
+ * task-1897 / 390px P1-2：设置页整页横向溢出、页签被裁。
+ * jsdom 无排版，不伪造 scrollWidth；只钉容器与页签的 `min-w-0`/横向滚动/当前页入视野声明，
+ * 真实几何仍由 Chrome Beta 390 视口复验（2026-12-05 审查已记录为真缺陷）。
+ */
+describe("WorkspaceSettingsView 390px 横向收口（P1-2）", () => {
+    it("页面/内容/页签均声明 min-w-0 与 max-w-full，页签条自身承担横向滚动", async () => {
+        const wrapper = await mountView();
+        const page = wrapper.get('[data-testid="workspace-settings-page"]');
+        const content = wrapper.get('[data-testid="ws-settings-content"]');
+        expect(page.classes()).toContain("min-w-0");
+        expect(page.classes()).toContain("max-w-full");
+        expect(page.classes()).toContain("max-md:overflow-x-hidden");
+        expect(content.classes()).toContain("min-w-0");
+        const tablist = wrapper.get('[role="tablist"]');
+        expect(tablist.classes()).toContain("overflow-x-auto");
+        expect(tablist.classes()).toContain("w-full");
+        wrapper.unmount();
+    });
+
+    it("挂载后当前页签被滚入视野（移动断点路径可执行）", async () => {
+        const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query.includes("max-width: 767px"),
+            media: query,
+            onchange: null,
+            addListener: vi.fn<() => void>(),
+            removeListener: vi.fn<() => void>(),
+            addEventListener: vi.fn<() => void>(),
+            removeEventListener: vi.fn<() => void>(),
+            dispatchEvent: vi.fn<() => boolean>(),
+        })) as unknown as typeof window.matchMedia;
+        // jsdom 的 HTMLElement 没有 scrollIntoView；先补到原型，挂载时的 immediate watch 才能执行。
+        const proto = HTMLElement.prototype as HTMLElement & {
+            scrollIntoView?: (options?: ScrollIntoViewOptions) => void;
+        };
+        const originalScrollIntoView = proto.scrollIntoView;
+        proto.scrollIntoView = scrollIntoView as typeof proto.scrollIntoView;
+        const { default: WorkspaceSettingsView } =
+            await import("../pages/WorkspaceSettingsView.vue");
+        const mobileWrapper = mount(WorkspaceSettingsView, {
+            global: { plugins: [i18n], stubs: { ProviderHub: true, McpStdioServerList: true } },
+        });
+        await flushPromises();
+        expect(mobileWrapper.get('[data-testid="ws-settings-tab-general"]').exists()).toBe(true);
+        await flushPromises();
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+        mobileWrapper.unmount();
+        if (originalScrollIntoView) proto.scrollIntoView = originalScrollIntoView;
+        else delete (proto as { scrollIntoView?: unknown }).scrollIntoView;
+        window.matchMedia = original;
+    });
+});
+
+/**
  * task-472（D-1367 健壮性/潜在缺陷）：页面必须**自己确保** `/me/permissions` 投影被加载。
  *
  * <p><b>受影响的不是「非实例管理员的工作区 OWNER」</b> —— WS_OWNER 种子含 `workspace:admin`
