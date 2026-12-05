@@ -77,6 +77,7 @@ const principal = computed<AgentPrincipalDetail | null>(() => {
         hooks: row.hooks ?? null,
         contextPolicy: row.contextPolicy ?? null,
         delegationPolicy: row.delegationPolicy ?? null,
+        acceptsDelegation: row.acceptsDelegation,
         systemPrompt: row.systemPrompt ?? null,
     };
 });
@@ -107,6 +108,8 @@ function onDetailChanged(patch: Partial<AgentPrincipalDetail> & { principalId: s
         contextPolicy: patch.contextPolicy === undefined ? row.contextPolicy : patch.contextPolicy,
         delegationPolicy:
             patch.delegationPolicy === undefined ? row.delegationPolicy : patch.delegationPolicy,
+        acceptsDelegation:
+            patch.acceptsDelegation === undefined ? row.acceptsDelegation : patch.acceptsDelegation,
         disabled: patch.disabled === undefined ? row.disabled : patch.disabled,
     };
 }

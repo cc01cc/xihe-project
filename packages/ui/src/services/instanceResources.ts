@@ -317,6 +317,8 @@ export interface InstanceAgent {
     delegationPolicy: Record<string, unknown> | null;
     /** task-974 / R35: the editable persona (AgentPrincipalView.systemPrompt). */
     systemPrompt: string | null;
+    /** task-1889: target-side spawn consent; absent only when the list projection drops it. */
+    acceptsDelegation?: boolean;
 }
 
 export interface InstanceAgentListResponse {
@@ -376,6 +378,8 @@ function normalizeAgent(value: unknown): InstanceAgent {
         hooks: asJsonRecord(raw.hooks),
         contextPolicy: asJsonRecord(raw.contextPolicy),
         delegationPolicy: asJsonRecord(raw.delegationPolicy),
+        acceptsDelegation:
+            typeof raw.acceptsDelegation === "boolean" ? raw.acceptsDelegation : undefined,
         systemPrompt: nullableStr(raw.systemPrompt),
         states: {
             name: wireStateOf(raw, ["name"]),
@@ -439,6 +443,7 @@ export interface InstanceAgentUpdateRequest {
     hooks?: Record<string, unknown> | null;
     contextPolicy?: Record<string, unknown> | null;
     delegationPolicy?: Record<string, unknown> | null;
+    acceptsDelegation?: boolean;
     /** task-974 / R35: absent keeps the persona, null clears it. */
     systemPrompt?: string | null;
 }
@@ -452,6 +457,7 @@ export interface InstanceAgentUpdateView {
     hooks?: Record<string, unknown> | null;
     contextPolicy?: Record<string, unknown> | null;
     delegationPolicy?: Record<string, unknown> | null;
+    acceptsDelegation: boolean;
     systemPrompt: string | null;
 }
 
@@ -466,6 +472,7 @@ function normalizeUpdateView(value: unknown): InstanceAgentUpdateView {
         hooks: asJsonRecord(raw.hooks),
         contextPolicy: asJsonRecord(raw.contextPolicy),
         delegationPolicy: asJsonRecord(raw.delegationPolicy),
+        acceptsDelegation: raw.acceptsDelegation !== false,
         systemPrompt: nullableStr(raw.systemPrompt),
     };
 }

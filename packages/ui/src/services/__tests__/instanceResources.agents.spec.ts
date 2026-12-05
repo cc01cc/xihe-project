@@ -72,6 +72,20 @@ describe("Agent principal client uses the organization-member contract", () => {
         expect(result).toEqual({ agents: [], count: 0 });
     });
 
+    it("carries target-side delegation consent when the list projection provides it", async () => {
+        api.request.mockResolvedValue({
+            principals: [
+                { principalId: "p-1", name: "NoSpawn", acceptsDelegation: false },
+                { principalId: "p-2", name: "Spawnable", acceptsDelegation: true },
+            ],
+        });
+
+        const result = await listInstanceAgents();
+
+        expect(result.agents[0]?.acceptsDelegation).toBe(false);
+        expect(result.agents[1]?.acceptsDelegation).toBe(true);
+    });
+
     it("creates through POST /agent-principals and returns AgentPrincipalCreateView", async () => {
         const input = {
             name: "审计员",

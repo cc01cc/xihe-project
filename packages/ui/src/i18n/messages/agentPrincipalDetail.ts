@@ -74,6 +74,10 @@ export const messages = {
                 hint: "仅作为委派树根主体时生效；留空 = 平台默认（8 个 / 深度 3）。设为 0 表示禁止委派。",
                 invalid: "两半需同填同清：会话数为 ≥ 0 的整数，深度为 ≥ 1 的整数。",
             },
+            acceptsDelegationLabel: "可被分派",
+            acceptsDelegationHint:
+                "允许其他成员把这个智能体选为派发目标；关闭后会在审批前拒绝，不影响调用方自己的委派权限。",
+            acceptsDelegationUnknown: "当前列表投影不携带该治理值；请打开实例成员详情后配置。",
             delegationSave: "保存预算",
             delegationSaved: "委派预算已保存",
             sectionMemory: "记忆",
@@ -206,6 +210,11 @@ export const messages = {
                 invalid:
                     "Fill or clear both halves together: sessions is an integer ≥ 0, depth an integer ≥ 1.",
             },
+            acceptsDelegationLabel: "Accept delegation",
+            acceptsDelegationHint:
+                "Lets other members select this agent as a spawn target. Off refuses before approval without changing the caller's own delegation grants.",
+            acceptsDelegationUnknown:
+                "This list projection does not carry the governance value; open the instance member detail to configure it.",
             delegationSave: "Save budget",
             delegationSaved: "Delegation budget saved",
             sectionMemory: "Memory",

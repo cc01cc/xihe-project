@@ -92,6 +92,7 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
         hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
         contextPolicy: { memory: { enabled: false, writeMode: "append", types: ["fact"] } },
         delegationPolicy: { maxCount: 8, maxDepth: 3 },
+        acceptsDelegation: true,
         ...overrides,
     };
 }
@@ -219,6 +220,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         const wrapper = mountDrawer();
         await flushPromises();
@@ -278,6 +280,53 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(body.delegationPolicy).toBeNull();
     });
 
+    it("可被分派：随委派预算同批 PATCH，回填持久值", async () => {
+        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+            principalId: "p-1",
+            defaultModelProvider: null,
+            defaultModelName: null,
+            allowedModels: null,
+            hooks: null,
+            contextPolicy: null,
+            delegationPolicy: { maxCount: 8, maxDepth: 3 },
+            acceptsDelegation: false,
+        });
+        mountDrawer();
+        await flushPromises();
+
+        await click("apd-accepts-delegation");
+        await click("apd-save-all");
+
+        expect(update).toHaveBeenCalledTimes(1);
+        const body = update.mock.calls[0]![1] as Record<string, unknown>;
+        expect(Object.keys(body).sort()).toEqual(["acceptsDelegation", "delegationPolicy"]);
+        expect(body.acceptsDelegation).toBe(false);
+        const switchNode = q<HTMLElement>('[data-testid="apd-accepts-delegation"]');
+        expect(switchNode.getAttribute("data-state")).toBe("unchecked");
+    });
+
+    it("可被分派：列表投影缺失该字段时保持未知，不把 UI 默认写回 CP", async () => {
+        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+            principalId: "p-1",
+            defaultModelProvider: null,
+            defaultModelName: null,
+            allowedModels: null,
+            hooks: null,
+            contextPolicy: null,
+            delegationPolicy: { maxCount: 8, maxDepth: 3 },
+            acceptsDelegation: true,
+        });
+        mountDrawer({ principal: principal({ acceptsDelegation: undefined }) });
+        await flushPromises();
+
+        const switchNode = q<HTMLButtonElement>('[data-testid="apd-accepts-delegation"]');
+        expect(switchNode.disabled).toBe(true);
+        expect(q('[data-testid="apd-accepts-delegation-unknown"]')).not.toBeNull();
+        await click("apd-save-all");
+
+        expect(update).not.toHaveBeenCalled();
+    });
+
     it("记忆：纯布尔翻转即 PATCH（没有保存按钮），writeMode/types 原样带回去", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
@@ -287,6 +336,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: { memory: { enabled: true, writeMode: "append", types: ["fact"] } },
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         mountDrawer();
         await flushPromises();

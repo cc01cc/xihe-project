@@ -68,6 +68,8 @@ export interface AgentPrincipalSummary {
     contextPolicy?: Record<string, unknown> | null;
     /** 同上：V100 委派预算 {maxCount,maxDepth}；`null` = 代码默认（8/3）。 */
     delegationPolicy?: Record<string, unknown> | null;
+    /** task-1889: target-side spawn consent; absent only when the list projection drops it. */
+    acceptsDelegation?: boolean;
     /** 当前人设文本；`null` = 未设置。 */
     systemPrompt?: string | null;
 }
@@ -94,6 +96,8 @@ export function parseAgentPrincipalSummaryRow(
         hooks: isPlainRecord(row.hooks) ? row.hooks : null,
         contextPolicy: isPlainRecord(row.contextPolicy) ? row.contextPolicy : null,
         delegationPolicy: isPlainRecord(row.delegationPolicy) ? row.delegationPolicy : null,
+        acceptsDelegation:
+            typeof row.acceptsDelegation === "boolean" ? row.acceptsDelegation : undefined,
         systemPrompt: typeof row.systemPrompt === "string" ? row.systemPrompt : null,
         origin,
     };
@@ -102,6 +106,7 @@ export interface AgentPrincipalUpdateBody {
     hooks?: Record<string, unknown> | null;
     contextPolicy?: Record<string, unknown> | null;
     delegationPolicy?: Record<string, unknown> | null;
+    acceptsDelegation?: boolean;
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     allowedModels?: AgentModelRef[] | null;
@@ -116,6 +121,7 @@ export interface AgentPrincipalUpdateView {
     hooks: Record<string, unknown> | null;
     contextPolicy: Record<string, unknown> | null;
     delegationPolicy: Record<string, unknown> | null;
+    acceptsDelegation: boolean;
     systemPrompt: string | null;
 }
 export function parseAgentModelRefs(raw: unknown): AgentModelRef[] | null {
@@ -282,6 +288,9 @@ export const agentPrincipalApi = {
         if (body.hooks !== undefined) payload.hooks = body.hooks;
         if (body.contextPolicy !== undefined) payload.contextPolicy = body.contextPolicy;
         if (body.delegationPolicy !== undefined) payload.delegationPolicy = body.delegationPolicy;
+        if (body.acceptsDelegation !== undefined) {
+            payload.acceptsDelegation = body.acceptsDelegation;
+        }
         if (body.defaultModelProvider !== undefined) {
             payload.defaultModelProvider = body.defaultModelProvider;
         }

@@ -85,6 +85,7 @@ const detailPrincipal = computed<AgentPrincipalDetail | null>(() => {
         hooks: agent.hooks ?? null,
         contextPolicy: agent.contextPolicy ?? null,
         delegationPolicy: agent.delegationPolicy ?? null,
+        acceptsDelegation: agent.acceptsDelegation,
         systemPrompt: agent.systemPrompt ?? null,
     };
 });

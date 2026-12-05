@@ -100,6 +100,8 @@ export interface AgentPrincipalDetail {
     hooks: Record<string, unknown> | null;
     contextPolicy: Record<string, unknown> | null;
     delegationPolicy: Record<string, unknown> | null;
+    /** task-1889: target-side spawn consent; undefined = unknown list projection. */
+    acceptsDelegation?: boolean;
     /** task-974 / R35: the editable persona; null = unset/cleared. */
     systemPrompt?: string | null;
 }
@@ -206,6 +208,12 @@ const modelDraft = reactive<ModelDraft>({
 const modelBaseline = ref("");
 const delegationDraft = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
 const delegationBaseline = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
+const acceptsDelegation = ref(true);
+const acceptsDelegationBaseline = ref(true);
+/** Unknown list projections must not claim the default consent is the stored value. */
+const acceptsDelegationUnknown = computed(
+    () => props.principal != null && props.principal.acceptsDelegation === undefined,
+);
 const memoryEnabled = ref(false);
 const memoryBaseline = ref(false);
 const advisors = ref<HookAdvisorDraft[]>([]);
@@ -305,6 +313,8 @@ function resetDrafts() {
     modelBaseline.value = snapshotModel(modelDraft);
     delegationDraft.value = parseDelegationPolicy(principal?.delegationPolicy ?? null);
     delegationBaseline.value = { ...delegationDraft.value };
+    acceptsDelegation.value = principal?.acceptsDelegation ?? true;
+    acceptsDelegationBaseline.value = acceptsDelegation.value;
     memoryEnabled.value = readMemoryEnabled(principal?.contextPolicy ?? null);
     memoryBaseline.value = memoryEnabled.value;
     advisors.value = parseAdvisors(principal?.hooks ?? null);
@@ -537,7 +547,9 @@ const modelBinding = computed<AgentModelBindingDraft>({
 });
 
 const delegationDirty = computed(() =>
-    delegationPolicyDirty(delegationBaseline.value, delegationDraft.value),
+    delegationPolicyDirty(delegationBaseline.value, delegationDraft.value) ||
+    (!acceptsDelegationUnknown.value &&
+        acceptsDelegation.value !== acceptsDelegationBaseline.value),
 );
 /** 校验与子组件用同一纯函数 —— 规则只有一份，不复制第二套。 */
 const delegationValid = computed(() => delegationPolicyValid(delegationDraft.value));
@@ -716,11 +728,26 @@ async function saveDelegation() {
         const body: AgentPrincipalUpdateBody = {
             delegationPolicy: buildDelegationPolicy(delegationDraft.value),
         };
+        // PATCH is additionalProperties:false with absent = untouched. Send consent only when
+        // the projection carried it and the user actually changed it; an unknown row must not
+        // overwrite the stored value with the UI default.
+        if (
+            !acceptsDelegationUnknown.value &&
+            acceptsDelegation.value !== acceptsDelegationBaseline.value
+        ) {
+            body.acceptsDelegation = acceptsDelegation.value;
+        }
         const view = await api.updateAgentPrincipal(principalId, body);
         if (!principalGuard(principalId)) return;
         delegationDraft.value = parseDelegationPolicy(view.delegationPolicy);
         delegationBaseline.value = { ...delegationDraft.value };
-        emit("changed", { principalId, delegationPolicy: view.delegationPolicy });
+        acceptsDelegation.value = view.acceptsDelegation;
+        acceptsDelegationBaseline.value = view.acceptsDelegation;
+        emit("changed", {
+            principalId,
+            delegationPolicy: view.delegationPolicy,
+            acceptsDelegation: view.acceptsDelegation,
+        });
         toast.success(t(K + "delegationSaved"));
     } catch (cause) {
         if (principalGuard(principalId)) {
@@ -1021,6 +1048,34 @@ function discardAndClose() {
                         v-model="delegationDraft"
                         :disabled="!canEdit('delegation')"
                     />
+                    <div class="flex items-center gap-2">
+                        <Switch
+                            v-model="acceptsDelegation"
+                            :disabled="
+                                !canEdit('delegation') ||
+                                delegationSaving ||
+                                acceptsDelegationUnknown
+                            "
+                            data-testid="apd-accepts-delegation"
+                        />
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium">
+                                {{ t(K + "acceptsDelegationLabel") }}
+                            </p>
+                            <p
+                                v-if="acceptsDelegationUnknown"
+                                class="text-xs text-muted-foreground"
+                                data-testid="apd-accepts-delegation-unknown"
+                            >
+                                {{
+                                    t(K + "acceptsDelegationUnknown")
+                                }}
+                            </p>
+                            <p v-else class="text-xs text-muted-foreground">
+                                {{ t(K + "acceptsDelegationHint") }}
+                            </p>
+                        </div>
+                    </div>
                     <span
                         v-if="canEdit('delegation') && delegationDirty"
                         class="text-xs text-amber-600 dark:text-amber-400"
