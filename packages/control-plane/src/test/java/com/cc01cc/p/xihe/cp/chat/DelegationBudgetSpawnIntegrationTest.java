@@ -193,10 +193,9 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
                 parent.parentSessionId(), parent.parentRunId(), workspaceId, userId,
                 firstToolCallId, "spawn_agent", "{\"prompt\":\"approval\"}");
-        UUID grantId = oneShotSpawnGrant(parent, "{\"prompt\":\"approval\"}");
-
         ChatSubmissionService.SpawnInvocation invocation =
                 submissionService.prepareSpawnInvocation(parent.parentRunId(), firstToolCallId);
+        UUID grantId = oneShotSpawnGrant(parent, invocation.authorizationBody());
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
 
@@ -380,14 +379,15 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
      * {@code consumeApprovedGrant} matches against — and stamps the decision-time columns
      * (policy revision, sandbox generation, mode, reuse scope) so the grant passes every T1.7 check.
      */
-    private UUID oneShotSpawnGrant(ParentFixture parent, String argumentsPreview) {
+    private UUID oneShotSpawnGrant(ParentFixture parent, String authorizationBody) {
         UUID grantId = UUID.randomUUID();
         var details = objectMapper.createObjectNode();
         details.put("tool", ChatSubmissionService.SPAWN_TOOL_NAME);
         try {
-            details.set("arguments", objectMapper.readTree(argumentsPreview));
+            var body = objectMapper.readTree(authorizationBody);
+            details.set("arguments", body.path("params").path("arguments").deepCopy());
         } catch (Exception error) {
-            throw new AssertionError("bad grant fixture: " + argumentsPreview, error);
+            throw new AssertionError("bad grant fixture body", error);
         }
         ChatApproval approval = new ChatApproval(grantId.toString(), parent.parentRunId(),
                 parent.parentSessionId(), userId, workspaceId, ChatSubmissionService.SPAWN_TOOL_NAME,
@@ -435,6 +435,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Delegation budget principal");
         principal.setCreatedByUserId(userId);
+        principal.setAgentOwnerUserId(user.getId());
         var snapshot = objectMapper.createObjectNode();
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);

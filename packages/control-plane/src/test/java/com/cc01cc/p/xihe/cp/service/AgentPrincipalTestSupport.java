@@ -65,7 +65,8 @@ public final class AgentPrincipalTestSupport {
             com.cc01cc.p.xihe.cp.auth.AuthService authService,
             WorkspaceService workspaceService,
             AuthorizationGrantRepository grants,
-            GrantIntersectionEvaluator evaluator) {
+            GrantIntersectionEvaluator evaluator,
+            com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard availabilityGuard) {
 
         public AgentPrincipalService service() {
             // PLAN-0629（2026-11-04 裁定）：建 principal 总会解析默认实例角色并写角色绑定，
@@ -100,7 +101,7 @@ public final class AgentPrincipalTestSupport {
                     mock(com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository.class),
                     // PLAN-0773 M2-8b: no org-unit rows ⇒ the read points behave as before.
                     com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
-                    ownerResolver(), availabilityGuard());
+                    ownerResolver(), availabilityGuard);
         }
     }
 
@@ -135,23 +136,31 @@ public final class AgentPrincipalTestSupport {
         AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
         when(grants.findBySubjectTypeAndSubjectId(any(), any())).thenReturn(List.of());
         return new Env(principals, authService, workspaceService, grants,
-                mock(GrantIntersectionEvaluator.class));
+                mock(GrantIntersectionEvaluator.class), availabilityGuard());
     }
 
-    /** A user-created principal — every write path stays open. */
-    public static AgentPrincipal activeUserPrincipal() {
+    /**
+     * A user-created principal — every write path stays open. V247 requires an ACTIVE human
+     * owner; a caller that needs the no-owner/disabled-owner negative case must construct the
+     * entity explicitly instead of using this default.
+     */
+    public static AgentPrincipal activeUserPrincipal(UUID ownerUserId) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setId(UUID.randomUUID());
         principal.setOrigin(AgentPrincipal.ORIGIN_USER);
+        principal.setAgentOwnerUserId(java.util.Objects.requireNonNull(ownerUserId,
+                "activeUserPrincipal requires an ACTIVE human owner"));
         return principal;
     }
 
     /** The builtin guard preset — the target of the cap-immutability refusal. */
-    public static AgentPrincipal presetGuard() {
+    public static AgentPrincipal presetGuard(UUID ownerUserId) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setId(UUID.randomUUID());
         principal.setOrigin(AgentPrincipal.ORIGIN_SYSTEM_PRESET);
         principal.setPresetId("00000000-0000-4000-8000-0000000000a2");
+        principal.setAgentOwnerUserId(java.util.Objects.requireNonNull(ownerUserId,
+                "presetGuard requires an ACTIVE human owner"));
         return principal;
     }
 }

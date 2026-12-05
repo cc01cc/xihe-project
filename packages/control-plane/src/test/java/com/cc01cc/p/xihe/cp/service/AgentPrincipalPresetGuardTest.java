@@ -23,8 +23,8 @@ class AgentPrincipalPresetGuardTest {
     @Test
     void presetGuardCapCannotBeRewrittenThroughABinding() {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal guard = AgentPrincipalTestSupport.presetGuard();
-        when(env.principals().findById(guard.getId())).thenReturn(java.util.Optional.of(guard));
+        AgentPrincipal guard = AgentPrincipalTestSupport.presetGuard(UUID.randomUUID());
+        when(env.availabilityGuard().requireActive(guard.getId())).thenReturn(guard);
 
         CpApiException refused = assertThrows(CpApiException.class, () -> env.service().setWorkspaceCap(
                 UUID.randomUUID().toString(), UUID.randomUUID(), guard.getId(),
@@ -37,9 +37,8 @@ class AgentPrincipalPresetGuardTest {
     @Test
     void userPrincipalCapStaysWritable() {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal userPrincipal = AgentPrincipalTestSupport.activeUserPrincipal();
-        when(env.principals().findById(userPrincipal.getId()))
-                .thenReturn(java.util.Optional.of(userPrincipal));
+        AgentPrincipal userPrincipal = AgentPrincipalTestSupport.activeUserPrincipal(UUID.randomUUID());
+        when(env.availabilityGuard().requireActive(userPrincipal.getId())).thenReturn(userPrincipal);
 
         // The guard check must not fire for user principals; the path proceeds past requireMutableCap
         // and fails later on binding validation — proving the refusal is preset-only.

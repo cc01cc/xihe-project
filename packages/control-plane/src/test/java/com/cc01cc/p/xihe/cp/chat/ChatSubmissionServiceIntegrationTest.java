@@ -171,34 +171,25 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void createRejectsMissingDisabledOrUnboundPrincipalBeforeWritingRun() {
-        User user = userRepository.save(new User("chat-admission-" + UUID.randomUUID() + "@test.com", "hash", "Admission test"));
-        Workspace workspace = workspaceFixture.createOwnedWorkspace("Chat Admission Workspace", user.getId().toString());
-        Session session = new Session(workspace.getId().toString(), user.getId().toString(), "Admission Session");
+    void serviceAdmissionWithoutPrimaryDoesNotInventAnAgentResponder() {
+        User user = userRepository.save(new User(
+                "chat-admission-" + UUID.randomUUID() + "@test.com", "hash", "Admission test"));
+        Workspace workspace = workspaceFixture.createOwnedWorkspace(
+                "Chat Admission Workspace", user.getId().toString());
+        Session session = new Session(workspace.getId().toString(), user.getId().toString(),
+                "Admission Session");
         session.setId(UUID.randomUUID());
         Session persistedSession = saveBoundChatSession(session, user);
+        String runId = UUID.randomUUID().toString();
 
-        String missingPrincipalRunId = UUID.randomUUID().toString();
-        CpApiException missing = assertThrows(CpApiException.class,
-                () -> submit(missingPrincipalRunId, persistedSession, user, workspace, "rejected message"));
-        // PLAN-0750 / G8 (task-155): dedicated code, not a bare FORBIDDEN — the UI branches on it.
-        assertEquals("AGENT_PRINCIPAL_MISSING", missing.getCode());
-        assertTrue(chatRunRepository.findById(UUID.fromString(missingPrincipalRunId)).isEmpty());
+        ChatSubmissionService.Submission submission = submit(
+                runId, persistedSession, user, workspace, "service-level submission");
 
-        AgentPrincipal principal = savePrincipal(user);
-        saveBoundSession(persistedSession, principal);
-        String unboundPrincipalRunId = UUID.randomUUID().toString();
-        assertRejectedWithoutWrites(unboundPrincipalRunId, persistedSession, user, workspace);
-
-        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
-                workspace.getId().toString(), objectMapper.createArrayNode()));
-        principal.setDisabledAt(java.time.Instant.now());
-        agentPrincipalRepository.saveAndFlush(principal);
-        String disabledPrincipalRunId = UUID.randomUUID().toString();
-        // PLAN-0622 V15 (Lead ruling 2026-11-02): a disabled principal is a STATE CONFLICT (409
-        // AGENT_PRINCIPAL_DISABLED), not a permission problem, so it must not be masked as 403.
-        assertRejectedWithoutWrites(disabledPrincipalRunId, persistedSession, user, workspace,
-                HttpStatus.CONFLICT, "AGENT_PRINCIPAL_DISABLED");
+        assertNull(submission.run().getAgentPrincipalId(),
+                "the persistence service must not invent a responder when the Session has no PRIMARY");
+        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
+        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(
+                persistedSession.getId().toString()).size());
     }
 
     /**
@@ -251,13 +242,9 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "the ignored principal is not added to the roster");
     }
 
-    /**
-     * PLAN-0689 A1/A7: imported history can no longer receive a first-Chat principal binding at all.
-     * A Session without a frozen cap / PRIMARY participant fails admission closed, and the refused
-     * attempt still writes neither the roster nor a Run.
-     */
+    /** A service-level submission to imported history never fabricates a responder or roster row. */
     @Test
-    void historicalSessionWithoutBoundPrincipalFailsAdmissionClosed() throws Exception {
+    void historicalSessionWithoutPrimaryKeepsTheRunUnattributed() throws Exception {
         User user = userRepository.save(new User("chat-history-bind-" + UUID.randomUUID() + "@test.com", "hash", "History bind test"));
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Chat History Workspace", user.getId().toString());
         workspaceFixture.bindWorkspaceRole(workspace.getId().toString(), user.getId().toString(), WorkspaceRole.OWNER);
@@ -265,35 +252,25 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         Session persistedSession = saveBoundChatSession(session, user);
         messageRepository.saveAndFlush(new Message(persistedSession.getId().toString(), MessageRole.USER, "Old content"));
-        AgentPrincipal principal = savePrincipal(user);
-        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
-                workspace.getId().toString(), objectMapper.createArrayNode()));
 
         String runId = UUID.randomUUID().toString();
-        CpApiException rejected = assertThrows(CpApiException.class, () -> submit(runId, persistedSession,
-                user, workspace, "new content", principal.getId().toString()));
+        ChatSubmissionService.Submission submission = submit(
+                runId, persistedSession, user, workspace, "new content");
 
-        assertEquals(HttpStatus.FORBIDDEN, rejected.getStatus());
-        assertEquals("AGENT_PRINCIPAL_MISSING", rejected.getCode());
-        Session unchanged = sessionRepository.findById(persistedSession.getId()).orElseThrow();
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(unchanged.getId()).isEmpty(),
-                "a refused historical-session admission leaves no PRIMARY participant");
-        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isEmpty());
-        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(persistedSession.getId().toString()).size());
+        assertNull(submission.run().getAgentPrincipalId(),
+                "imported history without a PRIMARY must keep the Run unattributed");
+        assertTrue(sessionParticipantRepository.primaryPrincipalId(persistedSession.getId()).isEmpty());
+        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
+        assertEquals(2, messageRepository.findBySessionIdOrderByCreatedAtAsc(
+                persistedSession.getId().toString()).size());
     }
 
-    /**
-     * PLAN-0689 A1/A7: a Session owned by a direct user MCP invocation cannot be adopted by Chat —
-     * there is no binding path any more, so admission fails closed and leaves no roster row.
-     */
+    /** A direct-user MCP Session is not implicitly adopted as an Agent responder by persistence. */
     @Test
-    void userDirectInvocationSessionFailsAdmissionClosed() {
+    void userDirectInvocationSessionKeepsTheRunUnattributed() {
         User user = userRepository.save(new User("chat-user-ledger-" + UUID.randomUUID() + "@test.com", "hash", "User ledger test"));
         Workspace workspace = workspaceFixture.createOwnedWorkspace("User Ledger Workspace", user.getId().toString());
         Session session = saveEmptySession(user, workspace, "User direct operation");
-        AgentPrincipal principal = savePrincipal(user);
-        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
-                workspace.getId().toString(), objectMapper.createArrayNode()));
         McpInvocation invocation = new McpInvocation();
         invocation.setId(UUID.randomUUID());
         invocation.setSessionId(session.getId().toString());
@@ -307,40 +284,33 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         mcpInvocationRepository.saveAndFlush(invocation);
 
         String runId = UUID.randomUUID().toString();
-        CpApiException rejected = assertThrows(CpApiException.class, () -> submit(runId, session,
-                user, workspace, "not allowed", principal.getId().toString()));
+        ChatSubmissionService.Submission submission =
+                submit(runId, session, user, workspace, "direct-user session submission");
 
-        assertEquals(HttpStatus.FORBIDDEN, rejected.getStatus());
-        assertEquals("AGENT_PRINCIPAL_MISSING", rejected.getCode());
+        assertNull(submission.run().getAgentPrincipalId());
         assertTrue(sessionParticipantRepository.primaryPrincipalId(session.getId()).isEmpty(),
-                "a refused direct-user Session admission leaves no PRIMARY participant");
-        assertFalse(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
+                "a direct-user Session has no Agent PRIMARY to infer");
+        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
+        assertTrue(mcpInvocationRepository.existsBySessionId(session.getId().toString()));
     }
 
-    /**
-     * PLAN-0689 A1/A7: prior tool events no longer gate a first-Chat binding (the binding is gone);
-     * the Session still fails closed because it has no frozen cap / PRIMARY participant.
-     */
+    /** Prior tool events do not make a service-level Run look as if an Agent answered. */
     @Test
-    void toolContextEventSessionFailsAdmissionClosed() {
+    void toolContextEventSessionKeepsTheRunUnattributed() {
         User user = userRepository.save(new User("chat-tool-event-" + UUID.randomUUID() + "@test.com", "hash", "Tool event test"));
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Tool Event Workspace", user.getId().toString());
         Session session = saveEmptySession(user, workspace, "User tool event");
-        AgentPrincipal principal = savePrincipal(user);
-        workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
-                workspace.getId().toString(), objectMapper.createArrayNode()));
         eventStoreService.append(session.getId().toString(), workspace.getId().toString(),
                 user.getId().toString(), "tool.called", Map.of("tool", "read_file"));
 
         String runId = UUID.randomUUID().toString();
-        CpApiException rejected = assertThrows(CpApiException.class, () -> submit(runId, session,
-                user, workspace, "not allowed", principal.getId().toString()));
+        ChatSubmissionService.Submission submission =
+                submit(runId, session, user, workspace, "tool-history session submission");
 
-        assertEquals(HttpStatus.FORBIDDEN, rejected.getStatus());
-        assertEquals("AGENT_PRINCIPAL_MISSING", rejected.getCode());
+        assertNull(submission.run().getAgentPrincipalId());
         assertTrue(sessionParticipantRepository.primaryPrincipalId(session.getId()).isEmpty(),
-                "a refused tool-event Session admission leaves no PRIMARY participant");
-        assertFalse(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
+                "tool history is not an Agent responder binding");
+        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
     }
 
     /**
@@ -541,48 +511,34 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
 
     // ---------------------------------------------------------------------------------------------
-    // PLAN-0622 V15 (Lead ruling): disabling takes effect on the NEXT submission of an EXISTING
-    // session — the first submission already succeeded, the second one is refused with 409.
+    // V247: an unusable Agent participant is refused by the explicit speak-as authorization door.
+    // ChatSubmissionService itself persists an already-authorized submission; it is not that door.
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void disablingAPrincipalBlocksTheSecondSubmissionOfAnExistingSession() throws Exception {
+    void disabledPrincipalIsRefusedByExplicitResponderAuthorization() {
         ChatFixture fixture = createChatFixture("v15-second-submission");
         saveBoundSession(fixture.session(), fixture.principal());
-
-        String firstRunId = UUID.randomUUID().toString();
-        ChatSubmissionService.Submission first = submit(firstRunId, fixture.session(), fixture.user(),
-                fixture.workspace(), "first message", fixture.principal().getId().toString());
-        assertEquals(UUID.fromString(firstRunId), first.run().getId());
 
         fixture.principal().setDisabledAt(java.time.Instant.now());
         agentPrincipalRepository.saveAndFlush(fixture.principal());
 
-        String secondRunId = UUID.randomUUID().toString();
+        UUID participantId = sessionParticipantRepository.findFirstBySessionIdAndPrincipalId(
+                        fixture.session().getId(), fixture.principal().getId())
+                .orElseThrow()
+                .getId();
         CpApiException error = assertThrows(CpApiException.class,
-                () -> submit(secondRunId, fixture.session(), fixture.user(), fixture.workspace(),
-                        "second message", fixture.principal().getId().toString()));
-        assertEquals(HttpStatus.CONFLICT, error.getStatus());
-        assertEquals("AGENT_PRINCIPAL_DISABLED", error.getCode());
-        assertTrue(chatRunRepository.findById(UUID.fromString(secondRunId)).isEmpty(),
-                "a refused submission must not persist a run");
-    }
-    private void assertRejectedWithoutWrites(String runId, Session session, User user, Workspace workspace) {
-        assertRejectedWithoutWrites(runId, session, user, workspace, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_MISSING");
-    }
+                () -> sessionParticipantService.authorizeAsParticipant(
+                        fixture.user().getId().toString(), fixture.workspace().getId().toString(),
+                        fixture.session().getId().toString(), participantId.toString()));
 
-    private void assertRejectedWithoutWrites(String runId, Session session, User user, Workspace workspace,
-                                             HttpStatus expectedStatus, String expectedCode) {
-        CpApiException error = assertThrows(CpApiException.class,
-                () -> submit(runId, session, user, workspace, "rejected message"));
-        assertEquals(expectedStatus, error.getStatus());
-        assertEquals(expectedCode, error.getCode());
-        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isEmpty());
-        assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(session.getId().toString()).isEmpty());
-        assertFalse(mcpInvocationRepository.existsBySessionId(session.getId().toString()));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("PARTICIPANT_DISABLED", error.getCode());
+        assertTrue(chatRunRepository.findBySessionIdOrderByCreatedAtDescIdDesc(
+                        fixture.session().getId().toString(), org.springframework.data.domain.PageRequest.of(0, 10))
+                .isEmpty(),
+                "authorization refuses the disabled responder before any Run is created");
     }
-
     @Test
     void persistsToolOnlyTurnWithV2SnapshotAndProjectsItAfterRefresh() {
         ChatFixture fixture = createChatFixture("tool-snapshot");
@@ -871,6 +827,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
         principal.setName("Chat admission principal");
         principal.setCreatedByUserId(user.getId().toString());
+        principal.setAgentOwnerUserId(user.getId());
         var snapshot = objectMapper.createObjectNode();
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
@@ -1155,26 +1112,17 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "no run responder ⇒ NULL; A1 removed the Session-column fallback instead of guessing PRIMARY");
     }
 
-    /**
-     * PLAN-0689 A7: with the Session column gone, "bound but no participant" is no longer an
-     * admitted state — admission fails closed. The attribution fallback still has to stay NULL when
-     * a derived Run reaches persistAssistantResponse without a roster row.
-     */
+    /** PLAN-0689 A7: a Run without a roster responder keeps its durable message unattributed. */
     @Test
-    void noParticipantFailsAdmissionClosedAndKeepsNoAttribution() {
+    void noParticipantRunKeepsAssistantAttributionNull() {
         ChatFixture fixture = createChatFixture("attribution-none");
         sessionRepository.saveAndFlush(fixture.session());
-        String rejectedRunId = UUID.randomUUID().toString();
-        CpApiException denied = assertThrows(CpApiException.class,
-                () -> submit(rejectedRunId, fixture.session(), fixture.user(), fixture.workspace(),
-                        "no roster row"));
-        assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
-        assertTrue(chatRunRepository.findById(UUID.fromString(rejectedRunId)).isEmpty());
-
         String runId = UUID.randomUUID().toString();
-        chatRunRepository.saveAndFlush(new ChatRun(runId, fixture.session().getId().toString(),
-                fixture.user().getId().toString(), fixture.workspace().getId().toString(),
-                "no-roster-key-" + runId, "no-roster-hash", "provider", "model", "none", "accepted"));
+        ChatSubmissionService.Submission submission = submit(
+                runId, fixture.session(), fixture.user(), fixture.workspace(), "no roster row");
+        assertNull(submission.run().getAgentPrincipalId(),
+                "a Session with no PRIMARY must not acquire an inferred Agent responder");
+        assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
 
         String assistantId = submissionService.persistAssistantResponse(
                 fixture.session().getId().toString(), runId, "reply without roster", null);
