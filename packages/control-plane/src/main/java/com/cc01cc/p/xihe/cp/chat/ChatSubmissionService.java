@@ -197,13 +197,20 @@ public class ChatSubmissionService {
         //    but step 2 is already committed; the failure then gets its own terminal Run row so
         //    the conversation can say what happened after a reload.
         com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace.Preflight preflight = trace.inNewTransaction(() ->
-                trace.preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey));
+                trace.preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey,
+                        asParticipantId, hasAgentResponderIntent(asParticipantId)));
         Message userMessage = trace.inNewTransaction(() ->
                 trace.persistUserMessage(sessionId, userId, workspaceId, preflight.branchId(),
                         content, attachmentsJson, attachmentIds, Message.VISIBILITY_USER, deliveryJson));
 
         try {
             return trace.inNewTransaction(() -> {
+                // D-2002 / task-1984: preflight ran in its own transaction, so a disable that
+                // committed in between must be refused here too — otherwise the Run row lands
+                // after the durable disable and only the next read discovers the mismatch.
+                if (hasAgentResponderIntent(asParticipantId)) {
+                    trace.rejectDisabledResponder(sessionId, asParticipantId);
+                }
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
@@ -242,6 +249,19 @@ public class ChatSubmissionService {
                             ? responder.principalId() : null);
         }
         return submission;
+    }
+
+    /**
+     * task-1984: "this submission has an Agent responder intent".
+     *
+     * <p>Only an explicit {@code asParticipantId} names an Agent that will actually speak. A
+     * plain message, an explicit-empty TO and a HUMAN-only TO all reach {@code create()} without one
+     * — none of them dispatches a model — so the disabled-Agent gate must not turn them into
+     * refusals (task-1365 / D-1273). The gate itself filters on {@code principalKind}, so a HUMAN
+     * {@code as} is still not refused here.</p>
+     */
+    private static boolean hasAgentResponderIntent(String asParticipantId) {
+        return asParticipantId != null && !asParticipantId.isBlank();
     }
 
     /**

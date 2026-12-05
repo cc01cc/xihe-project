@@ -2,16 +2,21 @@ package com.cc01cc.p.xihe.cp.chat.submit;
 
 import com.cc01cc.p.xihe.cp.chat.SessionTitleDeriver;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -53,6 +58,8 @@ public class SubmissionTrace {
     /** PLAN-0414 T1.4: a template/revision conflict is a refusal and must precede the Message write. */
     private final com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
+    private final SessionParticipantService sessionParticipantService;
+    private final AgentPrincipalRepository agentPrincipalRepository;
     private final TransactionTemplate traceTransaction;
 
     public SubmissionTrace(SessionRepository sessionRepository,
@@ -64,6 +71,8 @@ public class SubmissionTrace {
                            SessionTitleDeriver sessionTitleDeriver,
                            com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates,
                            SubmissionAdmission admission,
+                           SessionParticipantService sessionParticipantService,
+                           AgentPrincipalRepository agentPrincipalRepository,
                            PlatformTransactionManager transactionManager) {
         this.sessionRepository = sessionRepository;
         this.chatRunRepository = chatRunRepository;
@@ -74,6 +83,8 @@ public class SubmissionTrace {
         this.sessionTitleDeriver = sessionTitleDeriver;
         this.apiRequestTemplates = apiRequestTemplates;
         this.admission = admission;
+        this.sessionParticipantService = sessionParticipantService;
+        this.agentPrincipalRepository = agentPrincipalRepository;
         this.traceTransaction = new TransactionTemplate(transactionManager);
         this.traceTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -97,7 +108,27 @@ public class SubmissionTrace {
     public Preflight preflight(String sessionId, String userId, String workspaceId,
                                String requestedBranchId, boolean followUpAdmission,
                                String idempotencyKey) {
+        return preflight(sessionId, userId, workspaceId, requestedBranchId, followUpAdmission,
+                idempotencyKey, null, false);
+    }
+
+    /**
+     * D-2002 / task-1984: the same refusal gates, plus the AGENT-responder availability check for a
+     * Run-bearing submission. {@code asParticipantId} names the responder the caller asked for
+     * (already validated by {@code authorizeAsParticipant}); {@code null} resolves the PRIMARY.
+     *
+     * <p>Message-only sends pass {@code enforceResponderAvailability=false}: task-1365 keeps "no TO
+     * ⇒ no Agent is invoked" a legal product path, so a disabled Agent must not turn a plain message
+     * into a refusal.</p>
+     */
+    public Preflight preflight(String sessionId, String userId, String workspaceId,
+                               String requestedBranchId, boolean followUpAdmission,
+                               String idempotencyKey, String asParticipantId,
+                               boolean enforceResponderAvailability) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
+        if (enforceResponderAvailability) {
+            rejectDisabledResponder(sessionId, asParticipantId);
+        }
         // A template/revision conflict is also a refusal: keep it before the Message write.
         apiRequestTemplates.admissionSnapshot(session);
         if (session.getDeleteRequestedAt() != null) {
@@ -114,6 +145,40 @@ public class SubmissionTrace {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
         }
         return new Preflight(branchPathService.resolveVisibility(sessionId, requestedBranchId).currentBranchId());
+    }
+
+    /**
+     * D-2002 / task-1984: the submission-time fail-closed gate for an AGENT responder.
+     *
+     * <p>A disabled Agent stays listed in {@code session_participants} until enable restores it, so a
+     * real {@code POST /api/v1/chat} could otherwise persist a Run before anyone noticed it was
+     * disabled. The existing roster checks already refuse an explicit TO/as target whose roster row
+     * is disabled; this gate also covers {@code ROLE_PRIMARY} (which cannot be marked disabled) and
+     * answers the stable {@code AGENT_PRINCIPAL_DISABLED} code that {@link AgentAvailabilityGuard}
+     * owns, so a refusal can be told apart from a missing recipient.</p>
+     *
+     * <p>Only AGENT responders are refused: a send with no AGENT responder (an ordinary message or a
+     * HUMAN-only roster) never reaches this method. {@code ChatSubmissionService} calls it from
+     * preflight (a refusal writes nothing) and again from admission (the race-safe recheck after the
+     * two REQUIRES_NEW transactions).</p>
+     */
+    public void rejectDisabledResponder(String sessionId, String asParticipantId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        SessionParticipantService.Responder responder = sessionParticipantService.responderFor(
+                UUID.fromString(sessionId),
+                asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId);
+        if (responder == null || !SessionParticipant.KIND_AGENT.equals(responder.principalKind())) {
+            return;
+        }
+        AgentPrincipal principal = agentPrincipalRepository.findById(responder.principalId())
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
+        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_DISABLED",
+                    "Agent principal is disabled");
+        }
     }
 
     /**
