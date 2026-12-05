@@ -17,7 +17,7 @@ import java.util.UUID;
  * neither a participant nor a wake round, so borrowing that service would either invent a fake
  * participant or pollute a table whose rows mean something else. The <b>transport</b> is the reusable
  * part, and it is the same one the two existing judge call sites use — the model identity below is
- * copied from them verbatim ({@code GuardHookAdvisor}, {@code WakeDispatchService}) so a future
+ * copied from them verbatim ({@code WakeDispatchService}) so a future
  * config-driven judge identity changes in one place for all three.</p>
  *
  * <p>Metering: the returned token counts are the provider's own numbers (possibly {@code null} — never

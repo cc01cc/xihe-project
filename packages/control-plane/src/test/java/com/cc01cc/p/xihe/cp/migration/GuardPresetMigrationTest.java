@@ -127,7 +127,7 @@ class GuardPresetMigrationTest {
         tools.jackson.databind.JsonNode hooks = template.path("hooks");
         assertEquals(1, hooks.path("advisors").size(), "V98 seeds exactly one subscription entry");
         assertEquals("guard", hooks.path("advisors").get(0).path("kind").asText(),
-                "kind must match GuardHookAdvisor.KIND");
+                "kind must match the retired guard subscription kind");
         assertEquals("approval.ask", hooks.path("advisors").get(0).path("on").get(0).asText(),
                 "on must hit HookAdvisorRegistry.ALLOWED_ACTION_CLASSES");
         assertEquals(com.cc01cc.p.xihe.cp.entity.AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID,

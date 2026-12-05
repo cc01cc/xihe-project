@@ -112,7 +112,7 @@ public class ApprovalPolicySummary {
                 return Optional.empty();
             }
             // PLAN-0625 G/task-83: the stored summary may carry the versioned "hooks" advice
-            // section (GuardAdviceService). Extra keys beyond POLICY_KEYS+hooks still fail;
+            // section (AdviceMergeService). Extra keys beyond POLICY_KEYS+hooks still fail;
             // a malformed hooks section is DROPPED, never poisons the policy parse.
             Set<String> keys = keysOf(root);
             boolean hasHooks = keys.remove("hooks");

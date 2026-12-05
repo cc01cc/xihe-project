@@ -19,10 +19,10 @@ import java.util.UUID;
 public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
 
     private final JdbcTemplate jdbc;
-    private final GuardAdviceService advice;
+    private final AdviceMergeService advice;
     private final HookAdvisorRegistry advisors;
 
-    public ChatTriggerAdviceAdapter(JdbcTemplate jdbc, GuardAdviceService advice,
+    public ChatTriggerAdviceAdapter(JdbcTemplate jdbc, AdviceMergeService advice,
                                     HookAdvisorRegistry advisors) {
         this.jdbc = jdbc;
         this.advice = advice;
@@ -61,12 +61,8 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
         if (selected.isEmpty()) {
             return noAdvice();
         }
-        List<GuardAdviceService.Advice> verdicts;
-        try {
-            verdicts = advice.advise(row, participantId, workspaceId, selected);
-        } catch (RuntimeException failure) {
-            throw failure;
-        }
+        List<AdviceMergeService.Advice> verdicts =
+                advice.advise(row, participantId, workspaceId, selected);
         boolean presented = verdicts != null && verdicts.stream().anyMatch(this::presented);
         return new AdviceEvaluation() {
             @Override
@@ -108,7 +104,7 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
         }
     }
 
-    private boolean presented(GuardAdviceService.Advice value) {
+    private boolean presented(AdviceMergeService.Advice value) {
         return value != null && value.verdict() != null
                 && !HookVerdict.ASK.equals(value.verdict().decision());
     }

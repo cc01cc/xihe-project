@@ -18,21 +18,21 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Pure advisory computation for {@code approval.requested}.
+ * Pure multi-advisor merge for the approval advice channel.
  *
  * <p>The trigger advice channel selects the durable subscription and supplies the registered
  * advisors. This service only evaluates them and merges their presented verdicts; it never scans
  * principal hooks, writes advice asynchronously, approves, rejects or dispatches a tool.</p>
  */
 @Service
-public class GuardAdviceService {
+public class AdviceMergeService {
 
-    private static final Logger logger = LoggerFactory.getLogger(GuardAdviceService.class);
+    private static final Logger logger = LoggerFactory.getLogger(AdviceMergeService.class);
     static final int HOOKS_SECTION_VERSION = 1;
 
     private final ObjectMapper objectMapper;
 
-    public GuardAdviceService(ObjectMapper objectMapper) {
+    public AdviceMergeService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 

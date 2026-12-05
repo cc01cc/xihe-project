@@ -16,13 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Pure advisory merge: versioning, deny priority, idempotence and fail-closed ask. */
-class GuardAdviceServiceTest {
+class AdviceMergeServiceTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final UUID WORKSPACE_ID = UUID.randomUUID();
     private static final UUID PARTICIPANT_ID = UUID.randomUUID();
 
-    private final GuardAdviceService service = new GuardAdviceService(MAPPER);
+    private final AdviceMergeService service = new AdviceMergeService(MAPPER);
     private final ChatApproval approval = new ChatApproval(
             "22222222-2222-4222-8222-222222222222",
             UUID.randomUUID().toString(),
@@ -46,11 +46,11 @@ class GuardAdviceServiceTest {
     void approveVerdictPatchesTheVersionedHooksSection() throws Exception {
         String merged = service.mergePolicySummary(
                 "{\"actionClass\":\"write\",\"effect\":\"ask\"}",
-                List.of(new GuardAdviceService.Advice("guard", HookVerdict.allow("safe path"))),
+                List.of(new AdviceMergeService.Advice("guard", HookVerdict.allow("safe path"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
 
         JsonNode root = MAPPER.readTree(merged);
-        assertEquals(GuardAdviceService.HOOKS_SECTION_VERSION,
+        assertEquals(AdviceMergeService.HOOKS_SECTION_VERSION,
                 root.path("hooks").path("version").asInt());
         assertEquals("guard", root.path("hooks").path("advisors").get(0).path("kind").asText());
         assertEquals("approve",
@@ -61,10 +61,10 @@ class GuardAdviceServiceTest {
     @Test
     void denyWinsAndRepeatedAllowDoesNotDuplicateTheEntry() throws Exception {
         String denied = service.mergePolicySummary(null,
-                List.of(new GuardAdviceService.Advice("guard", HookVerdict.deny("touches prod"))),
+                List.of(new AdviceMergeService.Advice("guard", HookVerdict.deny("touches prod"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
         String stillDenied = service.mergePolicySummary(denied,
-                List.of(new GuardAdviceService.Advice("guard", HookVerdict.allow("changed my mind"))),
+                List.of(new AdviceMergeService.Advice("guard", HookVerdict.allow("changed my mind"))),
                 Instant.parse("2026-12-01T00:00:01Z"));
 
         assertEquals(denied, stillDenied);
@@ -77,7 +77,7 @@ class GuardAdviceServiceTest {
     void askAndFailureLeaveTheSummaryUntouched() throws Exception {
         String baseline = "{\"effect\":\"ask\"}";
         String merged = service.mergePolicySummary(baseline,
-                List.of(new GuardAdviceService.Advice("guard", HookVerdict.ask("timeout"))),
+                List.of(new AdviceMergeService.Advice("guard", HookVerdict.ask("timeout"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
 
         assertEquals(baseline, merged);
@@ -86,7 +86,7 @@ class GuardAdviceServiceTest {
 
     @Test
     void subscribedAdvisorsAreEvaluatedThroughThePureSeam() {
-        List<GuardAdviceService.Advice> result = service.advise(
+        List<AdviceMergeService.Advice> result = service.advise(
                 approval, PARTICIPANT_ID, WORKSPACE_ID,
                 List.of(new FixedAdvisor("guard", HookVerdict.deny("unsafe")),
                         new FixedAdvisor("lint", HookVerdict.allow("fine"))));

@@ -8,7 +8,7 @@ import type {
     ApprovalRequest,
     ApprovalRequestOrigin,
 } from "../../../../../types";
-import { Bot, ShieldAlert } from "@lucide/vue";
+import { Bot } from "@lucide/vue";
 
 const props = defineProps<{
     approval: ApprovalRequest;
@@ -64,8 +64,6 @@ const shapeWarning = computed(() => {
     if (shape === "opaque") return t("chat.approvalShapeOpaqueWarning");
     return "";
 });
-
-const guardAdvisors = computed(() => props.approval.policy?.hooks?.advisors ?? []);
 
 const modeAtGrant = computed(() =>
     props.approval.modeAtGrant !== undefined
@@ -129,50 +127,6 @@ const modeAtGrant = computed(() =>
         </div>
     </section>
 
-    <!--
-        PLAN-0625 G：守卫建议区块。琥珀色 = "建议拒绝"（D25-04：守卫不执行，
-        建议不是拒绝 —— 红色在本卡是"已拒绝"的语义，不能给建议用）。
-    -->
-    <section
-        v-if="guardAdvisors.length > 0"
-        data-testid="approval-guard-advice"
-        class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3"
-    >
-        <h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-            <ShieldAlert class="size-4 text-amber-600 dark:text-amber-400" />
-            {{ t("chat.approvalGuardAdvice") }}
-        </h3>
-        <ul class="space-y-2 text-xs">
-            <li
-                v-for="advisor in guardAdvisors"
-                :key="`${advisor.kind}-${advisor.at}`"
-                class="rounded border border-amber-500/30 bg-background/60 p-2"
-                :data-guard-kind="advisor.kind"
-                :data-guard-verdict="advisor.verdict"
-            >
-                <p class="flex items-center gap-1.5">
-                    <span
-                        class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400"
-                        data-testid="approval-guard-verdict"
-                    >
-                        {{
-                            advisor.verdict === "deny"
-                                ? t("chat.approvalGuardVerdictDeny")
-                                : t("chat.approvalGuardVerdictApprove")
-                        }}
-                    </span>
-                    <span class="text-muted-foreground">{{ advisor.at }}</span>
-                </p>
-                <p
-                    v-if="advisor.reason"
-                    class="mt-1 whitespace-pre-wrap"
-                    data-testid="approval-guard-reason"
-                >
-                    {{ advisor.reason }}
-                </p>
-            </li>
-        </ul>
-    </section>
     <section data-testid="approval-evidence-section" class="mb-4 rounded-lg border bg-muted/20 p-3">
         <h3 class="mb-2 text-sm font-semibold">{{ t("chat.approvalEvidence") }}</h3>
         <div

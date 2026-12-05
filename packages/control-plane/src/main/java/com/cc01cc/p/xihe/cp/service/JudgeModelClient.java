@@ -24,7 +24,7 @@ public interface JudgeModelClient {
      * owner context needed to issue a short-lived credential lease (PLAN-0690 T1.2b CP-1).
      *
      * <p>{@code sessionId}/{@code runId} are null at the two legacy seams that have no owner
-     * context ({@code JudgeSeamPassiveMemoryJudge}, {@code GuardHookAdvisor}): the real client
+     * context ({@code JudgeSeamPassiveMemoryJudge}): the real client
      * then fails closed per spec §2 instead of borrowing another session's credential.</p>
      */
     record JudgeRequest(String modelProvider, String modelName, String prompt,

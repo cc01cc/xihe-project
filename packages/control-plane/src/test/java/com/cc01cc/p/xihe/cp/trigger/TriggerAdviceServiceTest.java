@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.chat.ChatTriggerAdviceAdapter;
-import com.cc01cc.p.xihe.cp.chat.GuardAdviceService;
+import com.cc01cc.p.xihe.cp.chat.AdviceMergeService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
@@ -265,7 +265,7 @@ class TriggerAdviceServiceTest {
                 new DriverManagerDataSource(database.jdbcUrl(), database.username(),
                         database.password()));
         return new TriggerAdviceService(jdbc, deliveries,
-                new ChatTriggerAdviceAdapter(jdbc, new GuardAdviceService(MAPPER),
+                new ChatTriggerAdviceAdapter(jdbc, new AdviceMergeService(MAPPER),
                         new HookAdvisorRegistry(advisors)),
                 manager, timeoutMillis, 20);
     }
@@ -317,9 +317,11 @@ class TriggerAdviceServiceTest {
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?, ?)",
                 workspaceId, "advice-" + workspaceId);
         jdbc.update("""
-                INSERT INTO agent_principals (id, name, created_by_user_id, hooks)
-                VALUES (?, ?, ?, '{"advisors":[{"kind":"guard","on":["approval.requested"]}]}'::jsonb)
-                """, principalId, "guard-" + shortId(principalId), userId);
+                INSERT INTO agent_principals (
+                    id, name, created_by_user_id, agent_owner_user_id, hooks
+                )
+                VALUES (?, ?, ?, ?, '{"advisors":[{"kind":"guard","on":["approval.requested"]}]}'::jsonb)
+                """, principalId, "guard-" + shortId(principalId), userId, userId);
         jdbc.update("""
                 INSERT INTO workspace_agents (
                     principal_id, workspace_id, permissions_snapshot, cap_source

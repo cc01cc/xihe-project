@@ -123,9 +123,9 @@ final class CpModuleAssignment implements SliceAssignment {
         }
         // PLAN-0625 M2 (D25-15): the hook seam — interface, registry, verdict and cache — lives in the
         // policy package, so its implementations follow the family even when they sit in `service`.
-        // `GuardHookAdvisor` is the guard's `HookAdvisor`, not a module of its own (the session-facing
-        // advice trigger stays in chat: `chat.GuardAdviceService`).
-        if (name.startsWith("Hook") || name.equals("GuardHookAdvisor")) {
+        // Hook seams keep their implementations in the policy family. The session-facing advice
+        // trigger stays in chat (`chat.AdviceMergeService`).
+        if (name.startsWith("Hook")) {
             return "policy";
         }
         // PLAN-0610: the dynamic RBAC slice (roles / grant_preset_atoms / grant_preset_bindings) is part of the

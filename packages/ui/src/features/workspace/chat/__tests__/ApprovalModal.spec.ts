@@ -114,9 +114,6 @@ const i18n = createI18n({
                 approvalClassifyBack: "Back",
                 approvalClassifySubmit: "Confirm classification and allow once",
                 approvalClassifyFailed: "Classification failed",
-                approvalGuardAdvice: "Guard advice",
-                approvalGuardVerdictApprove: "Suggests approving",
-                approvalGuardVerdictDeny: "Suggests rejecting",
                 approvalClassifyRequiresOnce: "Unclassified tools can only be allowed once.",
             },
         },
@@ -974,23 +971,15 @@ describe("ApprovalModal guard advice (PLAN-0625 G, D25-04)", () => {
         ],
     };
 
-    it("renders the guard advice block in amber (not red) when hooks are present", () => {
+    it("does not render the retired guard advice block when hooks are present", () => {
         const wrapper = mountModal({
             approval: { ...baseApproval, state: "pending", policy: { ...policy, hooks } },
             show: true,
         });
 
-        const block = wrapper.get('[data-testid="approval-guard-advice"]');
-        // D25-04：建议不是拒绝 —— deny 也必须是琥珀色，不能落入"红色=拒绝"的语义。
-        expect(block.classes().join(" ")).toContain("amber");
-        expect(block.classes().join(" ")).not.toMatch(/\bdestructive\b/);
-        expect(block.get('[data-testid="approval-guard-verdict"]').text()).toBe(
-            "Suggests rejecting",
-        );
-        expect(block.get('[data-testid="approval-guard-reason"]').text()).toContain(
-            "Guard flags destructive scope",
-        );
-        expect(block.get('[data-guard-kind="guard"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-guard-advice"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="approval-guard-verdict"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="approval-guard-reason"]').exists()).toBe(false);
     });
 
     it("renders nothing when the policy has no hooks section (legacy payloads unchanged)", () => {
