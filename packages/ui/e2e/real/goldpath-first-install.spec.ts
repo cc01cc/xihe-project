@@ -1,6 +1,6 @@
 // timeout-exempt: empty-packaged-install -> administrator -> DeepSeek verify -> first Agent reply is a real-provider L2 path
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../timeouts";
 import {
@@ -84,6 +84,7 @@ test.describe.configure({ mode: "serial", retries: 0 });
 const FIRST_INSTALL_UI_ENABLED = process.env.XIHE_E2E_FIRST_INSTALL_UI === "1";
 const FIRST_INSTALL_MCP = (process.env.XIHE_E2E_FIRST_INSTALL_MCP ?? "skip").trim();
 const INSTALL_PLAYWRIGHT = FIRST_INSTALL_MCP === "playwright";
+const FIRST_INSTALL_LOCALE = (process.env.XIHE_E2E_LOCALE ?? "").trim();
 
 test.describe("@host @first-install-ui task-1691 first install — blank stack to first Lead reply", () => {
     test.skip(
@@ -103,6 +104,12 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
         const consoleErrors: string[] = [];
         const pageErrors: string[] = [];
         const requestFailures: Array<{ url: string; method: string; failure: string }> = [];
+        const failedResponses: Array<{
+            url: string;
+            method: string;
+            status: number;
+            resourceType: string;
+        }> = [];
         page.on("console", (message) => {
             if (message.type() === "error") consoleErrors.push(message.text());
         });
@@ -114,7 +121,25 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                 failure: request.failure()?.errorText ?? "unknown",
             }),
         );
+        page.on("response", (response) => {
+            if (response.status() < 400) return;
+            const safeUrl = new URL(response.url());
+            failedResponses.push({
+                url: `${safeUrl.origin}${safeUrl.pathname}`,
+                method: response.request().method(),
+                status: response.status(),
+                resourceType: response.request().resourceType(),
+            });
+        });
         const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        if (FIRST_INSTALL_LOCALE) {
+            expect(["zh-Hans", "en"]).toContain(FIRST_INSTALL_LOCALE);
+            await page.addInitScript((locale) => {
+                if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+                    window.localStorage.setItem("xihe-language", locale);
+                }
+            }, FIRST_INSTALL_LOCALE);
+        }
         const deepseekKey = (
             process.env.XIHE_E2E_DEEPSEEK_KEY ??
             process.env.XIHE_DEEPSEEK_API_KEY ??
@@ -129,10 +154,23 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
 
         try {
             trace.enter(1, "first-run administrator credential");
-            const credentials = await readFirstRunAdministrator(page, request, ledger, trace);
+            const credentials = await readFirstRunAdministrator(
+                page,
+                request,
+                ledger,
+                trace,
+                FIRST_INSTALL_LOCALE || undefined,
+            );
+            await test.info().attach("first-run-login-empty.png", {
+                body: await page.screenshot({ fullPage: true }),
+                contentType: "image/png",
+            });
 
             trace.enter(2, "login and enter the provider wizard");
             const account = await loginThroughFirstRunForm(page, credentials, ledger);
+            if (FIRST_INSTALL_LOCALE) {
+                await expect(page.locator("html")).toHaveAttribute("lang", FIRST_INSTALL_LOCALE);
+            }
 
             trace.enter(3, "seed groups complete");
             const seed = await waitForFirstRunSeed(request, account, trace);
@@ -196,8 +234,24 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             }
 
             trace.enter(6, "DeepSeek first-run provider wizard");
+            await expect(page.locator("#first-run-provider-key")).toBeVisible();
+            const providerEntryLayout = await measureOnboardingLayout(page);
+            await test.info().attach("provider-entry-layout.json", {
+                body: JSON.stringify(providerEntryLayout, null, 2),
+                contentType: "application/json",
+            });
+            await test.info().attach("provider-entry.png", {
+                body: await captureOnboardingScreenshot(page).then((image) => image.body),
+                contentType: "image/png",
+            });
             await completeFirstRunProviderWizard(page, deepseekKey, ledger, {
                 beforeFinish: async () => {
+                    if (FIRST_INSTALL_LOCALE) {
+                        await expect(page.locator("html")).toHaveAttribute(
+                            "lang",
+                            FIRST_INSTALL_LOCALE,
+                        );
+                    }
                     const onboardingLayout = await measureOnboardingLayout(page);
                     if (onboardingLayout.viewport.width >= 1440) {
                         expect(
@@ -379,6 +433,19 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             const reply = await expectAssistantReply(page, REAL_PROVIDER_POLL_MS.sseWindow);
             expect(reply, "Lead reply must not be blank").toMatch(/\S/);
             await expect(page.getByTestId("message-error")).toHaveCount(0);
+            const replyShot = await page.screenshot({ fullPage: true });
+            const shotDir = process.env.XIHE_E2E_FIRST_INSTALL_SHOTS?.trim();
+            if (shotDir) {
+                mkdirSync(shotDir, { recursive: true });
+                writeFileSync(
+                    join(shotDir, `first-lead-reply-${FIRST_INSTALL_LOCALE || "default"}.png`),
+                    replyShot,
+                );
+            }
+            await test.info().attach("first-lead-reply.png", {
+                body: replyShot,
+                contentType: "image/png",
+            });
 
             if (INSTALL_PLAYWRIGHT) {
                 trace.enter(12, "Playwright MCP tools/list and tools/call");
@@ -390,7 +457,11 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             );
             writeFileSync(
                 browserErrorsPath,
-                `${JSON.stringify({ consoleErrors, pageErrors, requestFailures }, null, 2)}\n`,
+                `${JSON.stringify(
+                    { consoleErrors, pageErrors, requestFailures, failedResponses },
+                    null,
+                    2,
+                )}\n`,
                 "utf8",
             );
         } catch (cause) {
@@ -404,6 +475,7 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                         consoleErrors,
                         pageErrors,
                         requestFailures,
+                        failedResponses,
                     },
                     null,
                     2,

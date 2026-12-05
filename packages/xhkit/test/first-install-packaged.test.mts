@@ -9,6 +9,8 @@ import {
     assertIsolatedPorts,
     buildStageArgs,
     choosePortBase,
+    coverageLocalAppData,
+    firstInstallSpecCoverage,
     firstInstallSpecEnv,
     instanceSecretPath,
     isFirstRunPending,
@@ -103,6 +105,39 @@ test("Playwright env pins UI and CP to the packaged CP origin", () => {
     assert.equal(env.XIHE_E2E_FIRST_INSTALL_UI, "1");
 });
 
+test("spec coverage defaults to both viewports and locales", () => {
+    assert.deepEqual(firstInstallSpecCoverage({}), [
+        { locale: "zh-Hans", viewport: "1440x900" },
+        { locale: "zh-Hans", viewport: "390x844" },
+        { locale: "en", viewport: "1440x900" },
+        { locale: "en", viewport: "390x844" },
+    ]);
+    assert.throws(() => firstInstallSpecCoverage({ viewports: ["1440"] }), /WIDTHxHEIGHT/);
+    assert.throws(() => firstInstallSpecCoverage({ locales: ["zh-CN"] }), /zh-Hans or en/);
+});
+
+test("each coverage group gets its own Windows data root", () => {
+    const root = "G:\\zeotmp\\first-install";
+    const zhWide = coverageLocalAppData(root, { locale: "zh-Hans", viewport: "1440x900" });
+    const zhNarrow = coverageLocalAppData(root, { locale: "zh-Hans", viewport: "390x844" });
+    const enWide = coverageLocalAppData(root, { locale: "en", viewport: "1440x900" });
+    assert.notEqual(zhWide, zhNarrow);
+    assert.notEqual(zhWide, enWide);
+    assert.ok(zhWide.startsWith(`${root}\\localappdata\\`));
+    assert.ok(zhWide.endsWith("zh-Hans-1440x900"));
+});
+
+test("spec env carries the requested viewport and locale", () => {
+    const env = firstInstallSpecEnv(PORTS, "G:\\run\\artifacts", {
+        headless: true,
+        installPlaywright: false,
+        viewport: "390x844",
+        locale: "en",
+    });
+    assert.equal(env.XIHE_E2E_VIEWPORT, "390x844");
+    assert.equal(env.XIHE_E2E_LOCALE, "en");
+});
+
 test("launcher env points LOCALAPPDATA at the run and drops inherited XIHE_* state", () => {
     const env = launcherChildEnv(
         { PATH: "x", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local", XIHE_CP_PORT: "12631" },
@@ -159,4 +194,13 @@ test("CLI reuses a stage without inventing a new port base", () => {
     assert.equal(parsed.spec, false);
     assert.equal(parsed.headless, true);
     assert.equal(parsed.portBase, 0);
+});
+
+test("CLI accepts repeatable viewport and locale coverage", () => {
+    const parsed = parseCliOptions(
+        ["--root", "G:\\zeotmp\\run", "--viewport", "1440x900", "--locale", "en"],
+        "unused",
+    );
+    assert.deepEqual(parsed.viewports, ["1440x900"]);
+    assert.deepEqual(parsed.locales, ["en"]);
 });

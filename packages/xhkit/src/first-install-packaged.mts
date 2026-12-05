@@ -12,6 +12,8 @@ import {
     assertOutsideCheckout,
     buildStageArgs,
     choosePortBase,
+    coverageLocalAppData,
+    firstInstallSpecCoverage,
     firstInstallSpecEnv,
     instanceSecretPath,
     isFirstRunPending,
@@ -43,6 +45,7 @@ interface RunResult {
     firstRunPending: boolean;
     specRan: boolean;
     specExitCode: number | null;
+    specRuns: Array<{ locale: string; viewport: string; exitCode: number; log: string }>;
     stopExitCode: number | null;
     error: string | null;
     startedAt: string;
@@ -65,6 +68,8 @@ Options:
   --headless                   run Chrome Beta headless
   --install-playwright         exercise the onboarding Playwright MCP branch
   --allow-missing-provider-key run the spec even when the real DeepSeek key is absent
+  --viewport <WxH>             viewport coverage (repeatable; default 1440x900,390x844)
+  --locale <zh-Hans|en>        locale coverage (repeatable; default zh-Hans,en)
   --cp-jar <path>              pass through to build-installer
   --agent-dir <path>           pass through to build-installer
   --runtime-exe <path>         pass through to build-installer
@@ -99,6 +104,8 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
     let headless = false;
     let installPlaywright = false;
     let allowMissingProviderKey = false;
+    const viewports: string[] = [];
+    const locales: string[] = [];
     let skipJre = false;
     let allowStaleCpJar = false;
     let help = false;
@@ -160,6 +167,18 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
             case "--allow-missing-provider-key":
                 allowMissingProviderKey = true;
                 break;
+            case "--viewport": {
+                const value = requireValue(argv, index, token);
+                viewports.push(value);
+                index += 1;
+                break;
+            }
+            case "--locale": {
+                const value = requireValue(argv, index, token);
+                locales.push(value);
+                index += 1;
+                break;
+            }
             case "--skip-jre":
                 skipJre = true;
                 break;
@@ -193,6 +212,8 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
         headless,
         installPlaywright,
         allowMissingProviderKey,
+        viewports,
+        locales,
         ...(cpJar === undefined ? {} : { cpJar: resolve(cpJar) }),
         ...(agentDir === undefined ? {} : { agentDir: resolve(agentDir) }),
         ...(runtimeExe === undefined ? {} : { runtimeExe: resolve(runtimeExe) }),
@@ -375,18 +396,84 @@ function pnpmCommand(): string {
     return process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 }
 
-async function stopStack(stage: string, env: NodeJS.ProcessEnv, logPath: string): Promise<number> {
+async function stopStack(
+    stage: string,
+    dataRoot: string,
+    env: NodeJS.ProcessEnv,
+    logPath: string,
+): Promise<number> {
     const launcherJar = join(stage, "app", "xihe-launcher.jar");
     if (!existsSync(launcherJar)) return 0;
-    if (!existsSync(join(stage, "logs", "launcher-pids.json"))) return 0;
     return await runLogged({
         command: "java",
-        args: ["-cp", launcherJar, LAUNCHER_MAIN, "stop", "--install", stage, "--quiet"],
+        args: [
+            "-cp",
+            launcherJar,
+            LAUNCHER_MAIN,
+            "stop",
+            "--install",
+            stage,
+            "--data-root",
+            dataRoot,
+            "--quiet",
+        ],
         cwd: stage,
         env,
         logPath,
         timeoutMs: STOP_TIMEOUT_MS,
     });
+}
+
+async function startStack(input: {
+    stage: string;
+    dataRoot: string;
+    env: NodeJS.ProcessEnv;
+    logPath: string;
+}): Promise<number> {
+    const launcherJar = join(input.stage, "app", "xihe-launcher.jar");
+    return await runLogged({
+        command: "java",
+        args: [
+            "-cp",
+            launcherJar,
+            LAUNCHER_MAIN,
+            "start",
+            "--install",
+            input.stage,
+            "--data-root",
+            input.dataRoot,
+            "--no-browser",
+            "--quiet",
+            "--cleanup-on-failure",
+        ],
+        cwd: input.stage,
+        env: input.env,
+        logPath: input.logPath,
+        timeoutMs: START_TIMEOUT_MS,
+    });
+}
+
+async function waitForFirstRunReady(input: {
+    cpPort: number;
+    dataRoot: string;
+    localAppData: string;
+}): Promise<void> {
+    await waitForHttpOk(`http://127.0.0.1:${input.cpPort}/`, 60_000);
+    const status = await waitForJson(
+        `http://127.0.0.1:${input.cpPort}/api/v1/bootstrap/first-run-account/status`,
+        60_000,
+        isFirstRunPending,
+    );
+    if (!isFirstRunPending(status)) throw new Error("first-run status did not report pending=true");
+    const instanceDataRoot = resolveInstanceDataRoot(input.localAppData);
+    requireFile(instanceSecretPath(instanceDataRoot, "first-run.pending"), "first-run.pending");
+    requireFile(
+        instanceSecretPath(instanceDataRoot, "admin-credentials.json"),
+        "admin-credentials.json",
+    );
+    if (resolve(input.dataRoot) !== resolve(instanceDataRoot)) {
+        throw new Error(`instance data root drifted: ${instanceDataRoot} != ${input.dataRoot}`);
+    }
 }
 
 async function waitForPortsClosed(ports: PackagedPorts, timeoutMs: number): Promise<boolean> {
@@ -397,6 +484,134 @@ async function waitForPortsClosed(ports: PackagedPorts, timeoutMs: number): Prom
         await new Promise((resolveWait) => setTimeout(resolveWait, 500));
     }
     return false;
+}
+
+async function runOne(input: {
+    options: CliOptions;
+    ports: PackagedPorts;
+    coverage: { locale: string; viewport: string };
+    index: number;
+}): Promise<{
+    dataRoot: string;
+    firstRunPending: boolean;
+    specRan: boolean;
+    specExitCode: number | null;
+    stopExitCode: number;
+}> {
+    const label = `${input.coverage.locale}/${input.coverage.viewport}`;
+    const localAppData = coverageLocalAppData(input.options.root, input.coverage);
+    const dataRoot = join(localAppData, "Xihe", "instances", "default");
+    if (existsSync(dataRoot)) {
+        throw new Error(`refusing to reuse data root ${dataRoot}; use a new --root`);
+    }
+    const env = launcherChildEnv(process.env, localAppData);
+    const suffix = `${input.index + 1}-${input.coverage.locale}-${input.coverage.viewport}`;
+    const startLog = join(input.options.root, "logs", `launcher-start-${suffix}.log`);
+    process.stdout.write(
+        `[first-install] launcher start stage=${input.options.stage} cp=${input.ports.cp} data=${dataRoot} (${label})\n`,
+    );
+    const startExit = await startStack({
+        stage: input.options.stage,
+        dataRoot,
+        env,
+        logPath: startLog,
+    });
+    if (startExit !== 0) {
+        throw new Error(`launcher start exited ${startExit} (${label})\n${tail(startLog)}`);
+    }
+    let stopExitCode = 2;
+    let primaryError: unknown = null;
+    let outcome: {
+        dataRoot: string;
+        firstRunPending: boolean;
+        specRan: boolean;
+        specExitCode: number | null;
+        stopExitCode: number;
+    } | null = null;
+    try {
+        await waitForFirstRunReady({ cpPort: input.ports.cp, dataRoot, localAppData });
+        if (!input.options.spec) {
+            outcome = {
+                dataRoot,
+                firstRunPending: true,
+                specRan: false,
+                specExitCode: null,
+                stopExitCode: 0,
+            };
+        } else {
+            const specEnv = {
+                ...process.env,
+                ...firstInstallSpecEnv(
+                    input.ports,
+                    join(input.options.root, "playwright-artifacts"),
+                    {
+                        headless: input.options.headless,
+                        installPlaywright: input.options.installPlaywright,
+                        locale: input.coverage.locale,
+                        viewport: input.coverage.viewport,
+                        shotDir: join(input.options.root, "shots"),
+                    },
+                ),
+            };
+            const specLog = join(input.options.root, "logs", `spec-${suffix}.log`);
+            process.stdout.write(
+                `[first-install] running goldpath-first-install.spec.ts (${label})\n`,
+            );
+            const specExit = await runLogged({
+                command: pnpmCommand(),
+                args: [
+                    "exec",
+                    "playwright",
+                    "test",
+                    "e2e/real/goldpath-first-install.spec.ts",
+                    "--config",
+                    "e2e/playwright.config.ts",
+                    "--retries=0",
+                    "--workers=1",
+                    "--reporter=line",
+                ],
+                cwd: join(REPO_ROOT, "packages", "ui"),
+                env: specEnv,
+                logPath: specLog,
+                timeoutMs: SPEC_TIMEOUT_MS,
+            });
+            if (specExit !== 0) {
+                throw new Error(
+                    `goldpath-first-install.spec.ts (${label}) exited ${specExit}\n${tail(specLog)}`,
+                );
+            }
+            outcome = {
+                dataRoot,
+                firstRunPending: true,
+                specRan: true,
+                specExitCode: specExit,
+                stopExitCode: 0,
+            };
+        }
+    } catch (error) {
+        primaryError = error;
+    }
+    try {
+        stopExitCode = await stopStack(
+            input.options.stage,
+            dataRoot,
+            env,
+            join(input.options.root, "logs", `launcher-stop-${suffix}.log`),
+        );
+    } catch (error) {
+        stopExitCode = 2;
+        process.stderr.write(
+            `[first-install] stop failed (${label}): ${error instanceof Error ? error.message : String(error)}\n`,
+        );
+    }
+    const portsClosed = stopExitCode === 0 ? await waitForPortsClosed(input.ports, 30_000) : false;
+    if (!portsClosed && stopExitCode === 0) {
+        process.stderr.write(`[first-install] ports still listening after stop (${label})\n`);
+    }
+    if (primaryError !== null) throw primaryError;
+    if (stopExitCode !== 0) throw new Error(`launcher stop exited ${stopExitCode} (${label})`);
+    if (!portsClosed) throw new Error(`packaged ports are still listening after stop (${label})`);
+    return outcome!;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -418,33 +633,28 @@ async function main(argv: string[]): Promise<number> {
     const logsDir = join(options.root, "logs");
     mkdirSync(logsDir, { recursive: true });
     const pkgRoot = join(options.root, "pkg");
-    const localAppData = join(options.root, "localappdata");
-    const dataRoot = join(localAppData, "Xihe");
-    if (existsSync(dataRoot)) {
-        process.stderr.write(
-            `[first-install] refusing to reuse data root ${dataRoot}; use a new --root for a one-shot first install\n`,
-        );
-        return 2;
-    }
-
+    const coverage = firstInstallSpecCoverage(options);
     const result: RunResult = {
         runId,
         root: options.root,
         stage: options.stage,
-        dataRoot,
+        dataRoot: join(
+            coverageLocalAppData(options.root, coverage[0]!),
+            "Xihe",
+            "instances",
+            "default",
+        ),
         ports: null,
         firstRunPending: false,
         specRan: false,
         specExitCode: null,
+        specRuns: [],
         stopExitCode: null,
         error: null,
         startedAt: new Date().toISOString(),
         finishedAt: null,
     };
     let exitCode = 0;
-    const launcherEnv = launcherChildEnv(process.env, localAppData);
-    let launched = false;
-
     try {
         if (options.build) {
             const portBase =
@@ -483,61 +693,7 @@ async function main(argv: string[]): Promise<number> {
             );
         }
 
-        const launcherJar = join(options.stage, "app", "xihe-launcher.jar");
-        process.stdout.write(
-            `[first-install] launcher start stage=${options.stage} cp=${portsDocument.ports.cp} data=${dataRoot}\n`,
-        );
-        const startExit = await runLogged({
-            command: "java",
-            args: [
-                "-cp",
-                launcherJar,
-                LAUNCHER_MAIN,
-                "start",
-                "--install",
-                options.stage,
-                "--no-browser",
-                "--quiet",
-                "--cleanup-on-failure",
-            ],
-            cwd: options.stage,
-            env: launcherEnv,
-            logPath: join(logsDir, "launcher-start.log"),
-            timeoutMs: START_TIMEOUT_MS,
-        });
-        launched = true;
-        if (startExit !== 0) {
-            throw new Error(
-                `launcher start exited ${startExit}\n${tail(join(logsDir, "launcher-start.log"))}`,
-            );
-        }
-
-        await waitForHttpOk(`http://127.0.0.1:${portsDocument.ports.cp}/`, 60_000);
-        const status = await waitForJson(
-            `http://127.0.0.1:${portsDocument.ports.cp}/api/v1/bootstrap/first-run-account/status`,
-            60_000,
-            isFirstRunPending,
-        );
-        if (!isFirstRunPending(status))
-            throw new Error("first-run status did not report pending=true");
-        const instanceDataRoot = resolveInstanceDataRoot(localAppData);
-        result.dataRoot = instanceDataRoot;
-        requireFile(instanceSecretPath(instanceDataRoot, "first-run.pending"), "first-run.pending");
-        requireFile(
-            instanceSecretPath(instanceDataRoot, "admin-credentials.json"),
-            "admin-credentials.json",
-        );
-        result.firstRunPending = true;
-
-        process.stdout.write(
-            `[first-install] ready cp=http://127.0.0.1:${portsDocument.ports.cp} firstRunPending=true\n`,
-        );
-        if (!options.spec) {
-            process.stdout.write("[first-install] --no-spec: stopping after readiness\n");
-            return 0;
-        }
-
-        if (!providerKeyPresent() && !options.allowMissingProviderKey) {
+        if (options.spec && !providerKeyPresent() && !options.allowMissingProviderKey) {
             process.stdout.write(
                 "[first-install] BLOCKED: XIHE_E2E_DEEPSEEK_KEY/XIHE_DEEPSEEK_API_KEY is absent; " +
                     "the real-provider spec was not started. Use --no-spec for lane-only verification.\n",
@@ -545,72 +701,30 @@ async function main(argv: string[]): Promise<number> {
             return 3;
         }
 
-        const specEnv = {
-            ...process.env,
-            ...firstInstallSpecEnv(
-                portsDocument.ports,
-                join(options.root, "playwright-artifacts"),
-                {
-                    headless: options.headless,
-                    installPlaywright: options.installPlaywright,
-                },
-            ),
-        };
-        result.specRan = true;
-        process.stdout.write("[first-install] running goldpath-first-install.spec.ts\n");
-        const specExit = await runLogged({
-            command: pnpmCommand(),
-            args: [
-                "exec",
-                "playwright",
-                "test",
-                "e2e/real/goldpath-first-install.spec.ts",
-                "--config",
-                "e2e/playwright.config.ts",
-                "--retries=0",
-                "--workers=1",
-                "--reporter=line",
-            ],
-            cwd: join(REPO_ROOT, "packages", "ui"),
-            env: specEnv,
-            logPath: join(logsDir, "spec.log"),
-            timeoutMs: SPEC_TIMEOUT_MS,
-        });
-        result.specExitCode = specExit;
-        if (specExit !== 0) {
-            throw new Error(
-                `goldpath-first-install.spec.ts exited ${specExit}\n${tail(join(logsDir, "spec.log"))}`,
-            );
+        for (const [index, item] of coverage.entries()) {
+            const one = await runOne({
+                options,
+                ports: portsDocument.ports,
+                coverage: item,
+                index,
+            });
+            result.dataRoot = one.dataRoot;
+            result.firstRunPending = one.firstRunPending;
+            result.specRan = one.specRan;
+            result.specExitCode = one.specExitCode;
+            result.stopExitCode = one.stopExitCode;
+            result.specRuns[index] = {
+                ...item,
+                exitCode: one.specExitCode,
+                log: `spec-${index + 1}-${item.locale}-${item.viewport}.log`,
+            };
+            if (!options.spec) break;
         }
     } catch (error) {
         exitCode = 1;
         result.error = error instanceof Error ? error.message : String(error);
         process.stderr.write(`[first-install] FAILED: ${result.error}\n`);
     } finally {
-        const pidFile = join(options.stage, "logs", "launcher-pids.json");
-        if (launched || existsSync(pidFile)) {
-            process.stdout.write("[first-install] stopping packaged stack\n");
-            try {
-                result.stopExitCode = await stopStack(
-                    options.stage,
-                    launcherEnv,
-                    join(logsDir, "launcher-stop.log"),
-                );
-            } catch (error) {
-                result.stopExitCode = 2;
-                process.stderr.write(
-                    `[first-install] stop failed: ${error instanceof Error ? error.message : String(error)}\n`,
-                );
-            }
-            if (result.ports !== null) {
-                const closed = await waitForPortsClosed(result.ports, 30_000);
-                if (!closed) {
-                    exitCode = exitCode === 0 ? 1 : exitCode;
-                    result.error = result.error ?? "packaged ports are still listening after stop";
-                }
-            }
-            if (result.stopExitCode !== 0) exitCode = exitCode === 0 ? 1 : exitCode;
-        }
         result.finishedAt = new Date().toISOString();
         writeFileSync(
             join(options.root, "result.json"),

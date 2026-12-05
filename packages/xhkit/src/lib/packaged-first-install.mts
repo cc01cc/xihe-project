@@ -26,6 +26,8 @@ export interface PackagedLaneOptions {
     headless: boolean;
     installPlaywright: boolean;
     allowMissingProviderKey: boolean;
+    viewports: string[];
+    locales: string[];
     cpJar?: string;
     agentDir?: string;
     runtimeExe?: string;
@@ -147,9 +149,15 @@ export function buildStageArgs(options: PackagedLaneOptions, pkgRoot: string): s
 export function firstInstallSpecEnv(
     ports: PackagedPorts,
     outputDir: string,
-    options: { headless: boolean; installPlaywright: boolean },
+    options: {
+        headless: boolean;
+        installPlaywright: boolean;
+        viewport?: string;
+        locale?: string;
+        shotDir?: string;
+    },
 ): Record<string, string> {
-    return {
+    const env: Record<string, string> = {
         XIHE_E2E_EXTERNAL_SERVER: "1",
         XIHE_UI_PORT: String(ports.cp),
         XIHE_CP_PORT: String(ports.cp),
@@ -161,6 +169,39 @@ export function firstInstallSpecEnv(
         XIHE_E2E_FIRST_INSTALL_MCP: options.installPlaywright ? "playwright" : "skip",
         XIHE_MOCK_OUTPUT_DIR: outputDir,
     };
+    if (options.viewport !== undefined) env.XIHE_E2E_VIEWPORT = options.viewport;
+    if (options.locale !== undefined) env.XIHE_E2E_LOCALE = options.locale;
+    if (options.shotDir !== undefined) env.XIHE_E2E_FIRST_INSTALL_SHOTS = options.shotDir;
+    return env;
+}
+
+export const DEFAULT_FIRST_INSTALL_VIEWPORTS = ["1440x900", "390x844"] as const;
+export const DEFAULT_FIRST_INSTALL_LOCALES = ["zh-Hans", "en"] as const;
+
+export interface FirstInstallSpecCoverage {
+    locale: string;
+    viewport: string;
+}
+
+export function firstInstallSpecCoverage(options: {
+    viewports?: string[];
+    locales?: string[];
+}): FirstInstallSpecCoverage[] {
+    const viewports = options.viewports?.length
+        ? options.viewports
+        : [...DEFAULT_FIRST_INSTALL_VIEWPORTS];
+    const locales = options.locales?.length ? options.locales : [...DEFAULT_FIRST_INSTALL_LOCALES];
+    for (const viewport of viewports) {
+        if (!/^\d+x\d+$/.test(viewport)) {
+            throw new Error(`viewport must be WIDTHxHEIGHT, got ${viewport}`);
+        }
+    }
+    for (const locale of locales) {
+        if (locale !== "zh-Hans" && locale !== "en") {
+            throw new Error(`locale must be zh-Hans or en, got ${locale}`);
+        }
+    }
+    return locales.flatMap((locale) => viewports.map((viewport) => ({ locale, viewport })));
 }
 
 export function launcherChildEnv(
@@ -191,9 +232,7 @@ export function isFirstRunPending(payload: unknown): boolean {
  * instance directory (`instances/<slug>/secrets`), not the global LOCALAPPDATA/Xihe root.
  * Read the manifest so the lane proves the real write location instead of a stale path.
  */
-export function resolveInstanceDataRoot(
-    localAppData: string,
-): string {
+export function resolveInstanceDataRoot(localAppData: string): string {
     const instancesRoot = resolve(localAppData, "Xihe", "instances");
     if (!existsSync(instancesRoot)) {
         throw new Error(`instances root missing: ${instancesRoot}`);
@@ -221,4 +260,9 @@ export function instanceSecretPath(
         throw new Error(`instance manifest ${manifestPath} has no dataRoot`);
     }
     return resolve(manifest.dataRoot, "secrets", name);
+}
+
+export function coverageLocalAppData(root: string, coverage: FirstInstallSpecCoverage): string {
+    const key = `${coverage.locale}-${coverage.viewport}`.replaceAll(/[^A-Za-z0-9._-]/g, "_");
+    return resolve(root, "localappdata", key);
 }

@@ -186,6 +186,7 @@ export async function readFirstRunAdministrator(
     request: APIRequestContext,
     ledger: GoldPathLedger,
     trace: FirstInstallTrace,
+    expectedLocale?: string,
 ): Promise<FirstRunCredentials> {
     const statusUrl = `${GOLDPATH_CP_URL}/api/v1/bootstrap/first-run-account/status`;
     const statusResponse = await request.get(statusUrl, { timeout: LONG_TIMEOUT_MS });
@@ -201,6 +202,9 @@ export async function readFirstRunAdministrator(
     }
 
     await page.goto("/", { waitUntil: "load" });
+    if (expectedLocale) {
+        await expect(page.locator("html")).toHaveAttribute("lang", expectedLocale);
+    }
     const usernameInput = page.locator("#first-run-username");
     await expect(usernameInput).toBeVisible({ timeout: LONG_TIMEOUT_MS * 2 });
     const secret = page.locator("main code").first();
