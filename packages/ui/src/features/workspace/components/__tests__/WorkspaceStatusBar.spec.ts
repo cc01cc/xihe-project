@@ -64,7 +64,6 @@ vi.mock("vue-router", () => ({
                         id: "overview",
                         labelKey: "workspaceNav.overview",
                         order: 10,
-                        nav: false,
                     },
                 },
             },

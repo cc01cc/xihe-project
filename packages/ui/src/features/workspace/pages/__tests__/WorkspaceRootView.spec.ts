@@ -167,6 +167,25 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         wrapper.unmount();
     });
 
+    it("caps the recent-session index at the workspace-root limit", async () => {
+        const sessions = Array.from({ length: 12 }, (_, index) => ({
+            id: `22222222-2222-4222-8222-${String(index).padStart(12, "0")}`,
+            title: `Recent session ${index + 1}`,
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: `2026-12-${String(index + 1).padStart(2, "0")}T00:00:00Z`,
+            workspaceId: WORKSPACE_ID,
+            archived: false,
+        }));
+        apiMock.getSessions.mockResolvedValue({ sessions } as never);
+        useSessionStore().sessions = sessions as never;
+
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        await flushPromises();
+
+        expect(wrapper.findAll('[data-testid^="recent-sessions-item-"]')).toHaveLength(8);
+        wrapper.unmount();
+    });
+
     it("权限分流：成员看到联系管理员指引，管理员看到实例模型配置入口", async () => {
         apiMock.getSelfPermissions.mockResolvedValue({
             userId: "user-1",
