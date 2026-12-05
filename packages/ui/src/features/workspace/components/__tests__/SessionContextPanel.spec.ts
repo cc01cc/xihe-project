@@ -100,6 +100,20 @@ const ContextSourcesStub = defineComponent({
     setup: (props) => () =>
         h("div", { "data-testid": "stub-context-sources", "data-session": props.sessionId }),
 });
+const ToolDescriptorsStub = defineComponent({
+    props: {
+        workspaceId: { type: String, default: "" },
+        sessionId: { type: String, default: "" },
+        embedded: { type: Boolean, default: false },
+    },
+    setup: (props) => () =>
+        h("div", {
+            "data-testid": "stub-tool-descriptors",
+            "data-session": props.sessionId,
+            "data-workspace": props.workspaceId,
+            "data-embedded": props.embedded,
+        }),
+});
 
 function mountPanel(sessionId: string | null = SESSION_ID) {
     return mount(SessionContextPanel, {
@@ -110,6 +124,7 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
                 SessionMemberDetailDrawer: true,
                 SessionContextTemplate: TemplateStub,
                 ContextSourcesU1: ContextSourcesStub,
+                ToolDescriptorsView: ToolDescriptorsStub,
             },
         },
     });
@@ -182,6 +197,13 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                 wrapper.find(`[data-testid="session-settings-section-${section}"]`).exists(),
             ).toBe(true);
         }
+        const tools = wrapper.get('[data-testid="stub-tool-descriptors"]');
+        expect(
+            wrapper.find('[data-testid="session-settings-section-tool-parameters"]').exists(),
+        ).toBe(true);
+        expect(tools.attributes("data-session")).toBe(SESSION_ID);
+        expect(tools.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
+        expect(tools.attributes("data-embedded")).toBe("true");
         expect(wrapper.get('[data-testid="session-branch-select"]').element).toBeTruthy();
         // Every child control receives the panel's session, not a stale one.
         for (const stub of ["context-template", "context-sources"]) {
@@ -367,6 +389,30 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(
                 wrapper.find('[data-testid="session-settings-section-config-advanced"]').exists(),
             ).toBe(false);
+        });
+
+        it("mounts the task-1861 editor after the read-only summary and before members", async () => {
+            mockSnapshot({
+                "agent-config.runMaxTurns": {
+                    v: "12",
+                    desired: "12",
+                    src: "session",
+                    clamped: false,
+                },
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            const ids = wrapper
+                .findAll('[data-testid^="session-settings-section-"]')
+                .map((section) => section.attributes("data-testid"));
+            expect(ids.indexOf("session-settings-section-config-editor")).toBeGreaterThanOrEqual(0);
+            expect(ids.indexOf("session-settings-section-config-editor")).toBeGreaterThan(
+                ids.indexOf("session-settings-section-config-snapshot"),
+            );
+            expect(ids.indexOf("session-settings-section-config-editor")).toBeLessThan(
+                ids.indexOf("session-settings-section-member-permission"),
+            );
         });
 
         it("folds non-session values by domain and keeps their source layer visible", async () => {

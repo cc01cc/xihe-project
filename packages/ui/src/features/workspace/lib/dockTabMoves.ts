@@ -6,7 +6,7 @@
  * 跨容器迁移 = 重写 id 里的容器段并在目标容器槽位插入 —— 仍是同一份数组、同一个 writer。</p>
  *
  * <p>纯函数的好处：可判形式与「面板实例重建」无关，读数只落在数组上。重排/迁移的结果由
- * `WorkspaceWorkbench` 写回 `layout.dockTabs`，持久化沿既有 `writeWorkspaceLayout` 路径。</p>
+ * `WorkspaceWorkbench` 写回内存中的 `layout.dockTabs`；task-1868 owns durable tab storage.</p>
  */
 import type { DockTabId } from "../../../composables/useWorkspaceLayout";
 import { paneTabId, parsePaneTab, type PaneView } from "./panelTabs";

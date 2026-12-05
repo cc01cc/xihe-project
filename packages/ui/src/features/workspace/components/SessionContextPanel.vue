@@ -23,6 +23,9 @@ import {
 } from "@/components/ui/select";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
+import ToolDescriptorsView from "@/views/resources/ToolDescriptorsView.vue";
+import SessionConfigEditor from "./SessionConfigEditor.vue";
+import type { SessionConfigSnapshotView } from "@/lib/sessionConfigEditor";
 
 /**
  * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
@@ -138,7 +141,12 @@ async function changeIsolation(value: unknown): Promise<void> {
     }
 }
 
-type SessionConfigSnapshot = components["schemas"]["SessionConfigSnapshot"];
+/**
+ * `SessionConfigSnapshotView` carries the task-1859 fields (`desired`, `clampedBy`,
+ * `boundsRevision`) that the generated schema has not caught up with.
+ */
+type SessionConfigSnapshotWire = components["schemas"]["SessionConfigSnapshot"] &
+    SessionConfigSnapshotView;
 
 /**
  * task-1590 / task-1739: the frozen snapshot remains the only read source. The primary
@@ -275,7 +283,7 @@ const CONFIG_FIELD_LABEL_KEYS: Record<string, string> = {
     "user-preference.theme": "settings.fieldTheme",
 };
 
-const snapshot = ref<SessionConfigSnapshot | null>(null);
+const snapshot = ref<SessionConfigSnapshotWire | null>(null);
 const snapshotLoading = ref(false);
 const snapshotError = ref("");
 const advancedOpen = ref(false);
@@ -425,7 +433,7 @@ async function loadSnapshot(sessionId: string | null): Promise<void> {
     if (!sessionId) return;
     snapshotLoading.value = true;
     try {
-        snapshot.value = await request<SessionConfigSnapshot>(`/sessions/${sessionId}/config`);
+        snapshot.value = await request<SessionConfigSnapshotWire>(`/sessions/${sessionId}/config`);
     } catch (cause) {
         snapshotError.value = presentCauseError(
             t,
@@ -816,6 +824,22 @@ async function reloadParticipants(): Promise<void> {
             </SettingsSectionCard>
 
             <SettingsSectionCard
+                v-if="!snapshotLoading && !snapshotError && snapshotEntries.length > 0"
+                :title="t('sessionSettings.configEditorTitle')"
+                :description="t('sessionSettings.configEditorDescription')"
+                variant="nested"
+                :padded="false"
+                data-testid="session-settings-section-config-editor"
+            >
+                <SessionConfigEditor
+                    :session-id="sessionId"
+                    :snapshot="snapshot"
+                    :loading="snapshotLoading"
+                    @saved="(updated) => (snapshot = updated)"
+                />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
                 :title="t('sessionSettings.memberPermissionTitle')"
                 variant="nested"
                 data-testid="session-settings-section-member-permission"
@@ -921,6 +945,15 @@ async function reloadParticipants(): Promise<void> {
                         </SelectItem>
                     </SelectContent>
                 </Select>
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                v-if="workspaceId"
+                :title="t('resources.toolDescriptors.title')"
+                variant="nested"
+                data-testid="session-settings-section-tool-parameters"
+            >
+                <ToolDescriptorsView :session-id="sessionId" :workspace-id="workspaceId" embedded />
             </SettingsSectionCard>
         </div>
         <SessionMemberDetailDrawer
