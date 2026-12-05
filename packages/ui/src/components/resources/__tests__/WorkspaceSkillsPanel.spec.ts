@@ -91,4 +91,22 @@ describe("本工作区技能面板：不画来源列（T2b.3）", () => {
         expect(note.text()).toContain("本区自建定义");
         expect(note.text()).toContain("绑定");
     });
+
+    it("只读说明不暴露工程术语，并明确导入入口在别的技能页", async () => {
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        const text = wrapper.text();
+        expect(text).not.toContain("definitionScope");
+        expect(text).not.toContain("workspace scope");
+        expect(text).not.toContain("写面");
+
+        const note = wrapper.find("[data-testid='workspace-skills-write-unavailable']");
+        expect(note.exists()).toBe(true);
+        expect(note.text()).toContain("只读");
+        expect(note.text()).toContain("导入");
+        expect(note.text()).toContain("我的技能");
+        expect(note.text()).toContain("作用域");
+    });
 });

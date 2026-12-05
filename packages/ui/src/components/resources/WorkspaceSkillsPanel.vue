@@ -24,9 +24,9 @@ import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessag
  * <ul>
  *   <li><b>读失败必须显式</b>（Lead 原话）：失败 ⇒ 错误态 + 理由 + 重试，**不许静默成空列表**
  *       —— 空列表会把"接口挂了"说成"没有技能"。</li>
- *   <li><b>写面不接线、如实写明</b>：既有 `SkillsImportDialog` 的 scope 由用户手填的 JSON 里
- *       `definitionScope` 决定，本页**不预填 workspace scope**（那等于把对话框改成"看起来支持
- *       工作区"的入口）。所以本页只说"读可看、写未接线"。</li>
+ *   <li><b>写面不接线、如实写明</b>：`SkillsImportDialog` 只接实例层与个人层
+ *       （`SkillImportTargetScope = "instance" | "user"`），本页**不提供导入/编辑入口**，
+ *       也不预填工作区作用域（那等于把对话框改成"看起来支持工作区"的入口）。</li>
  *   <li><b>数据只来自本层契约</b>：只调 `getWorkspaceSkills(workspaceId)`，不拿实例层列表兜底
  *       （那会让两层显示同一批数据，正是 V11 禁的"拿别人层的数据冒充本层"）。</li>
  * </ul>
@@ -128,7 +128,7 @@ watch(
         >
             {{ t("resources.skills.workspaceSourceNote") }}
         </p>
-        <!-- 写面未接线：入口不隐藏、也不假装可用（点了会有反应却什么都不发生才是假入口）。 -->
+        <!-- 本页只读：不提供导入/编辑入口，也不假装可用。 -->
         <!-- 被挡掉的条目要说出来：静默丢弃会让用户以为"接口就给了这些"。 -->
         <p
             v-if="foreignCount > 0"

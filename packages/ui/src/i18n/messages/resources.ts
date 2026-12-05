@@ -64,7 +64,7 @@ export const messages = {
             workspaceSkillsCount: "{count} 个",
             workspaceSkillsSubtitle: "这里只读列出本工作区自建的技能定义。",
             workspaceSkillsWriteUnavailable:
-                "写面未接线：导入对话框的 scope 由 JSON 里的 definitionScope 决定，本页不预填 workspace scope。",
+                "本页只读，不提供导入或编辑入口。技能导入在“我的技能”或“全平台技能”页；导入哪一层由导入文件指定的作用域决定，本页不会预先填入工作区作用域。",
             workspaceSkillsLoading: "正在读取本工作区技能…",
             workspaceSkillsForeignIgnored:
                 "接口返回了 {count} 条不属于本工作区的条目，已忽略（本层只显示本工作区自建的定义）。",
@@ -362,7 +362,7 @@ export const messages = {
             workspaceSkillsSubtitle:
                 "This read-only list shows skill definitions created in this workspace.",
             workspaceSkillsWriteUnavailable:
-                "Writing is not wired yet: the import dialog derives its scope from the definitionScope in the JSON, so this page never pre-fills a workspace scope.",
+                "This page is read-only and offers no import or edit entry. Import skills from the “My skills” or “Platform skills” page; the import file specifies which layer receives them, and this page never pre-fills the workspace scope.",
             workspaceSkillsLoading: "Loading workspace skills…",
             workspaceSkillsForeignIgnored:
                 "{count} entries returned by the API do not belong to this workspace and were ignored (this layer only shows definitions created here).",
