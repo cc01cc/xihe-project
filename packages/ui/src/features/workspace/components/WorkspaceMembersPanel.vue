@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -42,6 +42,17 @@ const emit = defineEmits<{ added: [] }>();
 const addFormInteractive = computed(() => props.readonly === false);
 
 const { t } = useI18n();
+
+const addRowContainer = useTemplateRef<HTMLElement>("addRowContainer");
+
+/** 空态主行动的落点：只聚焦既有输入，不新增第二份加人表单。 */
+function focusAddInput(): void {
+    if (!addFormInteractive.value) return;
+    const input = addRowContainer.value?.querySelector<HTMLInputElement>("input:not([disabled])");
+    input?.focus();
+}
+
+defineExpose({ focusAddInput });
 
 const addUsername = ref(""),
     addRole = ref<MemberAssignableRole>("EDITOR"),
@@ -139,16 +150,19 @@ async function handleAdd() {
             <label :id="addUsernameLabelId" class="sr-only">
                 {{ t("workspace.membersAddUsernameLabel") }}
             </label>
-            <div class="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <div
+                ref="addRowContainer"
+                class="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+            >
                 <WorkspaceMemberCandidateCombobox
                     v-model="addUsername"
                     :workspace-id="props.workspaceId"
                     :disabled="!addFormInteractive"
                     :labelled-by="addUsernameLabelId"
                 />
-                <Select v-model="addRole" :disabled="!addFormInteractive">
+                <Select v-model="addRole" :disabled="!addFormInteractive" class="w-full sm:w-auto">
                     <SelectTrigger
-                        class="text-sm border rounded px-2 py-1 bg-background disabled:opacity-50"
+                        class="w-full text-sm border rounded px-2 py-1 bg-background disabled:opacity-50 sm:w-auto"
                         data-testid="ws-members-add-role"
                         :aria-labelledby="addRoleLabelId"
                     >
@@ -165,6 +179,7 @@ async function handleAdd() {
                 </Select>
                 <Button
                     :disabled="!addFormInteractive || adding || !addUsername || !!addUsernameError"
+                    class="w-full sm:w-auto"
                     data-testid="ws-members-add-btn"
                     @click="() => void handleAdd()"
                 >

@@ -416,4 +416,27 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
         expect(card.classes()).toContain("max-md:rounded-lg");
         wrapper.unmount();
     });
+
+    /**
+     * task-1942：390px 证据里的“表单叠在卡片/表头上”不是隐藏内容能修的。
+     * 判据是：加人表单与成员区之间有独立分隔，表单在移动端全宽堆叠，
+     * 且桌面端仍保留三段横排；宽屏五列表头由桌面用例继续钉住。
+     */
+    it("加人表单在移动端全宽堆叠，并在成员区之后独立分隔", async () => {
+        mockMembersWithOneHuman();
+        const wrapper = await mountPage();
+
+        const formRegion = wrapper.get('[data-testid="ws-members-panel"]').element.parentElement;
+        expect(formRegion?.className).toContain("border-t");
+        expect(formRegion?.className).toContain("pt-5");
+        expect(formRegion?.className).toContain("md:border-0");
+        expect(formRegion?.className).toContain("md:pt-0");
+
+        const addGrid = wrapper.get('[data-testid="ws-members-add"]').find(String.raw`div.grid`);
+        expect(addGrid.classes()).toContain("min-w-0");
+        expect(addGrid.classes()).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto]");
+        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("sm:w-auto");
+        expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("sm:w-auto");
+        wrapper.unmount();
+    });
 });

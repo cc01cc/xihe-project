@@ -174,12 +174,17 @@ async function handleRoleChange(member: ApiWorkspaceMember, role: MemberAssignab
  * 本页通过它的 `expose` 读状态、调动作，并在合并表里按行渲染。
  */
 const agentsPanelRef = ref<{ panel: WorkspaceAgentsPanelReactive } | null>(null);
+const membersPanelRef = ref<InstanceType<typeof WorkspaceMembersPanel> | null>(null);
 const agentsPanel = computed(() => agentsPanelRef.value?.panel ?? null);
 const agentRows = computed<WorkspaceAgentBinding[]>(() => agentsPanel.value?.agents ?? []);
 const agentsLoading = computed(() => agentsPanel.value?.loading ?? false);
 
 type WorkspaceAgentsPanelReactive =
     import("../composables/useWorkspaceAgentsPanel").WorkspaceAgentsPanelReactive;
+
+function focusAddMemberInput(): void {
+    membersPanelRef.value?.focusAddInput();
+}
 
 /* ------------------------------------------------------------------ 合并行模型 */
 type MemberRowKind = "human" | "agent";
@@ -492,6 +497,38 @@ function openPermissionDefaults(row: MemberRow): void {
                     table-wrapper-class="overflow-x-auto rounded-lg border max-md:overflow-visible max-md:rounded-none max-md:border-0"
                     @sort="table.toggleSort"
                 >
+                    <template #empty>
+                        <div class="space-y-2" data-testid="ws-members-empty-state">
+                            <p class="font-medium text-foreground">
+                                {{ t("workspace.membersEmptyTitle") }}
+                            </p>
+                            <p>{{ t("workspace.membersEmptyHint") }}</p>
+                            <Button
+                                v-if="panelReadonly === false"
+                                type="button"
+                                size="sm"
+                                data-testid="ws-members-empty-action"
+                                @click="focusAddMemberInput"
+                            >
+                                {{ t("workspace.membersEmptyAction") }}
+                            </Button>
+                            <p
+                                v-else-if="panelReadonly === true"
+                                class="text-xs"
+                                data-testid="ws-members-empty-readonly"
+                            >
+                                {{ t("workspace.membersReadOnlyHint") }}
+                            </p>
+                            <p
+                                v-else
+                                class="text-xs"
+                                data-testid="ws-members-empty-permissions"
+                            >
+                                {{ t("common.loading") }}
+                            </p>
+                        </div>
+                    </template>
+
                     <template #cell-name="{ row }">
                         <div class="min-w-0">
                             <span class="mb-1 block text-xs text-muted-foreground md:hidden">
@@ -792,8 +829,9 @@ function openPermissionDefaults(row: MemberRow): void {
             </div>
 
             <!-- 加人表单：清单之后（task-1561 不并入表格；实时搜索归 task-1562）。 -->
-            <div class="mt-4">
+            <div class="mt-6 border-t pt-5 md:mt-4 md:border-0 md:pt-0">
                 <WorkspaceMembersPanel
+                    ref="membersPanelRef"
                     :workspace-id="workspaceId"
                     :readonly="panelReadonly"
                     @added="loadMembers()"
@@ -867,6 +905,9 @@ function openPermissionDefaults(row: MemberRow): void {
     :deep([data-testid="workspace-members-table"] td) {
         display: block;
         width: 100%;
+        /* 全局 B 密集表格几何把 tr 钉成 32px；移动端卡片必须回到内容高度，否则后续表单会叠上来。 */
+        height: auto;
+        min-height: 0;
     }
 }
 </style>

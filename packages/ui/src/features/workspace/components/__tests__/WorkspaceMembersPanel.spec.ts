@@ -455,4 +455,18 @@ describe("WorkspaceMembersPanel add-member accessible name (task-1026 F25)", () 
         ).toBe(false);
         wrapper.unmount();
     });
+
+    it("390px 加人表单三段全宽堆叠，桌面端恢复横排", async () => {
+        const wrapper = await mountPanel();
+        const form = wrapper.get('[data-testid="ws-members-add"]');
+        const grid = form.find(String.raw`div.grid`);
+
+        expect(grid.classes()).toContain("min-w-0");
+        expect(grid.classes()).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto]");
+        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("w-full");
+        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("sm:w-auto");
+        expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("w-full");
+        expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("sm:w-auto");
+        wrapper.unmount();
+    });
 });
