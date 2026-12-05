@@ -187,6 +187,7 @@ public class AgentLifecycleService {
         List<com.cc01cc.p.xihe.cp.entity.ChatRun> liveRuns = runs
                 .findByAgentPrincipalIdAndStatusIn(principalId,
                         ChatRunCancellationService.NON_TERMINAL_STATUSES);
+        List<String> failedCancellations = new java.util.concurrent.CopyOnWriteArrayList<>();
         List<Runnable> deferredCancellations = new ArrayList<>();
         for (var run : liveRuns) {
             affectedSessions.add(java.util.UUID.fromString(run.getSessionId()));
@@ -208,6 +209,7 @@ public class AgentLifecycleService {
                             "[LIFECYCLE] service=cp event=run_cancel_deferred_failed runId={}"
                                     + " reason=agent_disabled error={}", runId,
                             cancellationFailed.getMessage());
+                    failedCancellations.add(runId);
                 }
             });
             cancelledRuns++;
@@ -250,10 +252,12 @@ public class AgentLifecycleService {
                 // cancellation so a client cannot observe "disabled" while the run row still
                 // says running. A broken stream never rolls back the disable; the next reconnect
                 // reads disabled_at from the row.
-                sse.send(sessionId.toString(), "agent_principal_disabled", java.util.Map.of(
-                        "principalId", principalId.toString(),
-                        "sessionId", sessionId.toString(),
-                        "reason", "agent_disabled"));
+                java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+                payload.put("principalId", principalId.toString());
+                payload.put("sessionId", sessionId.toString());
+                payload.put("reason", "agent_disabled");
+                payload.put("cancellationFailures", List.copyOf(failedCancellations));
+                sse.send(sessionId.toString(), "agent_principal_disabled", payload);
             }
         });
         runAfterCommit(deferredCancellations);

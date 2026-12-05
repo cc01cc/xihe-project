@@ -109,11 +109,49 @@ class AgentLifecycleServiceTest {
         verify(sse).send(sessionRow.getSessionId().toString(), "agent_principal_disabled",
                 java.util.Map.of("principalId", principalId.toString(),
                         "sessionId", sessionRow.getSessionId().toString(),
-                        "reason", "agent_disabled"));
+                        "reason", "agent_disabled",
+                        "cancellationFailures", java.util.List.of()));
         verify(audit).recordDurableChange(org.mockito.ArgumentMatchers.eq(actor.toString()),
                 org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent_principal_disabled"),
                 org.mockito.ArgumentMatchers.eq("agent_principal"),
                 org.mockito.ArgumentMatchers.eq(principalId.toString()), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void cancellationFailureIsReportedInTheLifecycleFrameAndDoesNotShortCircuitIt() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        SessionParticipant row = new SessionParticipant();
+        row.setSessionId(sessionId);
+        row.setPrincipalKind(SessionParticipant.KIND_AGENT);
+        row.setPrincipalId(principalId);
+        ChatRun run = mock(ChatRun.class);
+        UUID runId = UUID.randomUUID();
+        when(run.getId()).thenReturn(runId);
+        when(run.getSessionId()).thenReturn(sessionId.toString());
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(
+                SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(row));
+        when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
+                ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        when(runTokens.revokeForRun(runId)).thenReturn(1);
+        when(cancellations.cancelSerialized(runId.toString(), sessionId.toString(),
+                null, null, "agent_disabled"))
+                .thenThrow(new IllegalStateException("remote cancel unavailable"));
+
+        assertTrue(service.disable(actor, principalId));
+        verify(runTokens).revokeForRun(runId);
+        verify(sse).send(sessionId.toString(), "agent_principal_disabled",
+                java.util.Map.of("principalId", principalId.toString(),
+                        "sessionId", sessionId.toString(),
+                        "reason", "agent_disabled",
+                        "cancellationFailures", java.util.List.of(runId.toString())));
     }
 
     @Test
