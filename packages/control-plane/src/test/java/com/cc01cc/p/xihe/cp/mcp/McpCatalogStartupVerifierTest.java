@@ -92,4 +92,27 @@ class McpCatalogStartupVerifierTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void reportsHttpStatusWhenRuntimeReturnsANonJsonStartupError() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = "not-json".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(502, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            McpCatalogStartupVerifier verifier = new McpCatalogStartupVerifier(mock(WorkspaceService.class),
+                    mock(InstanceMcpMaterializationService.class), new ObjectMapper(),
+                    "http://127.0.0.1:" + server.getAddress().getPort(), "test-token");
+            CpApiException error = assertThrows(CpApiException.class,
+                    () -> verifier.verify("ws", "playwright"));
+            assertEquals("MCP_STARTUP_FAILED", error.getCode());
+            assertTrue(error.getMessage().contains("HTTP 502"));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

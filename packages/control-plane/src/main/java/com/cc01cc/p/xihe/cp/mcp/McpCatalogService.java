@@ -149,7 +149,13 @@ public class McpCatalogService {
                 startupVerifier.verify(workspaceId, name,
                         requiresToolProbe(entry) ? entry.id() : null);
             } catch (RuntimeException error) {
-                boolean stopped = startupVerifier.stop(workspaceId, name);
+                boolean stopped = false;
+                try {
+                    stopped = startupVerifier.stop(workspaceId, name);
+                } catch (RuntimeException stopError) {
+                    logger.warn("MCP startup rollback could not stop {}: {}", name,
+                            stopError.getClass().getSimpleName());
+                }
                 boolean removed = false;
                 try {
                     registry.delete(actorUserId, name);

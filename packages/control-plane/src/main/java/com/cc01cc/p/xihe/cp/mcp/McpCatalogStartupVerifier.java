@@ -92,7 +92,14 @@ public class McpCatalogStartupVerifier {
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        JsonNode parsed = json.readTree(response.body());
+        JsonNode parsed;
+        try {
+            parsed = json.readTree(response.body());
+        } catch (Exception invalidJson) {
+            throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
+                    "MCP startup request failed (HTTP " + response.statusCode()
+                            + "); response body was not JSON.");
+        }
         if (response.statusCode() / 100 != 2 || parsed == null || parsed.has("error")) {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_STARTUP_FAILED",
                     "MCP startup request failed (HTTP " + response.statusCode() + ").");

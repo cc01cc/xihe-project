@@ -896,18 +896,27 @@ impl SessionDriver {
                 StartProcessFailure::Other(format!("host spawn failed: {error}"))
             }
         })?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| StartProcessFailure::Other("host child has no stdout".to_string()))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| StartProcessFailure::Other("host child has no stderr".to_string()))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| StartProcessFailure::Other("host child has no stdin".to_string()))?;
+        let (stdout, stderr, stdin) = match (|| -> std::result::Result<_, String> {
+            let stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| "host child has no stdout".to_string())?;
+            let stderr = child
+                .stderr
+                .take()
+                .ok_or_else(|| "host child has no stderr".to_string())?;
+            let stdin = child
+                .stdin
+                .take()
+                .ok_or_else(|| "host child has no stdin".to_string())?;
+            Ok((stdout, stderr, stdin))
+        })() {
+            Ok(pipes) => pipes,
+            Err(reason) => {
+                reap_host_child(&self.workspace_id, &self.spec.server_id, child).await;
+                return Err(StartProcessFailure::Other(reason));
+            }
+        };
         self.capability_ok().await;
         let (line_tx, line_rx) = mpsc::unbounded_channel();
         tokio::spawn(host_reader_task(stdout, stderr, line_tx));
@@ -1088,6 +1097,19 @@ impl SessionDriver {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(snapshot.since_ms);
+    }
+}
+
+async fn reap_host_child(workspace_id: &str, server_id: &str, mut child: tokio::process::Child) {
+    let _ = child.start_kill();
+    if tokio::time::timeout(Duration::from_secs(3), child.wait())
+        .await
+        .is_err()
+    {
+        warn!(
+            workspace_id,
+            server_id, "mcp session child did not exit during start-failure cleanup"
+        );
     }
 }
 

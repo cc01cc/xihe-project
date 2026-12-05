@@ -166,6 +166,36 @@ class McpCatalogServiceTest {
         verify(mockRegistry).delete("admin", "playwright");
     }
 
+    @Test
+    void failedStartupDeletesRegistrationEvenWhenProcessStopFails() throws Exception {
+        Path catalog = temp.resolve("startup-catalog-stop-fails.json");
+        Files.writeString(catalog, """
+                {"version":1,"entries":[{"id":"playwright","name":"Playwright",
+                "transport":"stdio","command":"npx","args":[],
+                "runtime":{"kind":"node"},"risk":"medium","sideEffect":"browser",
+                "defaultEnabled":true,"availability":"runtime_required"}]}
+                """, StandardCharsets.UTF_8);
+        InstanceMcpRegistryService mockRegistry = mock(InstanceMcpRegistryService.class);
+        NodeRuntimeManager runtimes = mock(NodeRuntimeManager.class);
+        McpCatalogStartupVerifier verifier = mock(McpCatalogStartupVerifier.class);
+        when(runtimes.resolve(eq("npx"), any())).thenReturn(new ResolvedCommand("node", List.of()));
+        when(verifier.workspaceFor("admin")).thenReturn("workspace");
+        when(mockRegistry.create(eq("admin"), any())).thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
+        doThrow(new IllegalStateException("startup failed")).when(verifier)
+                .verify("workspace", "playwright", "playwright");
+        doThrow(new IllegalStateException("stop failed")).when(verifier)
+                .stop("workspace", "playwright");
+        McpCatalogService service = new McpCatalogService(mockRegistry, mock(AuditLogger.class),
+                new ObjectMapper(), runtimes, verifier, catalog.toString());
+
+        CpApiException error = assertThrows(CpApiException.class,
+                () -> service.add("admin", "playwright", null));
+        assertEquals("MCP_STARTUP_FAILED", error.getCode());
+        assertTrue(error.getMessage().contains("registration cleanup=true"));
+        verify(mockRegistry).delete("admin", "playwright");
+        verify(verifier).refreshProjection("workspace");
+    }
+
     private McpCatalogService serviceWith(String body) throws Exception {
         Path catalog = temp.resolve("mcp-catalog.json");
         Files.writeString(catalog, body, StandardCharsets.UTF_8);

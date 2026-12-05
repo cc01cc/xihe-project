@@ -514,3 +514,44 @@ async fn docker_is_unsupported_and_never_falls_back_to_host() {
     assert!(manager.servers("ws-docker").await.is_empty());
     manager.shutdown_all().await;
 }
+
+#[tokio::test]
+async fn host_start_failure_does_not_leave_a_running_or_retryable_session() {
+    let manager = McpSessionManager::new().expect("session manager");
+    let marker_dir = tempfile::tempdir().expect("marker dir");
+    let marker = marker_dir.path().join("missing-executable-started");
+    let missing = StdioServerSpec {
+        server_id: "missing-after-spawn".to_string(),
+        command: "xihe-mcp-executable-does-not-exist-1945".to_string(),
+        args: vec![marker.to_string_lossy().to_string()],
+        spec_hash: "missing-after-spawn".to_string(),
+    };
+    let result = call(
+        &manager,
+        "ws-missing-after-spawn",
+        &missing,
+        "windows-mxc",
+        1,
+        "initialize",
+        Duration::from_secs(2),
+    )
+    .await;
+    match result {
+        Err(RuntimeError::McpExecutableNotFound { command, .. }) => {
+            assert_eq!(command, missing.command);
+        }
+        other => panic!("expected MCP_EXECUTABLE_NOT_FOUND, got {other:?}"),
+    }
+    assert!(
+        !marker.exists(),
+        "a failed spawn must not leave a child behind"
+    );
+    let snapshots = manager.servers("ws-missing-after-spawn").await;
+    assert_eq!(
+        snapshots.len(),
+        1,
+        "the failed attempt keeps one diagnostic snapshot"
+    );
+    assert_eq!(snapshots[0].state, SessionStateKind::Failed);
+    manager.shutdown_all().await;
+}
