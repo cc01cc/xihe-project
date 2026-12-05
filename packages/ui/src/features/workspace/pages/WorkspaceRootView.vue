@@ -16,6 +16,8 @@ import {
 import { clearTabWorkspace } from "../../../lib/workspaceContext";
 import { workspacePath, workspaceSessionPath } from "../../../lib/routes";
 import { requestNotesPanelForNextSession } from "../../scratchpad/lib/panelPreference";
+import { useWorkspaceDocumentTitle } from "../composables/useWorkspaceDocumentTitle";
+import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { settingsDomainPath } from "../../../lib/settingsIa";
 import WorkspaceOverviewView from "./WorkspaceOverviewView.vue";
 import WorkspaceAgentSessionNotices from "../components/WorkspaceAgentSessionNotices.vue";
@@ -47,8 +49,13 @@ const workspaceId = computed(() => {
     const value = route.params.workspaceId as string | undefined;
     return value && value !== "new" ? value : "";
 });
+const { workspaceName } = useWorkspaceNav(() => auth.currentWorkspaceId || "");
+const workspaceTitle = computed(() =>
+    workspaceId.value ? workspaceName.value : t("workspace.noWorkspaceTitle"),
+);
 
 const showCreateDialog = ref(false);
+useWorkspaceDocumentTitle({ workspaceName: workspaceTitle });
 const showSourceImportDialog = ref(false);
 const showAgentSelection = ref(false);
 const workspaceAgents = ref<WorkspaceAgentBinding[]>([]);
@@ -308,7 +315,9 @@ watch(workspaceId, () => {
         <div class="flex size-16 items-center justify-center rounded-2xl border border-dashed">
             <FolderTree class="size-7 text-muted-foreground" aria-hidden="true" />
         </div>
-        <h2 class="text-lg font-semibold">{{ t("workspace.noWorkspaceTitle") }}</h2>
+        <h1 data-testid="workspace-root-title" class="text-lg font-semibold">
+            {{ t("workspace.noWorkspaceTitle") }}
+        </h1>
         <p class="max-w-sm text-sm text-muted-foreground">
             {{ t("workspace.noWorkspaceBody") }}
         </p>

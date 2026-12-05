@@ -226,6 +226,9 @@ describe("MessageList derived anchors (task-1)", () => {
             document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
             await flushPromises();
             expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(false);
+            expect(document.activeElement).toBe(
+                wrapper.get('[data-testid="message-search-toggle"]').element,
+            );
         } finally {
             wrapper?.unmount();
             host.remove();

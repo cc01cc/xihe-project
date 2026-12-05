@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useWorkspaceStore } from "../stores/workspace";
 import { useSessionStore } from "../../../stores/session";
 import { sessionDisplayTitle } from "../lib/sessionTitle";
+import { useWorkspaceDocumentTitle } from "../composables/useWorkspaceDocumentTitle";
+import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
 import { useAuthStore } from "../../../stores/auth";
 import { useChatStore } from "../chat/stores/chat";
@@ -48,7 +50,7 @@ const route = useRoute(),
     sessionStore = useSessionStore();
 const auth = useAuthStore(),
     chatStore = useChatStore();
-const { t, te, locale } = useI18n();
+const { t } = useI18n();
 const isMobileViewport = useMediaQuery("(max-width: 767px)");
 const mobileFileEditing = computed(() => !!(ws.activeFilePath || ws.activeDirPath));
 const routeWorkspaceId = computed(() => {
@@ -289,29 +291,13 @@ const sessionTitle = computed(() => {
 });
 
 const workspaceId = computed(() => routeWorkspaceId.value || auth.currentWorkspaceId || "");
-const workspaceTitle = computed(() => {
-    const activeName = auth.workspace?.id === workspaceId.value ? auth.workspace.name?.trim() : "";
-    return activeName || workspaceId.value || t("workspace.noWorkspaceTitle");
-});
-const brandTitle = computed(() => {
-    if (te("chat.brandName")) return t("chat.brandName");
-    return locale.value.toLowerCase().startsWith("en") ? "XIHE" : "羲和";
-});
-const documentTitle = computed(() =>
-    [sessionId.value ? sessionTitle.value : "", workspaceTitle.value, brandTitle.value]
-        .filter(Boolean)
-        .join(" · "),
+const { workspaceName } = useWorkspaceNav(() => auth.currentWorkspaceId || "");
+const workspaceTitle = computed(() =>
+    workspaceId.value ? workspaceName.value : t("workspace.noWorkspaceTitle"),
 );
-const previousDocumentTitle = typeof document === "undefined" ? "" : document.title;
-watch(
-    documentTitle,
-    (title) => {
-        if (typeof document !== "undefined" && title) document.title = title;
-    },
-    { immediate: true, flush: "post" },
-);
-onBeforeUnmount(() => {
-    if (typeof document !== "undefined") document.title = previousDocumentTitle;
+useWorkspaceDocumentTitle({
+    workspaceName: workspaceTitle,
+    sessionTitle: computed(() => (sessionId.value ? sessionTitle.value : "")),
 });
 
 const workspaceEvents = useWorkspaceSSE(workspaceId, {
@@ -563,7 +549,9 @@ watch(isMobileViewport, (mobile) => {
         <div class="flex size-16 items-center justify-center rounded-2xl border border-dashed">
             <FolderTree class="size-7 text-muted-foreground" aria-hidden="true" />
         </div>
-        <h2 class="text-lg font-semibold">{{ t("workspace.noWorkspaceTitle") }}</h2>
+        <h1 data-testid="workspace-session-title" class="text-lg font-semibold">
+            {{ t("workspace.noWorkspaceTitle") }}
+        </h1>
         <p class="max-w-sm text-sm text-muted-foreground">
             {{ t("workspace.noWorkspaceBody") }}
         </p>

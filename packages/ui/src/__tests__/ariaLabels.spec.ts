@@ -9,15 +9,25 @@ import EditorTabBar from "../features/workspace/components/EditorTabBar.vue";
 const SRC = resolve(process.cwd(), "src");
 const i18n = createI18n({
     legacy: false,
-    locale: "zh-CN",
+    locale: "zh-Hans",
     messages: {
-        "zh-CN": {
+        "zh-Hans": {
             common: {
                 closeSearch: "关闭搜索",
                 closeTab: "关闭标签页",
             },
             chat: {
                 searchMessages: "搜索消息",
+                searchPlaceholder: "Search messages…",
+            },
+        },
+        en: {
+            common: {
+                closeSearch: "Close search",
+                closeTab: "Close tab",
+            },
+            chat: {
+                searchMessages: "Search messages",
                 searchPlaceholder: "Search messages…",
             },
         },
@@ -45,12 +55,22 @@ describe("hardcoded English aria-labels (PLAN-0725)", () => {
         expect(offenders).toEqual([]);
     });
 
-    it("renders the localized close-search label under zh-CN", () => {
-        const wrapper = mount(MessageSearch, {
-            props: { modelValue: "" },
-            global: { plugins: [i18n] },
-        });
-        expect(wrapper.find("button").attributes("aria-label")).toBe("关闭搜索");
+    it.each([
+        ["zh-Hans", "关闭搜索"],
+        ["en", "Close search"],
+    ] as const)("renders the localized close-search label under %s", (locale, expected) => {
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = locale;
+        try {
+            const wrapper = mount(MessageSearch, {
+                props: { modelValue: "" },
+                global: { plugins: [i18n] },
+            });
+            expect(wrapper.find("button").attributes("aria-label")).toBe(expected);
+            wrapper.unmount();
+        } finally {
+            i18n.global.locale.value = previousLocale;
+        }
     });
 
     it("renders the localized close-tab label under zh-CN", () => {

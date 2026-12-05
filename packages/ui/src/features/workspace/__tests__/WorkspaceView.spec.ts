@@ -157,6 +157,10 @@ const i18n = createI18n({
                 panelPickerSettingsGroup: globalCopy("workspace.panelPickerSettingsGroup"),
                 chatHeader: "Workspace chat",
                 noSession: "No active session",
+                noWorkspaceTitle: globalCopy("workspace.noWorkspaceTitle"),
+                noWorkspaceBody: globalCopy("workspace.noWorkspaceBody"),
+                noWorkspaceCreate: globalCopy("workspace.noWorkspaceCreate"),
+                noWorkspaceFootnote: globalCopy("workspace.noWorkspaceFootnote"),
                 tabChatFallback: "Chat",
                 environmentState: globalCopy("workspace.environmentState"),
                 environmentLoading: globalCopy("workspace.environmentLoading"),
@@ -367,20 +371,17 @@ const stubs = {
  */
 const mountedWrappers: VueWrapper[] = [];
 
-function mountView(options: { routeName?: string; sessionId?: string | null } = {}): VueWrapper {
+function mountView(options: { sessionId?: string | null } = {}): VueWrapper {
     const routedSessionId =
         options.sessionId !== undefined ? options.sessionId : useSessionStore().currentSessionId;
-    routeState.name = options.routeName ?? "workbench-session";
+    routeState.name = "workbench-session";
     routeState.params = {
         workspaceId: "workspace-1",
         ...(routedSessionId ? { sessionId: routedSessionId } : {}),
     };
-    routeState.path =
-        routeState.name === "workbench-workspace"
-            ? "/workbench/workspace-1"
-            : routedSessionId
-              ? `/workbench/workspace-1/session/${routedSessionId}`
-              : "/workbench/workspace-1";
+    routeState.path = routedSessionId
+        ? `/workbench/workspace-1/session/${routedSessionId}`
+        : "/workbench/workspace-1";
     const wrapper = mount(WorkspaceView, { global: { plugins: [i18n], stubs } });
     mountedWrappers.push(wrapper);
     return wrapper;
@@ -1405,6 +1406,19 @@ it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 de
  * 本文件里根本不存在它的实例（判断放 `components/__tests__/WorkspaceStatusBar.spec.ts`）。</p>
  */
 describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
+    it("无工作区空态保留唯一 h1，而不是 h2", async () => {
+        const auth = (await import("../../../stores/auth")).useAuthStore();
+        auth.workspace = null;
+        routeState.params = {};
+        const wrapper = mount(WorkspaceView, { global: { plugins: [i18n], stubs } });
+
+        expect(wrapper.findAll("h1")).toHaveLength(1);
+        expect(wrapper.get('[data-testid="workspace-session-title"]').text()).toBe(
+            globalCopy("workspace.noWorkspaceTitle"),
+        );
+        wrapper.unmount();
+    });
+
     async function mountWithSession(): Promise<VueWrapper> {
         mockedApi.getSessions.mockResolvedValue({
             sessions: [workspaceSession(SESSION_A, "agent-default")],
@@ -1449,14 +1463,6 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
 
         unmountView(wrapper);
         expect(document.title).toBe(previous);
-    });
-
-    it("includes the workspace name in the document title when no session is selected", async () => {
-        useSessionStore().currentSessionId = null;
-        mountView({ sessionId: null, routeName: "workbench-workspace" });
-        await settle();
-        await flushPromises();
-        expect(document.title).toBe("Mock Workspace · XIHE");
     });
 
     it("头部子节点 ≤3（可见 h1 / 只读徽标 / 右栏开关）", async () => {

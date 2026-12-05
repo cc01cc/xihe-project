@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type * as apiModule from "../../../../composables/api";
@@ -12,8 +12,10 @@ import WorkspaceRootView from "../WorkspaceRootView.vue";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "22222222-2222-4222-8222-222222222222";
+const previousDocumentTitle = document.title;
 
 const routeState = vi.hoisted(() => ({
+    name: "workbench-workspace" as string,
     params: { workspaceId: "11111111-1111-4111-8111-111111111111" } as Record<string, string>,
     query: {} as Record<string, string>,
 }));
@@ -90,6 +92,7 @@ beforeEach(() => {
     localStorage.setItem("xihe-token", "test-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "user-1" }));
     routeState.params = { workspaceId: WORKSPACE_ID };
+    routeState.name = "workbench-workspace";
     routeState.query = {};
 
     apiMock.getWorkspace.mockResolvedValue(
@@ -144,7 +147,45 @@ beforeEach(() => {
     ];
 });
 
+afterEach(() => {
+    document.title = previousDocumentTitle;
+});
+
 describe("WorkspaceRootView hierarchy (task-1870)", () => {
+    it("sets the real WorkbenchView route title from the workspace and restores it on unmount", async () => {
+        const wrapper = mount(WorkbenchView, { global: { plugins: [i18n] } });
+        await flushPromises();
+
+        expect(document.title).toBe("Root workspace · 羲和");
+        wrapper.unmount();
+        expect(document.title).toBe(previousDocumentTitle);
+    });
+
+    it("keeps exactly one h1 on the workspace root overview", async () => {
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        await flushPromises();
+
+        expect(wrapper.findAll("h1")).toHaveLength(1);
+        expect(wrapper.get('[data-testid="workspace-overview-title"]').text()).toBe(
+            "Root workspace",
+        );
+        wrapper.unmount();
+    });
+
+    it("uses the no-workspace empty state as the page's single h1", () => {
+        const auth = useAuthStore();
+        auth.workspace = null;
+        routeState.params = {};
+
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        expect(wrapper.findAll("h1")).toHaveLength(1);
+        expect(wrapper.get('[data-testid="workspace-root-title"]').text()).toBe(
+            i18n.global.t("workspace.noWorkspaceTitle", {}, { locale: "zh-Hans" }),
+        );
+        expect(document.title).toBe("暂无工作区 · 羲和");
+        wrapper.unmount();
+    });
+
     it("renders the workspace overview and no workbench container chrome", async () => {
         const wrapper = mount(WorkbenchView, { global: { plugins: [i18n] } });
         await flushPromises();

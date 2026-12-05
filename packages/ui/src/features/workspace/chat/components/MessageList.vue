@@ -156,10 +156,9 @@ async function openSearch(): Promise<void> {
     searchPanelRef.value?.focusInput();
 }
 
-async function closeSearch(restoreFocus = true): Promise<void> {
+async function closeSearch(): Promise<void> {
     showSearch.value = false;
     searchQuery.value = "";
-    if (!restoreFocus) return;
     await nextTick();
     searchToggleRef.value?.focus();
 }
@@ -167,7 +166,7 @@ async function closeSearch(restoreFocus = true): Promise<void> {
 function handleDocumentPointerDown(event: PointerEvent): void {
     if (!showSearch.value) return;
     if (searchToolbarRef.value?.contains(event.target as Node)) return;
-    void closeSearch(false);
+    void closeSearch();
 }
 
 const filteredMessages = computed(() => {
