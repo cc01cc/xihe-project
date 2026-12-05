@@ -6,6 +6,8 @@
  * stage helpers directly and keeps the full installer dry-run as an optional Lead verification.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -17,10 +19,53 @@ import {
   copyMcpCatalogToStage,
   resolvePackageWorkRoot,
   resolvePortsDocument,
+  verifyPgvectorDist,
 } from './build-installer.mjs';
 import { parsePortsJson } from './ports-json.mjs';
 
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));
+const FROZEN_PGVECTOR = Object.freeze({
+  version: '0.8.7',
+  dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB',
+  controlSha256: '9F7D0FCADA5E68AA41ADF9D5B3AB3FD43C83F2EDD462C391A0F715D72A9941EC',
+  sqlSha256: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D',
+  licenseSha256: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87',
+  dllBytes: 281088,
+});
+const INSTALLER = join(PKG_DIR, 'build-installer.mjs');
+
+function runInstaller(args) {
+  try {
+    const stdout = execFileSync(process.execPath, [INSTALLER, ...args], {
+      cwd: join(PKG_DIR, '..', '..'),
+      encoding: 'utf8',
+      stdio: 'pipe',
+      timeout: 120_000,
+      windowsHide: true,
+    });
+    return { code: 0, stdout, stderr: '' };
+  } catch (error) {
+    return { code: error.status ?? 1, stdout: error.stdout ?? '', stderr: error.stderr ?? String(error) };
+  }
+}
+
+function findFrozenPgvectorDist() {
+  for (const candidate of [
+    'G:/zeotmp/xh-first-install-lane/pgvector-pg17-0.8.7/dist',
+    'G:/zeotmp/task-1865-20261204/pgvector',
+  ]) {
+    try {
+      assert.equal(
+        createHash('sha256').update(readFileSync(join(candidate, 'vector.dll'))).digest('hex').toUpperCase(),
+        FROZEN_PGVECTOR.dllSha256,
+      );
+      return candidate;
+    } catch {
+      // probe the next candidate
+    }
+  }
+  return null;
+}
 
 test('packaged PostgreSQL payload includes pinned backup tools', () => {
   const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
@@ -104,4 +149,111 @@ test('port overrides fail closed at the edges and reject two sources', () => {
   assert.throws(() => resolvePortsDocument({ portBase: 0 }), /1\.\.65535/);
   assert.throws(() => resolvePortsDocument({ portBase: 65532 }), /1\.\.65535/);
   assert.throws(() => resolvePortsDocument({ portBase: 12870, portsJson: 'ports.json' }), /mutually exclusive/);
+});
+
+const FIXTURE_DIR = mkdtempSync(join(tmpdir(), 'xh-pgvector-pin-'));
+const FIXTURE_NAMES = ['vector.dll', 'vector.control', 'vector--0.8.7.sql', 'LICENSE-pgvector.txt'];
+const FIXTURE_DLL = Buffer.alloc(281088, 11);
+const FIXTURE_EPSILON = Buffer.alloc(281088, 12);
+const FIXTURE_SQL = Buffer.alloc(42850, 13);
+const FIXTURE_LICENSE = Buffer.alloc(1104, 14);
+const FIXTURE_CONTROL = Buffer.alloc(145, 15);
+
+writeFileSync(join(FIXTURE_DIR, 'vector.dll'), FIXTURE_DLL);
+writeFileSync(join(FIXTURE_DIR, 'vector.control'), FIXTURE_CONTROL);
+writeFileSync(join(FIXTURE_DIR, 'vector--0.8.7.sql'), FIXTURE_SQL);
+writeFileSync(join(FIXTURE_DIR, 'LICENSE-pgvector.txt'), FIXTURE_LICENSE);
+
+const FIXTURE_PIN = Object.freeze({
+  version: FROZEN_PGVECTOR.version,
+  dllSha256: createHash('sha256').update(FIXTURE_DLL).digest('hex').toUpperCase(),
+  controlSha256: createHash('sha256').update(FIXTURE_CONTROL).digest('hex').toUpperCase(),
+  sqlSha256: createHash('sha256').update(FIXTURE_SQL).digest('hex').toUpperCase(),
+  licenseSha256: createHash('sha256').update(FIXTURE_LICENSE).digest('hex').toUpperCase(),
+  dllBytes: FIXTURE_DLL.length,
+});
+
+test('pgvector pin gate accepts the complete four-file dist', () => {
+  assert.equal(verifyPgvectorDist(FIXTURE_DIR, FIXTURE_PIN), FIXTURE_DIR);
+});
+
+test('pgvector pin gate rejects a wrong DLL hash even when the four files exist', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xh-pgvector-wrong-dll-'));
+  for (const name of FIXTURE_NAMES) writeFileSync(join(dir, name), readFileSync(join(FIXTURE_DIR, name)));
+  writeFileSync(join(dir, 'vector.dll'), FIXTURE_EPSILON);
+  assert.throws(
+    () => verifyPgvectorDist(dir, FIXTURE_PIN),
+    /vector\.dll sha256 mismatch.*expected ship pin/,
+  );
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('pgvector pin gate rejects a missing vector.control', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xh-pgvector-no-control-'));
+  for (const name of ['vector.dll', 'vector--0.8.7.sql', 'LICENSE-pgvector.txt']) {
+    writeFileSync(join(dir, name), readFileSync(join(FIXTURE_DIR, name)));
+  }
+  assert.throws(() => verifyPgvectorDist(dir, FIXTURE_PIN), /vector\.control missing/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('pgvector pin gate rejects SQL drift', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xh-pgvector-wrong-sql-'));
+  for (const name of FIXTURE_NAMES) writeFileSync(join(dir, name), readFileSync(join(FIXTURE_DIR, name)));
+  writeFileSync(join(dir, 'vector--0.8.7.sql'), Buffer.concat([FIXTURE_SQL, Buffer.from('-- drift\n')]));
+  assert.throws(() => verifyPgvectorDist(dir, FIXTURE_PIN), /SQL sha256 mismatch/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('pgvector pin gate rejects a missing LICENSE', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xh-pgvector-no-license-'));
+  for (const name of ['vector.dll', 'vector.control', 'vector--0.8.7.sql']) {
+    writeFileSync(join(dir, name), readFileSync(join(FIXTURE_DIR, name)));
+  }
+  assert.throws(() => verifyPgvectorDist(dir, FIXTURE_PIN), /LICENSE missing/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('task-1978 frozen ship pin is explicit and the historical M1 pin is not accepted', () => {
+  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
+  assert.match(source, /dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB'/);
+  assert.match(source, /sqlSha256: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D'/);
+  assert.match(source, /licenseSha256: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87'/);
+  assert.match(source, /M1_HISTORICAL_PIN = Object\.freeze\(\{/);
+  assert.match(source, /871814F1FBB339DDDA953CA2C2C19C23CDF0334CED6F451692A1665D93574254/);
+  const pinsBlock = source.slice(source.indexOf('const PINS = Object.freeze({'), source.indexOf('const M1_HISTORICAL_PIN'));
+  assert.doesNotMatch(pinsBlock, /871814F1FBB339DD/);
+});
+
+test('--pgvector-only accepts the real four-file dist and reports the ship pin', (t) => {
+  const dist = findFrozenPgvectorDist();
+  if (!dist) {
+    t.skip('no frozen four-file pgvector dist is present on this machine');
+    return;
+  }
+  const result = runInstaller(['--pgvector-only', '--pgvector', dist]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /pgvector ship pin OK: .*pgvector/);
+});
+
+test('--pgvector-only rejects a wrong DLL and names the expected ship pin', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'xh-pgvector-cli-wrong-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const name of FIXTURE_NAMES) writeFileSync(join(dir, name), readFileSync(join(FIXTURE_DIR, name)));
+  writeFileSync(join(dir, 'vector.dll'), FIXTURE_EPSILON);
+
+  const result = runInstaller(['--pgvector-only', '--pgvector', dir]);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /vector\.dll sha256 mismatch/);
+  assert.match(result.stderr, /BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB/);
+});
+
+test('--pgvector-only refuses the empirical bypass', () => {
+  const result = runInstaller(['--pgvector-only', '--empirical-pgvector', 'G:/zeotmp/task-1865-20261204/pgvector']);
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /cannot be combined/);
+});
+
+test.after(() => {
+  rmSync(FIXTURE_DIR, { recursive: true, force: true });
 });

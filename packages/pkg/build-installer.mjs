@@ -30,6 +30,7 @@
  *     --runtime-exe <path>  use a specific runtime exe
  *     --ui-dist <path>      use a specific UI dist
  *     --pgvector <dir>      pgvector dist dir (vector.dll/vector.control/…)
+ *     --pgvector-only       verify the four-file pgvector dist against the ship pin, then exit
  *     --port-base <n>       write five consecutive ports starting at n (ui, cp, agent, runtime, postgres)
  *     --ports-json <path>   use an existing ports.json document instead of rendering stack-1
  *     --work-root <dir>     stage/cache/work root (default: <repo>/.tmp/pkg; env XIHE_PKG_WORK_ROOT)
@@ -92,8 +93,14 @@ const PINS = Object.freeze({
     pgRestoreSha256: 'AE002028451E79240EAAD9838D9EB0B644436A05DECB3888468A529BF881AC6C',
   },
   pgvector: {
-    dllSha256: '871814F1FBB339DDDA953CA2C2C19C23CDF0334CED6F451692A1665D93574254',
+    // task-1978 frozen rebuild: vector.dll built from pgvector 0.8.7 source 7B3B8188 with
+    // MSVC 14.44.35207 against EDB PostgreSQL 17.11; 281,088 bytes. The PE COFF timestamp is
+    // 2026-10-21T06:33:39Z, and this hash is the only accepted ship value.
+    dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB',
     controlSha256: '9F7D0FCADA5E68AA41ADF9D5B3AB3FD43C83F2EDD462C391A0F715D72A9941EC',
+    sqlSha256: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D',
+    licenseSha256: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87',
+    dllBytes: 281088,
     version: '0.8.7',
   },
 });
@@ -146,13 +153,14 @@ function parseArgs(argv) {
         'ports-json',
         'work-root',
       ],
-      booleans: ['stage-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
+      booleans: ['stage-only', 'pgvector-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
       aliases: { h: 'help' },
     }));
   } catch (error) {
     throw new Error(`unknown argument ${JSON.stringify(error.flag ?? error.message)}`);
   }
   if (values['stage-only'] === true) parsed.stageOnly = true;
+  if (values['pgvector-only'] === true) parsed.pgvectorOnly = true;
   if (values['skip-jre'] === true) parsed.skipJre = true;
   if (values['allow-stale-cp-jar'] === true) parsed.allowStaleCpJar = true;
   if (values.help === true) parsed.help = true;
@@ -392,12 +400,57 @@ function resolveInputs() {
  * pinned sha256 because the DLL is MSVC-built against exactly the bundled PostgreSQL version: a
  * different DLL is a different ABI, and the failure mode (missing symbol at CREATE EXTENSION) is
  * far away from the cause.
+ *
+ * task-1978: the original M1 DLL (8718…4254) is not distributable from anything on this
+ * machine: the M1 dist directory was never committed, and every surviving copy is the same
+ * rebuild with only the PE COFF timestamp changed. The pin below is that reproduced build, frozen
+ * explicitly after verifying: same 281,088 bytes, same compiler 14.44.35207, same pgvector source
+ * 7B3B8188, and byte-identical vector.control / --0.8.7.sql / LICENSE. This is a new pin, not a
+ * silent replacement; the empirical bypass still prints the delta and remains NOT FOR SHIPPING.
+ *
+ * M1_HISTORICAL_PIN is kept only as provenance for the empirical audit and is never accepted by
+ * the ship path.
  */
+const M1_HISTORICAL_PIN = Object.freeze({
+  dllSha256: '871814F1FBB339DDDA953CA2C2C19C23CDF0334CED6F451692A1665D93574254',
+});
+
+/**
+ * Verify a complete pgvector dist against the frozen ship pin. Exported so the pin gate can be
+ * tested without resolving a full installer payload. Throws on any missing file, hash mismatch or
+ * byte-count drift; never falls back to empirical artifacts.
+ */
+export function verifyPgvectorDist(candidate, pin = PINS.pgvector) {
+  const dll = join(candidate, 'vector.dll');
+  if (!existsSync(dll)) throw new Error(`pgvector vector.dll missing in ${candidate}`);
+  const dllSha = sha256(dll);
+  if (dllSha !== pin.dllSha256) {
+    throw new Error(
+      `pgvector vector.dll sha256 mismatch in ${candidate}: ${dllSha} (expected ship pin ${pin.dllSha256})`,
+    );
+  }
+  if (pin.dllBytes !== undefined && statSync(dll).size !== pin.dllBytes) {
+    throw new Error(`pgvector vector.dll byte count mismatch in ${candidate}: ${statSync(dll).size} (expected ${pin.dllBytes})`);
+  }
+  const control = join(candidate, 'vector.control');
+  if (!existsSync(control)) throw new Error(`pgvector vector.control missing in ${candidate}`);
+  if (sha256(control) !== pin.controlSha256) {
+    throw new Error(`pgvector vector.control sha256 mismatch in ${candidate}`);
+  }
+  const sql = join(candidate, `vector--${pin.version}.sql`);
+  if (!existsSync(sql)) throw new Error(`pgvector SQL missing: ${sql}`);
+  if (sha256(sql) !== pin.sqlSha256) throw new Error(`pgvector SQL sha256 mismatch in ${candidate}`);
+  const license = join(candidate, 'LICENSE-pgvector.txt');
+  if (!existsSync(license)) throw new Error(`pgvector LICENSE missing: ${license}`);
+  if (sha256(license) !== pin.licenseSha256) throw new Error(`pgvector LICENSE sha256 mismatch in ${candidate}`);
+  return candidate;
+}
+
 function resolvePgvector() {
   // D-1817 / task-187: scoped EMPIRICAL bypass. Default OFF (empiricalPgvector null); the ship
-  // sha-pin path below is byte-for-byte unchanged when the flag is absent. The flag exists only
-  // for local, non-shipping empirical verification (parameterized emergency-override contract:
-  // explicit switch / default false / audited).
+  // path below always enforces the task-1978 frozen four-file pin when the flag is absent. The
+  // flag exists only for local, non-shipping empirical verification (parameterized
+  // emergency-override contract: explicit switch / default false / audited).
   if (args.empiricalPgvector) return resolveEmpiricalPgvector(args.empiricalPgvector);
   const candidates = [
     args.pgvector,
@@ -407,28 +460,22 @@ function resolvePgvector() {
   ].filter(Boolean);
   for (const candidate of candidates) {
     if (existsSync(join(candidate, 'vector.dll'))) {
-      const dllSha = sha256(join(candidate, 'vector.dll'));
-      if (dllSha !== PINS.pgvector.dllSha256) {
-        fail(`pgvector vector.dll sha256 mismatch in ${candidate}: ${dllSha}`, 'use the M1 artifact (PLAN-0632 D32-19) or rebuild it; do not ship an unverified ABI');
+      try {
+        return verifyPgvectorDist(candidate);
+      } catch (error) {
+        fail(error.message, 'use the complete four-file dist from the task-1978 frozen rebuild; never ship an unverified ABI');
       }
-      const control = join(candidate, 'vector.control');
-      if (!existsSync(control) || sha256(control) !== PINS.pgvector.controlSha256) {
-        fail(`pgvector vector.control missing or sha mismatch in ${candidate}`, 'use the complete M1 dist directory (DLL + control + --0.8.7.sql + LICENSE)');
-      }
-      const sql = join(candidate, `vector--${PINS.pgvector.version}.sql`);
-      if (!existsSync(sql)) fail(`pgvector SQL missing: ${sql}`, 'use the complete M1 dist directory');
-      return candidate;
     }
   }
-  fail('pgvector dist not found', 'pass --pgvector <dir>, or keep the M1 artifact at A03-xihe/.tmp/plan-0632-pgvector/build/dist');
+  fail('pgvector dist not found', 'pass --pgvector <dir> pointing at a complete four-file dist, or rebuild per PLAN-0632 D32-18');
 }
 
 /**
  * EMPIRICAL-ONLY pgvector resolution (D-1817 / task-187): use a locally-built, ABI-equivalent
  * dist WITHOUT the ship sha-pin. NOT FOR SHIPPING. Guardrails (all required to take this path):
  *   1. explicit --empirical-pgvector <dir> switch, default off; ship sha-pin path untouched;
- *   2. full provenance printed (per-file sha256 + which match the M1 pins, byte counts, the
- *      dll-vs-pin delta, and the ABI-equivalence basis);
+ *   2. full provenance printed (per-file sha256 + which match the frozen pins, byte counts, the
+ *      dll-vs-historical-M1-pin delta, and the ABI-equivalence basis);
  *   3. EMPIRICAL / not-for-shipping printed to build output AND stamped into the stage;
  *   4. a searchable audit line appended to .tmp/pkg/empirical-audit.log (who/when/provenance).
  */
@@ -444,31 +491,29 @@ function resolveEmpiricalPgvector(dir) {
   const bytes = Object.fromEntries(names.map((n) => [n, statSync(join(dist, n)).size]));
   const dllMatchesPin = shas['vector.dll'] === PINS.pgvector.dllSha256;
   const controlMatchesPin = shas['vector.control'] === PINS.pgvector.controlSha256;
+  const dllMatchesHistoricalM1 = shas['vector.dll'] === M1_HISTORICAL_PIN.dllSha256;
   const stamp = new Date().toISOString();
   const empiricalWho = (process.env.XIHE_PKG_EMPIRICAL_WHO ?? 'unattributed')
     .replace(/[\r\n\t]+/g, ' ')
     .slice(0, 80);
-  // Reference shas recorded in PLAN-0632 M1 gate (EVIDENCE-M1-gate.md §2), for the byte-identical
-  // cross-check that establishes ABI equivalence when the dll differs only by linker timestamp.
-  const M1 = { sql: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D', license: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87' };
-  const sqlMatchesM1 = shas[`vector--${PINS.pgvector.version}.sql`] === M1.sql;
-  const licenseMatchesM1 = shas['LICENSE-pgvector.txt'] === M1.license;
+  const sqlMatchesPin = shas[`vector--${PINS.pgvector.version}.sql`] === PINS.pgvector.sqlSha256;
+  const licenseMatchesPin = shas['LICENSE-pgvector.txt'] === PINS.pgvector.licenseSha256;
   const prov = [
     'EMPIRICAL pgvector — NOT FOR SHIPPING (D-1817 / explicit local ABI-equivalence verification)',
     `  who=${empiricalWho}  when=${stamp}  dir=${dist}`,
-    `  vector.dll     sha256=${shas['vector.dll']} bytes=${bytes['vector.dll']} ${dllMatchesPin ? '== M1 pin ' + PINS.pgvector.dllSha256 : '!= M1 pin ' + PINS.pgvector.dllSha256 + ' (linker-timestamp-only delta: same byte count 281088 + same cl 14.44.35207 + same source sha 7B3B8188 as M1)'}`,
-    `  vector.control sha256=${shas['vector.control']} ${controlMatchesPin ? '== M1 pin ' + PINS.pgvector.controlSha256 : '!= M1 pin'}`,
-    `  vector--${PINS.pgvector.version}.sql sha256=${shas[`vector--${PINS.pgvector.version}.sql`]} ${sqlMatchesM1 ? '== M1 ' + M1.sql : '(M1 ' + M1.sql + ')'}`,
-    `  LICENSE-pgvector.txt sha256=${shas['LICENSE-pgvector.txt']} ${licenseMatchesM1 ? '== M1 ' + M1.license : '(M1 ' + M1.license + ')'}`,
+    `  vector.dll     sha256=${shas['vector.dll']} bytes=${bytes['vector.dll']} ${dllMatchesPin ? '== frozen pin ' + PINS.pgvector.dllSha256 : '!= frozen pin ' + PINS.pgvector.dllSha256}${dllMatchesHistoricalM1 ? ' (== historical M1)' : ' (!= historical M1 ' + M1_HISTORICAL_PIN.dllSha256 + ')'}`,
+    `  vector.control sha256=${shas['vector.control']} ${controlMatchesPin ? '== frozen pin ' + PINS.pgvector.controlSha256 : '!= frozen pin'}`,
+    `  vector--${PINS.pgvector.version}.sql sha256=${shas[`vector--${PINS.pgvector.version}.sql`]} ${sqlMatchesPin ? '== frozen pin' : '!= frozen pin ' + PINS.pgvector.sqlSha256}`,
+    `  LICENSE-pgvector.txt sha256=${shas['LICENSE-pgvector.txt']} ${licenseMatchesPin ? '== frozen pin' : '!= frozen pin ' + PINS.pgvector.licenseSha256}`,
     '  ABI-equivalence basis: PLAN-0632 M1 gate 5-step smoke (EDB PG17.11 + pgvector 0.8.7 + MSVC nmake) — byte-identical control/sql/LICENSE + same-size same-compiler dll.',
-    '  SHIP PATH UNCHANGED: without --empirical-pgvector, resolvePgvector still enforces sha==' + PINS.pgvector.dllSha256 + '.',
+    '  SHIP PATH ENFORCED: without --empirical-pgvector, resolvePgvector still requires sha==' + PINS.pgvector.dllSha256 + '.',
   ].join('\n');
   for (const line of prov.split('\n')) log(line);
   const auditPath = join(TMP, 'empirical-audit.log');
   mkdirSync(TMP, { recursive: true });
   appendFileSync(
     auditPath,
-    `[empirical-pgvector] ${stamp} who=${empiricalWho} dir=${dist} dll=${shas['vector.dll']}${dllMatchesPin ? ' (==M1-pin)' : ' (!=M1-pin, linker-timestamp-only)'} control-match=${controlMatchesPin} sql-match-M1=${sqlMatchesM1} license-match-M1=${licenseMatchesM1} NOT-FOR-SHIPPING\\n`,
+    `[empirical-pgvector] ${stamp} who=${empiricalWho} dir=${dist} dll=${shas['vector.dll']}${dllMatchesPin ? ' (==frozen-pin)' : ' (!=frozen-pin)'}${dllMatchesHistoricalM1 ? ' (==M1)' : ''} control-match=${controlMatchesPin} sql-match=${sqlMatchesPin} license-match=${licenseMatchesPin} NOT-FOR-SHIPPING\\n`,
   );
   log(`empirical audit appended: ${relative(REPO, auditPath)}`);
   return dist;
@@ -1030,7 +1075,16 @@ let capabilities;
 async function main() {
   if (args.help) {
     console.log('usage: node scripts/pkg/build-installer.mjs [--stage-only] [--version v] [--cp-jar p] [--agent-dir p] [--runtime-exe p] [--ui-dist p] [--pgvector d] [--empirical-pgvector d] [--port-base n | --ports-json p] [--work-root d] [--makensis p] [--skip-jre] [--allow-stale-cp-jar]');
+    console.log('  --pgvector-only             verify the four-file pgvector dist against the ship pin, then exit');
     console.log('  --empirical-pgvector <dir>  EMPIRICAL ONLY (default off): use a locally-built ABI-equivalent pgvector WITHOUT the ship sha-pin. NOT FOR SHIPPING. Ship sha gate unchanged when absent.');
+    return;
+  }
+  if (args.pgvectorOnly) {
+    if (args.empiricalPgvector) {
+      fail('--pgvector-only cannot be combined with --empirical-pgvector', 'empirical artifacts never enter the ship gate');
+    }
+    const pgvector = resolvePgvector();
+    log(`pgvector ship pin OK: ${pgvector} (dll ${PINS.pgvector.dllSha256})`);
     return;
   }
   capabilities = JSON.parse(readFileSync(join(PKG_DIR, 'capabilities.json'), 'utf8'));
