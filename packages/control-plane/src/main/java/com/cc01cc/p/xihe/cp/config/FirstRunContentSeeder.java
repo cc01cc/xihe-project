@@ -690,9 +690,18 @@ public class FirstRunContentSeeder {
             // this transaction surfaces as UnexpectedRollbackException instead of a warning.
             capability = workspaceService.preflightDirectAttach(WORKSPACE_STORAGE_MODE, root,
                     WORKSPACE_EXECUTION_MODE);
-        } catch (CpApiException unavailable) {
-            warn("seed-content: skipped the seeded workspace -- the direct-attach capability probe failed"
-                    + " (" + unavailable.getCode() + "); start the runtime or fix XIHE_RUNTIME_URL, then restart");
+        } catch (CpApiException notReady) {
+            if (!"RUNTIME_UNAVAILABLE".equals(notReady.getCode())) {
+                throw notReady;
+            }
+            // task-1943: the packaged launcher's order is CP -> Agent -> Runtime, so the CP seed runs
+            // before the Runtime is listening. That is a readiness race, not a permanent verdict:
+            // keep the workspace group pending so FirstRunContentSeedTrigger.retryIfPending() can
+            // complete it from the next first-run request without restarting CP. A reachable Runtime
+            // that answers available=false is still handled below and remains a terminal skip.
+            warn("seed-content: deferred the seeded workspace -- the runtime is not ready yet"
+                    + " (" + notReady.getCode() + "); the workspace group stays pending for the"
+                    + " first-run retry");
             return null;
         }
         if (!Boolean.TRUE.equals(capability.get("available"))) {

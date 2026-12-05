@@ -314,11 +314,18 @@ class FirstRunAccountDisclosureHttpTest {
         MockMvc prodMvc = mvc(fileService, key -> "prod");
 
         prodMvc.perform(local(get(BASE + "/status")))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(true));
         prodMvc.perform(get(BASE + "/status").header("Host", LOOPBACK_HOST)
                         .with(request -> {
                             request.setRemoteAddr("10.0.0.7");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
+        prodMvc.perform(get(BASE + "/status").header("Host", "evil.example")
+                        .with(request -> {
+                            request.setRemoteAddr("127.0.0.1");
                             return request;
                         }))
                 .andExpect(status().isForbidden())
@@ -340,6 +347,11 @@ class FirstRunAccountDisclosureHttpTest {
         prodMvc.perform(local(get(BASE + "/status")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pending").value(false));
+        prodMvc.perform(local(post(BASE + "/rewrite"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"pw-" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(FirstRunAccountService.CODE_NOT_AVAILABLE));
     }
 
     /* ---------------- judgement 3: rewrite swaps the credential and revokes tokens ---------------- */

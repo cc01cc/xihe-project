@@ -60,11 +60,18 @@ public class FirstRunAccountController {
         return ResponseEntity.ok(service.disclose());
     }
 
-    /** A non-consuming, loopback-only probe used by the entry guard and onboarding shell. */
+    /**
+     * A non-consuming, loopback-only probe used by the entry guard and onboarding shell.
+     *
+     * <p>This probe answers "does a pending first-run credential exist?" and must stay readable while
+     * the window is open <b>and</b> after it closes. It is not a disclosure: the prod gate protects
+     * the credential-bearing {@code POST} faces, so a local read of the pending flag must not be
+     * closed by {@code XIHE_ENV=prod}. The peer/Host/Origin checks still run for every caller.</p>
+     */
     @GetMapping("/status")
     public ResponseEntity<?> status(HttpServletRequest request) {
         boolean pending = service.pending();
-        ResponseEntity<?> denied = localGate(request, !pending);
+        ResponseEntity<?> denied = localGate(request, true);
         if (denied != null) {
             return denied;
         }
