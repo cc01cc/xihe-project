@@ -31,7 +31,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -189,6 +191,7 @@ public class AgentLifecycleService {
                         ChatRunCancellationService.NON_TERMINAL_STATUSES);
         List<String> failedCancellations = new java.util.concurrent.CopyOnWriteArrayList<>();
         List<Runnable> deferredCancellations = new ArrayList<>();
+        Set<String> deferredRunIds = new LinkedHashSet<>();
         for (var run : liveRuns) {
             affectedSessions.add(java.util.UUID.fromString(run.getSessionId()));
             // Revocation is durable in this transaction: even if the process dies before the
@@ -197,6 +200,7 @@ public class AgentLifecycleService {
             String runId = run.getId().toString();
             String sessionId = run.getSessionId();
             String workspaceId = run.getWorkspaceId();
+            deferredRunIds.add(runId);
             deferredCancellations.add(() -> {
                 try {
                     cancellations.cancelSerialized(runId, sessionId, null, workspaceId,
@@ -212,6 +216,8 @@ public class AgentLifecycleService {
                     failedCancellations.add(runId);
                 }
             });
+            // Count only runs whose cancellation was actually attempted after commit. The
+            // terminal-state verification below decides whether the attempt succeeded.
             cancelledRuns++;
         }
         java.util.Set<UUID> notifiedSessions =
@@ -247,6 +253,40 @@ public class AgentLifecycleService {
                 "agent_principal_disabled",
                 AUDIT_RESOURCE, principalId.toString(), detail.toString());
         deferredCancellations.add(() -> {
+            // A successful remote call is not proof that the run reached a terminal state. Read
+            // the durable rows back after every cancellation attempt; a row still lacking
+            // terminal_at is a failed lifecycle cleanup even when cancelSerialized returned
+            // normally (the cancellation service swallows its own settle errors).
+            for (String runId : deferredRunIds) {
+                boolean terminal;
+                try {
+                    terminal = runs.findById(UUID.fromString(runId))
+                            .map(run -> run.getTerminalAt() != null)
+                            .orElse(false);
+                } catch (RuntimeException readFailed) {
+                    terminal = false;
+                    org.slf4j.LoggerFactory.getLogger(AgentLifecycleService.class).warn(
+                            "[LIFECYCLE] service=cp event=run_cancel_verify_failed runId={}"
+                                    + " reason=agent_disabled error={}", runId,
+                            readFailed.getMessage());
+                }
+                if (!terminal && !failedCancellations.contains(runId)) {
+                    failedCancellations.add(runId);
+                    org.slf4j.LoggerFactory.getLogger(AgentLifecycleService.class).warn(
+                            "[LIFECYCLE] service=cp event=run_cancel_not_terminal runId={}"
+                                    + " reason=agent_disabled", runId);
+                }
+            }
+            if (!failedCancellations.isEmpty()) {
+                ObjectNode failureDetail = objectMapper.createObjectNode();
+                failureDetail.put("disabledAt", at.toString());
+                failureDetail.put("reason", "agent_disabled");
+                failureDetail.put("cancellationFailures", failedCancellations.size());
+                failureDetail.set("runIds", objectMapper.valueToTree(List.copyOf(failedCancellations)));
+                audit.recordDurableChange(auditActorId == null ? null : auditActorId.toString(),
+                        null, "agent_principal_cancel_failed", AUDIT_RESOURCE,
+                        principalId.toString(), failureDetail.toString());
+            }
             for (UUID sessionId : notifiedSessions) {
                 // SSE is a notification, not an authority. It must follow the durable
                 // cancellation so a client cannot observe "disabled" while the run row still

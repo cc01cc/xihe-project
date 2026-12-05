@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -69,7 +70,8 @@ class AgentLifecycleServiceTest {
         sessionRow.setPrincipalKind(SessionParticipant.KIND_AGENT);
         sessionRow.setPrincipalId(principalId);
         ChatRun run = mock(ChatRun.class);
-        when(run.getId()).thenReturn(UUID.randomUUID());
+        UUID runId = UUID.randomUUID();
+        when(run.getId()).thenReturn(runId);
         when(run.getSessionId()).thenReturn(sessionRow.getSessionId().toString());
         when(authz.isInstanceSuper(actor)).thenReturn(true);
         when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
@@ -80,6 +82,8 @@ class AgentLifecycleServiceTest {
                 SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(sessionRow));
         when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
                 ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        when(runs.findById(runId)).thenReturn(Optional.of(
+                terminalRun(runId, sessionRow.getSessionId().toString())));
         when(runTokens.revokeForRun(run.getId())).thenReturn(1);
         when(cancellations.cancelSerialized(run.getId().toString(), run.getSessionId(),
                 null, null, "agent_disabled"))
@@ -140,6 +144,11 @@ class AgentLifecycleServiceTest {
                 SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(row));
         when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
                 ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        ChatRun notTerminal = new ChatRun();
+        notTerminal.setId(runId);
+        notTerminal.setSessionId(sessionId.toString());
+        notTerminal.setStatus("running");
+        when(runs.findById(runId)).thenReturn(Optional.of(notTerminal));
         when(runTokens.revokeForRun(runId)).thenReturn(1);
         when(cancellations.cancelSerialized(runId.toString(), sessionId.toString(),
                 null, null, "agent_disabled"))
@@ -152,6 +161,13 @@ class AgentLifecycleServiceTest {
                         "sessionId", sessionId.toString(),
                         "reason", "agent_disabled",
                         "cancellationFailures", java.util.List.of(runId.toString())));
+        verify(audit).recordDurableChange(
+                org.mockito.ArgumentMatchers.eq(actor.toString()),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq("agent_principal_cancel_failed"),
+                org.mockito.ArgumentMatchers.eq("agent_principal"),
+                org.mockito.ArgumentMatchers.eq(principalId.toString()),
+                org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -201,13 +217,16 @@ class AgentLifecycleServiceTest {
         row.setPrincipalKind(SessionParticipant.KIND_AGENT);
         row.setPrincipalId(principalId);
         ChatRun run = mock(ChatRun.class);
-        when(run.getId()).thenReturn(UUID.randomUUID());
+        UUID runId = UUID.randomUUID();
+        when(run.getId()).thenReturn(runId);
         when(run.getSessionId()).thenReturn(row.getSessionId().toString());
         when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
         when(participants.findByPrincipalKindAndPrincipalId(
                 SessionParticipant.KIND_AGENT, principalId)).thenReturn(List.of(row));
         when(runs.findByAgentPrincipalIdAndStatusIn(principalId,
                 ChatRunCancellationService.NON_TERMINAL_STATUSES)).thenReturn(List.of(run));
+        when(runs.findById(runId)).thenReturn(Optional.of(
+                terminalRun(runId, row.getSessionId().toString())));
         when(runTokens.revokeForRun(run.getId())).thenReturn(1);
         when(cancellations.cancelSerialized(run.getId().toString(), run.getSessionId(),
                 null, null, "agent_disabled"))
@@ -288,5 +307,14 @@ class AgentLifecycleServiceTest {
         principal.setId(id);
         principal.setAgentOwnerUserId(owner);
         return principal;
+    }
+
+    private static ChatRun terminalRun(UUID runId, String sessionId) {
+        ChatRun run = new ChatRun();
+        run.setId(runId);
+        run.setSessionId(sessionId);
+        run.setStatus("cancelled");
+        run.setTerminalAt(Instant.now());
+        return run;
     }
 }
