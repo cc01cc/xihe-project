@@ -76,8 +76,8 @@ class AgentGraphCheckpointErrorBranchesPgTest {
         // only NOT NULL column without a default is `name`.
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?::uuid, 't142-ws')",
                 workspaceId.toString());
-        jdbc.update("INSERT INTO sessions (id, workspace_id, user_id, title) "
-                        + "VALUES (?::uuid, ?::uuid, ?::uuid, 't142-session')",
+        jdbc.update("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) "
+                        + "VALUES (?::uuid, ?::uuid, ?::uuid, 't142-session', '{}'::jsonb)",
                 sessionId.toString(), workspaceId.toString(), userId.toString());
         // V43 keeps exactly one ROOT branch per Session (uq_session_branches_root), so the second
         // branch used by the scope test must be a child with a complete anchor (ck_session_branches_child_fields).
@@ -189,11 +189,29 @@ class AgentGraphCheckpointErrorBranchesPgTest {
     void writesForACheckpointThatNeverLandedAreTargetNotFoundNotScopeMismatch() {
         // The branch that produced the window-2 404. CP rejects on the FOR UPDATE read, before the
         // V72 writes FK would fire.
-        assertRejection(404, "CHECKPOINT_TARGET_NOT_FOUND",
+        assertRejection(404, "CHECKPOINT_NOT_VISIBLE_RETRY",
                 AgentGraphCheckpointService.CheckpointBranch.CHECKPOINT_ROW_MISSING,
                 () -> service.putWrites(threadId.toString(),
                         writes("never-stored", "task-gone", 0, "ch", "hi")));
         assertEquals(0, writeCount("never-stored", "task-gone"), "a rejected write stores nothing");
+    }
+
+    @Test
+    void aWriteThatArrivedBeforeTheCheckpointIsAcceptedOnceTheCheckpointLands() {
+        // LangGraph emits put and put_writes as separate requests, so the write can reach CP first.
+        // The first 404 is the documented readiness branch; replaying after the checkpoint lands must
+        // store the write exactly once, not accumulate shadow or duplicate rows.
+        String checkpointId = "cp-write-arrived-first";
+        assertRejection(404, "CHECKPOINT_NOT_VISIBLE_RETRY",
+                AgentGraphCheckpointService.CheckpointBranch.CHECKPOINT_ROW_MISSING,
+                () -> service.putWrites(threadId.toString(),
+                        writes(checkpointId, "task-order", 0, "ch", "hi")));
+        assertEquals(0, writeCount(checkpointId, "task-order"),
+                "the first write must not store a shadow row before the checkpoint exists");
+        storeCheckpoint(checkpointId, "later checkpoint");
+        service.putWrites(threadId.toString(), writes(checkpointId, "task-order", 0, "ch", "hi"));
+        assertEquals(1, writeCount(checkpointId, "task-order"),
+                "the replay after visibility must store exactly one write");
     }
 
     @Test

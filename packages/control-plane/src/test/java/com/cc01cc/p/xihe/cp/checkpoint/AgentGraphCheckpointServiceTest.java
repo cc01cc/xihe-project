@@ -40,6 +40,11 @@ class AgentGraphCheckpointServiceTest {
     @Mock private BranchPathService branchPathService;
     @Mock private ContextService contextService;
 
+    private AgentGraphCheckpointService service() {
+        return new AgentGraphCheckpointService(
+                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+    }
+
     @Test
     void createLineageBindsOnlyTheVerifiedActiveSessionOwner() {
         UUID sessionId = UUID.randomUUID();
@@ -57,8 +62,7 @@ class AgentGraphCheckpointServiceTest {
                 .thenReturn(OffsetDateTime.parse("2026-10-14T00:00:00Z"));
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
 
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         ReflectionTestUtils.setField(service, "checkpointProbeFlag", "1");
         AgentGraphCheckpointService.LineageView result = service.createLineage(
                 new AgentGraphCheckpointService.LineageRequest(
@@ -83,8 +87,7 @@ class AgentGraphCheckpointServiceTest {
         when(sessions.findByIdAndUserIdAndWorkspaceIdAndArchivedFalse(
                 sessionId, userId.toString(), workspaceId.toString())).thenReturn(Optional.empty());
 
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         assertThrows(CpApiException.class, () -> service.createLineage(
                 new AgentGraphCheckpointService.LineageRequest(
                         sessionId.toString(), userId.toString(), workspaceId.toString(),
@@ -113,8 +116,7 @@ class AgentGraphCheckpointServiceTest {
                         1, "2026-10-14T00:00:00Z", "0.1.0")))
                 .thenReturn(List.of(currentRunBranchId));
 
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         assertThrows(CpApiException.class, () -> service.getLineage(
                 threadId.toString(), new AgentGraphCheckpointService.LineageLookupRequest(
                         sessionId.toString(), userId.toString(), workspaceId.toString(), sourceRunId.toString(), null)));
@@ -143,8 +145,7 @@ class AgentGraphCheckpointServiceTest {
                 .thenReturn(List.of(), List.of(winner));
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(0);
 
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         ReflectionTestUtils.setField(service, "checkpointProbeFlag", "1");
         AgentGraphCheckpointService.LineageView result = service.createLineage(
                 new AgentGraphCheckpointService.LineageRequest(
@@ -166,8 +167,7 @@ class AgentGraphCheckpointServiceTest {
 
     @Test
     void checkpointListingBindsOnlyPresentFiltersAndKeepsLatestFirstContract() {
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         UUID lineageId = UUID.randomUUID();
         UUID threadId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -225,8 +225,7 @@ class AgentGraphCheckpointServiceTest {
                 .thenReturn(List.of());
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
 
-        AgentGraphCheckpointService service = new AgentGraphCheckpointService(
-                jdbc, sessions, new ObjectMapper(), branchPathService, contextService);
+        AgentGraphCheckpointService service = service();
         // LangGraph's JsonPlusSerializer encodes a control-channel None as ("null", b"").
         AgentGraphCheckpointService.PutWritesRequest request =
                 new AgentGraphCheckpointService.PutWritesRequest(

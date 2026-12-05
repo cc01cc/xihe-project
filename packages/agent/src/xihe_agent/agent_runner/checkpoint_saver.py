@@ -113,6 +113,7 @@ class CpAgentCheckpointSaver(
         self._lineage_id: str | None = None
         self._schema_version: int | None = None
         self._trace_metadata: dict[str, Any] | None = None
+        self._checkpoint_put_bodies: dict[tuple[str, str, str], dict[str, Any]] = {}
         self._unsafe_state_seen = Event()
 
 

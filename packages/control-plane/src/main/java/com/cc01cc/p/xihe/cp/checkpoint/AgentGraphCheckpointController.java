@@ -129,6 +129,15 @@ public class AgentGraphCheckpointController {
             service.putWrites(threadId, request);
             return ResponseEntity.noContent().build();
         } catch (CpApiException e) {
+            if ("CHECKPOINT_NOT_VISIBLE_RETRY".equals(e.getCode())) {
+                Object retryAfterMs = e.getExtra().get("retryAfterMs");
+                String retryAfterSeconds = retryAfterMs instanceof Number number
+                        ? Integer.toString(Math.max(1, (int) Math.ceil(number.doubleValue() / 1000.0)))
+                        : "1";
+                return ProblemDetailsHandler.problemResponse(
+                        e.getStatus(), e.getCode(), e.getMessage(),
+                        Map.of("Retry-After", retryAfterSeconds), e.getExtra());
+            }
             return problem(e);
         }
     }

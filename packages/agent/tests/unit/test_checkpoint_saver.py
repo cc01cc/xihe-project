@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 from types import SimpleNamespace
 from typing import Annotated, TypedDict
 from uuid import uuid4
 
+import httpx
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -501,14 +503,14 @@ def test_async_put_writes_retries_pending_checkpoint_not_found(
         if method == "POST" and path.endswith("/writes"):
             calls["writes"] += 1
             if calls["writes"] == 1:
-                raise CheckpointNotFoundError("checkpoint not visible yet")
+                raise CheckpointNotFoundError(
+                    "checkpoint not visible yet", code="CHECKPOINT_NOT_VISIBLE_RETRY", retry_after_ms=1
+                )
         return None
 
     monkeypatch.setattr(saver, "_arequest", request)
-    monkeypatch.setattr(
-        "xihe_agent.agent_runner.checkpoint_saver._PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS",
-        0,
-    )
+    monkeypatch.setattr("xihe_agent.agent_runner.checkpoint_types.default_await_checkpoint", _noop_await)
+    monkeypatch.setattr("xihe_agent.agent_runner.checkpoint_types.default_wait_for_checkpoint", _noop_wait)
     config = {
         "configurable": {
             "thread_id": saver.thread_id,
@@ -526,6 +528,135 @@ def test_async_put_writes_retries_pending_checkpoint_not_found(
     )
 
     assert calls["writes"] == 2
+
+
+async def _noop_await(seconds: float) -> None:
+    return None
+
+
+def _noop_wait(seconds: float) -> None:
+    return None
+
+
+def test_sync_put_writes_retries_the_advertised_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    saver = _saver()
+    calls: list[float] = []
+
+    def request(method: str, path: str, *, json=None, **kwargs):
+        if not calls:
+            calls.append(0.0)
+            raise CheckpointNotFoundError(
+                "checkpoint not visible yet", code="CHECKPOINT_NOT_VISIBLE_RETRY", retry_after_ms=250
+            )
+        calls.append(250.0)
+        return None
+
+    monkeypatch.setattr(saver, "_request_sync", request)
+    monkeypatch.setattr(
+        "xihe_agent.agent_runner.checkpoint_types.default_wait_for_checkpoint",
+        lambda seconds: calls.__setitem__(0, seconds * 1000),
+    )
+    config = {
+        "configurable": {
+            "thread_id": saver.thread_id,
+            "checkpoint_ns": "",
+            "checkpoint_id": "checkpoint-sync-retry",
+        }
+    }
+    saver.put_writes(config, [("messages", HumanMessage(content="safe retry write"))], task_id="task-sync-retry")
+
+    assert calls[0] == 250
+    assert len(calls) == 2
+
+
+def test_sync_put_writes_does_not_retry_a_real_missing_checkpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    saver = _saver()
+    waits: list[float] = []
+    calls = {"writes": 0}
+
+    def request(method: str, path: str, *, json=None, **kwargs):
+        calls["writes"] += 1
+        raise CheckpointNotFoundError("checkpoint is genuinely missing", code="CHECKPOINT_TARGET_NOT_FOUND")
+
+    monkeypatch.setattr(saver, "_request_sync", request)
+    monkeypatch.setattr(
+        "xihe_agent.agent_runner.checkpoint_types.default_wait_for_checkpoint",
+        lambda seconds: waits.append(seconds),
+    )
+    config = {
+        "configurable": {
+            "thread_id": saver.thread_id,
+            "checkpoint_ns": "",
+            "checkpoint_id": "checkpoint-real-missing",
+        }
+    }
+
+    with pytest.raises(CheckpointNotFoundError):
+        saver.put_writes(config, [("messages", HumanMessage(content="safe missing write"))], task_id="task-missing")
+
+    assert calls["writes"] == 1
+    assert waits == []
+
+
+def test_sync_put_writes_replays_the_checkpoint_put_before_retrying(monkeypatch: pytest.MonkeyPatch) -> None:
+    saver = _saver()
+    checkpoint = empty_checkpoint()
+    checkpoint["id"] = "checkpoint-replay"
+    checkpoint["channel_values"] = {"messages": [HumanMessage(content="original checkpoint", id="human-replay")]}
+    calls: list[tuple[str, str]] = []
+    writes_attempts = 0
+
+    def request(method: str, path: str, *, json=None, **kwargs):
+        nonlocal writes_attempts
+        calls.append((method, path))
+        if method == "POST" and path.endswith("/writes"):
+            writes_attempts += 1
+            if writes_attempts == 1:
+                raise CheckpointNotFoundError(
+                    "checkpoint not visible yet", code="CHECKPOINT_NOT_VISIBLE_RETRY", retry_after_ms=250
+                )
+        return None
+
+    monkeypatch.setattr(saver, "_request_sync", request)
+    monkeypatch.setattr(
+        "xihe_agent.agent_runner.checkpoint_types.default_wait_for_checkpoint",
+        lambda seconds: None,
+    )
+    config = {"configurable": {"thread_id": saver.thread_id, "checkpoint_ns": ""}}
+
+    saver.put(config, checkpoint, {"source": "loop", "step": 0}, {})
+    saver.put_writes(
+        {**config, "configurable": {**config["configurable"], "checkpoint_id": "checkpoint-replay"}},
+        [("messages", HumanMessage(content="pending replay write"))],
+        task_id="task-put-replay",
+    )
+
+    assert calls == [
+        ("PUT", f"/{saver.thread_id}/checkpoints"),
+        ("POST", f"/{saver.thread_id}/writes"),
+        ("PUT", f"/{saver.thread_id}/checkpoints"),
+        ("POST", f"/{saver.thread_id}/writes"),
+    ]
+
+
+def test_transport_reads_cp_retry_after_contract() -> None:
+    response = httpx.Response(
+        404,
+        headers={"Retry-After": "1"},
+        content=json.dumps(
+            {
+                "code": "CHECKPOINT_NOT_VISIBLE_RETRY",
+                "retryable": True,
+                "retryAfterMs": 250,
+                "branch": "CHECKPOINT_ROW_MISSING",
+            }
+        ).encode(),
+    )
+
+    failure = CpAgentCheckpointSaver._not_found_error(response, "POST", "/thread/writes")
+
+    assert failure.code == "CHECKPOINT_NOT_VISIBLE_RETRY"
+    assert failure.retry_after_ms == 250
 
 
 def test_runtime_pregel_v4_checkpoint_without_pending_sends_round_trips(

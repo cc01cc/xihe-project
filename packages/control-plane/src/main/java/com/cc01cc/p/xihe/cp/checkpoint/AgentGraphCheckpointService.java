@@ -49,6 +49,10 @@ public class AgentGraphCheckpointService {
     @Value("${XIHE_E2E_CHECKPOINT_PROBE:0}")
     private String checkpointProbeFlag = "0";
 
+    /** Delay advertised to the saver when its write arrives before the checkpoint PUT. */
+    @Value("${cp.checkpoint.write-visibility-retry-after-ms:250}")
+    private long checkpointWriteVisibilityRetryAfterMs = 250;
+
     public AgentGraphCheckpointService(
             JdbcTemplate jdbc,
             SessionRepository sessions,
@@ -433,7 +437,7 @@ public class AgentGraphCheckpointService {
                 """, (rs, rowNum) -> rs.getObject("checkpoint_row_id", UUID.class),
                 scope.lineageId(), scope.threadId(), checkpointNs, checkpointId);
         if (checkpointRows.size() != 1) {
-                throw targetNotFound(CheckpointBranch.CHECKPOINT_ROW_MISSING);
+            throw checkpointNotVisible();
         }
         Long writeCount = jdbc.queryForObject("""
                 SELECT count(*) FROM agent_graph_checkpoint_writes
@@ -772,6 +776,24 @@ public class AgentGraphCheckpointService {
      */
     private static CpApiException targetNotFound(CheckpointBranch branch, String detail) {
         return problem(HttpStatus.NOT_FOUND, "CHECKPOINT_TARGET_NOT_FOUND", detail, branch);
+    }
+
+    /**
+     * The saver emits {@code put} and {@code put_writes} as independent requests, so a write can
+     * arrive before its checkpoint PUT. Do not poll or block the request thread: tell the caller that
+     * the write is retryable after replaying the checkpoint PUT, and keep the 404 family the saver
+     * already retries. A checkpoint that never lands therefore remains fail-closed.
+     */
+    private CpApiException checkpointNotVisible() {
+        long retryAfterMs = Math.max(1, checkpointWriteVisibilityRetryAfterMs);
+        return new CpApiException(
+                HttpStatus.NOT_FOUND,
+                "CHECKPOINT_NOT_VISIBLE_RETRY",
+                "Checkpoint row is not visible yet; replay the checkpoint PUT, then retry the write")
+                .withExtra(Map.of(
+                        "branch", CheckpointBranch.CHECKPOINT_ROW_MISSING.name(),
+                        "retryable", true,
+                        "retryAfterMs", retryAfterMs));
     }
 
     /** An already-stored key carries different data (or an identity cannot be resolved uniquely). */

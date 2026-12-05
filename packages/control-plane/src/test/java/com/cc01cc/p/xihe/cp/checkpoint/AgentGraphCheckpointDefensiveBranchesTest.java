@@ -128,6 +128,26 @@ class AgentGraphCheckpointDefensiveBranchesTest {
     }
 
     @Test
+    void aPendingWriteWhoseCheckpointIsMissingSaysHowToRecoverInsteadOfClaimingAbsence() {
+        scopeResolves();
+        branchResolves();
+        when(jdbc.query(contains("SELECT checkpoint_row_id FROM agent_graph_checkpoints"),
+                any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+        CpApiException failure = assertThrows(CpApiException.class,
+                () -> service().putWrites(threadId.toString(), writes()));
+        assertEquals(404, failure.getStatus().value());
+        assertEquals("CHECKPOINT_NOT_VISIBLE_RETRY", failure.getCode());
+        assertEquals(CheckpointBranch.CHECKPOINT_ROW_MISSING.name(),
+                failure.getExtra().get("branch"));
+        assertEquals(Boolean.TRUE, failure.getExtra().get("retryable"));
+        assertTrue(((Number) failure.getExtra().get("retryAfterMs")).longValue() > 0);
+        assertTrue(failure.getMessage().contains("replay"),
+                "the detail must give the actionable recovery path, got: " + failure.getMessage());
+        assertTrue(!failure.getMessage().toLowerCase().contains("unavailable"),
+                "the detail must not claim the checkpoint is simply absent: " + failure.getMessage());
+    }
+
+    @Test
     void checkpointConflictWithNoReadableRowStaysInTheNotFoundFamilyForRetryReasons() {
         scopeResolves();
         branchResolves();
