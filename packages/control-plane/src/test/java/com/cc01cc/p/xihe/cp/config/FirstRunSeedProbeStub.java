@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The direct-attach capability probe the first-run seed talks to, without a real runtime (task-148).
@@ -27,6 +28,7 @@ final class FirstRunSeedProbeStub {
 
     private final HttpServer server;
     private final AtomicBoolean available;
+    private final AtomicInteger status = new AtomicInteger(200);
     private final String executionMode;
 
     private FirstRunSeedProbeStub(boolean available, String executionMode) {
@@ -40,7 +42,7 @@ final class FirstRunSeedProbeStub {
         this.server.createContext(PROBE_PATH, exchange -> {
             byte[] body = body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, body.length);
+            exchange.sendResponseHeaders(status.get(), body.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(body);
             }
@@ -60,6 +62,11 @@ final class FirstRunSeedProbeStub {
     /** Flip the answer the probe gives, without restarting anything. */
     void answerAvailable(boolean now) {
         available.set(now);
+    }
+
+    /** Flip the HTTP status; 503 makes {@code WorkspaceProbeSupport} throw RUNTIME_UNAVAILABLE. */
+    void answerStatus(int code) {
+        status.set(code);
     }
 
     void stop() {
