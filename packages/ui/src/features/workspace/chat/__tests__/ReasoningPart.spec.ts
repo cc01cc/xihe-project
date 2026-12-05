@@ -61,9 +61,22 @@ describe("ReasoningPart", () => {
 
         expect(wrapper.get('[data-testid="process-row-summary"]').text()).toBe("已取消");
         expect(wrapper.text()).not.toContain("The");
+        // 取消的 token 流不完整：既不渲染正文，也不提供“展开看残缺内容”的入口。
+        expect(wrapper.find('[data-testid="process-row-toggle"]').attributes("aria-expanded")).toBe(
+            undefined,
+        );
+        expect(wrapper.find('[data-testid="process-row-chevron"]').exists()).toBe(false);
         expect(
             wrapper.get('[data-testid="process-reasoning"]').attributes("data-process-kind"),
         ).toBe("reasoning");
+    });
+
+    it("does not expose a partial reasoning body after the run is interrupted", () => {
+        const wrapper = mountPart("User asks: partial token", undefined, {
+            runStatus: "interrupted",
+        });
+        expect(wrapper.get('[data-testid="process-row-summary"]').text()).toBe("已取消");
+        expect(wrapper.text()).not.toContain("User asks");
     });
 
     it("renders the actor badge when an actor is given (BL-286)", () => {

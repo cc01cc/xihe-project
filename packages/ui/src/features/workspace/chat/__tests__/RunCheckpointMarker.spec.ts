@@ -120,7 +120,7 @@ describe("RunCheckpointMarker", () => {
         expect(wrapper.emitted("revert")).toEqual([[SLICE_REF]]);
     });
 
-    it("renders degraded state without restore", () => {
+    it("renders a degraded checkpoint as a secondary status without dominating the run", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,
             sessionId: SESSION_ID,
@@ -140,6 +140,13 @@ describe("RunCheckpointMarker", () => {
                 .attributes("data-checkpoint-level"),
         ).toBe("secondary");
         expect(wrapper.find('[data-testid="run-checkpoint-revert-entry"]').exists()).toBe(false);
+        // checkpoint 能力异常是次级状态：中性、无主错误色，不遮蔽 run 正文。
+        expect(
+            wrapper.find('[data-testid="run-checkpoint-unavailable"]').classes().join(" "),
+        ).not.toContain("text-foreground");
+        expect(
+            wrapper.find('[data-testid="run-checkpoint-unavailable"]').classes().join(" "),
+        ).not.toContain("amber");
         expect(wrapper.find('[data-testid="run-checkpoint-unavailable"]').text()).toContain(
             "Git unavailable",
         );

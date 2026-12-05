@@ -19,11 +19,9 @@ import MessageItem from "./MessageItem.vue";
 import ContextTruncationNotice from "./ContextTruncationNotice.vue";
 import MessageSearch from "./MessageSearch.vue";
 import RunGroupHeader from "./RunGroupHeader.vue";
-import RunTerminalChip from "./RunTerminalChip.vue";
 import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import RunAnchorItem from "./RunAnchorItem.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
-import { terminalMarkerOf, type TerminalMarker } from "../runStateView";
 import type { AgentContextTruncation } from "../composables/useSSE";
 import { hasMultipleActors } from "../actorView";
 import { resolveDelivery, type ResolvedDelivery } from "../deliveryView";
@@ -210,8 +208,8 @@ const entries = computed<Entry[]>(() => {
 });
 
 /**
- * 按 `runId` 把消息切成相邻段。run 容器是终态、checkpoint、恢复/重试的唯一 owner；
- * 单 run 和多 run 都走同一条路径，避免消息行各自重复渲染同一 run 的状态。
+ * 相邻同 runId 的消息归入一段。run 容器是终态、checkpoint、恢复/重试的唯一 owner；
+ * 消息行不再各自重复渲染同一 run 的状态。
  */
 const runsById = computed(() => {
     const map = new Map<string, SessionRunSummary>();
@@ -293,11 +291,6 @@ interface RunHeaderModel {
     runId: string;
     status?: string | null;
     terminalOutcome?: string | null;
-    /**
-     * BL-406：折叠时 run 头之外必须还有终态芯片（否则「常显」不成立）。由共享 resolver 给出，
-     * 与消息行尾的芯片同源，`succeeded`/`failed` 在这里同样没有标记。
-     */
-    terminalMarker: TerminalMarker | null;
     createdAt?: string | null;
     terminalAt?: string | null;
     principalName?: string;
@@ -399,7 +392,8 @@ function mergeAnchors(
 }
 
 const rows = computed<Row[]>(() => {
-    // 分段（相邻同 runId 归一组；日期分隔符跟随当前组）。
+    // 分段（相邻同 runId 归一组；日期分隔符跟随当前组）。运行状态、checkpoint 和
+    // 重试入口只由该段的 run 头承载，消息行不再各渲染一份。
     const groups: Array<{ runId?: string; entries: Entry[] }> = [];
     for (const entry of entries.value) {
         if (entry.type === "date") {
@@ -430,19 +424,28 @@ const rows = computed<Row[]>(() => {
                 runId,
                 status,
                 terminalOutcome,
-                terminalMarker: terminalMarkerOf(status, terminalOutcome),
                 createdAt: summary?.createdAt ?? null,
                 terminalAt: summary?.terminalAt ?? null,
                 principalName: principalNameOf(groupMessages),
                 collapsed: isCollapsed(runId, groupMessages, collapseTerminal),
                 collapseTerminal,
             };
-            result.push({ type: "header", header, groupMessages, key: `header-${runId}` });
+            result.push({
+                type: "header",
+                header,
+                groupMessages,
+                key: `header-${runId}-${groupMessages[0]?.id ?? "empty"}`,
+            });
             if (header.collapsed) continue;
         }
         for (const entry of group.entries) {
             if (entry.type === "date") {
-                result.push({ type: "date", date: entry.date, id: entry.id, key: entry.id });
+                result.push({
+                    type: "date",
+                    date: entry.date,
+                    id: `date-${entry.date}`,
+                    key: `date-${entry.date}-${result.length}`,
+                });
             } else {
                 result.push({
                     type: "message",
@@ -817,7 +820,7 @@ watch(
                                 }}
                             </button>
                         </div>
-                        <!-- 单 run（无分组头）时提示仍要可见，且只挂在这一个 run 上。 -->
+                        <!-- 没有 runId 的消息不进入 run 容器；截断提示仍按唯一 run 归属。 -->
                         <ContextTruncationNotice
                             :truncation="truncationFor(singleTruncationRunId)"
                             @dismiss="
@@ -851,11 +854,6 @@ watch(
                                             row.header.collapseTerminal,
                                         )
                                     "
-                                />
-                                <RunTerminalChip
-                                    v-if="row.header.terminalMarker"
-                                    :outcome="row.header.terminalMarker"
-                                    class="ml-1"
                                 />
                                 <RunCheckpointMarker
                                     :run-id="row.header.runId"

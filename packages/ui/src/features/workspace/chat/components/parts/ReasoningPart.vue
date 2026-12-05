@@ -30,7 +30,10 @@ const cancelled = computed(
         props.terminalOutcome === "cancelled",
 );
 
-/** 折叠行摘要 = 第一段非空文本（再截断，交给 ProcessRow 的 truncate）。 */
+/**
+ * 折叠行摘要 = 第一段非空文本（再截断，交给 ProcessRow 的 truncate）。
+ * 取消/中断时内容是不完整的 token 流：既不做摘要，也不提供可展开的残缺正文。
+ */
 const summary = computed(() => {
     if (cancelled.value) return t("chat.followUpStatusCancelled");
     const line = props.content.split("\n").find((item) => item.trim());
@@ -40,6 +43,8 @@ const summary = computed(() => {
 const motionState = computed<MotionState>(() =>
     cancelled.value ? "cancelled" : (props.motionState ?? "thinking"),
 );
+
+const expandable = computed(() => !cancelled.value);
 </script>
 
 <template>
@@ -48,10 +53,12 @@ const motionState = computed<MotionState>(() =>
         :motion-state="motionState"
         :label="t('chat.reasoning')"
         :summary="summary"
-        expandable
+        :expandable="expandable"
         testid="process-reasoning"
         :actor="actor"
     >
-        <div class="whitespace-pre-wrap leading-relaxed text-muted-foreground">{{ content }}</div>
+        <div v-if="expandable" class="whitespace-pre-wrap leading-relaxed text-muted-foreground">
+            {{ content }}
+        </div>
     </ProcessRow>
 </template>

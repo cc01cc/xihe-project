@@ -7,7 +7,7 @@ import type { Message, SessionRunSummary } from "../../../../types";
 import { revealPromptsForCollapsedRuns } from "../composables/useChatMessages";
 
 /**
- * PLAN-0659 T1.1：run 分组渲染（两 run 各自分组 + 行归属 + 失败 run 默认折叠 + 单 run 不分）。
+ * PLAN-0659 T1.1：run 分组渲染（两 run 各自分组 + 行归属 + 失败 run 默认折叠 + 单 run 单容器）。
  * 只钉分组结构（DOM/testid），消息内部渲染用 stub；身份断言只认 `data-run-id` 全文。
  */
 const i18n = createI18n({
@@ -232,7 +232,7 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         wrapper.unmount();
     });
 
-    it("keeps exactly one terminal chip and one checkpoint shell per run", () => {
+    it("keeps exactly one run-status owner and one checkpoint shell per run", () => {
         const wrapper = mountList(
             [
                 message("a-user", RUN_A, "user"),
@@ -243,7 +243,9 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         );
 
         expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(1);
-        expect(wrapper.findAll('[data-testid="message-terminated"]')).toHaveLength(1);
+        // 终态由 run 头唯一承载；不再额外渲染第二枚重复芯片。
+        expect(wrapper.findAll('[data-testid="run-header-status"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="message-terminated"]')).toHaveLength(0);
         expect(wrapper.findAll('[data-testid="stub-checkpoint"]')).toHaveLength(1);
         // 单 run 仍保留原内容可见性；折叠只属于多 run 的既有语义。
         expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(3);
@@ -280,11 +282,9 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
 });
 
 /**
- * BL-406（PLAN-0631 W11 判据「终态芯片常显」）：`defaultCollapsed` 让失败/取消 run 只剩 run 头，
- * 消息行（含行尾芯片）整体不渲染 ⇒ 修复前"常显"不成立。修复后折叠摘要行补渲染同一枚芯片，
- * 且不在折叠体/隐藏容器内；`succeeded`/`failed` 仍然没有该芯片（D31-02）。
+ * 终态必须常显，但只能由 run 头承载一次：折叠不渲染正文时，run 头仍是唯一状态 owner。
  */
-describe("MessageList terminal chip under default collapse (BL-406)", () => {
+describe("MessageList terminal status under default collapse", () => {
     function twoRuns(bStatus: string, bOutcome: string) {
         return mountList(
             [
@@ -297,7 +297,7 @@ describe("MessageList terminal chip under default collapse (BL-406)", () => {
         );
     }
 
-    it("keeps the cancelled chip queryable while the run is collapsed by default", async () => {
+    it("keeps the cancelled status visible while the run is collapsed by default", async () => {
         const wrapper = twoRuns("cancelled", "cancelled");
 
         // 前置：RUN_B 确实默认折叠（消息体未渲染、toggle 声明 aria-expanded=false）。
@@ -312,39 +312,32 @@ describe("MessageList terminal chip under default collapse (BL-406)", () => {
             "a-assistant",
         ]);
 
-        // 判据：不展开也能查到芯片，文案 / title / aria-label 一字不差。
-        const chip = wrapper.get('[data-testid="message-terminated"]');
-        expect(chip.attributes("data-run-outcome")).toBe("cancelled");
-        expect(chip.text()).toBe("已取消");
-        expect(chip.attributes("title")).toBe("已取消");
-        expect(chip.attributes("aria-label")).toBe("已取消");
+        // 判据：不展开也能查到终态，且 run 头是唯一 owner。
+        const status = cancelledHeader.get('[data-testid="run-header-status"]');
+        expect(status.text()).toBe("已取消");
 
-        // 芯片必须在折叠体之外：不是 run-group-body 的子节点，也不在任何 hidden/关闭 details 里。
-        expect(chip.element.closest('[data-testid="run-group-body"]')).toBeNull();
-        expect(chip.element.closest("[hidden], details:not([open])")).toBeNull();
-        expect(chip.element.closest('[aria-expanded="false"]')).toBeNull();
-        expect(
-            chip.element.closest(`[data-run-block="${RUN_B}"]`),
-            "折叠摘要行属于该 run 的 block",
-        ).not.toBeNull();
+        // 芯片不再重复出现；折叠体之外也不应有第二份状态。
+        expect(wrapper.find('[data-testid="message-terminated"]').exists()).toBe(false);
+        expect(status.element.closest('[data-testid="run-group-body"]')).toBeNull();
 
-        // run header 始终是终态 owner；展开只显示正文，不新增第二枚芯片。
+        // 展开只显示正文，不新增第二份状态。
         await cancelledHeader.get('[data-testid="run-header-toggle"]').trigger("click");
         expect(
-            wrapper.findAll(`[data-run-block="${RUN_B}"] [data-testid="message-terminated"]`),
+            wrapper.findAll(`[data-run-block="${RUN_B}"] [data-testid="run-header-status"]`),
         ).toHaveLength(1);
         wrapper.unmount();
     });
 
-    it("does not add the chip for a collapsed failed run or a succeeded one", () => {
+    it("keeps run status owned by the header for failed and succeeded runs", () => {
         const wrapper = twoRuns("failed", "error");
 
         expect(
-            wrapper.find(`[data-run-block="${RUN_A}"] [data-testid="message-terminated"]`).exists(),
-        ).toBe(false);
+            wrapper.find(`[data-run-block="${RUN_A}"] [data-testid="run-header-status"]`).exists(),
+        ).toBe(true);
         expect(
-            wrapper.find(`[data-run-block="${RUN_B}"] [data-testid="message-terminated"]`).exists(),
-        ).toBe(false);
+            wrapper.find(`[data-run-block="${RUN_B}"] [data-testid="run-header-status"]`).exists(),
+        ).toBe(true);
+        expect(wrapper.findAll('[data-testid="run-header-status"]')).toHaveLength(2);
         expect(wrapper.find('[data-testid="message-terminated"]').exists()).toBe(false);
         wrapper.unmount();
     });
