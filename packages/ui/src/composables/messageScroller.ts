@@ -275,20 +275,22 @@ export function useMessageScrollerController({
             return false;
         }
 
-        let handled = false;
+        let handled = false,
+            defaultAnchor: HTMLElement | null = null;
 
         if (defaultScrollPosition === "last-anchor") {
             const content = contentRef.value,
-                viewport = viewportRef.value,
-                anchor =
-                    content && viewport
-                        ? getLastScrollAnchor(getMessageScrollerItems(content, spacerRef.value))
-                        : null;
+                viewport = viewportRef.value;
 
-            if (!content || !viewport || !anchor) {
+            defaultAnchor =
+                content && viewport
+                    ? getLastScrollAnchor(getMessageScrollerItems(content, spacerRef.value))
+                    : null;
+
+            if (!content || !viewport || !defaultAnchor) {
                 handled = scrollToEnd({ behavior: "auto" });
             } else {
-                const anchorTop = getElementTop(anchor, viewport),
+                const anchorTop = getElementTop(defaultAnchor, viewport),
                     contentBottom = getContentBottom({
                         content,
                         spacer: spacerRef.value,
@@ -298,7 +300,11 @@ export function useMessageScrollerController({
 
                 handled = lastTurnFits
                     ? scrollToEnd({ behavior: "auto" })
-                    : scrollToElement(anchor, { align: "start" }, { keepPreviousPeek: true });
+                    : scrollToElement(
+                          defaultAnchor,
+                          { align: "start" },
+                          { keepPreviousPeek: true },
+                      );
             }
         } else {
             handled =
@@ -309,6 +315,10 @@ export function useMessageScrollerController({
 
         if (!handled) {
             return false;
+        }
+
+        if (defaultAnchor) {
+            handledScrollAnchorsRef.value.add(defaultAnchor);
         }
 
         defaultScrollPositionAppliedRef.value = true;
@@ -413,6 +423,24 @@ export function useMessageScrollerController({
 
                     scrollToElement(anchor, { align: "start" }, { keepPreviousPeek: true });
                     handledScrollAnchorsRef.value.add(anchor);
+                    return;
+                }
+
+                const activeTurnAnchor = streamingTurnRef.value,
+                    latestNewMessage = items[items.length - 1];
+
+                if (
+                    autoScrollRef.value &&
+                    modeRef.value === "anchored-to-message" &&
+                    activeTurnAnchor?.dataset.scrollAnchor === "true" &&
+                    activeTurnAnchor.isConnected &&
+                    latestNewMessage
+                ) {
+                    scrollToElement(
+                        latestNewMessage,
+                        { align: "start" },
+                        { keepPreviousPeek: true },
+                    );
                     return;
                 }
             }

@@ -1,5 +1,6 @@
 import {
     expect,
+    test,
     type APIRequestContext,
     type Page,
     type Response,
@@ -294,14 +295,83 @@ export async function expectAssistantReply(
     timeoutMs: number = LONG_TIMEOUT_MS,
 ): Promise<string> {
     const assistant = page.locator('[data-slot="message"][data-align="start"]').last();
-    await expect
-        .poll(async () => (await assistant.innerText().catch(() => "")).trim(), {
-            timeout: timeoutMs,
-            intervals: [500, 1_000],
-            message: "assistant first reply must render with non-empty text",
-        })
-        .toMatch(/\S/);
-    await expect(page.getByTestId("message-error")).toHaveCount(0);
+    const viewport = page.getByTestId("message-scroller-viewport");
+    let visibilityReadout:
+        | {
+              hasText: boolean;
+              assistantRect: Awaited<ReturnType<typeof assistant.boundingBox>>;
+              viewportRect: Awaited<ReturnType<typeof viewport.boundingBox>>;
+              scrollTop: number | null;
+              scrollHeight: number | null;
+              intersectionHeight: number;
+              intersects: boolean;
+          }
+        | undefined;
+
+    async function readVisibility() {
+        const [text, assistantRect, viewportRect, scrollMetrics] = await Promise.all([
+            assistant.innerText().catch(() => ""),
+            assistant.boundingBox().catch(() => null),
+            viewport.boundingBox().catch(() => null),
+            viewport
+                .evaluate((element) => ({
+                    scrollTop: element.scrollTop,
+                    scrollHeight: element.scrollHeight,
+                }))
+                .catch(() => null),
+        ]);
+        const intersectionHeight =
+            assistantRect && viewportRect
+                ? Math.max(
+                      0,
+                      Math.min(
+                          assistantRect.y + assistantRect.height,
+                          viewportRect.y + viewportRect.height,
+                      ) - Math.max(assistantRect.y, viewportRect.y),
+                  )
+                : 0;
+
+        return {
+            hasText: Boolean(text.trim()),
+            assistantRect,
+            viewportRect,
+            scrollTop: scrollMetrics?.scrollTop ?? null,
+            scrollHeight: scrollMetrics?.scrollHeight ?? null,
+            intersectionHeight,
+            intersects: intersectionHeight > 0,
+        };
+    }
+
+    try {
+        await expect
+            .poll(
+                async () => {
+                    visibilityReadout = await readVisibility();
+                    return visibilityReadout;
+                },
+                {
+                    timeout: timeoutMs,
+                    intervals: [500, 1_000],
+                    message:
+                        "assistant first reply must render non-empty text and intersect the message viewport",
+                },
+            )
+            .toMatchObject({ hasText: true, intersects: true });
+        await expect(page.getByTestId("message-error")).toHaveCount(0);
+    } finally {
+        visibilityReadout ??= await readVisibility();
+        const captureId = test.info().attachments.length + 1;
+
+        await test.info().attach(`assistant-reply-visibility-${captureId}.json`, {
+            body: Buffer.from(JSON.stringify(visibilityReadout, null, 2)),
+            contentType: "application/json",
+        });
+        await test.info().attach(`assistant-reply-visibility-${captureId}.png`, {
+            body: await page.screenshot({ type: "png", scale: "css" }),
+            contentType: "image/png",
+        });
+    }
+
     return (await assistant.innerText()).trim();
 }
 
