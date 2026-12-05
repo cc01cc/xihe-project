@@ -1,0 +1,113 @@
+{
+  "contract": "rag-data-plane",
+  "version": 1,
+  "generatedBy": "go-cp-rag-probe",
+  "goVersion": "go1.27.3",
+  "postgresVersion": "17.10 (Debian 17.10-1.pgdg12+1)",
+  "pgvectorVersion": "0.8.5",
+  "databaseMode": "isolated-disposable-database",
+  "productionSchemaWritten": false,
+  "cases": [
+    {
+      "id": "rag.isolation",
+      "status": "PASS",
+      "detail": "created disposable database xh_go_cp_rag_3a3cc4dce3eb and isolated app roles"
+    },
+    {
+      "id": "rag.schema",
+      "status": "PASS",
+      "detail": "document_chunks mirrors V235: vector(768), partition index, HNSW cosine and FORCE RLS"
+    },
+    {
+      "id": "rag.rls.fail-closed",
+      "status": "PASS",
+      "detail": "insert without app.workspace_id was rejected by FORCE RLS"
+    },
+    {
+      "id": "rag.ingest.partition",
+      "status": "PASS",
+      "detail": "two chunks inserted in workspace A with partition and 768-dim constraints"
+    },
+    {
+      "id": "rag.search.cosine",
+      "status": "PASS",
+      "detail": "cosine search returned the expected doc with score >= 0.999"
+    },
+    {
+      "id": "rag.rls.cross-workspace",
+      "status": "PASS",
+      "detail": "workspace B cannot observe workspace A chunks"
+    },
+    {
+      "id": "rag.delete.partition",
+      "status": "PASS",
+      "detail": "delete affected only the selected doc in workspace A"
+    },
+    {
+      "id": "rag.upsert",
+      "status": "PASS",
+      "detail": "same-id upsert replaced content and embedding without creating a second chunk"
+    },
+    {
+      "id": "rag.profile.partition",
+      "status": "PASS",
+      "detail": "same workspace chunks from another embedding profile are not visible"
+    },
+    {
+      "id": "rag.stats",
+      "status": "PASS",
+      "detail": "stats counted two profile-A docs and one profile-B doc independently"
+    },
+    {
+      "id": "rag.delete.cross-workspace",
+      "status": "PASS",
+      "detail": "workspace B/profile B delete could not remove workspace A data"
+    },
+    {
+      "id": "rag.lease.run-bound",
+      "status": "PASS",
+      "detail": "lease accepted only the issuing run/workspace/profile and rejected expiry"
+    },
+    {
+      "id": "rag.lease.hash-only",
+      "status": "PASS",
+      "detail": "credential lease row stores a 64-character SHA-256 hash, never the token"
+    },
+    {
+      "id": "rag.audit.durable",
+      "status": "PASS",
+      "detail": "audit role wrote rag.ingest/search/stats/delete durable rows"
+    },
+    {
+      "id": "rag.audit.no-content",
+      "status": "PASS",
+      "detail": "audit details contain operation metadata but no chunk text"
+    },
+    {
+      "id": "rag.rls.metadata",
+      "status": "PASS",
+      "detail": "relrowsecurity=true relforcerowsecurity=true"
+    },
+    {
+      "id": "rag.hnsw.index",
+      "status": "PASS",
+      "detail": "index definition contains hnsw and vector_cosine_ops"
+    },
+    {
+      "id": "rag.table.owner",
+      "status": "PASS",
+      "detail": "owner=xh_go_cp_rag_probe_owner_470fff57bec6; appRoleIsOwner=false"
+    },
+    {
+      "id": "rag.app-role",
+      "status": "PASS",
+      "detail": "NOSUPERUSER=true NOBYPASSRLS=true"
+    }
+  ],
+  "summary": {
+    "total": 19,
+    "pass": 19,
+    "skip": 0,
+    "fail": 0
+  }
+}

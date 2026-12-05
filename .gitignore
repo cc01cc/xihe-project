@@ -151,3 +151,11 @@ packages/.tmp-ignore
 # packages/ui/e2e/helpers/visual.ts:37；task-33 路由改名 chat->session）⇒ 显式放行。
 !packages/ui/e2e/mock/screenshots.spec.ts-snapshots/workspace-session-linux.png
 !packages/ui/e2e/real/screenshots.spec.ts-snapshots/real-workspace-session-route-no-session-linux.png
+
+# task-1976: Go/MoonBit conformance raw JSON is reproducible evidence; logs, tmp,
+# and raw test streams stay local. If a parent directory is ignored later, add an
+# explicit parent allow rule before these file-level rules and re-run check-ignore.
+!packages/control-plane-go/conformance/results/raw/**/*.json
+!packages/control-plane-moonbit/conformance/results/raw/**/*.json
+packages/control-plane-go/conformance/results/raw/**/*.jsonl
+packages/control-plane-moonbit/conformance/results/raw/**/*.jsonl

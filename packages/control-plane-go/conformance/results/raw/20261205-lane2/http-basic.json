@@ -1,0 +1,110 @@
+{
+  "contract": "http",
+  "version": 1,
+  "generatedBy": "go-cp-http-conformance",
+  "goVersion": "go1.27.3",
+  "fixture": "conformance/fixtures/http-basic.json",
+  "cases": [
+    {
+      "name": "health is public",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "version rejects a missing token",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "status": "PASS"
+    },
+    {
+      "name": "version exposes real build fields",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "invalid bearer is rejected",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "status": "PASS"
+    },
+    {
+      "name": "bearer scheme is case-insensitive",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "disallowed method uses the JSON error envelope",
+      "method": "DELETE",
+      "path": "/api/v1/health",
+      "expectedStatus": 405,
+      "actualStatus": 405,
+      "status": "PASS"
+    },
+    {
+      "name": "invalid request id is replaced",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "public health ignores malformed authorization",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "status is explicitly research-only",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "status": "PASS"
+    },
+    {
+      "name": "unimplemented system ingress is explicit",
+      "method": "POST",
+      "path": "/api/v1/logs",
+      "expectedStatus": 501,
+      "actualStatus": 501,
+      "status": "PASS"
+    },
+    {
+      "name": "unknown route uses the JSON error envelope",
+      "method": "GET",
+      "path": "/api/v1/not-generated",
+      "expectedStatus": 404,
+      "actualStatus": 404,
+      "status": "PASS"
+    },
+    {
+      "name": "generated but unimplemented operation is explicit",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "expectedStatus": 501,
+      "actualStatus": 501,
+      "status": "PASS"
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "pass": 12,
+    "fail": 0
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "contract": "http",
+  "version": 1,
+  "implementation": "moonbit",
+  "research": true,
+  "generatedAt": "2026-12-05T00:43:50.9784288Z",
+  "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
+  "commit": "a7993971d3d630501f6f4f402828ab9dddcd3db6",
+  "fixture": "packages/control-plane-go/conformance/fixtures/http-basic.json",
+  "cases": [
+    {
+      "name": "health is public",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status": "KNOWN_DIFF",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [
+        "service 'xh-moonbit-cp-research' != 'xh-go-cp-research'"
+      ],
+      "knownDifference": "service identity differs by implementation (Go=xh-go-cp-research, MoonBit=xh-moonbit-cp-research)"
+    },
+    {
+      "name": "version rejects a missing token",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "status": "PASS",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "version exposes real build fields",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "status": "PASS",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "invalid bearer is rejected",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "status": "PASS",
+      "expectedStatus": 401,
+      "actualStatus": 401,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "bearer scheme is case-insensitive",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "status": "PASS",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "disallowed method uses the JSON error envelope",
+      "method": "DELETE",
+      "path": "/api/v1/health",
+      "status": "PASS",
+      "expectedStatus": 405,
+      "actualStatus": 405,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "invalid request id is replaced",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status": "KNOWN_DIFF",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [
+        "header X-Request-ID still equals 'invalid id with spaces'"
+      ],
+      "knownDifference": "Go validates request-id characters; Java and MoonBit preserve any non-blank value up to 128 chars"
+    },
+    {
+      "name": "public health ignores malformed authorization",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "status": "PASS",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "status is explicitly research-only",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "status": "PASS",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "unimplemented system ingress is explicit",
+      "method": "POST",
+      "path": "/api/v1/logs",
+      "status": "KNOWN_DIFF",
+      "expectedStatus": 501,
+      "actualStatus": 405,
+      "failures": [
+        "status 405 != 501",
+        "status '405' != '501'",
+        "code 'METHOD_NOT_ALLOWED' != 'UNSUPPORTED'"
+      ],
+      "knownDifference": "MoonBit has no generated-route catalog; non-GET routes are uniformly 405 instead of Go's 501"
+    },
+    {
+      "name": "unknown route uses the JSON error envelope",
+      "method": "GET",
+      "path": "/api/v1/not-generated",
+      "status": "PASS",
+      "expectedStatus": 404,
+      "actualStatus": 404,
+      "failures": [],
+      "knownDifference": null
+    },
+    {
+      "name": "generated but unimplemented operation is explicit",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": "KNOWN_DIFF",
+      "expectedStatus": 501,
+      "actualStatus": 404,
+      "failures": [
+        "status 404 != 501",
+        "status '404' != '501'",
+        "code 'NOT_FOUND' != 'UNSUPPORTED'"
+      ],
+      "knownDifference": "MoonBit has no generated-route catalog; unknown GET routes are 404 instead of Go's 501"
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "pass": 8,
+    "knownDiff": 4,
+    "fail": 0
+  }
+}

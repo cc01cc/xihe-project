@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "xh-conformance-manifest.schema.json",
+  "title": "XH multilingual conformance manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "version", "domains", "implementations"],
+  "properties": {
+    "contract": {
+      "const": "xh-conformance"
+    },
+    "version": {
+      "const": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "statusVocabulary": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/status"
+      },
+      "uniqueItems": true
+    },
+    "domains": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/domain"
+      }
+    },
+    "implementations": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/implementation"
+      }
+    },
+    "isolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "singleWriter": {"type": "boolean"},
+        "dualWrite": {"const": false},
+        "sharedDatabase": {"const": false},
+        "sharedPort": {"const": false},
+        "productionGate": {"const": false}
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": ["PASS", "FAIL", "SKIP", "KNOWN_GAP", "UNSUPPORTED"]
+    },
+    "domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver", "fixture", "requiredForJava", "implementations"],
+      "properties": {
+        "driver": {
+          "enum": ["http", "auth-policy", "rag", "event"]
+        },
+        "fixture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requiredForJava": {
+          "type": "boolean"
+        },
+        "implementations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["java", "go", "moonbit"]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adapter", "role", "source"],
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "role": {
+          "enum": ["baseline", "partial-research"]
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

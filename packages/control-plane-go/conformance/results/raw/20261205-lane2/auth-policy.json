@@ -1,0 +1,581 @@
+{
+  "contract": "auth-policy",
+  "version": 1,
+  "generatedBy": "go-cp-auth-conformance",
+  "goVersion": "go1.27.3",
+  "fixtureDir": "spec/fixtures/auth-policy",
+  "fixtureSha256": {
+    "atom-decisions.json": "2a6c8a8364dcdf998e4cfa80fbcc12ca6a7d61b2e240584db0f0916d2e37654e",
+    "bcrypt-vectors.json": "ebf31f25bb54f4c4a92af7526055193428376b3e6ae24478207e489cbcf08580",
+    "jwt-vectors.json": "26bdb0dff9738e70abacae68ca2ca59c0841d5ad088167ad6377854d20c29862",
+    "manifest.json": "663c4a8a57da02a414969acd73d93b221d4e5f70b3100f11838d0888cd5c4cc7"
+  },
+  "canonicalSha256": "8b81dcd632d3f7e137d039662e4b5bfe092f7ec4f99029bbfb776f321a3b924e",
+  "canonicalSha256Verified": true,
+  "jwt": {
+    "total": 26,
+    "pass": 24,
+    "knownGap": 2,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "jwt.access.valid",
+        "category": "access.accept",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "jwt.access.role-claim-ignored",
+        "category": "access.role",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "jwt.access.issuer-audience-observed",
+        "category": "access.gap.issuer-audience",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "KNOWN_GAP",
+        "knownGapId": "jwt.issuer-audience-not-validated",
+        "parity": true,
+        "detail": "manifest knownGap=jwt.issuer-audience-not-validated; Go matches the frozen Java-observed behavior"
+      },
+      {
+        "id": "jwt.access.missing-exp-observed",
+        "category": "access.gap.exp",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "KNOWN_GAP",
+        "knownGapId": "jwt.exp-claim-not-required",
+        "parity": true,
+        "detail": "manifest knownGap=jwt.exp-claim-not-required; Go matches the frozen Java-observed behavior"
+      },
+      {
+        "id": "jwt.access.expired",
+        "category": "access.reject.expired",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "time claim validation failed: expired"
+      },
+      {
+        "id": "jwt.access.not-yet-valid",
+        "category": "access.reject.not-yet-valid",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "time claim validation failed: not yet valid"
+      },
+      {
+        "id": "jwt.access.exp-boundary-equal",
+        "category": "access.boundary.exp",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "jwt.access.exp-boundary-minus-one",
+        "category": "access.boundary.exp",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "time claim validation failed: expired"
+      },
+      {
+        "id": "jwt.access.nbf-boundary-equal",
+        "category": "access.boundary.nbf",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "jwt.access.nbf-boundary-plus-one",
+        "category": "access.boundary.nbf",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "time claim validation failed: not yet valid"
+      },
+      {
+        "id": "jwt.access.token-version-mismatch",
+        "category": "access.reject.token-version-mismatch",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "token version mismatch"
+      },
+      {
+        "id": "jwt.access.token-version-missing",
+        "category": "access.reject.token-version-missing",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "token version mismatch"
+      },
+      {
+        "id": "jwt.access.disabled-account",
+        "category": "access.reject.disabled",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "account is not active"
+      },
+      {
+        "id": "jwt.access.deleted-account",
+        "category": "access.reject.deleted",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "account is not active"
+      },
+      {
+        "id": "jwt.access.unknown-subject",
+        "category": "access.reject.unknown-subject",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "unknown subject"
+      },
+      {
+        "id": "jwt.access.non-uuid-subject",
+        "category": "access.reject.non-uuid-subject",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "subject is not a UUID"
+      },
+      {
+        "id": "jwt.access.invalid-signature",
+        "category": "access.reject.signature",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "signature or time validation failed: token signature is invalid: signature is invalid"
+      },
+      {
+        "id": "jwt.access.wrong-algorithm",
+        "category": "access.reject.algorithm",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "signature or time validation failed: token signature is invalid: signing method HS512 is invalid"
+      },
+      {
+        "id": "jwt.access.alg-none",
+        "category": "access.reject.algorithm",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "signature or time validation failed: token signature is invalid: signing method none is invalid"
+      },
+      {
+        "id": "jwt.access.malformed",
+        "category": "access.reject.malformed",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "signature or time validation failed: token is malformed: token contains an invalid number of segments"
+      },
+      {
+        "id": "jwt.refresh.valid",
+        "category": "refresh.accept",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "jwt.refresh.session-version-mismatch",
+        "category": "refresh.reject.session-version-mismatch",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "session version mismatch"
+      },
+      {
+        "id": "jwt.refresh.session-version-missing",
+        "category": "refresh.reject.session-version-missing",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "session version mismatch"
+      },
+      {
+        "id": "jwt.refresh.disabled-account",
+        "category": "refresh.reject.disabled",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "account is not active"
+      },
+      {
+        "id": "jwt.refresh.expired",
+        "category": "refresh.reject.expired",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "time claim validation failed: expired"
+      },
+      {
+        "id": "jwt.refresh.wrong-key",
+        "category": "refresh.reject.wrong-key",
+        "expected": "reject",
+        "actual": "reject",
+        "status": "PASS",
+        "parity": true,
+        "detail": "signature or time validation failed: token signature is invalid: signature is invalid"
+      }
+    ]
+  },
+  "bcrypt": {
+    "total": 12,
+    "pass": 12,
+    "knownGap": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "bcrypt.cost10.match",
+        "category": "match.cost10",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.cost10.wrong-password",
+        "category": "mismatch.password",
+        "expected": "mismatch",
+        "actual": "mismatch",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.cost4.match",
+        "category": "match.cost4",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.cost4.upgrade-reported",
+        "category": "upgrade.cost4",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.cost10.no-upgrade",
+        "category": "no-upgrade.cost10",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.2b-prefix",
+        "category": "match.2b",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.empty-password",
+        "category": "mismatch.empty",
+        "expected": "mismatch",
+        "actual": "mismatch",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.null-password",
+        "category": "mismatch.null",
+        "expected": "mismatch",
+        "actual": "mismatch",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.malformed-hash",
+        "category": "mismatch.malformed",
+        "expected": "mismatch",
+        "actual": "mismatch",
+        "status": "PASS",
+        "parity": true,
+        "detail": "diagnostic=INVALID_BCRYPT_HASH"
+      },
+      {
+        "id": "bcrypt.empty-hash",
+        "category": "mismatch.empty-hash",
+        "expected": "mismatch",
+        "actual": "mismatch",
+        "status": "PASS",
+        "parity": true,
+        "detail": "diagnostic=INVALID_BCRYPT_HASH"
+      },
+      {
+        "id": "bcrypt.encode-72-bytes",
+        "category": "encode.max-bytes",
+        "expected": "accept",
+        "actual": "accept",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "bcrypt.encode-73-bytes",
+        "category": "encode.over-max-bytes",
+        "expected": "error",
+        "actual": "error",
+        "status": "PASS",
+        "parity": true,
+        "detail": "password is 73 bytes, maxInputBytes = 72; diagnostic=PASSWORD_TOO_LONG"
+      }
+    ]
+  },
+  "atoms": {
+    "total": 22,
+    "pass": 22,
+    "knownGap": 0,
+    "fail": 0,
+    "cases": [
+      {
+        "id": "atom.allow.single-level-read",
+        "category": "allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.allow.default-resource",
+        "category": "allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.deny.wrong-action",
+        "category": "deny",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "missing atom at level member"
+      },
+      {
+        "id": "atom.allow.member-workspace-session",
+        "category": "hierarchy.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.deny.workspace-level-missing",
+        "category": "hierarchy.missing",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "missing atom at level workspace"
+      },
+      {
+        "id": "atom.deny.session-level-missing",
+        "category": "hierarchy.missing",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "missing atom at level session"
+      },
+      {
+        "id": "atom.deny.member-level-missing",
+        "category": "hierarchy.missing",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "missing atom at level member"
+      },
+      {
+        "id": "atom.allow.fs-prefix",
+        "category": "fs.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.deny.fs-prefix",
+        "category": "fs.deny",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "missing atom at level workspace"
+      },
+      {
+        "id": "atom.deny.unknown-action",
+        "category": "unknown-action",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "unknown action class frobnicate"
+      },
+      {
+        "id": "atom.allow.scope-read-in-workspace",
+        "category": "scope.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true,
+        "detail": "action:read is bindable in workspace scope"
+      },
+      {
+        "id": "atom.allow.capability-instance-scope",
+        "category": "scope.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true,
+        "detail": "cap:instance:admin is an instance capability"
+      },
+      {
+        "id": "atom.deny.scope-instance-only-in-workspace",
+        "category": "scope.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "action:MANAGE_ROLES is instance-only"
+      },
+      {
+        "id": "atom.deny.scope-unknown-atom",
+        "category": "scope.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "unknown atom not_an_atom"
+      },
+      {
+        "id": "atom.deny.capability-as-action",
+        "category": "capability.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "capability atoms are not action atoms"
+      },
+      {
+        "id": "atom.allow.credential-use-wildcard",
+        "category": "parse.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.deny.credential-use-bare-wildcard",
+        "category": "parse.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "credential resource must be credential:* or credential:<lowercase-uuid>"
+      },
+      {
+        "id": "atom.allow.grant-write-fs",
+        "category": "grant-write.allow",
+        "expected": "allow",
+        "actual": "allow",
+        "status": "PASS",
+        "parity": true
+      },
+      {
+        "id": "atom.deny.grant-write-phys",
+        "category": "grant-write.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "resource grantability = EVALUATION_ONLY"
+      },
+      {
+        "id": "atom.deny.grant-write-context",
+        "category": "grant-write.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "resource grantability = CONTEXT_RESERVED"
+      },
+      {
+        "id": "atom.deny.grant-write-unknown-namespace",
+        "category": "grant-write.reject",
+        "expected": "deny",
+        "actual": "deny",
+        "status": "PASS",
+        "parity": true,
+        "detail": "resource grantability = UNKNOWN"
+      },
+      {
+        "id": "atom.canonical.stable",
+        "category": "canonical",
+        "expected": "match",
+        "actual": "match",
+        "status": "PASS",
+        "parity": true,
+        "detail": "canonicalJson match=true sha256 match=true"
+      }
+    ]
+  },
+  "knownGapProbes": [
+    {
+      "id": "bcrypt.long-password-match",
+      "category": "known-gap.probe",
+      "expected": "Java matches by truncating at 72 bytes",
+      "actual": "match",
+      "status": "KNOWN_GAP",
+      "knownGapId": "bcrypt.long-password-asymmetry",
+      "parity": true,
+      "detail": "Go bcrypt matched the 73-byte password against a 72-byte hash"
+    }
+  ],
+  "summary": {
+    "fixtureCases": 60,
+    "probes": 1,
+    "total": 61,
+    "pass": 58,
+    "knownGap": 3,
+    "fail": 0
+  }
+}

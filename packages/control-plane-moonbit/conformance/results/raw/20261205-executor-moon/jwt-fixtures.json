@@ -1,0 +1,276 @@
+{
+  "contract": "auth-policy/jwt",
+  "version": 1,
+  "research": true,
+  "implementation": "moonbit",
+  "generatedAt": "2026-12-05T05:22:53.2956194Z",
+  "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
+  "commit": "a307d41d071c60d4563d0921abeb81be39cc8b9d",
+  "fixture": "spec/fixtures/auth-policy/jwt-vectors.json",
+  "total": 26,
+  "pass": 24,
+  "knownGap": 2,
+  "fail": 0,
+  "cases": [
+    {
+      "id": "jwt.access.valid",
+      "category": "access.accept",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "valid",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.role-claim-ignored",
+      "category": "access.role",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "role-claim-ignored",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.issuer-audience-observed",
+      "category": "access.gap.issuer-audience",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "issuer-audience-not-validated",
+      "knownGapId": "jwt.issuer-audience-not-validated",
+      "status": "KNOWN_GAP"
+    },
+    {
+      "id": "jwt.access.missing-exp-observed",
+      "category": "access.gap.exp",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "exp-claim-not-required",
+      "knownGapId": "jwt.exp-claim-not-required",
+      "status": "KNOWN_GAP"
+    },
+    {
+      "id": "jwt.access.expired",
+      "category": "access.reject.expired",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "expired",
+      "expectedReason": "expired",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.not-yet-valid",
+      "category": "access.reject.not-yet-valid",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "not-yet-valid",
+      "expectedReason": "not-yet-valid",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.exp-boundary-equal",
+      "category": "access.boundary.exp",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "exp-equals-now",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.exp-boundary-minus-one",
+      "category": "access.boundary.exp",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "expired",
+      "expectedReason": "expired",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.nbf-boundary-equal",
+      "category": "access.boundary.nbf",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "nbf-equals-now",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.nbf-boundary-plus-one",
+      "category": "access.boundary.nbf",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "not-yet-valid",
+      "expectedReason": "not-yet-valid",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.token-version-mismatch",
+      "category": "access.reject.token-version-mismatch",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "token-version-mismatch",
+      "expectedReason": "token-version-mismatch",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.token-version-missing",
+      "category": "access.reject.token-version-missing",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "token-version-missing",
+      "expectedReason": "token-version-missing",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.disabled-account",
+      "category": "access.reject.disabled",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "account-not-active",
+      "expectedReason": "account-not-active",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.deleted-account",
+      "category": "access.reject.deleted",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "account-not-active",
+      "expectedReason": "account-not-active",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.unknown-subject",
+      "category": "access.reject.unknown-subject",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "unknown-subject",
+      "expectedReason": "unknown-subject",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.non-uuid-subject",
+      "category": "access.reject.non-uuid-subject",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "non-uuid-subject",
+      "expectedReason": "non-uuid-subject",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.invalid-signature",
+      "category": "access.reject.signature",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "invalid-signature",
+      "expectedReason": "invalid-signature",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.wrong-algorithm",
+      "category": "access.reject.algorithm",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "algorithm-mismatch",
+      "expectedReason": "algorithm-mismatch",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.alg-none",
+      "category": "access.reject.algorithm",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "algorithm-none",
+      "expectedReason": "algorithm-none",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.access.malformed",
+      "category": "access.reject.malformed",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "malformed",
+      "expectedReason": "malformed",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.valid",
+      "category": "refresh.accept",
+      "expected": "accept",
+      "actual": "accept",
+      "reason": "accept",
+      "expectedReason": "valid",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.session-version-mismatch",
+      "category": "refresh.reject.session-version-mismatch",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "session-version-mismatch",
+      "expectedReason": "session-version-mismatch",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.session-version-missing",
+      "category": "refresh.reject.session-version-missing",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "session-version-missing",
+      "expectedReason": "session-version-missing",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.disabled-account",
+      "category": "refresh.reject.disabled",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "account-not-active",
+      "expectedReason": "account-not-active",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.expired",
+      "category": "refresh.reject.expired",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "expired",
+      "expectedReason": "expired",
+      "knownGapId": "",
+      "status": "PASS"
+    },
+    {
+      "id": "jwt.refresh.wrong-key",
+      "category": "refresh.reject.wrong-key",
+      "expected": "reject",
+      "actual": "reject",
+      "reason": "invalid-refresh-signature",
+      "expectedReason": "invalid-refresh-signature",
+      "knownGapId": "",
+      "status": "PASS"
+    }
+  ]
+}

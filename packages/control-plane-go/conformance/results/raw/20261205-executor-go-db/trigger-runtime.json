@@ -1,0 +1,133 @@
+{
+  "contract": "trigger-runtime",
+  "version": 1,
+  "generatedBy": "go-cp-trigger-runtime",
+  "goVersion": "go1.27.3",
+  "postgresVersion": "17.10 (Debian 17.10-1.pgdg12+1)",
+  "databaseMode": "isolated-disposable-database",
+  "productionSchemaWritten": false,
+  "cases": [
+    {
+      "id": "trigger.runtime.isolation",
+      "status": "PASS",
+      "detail": "created disposable database and NOBYPASSRLS app/worker roles"
+    },
+    {
+      "id": "trigger.runtime.roles.no-bypass",
+      "status": "PASS",
+      "detail": "app and worker are NOSUPERUSER NOBYPASSRLS"
+    },
+    {
+      "id": "trigger.runtime.schema",
+      "status": "PASS",
+      "detail": "V224/V231-shaped trigger tables are present"
+    },
+    {
+      "id": "trigger.runtime.producer.same-tx",
+      "status": "PASS",
+      "detail": "event, subscription and delivery committed in one producer transaction"
+    },
+    {
+      "id": "trigger.runtime.producer.rollback",
+      "status": "PASS",
+      "detail": "producer transaction rolled back after the workspace foreign key failed"
+    },
+    {
+      "id": "trigger.runtime.event.dedupe",
+      "status": "PASS",
+      "detail": "event_key replay returned the original event id and created no second event"
+    },
+    {
+      "id": "trigger.runtime.delivery.dedupe",
+      "status": "PASS",
+      "detail": "subscription/event replay produced exactly one delivery"
+    },
+    {
+      "id": "trigger.runtime.worker.notify-human",
+      "status": "PASS",
+      "detail": "durable notifications were written for two recipients and delivery reached succeeded"
+    },
+    {
+      "id": "trigger.runtime.worker.no-double-execute",
+      "status": "PASS",
+      "detail": "succeeded delivery is not claimable again; repeated execution wrote no new notifications"
+    },
+    {
+      "id": "trigger.runtime.retry.backoff",
+      "status": "PASS",
+      "detail": "first failure wrote last_error and scheduled the next attempt at 2s"
+    },
+    {
+      "id": "trigger.runtime.retry.dead-letter",
+      "status": "PASS",
+      "detail": "eighth failed attempt transitioned the delivery to dead_letter with attempts=8"
+    },
+    {
+      "id": "trigger.runtime.lease.exclusive",
+      "status": "PASS",
+      "detail": "worker-b could not claim while worker-a's lease was unexpired"
+    },
+    {
+      "id": "trigger.runtime.lease.expired-reclaim",
+      "status": "PASS",
+      "detail": "worker-b reclaimed only after lease expiry; attempts advanced to 2"
+    },
+    {
+      "id": "trigger.runtime.handler.advice-separate",
+      "status": "PASS",
+      "detail": "advice subscription produced no automation delivery"
+    },
+    {
+      "id": "trigger.runtime.worker.loop",
+      "status": "PASS",
+      "detail": "continuous worker loop claimed and settled a durable notify_human delivery"
+    },
+    {
+      "id": "trigger.runtime.worker.concurrent-claims",
+      "status": "PASS",
+      "detail": "two workers made disjoint lease claims and settled four deliveries"
+    },
+    {
+      "id": "trigger.runtime.worker.cancel-before-effect",
+      "status": "PASS",
+      "detail": "leased delivery cancelled before dispatch; action executor was not called"
+    },
+    {
+      "id": "trigger.runtime.worker.disabled-subscription",
+      "status": "PASS",
+      "detail": "disabled subscription cancelled the leased delivery without invoking the action"
+    },
+    {
+      "id": "trigger.runtime.worker.retry-success",
+      "status": "PASS",
+      "detail": "first action failure scheduled retry; second attempt succeeded with attempts=2"
+    },
+    {
+      "id": "trigger.runtime.worker.depth-guard",
+      "status": "PASS",
+      "detail": "automation depth 4 dead-lettered before the Agent action was dispatched"
+    },
+    {
+      "id": "trigger.runtime.worker.idempotent-replay",
+      "status": "PASS",
+      "detail": "event_key replay reused one delivery and one durable notification"
+    },
+    {
+      "id": "trigger.runtime.ingress.webhook",
+      "status": "UNSUPPORTED",
+      "detail": "UNSUPPORTED: webhook.received has no HTTP ingress, signature/time-window/nonce contract, or receipt-plus-event transaction in this slice"
+    },
+    {
+      "id": "trigger.runtime.ingress.file",
+      "status": "UNSUPPORTED",
+      "detail": "UNSUPPORTED: workspace.file.changed has no durable source event identity in this slice and must not drive automation"
+    }
+  ],
+  "summary": {
+    "total": 23,
+    "pass": 21,
+    "skip": 0,
+    "fail": 0,
+    "unsupported": 2
+  }
+}

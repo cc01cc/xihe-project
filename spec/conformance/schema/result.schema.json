@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "xh-conformance-result.schema.json",
+  "title": "XH multilingual conformance summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "generatedAt",
+    "head",
+    "environment",
+    "cases",
+    "summary",
+    "implementations",
+    "domains",
+    "firstDifference",
+    "ok",
+    "complete"
+  ],
+  "properties": {
+    "contract": {"const": "xh-conformance"},
+    "version": {"const": 1},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "head": {"type": "string"},
+    "environment": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "cases": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/case"}
+    },
+    "summary": {"$ref": "#/$defs/counts"},
+    "implementations": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/counts"}
+    },
+    "domains": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/counts"}
+    },
+    "firstDifference": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/case"}
+      ]
+    },
+    "ok": {"type": "boolean"},
+    "complete": {"type": "boolean"}
+  },
+  "$defs": {
+    "status": {
+      "enum": ["PASS", "FAIL", "SKIP", "KNOWN_GAP", "UNSUPPORTED"]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "pass", "fail", "skip", "knownGap", "unsupported"],
+      "properties": {
+        "total": {"type": "integer", "minimum": 0},
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "skip": {"type": "integer", "minimum": 0},
+        "knownGap": {"type": "integer", "minimum": 0},
+        "unsupported": {"type": "integer", "minimum": 0}
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "implementation", "domain", "fixture", "status", "durationMs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "implementation": {"enum": ["java", "go", "moonbit"]},
+        "domain": {"enum": ["http", "auth-policy", "rag", "event"]},
+        "fixture": {"type": "string"},
+        "status": {"$ref": "#/$defs/status"},
+        "expected": {},
+        "actual": {},
+        "detail": {"type": "string"},
+        "skipReason": {"type": "string"},
+        "firstDifference": {"type": ["string", "null"]},
+        "durationMs": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}

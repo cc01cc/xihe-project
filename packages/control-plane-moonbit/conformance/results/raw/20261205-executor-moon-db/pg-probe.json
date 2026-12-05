@@ -1,0 +1,37 @@
+{
+  "contract": "postgres/pgvector",
+  "version": 1,
+  "implementation": "moonbit",
+  "research": true,
+  "generatedAt": "2026-12-05T05:23:15.3014161Z",
+  "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
+  "commit": "a307d41d071c60d4563d0921abeb81be39cc8b9d",
+  "container": "xihe-stack-8-postgres-1",
+  "host": "127.0.0.1",
+  "port": 12744,
+  "database": "moon_probe_1766_codex_executor",
+  "serverVersion": "PostgreSQL 17.10 (Debian 17.10-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "pgvectorVersion": "0.8.5",
+  "status": "PASS",
+  "probeExit": 0,
+  "output": "PG_PROBE_OK commit=1 rollback=0 visible_a=1 visible_b=1 cross_denied=true vectors=2 dims=768 hnsw_index=1 nearest=one",
+  "checks": {
+    "connect": true,
+    "txCommit": 1,
+    "txRollback": 0,
+    "visibleWorkspaceA": 1,
+    "visibleWorkspaceB": 1,
+    "crossWorkspaceDenied": true,
+    "vectorRows": 2,
+    "vectorDims": 768,
+    "hnswIndex": 1,
+    "nearest": "one"
+  },
+  "limitations": [
+    "plaintext localhost connection; TLS not verified",
+    "trust/non-password localhost auth; SCRAM not verified",
+    "RLS uses SET ROLE on one connection; separate non-superuser login not verified",
+    "production Flyway schema and pool concurrency not verified",
+    "probe module depends on moonbit-community/postgres@0.1.4; main package has no DB dependency"
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "contract": "xh-conformance",
+  "version": 1,
+  "description": "Language-neutral conformance manifest. Fixtures are pointers, not copies: the owning contract keeps the body.",
+  "statusVocabulary": [
+    "PASS",
+    "FAIL",
+    "SKIP",
+    "KNOWN_GAP",
+    "UNSUPPORTED"
+  ],
+  "domains": {
+    "http": {
+      "driver": "http",
+      "fixture": "http/basic.json",
+      "requiredForJava": true,
+      "implementations": ["java", "go", "moonbit"]
+    },
+    "auth-policy": {
+      "driver": "auth-policy",
+      "fixture": "../fixtures/auth-policy/manifest.json",
+      "requiredForJava": true,
+      "implementations": ["java", "go", "moonbit"]
+    },
+    "rag": {
+      "driver": "rag",
+      "fixture": "../fixtures/rag/rag-seed.json",
+      "requiredForJava": false,
+      "implementations": ["java", "go", "moonbit"]
+    },
+    "event": {
+      "driver": "event",
+      "fixture": "../events/fixtures/manifest.json",
+      "requiredForJava": false,
+      "implementations": ["java", "go", "moonbit"]
+    }
+  },
+  "implementations": {
+    "java": {
+      "adapter": "mvn-surefire",
+      "role": "baseline",
+      "source": "packages/control-plane"
+    },
+    "go": {
+      "adapter": "go-cli",
+      "role": "partial-research",
+      "source": "packages/control-plane-go"
+    },
+    "moonbit": {
+      "adapter": "native-http-smoke",
+      "role": "partial-research",
+      "source": "packages/control-plane-moonbit"
+    }
+  },
+  "isolation": {
+    "singleWriter": true,
+    "dualWrite": false,
+    "sharedDatabase": false,
+    "sharedPort": false,
+    "productionGate": false
+  }
+}

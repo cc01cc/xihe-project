@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "health is public",
+      "method": "GET",
+      "path": "/api/v1/health",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "headerPresent": ["X-Request-ID"],
+        "nonEmpty": ["status"]
+      }
+    },
+    {
+      "name": "version rejects a missing token",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "headerPresent": ["X-Request-ID"],
+        "jsonFields": {
+          "status": 401,
+          "code": "AUTHORIZATION_REQUIRED"
+        }
+      }
+    },
+    {
+      "name": "version accepts the research token",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "nonEmpty": ["modules.cp.version"]
+      }
+    },
+    {
+      "name": "invalid bearer is rejected",
+      "method": "GET",
+      "path": "/api/v1/version",
+      "headers": {
+        "Authorization": "Bearer wrong-token"
+      },
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 401,
+          "code": "AUTHORIZATION_REQUIRED"
+        }
+      }
+    },
+    {
+      "name": "status requires authentication",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "expect": {
+        "status": 401,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 401,
+          "code": "AUTHORIZATION_REQUIRED"
+        }
+      }
+    },
+    {
+      "name": "status accepts the research token",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "nonEmpty": ["status"]
+      }
+    },
+    {
+      "name": "unknown route uses the JSON error envelope",
+      "method": "GET",
+      "path": "/api/v1/conformance-missing",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}"
+      },
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 404,
+          "code": "NOT_FOUND"
+        }
+      }
+    },
+    {
+      "name": "request id is preserved",
+      "method": "GET",
+      "path": "/api/v1/conformance-missing",
+      "headers": {
+        "Authorization": "Bearer ${TOKEN}",
+        "X-Request-ID": "conformance-request-1"
+      },
+      "expect": {
+        "status": 404,
+        "contentType": "application/problem+json",
+        "headerPresent": ["X-Request-ID"],
+        "jsonFields": {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "requestId": "conformance-request-1"
+        }
+      }
+    },
+    {
+      "name": "disallowed method uses the JSON error envelope",
+      "method": "POST",
+      "path": "/api/v1/health",
+      "expect": {
+        "status": 405,
+        "contentType": "application/problem+json",
+        "jsonFields": {
+          "status": 405,
+          "code": "METHOD_NOT_ALLOWED"
+        }
+      }
+    }
+  ]
+}

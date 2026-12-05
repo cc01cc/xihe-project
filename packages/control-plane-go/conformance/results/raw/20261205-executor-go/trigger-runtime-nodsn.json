@@ -1,0 +1,21 @@
+{
+  "contract": "trigger-runtime",
+  "version": 1,
+  "generatedBy": "go-cp-trigger-runtime",
+  "goVersion": "go1.27.3",
+  "databaseMode": "isolated-disposable-database",
+  "productionSchemaWritten": false,
+  "cases": [
+    {
+      "id": "trigger.runtime.environment",
+      "status": "SKIP",
+      "detail": "XH_GO_CP_TRIGGER_TEST_DSN is not set; no PostgreSQL runtime probe was attempted"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "pass": 0,
+    "skip": 1,
+    "fail": 0
+  }
+}

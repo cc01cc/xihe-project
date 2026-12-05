@@ -192,6 +192,24 @@ id, domain, status, expected, actual, detail, durationMs
 - runner 输出写到各包 `conformance/results/`，不得进入安装器。
 - 每次读数区分「设计」「已落地」「未验证」。
 
+### 4.5 raw 结果入库口径（task-1976）
+
+可复核的机器结果按精确路径入库：
+
+- `packages/control-plane-go/conformance/results/raw/**/*.json`
+- `packages/control-plane-moonbit/conformance/results/raw/**/*.json`
+
+下列本机运行产物继续留在本机，不进入 Git：
+
+- `*.log`（构建、启动、探测与兼容性日志）
+- `tmp/` 与 `*.tmp`（中间文件与运行时临时目录）
+- `*.jsonl`（当前是原始测试流，不是结构化结果清单）
+
+`.gitignore` 为两个 raw 域的 JSON 增加后缀级放行，并只在这两个域忽略
+`*.jsonl`；`*.log`、`tmp/`、`*.tmp` 的既有限制不变。若未来父目录被忽略，
+必须先为该父目录增加放行，再用 `git check-ignore -v` 验证子文件。
+本条目不改变 Go/MoonBit 代码，也不把研究轨接入 MVP 关键路径。
+
 ## 5. 最小落地顺序
 
 1. 只新增 `spec/conformance/manifest.json`，指针复用既有 fixture；

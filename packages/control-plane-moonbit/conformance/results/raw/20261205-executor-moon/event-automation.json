@@ -1,0 +1,90 @@
+{
+  "contract": "event-catalog/automation",
+  "version": 1,
+  "research": true,
+  "implementation": "moonbit",
+  "generatedAt": "2026-12-05T05:22:53.8921111Z",
+  "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26)\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26)\nmoonrun 0.1.20261126 (ccd306a 2026-11-26)\n",
+  "commit": "a307d41d071c60d4563d0921abeb81be39cc8b9d",
+  "worktreeDirty": true,
+  "worktreeStatusCount": 62,
+  "fixture": "spec/events/fixtures/manifest.json",
+  "total": 9,
+  "pass": 7,
+  "skip": 2,
+  "fail": 0,
+  "cases": [
+    {
+      "id": "automation.dedupe.same-subscription-same-dedupe-key",
+      "category": "dedupe",
+      "expected": "sideEffects=1",
+      "actual": "sideEffects=1",
+      "status": "PASS",
+      "detail": "delivery identity is (dedupeKey, subscriptionId)"
+    },
+    {
+      "id": "automation.dedupe.different-subscription-same-dedupe-key",
+      "category": "dedupe",
+      "expected": "sideEffects=2",
+      "actual": "sideEffects=2",
+      "status": "PASS",
+      "detail": "delivery identity is (dedupeKey, subscriptionId)"
+    },
+    {
+      "id": "automation.dedupe.different-calendar-offset",
+      "category": "dedupe",
+      "expected": "sideEffects=2",
+      "actual": "sideEffects=2",
+      "status": "PASS",
+      "detail": "delivery identity is (dedupeKey, subscriptionId)"
+    },
+    {
+      "id": "automation.retry.backoff",
+      "category": "retry",
+      "expected": "2,4,8,16,32,64,128,256,300",
+      "actual": "2,4,8,16,32,64,128,256,300",
+      "status": "PASS",
+      "detail": "attempt 1 starts at 2s; the exponential delay is capped at 300s"
+    },
+    {
+      "id": "automation.retry.dead-letter",
+      "category": "retry",
+      "expected": "dead_letter:attempts=8:claimable=false",
+      "actual": "dead_letter:attempts=8:claimable=false",
+      "status": "PASS",
+      "detail": "the eighth failure is terminal and does not become claimable again"
+    },
+    {
+      "id": "automation.cancel.pending",
+      "category": "cancel",
+      "expected": "cancelled:claimable=false:recancel=false",
+      "actual": "cancelled:claimable=false:recancel=false",
+      "status": "PASS",
+      "detail": "a pending delivery is cancelled once and never becomes claimable again"
+    },
+    {
+      "id": "automation.cancel.terminal",
+      "category": "cancel",
+      "expected": "sideEffects=1:recancel=false",
+      "actual": "sideEffects=1:recancel=false",
+      "status": "PASS",
+      "detail": "a succeeded delivery keeps one side effect and cannot be cancelled"
+    },
+    {
+      "id": "automation.runtime.postgres",
+      "category": "runtime",
+      "expected": "not implemented in the MoonBit research slice",
+      "actual": "skip",
+      "status": "SKIP",
+      "detail": "MoonBit research slice has no PostgreSQL outbox or worker; database runtime parity is not claimed"
+    },
+    {
+      "id": "automation.runtime.concurrent-workers",
+      "category": "runtime",
+      "expected": "not implemented in the MoonBit research slice",
+      "actual": "skip",
+      "status": "SKIP",
+      "detail": "MoonBit research slice has no concurrent worker loop; its parity with Go/Java is not verified"
+    }
+  ]
+}
