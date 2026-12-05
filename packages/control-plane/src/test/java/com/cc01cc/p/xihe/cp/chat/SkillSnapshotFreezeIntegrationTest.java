@@ -508,7 +508,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AgentPrincipal savePrincipal(User user) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName("skill snapshot principal " + UUID.randomUUID());
         principal.setCreatedByUserId(user.getId().toString());
         ObjectNode snapshot = objectMapper.createObjectNode();

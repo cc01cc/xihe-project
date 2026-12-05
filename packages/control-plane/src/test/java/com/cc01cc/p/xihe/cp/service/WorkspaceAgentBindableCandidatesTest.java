@@ -91,7 +91,7 @@ class WorkspaceAgentBindableCandidatesTest {
                 .thenReturn(List.of());
 
         for (int index = 0; index < SEEDED_PRINCIPALS; index++) {
-            AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+            AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(actor);
             principal.setId(UUID.randomUUID());
             principal.setName("bindable-target-" + (char) ('a' + index));
             principal.setCreatedByUserId(actor.toString());
@@ -162,7 +162,7 @@ class WorkspaceAgentBindableCandidatesTest {
     @Test
     @DisplayName("a system preset is an ordinary bind candidate and keeps its origin")
     void systemPresetPrincipalIsAnOrdinaryWorkspaceCandidate() {
-        AgentPrincipal systemPreset = TestAgentPrincipals.newPresetGuardPrincipal(
+        AgentPrincipal systemPreset = TestAgentPrincipals.newPresetGuardPrincipal(actor,
                 AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID);
         systemPreset.setId(UUID.randomUUID());
         systemPreset.setName("system-preset-principal");

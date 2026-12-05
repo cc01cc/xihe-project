@@ -948,7 +948,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     }
 
     private UUID createBoundPrincipal() throws Exception {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Session fork principal");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();

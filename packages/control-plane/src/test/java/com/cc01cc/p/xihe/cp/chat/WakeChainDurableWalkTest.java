@@ -338,7 +338,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId,
                 com.cc01cc.p.xihe.cp.entity.WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Wake chain durable principal");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();
@@ -416,7 +416,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
 
     /** A workspace-bound agent principal with a single-token name so {@code @Name} parses. */
     private UUID extraPrincipal(String name) {
-        AgentPrincipal extra = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal extra = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         extra.setName(name);
         extra.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();

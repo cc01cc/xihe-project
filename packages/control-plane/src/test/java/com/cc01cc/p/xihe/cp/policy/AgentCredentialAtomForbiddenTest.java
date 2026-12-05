@@ -183,7 +183,7 @@ class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
 
     /** Grants read/write/exec/network as the principal's ceiling: the cap is snapshot ∩ grants. */
     private AgentPrincipal principal(User creator, String name) throws Exception {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName(name);
         principal.setCreatedByUserId(creator.getId().toString());
         var templateSnapshot = objectMapper.createObjectNode();

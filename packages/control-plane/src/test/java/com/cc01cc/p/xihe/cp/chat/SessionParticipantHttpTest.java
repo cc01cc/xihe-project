@@ -59,7 +59,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("P623 ws", ownerId).getId().toString();
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         principal.setName("P623 agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);

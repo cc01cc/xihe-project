@@ -326,7 +326,7 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Spawn join concurrency", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Spawn join concurrency principal");
         principal.setCreatedByUserId(userId);
         principal.setAgentOwnerUserId(UUID.fromString(userId));

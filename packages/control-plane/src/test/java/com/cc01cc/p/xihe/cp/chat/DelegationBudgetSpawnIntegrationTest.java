@@ -432,7 +432,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Delegation budget test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Delegation budget principal");
         principal.setCreatedByUserId(userId);
         principal.setAgentOwnerUserId(user.getId());

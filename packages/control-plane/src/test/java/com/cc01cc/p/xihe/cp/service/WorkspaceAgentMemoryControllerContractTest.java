@@ -318,7 +318,7 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     }
 
     private UUID newPrincipal(String name, UUID creatorId) throws Exception {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creatorId);
         principal.setName(name);
         principal.setCreatedByUserId(creatorId.toString());
         principal.setTemplateId("template-1");

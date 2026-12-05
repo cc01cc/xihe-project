@@ -234,7 +234,7 @@ class AgentPrincipalOrgUnitGateTest extends AbstractIntegrationTest {
                 owner.getId().toString());
         workspaces.add(workspace.getId());
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner.getId());
         principal.setName("OrgUnitAgent-" + label);
         principal.setCreatedByUserId(owner.getId().toString());
         var snapshot = objectMapper.createObjectNode();

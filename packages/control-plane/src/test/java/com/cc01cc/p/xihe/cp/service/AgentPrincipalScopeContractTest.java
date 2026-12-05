@@ -361,7 +361,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
 
     /** A direct organization-member row; creator is visibility, not ownership. */
     private UUID createOwnedPrincipal(User owner, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner.getId());
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(owner.getId().toString());
@@ -476,7 +476,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     private UUID createOrdinaryPrincipal(User creator) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName("OrdinarySharedAgent");
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         // Fixture hygiene: created_by_user_id has a FK to users; a random UUID violates it.

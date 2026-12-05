@@ -540,7 +540,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     void explicitTargetThatOptsOutRefusesBeforeApprovalAndChildWrites() {
         ParentFixture parent = fixture("spawn_agent",
                 "{\"prompt\":\"delegate to target\",\"agentPrincipalId\":\"TARGET_ID\"}");
-        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         target.setName("Opted-out target " + UUID.randomUUID().toString().substring(0, 8));
         target.setCreatedByUserId(userId);
         target.setAgentOwnerUserId(UUID.fromString(userId));
@@ -586,7 +586,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     void defaultTargetConsentStillCreatesTheChild() {
         ParentFixture parent = fixture("spawn_agent",
                 "{\"prompt\":\"delegate to default target\",\"agentPrincipalId\":\"TARGET_ID\"}");
-        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal target = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         target.setName("Default target " + UUID.randomUUID().toString().substring(0, 8));
         target.setCreatedByUserId(userId);
         target.setAgentOwnerUserId(UUID.fromString(userId));
@@ -782,7 +782,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
     private ParentFixture restrictedFixture(String toolName, String argumentsPreview) {
         ensureWorkspace();
-        AgentPrincipal restricted = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal restricted = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         restricted.setName("Restricted principal " + UUID.randomUUID().toString().substring(0, 8));
         restricted.setCreatedByUserId(userId);
         restricted.setAgentOwnerUserId(UUID.fromString(userId));
@@ -1058,7 +1058,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         // applies strictest-wins, so a Session "auto" cannot relax an inherited "manual".
         configService.putLayer("workspace", "approval-policy", Map.of("mode", "auto"),
                 "spawn-route-fixture", UUID.fromString(userId), UUID.fromString(workspaceId));
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Spawn route principal");
         principal.setCreatedByUserId(userId);
         principal.setAgentOwnerUserId(UUID.fromString(userId));

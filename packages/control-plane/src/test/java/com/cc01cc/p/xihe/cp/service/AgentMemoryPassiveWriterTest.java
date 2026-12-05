@@ -45,6 +45,7 @@ class AgentMemoryPassiveWriterTest {
     private static final String SESSION_ID = "33333333-3333-4333-8333-333333333333";
     /** The durable audit actor is a USER id (fk_audit_logs_user), i.e. the session owner. */
     private static final String SESSION_OWNER_ID = "77777777-7777-4777-8777-777777777777";
+    private static final UUID SESSION_OWNER_ID_UUID = UUID.fromString(SESSION_OWNER_ID);
     private static final long CURSOR = 42L;
     private static final String SUMMARY = "[Goal] ship M1-6\n[Constraints] candidate only";
 
@@ -328,7 +329,7 @@ class AgentMemoryPassiveWriterTest {
     }
 
     private static AgentPrincipal principalWith(String contextPolicy) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(SESSION_OWNER_ID_UUID);
         principal.setId(PRINCIPAL_ID);
         principal.setContextPolicy(json(contextPolicy));
         return principal;

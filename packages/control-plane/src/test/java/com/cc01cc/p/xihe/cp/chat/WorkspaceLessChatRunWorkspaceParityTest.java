@@ -56,7 +56,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         assertNotNull(owner);
         userId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("parity ws", userId).getId().toString();
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("ParityAgent");
         principal.setCreatedByUserId(userId);
         principalId = principals.save(principal).getId().toString();

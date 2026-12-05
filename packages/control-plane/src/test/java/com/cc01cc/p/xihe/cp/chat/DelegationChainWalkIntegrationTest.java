@@ -409,7 +409,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
 
     /** A workspace-bound agent principal with a single-token name so {@code @Name} parses. */
     private UUID extraPrincipal(String name) {
-        AgentPrincipal extra = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal extra = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         extra.setName(name);
         extra.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();
@@ -484,7 +484,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId,
                 com.cc01cc.p.xihe.cp.entity.WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Delegation chain principal");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();
@@ -495,7 +495,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         principalId = principal.getId();
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principalId.toString(), workspaceId,
                 objectMapper.createArrayNode()));
-        AgentPrincipal woken = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal woken = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         woken.setName("Delegation chain woken principal");
         woken.setCreatedByUserId(userId);
         var wokenSnapshot = objectMapper.createObjectNode();

@@ -430,7 +430,7 @@ class OrgUnitMemberServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private UUID insertAgentPrincipal() {
-        var principal = TestAgentPrincipals.newUserAgentPrincipal();
+        var principal = TestAgentPrincipals.newUserAgentPrincipal(caller);
         principal.setName("agent-" + suffix);
         principal.setCreatedByUserId(caller.toString());
         return principals.save(principal).getId();

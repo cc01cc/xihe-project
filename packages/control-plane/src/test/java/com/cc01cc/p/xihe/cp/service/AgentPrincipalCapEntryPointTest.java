@@ -206,7 +206,7 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
      * fixture without grants would always resolve to an empty cap (and hide a real regression).
      */
     private AgentPrincipal principal(User creator, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName(name);
         principal.setCreatedByUserId(creator.getId().toString());
         var snapshot = objectMapper.createObjectNode();

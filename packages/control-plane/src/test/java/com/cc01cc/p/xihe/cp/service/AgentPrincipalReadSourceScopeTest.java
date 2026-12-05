@@ -165,7 +165,7 @@ class AgentPrincipalReadSourceScopeTest extends AbstractIntegrationTest {
                 owner.getId().toString());
         workspaces.add(workspace.getId());
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner.getId());
         principal.setName("Task946Agent-" + label);
         principal.setCreatedByUserId(owner.getId().toString());
         var snapshot = objectMapper.createObjectNode();

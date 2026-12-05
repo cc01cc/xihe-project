@@ -824,7 +824,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AgentPrincipal savePrincipal(User user) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName("Chat admission principal");
         principal.setCreatedByUserId(user.getId().toString());
         principal.setAgentOwnerUserId(user.getId());

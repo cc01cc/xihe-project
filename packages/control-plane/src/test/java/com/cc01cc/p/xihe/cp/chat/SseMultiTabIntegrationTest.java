@@ -47,7 +47,7 @@ class SseMultiTabIntegrationTest extends AbstractIntegrationTest {
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("BL306 sse ws", ownerId).getId().toString();
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         principal.setName("BL306 sse agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);

@@ -1009,7 +1009,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Follow-up " + UUID.randomUUID(), userId);
         String workspaceId = workspace.getId().toString();
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Follow-up admission principal");
         principal.setCreatedByUserId(userId);
         var principalSnapshot = objectMapper.createObjectNode();

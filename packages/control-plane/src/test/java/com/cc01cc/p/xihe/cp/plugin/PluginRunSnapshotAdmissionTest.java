@@ -232,7 +232,7 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                 user.getId().toString());
         workspaceFixture.bindWorkspaceRole(workspace.getId().toString(), user.getId().toString(),
                 WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName("Plugin snapshot principal");
         principal.setCreatedByUserId(user.getId().toString());
         ObjectNode templateSnapshot = MAPPER.createObjectNode();

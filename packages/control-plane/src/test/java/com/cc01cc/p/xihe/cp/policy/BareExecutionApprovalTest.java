@@ -296,7 +296,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
                 .filter(row -> "authorization_default_grant_created".equals(row.getAction()))
                 .forEach(row -> auditIds.add(row.getId()));
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Bare execution agent");
         principal.setCreatedByUserId(userId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());

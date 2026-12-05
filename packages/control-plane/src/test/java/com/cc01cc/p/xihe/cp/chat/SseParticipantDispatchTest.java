@@ -53,7 +53,7 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("P623 sse ws", ownerId).getId().toString();
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         principal.setName("P623 sse agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);

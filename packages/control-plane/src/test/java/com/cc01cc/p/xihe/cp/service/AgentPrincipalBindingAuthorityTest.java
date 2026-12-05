@@ -63,7 +63,7 @@ class AgentPrincipalBindingAuthorityTest {
     }
 
     private AgentPrincipal principalCreatedBy(String createdBy) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(createdBy));
         principal.setName("bl352subject");
         principal.setCreatedByUserId(createdBy);
         return principal;

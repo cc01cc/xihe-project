@@ -215,7 +215,7 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
     }
 
     private UUID principalBoundTo(UUID userId, UUID workspaceId) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(userId);
         principal.setName("gate-principal");
         principal.setCreatedByUserId(userId.toString());
         principal.setTemplateSnapshot(objectMapper.createObjectNode());

@@ -209,7 +209,8 @@ class GuardTemplatePropagationTest {
         // Read surface (task-92 item 3): the UI subscription row lights up only if the list projection
         // carries the subscription, so the projection is asserted on a real principal row.
         UUID workspaceId = UUID.randomUUID();
-        AgentPrincipal principal = TestAgentPrincipals.newPresetGuardPrincipal(GUARD_TEMPLATE_ID);
+        AgentPrincipal principal = TestAgentPrincipals.newPresetGuardPrincipal(
+                UUID.randomUUID(), GUARD_TEMPLATE_ID);
         principal.setId(UUID.randomUUID());
         principal.setName("守卫 Guard");
         principal.setCreatedAt(java.time.Instant.now());

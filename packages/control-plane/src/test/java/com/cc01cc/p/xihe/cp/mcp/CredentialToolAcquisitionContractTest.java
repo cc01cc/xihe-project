@@ -377,7 +377,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
     // ── fixture helpers ──────────────────────────────────────────────────
 
     private UUID seedPrincipalWithCredentialUse(Credential... credentials) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Acquire contract principal");
         principal.setCreatedByUserId(UUID.fromString(userId).toString());
         ObjectNode snapshot = objectMapper.createObjectNode();

@@ -78,7 +78,7 @@ class TriggerChatTerminalIntegrationTest extends AbstractIntegrationTest {
         workspaceId = workspace.getId().toString();
 
         AgentPrincipal principal = com.cc01cc.p.xihe.cp.support.TestAgentPrincipals
-                .newUserAgentPrincipal();
+                .newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Trigger terminal test principal");
         principal.setCreatedByUserId(userId);
         ObjectNode template = objectMapper.createObjectNode();

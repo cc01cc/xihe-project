@@ -243,7 +243,7 @@ class OrgUnitMemberCandidateReadTest extends AbstractIntegrationTest {
     }
 
     private UUID insertAgent(String handle) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(agentOwner);
         principal.setName(handle + "-" + suffix);
         principal.setCreatedByUserId(agentOwner.toString());
         return principals.save(principal).getId();

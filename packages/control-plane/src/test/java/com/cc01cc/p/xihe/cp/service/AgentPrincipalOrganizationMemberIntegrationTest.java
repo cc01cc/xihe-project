@@ -112,7 +112,7 @@ class AgentPrincipalOrganizationMemberIntegrationTest extends AbstractReusableIn
     @Test
     void aSystemPresetRemainsIdentifiedByOriginNotByAnOwnershipAxis() throws Exception {
         Actor actor = register("org-preset");
-        AgentPrincipal preset = TestAgentPrincipals.newPresetGuardPrincipal(
+        AgentPrincipal preset = TestAgentPrincipals.newPresetGuardPrincipal(actor.userId(),
                 "00000000-0000-4000-8000-0000000000a2");
         preset.setName("SystemPresetAgent");
         preset.setCreatedByUserId(actor.userId().toString());
@@ -130,7 +130,7 @@ class AgentPrincipalOrganizationMemberIntegrationTest extends AbstractReusableIn
     @Test
     void aFormerInstanceDoorRowIsOrdinaryAndItsCreatorCanManageIt() throws Exception {
         Actor actor = register("org-former-instance");
-        AgentPrincipal ordinary = TestAgentPrincipals.newAgentPrincipal();
+        AgentPrincipal ordinary = TestAgentPrincipals.newAgentPrincipal(actor.userId());
         ordinary.setName("FormerInstanceDoorAgent");
         ordinary.setCreatedByUserId(actor.userId().toString());
         ordinary.setTemplateSnapshot(objectMapper.createObjectNode());

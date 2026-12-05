@@ -107,7 +107,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName("Boundary recalc agent");
         principal.setCreatedByUserId(userId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
@@ -143,7 +143,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName("Boundary recalc cap agent");
         principal.setCreatedByUserId(userId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
@@ -253,7 +253,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
         WorkspaceRepository workspaceRepository = mock(WorkspaceRepository.class);
         WorkspaceMembershipService memberships = mock(WorkspaceMembershipService.class);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setId(principalId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         when(principalRepository.findById(principalId)).thenReturn(Optional.of(principal));

@@ -195,7 +195,7 @@ class ConversationThreadMvpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AgentPrincipal createAgentPrincipal(String createdBy, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(createdBy));
         principal.setName(name);
         principal.setCreatedByUserId(createdBy);
         return principals.save(principal);

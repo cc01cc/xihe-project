@@ -562,7 +562,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     void aFormerInstanceDoorRowIsAnOrdinaryOrganizationMember() {
         User alice = newUser("single-instance-alice");
         grantDefaultService.ensureUserDefault(alice);
-        AgentPrincipal ordinary = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal ordinary = TestAgentPrincipals.newUserAgentPrincipal(alice.getId());
         ordinary.setName("PlatformAgentSingle");
         ordinary.setTemplateSnapshot(objectMapper.createObjectNode());
         ordinary.setCreatedByUserId(alice.getId().toString());
@@ -694,7 +694,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
 
     /** An ordinary organization-member row; created_by is visibility, never ownership. */
     private UUID createCreatorRow(User creator, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
@@ -717,7 +717,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     private UUID createOrdinaryAgent(User creator) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName("OrdinarySharedAgent");
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
@@ -732,7 +732,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
      * column, so the fixture freezes the creator exactly as the real door's resolver does.
      */
     private UUID createUserLevelPrincipal(User creator, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());

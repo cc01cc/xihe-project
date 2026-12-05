@@ -716,7 +716,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Spawn lifecycle test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Spawn lifecycle principal");
         principal.setCreatedByUserId(userId);
         // V247/D-2002: every agent principal needs an ACTIVE human owner. This fixture's creator

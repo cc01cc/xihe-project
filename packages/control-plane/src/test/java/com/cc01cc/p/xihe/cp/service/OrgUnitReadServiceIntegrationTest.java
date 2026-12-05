@@ -266,7 +266,7 @@ class OrgUnitReadServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private UUID insertPrincipal(String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(caller);
         principal.setName(name);
         principal.setCreatedByUserId(caller.toString());
         principal.setTemplateSnapshot(objectMapper.createObjectNode());

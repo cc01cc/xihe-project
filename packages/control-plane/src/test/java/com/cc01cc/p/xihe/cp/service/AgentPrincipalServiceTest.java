@@ -248,7 +248,7 @@ class AgentPrincipalServiceTest {
     @Test
     @DisplayName("enable reuses the disable/PATCH authority union: an outsider is refused")
     void enableRequiresTheSameAuthorityAsDisable() {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.randomUUID());
         principal.setId(UUID.randomUUID());
         principal.setName("someone-elses-agent");
         // A row created by another user: created_by is not an ownership channel, so the outsider
@@ -352,7 +352,7 @@ class AgentPrincipalServiceTest {
 
     /** A row created by the actor, so the creator channel passes without grants. */
     private AgentPrincipal createdPrincipal(String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(actor);
         principal.setId(UUID.randomUUID());
         principal.setName(name);
         principal.setCreatedByUserId(actor.toString());

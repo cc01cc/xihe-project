@@ -118,7 +118,7 @@ class DelegateSpawnSessionReadTest extends AbstractReusableIntegrationTest {
         outsiderId = outsider.getId();
         users.add(outsiderId);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(ownerId);
         principal.setName("DelegateAgent");
         principal.setCreatedByUserId(ownerId.toString());
         principal.setTemplateId("template-1");

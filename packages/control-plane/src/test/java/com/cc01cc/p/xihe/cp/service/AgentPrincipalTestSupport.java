@@ -145,7 +145,7 @@ public final class AgentPrincipalTestSupport {
      * entity explicitly instead of using this default.
      */
     public static AgentPrincipal activeUserPrincipal(UUID ownerUserId) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(ownerUserId);
         principal.setId(UUID.randomUUID());
         principal.setOrigin(AgentPrincipal.ORIGIN_USER);
         principal.setAgentOwnerUserId(java.util.Objects.requireNonNull(ownerUserId,
@@ -155,7 +155,7 @@ public final class AgentPrincipalTestSupport {
 
     /** The builtin guard preset — the target of the cap-immutability refusal. */
     public static AgentPrincipal presetGuard(UUID ownerUserId) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(ownerUserId);
         principal.setId(UUID.randomUUID());
         principal.setOrigin(AgentPrincipal.ORIGIN_SYSTEM_PRESET);
         principal.setPresetId("00000000-0000-4000-8000-0000000000a2");

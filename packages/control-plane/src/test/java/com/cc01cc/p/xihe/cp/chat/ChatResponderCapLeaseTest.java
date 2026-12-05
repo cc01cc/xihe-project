@@ -57,7 +57,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("P623 cap ws", ownerId).getId().toString();
 
-        AgentPrincipal primary = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal primary = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         primary.setName("P623 primary");
         primary.setCreatedByUserId(ownerId);
         primary.setDefaultModelProvider("alpha");
@@ -66,7 +66,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         primary = principals.saveAndFlush(primary);
         primaryAgentId = primary.getId();
 
-        AgentPrincipal guard = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal guard = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         guard.setName("P623 guard agent");
         guard.setCreatedByUserId(ownerId);
         guard.setDefaultModelProvider("beta");

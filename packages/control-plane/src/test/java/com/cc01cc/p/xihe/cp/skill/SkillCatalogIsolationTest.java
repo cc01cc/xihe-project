@@ -149,7 +149,7 @@ class SkillCatalogIsolationTest extends AbstractReusableIntegrationTest {
     }
 
     private UUID insertPrincipal(String name, UUID creator) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator);
         principal.setName(name + "-" + runSuffix);
         principal.setCreatedByUserId(creator.toString());
         return principals.save(principal).getId();

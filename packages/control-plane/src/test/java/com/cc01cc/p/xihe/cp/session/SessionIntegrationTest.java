@@ -277,7 +277,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void createSessionAllowsPrincipalLessSessionAndStillGatesAnExplicitUnboundPrincipal() throws Exception {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Session API principal");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();
@@ -349,7 +349,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
      */
     @Test
     void createSessionSkipsAStaleDefaultAgentWithoutRollingBackTheSession() throws Exception {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Session API valid primary");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();

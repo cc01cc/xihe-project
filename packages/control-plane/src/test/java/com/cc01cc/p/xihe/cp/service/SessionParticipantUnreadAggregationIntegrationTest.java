@@ -68,7 +68,7 @@ class SessionParticipantUnreadAggregationIntegrationTest extends AbstractReusabl
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("P670 unread ws", ownerId).getId().toString();
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         principal.setName("P670 agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);

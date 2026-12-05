@@ -214,7 +214,7 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         // An ordinary organization member created by the fixture user; the contextless caller is
         // a different account with no management channel.
         com.cc01cc.p.xihe.cp.entity.AgentPrincipal principal =
-                com.cc01cc.p.xihe.cp.support.TestAgentPrincipals.newUserAgentPrincipal();
+                com.cc01cc.p.xihe.cp.support.TestAgentPrincipals.newUserAgentPrincipal(userId);
         principal.setName("ws-scoped-" + UUID.randomUUID());
         principal.setCreatedByUserId(userId.toString());
         principal.setTemplateId("template-1");

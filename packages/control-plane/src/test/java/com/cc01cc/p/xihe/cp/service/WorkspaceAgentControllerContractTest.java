@@ -216,7 +216,7 @@ class WorkspaceAgentControllerContractTest extends AbstractReusableIntegrationTe
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId.toString(), WorkspaceRole.EDITOR);
         workspaceFixture.bindWorkspaceRole(otherWorkspaceId.toString(), userId.toString(), WorkspaceRole.EDITOR);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(userId);
         principal.setName("ResearchAgent");
         principal.setCreatedByUserId(userId.toString());
         // D-2002 / V247: ownership is a mandatory ACTIVE-human relation, separate from provenance.

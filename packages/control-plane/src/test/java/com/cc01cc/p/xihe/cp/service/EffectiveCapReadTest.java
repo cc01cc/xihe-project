@@ -429,7 +429,7 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Effective cap test", userId.toString());
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId.toString(), WorkspaceRole.EDITOR);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(userId);
         principal.setName("CapAgent");
         principal.setCreatedByUserId(userId.toString());
         principal.setTemplateId("template-1");

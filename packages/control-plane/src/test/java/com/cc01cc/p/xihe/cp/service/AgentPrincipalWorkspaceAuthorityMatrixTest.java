@@ -234,7 +234,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
     /** A principal created by ① and bound to the workspace. */
     private UUID seedWorkspaceBoundPrincipal() {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creatorUserId);
         principal.setName("matrixAgent" + UUID.randomUUID().toString().substring(0, 8));
         principal.setCreatedByUserId(creatorUserId.toString());
         principal.setTemplateId("template-1");

@@ -253,7 +253,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
     // -- fixtures -----------------------------------------------------------------------
 
     private UUID savePrincipal(String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName(name);
         principal.setCreatedByUserId(userId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());

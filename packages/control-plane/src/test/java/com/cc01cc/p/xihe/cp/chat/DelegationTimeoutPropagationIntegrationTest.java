@@ -265,7 +265,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId,
                 com.cc01cc.p.xihe.cp.entity.WorkspaceRole.OWNER);
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Delegation timeout principal");
         principal.setCreatedByUserId(userId);
         var snapshot = objectMapper.createObjectNode();

@@ -245,7 +245,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
         fixture();
         // The ownership columns are gone; created_by is the creator channel and it does not depend
         // on a workspace context. Seeding the row directly keeps this case about the lifecycle gate.
-        AgentPrincipal workspaceOwned = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal workspaceOwned = TestAgentPrincipals.newUserAgentPrincipal(adminUserId);
         workspaceOwned.setName("workspaceScopedProbe");
         workspaceOwned.setCreatedByUserId(adminUserId.toString());
         String principalId = agentPrincipalRepository.saveAndFlush(workspaceOwned).getId().toString();

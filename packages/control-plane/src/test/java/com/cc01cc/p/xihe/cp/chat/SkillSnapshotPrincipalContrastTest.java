@@ -323,7 +323,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
     }
 
     private AgentPrincipal savePrincipal(User user, String name) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName(name + " " + UUID.randomUUID());
         principal.setCreatedByUserId(user.getId().toString());
         ObjectNode snapshot = objectMapper.createObjectNode();

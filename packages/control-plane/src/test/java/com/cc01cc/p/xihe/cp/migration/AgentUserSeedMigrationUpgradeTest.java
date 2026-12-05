@@ -151,7 +151,7 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
         UUID userRoleId = SystemGrantPresetCatalog.USER_ID;
         List<UUID> agentIds = new ArrayList<>();
         for (int i = 0; i < LEGACY_AGENT_SEEDS; i++) {
-            AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal();
+            AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal(granter.getId());
             agent.setName("v127-agent-" + i + "-" + UUID.randomUUID().toString().substring(0, 8));
             agent.setTemplateSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
             agent.setCreatedByUserId(granter.getId().toString());
@@ -264,7 +264,7 @@ class AgentUserSeedMigrationUpgradeTest extends AbstractReusableIntegrationTest 
     }
 
     private UUID saveAgentBoundToPreset(User owner, UUID presetId) {
-        AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal(owner.getId());
         agent.setName("v261-agent-" + UUID.randomUUID().toString().substring(0, 8));
         agent.setTemplateSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
         agent.setCreatedByUserId(owner.getId().toString());

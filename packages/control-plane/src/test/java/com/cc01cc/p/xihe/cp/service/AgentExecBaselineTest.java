@@ -201,7 +201,7 @@ class AgentExecBaselineTest extends AbstractReusableIntegrationTest {
                 owner.getId().toString());
         workspaces.add(workspace.getId());
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner.getId());
         principal.setName("ExecAgent-" + label);
         principal.setCreatedByUserId(owner.getId().toString());
         var snapshot = objectMapper.createObjectNode();

@@ -872,7 +872,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     private void stubPrincipal(boolean bound) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(USER_ID));
         principal.setId(UUID.fromString(PRINCIPAL_ID));
         principal.setName("agent-principal");
         when(agentPrincipalRepository.findById(UUID.fromString(PRINCIPAL_ID)))

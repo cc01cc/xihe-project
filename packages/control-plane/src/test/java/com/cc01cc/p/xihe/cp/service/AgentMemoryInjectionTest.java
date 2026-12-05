@@ -200,7 +200,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     }
 
     private UUID savePrincipal(String name, UUID owner) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);
         principal.setCreatedByUserId(owner.toString());
         principal.setTemplateSnapshot(objectMapper.createObjectNode());

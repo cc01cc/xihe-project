@@ -49,7 +49,7 @@ class AgentPrincipalHooksServiceTest {
     }
 
     private static AgentPrincipal principalCreatedBy(UUID creatorId) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creatorId);
         principal.setId(UUID.randomUUID());
         principal.setCreatedByUserId(creatorId.toString());
         principal.setOrigin(AgentPrincipal.ORIGIN_USER);
@@ -102,7 +102,7 @@ class AgentPrincipalHooksServiceTest {
     @Test
     void presetGuardHooksAreImmutable() throws Exception {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
-        AgentPrincipal preset = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal preset = TestAgentPrincipals.newUserAgentPrincipal(ACTOR);
         preset.setId(UUID.randomUUID());
         preset.setOrigin(AgentPrincipal.ORIGIN_SYSTEM_PRESET);
         preset.setPresetId("guard-v1");

@@ -87,7 +87,7 @@ class FailedMessageTraceTest extends AbstractIntegrationTest {
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", user.getId().toString(),
                 "trace-" + UUID.randomUUID());
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(user.getId());
         principal.setName(prefix + " principal");
         principal.setCreatedByUserId(user.getId().toString());
         var snapshot = objectMapper.createObjectNode();

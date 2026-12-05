@@ -132,7 +132,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
 
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("T2.6b principal");
         principal.setCreatedByUserId(userId);
         ObjectNode template = objectMapper.createObjectNode();

@@ -181,7 +181,7 @@ class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
      * capability snapshot. All three must carry {@link #ATOM}.
      */
     private void bindAgentDoor() {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Team task persist principal");
         principal.setCreatedByUserId(userId);
         ObjectNode template = objectMapper.createObjectNode();

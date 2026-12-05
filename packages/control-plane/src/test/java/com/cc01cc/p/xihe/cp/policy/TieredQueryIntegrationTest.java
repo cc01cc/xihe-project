@@ -309,7 +309,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         workspaceId = workspaceRepository.save(
                 TestDataFactory.directAttachWorkspace("Tier query test")).getId().toString();
         if (withPrincipal) {
-            AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal();
+            AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
             principal.setName("Tier query principal");
             principal.setCreatedByUserId(userId);
             var snapshot = objectMapper.createObjectNode();
