@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
+import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -177,7 +178,7 @@ class AuthPolicyFixtureContractTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         AuthService service = new AuthService(repository, encoder, provider,
                 mock(GrantDefaultService.class), mock(InstanceOwnershipService.class),
-                mock(CapabilityProjectionService.class));
+                mock(CapabilityProjectionService.class), mock(MultiuserUsageService.class));
         try {
             service.verifyRefresh(token);
             return true;
