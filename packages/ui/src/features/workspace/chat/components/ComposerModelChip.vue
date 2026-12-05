@@ -77,6 +77,19 @@ function hasModelBinding(participant: SessionParticipantView): boolean {
     );
 }
 
+/**
+ * 名册是否已加载完成 —— 只有「已加载 + 成功」才是可信的参与者证据。
+ * `participants === null` 是未加载/失败，不得当作 0 个参与者。
+ */
+const rosterSettled = computed(
+    () =>
+        participantsStore.sessionId === props.sessionId &&
+        participantsStore.participants !== null &&
+        !participantsStore.loading &&
+        !participantsStore.forbidden &&
+        !participantsStore.error,
+);
+
 const responderAgents = computed<SessionParticipantView[]>(() => {
     const parts = participantsStore.participants ?? [];
     const explicit = new Set(props.responderIds);
@@ -87,9 +100,6 @@ const responderAgents = computed<SessionParticipantView[]>(() => {
             : parts.filter((item) => primaryId !== null && item.principalId === primaryId);
     return chosen.filter((item) => item.principalKind === "AGENT" && !item.disabledAt);
 });
-
-/** 没有参与者、或没有任何作答智能体 ⇒ 不求值、不显示连接状态。 */
-const hasRecipient = computed(() => responderAgents.value.length > 0);
 
 /** 聚合：哪些作答智能体**没有模型绑定**（这就是「连接未就绪」在这套口径下的实际含义）。 */
 const unboundResponders = computed(() =>
@@ -126,14 +136,22 @@ watch(
     { immediate: true },
 );
 
-const chipState = computed<
-    "loading" | "unknown" | "no-connection" | "connection-unready" | "agent-unbound"
+/**
+ * 告警分诊（只在 `getChatModelSource` 已明确 `ready + none` 后求值）。
+ *
+ * <p>一级状态由唯一解析器 `source` 决定：`ready + source!==none` 已绑定，
+ * `loading`/`unavailable` 中性；本函数不参与一级状态。</p>
+ */
+const chipIssueState = computed<
+    "unknown" | "no-connection" | "connection-unready" | "agent-unbound" | "none"
 >(() => {
-    if (unboundResponders.value.length === 0) return "loading";
+    if (rosterSettled.value && unboundResponders.value.length === 0) return "none";
     if (modelAvailability.value === "unknown") return "unknown";
     if (modelAvailability.value === "none") return "no-connection";
     if (modelAvailability.value === "unready") return "connection-unready";
-    if (modelAvailability.value === "loading") return "loading";
+    if (modelAvailability.value === "loading") return "none";
+    // 连接可用但没有名册证据 ⇒ 不能断言是「智能体未绑定」。
+    if (!rosterSettled.value) return "none";
     return "agent-unbound";
 });
 
@@ -200,9 +218,11 @@ const responderConnectionId = computed(() => {
 const connectionTargetId = computed(() => boundConnectionId.value ?? responderConnectionId.value);
 
 const settingsTarget = computed(() => {
-    if (chipState.value === "agent-unbound") return { path: "/members" };
+    // 一级状态已绑定时，改模型入口仍是模型配置，不能被参与者告警分诊带偏。
+    const resolvedIssue = source.value.source !== "none" ? "none" : chipIssueState.value;
+    if (resolvedIssue === "agent-unbound") return { path: "/members" };
     const targetId =
-        chipState.value === "no-connection" || chipState.value === "connection-unready"
+        resolvedIssue === "no-connection" || resolvedIssue === "connection-unready"
             ? connectionTargetId.value
             : null;
     return {
@@ -241,20 +261,93 @@ const HIDDEN_CHIP: ChipState = {
 const WARN_CHIP_CLASS =
     "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-amber-500/60 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 sm:inline-flex hover:bg-amber-500/20 dark:text-amber-300";
 
+const BOUND_CHIP_CLASS =
+    "hidden min-w-0 max-w-96 items-center truncate rounded-md bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted";
+
+const UNKNOWN_CHIP_CLASS =
+    "hidden min-w-0 max-w-96 items-center truncate rounded-md border border-dashed border-muted-foreground/40 px-2 py-1 text-[11px] text-muted-foreground sm:inline-flex hover:bg-muted";
+
+const RESPONDER_COUNT = {
+    label: "chat.composerMeta.modelMultiResponder",
+} as const;
+
 const chip = computed<ChipState>(() => {
-    // 没有参与者 / 没有任何作答智能体 ⇒ 不显示任何连接状态（空态由输入区那行承载）。
-    if (!hasRecipient.value) return HIDDEN_CHIP;
+    const resolved = source.value;
 
-    const state = chipState.value;
-    if (state === "loading") return HIDDEN_CHIP;
+    if (resolved.status === "loading") {
+        const label = t("chat.composerMeta.modelSourceResolving");
+        return {
+            label,
+            bound: true,
+            source: "loading",
+            inCatalog: null,
+            title: label,
+            ariaLabel: label,
+            className: BOUND_CHIP_CLASS,
+        };
+    }
 
-    // 按参与者逐个求值后聚合：列出没有模型绑定的作答智能体，**点名对象**。
-    const unbound = unboundResponders.value;
-    const copy = STATUS_COPY[state];
+    if (resolved.status === "unavailable") {
+        const label = t("chat.composerMeta.modelSourceUnknown");
+        const hint = t("chat.composerMeta.modelSourceUnknownHint");
+        return {
+            label,
+            bound: false,
+            source: "unknown",
+            inCatalog: null,
+            title: `${label} · ${hint} ${t("chat.composerMeta.modelChangeHint")}`,
+            ariaLabel: `${label}. ${hint} ${t("chat.composerMeta.modelChangeHint")}`,
+            className: UNKNOWN_CHIP_CLASS,
+        };
+    }
+
+    const responders = (props.responderNames ?? []).filter(Boolean);
+    const multi = responders.length > 1;
+    if (resolved.source !== "none" && resolved.provider && resolved.model) {
+        const modelLabel = [resolved.provider, resolved.model].filter(Boolean).join(" · ");
+        const sourceLabel = t(MODEL_SOURCE_LABEL_KEYS[resolved.source]);
+        const outOfCatalog = resolved.inDiscoveredList === false;
+        const parts = [modelLabel, sourceLabel];
+        if (outOfCatalog) parts.push(t("chat.composerMeta.modelOutOfCatalogBadge"));
+        const label = multi
+            ? `${t("chat.composerMeta.model")}：${t(RESPONDER_COUNT.label, {
+                  count: responders.length,
+              })}`
+            : `${t("chat.composerMeta.model")}：${parts.join(" · ")}`;
+        const title = [
+            t("chat.composerMeta.modelSourceHint", { source: sourceLabel, model: modelLabel }),
+            t("chat.composerMeta.modelPrimaryHint"),
+            multi
+                ? t("chat.composerMeta.modelMultiResponderHint", {
+                      count: responders.length,
+                      names: responders.join("、"),
+                  })
+                : "",
+            outOfCatalog ? t("chat.composerMeta.modelOutOfCatalogHint") : "",
+            t("chat.composerMeta.modelChangeHint"),
+        ]
+            .filter(Boolean)
+            .join(" ");
+        return {
+            label,
+            bound: true,
+            source: resolved.source,
+            inCatalog: resolved.inDiscoveredList,
+            title,
+            ariaLabel: label,
+            className: BOUND_CHIP_CLASS,
+        };
+    }
+
+    // 到这里 source 已显式 `ready + none`：才做连接/参与者告警分诊。
+    const issue = chipIssueState.value;
+    if (issue === "none") return HIDDEN_CHIP;
+
+    const copy = STATUS_COPY[issue];
     const baseLabel = t(copy.label);
     const names =
-        state === "agent-unbound"
-            ? unbound
+        issue === "agent-unbound"
+            ? unboundResponders.value
                   .map((item) => item.displayName ?? item.principalId)
                   .filter(Boolean)
                   .join("、")
@@ -265,7 +358,7 @@ const chip = computed<ChipState>(() => {
     return {
         label,
         bound: false,
-        source: state,
+        source: issue,
         inCatalog: null,
         title: `${label} ${hint}`,
         ariaLabel: `${label}. ${hint}`,
@@ -282,6 +375,9 @@ const dialogModel = computed(() => {
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknown");
     if (resolved.source !== "none" && resolved.provider && resolved.model) {
         return [resolved.provider, resolved.model].filter(Boolean).join(" · ");
+    }
+    if (chipIssueState.value !== "none") {
+        return t(STATUS_COPY[chipIssueState.value].label);
     }
     const bound = responderAgents.value
         .filter((item) => hasModelBinding(item))
@@ -302,11 +398,15 @@ const dialogHint = computed(() => {
     const resolved = source.value;
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknownHint");
-    if (chipState.value !== "loading") {
-        return t(STATUS_COPY[chipState.value].hint);
+    if (resolved.source !== "none" && resolved.provider && resolved.model) {
+        if (resolved.inDiscoveredList === false)
+            return t("chat.composerMeta.modelOutOfCatalogHint");
+        return t("chat.composerMeta.modelPrimaryHint");
     }
-    if (resolved.inDiscoveredList === false) return t("chat.composerMeta.modelOutOfCatalogHint");
-    return t("chat.composerMeta.modelPrimaryHint");
+    if (chipIssueState.value !== "none") {
+        return t(STATUS_COPY[chipIssueState.value].hint);
+    }
+    return t("chat.composerMeta.modelSourceNone");
 });
 
 function openDialog(): void {

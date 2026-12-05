@@ -395,6 +395,28 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(unknownChip.classes()).not.toContain("border-amber-500/60");
     });
 
+    it("名册尚未完成时不把已解析的默认 Lead 模型误判为未绑定", async () => {
+        const roster = useSessionParticipantsStore();
+        roster.sessionId = "";
+        roster.participants = null;
+        roster.loading = false;
+        roster.error = "";
+        roster.forbidden = false;
+        readyConnection("deepseek-flash");
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "agent-principal",
+            inDiscoveredList: true,
+        });
+        const wrapper = mountInputArea();
+        const chip = wrapper.find(CHIP);
+        expect(chip.text()).toBe("模型：deepseek · deepseek-flash · 智能体默认");
+        expect(chip.attributes("data-bound")).toBe("true");
+        expect(chip.attributes("data-source")).toBe("agent-principal");
+        expect(chip.classes()).not.toContain("border-amber-500/60");
+    });
+
     it("显式多 TO 与默认 PRIMARY 都跟随 source 的一级状态", async () => {
         seedRoster([
             participant({ defaultModelProvider: null, defaultModelName: null }),
