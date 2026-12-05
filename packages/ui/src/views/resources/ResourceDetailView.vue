@@ -118,6 +118,20 @@ function layerLabel(value: ResourceLayer): string {
     return t(generic[value]);
 }
 
+function scopeLabel(value: unknown): unknown {
+    if (typeof value !== "string") return value;
+    switch (value.toLowerCase()) {
+        case "instance":
+            return t("resources.layerInstance");
+        case "workspace":
+            return t("resources.layerWorkspace");
+        case "user":
+            return t("resources.layerUser");
+        default:
+            return value;
+    }
+}
+
 /**
  * 布尔值文案（`pushField` 时代由组件内联，现在下传给 `collectFields`）。
  *
@@ -289,7 +303,7 @@ async function loadSkills(): Promise<void> {
             [
                 ["skillId", row.skillId],
                 ["name", row.name],
-                ["scope", row.definitionScope?.type],
+                ["scope", scopeLabel(row.definitionScope?.type)],
                 ["workspace", row.definitionScope?.workspaceId],
             ],
             boolLabels(),
@@ -317,7 +331,7 @@ async function loadSkills(): Promise<void> {
             ["skillId", detail.skillId],
             ["name", detail.name],
             ["description", detail.description],
-            ["scope", detail.definitionScope?.type],
+            ["scope", scopeLabel(detail.definitionScope?.type)],
             ["version", detail.version],
             ["trusted", detail.trusted],
             ["oversize", detail.oversize],

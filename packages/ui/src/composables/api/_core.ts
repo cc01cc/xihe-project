@@ -1,5 +1,7 @@
 /* task-1032：自 composables/api.ts 拆出的 _core 段（逐字节搬运）。 */
 import { clearTabWorkspace, readActiveWorkspaceId } from "../../lib/workspaceContext";
+import { i18n } from "../../i18n";
+import { normalizeLocale } from "../../i18n/locale";
 import type { ProblemDetails } from "./_types";
 
 export const API_BASE = "/api/v1";
@@ -18,6 +20,13 @@ export function endpoint(path: string): string {
     return path.startsWith("/api/v1/") || path.startsWith("/internal/v1/")
         ? path
         : `${API_BASE}${path}`;
+}
+/**
+ * CP 的读面（组织单元 seed 名等）只接受 `?locale=` 或 `Accept-Language`，缺省会回退 zh-CN。
+ * 统一从 UI locale 派生 wire locale，页面不再各自拼参数；两者是两套值，边界只在这里换算。
+ */
+function acceptLanguageHeader(): string {
+    return normalizeLocale(i18n.global.locale.value) === "en" ? "en-US" : "zh-CN";
 }
 export function apiAuthHeaders(
     headers?: HeadersInit,
@@ -43,6 +52,9 @@ export function apiAuthHeaders(
     if (!hasWorkspaceHeader) {
         const workspaceId = readActiveWorkspaceId();
         if (workspaceId) result["X-Workspace-Id"] = workspaceId;
+    }
+    if (!Object.keys(result).some((key) => key.toLowerCase() === "accept-language")) {
+        result["Accept-Language"] = acceptLanguageHeader();
     }
     if (includeContentType && !result["Content-Type"]) result["Content-Type"] = "application/json";
     return result;

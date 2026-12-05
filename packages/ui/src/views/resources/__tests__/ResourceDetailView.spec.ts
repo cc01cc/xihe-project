@@ -1,6 +1,9 @@
 import { createPinia, setActivePinia } from "pinia";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as vueRouterModule from "vue-router";
+import type * as apiModule from "../../../composables/api";
+import type * as workspaceContextModule from "../../../lib/workspaceContext";
 import ResourceDetailView from "../ResourceDetailView.vue";
 import { i18n } from "../../../i18n";
 
@@ -14,55 +17,78 @@ import { i18n } from "../../../i18n";
  * 就不请求"的守卫只有 `store.load` 一处），所以本 spec 需要 active Pinia；`api` 仍走本文件的
  * `vi.mock("../../../composables/api")`，store 也从同一路径 import ⇒ mock 对 store 同样生效。</p>
  */
-const { apiMock, instanceMock, routeMock, routerMock, workspaceMock, pushMock, backMock } =
-    vi.hoisted(() => ({
-        apiMock: {
-            listCredentials: vi.fn<(params: unknown) => Promise<unknown>>(),
-            getCredentialReferences: vi.fn<(id: string) => Promise<unknown>>(),
-            getCredentialEvents: vi.fn<(id: string) => Promise<unknown>>(),
-            getWorkspaceSkills: vi.fn<(id: string) => Promise<unknown>>(),
-            getSkillDefinition: vi.fn<(id: string, body?: boolean) => Promise<unknown>>(),
-            listMyAgentPrincipals: vi.fn<() => Promise<unknown>>(),
-            getWorkspaceAgents: vi.fn<(id: string) => Promise<unknown>>(),
-            getAgentRoles: vi.fn<(ws: string, pid: string) => Promise<unknown>>(),
-            getAgentSkills: vi.fn<(ws: string, pid: string) => Promise<unknown>>(),
-            getStdioServers: vi.fn<(ws: string) => Promise<unknown>>(),
-            getMcpServerStatus: vi.fn<(ws: string) => Promise<unknown>>(),
-            getHealth: vi.fn<() => Promise<unknown>>(),
-        },
-        instanceMock: {
-            listInstanceCredentials: vi.fn<() => Promise<unknown>>(),
-            listInstanceAgents: vi.fn<() => Promise<unknown>>(),
-            listInstanceMcpServers: vi.fn<() => Promise<unknown>>(),
-        },
-        routeMock: {
-            meta: { resourceId: "credentials" } as Record<string, unknown>,
-            query: {} as Record<string, unknown>,
-            params: { pk: "cred-1" } as Record<string, unknown>,
-            fullPath: "/resources/credentials/cred-1?layer=USER",
-        },
-        routerMock: {} as {
-            push: unknown;
-            back: unknown;
-            options: { history: { state: { back: unknown } } };
-        },
-        workspaceMock: { readTabWorkspaceId: vi.fn<() => string | null>() },
-        pushMock: vi.fn<(location: unknown) => Promise<void>>(),
-        backMock: vi.fn<() => void>(),
-    }));
+const {
+    apiMock,
+    instanceMock,
+    routeMock,
+    routerMock,
+    workspaceMock,
+    pushMock,
+    backMock,
+    adminMock,
+} = vi.hoisted(() => ({
+    apiMock: {
+        listCredentials: vi.fn<(params: unknown) => Promise<unknown>>(),
+        getCredentialReferences: vi.fn<(id: string) => Promise<unknown>>(),
+        getCredentialEvents: vi.fn<(id: string) => Promise<unknown>>(),
+        getWorkspaceSkills: vi.fn<(id: string) => Promise<unknown>>(),
+        getSkillDefinition: vi.fn<(id: string, body?: boolean) => Promise<unknown>>(),
+        listMyAgentPrincipals: vi.fn<() => Promise<unknown>>(),
+        getWorkspaceAgents: vi.fn<(id: string) => Promise<unknown>>(),
+        getAgentRoles: vi.fn<(ws: string, pid: string) => Promise<unknown>>(),
+        getAgentSkills: vi.fn<(ws: string, pid: string) => Promise<unknown>>(),
+        getStdioServers: vi.fn<(ws: string) => Promise<unknown>>(),
+        getMcpServerStatus: vi.fn<(ws: string) => Promise<unknown>>(),
+        getHealth: vi.fn<() => Promise<unknown>>(),
+    },
+    instanceMock: {
+        listInstanceCredentials: vi.fn<() => Promise<unknown>>(),
+        listInstanceAgents: vi.fn<() => Promise<unknown>>(),
+        listInstanceMcpServers: vi.fn<() => Promise<unknown>>(),
+    },
+    routeMock: {
+        meta: { resourceId: "credentials" } as Record<string, unknown>,
+        query: {} as Record<string, unknown>,
+        params: { pk: "cred-1" } as Record<string, unknown>,
+        fullPath: "/resources/credentials/cred-1?layer=USER",
+    },
+    routerMock: {} as {
+        push: unknown;
+        back: unknown;
+        options: { history: { state: { back: unknown } } };
+    },
+    workspaceMock: { readTabWorkspaceId: vi.fn<() => string | null>() },
+    pushMock: vi.fn<(location: unknown) => Promise<void>>(),
+    backMock: vi.fn<() => void>(),
+    adminMock: { hasInstanceAdminCapability: false },
+}));
 
-vi.mock("../../../composables/api", () => ({ api: apiMock }));
+vi.mock("../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return { ...actual, api: apiMock };
+});
 vi.mock("../../../services/instanceResources", () => instanceMock);
 vi.mock("../../../lib/logger", () => ({
     logger: { error: vi.fn<(message: string) => void>(), warn: vi.fn<(message: string) => void>() },
 }));
-vi.mock("../../../lib/workspaceContext", () => ({
-    readTabWorkspaceId: workspaceMock.readTabWorkspaceId,
+vi.mock("../../../lib/workspaceContext", async (importOriginal) => {
+    const actual = await importOriginal<typeof workspaceContextModule>();
+    return {
+        ...actual,
+        readTabWorkspaceId: workspaceMock.readTabWorkspaceId,
+    };
+});
+vi.mock("../../../stores/auth", () => ({
+    useAuthStore: () => ({ hasInstanceAdminCapability: adminMock.hasInstanceAdminCapability }),
 }));
-vi.mock("vue-router", () => ({
-    useRoute: () => routeMock,
-    useRouter: () => routerMock,
-}));
+vi.mock("vue-router", async (importOriginal) => {
+    const actual = await importOriginal<typeof vueRouterModule>();
+    return {
+        ...actual,
+        useRoute: () => routeMock,
+        useRouter: () => routerMock,
+    };
+});
 // 用**真 locale** 而不是键回显：仓库的挂载兜底断言会抓"渲染出裸 i18n 键"
 // （`src/test-utils/i18nKeys.ts`），键回显会让新 spec 进欠账台账 —— 那是把债当交付。
 
@@ -112,6 +138,7 @@ const credentialRow = {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    adminMock.hasInstanceAdminCapability = false;
     // task-254：凭据读面走 store ⇒ 每个用例都要一个新的 active Pinia（store 是单例，跨用例复用
     // 会把上一个用例的 `credentials`/`error`/`scopeMissing` 带进来）。
     setActivePinia(createPinia());
@@ -386,6 +413,10 @@ describe("ResourceDetailView — 技能/知识库（未接线诚实态）", () =
 // task-96：智能体详情（三层）随资源区摘除一并删除 —— 该资源不再有详情页，
 // 旧 URL 在 `router/index.ts` 里 302 到新落点（判据在 `router/__tests__/agentLandingRoutes.spec.ts`）。
 describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）", () => {
+    beforeEach(() => {
+        adminMock.hasInstanceAdminCapability = true;
+    });
+
     /**
      * task-145 / DSD-1511：mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区里只剩 INSTANCE
      * ⇒ 深链 `?layer=WORKSPACE` 会被 `resolveResourceLayer` 归一成 INSTANCE（同批判据见

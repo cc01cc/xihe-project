@@ -33,12 +33,14 @@ function goBack(): void {
             <h1 id="not-found-title" class="mt-2 text-2xl font-semibold">
                 {{ t("common.notFound.title") }}
             </h1>
-            <p class="mt-3 text-sm text-muted-foreground">
+            <p id="not-found-body" class="mt-3 text-sm text-muted-foreground">
                 {{ t("common.notFound.body") }}
             </p>
             <div class="mt-6 flex flex-wrap gap-3">
                 <Button as-child>
-                    <router-link to="/workbench">{{ t("common.notFound.backToWorkbench") }}</router-link>
+                    <router-link to="/workbench">{{
+                        t("common.notFound.backToWorkbench")
+                    }}</router-link>
                 </Button>
                 <Button variant="outline" type="button" @click="goBack">
                     {{ t("common.notFound.backToPrevious") }}
