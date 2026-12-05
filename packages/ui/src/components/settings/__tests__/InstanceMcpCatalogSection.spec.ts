@@ -177,21 +177,35 @@ describe("InstanceMcpCatalogSection", () => {
         wrapper.unmount();
     });
 
-    it("runtime 未安装时只提供安装动作，不复制 Node 安装请求", async () => {
+    it("runtime 未安装时集中为一个阻断横幅，卡片不再各放安装主按钮", async () => {
         const wrapper = mountSection({ runtimeInstalled: false });
         await flushPromises();
 
-        const install = wrapper.find(
-            '[data-testid="instance-mcp-catalog-install-runtime-playwright"]',
-        );
-        expect(install.exists()).toBe(true);
-        expect(install.text()).toContain("Node.js");
+        const blocker = wrapper.get('[data-testid="instance-mcp-catalog-runtime-blocker"]');
+        expect(blocker.text()).toContain(i18n.global.t("settings.mcpCatalog.runtime"));
+        expect(blocker.text()).toContain(i18n.global.t("settings.mcpCatalog.subtitle"));
+        expect(
+            wrapper.findAll('[data-testid="instance-mcp-catalog-runtime-blocker-install"]'),
+        ).toHaveLength(1);
+        expect(
+            wrapper.findAll('[data-testid="instance-mcp-catalog-runtime-blocker"]'),
+        ).toHaveLength(1);
+        expect(
+            wrapper.findAll('[data-testid^="instance-mcp-catalog-install-runtime-"]'),
+        ).toHaveLength(0);
         expect(wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]').exists()).toBe(
             false,
         );
         expect(wrapper.text()).toContain("Chrome (system)");
 
-        await install.trigger("click");
+        // The recommendation catalog remains browsable while the runtime is blocked.
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-context7"]').exists()).toBe(
+            true,
+        );
+
+        await blocker
+            .get('[data-testid="instance-mcp-catalog-runtime-blocker-install"]')
+            .trigger("click");
         expect(wrapper.emitted("installRuntime")).toHaveLength(1);
         expect(wrapper.emitted("installRuntime")?.[0]).toEqual(["playwright"]);
         expect(mockedRequest).toHaveBeenCalledTimes(1);
@@ -207,11 +221,9 @@ describe("InstanceMcpCatalogSection", () => {
         });
         await flushPromises();
 
-        expect(
-            wrapper
-                .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
-                .exists(),
-        ).toBe(false);
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-runtime-blocker"]').exists()).toBe(
+            false,
+        );
         const add = wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]');
         expect(add.exists()).toBe(true);
         expect(add.attributes("disabled")).toBeUndefined();
@@ -227,10 +239,13 @@ describe("InstanceMcpCatalogSection", () => {
         await flushPromises();
 
         expect(
-            wrapper
-                .find('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
-                .exists(),
+            wrapper.find('[data-testid="instance-mcp-catalog-runtime-blocker-install"]').exists(),
         ).toBe(false);
+        expect(
+            wrapper
+                .get('[data-testid="instance-mcp-catalog-runtime-blocker-link"]')
+                .attributes("href"),
+        ).toBe("/resources/mcp");
         const link = wrapper.find('[data-testid="instance-mcp-catalog-runtime-link-playwright"]');
         expect(link.exists()).toBe(true);
         expect(link.attributes("href")).toBe("/resources/mcp");

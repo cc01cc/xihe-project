@@ -148,6 +148,22 @@ const groups = computed<CatalogGroup[]>(() => {
         .map(([id, items]) => ({ id, label: id, entries: items }));
 });
 
+/** P1-10: runtime install is one blocking concern, not a per-card primary action. */
+const runtimeBlocked = computed(
+    () => !props.runtimeInstalled && entries.value.some((entry) => needsRuntime(entry)),
+);
+
+/** The single entry the runtime banner points at; adding after install still stays per-entry. */
+const runtimeBlockedEntry = computed(
+    () => entries.value.find((entry) => entry.runtime && needsRuntime(entry)) ?? null,
+);
+
+function requestRuntimeBlockedInstall(): void {
+    const entry = runtimeBlockedEntry.value;
+    if (!entry || props.runtimeBusy) return;
+    emit("installRuntime", entry.id);
+}
+
 /** Compact mode keeps runtime/default groups open and collapses the rest into summaries. */
 function groupExpanded(group: CatalogGroup): boolean {
     if (!props.compact) return true;
@@ -263,10 +279,6 @@ function toolsLabel(entry: CatalogEntry): string {
         return t("settings.mcpCatalog.toolsAll");
     }
     return entry.toolAllowlist.join(", ");
-}
-
-function requestRuntimeInstall(entry: CatalogEntry): void {
-    if (!props.runtimeBusy) emit("installRuntime", entry.id);
 }
 
 async function load(): Promise<void> {
@@ -422,6 +434,42 @@ onMounted(() => {
         </p>
 
         <div v-else class="space-y-3">
+            <div
+                v-if="runtimeBlocked"
+                data-testid="instance-mcp-catalog-runtime-blocker"
+                role="status"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs"
+            >
+                <div class="min-w-0">
+                    <p class="font-medium text-foreground">
+                        {{ t("settings.mcpCatalog.runtime") }}: Node.js
+                    </p>
+                    <p class="mt-0.5 text-muted-foreground">
+                        {{ t("settings.mcpCatalog.subtitle") }}
+                    </p>
+                </div>
+                <Button
+                    v-if="runtimeInstallAction"
+                    size="sm"
+                    :disabled="runtimeBusy"
+                    data-testid="instance-mcp-catalog-runtime-blocker-install"
+                    :data-install-runtime-entry="runtimeBlockedEntry?.id"
+                    :aria-label="`${t('settings.mcpCatalog.add')} Node.js`"
+                    @click="requestRuntimeBlockedInstall"
+                >
+                    <Loader2 v-if="runtimeBusy" class="size-3.5" aria-hidden="true" />
+                    <Plus v-else class="size-3.5" aria-hidden="true" />
+                    {{ t("settings.mcpCatalog.add") }} Node.js
+                </Button>
+                <a
+                    v-else
+                    href="/resources/mcp"
+                    class="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                    data-testid="instance-mcp-catalog-runtime-blocker-link"
+                >
+                    Node.js · /resources/mcp
+                </a>
+            </div>
             <section
                 v-for="group in groups"
                 :key="group.id"
@@ -547,23 +595,8 @@ onMounted(() => {
                                         <Badge variant="outline" class="font-normal">
                                             {{ availabilityLabel(entry) }}
                                         </Badge>
-                                        <Button
-                                            v-if="runtimeInstallAction"
-                                            size="sm"
-                                            :disabled="runtimeBusy"
-                                            :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
-                                            @click="requestRuntimeInstall(entry)"
-                                        >
-                                            <Loader2
-                                                v-if="runtimeBusy"
-                                                class="size-3.5"
-                                                aria-hidden="true"
-                                            />
-                                            <Plus v-else class="size-3.5" aria-hidden="true" />
-                                            {{ t("settings.mcpCatalog.add") }} Node.js
-                                        </Button>
                                         <a
-                                            v-else
+                                            v-if="!runtimeInstallAction"
                                             href="/resources/mcp"
                                             class="text-xs font-medium text-primary underline-offset-4 hover:underline"
                                             :data-testid="`instance-mcp-catalog-runtime-link-${entry.id}`"

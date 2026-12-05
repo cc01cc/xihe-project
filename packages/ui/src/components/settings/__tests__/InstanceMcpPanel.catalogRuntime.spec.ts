@@ -115,7 +115,7 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
         await flushPromises();
 
         const install = wrapper.find(
-            '[data-testid="instance-mcp-catalog-install-runtime-playwright"]',
+            '[data-testid="instance-mcp-catalog-runtime-blocker-install"]',
         );
         expect(install.exists()).toBe(true);
         await install.trigger("click");

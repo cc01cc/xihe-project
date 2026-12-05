@@ -312,6 +312,7 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                             data-testid="global-rail-logout"
                             :aria-label="t('sidebar.logout')"
                             :tooltip="t('sidebar.logout')"
+                            class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
                             @click="requestLogout"
                         >
                             <LogOut class="size-4 shrink-0" aria-hidden="true" />
@@ -336,6 +337,7 @@ const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id
                             :aria-expanded="railOpen"
                             :aria-label="railOpen ? t('sidebar.collapse') : t('sidebar.expand')"
                             :tooltip="railOpen ? undefined : t('sidebar.expand')"
+                            class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
                             @click="railOpen = !railOpen"
                         >
                             <PanelLeftClose

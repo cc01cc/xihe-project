@@ -269,6 +269,16 @@ onMounted(() => {
         >
             <p class="text-sm font-medium">{{ t("resources.skills.emptyTitle") }}</p>
             <p class="mt-1 text-xs text-muted-foreground">{{ t("resources.skills.emptyBody") }}</p>
+            <Button
+                v-if="canImport"
+                class="mt-3"
+                size="sm"
+                data-testid="personal-skills-empty-create"
+                @click="createOpen = true"
+            >
+                <Plus class="size-3.5" aria-hidden="true" />
+                {{ t("resources.skills.create.cta") }}
+            </Button>
         </div>
 
         <ul v-else class="space-y-2">

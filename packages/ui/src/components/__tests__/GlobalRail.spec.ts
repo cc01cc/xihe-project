@@ -437,6 +437,25 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(labels()).toEqual(expected);
         wrapper.unmount();
     });
+
+    it("rail 模块、登出与折叠按钮都有 token 焦点环（P1-07）", async () => {
+        patchAuth();
+        const wrapper = await mountRail();
+        const controls = wrapper.findAll(
+            '[data-testid^="global-rail-module-"], [data-testid="global-rail-logout"], [data-testid="global-rail-toggle"]',
+        );
+        expect(controls.length).toBeGreaterThanOrEqual(9);
+        for (const control of controls) {
+            expect(control.classes()).toEqual(
+                expect.arrayContaining([
+                    "focus-visible:outline-2",
+                    "focus-visible:outline-offset-2",
+                    "focus-visible:outline-sidebar-ring",
+                ]),
+            );
+        }
+        wrapper.unmount();
+    });
 });
 
 /**

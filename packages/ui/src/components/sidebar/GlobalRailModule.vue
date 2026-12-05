@@ -44,7 +44,7 @@ const { t } = useI18n();
             :aria-current="active ? 'page' : undefined"
             :aria-label="t(module.labelKey)"
             :tooltip="t(module.labelKey)"
-            class="min-w-0 flex-1 basis-0 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium"
+            class="min-w-0 flex-1 basis-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium"
             @click="emit('navigate', module.path)"
         >
             <component :is="module.icon" class="size-4 shrink-0" aria-hidden="true" />

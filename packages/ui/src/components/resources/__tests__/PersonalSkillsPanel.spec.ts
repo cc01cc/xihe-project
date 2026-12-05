@@ -239,6 +239,38 @@ describe("我的技能面板（T2b.3）", () => {
         wrapper.unmount();
     });
 
+    it("空态给唯一主行动：有写权限时可直接新建，并打开同一新建对话框（P1-09）", async () => {
+        authState.atoms.add("MANAGE_PERSONAL_SKILLS");
+        listPersonalSkills.mockResolvedValue([]);
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        const empty = wrapper.get("[data-testid='personal-skills-empty']");
+        const action = empty.get("[data-testid='personal-skills-empty-create']");
+        expect(action.text()).toContain(i18n.global.t("resources.skills.create.cta"));
+        expect(wrapper.findAll("[data-testid='personal-skills-empty-create']")).toHaveLength(1);
+
+        await action.trigger("click");
+        await nextTick();
+        expect(q("[data-testid='personal-skill-create-name']")).toBeTruthy();
+        wrapper.unmount();
+    });
+
+    it("空态无写权限时不伪造按钮，只保留既有权限理由（P1-09）", async () => {
+        listPersonalSkills.mockResolvedValue([]);
+        const wrapper = mountPanel();
+        await nextTick();
+        await nextTick();
+
+        expect(wrapper.find("[data-testid='personal-skills-empty']").exists()).toBe(true);
+        expect(wrapper.find("[data-testid='personal-skills-empty-create']").exists()).toBe(false);
+        expect(
+            wrapper.get("[data-testid='personal-skills-import-disabled-reason']").text(),
+        ).toContain("写入需要「管理个人技能」权限");
+        wrapper.unmount();
+    });
+
     it("导入成功 ⇒ 重新取列表（不乐观插入）并显示汇总", async () => {
         authState.atoms.add("MANAGE_PERSONAL_SKILLS");
         importSkillDefinitions.mockResolvedValue(IMPORT_RESULT);
