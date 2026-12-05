@@ -139,6 +139,9 @@ describe("InstanceMcpCatalogSection", () => {
         );
         expect(wrapper.find('[data-testid="instance-mcp-catalog-group-Docs"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="instance-mcp-catalog-group-Code"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-playwright"]').exists()).toBe(
+            true,
+        );
         const docsToggle = wrapper.get('[data-testid="instance-mcp-catalog-group-toggle-Docs"]');
         expect(docsToggle.attributes("aria-expanded")).toBe("false");
         expect(wrapper.find('[data-testid="instance-mcp-catalog-entry-context7"]').exists()).toBe(
@@ -192,7 +195,7 @@ describe("InstanceMcpCatalogSection", () => {
         ).toHaveLength(1);
         expect(
             wrapper.findAll('[data-testid^="instance-mcp-catalog-install-runtime-"]'),
-        ).toHaveLength(0);
+        ).toHaveLength(1);
         expect(wrapper.find('[data-testid="instance-mcp-catalog-add-playwright"]').exists()).toBe(
             false,
         );
@@ -207,9 +210,21 @@ describe("InstanceMcpCatalogSection", () => {
             .get('[data-testid="instance-mcp-catalog-runtime-blocker-install"]')
             .trigger("click");
         expect(wrapper.emitted("installRuntime")).toHaveLength(1);
-        expect(wrapper.emitted("installRuntime")?.[0]).toEqual(["playwright"]);
+        expect(wrapper.emitted("installRuntime")?.[0]).toEqual(["playwright", false]);
         expect(mockedRequest).toHaveBeenCalledTimes(1);
         expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog");
+        wrapper.unmount();
+    });
+
+    it("runtime 未安装时条目级安装入口携带条目的默认启用值", async () => {
+        const wrapper = mountSection({ runtimeInstalled: false });
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="instance-mcp-catalog-install-runtime-playwright"]')
+            .trigger("click");
+
+        expect(wrapper.emitted("installRuntime")?.[0]).toEqual(["playwright", false]);
         wrapper.unmount();
     });
 

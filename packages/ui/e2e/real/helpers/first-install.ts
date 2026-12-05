@@ -419,13 +419,11 @@ export async function installPlaywrightMcpFromOnboarding(
         (await runtimeReady.count()) === 0 &&
         ((await runtimeBlockerInstall.count()) > 0 || (await runtimeInstall.count()) > 0);
     if (runtimeNeeded) {
-        const installButton =
-            (await runtimeBlockerInstall.count()) > 0 ? runtimeBlockerInstall : runtimeInstall;
         await expect(
-            installButton,
+            runtimeInstall,
             "the catalog asked for Node.js; the install action must be actionable",
         ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await installButton.click();
+        await runtimeInstall.click();
         await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -529,7 +527,7 @@ export async function exercisePlaywrightMcp(
     };
     const playwright = (payload.servers ?? []).find((server) => server.catalogId === "playwright");
     expect(playwright, "Playwright must be present in the instance MCP registry").toBeTruthy();
-    expect(playwright?.enabled, "Playwright must be enabled after the explicit opt-in").toBe(true);
+    expect(playwright?.enabled, "Playwright must reflect the confirmed opt-in").toBe(true);
 
     const headers = {
         Authorization: `Bearer ${account.accessToken}`,

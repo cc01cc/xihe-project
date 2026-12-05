@@ -108,7 +108,10 @@ const props = withDefaults(
         compact: false,
     },
 );
-const emit = defineEmits<{ added: []; installRuntime: [entryId: string] }>();
+const emit = defineEmits<{
+    added: [];
+    installRuntime: [entryId: string, defaultEnabled: boolean];
+}>();
 
 const { t } = useI18n();
 
@@ -161,7 +164,12 @@ const runtimeBlockedEntry = computed(
 function requestRuntimeBlockedInstall(): void {
     const entry = runtimeBlockedEntry.value;
     if (!entry || props.runtimeBusy) return;
-    emit("installRuntime", entry.id);
+    emit("installRuntime", entry.id, entry.defaultEnabled ?? false);
+}
+
+function requestEntryRuntimeInstall(entry: CatalogEntry): void {
+    if (!props.runtimeInstallAction || props.runtimeBusy) return;
+    emit("installRuntime", entry.id, entry.defaultEnabled ?? false);
 }
 
 /** Compact mode keeps runtime/default groups open and collapses the rest into summaries. */
@@ -355,7 +363,9 @@ async function addAfterRuntime(entryId: string, enabled?: boolean): Promise<bool
     return performAdd(entry, enabled ?? (entry.defaultEnabled && !entry.credential?.required));
 }
 
-defineExpose({ addAfterRuntime });
+defineExpose({
+    addAfterRuntime,
+});
 
 onMounted(() => {
     void load();
@@ -490,6 +500,8 @@ onMounted(() => {
                         {{ group.entries.length }}
                     </span>
                 </div>
+                <!-- Compact onboarding must keep the default-enabled runtime entry discoverable,
+                     even when the Browser group is collapsed. -->
                 <div v-if="groupExpanded(group)" class="grid gap-3 p-3 md:grid-cols-2">
                     <Card
                         v-for="entry in group.entries"
@@ -589,6 +601,16 @@ onMounted(() => {
                                         <Badge variant="outline" class="font-normal">
                                             {{ availabilityLabel(entry) }}
                                         </Badge>
+                                        <Button
+                                            v-if="runtimeInstallAction"
+                                            size="sm"
+                                            :disabled="runtimeBusy"
+                                            :data-testid="`instance-mcp-catalog-install-runtime-${entry.id}`"
+                                            @click="requestEntryRuntimeInstall(entry)"
+                                        >
+                                            <Plus class="size-3.5" aria-hidden="true" />
+                                            {{ t("settings.mcpCatalog.add") }} Node.js
+                                        </Button>
                                     </template>
                                     <template v-else>
                                         <Badge

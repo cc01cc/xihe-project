@@ -246,9 +246,9 @@ function toggleMcpRecommendations(): void {
     if (showMcpRecommendations.value && !mcpRuntimeLoaded.value) void loadMcpRuntime();
 }
 
-function openMcpRuntimeConfirm(entryId: string): void {
+function openMcpRuntimeConfirm(entryId: string, defaultEnabled?: boolean): void {
     mcpPendingEntryId.value = entryId;
-    mcpPendingEntryEnabled.value = entryId === "playwright";
+    mcpPendingEntryEnabled.value = defaultEnabled ?? false;
     mcpRuntimeInstallError.value = "";
     mcpRuntimeInstallDiagnostic.value = "";
     mcpRuntimeActionError.value = "";
@@ -269,6 +269,7 @@ function closeMcpRuntimeConfirm(open: boolean): void {
 async function installMcpRuntime(): Promise<void> {
     if (mcpRuntimeInstalling.value) return;
     const entryId = mcpPendingEntryId.value;
+    const entryEnabled = mcpPendingEntryEnabled.value;
     mcpRuntimeInstalling.value = true;
     runtimeProgressTimer = setInterval(() => void refreshRuntimeProgress(), 1000);
     mcpRuntimeInstallError.value = "";
@@ -296,10 +297,7 @@ async function installMcpRuntime(): Promise<void> {
         if (!entryId) return;
 
         await nextTick();
-        const added = await mcpCatalog.value?.addAfterRuntime(
-            entryId,
-            mcpPendingEntryEnabled.value,
-        );
+        const added = await mcpCatalog.value?.addAfterRuntime(entryId, entryEnabled);
         if (added) {
             mcpRuntimeSuccess.value = t("onboarding.providerWizardMcpRuntimeInstalledAndAdded", {
                 version,
