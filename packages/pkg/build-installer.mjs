@@ -445,14 +445,17 @@ function resolveEmpiricalPgvector(dir) {
   const dllMatchesPin = shas['vector.dll'] === PINS.pgvector.dllSha256;
   const controlMatchesPin = shas['vector.control'] === PINS.pgvector.controlSha256;
   const stamp = new Date().toISOString();
+  const empiricalWho = (process.env.XIHE_PKG_EMPIRICAL_WHO ?? 'unattributed')
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, 80);
   // Reference shas recorded in PLAN-0632 M1 gate (EVIDENCE-M1-gate.md §2), for the byte-identical
   // cross-check that establishes ABI equivalence when the dll differs only by linker timestamp.
   const M1 = { sql: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D', license: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87' };
   const sqlMatchesM1 = shas[`vector--${PINS.pgvector.version}.sql`] === M1.sql;
   const licenseMatchesM1 = shas['LICENSE-pgvector.txt'] === M1.license;
   const prov = [
-    'EMPIRICAL pgvector — NOT FOR SHIPPING (D-1817 / task-187 scoped bypass of the ship sha-pin)',
-    `  who=ui-52(task-187)  when=${stamp}  dir=${dist}`,
+    'EMPIRICAL pgvector — NOT FOR SHIPPING (D-1817 / explicit local ABI-equivalence verification)',
+    `  who=${empiricalWho}  when=${stamp}  dir=${dist}`,
     `  vector.dll     sha256=${shas['vector.dll']} bytes=${bytes['vector.dll']} ${dllMatchesPin ? '== M1 pin ' + PINS.pgvector.dllSha256 : '!= M1 pin ' + PINS.pgvector.dllSha256 + ' (linker-timestamp-only delta: same byte count 281088 + same cl 14.44.35207 + same source sha 7B3B8188 as M1)'}`,
     `  vector.control sha256=${shas['vector.control']} ${controlMatchesPin ? '== M1 pin ' + PINS.pgvector.controlSha256 : '!= M1 pin'}`,
     `  vector--${PINS.pgvector.version}.sql sha256=${shas[`vector--${PINS.pgvector.version}.sql`]} ${sqlMatchesM1 ? '== M1 ' + M1.sql : '(M1 ' + M1.sql + ')'}`,
@@ -465,7 +468,7 @@ function resolveEmpiricalPgvector(dir) {
   mkdirSync(TMP, { recursive: true });
   appendFileSync(
     auditPath,
-    `[empirical-pgvector] ${stamp} dir=${dist} dll=${shas['vector.dll']}${dllMatchesPin ? ' (==M1-pin)' : ' (!=M1-pin, linker-timestamp-only)'} control-match=${controlMatchesPin} sql-match-M1=${sqlMatchesM1} license-match-M1=${licenseMatchesM1} NOT-FOR-SHIPPING\\n`,
+    `[empirical-pgvector] ${stamp} who=${empiricalWho} dir=${dist} dll=${shas['vector.dll']}${dllMatchesPin ? ' (==M1-pin)' : ' (!=M1-pin, linker-timestamp-only)'} control-match=${controlMatchesPin} sql-match-M1=${sqlMatchesM1} license-match-M1=${licenseMatchesM1} NOT-FOR-SHIPPING\\n`,
   );
   log(`empirical audit appended: ${relative(REPO, auditPath)}`);
   return dist;
