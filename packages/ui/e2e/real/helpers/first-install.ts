@@ -413,12 +413,19 @@ export async function installPlaywrightMcpFromOnboarding(
     ).toBeGreaterThan(0);
 
     const runtimeBlockerInstall = page.getByTestId("instance-mcp-catalog-runtime-blocker-install");
-    const runtimeInstall =
-        (await runtimeBlockerInstall.count()) > 0
-            ? runtimeBlockerInstall
-            : entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
-    if (await runtimeInstall.count()) {
-        await runtimeInstall.click();
+    const runtimeInstall = entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
+    const runtimeReady = page.getByTestId("onboarding-mcp-runtime-ready");
+    const runtimeNeeded =
+        (await runtimeReady.count()) === 0 &&
+        ((await runtimeBlockerInstall.count()) > 0 || (await runtimeInstall.count()) > 0);
+    if (runtimeNeeded) {
+        const installButton =
+            (await runtimeBlockerInstall.count()) > 0 ? runtimeBlockerInstall : runtimeInstall;
+        await expect(
+            installButton,
+            "the catalog asked for Node.js; the install action must be actionable",
+        ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+        await installButton.click();
         await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

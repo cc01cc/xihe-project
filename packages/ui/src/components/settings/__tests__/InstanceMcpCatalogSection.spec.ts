@@ -275,6 +275,72 @@ describe("InstanceMcpCatalogSection", () => {
         wrapper.unmount();
     });
 
+    it("runtime 安装后的目录刷新可添加 ready 条目", async () => {
+        mockedRequest.mockImplementation(async (path, options) => {
+            if (path === "/instance/mcp/catalog") {
+                return {
+                    version: 1,
+                    updatedAt: "2026-12-01",
+                    entries: [{ ...runtimeEntry, availability: "ready" }, remoteEntry],
+                    count: 2,
+                } as never;
+            }
+            if (String(path).endsWith("/add")) {
+                const body = JSON.parse(String(options?.body ?? "{}")) as { enabled?: boolean };
+                return {
+                    server: { enabled: body.enabled === true },
+                    credentialRequired: false,
+                } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
+        await flushPromises();
+
+        const added = await (
+            wrapper.vm as unknown as {
+                addAfterRuntime: (entryId: string) => Promise<boolean>;
+            }
+        ).addAfterRuntime("playwright");
+        await flushPromises();
+
+        expect(added).toBe(true);
+        expect(mockedRequest).toHaveBeenCalledWith("/instance/mcp/catalog/playwright/add", {
+            method: "POST",
+            body: JSON.stringify({ enabled: false }),
+        });
+        wrapper.unmount();
+    });
+
+    it("runtime 回调不会绕过仍不可用条目的目录状态", async () => {
+        mockedRequest.mockImplementation(async (path) => {
+            if (path === "/instance/mcp/catalog") {
+                return {
+                    version: 1,
+                    updatedAt: "2026-12-01",
+                    entries: [{ ...runtimeEntry, availability: "phase2" }, remoteEntry],
+                    count: 2,
+                } as never;
+            }
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
+        await flushPromises();
+
+        const added = await (
+            wrapper.vm as unknown as {
+                addAfterRuntime: (entryId: string) => Promise<boolean>;
+            }
+        ).addAfterRuntime("playwright");
+
+        expect(added).toBe(false);
+        expect(mockedRequest).not.toHaveBeenCalledWith(
+            "/instance/mcp/catalog/playwright/add",
+            expect.anything(),
+        );
+        wrapper.unmount();
+    });
+
     it("does not claim a startup verification when Playwright is added disabled", async () => {
         const wrapper = mountSection({ runtimeInstalled: true, runtimeVersion: "v24.22.3" });
         await flushPromises();

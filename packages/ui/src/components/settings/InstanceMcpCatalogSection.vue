@@ -349,12 +349,7 @@ async function confirmAdd(): Promise<void> {
 
 async function addAfterRuntime(entryId: string, enabled?: boolean): Promise<boolean> {
     const entry = entries.value.find((item) => item.id === entryId);
-    if (
-        !entry ||
-        entry.availability !== "runtime_required" ||
-        needsRuntime(entry) ||
-        isAdded(entry)
-    ) {
+    if (!entry || !canAdd(entry)) {
         return false;
     }
     return performAdd(entry, enabled ?? (entry.defaultEnabled && !entry.credential?.required));
