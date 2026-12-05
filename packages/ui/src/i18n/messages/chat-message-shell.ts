@@ -10,6 +10,7 @@ export const shardMessages = {
         titleChat: "对话",
         searchMessages: "搜索消息",
         searchPlaceholder: "搜索消息…",
+        deleteMessage: "删除消息",
         approvalDispatchUnknown:
             "需要重试恢复：上一次审批请求没有返回结果。请选择一个决定以重试；系统不会自动发送决定。",
         mobileSheetDescription: "在当前工作区中与智能体对话。工具绑定当前工作区。",
@@ -32,6 +33,7 @@ export const shardMessages = {
         titleChat: "Chat",
         searchMessages: "Search messages",
         searchPlaceholder: "Search messages…",
+        deleteMessage: "Delete message",
         approvalDispatchUnknown:
             "Recovery retry required: the previous approval dispatch did not report a result. Choose a decision to retry it; no decision is sent automatically.",
         mobileSheetDescription:
