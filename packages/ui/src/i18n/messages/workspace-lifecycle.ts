@@ -8,17 +8,17 @@ export const i18nRoot = "workspace";
 export const shardMessages = {
     "zh-Hans": {
         chatHeader: "工作区会话",
-        eventsConnected: "文件事件已连接",
-        eventsReconnecting: "文件事件重连中",
+        eventsConnected: "工作区文件事件已连接",
+        eventsReconnecting: "工作区文件事件重连中",
         // task-312：底部状态栏三态。connecting 与 reconnecting 是不同态 ——
         // 前者是首次建连/重选 leader，后者是已连过又断。文案必须分开，
         // 否则状态栏会把「正在连」读成「断线重连」，判据也就分不出三态。
-        eventsConnecting: "文件事件连接中",
-        eventsDisconnected: "文件事件未连接",
+        eventsConnecting: "工作区文件事件连接中",
+        eventsDisconnected: "工作区文件事件未连接",
         // task-81 P1-1：第四态。此前环境/资源/成员/设置这类**本页不订阅**文件事件的页面，
         // 状态栏也显示「文件事件未连接」⇒ 用户会去查网络，而事实是这页没有订阅方。
         // 文案要读出「本页没订阅」这个中性事实，不能读成故障。
-        eventsUnsubscribed: "本页未订阅文件事件",
+        eventsUnsubscribed: "本页未订阅工作区文件事件",
         statusBarUsage: "in {input} · out {output}",
         // task-52 / batch-02（P1）：用量行三段文案。原先 `未映射` 与 `real` 是裸字面量，
         // 中文界面直接读出英文 wire 值（截图 `.tmp/xh/b02-10-chat-full.png`）。
@@ -361,11 +361,11 @@ export const shardMessages = {
     },
     en: {
         chatHeader: "Workspace session",
-        eventsConnected: "File events connected",
-        eventsReconnecting: "Reconnecting file events",
-        eventsConnecting: "Connecting file events",
-        eventsDisconnected: "File events disconnected",
-        eventsUnsubscribed: "This page does not subscribe to file events",
+        eventsConnected: "Workspace file events connected",
+        eventsReconnecting: "Reconnecting workspace file events",
+        eventsConnecting: "Connecting workspace file events",
+        eventsDisconnected: "Workspace file events disconnected",
+        eventsUnsubscribed: "This page does not subscribe to workspace file events",
         statusBarUsage: "in {input} · out {output}",
         usageCostUnmapped: "Not priced",
         usageCostNoteNoTokenCounts:

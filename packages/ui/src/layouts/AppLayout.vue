@@ -88,11 +88,6 @@ const currentWorkspaceSseChannel = computed(() => {
 });
 const { isActive: workspaceSseLimitActive } = useSseSubscriberLimit(currentWorkspaceSseChannel);
 const { isActive: userChannelLimitActive } = useSseSubscriberLimit("user-channel");
-const sseLimitActive = computed(
-    () =>
-        userChannelLimitActive.value ||
-        (workspaceConnection.subscribed && workspaceSseLimitActive.value),
-);
 watch(currentWorkspaceSseChannel, (channel) => clearInactiveWorkspaceSseLimits(channel), {
     immediate: true,
 });
@@ -124,7 +119,7 @@ watch(
  * - 无订阅方（环境/设置等页）不显示，避免把「本页没订阅」读成故障。
  */
 const sseNoticeState = computed<"limit" | "reconnecting" | "disconnected" | undefined>(() => {
-    if (sseLimitActive.value) return "limit";
+    if (workspaceConnection.subscribed && workspaceSseLimitActive.value) return "limit";
     if (!workspaceConnection.subscribed) return undefined;
     if (workspaceConnection.connecting) {
         return hasConnectedForCurrentSubscription.value ? "reconnecting" : undefined;
@@ -449,8 +444,12 @@ const userChannel = useUserChannelSse({
     },
 });
 
-function retrySseSubscriptions(): void {
-    const userLimitActive = userChannelLimitActive.value;
+function retryUserChannel(): void {
+    clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
+    userChannel.retry();
+}
+
+function retryWorkspaceChannel(): void {
     const activeWorkspaceId = currentSseWorkspaceId.value;
     const activeWorkspaceChannel = activeWorkspaceId
         ? workspaceSseChannel(activeWorkspaceId)
@@ -459,11 +458,6 @@ function retrySseSubscriptions(): void {
         workspaceConnection.subscribed &&
         activeWorkspaceChannel !== null &&
         workspaceSseLimitActive.value;
-
-    if (userLimitActive) {
-        clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
-        userChannel.retry();
-    }
 
     if (
         workspaceConnection.subscribed &&
@@ -599,9 +593,17 @@ onUnmounted(() => {
                 >
                     <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
                     <SseSubscriberLimitNotice
+                        v-if="userChannelLimitActive"
+                        channel="user"
+                        state="limit"
+                        code="USER_CHANNEL_FULL"
+                        :on-retry="retryUserChannel"
+                    />
+                    <SseSubscriberLimitNotice
                         v-if="sseNoticeState"
+                        channel="workspace"
                         :state="sseNoticeState"
-                        :on-retry="retrySseSubscriptions"
+                        :on-retry="retryWorkspaceChannel"
                     />
 
                     <div

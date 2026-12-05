@@ -143,6 +143,25 @@ describe("task-1816 文件事件连接状态机", () => {
         store.reset();
     });
 
+    it("旧 connected 快照不能掩盖当前连接错误", () => {
+        const store = useWorkspaceConnectionStore();
+        store.publishConnection({
+            connected: true,
+            connecting: false,
+            error: "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
+        });
+        const probe = defineComponent({
+            setup() {
+                const status = useWorkspaceEventStatus();
+                return () => h("i", status.state.value);
+            },
+        });
+        const wrapper = mount(probe, { global: { plugins: [i18n] } });
+        expect(wrapper.text()).toBe("error");
+        wrapper.unmount();
+        store.reset();
+    });
+
     it("底层错误消息为空 ⇒ 归一化为稳定失败码，不能被当成无错误", () => {
         const store = useWorkspaceConnectionStore();
         store.publishConnection({

@@ -22,6 +22,7 @@ import type {
 } from "../../types/participant";
 import type { UserQuestionListResponse } from "../../types/userQuestion";
 import AppLayout from "../AppLayout.vue";
+import ChatRunStatusBanners from "../../features/workspace/chat/components/ChatRunStatusBanners.vue";
 
 /**
  * PLAN-0660 T5.6 —— user-channel 的**生产接线点**（`AppLayout.vue`）行为证据。
@@ -432,6 +433,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         await vi.waitFor(() =>
             expect(useSseSubscriberLimit("user-channel").isActive.value).toBe(true),
         );
+        expect(wrapper.get('[data-channel="user"]').text()).toContain("8");
         await wrapper.get('[data-testid="sse-notice-retry"]').trigger("click");
 
         await vi.waitFor(() => expect(harness.requests).toHaveLength(2));
@@ -464,6 +466,8 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
             expect(useSseSubscriberLimit(workspaceChannel).isActive.value).toBe(true),
         );
 
+        expect(wrapper.get('[data-channel="workspace"]').text()).toContain("8");
+
         await wrapper.get('[data-testid="sse-notice-retry"]').trigger("click");
 
         expect(useSseSubscriberLimit(workspaceChannel).isActive.value).toBe(false);
@@ -472,6 +476,53 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         expect(harness.requests).toHaveLength(1);
         await flushPromises();
         expect(harness.requests).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("separates user and workspace limits from a disconnected session stream", async () => {
+        installSseFetch();
+        const { wrapper } = await mountLayout();
+        const connection = useWorkspaceConnectionStore();
+        connection.$patch({
+            subscribed: true,
+            connected: false,
+            connecting: false,
+            error: "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
+        });
+        reportSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
+        reportSseSubscriberLimit(
+            "WORKSPACE_EVENT_SUBSCRIBERS_LIMIT",
+            workspaceSseChannel("workspace-1"),
+        );
+        await flushPromises();
+        const userNotice = wrapper.get('[data-channel="user"]');
+        const workspaceNotice = wrapper.get('[data-channel="workspace"]');
+        expect(userNotice.text()).toContain(i18n.global.t("workspace.userEventsLimitTitle"));
+        expect(workspaceNotice.text()).toContain(
+            i18n.global.t("workspace.sseSubscriberLimitTitle"),
+        );
+        expect(wrapper.find('[data-testid="session-stream-banner"]').exists()).toBe(false);
+        const session = mount(ChatRunStatusBanners, {
+            props: {
+                recovery: null,
+                recoveryClass: "",
+                recoveryRole: "status",
+                sessionStreamState: "disconnected",
+                sessionStreamDetail: null,
+            },
+            global: { plugins: [i18n] },
+        });
+        const sessionNotice = session.get('[data-testid="session-stream-banner"]');
+        expect(sessionNotice.text()).toContain(i18n.global.t("chat.sessionStreamDisconnected"));
+        expect(userNotice.text()).not.toContain(i18n.global.t("chat.sessionStreamDisconnected"));
+        expect(workspaceNotice.text()).not.toContain(
+            i18n.global.t("chat.sessionStreamDisconnected"),
+        );
+        expect(sessionNotice.text()).not.toContain(i18n.global.t("workspace.userEventsLimitTitle"));
+        expect(sessionNotice.text()).not.toContain(
+            i18n.global.t("workspace.sseSubscriberLimitTitle"),
+        );
+        session.unmount();
         wrapper.unmount();
     });
 

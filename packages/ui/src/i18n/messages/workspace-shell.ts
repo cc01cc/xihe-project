@@ -34,13 +34,15 @@ export const shardMessages = {
         sandboxEnforcementShort: "只限启动目录",
         panelMonitor: "监控",
         // BL-335：SSE 订阅上限（429）常驻横幅。语义是"通道停了"，所以文案说清**已停止刷新 + 怎么恢复**。
-        sseSubscriberLimitTitle: "实时更新已停止。",
-        sseSubscriberLimitHint: "该页数据已停止刷新，请关掉不用的标签页后刷新本页。",
+        sseSubscriberLimitTitle: "工作区文件事件连接数已达上限（每工作区 8 条）。",
+        sseSubscriberLimitHint: "文件事件未连接；关闭不用的标签页后重试。",
+        userEventsLimitTitle: "用户通知连接数已达上限（每位用户 8 条）。",
+        userEventsLimitHint: "用户通知未连接，自动重连已停止；关闭不用的标签页后重试。",
         // PLAN-0676 T2：同一横幅的三态（t56 的 limit 态保留在上面两条，语义不变）。
-        sseDisconnectedTitle: "与实时更新的连接已断开。",
-        sseDisconnectedHint: "本页数据可能已过期。点重试立即重连；仍失败时刷新本页。",
-        sseReconnectingTitle: "正在切换实时更新连接。",
-        sseReconnectingHint: "实时更新正在重新连接，期间数据可能延迟，无需操作。",
+        sseDisconnectedTitle: "工作区文件事件连接已断开。",
+        sseDisconnectedHint: "文件事件可能已过期。点重试立即重连；仍失败时刷新本页。",
+        sseReconnectingTitle: "工作区文件事件正在重连。",
+        sseReconnectingHint: "文件事件可能延迟，无需操作。",
         sseNoticeRetry: "重试",
         approvalResolvedElsewhere: "这条审批已在其他窗口处理。",
         approvalResolvedElsewhereDraftKept: "你已经写的内容已保留，可以复制留用；提交已禁用。",
@@ -187,16 +189,17 @@ export const shardMessages = {
         sandboxEnforcementShort: "Start dir only",
         panelMonitor: "Monitor",
         // BL-335: SSE subscriber limit (429) persistent banner.
-        sseSubscriberLimitTitle: "Live updates stopped.",
-        sseSubscriberLimitHint:
-            "This page has stopped refreshing. Close the tabs you no longer use, then reload this page.",
+        sseSubscriberLimitTitle: "Workspace file event connection limit reached (8 per workspace).",
+        sseSubscriberLimitHint: "File events are disconnected. Close unused tabs, then retry.",
+        userEventsLimitTitle: "User notification connection limit reached (8 per user).",
+        userEventsLimitHint:
+            "User notifications are disconnected and automatic retries have stopped. Close unused tabs, then retry.",
         // PLAN-0676 T2: the same banner's other two states.
-        sseDisconnectedTitle: "Live updates are disconnected.",
+        sseDisconnectedTitle: "Workspace file events are disconnected.",
         sseDisconnectedHint:
-            "This page may be out of date. Retry to reconnect now, or reload the page if it keeps failing.",
-        sseReconnectingTitle: "Switching the live-update connection.",
-        sseReconnectingHint:
-            "Live updates are reconnecting; data may briefly lag. No action needed.",
+            "File events may be out of date. Retry to reconnect, or reload if it keeps failing.",
+        sseReconnectingTitle: "Workspace file events are reconnecting.",
+        sseReconnectingHint: "File events may briefly lag. No action needed.",
         sseNoticeRetry: "Retry",
         approvalResolvedElsewhere: "This approval was handled in another window.",
         approvalResolvedElsewhereDraftKept:

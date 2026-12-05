@@ -25,6 +25,7 @@ export type SseNoticeState = "limit" | "disconnected" | "reconnecting";
 const props = defineProps<{
     /** 三态；缺省（不传）时退回 BL-335 的模块级 `limit` 判定。 */
     state?: SseNoticeState;
+    channel?: "user" | "workspace";
     /** problem code（诊断用，进 `data-reason`，不进文案）。 */
     code?: string;
     /** 可选：文案里点名哪个工作区（多工作区场景）。 */
@@ -43,12 +44,14 @@ const resolvedState = computed<SseNoticeState>(
 );
 
 const title = computed(() => {
+    if (props.channel === "user") return t("workspace.userEventsLimitTitle");
     if (resolvedState.value === "limit") return t("workspace.sseSubscriberLimitTitle");
     if (resolvedState.value === "reconnecting") return t("workspace.sseReconnectingTitle");
     return t("workspace.sseDisconnectedTitle");
 });
 
 const hint = computed(() => {
+    if (props.channel === "user") return t("workspace.userEventsLimitHint");
     if (resolvedState.value === "limit") return t("workspace.sseSubscriberLimitHint");
     if (resolvedState.value === "reconnecting") return t("workspace.sseReconnectingHint");
     return t("workspace.sseDisconnectedHint");
@@ -60,6 +63,7 @@ const hint = computed(() => {
         v-if="visible"
         data-testid="sse-subscriber-limit-notice"
         :data-state="resolvedState"
+        :data-channel="channel"
         :data-reason="reason"
         role="status"
         aria-live="polite"

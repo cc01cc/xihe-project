@@ -37,7 +37,7 @@ export function useWorkspaceEventStatus() {
 
     const state = computed<WorkspaceEventState>(() => {
         if (!connection.subscribed) return "unsubscribed";
-        if (connection.error && !connection.connected) return "error";
+        if (connection.error) return "error";
         if (connection.connecting) return "connecting";
         if (connection.connected) return "connected";
         return "disconnected";
