@@ -410,6 +410,7 @@ function runGenerate(opts) {
   const cliAbs = resolve(WORKSPACE_ROOT, OPENAPI_TS_CLI);
   const oxfmtAbs = resolve(WORKSPACE_ROOT, OXFMT_BIN);
   const generatedAbs = resolve(WORKSPACE_ROOT, opts.generated);
+  const candidateTree = candidateTreeHas(opts.candidatePaths, [openapiAbs, generatedAbs]);
   for (const [label, p] of [["openapi.yaml", openapiAbs], ["openapi-typescript", cliAbs], ["oxfmt", oxfmtAbs]]) {
     if (!existsSync(p)) {
       process.stderr.write(`[api-type-drift] --generate 判不了（exit 2）: E_ENV 找不到 ${label}: ${p}\n`);
@@ -419,12 +420,17 @@ function runGenerate(opts) {
   // ⚠️ 脏源检查必须**先于**生成：openapi-typescript 会直接覆盖产物。若放到生成之后，
   // 一次「被拒绝的生成」也已经把脏内容写进仓库文件了（本卡 08:01 实测踩过：拒绝退出，
   // 但产物已被脏内容覆盖，门随后给假读数）。所以先决条件全部前置。
-  const ident = sourceIdentity(openapiAbs);
+  // 候选模式（onekit commit 同批提交契约 + 生成物）允许从工作树契约生成，戳记覆盖
+  // 工作树字节；门随后用 candidate-tree 身份校验同一份字节，因此不会把脏内容夹带进
+  // 已提交契约。非候选模式仍要求契约已在 HEAD，避免“脏契约配干净戳”。
+  const ident = candidateTree
+    ? worktreeIdentity(openapiAbs, opts.openapi)
+    : sourceIdentity(openapiAbs);
   if (!ident.ok) {
     process.stderr.write(`[api-type-drift] --generate 判不了（exit 2）: E_SOURCE_IDENTITY ${ident.why}\n`);
     return 2;
   }
-  if (ident.how.startsWith("git ") && sha256(readFileSync(openapiAbs)) !== ident.sha) {
+  if (!candidateTree && ident.how.startsWith("git ") && sha256(readFileSync(openapiAbs)) !== ident.sha) {
     process.stderr.write(
       `[api-type-drift] --generate 判不了（exit 2）: E_DIRTY_SOURCE 工作树的 ${opts.openapi} 与 ${ident.how} 不一致` +
         "（有未提交的契约改动）。先提交契约再生成，或用 --openapi 指向你想盖章的那份干净源；\n" +
