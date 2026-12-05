@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "scope": "research-only",
+  "generatedAt": "2026-12-05T05:28:14.0872530Z",
+  "a03Head": "a307d41d0",
+  "results": [
+    {
+      "name": "go-test-no-dsn",
+      "command": "go test ./... -count=1",
+      "exitCode": 0,
+      "pass": 97,
+      "skip": 3,
+      "fail": 0
+    },
+    {
+      "name": "go-vet",
+      "command": "go vet ./...",
+      "exitCode": 0
+    },
+    {
+      "name": "gofmt",
+      "command": "gofmt -l .",
+      "exitCode": 0,
+      "files": 0
+    },
+    {
+      "name": "go-http",
+      "command": "go run ./cmd/xh-go-cp-http-conformance",
+      "exitCode": 0,
+      "total": 12,
+      "pass": 12,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "go-auth",
+      "command": "go run ./cmd/xh-go-cp-auth-conformance",
+      "exitCode": 0,
+      "total": 61,
+      "pass": 58,
+      "knownGap": 3,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "go-event",
+      "command": "go run ./cmd/xh-go-cp-event-conformance",
+      "exitCode": 0,
+      "total": 25,
+      "pass": 25,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "go-rag",
+      "command": "go run ./cmd/xh-go-cp-rag-probe",
+      "exitCode": 0,
+      "total": 19,
+      "pass": 19,
+      "skip": 0,
+      "fail": 0,
+      "dsn": "isolated-disposable-db"
+    },
+    {
+      "name": "go-trigger-outbox",
+      "command": "go run ./cmd/xh-go-cp-trigger-probe",
+      "exitCode": 0,
+      "total": 17,
+      "pass": 17,
+      "skip": 0,
+      "fail": 0,
+      "dsn": "isolated-disposable-db"
+    },
+    {
+      "name": "go-trigger-runtime",
+      "command": "go run ./cmd/xh-go-cp-trigger-runtime",
+      "exitCode": 0,
+      "total": 23,
+      "pass": 21,
+      "unsupported": 2,
+      "skip": 0,
+      "fail": 0,
+      "dsn": "isolated-disposable-db"
+    },
+    {
+      "name": "moon-check",
+      "command": "moon check --deny-warn",
+      "exitCode": 0
+    },
+    {
+      "name": "moon-test",
+      "command": "moon test --target native",
+      "exitCode": 0,
+      "pass": 37,
+      "fail": 0
+    },
+    {
+      "name": "moon-smoke",
+      "command": "scripts/smoke.ps1 -SkipBuild",
+      "exitCode": 0,
+      "total": 20,
+      "pass": 20,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "moon-jwt",
+      "command": "scripts/jwt-conformance.ps1",
+      "exitCode": 0,
+      "total": 26,
+      "pass": 24,
+      "knownGap": 2,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "moon-event",
+      "command": "scripts/event-conformance.ps1",
+      "exitCode": 0,
+      "total": 9,
+      "pass": 7,
+      "skip": 2,
+      "fail": 0
+    },
+    {
+      "name": "moon-go-http-compat",
+      "command": "scripts/go-http-compat.ps1 -SkipBuild",
+      "exitCode": 0,
+      "total": 12,
+      "pass": 8,
+      "knownDiff": 4,
+      "skip": 0,
+      "fail": 0
+    },
+    {
+      "name": "moon-pg-probe",
+      "command": "scripts/pg-probe.ps1",
+      "exitCode": 0,
+      "status": "PASS",
+      "vectorDims": 768,
+      "vectorRows": 2,
+      "hnswIndex": 1,
+      "nearest": "one",
+      "crossWorkspaceDenied": true
+    }
+  ]
+}
