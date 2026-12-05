@@ -33,6 +33,7 @@ class CheckpointSaverAttrs(Protocol):
     _lineage_id: str | None
     _schema_version: int | None
     _trace_metadata: dict[str, Any] | None
+    _checkpoint_put_bodies: dict[tuple[str, str, str], dict[str, Any]]
     serde: Any
     _checkpoint_safe_schemas: dict[str, Any]
     _event_sequence_provider: Any
@@ -91,10 +92,16 @@ class CheckpointNotFoundError(CheckpointStoreError):
     """The referenced graph checkpoint is not (yet) visible to CP.
 
     ``put`` and ``put_writes`` are separate requests; a write can reach CP before
-    the checkpoint insert is visible, which CP correctly rejects with 404 (the
-    writes table has an FK to the checkpoint row). Callers retry briefly rather
-    than aborting the whole run.
+    the checkpoint insert is visible. CP answers with
+    ``CHECKPOINT_NOT_VISIBLE_RETRY`` and advertises ``retryAfterMs``; callers
+    replay the checkpoint PUT, then retry the write with that bounded delay.
+    A checkpoint that never lands remains fail-closed.
     """
+
+    def __init__(self, message: str, *, code: str | None = None, retry_after_ms: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retry_after_ms = retry_after_ms
 
 
 # `schemaVersion` on a CP lineage is the Agent graph-state schema version. It is
@@ -121,10 +128,24 @@ SAFE_REACT_NODE_NAMES = {"__input__", "__start__", "__end__", "__interrupt__", "
 # 状态重算），但每次跳过都要留痕，便于核查"确实只跳过了框架调度信息"。
 FRAMEWORK_SCHEDULING_CHANNELS = {"__pregel_tasks"}
 
-# Bounded readiness retry for pending writes whose checkpoint is not yet visible
-# to CP (see CheckpointNotFoundError). Total wait ~5s across the attempts.
+# Bounded fallback when CP omits retryAfterMs. The normal protocol uses CP's
+# advertised value; tests and callers inject the waiter instead of sleeping.
 _PENDING_WRITE_NOT_FOUND_RETRIES = 6
 _PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS = 0.25
+
+
+def default_wait_for_checkpoint(seconds: float) -> None:
+    """Blocking fallback used only when CP did not advertise retryAfterMs."""
+    import time
+
+    time.sleep(seconds)
+
+
+async def default_await_checkpoint(seconds: float) -> None:
+    """Async fallback used only when CP did not advertise retryAfterMs."""
+    import asyncio
+
+    await asyncio.sleep(seconds)
 
 
 def _log_framework_channel_skip(channel: Any, value: Any) -> None:

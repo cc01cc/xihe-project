@@ -5,8 +5,10 @@ Methods below are moved **verbatim**: names and signatures are unchanged, so
 `saver._tuple(...)`, `saver._value_for_storage(...)` or monkeypatch
 `saver._request_sync` behave exactly as before.
 """
+
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -48,12 +50,9 @@ class CheckpointTransport(CheckpointSaverAttrs):
                 response.text[:300],
             )
             if response.status_code == 404:
-                raise CheckpointNotFoundError(
-                    f"CP checkpoint request not found (method={method}, path={path})"
-                )
+                raise self._not_found_error(response, method, path)
             raise CheckpointStoreError(
-                f"CP checkpoint request failed (status={response.status_code}, "
-                f"method={method}, path={path})"
+                f"CP checkpoint request failed (status={response.status_code}, method={method}, path={path})"
             )
         if response.status_code == 204:
             return None
@@ -84,12 +83,9 @@ class CheckpointTransport(CheckpointSaverAttrs):
                 response.text[:300],
             )
             if response.status_code == 404:
-                raise CheckpointNotFoundError(
-                    f"CP checkpoint request not found (method={method}, path={path})"
-                )
+                raise self._not_found_error(response, method, path)
             raise CheckpointStoreError(
-                f"CP checkpoint request failed (status={response.status_code}, "
-                f"method={method}, path={path})"
+                f"CP checkpoint request failed (status={response.status_code}, method={method}, path={path})"
             )
         if response.status_code == 204:
             return None
@@ -97,3 +93,31 @@ class CheckpointTransport(CheckpointSaverAttrs):
             return response.json()
         except ValueError:
             raise CheckpointStoreError("CP checkpoint response is invalid") from None
+
+    @staticmethod
+    def _not_found_error(response: httpx.Response, method: str, path: str) -> CheckpointNotFoundError:
+        code: str | None = None
+        retry_after_ms: int | None = None
+        try:
+            body = json.loads(response.text)
+            if isinstance(body, dict):
+                raw_code = body.get("code")
+                code = raw_code if isinstance(raw_code, str) else None
+                raw_retry = body.get("retryAfterMs")
+                if isinstance(raw_retry, int) and raw_retry > 0:
+                    retry_after_ms = raw_retry
+        except (ValueError, TypeError):
+            pass
+        header = response.headers.get("Retry-After")
+        if retry_after_ms is None and header is not None:
+            try:
+                seconds = int(header)
+            except ValueError:
+                seconds = 0
+            if seconds > 0:
+                retry_after_ms = seconds * 1000
+        return CheckpointNotFoundError(
+            f"CP checkpoint request not found (method={method}, path={path})",
+            code=code,
+            retry_after_ms=retry_after_ms,
+        )
