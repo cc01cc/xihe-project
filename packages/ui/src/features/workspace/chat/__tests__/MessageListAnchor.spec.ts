@@ -189,6 +189,8 @@ describe("MessageList derived anchors (task-1)", () => {
     it("keeps message search in its own toolbar and returns focus to the trigger", async () => {
         const host = document.createElement("div");
         document.body.appendChild(host);
+        const outsideButton = document.createElement("button");
+        document.body.appendChild(outsideButton);
         const previousLocale = i18n.global.locale.value;
         i18n.global.locale.value = "en";
         let wrapper: ReturnType<typeof mountList> | null = null;
@@ -223,7 +225,18 @@ describe("MessageList derived anchors (task-1)", () => {
             await flushPromises();
             expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(true);
 
-            document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+            await wrapper.get('[role="search"] button').trigger("click");
+            await flushPromises();
+            expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(false);
+            expect(document.activeElement).toBe(
+                wrapper.get('[data-testid="message-search-toggle"]').element,
+            );
+
+            await wrapper.get('[data-testid="message-search-toggle"]').trigger("click");
+            await flushPromises();
+            outsideButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+            outsideButton.focus();
+            outsideButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
             await flushPromises();
             expect(wrapper.find('[data-testid="message-search-input"]').exists()).toBe(false);
             expect(document.activeElement).toBe(
@@ -232,6 +245,7 @@ describe("MessageList derived anchors (task-1)", () => {
         } finally {
             wrapper?.unmount();
             host.remove();
+            outsideButton.remove();
             i18n.global.locale.value = previousLocale;
         }
     });

@@ -163,7 +163,7 @@ async function closeSearch(): Promise<void> {
     searchToggleRef.value?.focus();
 }
 
-function handleDocumentPointerDown(event: PointerEvent): void {
+function handleDocumentClick(event: MouseEvent): void {
     if (!showSearch.value) return;
     if (searchToolbarRef.value?.contains(event.target as Node)) return;
     void closeSearch();
@@ -536,11 +536,11 @@ const {
 onMounted(async () => {
     await nextTick();
     attachViewport(resolveViewportElement());
-    document.addEventListener("pointerdown", handleDocumentPointerDown, true);
+    document.addEventListener("click", handleDocumentClick, true);
 });
 onBeforeUnmount(() => {
     attachViewport(null);
-    document.removeEventListener("pointerdown", handleDocumentPointerDown, true);
+    document.removeEventListener("click", handleDocumentClick, true);
 });
 
 /** 只渲染窗口内的行；未启用窗口化时保持全量（搜索/小列表语义逐字节不变）。 */
