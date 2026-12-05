@@ -212,14 +212,8 @@ public class AgentLifecycleService {
             });
             cancelledRuns++;
         }
-        for (UUID sessionId : affectedSessions) {
-            // SSE is a notification, not an authority. A broken stream must not roll back the
-            // durable disable; the next reconnect reads disabled_at from the row.
-            sse.send(sessionId.toString(), "agent_principal_disabled", java.util.Map.of(
-                    "principalId", principalId.toString(),
-                    "sessionId", sessionId.toString(),
-                    "reason", "agent_disabled"));
-        }
+        java.util.Set<UUID> notifiedSessions =
+                java.util.Set.copyOf(affectedSessions);
         int cancelledScheduledTasks = 0;
         for (ScheduledTask task : scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
                 List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
@@ -250,6 +244,18 @@ public class AgentLifecycleService {
         audit.recordDurableChange(auditActorId == null ? null : auditActorId.toString(), null,
                 "agent_principal_disabled",
                 AUDIT_RESOURCE, principalId.toString(), detail.toString());
+        deferredCancellations.add(() -> {
+            for (UUID sessionId : notifiedSessions) {
+                // SSE is a notification, not an authority. It must follow the durable
+                // cancellation so a client cannot observe "disabled" while the run row still
+                // says running. A broken stream never rolls back the disable; the next reconnect
+                // reads disabled_at from the row.
+                sse.send(sessionId.toString(), "agent_principal_disabled", java.util.Map.of(
+                        "principalId", principalId.toString(),
+                        "sessionId", sessionId.toString(),
+                        "reason", "agent_disabled"));
+            }
+        });
         runAfterCommit(deferredCancellations);
         return true;
     }
