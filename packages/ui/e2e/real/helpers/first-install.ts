@@ -412,7 +412,11 @@ export async function installPlaywrightMcpFromOnboarding(
         "the compact catalog must expose grouped sections",
     ).toBeGreaterThan(0);
 
-    const runtimeInstall = entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
+    const runtimeBlockerInstall = page.getByTestId("instance-mcp-catalog-runtime-blocker-install");
+    const runtimeInstall =
+        (await runtimeBlockerInstall.count()) > 0
+            ? runtimeBlockerInstall
+            : entry.getByTestId("instance-mcp-catalog-install-runtime-playwright");
     if (await runtimeInstall.count()) {
         await runtimeInstall.click();
         await expect(page.getByTestId("onboarding-mcp-runtime-confirm")).toBeVisible({
@@ -448,19 +452,22 @@ export async function installPlaywrightMcpFromOnboarding(
             (response) =>
                 response.request().method() === "POST" &&
                 new URL(response.url()).pathname === "/api/v1/instance/mcp/runtimes/node/install",
-            { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
-        );
-        const addResponsePromise = page.waitForResponse(
-            (response) =>
-                response.request().method() === "POST" &&
-                new URL(response.url()).pathname === "/api/v1/instance/mcp/catalog/playwright/add",
-            { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
+            { timeout: REAL_PROVIDER_POLL_MS.runtimeInstall },
         );
         await page.getByTestId("onboarding-mcp-runtime-confirm-install").click();
 
         const runtimeResponse = await runtimeResponsePromise;
         await ledger.record("managed-node-install", runtimeResponse);
         expect(runtimeResponse.status(), ledger.describe("managed-node-install")).toBe(200);
+        // The catalog add starts only after the synchronous runtime install returns.
+        // Arm its timer after that response; arming it alongside the install makes a
+        // slow runtime download consume the provider terminal-run window.
+        const addResponsePromise = page.waitForResponse(
+            (response) =>
+                response.request().method() === "POST" &&
+                new URL(response.url()).pathname === "/api/v1/instance/mcp/catalog/playwright/add",
+            { timeout: REAL_PROVIDER_POLL_MS.terminalRun },
+        );
         const addResponse = await addResponsePromise;
         await ledger.record("playwright-catalog-add", addResponse);
         expect([200, 201], ledger.describe("playwright-catalog-add")).toContain(

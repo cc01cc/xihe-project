@@ -54,4 +54,9 @@ export const REAL_PROVIDER_POLL_MS = {
     sseWindow: envMs("E2E_REAL_PROVIDER_SSE_MS", 120_000),
     /** 终态 run 计数（x-demo 投递卡）。 */
     terminalRun: envMs("E2E_REAL_PROVIDER_TERMINAL_RUN_MS", 180_000),
+    /**
+     * 受管 Node 下载/校验/安装是同步 POST。36 MB 归档在慢网或代理下可能超过
+     * provider 终态窗口；这只放宽“安装请求完成”的等待，不放宽 status=200 判据。
+     */
+    runtimeInstall: envMs("E2E_REAL_PROVIDER_RUNTIME_INSTALL_MS", 540_000),
 };
