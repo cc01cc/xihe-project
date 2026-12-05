@@ -455,6 +455,10 @@ function resolvePgvector() {
   const candidates = [
     args.pgvector,
     join(REPO, '.tmp', 'plan-0632-pgvector', 'build', 'dist'),
+    // task-1978: the clean rebuild exists under the local XH cache on hosts where the
+    // historical M1 dist was not retained. This is a discovery path only; verifyPgvectorDist
+    // still enforces the frozen four-file pin, so an arbitrary cache directory cannot ship.
+    join(REPO, '.tmp', 'task-1978-pgvector', 'dist'),
     // The worktree lives at <main-checkout>/.worktrees/<name>; the M1 artifacts are in the main checkout.
     join(REPO, '..', '..', '.tmp', 'plan-0632-pgvector', 'build', 'dist'),
   ].filter(Boolean);

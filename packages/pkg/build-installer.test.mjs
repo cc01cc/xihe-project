@@ -53,6 +53,7 @@ function findFrozenPgvectorDist() {
   for (const candidate of [
     'G:/zeotmp/xh-first-install-lane/pgvector-pg17-0.8.7/dist',
     'G:/zeotmp/task-1865-20261204/pgvector',
+    join(PKG_DIR, '..', '..', '.tmp', 'task-1978-pgvector', 'dist'),
   ]) {
     try {
       assert.equal(
