@@ -1,0 +1,106 @@
+{
+  "contract": "memory-evaluation",
+  "version": 1,
+  "status": "fixture-only-baseline",
+  "purpose": "Replayable memory regression fixtures. They freeze synthetic inputs, expected outcomes and the current observed outcome; they are not product acceptance and never call a real model.",
+  "sourceOfTruth": {
+    "migration": [
+      "packages/control-plane/src/main/resources/db/migration/V267__task1916_memory_unified_schema.sql",
+      "packages/control-plane/src/main/resources/db/migration/V269__task2050_memory_lifecycle_reconcile.sql"
+    ],
+    "entity": [
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/AgentMemory.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/MemoryRef.java"
+    ],
+    "implementation": [
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/MemoryWriteService.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentMemoryService.java",
+      "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/AgentMemoryInjectionService.java"
+    ],
+    "runner": "packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/service/MemoryEvaluationFixtureTest.java"
+  },
+  "files": {
+    "cases": "evaluation-cases.json"
+  },
+  "readContract": {
+    "encoding": "UTF-8",
+    "json": "RFC 8259. Unknown fields are rejected by the Java runner.",
+    "ids": "Case ids are stable. A changed input or expectation gets a new id.",
+    "mode": "match means the observed contract result must equal expect. observed-gap means the live current behavior must equal observed and must differ from expect.",
+    "models": "No fixture invokes a model. The extraction case uses the test-local literal-remember-prefix-v1 rule to keep replay deterministic.",
+    "isolation": "Fixtures run only against a disposable PostgreSQL 17 Testcontainers database.",
+    "scores": "The fixture pass count is a regression baseline, never a product-quality score."
+  },
+  "fieldMap": {
+    "owner": "memories.owner_kind plus user_id, principal_id and subject_user_id",
+    "state": "memories.lifecycle_state",
+    "origin": "memories.origin",
+    "content": "memories.content plus server-computed content_sha256",
+    "pinned": "memories.pinned plus pinned_by",
+    "expiresAt": "memories.expires_at",
+    "memoryKind": "memories.memory_kind",
+    "injectable": "memories.injectable",
+    "conflictGroup": "memories.conflict_group_id",
+    "supersedes": "memories.supersedes_memory_id",
+    "refs": "memory_refs.ref_kind, ref_id, locator and excerpt_hash"
+  },
+  "canonicalIds": {
+    "users": {
+      "alice": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "bob": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    },
+    "principals": {
+      "aliceAgent": "11111111-1111-4111-8111-111111111111",
+      "bobAgent": "22222222-2222-4222-8222-222222222222"
+    },
+    "workspace": "33333333-3333-4333-8333-333333333333",
+    "conflictGroups": {
+      "deployWindow": "44444444-4444-4444-8444-444444444444"
+    }
+  },
+  "requiredCoverage": [
+    "extraction",
+    "update",
+    "isolation",
+    "delete",
+    "expiry",
+    "dedupe",
+    "invalidation",
+    "sensitive",
+    "conflict",
+    "budget"
+  ],
+  "budgetContract": {
+    "windowTokens": 8000,
+    "floorPercent": 2,
+    "floorTokens": 160,
+    "capPercent": 4,
+    "capTokens": 320
+  },
+  "knownGaps": [
+    {
+      "id": "memory.same-key-supersede-writer-missing",
+      "status": "observed-gap",
+      "observed": "Two explicit writes that differ only in content both stay active; supersedes_memory_id is not populated.",
+      "owner": "task-1917"
+    },
+    {
+      "id": "memory.ref-invalidation-chain-missing",
+      "status": "observed-gap",
+      "observed": "Deleting a memory_refs row leaves memories.lifecycle_state active and the memory remains injectable.",
+      "owner": "task-2007"
+    },
+    {
+      "id": "memory.expiry-sweep-and-read-filter-missing",
+      "status": "observed-gap",
+      "observed": "An active row with expires_at in the past is still returned by the current injection read.",
+      "owner": "task-1917"
+    },
+    {
+      "id": "memory-sensitive-injection-gate-missing",
+      "status": "observed-gap",
+      "observed": "memory_kind=credential or injectable=false is not applied by AgentMemoryInjectionService.",
+      "owner": "task-1931"
+    }
+  ]
+}

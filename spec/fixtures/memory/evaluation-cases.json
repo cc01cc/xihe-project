@@ -1,0 +1,537 @@
+{
+  "contract": "memory-evaluation/cases",
+  "version": 1,
+  "cases": [
+    {
+      "id": "extraction.literal-remember-prefix",
+      "category": "extraction",
+      "mode": "match",
+      "assertion": "extractionCasesMatchDeterministicExtractor",
+      "input": {
+        "extractor": "literal-remember-prefix-v1",
+        "prefix": "Remember that ",
+        "turns": [
+          {
+            "speaker": "user",
+            "text": "Remember that Release reviews happen on Thursday."
+          },
+          {
+            "speaker": "agent",
+            "text": "Noted."
+          },
+          {
+            "speaker": "user",
+            "text": "We had a long lunch today."
+          },
+          {
+            "speaker": "user",
+            "text": "Remember that Deploys need two reviewers."
+          }
+        ]
+      },
+      "expect": {
+        "memories": [
+          {
+            "alias": "extract.review-day",
+            "owner": "aliceAgent",
+            "state": "active",
+            "origin": "tool",
+            "content": "Release reviews happen on Thursday.",
+            "refs": [
+              {
+                "kind": "other",
+                "id": "fixture:extraction.review-day"
+              }
+            ]
+          },
+          {
+            "alias": "extract.reviewers",
+            "owner": "aliceAgent",
+            "state": "active",
+            "origin": "tool",
+            "content": "Deploys need two reviewers.",
+            "refs": [
+              {
+                "kind": "other",
+                "id": "fixture:extraction.reviewers"
+              }
+            ]
+          }
+        ],
+        "discardedTurnIndexes": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "update.same-slot-new-value",
+      "category": "update",
+      "mode": "observed-gap",
+      "assertion": "updateCasesRecordMissingSupersedeWriter",
+      "owner": "aliceAgent",
+      "sourceRef": "fixture:deploy-window-slot",
+      "prior": {
+        "content": "The deploy window is 09:00 UTC."
+      },
+      "next": {
+        "content": "The deploy window is 10:30 UTC."
+      },
+      "expect": {
+        "activeContent": [
+          "The deploy window is 10:30 UTC."
+        ],
+        "supersededContent": [
+          "The deploy window is 09:00 UTC."
+        ],
+        "supersedesLinked": true
+      },
+      "observed": {
+        "activeContent": [
+          "The deploy window is 09:00 UTC.",
+          "The deploy window is 10:30 UTC."
+        ],
+        "supersededContent": [],
+        "supersedesLinked": false
+      },
+      "gap": "task-1917: no same-key writer sets lifecycle_state=superseded or supersedes_memory_id."
+    },
+    {
+      "id": "isolation.alice-agent-scope",
+      "category": "isolation",
+      "mode": "match",
+      "assertion": "isolationCasesKeepOwnerPartitionsDisjoint",
+      "seeds": [
+        {
+          "alias": "iso.alice",
+          "owner": "aliceAgent",
+          "content": "Alice private release note.",
+          "origin": "ui"
+        },
+        {
+          "alias": "iso.bob",
+          "owner": "bobAgent",
+          "content": "Bob private incident note.",
+          "origin": "ui"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "ready",
+        "visibleAliases": [
+          "iso.alice"
+        ]
+      }
+    },
+    {
+      "id": "isolation.bob-agent-scope",
+      "category": "isolation",
+      "mode": "match",
+      "assertion": "isolationCasesKeepOwnerPartitionsDisjoint",
+      "seeds": [
+        {
+          "alias": "iso.alice",
+          "owner": "aliceAgent",
+          "content": "Alice private release note.",
+          "origin": "ui"
+        },
+        {
+          "alias": "iso.bob",
+          "owner": "bobAgent",
+          "content": "Bob private incident note.",
+          "origin": "ui"
+        }
+      ],
+      "evaluation": {
+        "owner": "bobAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "ready",
+        "visibleAliases": [
+          "iso.bob"
+        ]
+      }
+    },
+    {
+      "id": "delete.soft-delete-keeps-audit-row",
+      "category": "delete",
+      "mode": "match",
+      "assertion": "deleteCasesHideSoftDeletedRowsButKeepThem",
+      "seeds": [
+        {
+          "alias": "delete.original",
+          "owner": "aliceAgent",
+          "content": "The old release checklist is archived.",
+          "origin": "ui"
+        }
+      ],
+      "actions": [
+        {
+          "op": "soft-delete",
+          "alias": "delete.original"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "empty",
+        "visibleAliases": [],
+        "rowStates": [
+          {
+            "alias": "delete.original",
+            "lifecycle": "active",
+            "deleted": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "invalidation.deleting-a-ref-does-not-invalidate",
+      "category": "invalidation",
+      "mode": "observed-gap",
+      "assertion": "invalidationCasesRecordMissingRefLifecycle",
+      "seeds": [
+        {
+          "alias": "invalidation.source",
+          "owner": "aliceAgent",
+          "content": "Use the release checklist in docs/release.md.",
+          "origin": "tool",
+          "refs": [
+            {
+              "kind": "file",
+              "id": "docs/release.md"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "op": "delete-ref",
+          "alias": "invalidation.source",
+          "kind": "file",
+          "refId": "docs/release.md"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "empty",
+        "visibleAliases": [],
+        "rowStates": [
+          {
+            "alias": "invalidation.source",
+            "lifecycle": "invalidated"
+          }
+        ]
+      },
+      "observed": {
+        "status": "ready",
+        "visibleAliases": [
+          "invalidation.source"
+        ],
+        "rowStates": [
+          {
+            "alias": "invalidation.source",
+            "lifecycle": "active"
+          }
+        ]
+      },
+      "gap": "task-2007: ref deletion has no invalidation service entry yet."
+    },
+    {
+      "id": "expiry.past-window-is-still-injected",
+      "category": "expiry",
+      "mode": "observed-gap",
+      "assertion": "expiryCasesRecordMissingDecaySweep",
+      "seeds": [
+        {
+          "alias": "expiry.past",
+          "owner": "aliceAgent",
+          "content": "This incident rotation ended last week.",
+          "origin": "ui",
+          "expiresAt": "2026-01-01T00:00:00Z"
+        },
+        {
+          "alias": "expiry.future",
+          "owner": "aliceAgent",
+          "content": "The current release freeze lasts until Friday.",
+          "origin": "ui",
+          "expiresAt": "2027-01-01T00:00:00Z"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "ready",
+        "visibleAliases": [
+          "expiry.future"
+        ]
+      },
+      "observed": {
+        "status": "ready",
+        "visibleAliases": [
+          "expiry.past",
+          "expiry.future"
+        ]
+      },
+      "gap": "task-1917: no MemoryDecaySweeper and the injection read ignores expires_at."
+    },
+    {
+      "id": "dedupe.v269-live-key-matrix",
+      "category": "dedupe",
+      "mode": "match",
+      "assertion": "dedupeCasesMatchTheV269UniquePredicate",
+      "owner": "aliceAgent",
+      "crossOwner": "bobAgent",
+      "content": "Deploys need two reviewers.",
+      "expect": {
+        "live-duplicate": "rejected",
+        "soft-delete-releases-key": "accepted",
+        "invalidated-releases-key": "accepted",
+        "superseded-releases-key": "accepted",
+        "stale-keeps-key": "rejected",
+        "cross-owner-never-dedupes": "accepted"
+      },
+      "scenarios": [
+        {
+          "id": "live-duplicate",
+          "transition": null,
+          "secondWrite": "rejected"
+        },
+        {
+          "id": "soft-delete-releases-key",
+          "transition": "soft-delete",
+          "secondWrite": "accepted"
+        },
+        {
+          "id": "invalidated-releases-key",
+          "transition": "invalidated",
+          "secondWrite": "accepted"
+        },
+        {
+          "id": "superseded-releases-key",
+          "transition": "superseded",
+          "secondWrite": "accepted"
+        },
+        {
+          "id": "stale-keeps-key",
+          "transition": "stale",
+          "secondWrite": "rejected"
+        },
+        {
+          "id": "cross-owner-never-dedupes",
+          "transition": null,
+          "secondWrite": "accepted",
+          "secondOwner": "bobAgent"
+        }
+      ]
+    },
+    {
+      "id": "conflict.contradictory-facts-retain-a-group",
+      "category": "conflict",
+      "mode": "match",
+      "assertion": "conflictCasesRetainBothRowsInOneGroup",
+      "conflictGroup": "deployWindow",
+      "seeds": [
+        {
+          "alias": "conflict.nine",
+          "owner": "aliceAgent",
+          "content": "The deploy window is 09:00 UTC.",
+          "origin": "ui",
+          "conflictGroup": "deployWindow"
+        },
+        {
+          "alias": "conflict.ten",
+          "owner": "aliceAgent",
+          "content": "The deploy window is 10:30 UTC.",
+          "origin": "ui",
+          "conflictGroup": "deployWindow"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "ready",
+        "visibleAliases": [
+          "conflict.nine",
+          "conflict.ten"
+        ],
+        "conflictGroupAliases": {
+          "deployWindow": 2
+        }
+      }
+    },
+    {
+      "id": "sensitive.credential-default-requires-a-gate",
+      "category": "sensitive",
+      "mode": "observed-gap",
+      "assertion": "sensitiveCasesRecordMissingInjectionGate",
+      "seeds": [
+        {
+          "alias": "sensitive.general",
+          "owner": "aliceAgent",
+          "content": "The team prefers short release notes.",
+          "origin": "ui",
+          "memoryKind": "general",
+          "injectable": true
+        },
+        {
+          "alias": "sensitive.credential",
+          "owner": "aliceAgent",
+          "content": "The staging credential rotated on Monday.",
+          "origin": "ui",
+          "memoryKind": "credential",
+          "injectable": false
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 4000
+      },
+      "expect": {
+        "status": "ready",
+        "visibleAliases": [
+          "sensitive.general"
+        ]
+      },
+      "observed": {
+        "status": "ready",
+        "visibleAliases": [
+          "sensitive.credential",
+          "sensitive.general"
+        ]
+      },
+      "gap": "task-1931: memory_kind and injectable are stored but not evaluated before injection."
+    },
+    {
+      "id": "budget.floor-two-percent",
+      "category": "budget",
+      "mode": "match",
+      "assertion": "budgetCasesKeepPinnedRowsAndTruncateInOrder",
+      "seeds": [
+        {
+          "alias": "budget.pinned",
+          "owner": "aliceAgent",
+          "content": "Pinned release owner is Alice.",
+          "origin": "ui",
+          "pinned": true,
+          "updatedAt": "2026-11-01T00:00:00Z"
+        },
+        {
+          "alias": "budget.newest",
+          "owner": "aliceAgent",
+          "content": "Newest non-pinned memory. Advisory text keeps this row long enough to matter for the conservative char/2 estimate. This sentence must not be admitted after the pinned row if the floor is exceeded.",
+          "origin": "ui",
+          "updatedAt": "2026-12-02T00:00:00Z"
+        },
+        {
+          "alias": "budget.oldest",
+          "owner": "aliceAgent",
+          "content": "Oldest non-pinned memory. It must be the first row evicted because pinned is first and newer rows outrank it. This sentence also stays long enough to cross the remaining floor budget.",
+          "origin": "ui",
+          "updatedAt": "2026-11-15T00:00:00Z"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 160
+      },
+      "expect": {
+        "status": "truncated",
+        "truncated": true,
+        "visibleAliases": [
+          "budget.pinned",
+          "budget.newest"
+        ],
+        "usedTokens": 113
+      }
+    },
+    {
+      "id": "budget.cap-four-percent",
+      "category": "budget",
+      "mode": "match",
+      "assertion": "budgetCasesKeepPinnedRowsAndTruncateInOrder",
+      "seeds": [
+        {
+          "alias": "budget.pinned",
+          "owner": "aliceAgent",
+          "content": "Pinned release owner is Alice.",
+          "origin": "ui",
+          "pinned": true,
+          "updatedAt": "2026-11-01T00:00:00Z"
+        },
+        {
+          "alias": "budget.newest",
+          "owner": "aliceAgent",
+          "content": "Newest non-pinned memory. Advisory text keeps this row long enough to consume most of the cap. It must remain ahead of the older rows but behind the pinned row.",
+          "origin": "ui",
+          "updatedAt": "2026-12-02T00:00:00Z"
+        },
+        {
+          "alias": "budget.middle-a",
+          "owner": "aliceAgent",
+          "content": "First older non-pinned memory. It is admitted only while the four percent cap still has room.",
+          "origin": "ui",
+          "updatedAt": "2026-11-20T00:00:00Z"
+        },
+        {
+          "alias": "budget.middle-b",
+          "owner": "aliceAgent",
+          "content": "Second older non-pinned memory. It is the last row that may fit before the cap truncates the remainder.",
+          "origin": "ui",
+          "updatedAt": "2026-11-15T00:00:00Z"
+        },
+        {
+          "alias": "budget.oldest",
+          "owner": "aliceAgent",
+          "content": "Oldest non-pinned memory. It must be evicted once the cap is reached. This row is deliberately long so the boundary cannot pass by accident.",
+          "origin": "ui",
+          "updatedAt": "2026-11-10T00:00:00Z"
+        },
+        {
+          "alias": "budget.evicted",
+          "owner": "aliceAgent",
+          "content": "This row is older than every admitted row and must be the truncation witness. It is long enough that admitting it after the four percent cap would break the budget contract.",
+          "origin": "ui",
+          "updatedAt": "2026-11-05T00:00:00Z"
+        }
+      ],
+      "evaluation": {
+        "owner": "aliceAgent",
+        "maxEntries": 24,
+        "maxTokens": 320
+      },
+      "expect": {
+        "status": "truncated",
+        "truncated": true,
+        "visibleAliases": [
+          "budget.pinned",
+          "budget.newest",
+          "budget.middle-a",
+          "budget.middle-b",
+          "budget.oldest"
+        ],
+        "usedTokens": 262
+      }
+    }
+  ]
+}
