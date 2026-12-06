@@ -78,6 +78,27 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.equals("PassiveMemoryJudge")) {
             return "principal";
         }
+        // task-2006 (D-2009): the structured write face lives in `cp.service` next to the memory
+        // family (`AgentMemory*`, which the "Agent" prefix above already sends to `principal`).
+        // Its only callers are AgentMemoryService and the passive writer, so it joins the same
+        // slice. Without this the architecture import aborts with "Unassigned mixed-package
+        // production type: ...MemoryWriteService$ExplicitWrite" (and Ref/RefTuple siblings).
+        if (name.startsWith("MemoryWriteService") || name.startsWith("MemoryRef")) {
+            return "principal";
+        }
+        // MULTIUSER-001 (f86ba8389): account lifecycle, usage aggregates and the hard-quota guard
+        // share the instance-level identity/account surface — the same slice as User/InstanceOwner
+        // above. The "Multiuser" prefix (not "User") is why the rule needs its own registration;
+        // without it the import aborts on MultiuserUsageService$Usage.
+        if (name.startsWith("Multiuser")) {
+            return "auth";
+        }
+        // task-2010 (D-2006): the single-notebook row moved from cp.scratchpad into cp.entity, a
+        // MIXED package, so the scratchpad slice no longer matches it by package. It is the same
+        // capability (one private notebook per principal), so it joins the scratchpad slice.
+        if (name.startsWith("Scratchpad")) {
+            return "scratchpad";
+        }
         if (name.startsWith("ContextTemplate")) {
             return "context";
         }
@@ -126,6 +147,13 @@ final class CpModuleAssignment implements SliceAssignment {
         // Hook seams keep their implementations in the policy family. The session-facing advice
         // trigger stays in chat (`chat.AdviceMergeService`).
         if (name.startsWith("Hook")) {
+            return "policy";
+        }
+        // task-1912: the three assembled-surface advisors are HookAdvisor implementations that live
+        // in `cp.service`, not `cp.policy`. "Context" would otherwise send ContextGuardAdvisor to the
+        // context slice, splitting one hook family; they belong with the hook seam.
+        if (name.startsWith("ContextGuardAdvisor") || name.startsWith("ToolGuardAdvisor")
+                || name.startsWith("SkillGuardAdvisor")) {
             return "policy";
         }
         // PLAN-0610: the dynamic RBAC slice (roles / grant_preset_atoms / grant_preset_bindings) is part of the
