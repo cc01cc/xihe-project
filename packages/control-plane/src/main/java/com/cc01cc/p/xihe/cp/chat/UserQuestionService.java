@@ -6,6 +6,7 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.UserQuestion;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -16,6 +17,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
+import com.cc01cc.p.xihe.cp.trigger.DecisionGuardGrantReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -143,6 +145,19 @@ public class UserQuestionService {
      * {@code LoginAttemptService}/{@code ResourceGovernor}.
      */
     private final Clock clock;
+
+    /**
+     * task-1913: the explicit {@code DECIDE_ON_BEHALF} grant reader for the on-behalf answer
+     * path. Null in the mocked unit lanes, where the addressee rule alone applies (fail closed,
+     * never widen) — the same seam pattern as {@code requesterAuthority}.
+     */
+    private DecisionGuardGrantReader decisionGuardGrants;
+
+    /** task-1913: Spring wiring of the grant reader; unused in the clock/test constructors. */
+    @Autowired(required = false)
+    public void setDecisionGuardGrants(DecisionGuardGrantReader decisionGuardGrants) {
+        this.decisionGuardGrants = decisionGuardGrants;
+    }
 
     /**
      * Spring's entry point. The {@code @Autowired} is required because the clock seam below adds a
@@ -394,6 +409,74 @@ public class UserQuestionService {
                 + " reason=answer_after_deadline", questionId);
         throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_EXPIRED",
                 "This question has expired");
+    }
+
+    /**
+     * task-1913: answers a pending question on behalf of its addressee.
+     *
+     * <p>This is the ONLY delegated answer path, and it is strictly narrower than {@link
+     * #answer}: the caller must act for the question's own addressee, that user must own an
+     * explicit enabled {@code DECIDE_ON_BEHALF} grant for the guard principal, and the row must
+     * still be pending. The normal addressee answer path and its semantics are untouched.</p>
+     *
+     * <p>The audit row keeps the acting principal as {@code userId} and records {@code
+     * on_behalf_of_user_id} separately (V264), so "the guard answered" and "for whom" are both
+     * durable facts. Delegated answers to other users' questions are refused with the same
+     * uniform 404 as a missing row.</p>
+     *
+     * @param questionId    the pending question
+     * @param guardPrincipalId the acting guard principal
+     * @param onBehalfOfUserId the represented user; must equal the question's addressee
+     * @param answer        the answer body
+     * @param workspaceId   the workspace the event named (must match the run's workspace)
+     */
+    @Transactional
+    public UserQuestion answerOnBehalf(UUID questionId, String guardPrincipalId,
+            String onBehalfOfUserId, String answer, String workspaceId) {
+        UUID guardPrincipal = parseUserId(guardPrincipalId);
+        UUID represented = parseUserId(onBehalfOfUserId);
+        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionService::notFound);
+        if (!represented.equals(row.getAddresseeUserId())) {
+            throw notFound();
+        }
+        if (!hasDecisionGrant(guardPrincipal, represented, workspaceId)) {
+            throw notFound();
+        }
+        String body = requireAnswer(answer);
+        Instant now = clock.instant();
+        if (questions.markAnswered(questionId, body, now) != 1) {
+            throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_ALREADY_SETTLED",
+                    "This question was already settled");
+        }
+        boolean resumed = dispatchQueueService.resumeQuestionOrPark(row, body);
+        row.setState(UserQuestion.STATE_ANSWERED);
+        row.setAnswer(body);
+        row.setSettledAt(now);
+        audit.recordDurableChange(guardPrincipal.toString(), null, "user_question_answered",
+                "user_question", questionId.toString(), auditDetail(row, body.length()),
+                represented);
+        logger.info("[LIFECYCLE] service=cp event=run_question_answered_on_behalf questionId={}"
+                        + " sessionId={} runId={} answerLength={} resumed={}",
+                questionId, row.getSessionId(), row.getRunId(), body.length(), resumed);
+        return row;
+    }
+
+    /**
+     * True when this guard holds an explicit, enabled {@code DECIDE_ON_BEHALF} grant for the
+     * represented user in this workspace. A missing reader (mocked unit lanes) fails closed.
+     */
+    private boolean hasDecisionGrant(UUID guardPrincipal, UUID represented, String workspaceId) {
+        if (decisionGuardGrants == null || workspaceId == null || workspaceId.isBlank()) {
+            return false;
+        }
+        try {
+            return decisionGuardGrants
+                    .grantFor(guardPrincipal, TriggerTypes.EventType.USER_QUESTION_ASKED,
+                            UUID.fromString(workspaceId), represented)
+                    .isPresent();
+        } catch (RuntimeException invalid) {
+            return false;
+        }
     }
 
     /** True when the row's {@code expires_at} is at or before {@code at} (the answer CAS predicate). */
