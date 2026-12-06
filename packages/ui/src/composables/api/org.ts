@@ -8,6 +8,15 @@ export interface ApiOrgUnitNode {
     parentId: string | null;
     depth: number;
     hasChildren: boolean;
+    /**
+     * task-1909: `root` / `central` / `team`, from `org_units.kind`.
+     *
+     * Optional because the field is newer than the wire contract (task-2009 owns the OpenAPI
+     * update): a response that predates it, or a fixture that does not model kinds, simply omits
+     * it. Absence is never treated as a fourth value — the tree renders the plain label for an
+     * unknown kind, exactly as it did before the column existed.
+     */
+    kind?: "root" | "central" | "team" | null;
 }
 export interface ApiOrgUnitMember {
     memberKind: "human" | "agent_principal";

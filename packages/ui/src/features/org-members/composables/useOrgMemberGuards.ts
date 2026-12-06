@@ -73,6 +73,15 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         return superAdminIds.value.has(member.memberId) || isSelfSuperAdmin(member);
     }
 
+    /**
+     * task-1909 ⑥：守卫是内建系统预置（`origin=SYSTEM_PRESET`），不是普通用户账号。
+     * 只认服务端 `origin` 投影，不按 `memberKind`、显示名或 id 前缀推断 —— 人类成员永远
+     * 没有 `origin`，普通智能体是 `USER`，两者都不该被标成系统预置。
+     */
+    function isSystemPreset(member: ApiOrgUnitMember): boolean {
+        return member.memberKind === "agent_principal" && member.origin === "SYSTEM_PRESET";
+    }
+
     function permissionGuardReason(): string {
         if (
             options.auth.selfPermissionsStatus === "idle" ||
@@ -157,6 +166,7 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
     return {
         isSelf,
         isSuperAdmin,
+        isSystemPreset,
         moveReason,
         removeReason,
         roleReason,

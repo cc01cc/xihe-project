@@ -110,6 +110,10 @@ export const messages = {
             kindHuman: "人类",
             kindAgent: "智能体",
             superAdminBadge: "实例超管",
+            // task-1909 ⑤：组织树区分中枢组与业务组；kind 本身不可改，只做显示。
+            kindCentralBadge: "中枢组",
+            kindCentralTitle: "中枢组：其上的授权不会自动继承到下级业务组。",
+            kindTeamTitle: "业务组：普通组织单元。",
             selectUnit: "在左栏选择单元。",
             expand: "展开下级",
             collapse: "收起下级",
@@ -416,6 +420,10 @@ export const messages = {
             kindHuman: "Human",
             kindAgent: "Agent",
             superAdminBadge: "Instance super admin",
+            kindCentralBadge: "Central group",
+            kindCentralTitle:
+                "Central group: grants above it do not inherit down into the business groups.",
+            kindTeamTitle: "Business unit: an ordinary organization unit.",
             selectUnit: "Select a unit on the left.",
             expand: "Expand sub-units",
             collapse: "Collapse sub-units",

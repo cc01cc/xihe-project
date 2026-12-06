@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { ChevronDown, ChevronRight, Pencil, Plus, Search } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Tree, TreeItem } from "../../../components/ui/tree";
+import { Badge } from "../../../components/ui/badge";
 import { useOrgUnitTree, type OrgTreeItem } from "../composables/useOrgUnitTree";
 import { api, type ApiOrgUnitNode } from "../../../composables/api";
 import { toOrgWriteProblem, type OrgWriteProblemView } from "../composables/useOrgUnitWrites";
@@ -589,6 +590,26 @@ function retryChildren(item: OrgTreeItem) {
                             >
                                 {{ fi.value.label }}
                             </button>
+                            <!--
+                                task-1909 ⑤：中枢组与业务组在树上有可辨标识。只做显示，
+                                kind 本身不可改（重命名照旧走 dblclick/F2）。
+                                未知/缺省的 kind 不渲染任何标识，保持 1909 之前的外观。
+                            -->
+                            <span
+                                v-if="fi.value.unit.kind === 'central'"
+                                class="shrink-0"
+                                :data-testid="'org-tree-kind-' + fi.value.key"
+                                :data-kind="fi.value.unit.kind ?? 'unknown'"
+                                :title="
+                                    fi.value.unit.kind === 'central'
+                                        ? t('orgMembers.kindCentralTitle')
+                                        : t('orgMembers.kindTeamTitle')
+                                "
+                            >
+                                <Badge variant="outline">
+                                    {{ t("orgMembers.kindCentralBadge") }}
+                                </Badge>
+                            </span>
                             <span
                                 v-if="actionsVisible(fi.value)"
                                 class="absolute end-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded bg-card/90 px-0.5 transition"

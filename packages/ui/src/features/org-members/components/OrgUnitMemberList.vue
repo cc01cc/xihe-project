@@ -216,6 +216,7 @@ function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }>
 const {
     isSelf,
     isSuperAdmin,
+    isSystemPreset,
     moveReason,
     removeReason,
     roleReason,
@@ -565,6 +566,19 @@ const errorDesc = computed(() =>
                                 :data-testid="'org-member-super-' + row.memberId"
                             >
                                 {{ t("orgMembers.superAdminBadge") }}
+                            </Badge>
+                            <!--
+                                task-1909 ⑥：守卫是内建系统预置，不是普通智能体成员。
+                                徽标只认服务端 `origin`（`SYSTEM_PRESET`），与超管徽标正交：
+                                一名成员可以既是实例超管又是系统预置，两枚徽标同时成立。
+                            -->
+                            <Badge
+                                v-if="isSystemPreset(row)"
+                                variant="secondary"
+                                class="shrink-0"
+                                :data-testid="'org-member-preset-' + row.memberId"
+                            >
+                                {{ t("agentPrincipalDetail.originSystemPreset") }}
                             </Badge>
                         </div>
                     </template>
