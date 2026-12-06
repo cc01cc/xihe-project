@@ -15,7 +15,7 @@ public class AgentUserDataConsentService {
 
     private static final int RESOURCE_ID_LIMIT = 200;
     static final java.util.Set<String> RESOURCE_TYPES =
-            java.util.Set.of("memory", "calendar_event", "scratchpad_note");
+            java.util.Set.of("memory", "calendar_event", "scratchpad_notebook");
 
     private final AgentUserDataConsentStore store;
     private final AgentPrincipalRepository principals;

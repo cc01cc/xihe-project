@@ -37,14 +37,22 @@ public final class McpProxyConstants {
     public static final Set<String> CP_OWNED_TEAM_TASK_TOOLS = Set.of(
             TEAM_TASK_CREATE_TOOL, TEAM_TASK_LIST_TOOL, TEAM_TASK_GET_TOOL, TEAM_TASK_UPDATE_TOOL);
 
-    public static final String SCRATCHPAD_WRITE_TOOL = "scratchpad_write";
+    public static final String SCRATCHPAD_APPEND_TOOL = "scratchpad_append";
+
+    public static final String SCRATCHPAD_IMPORT_TOOL = "scratchpad_import";
+
+    public static final String SCRATCHPAD_REPLACE_RANGE_TOOL = "scratchpad_replace_range";
+
+    public static final String SCRATCHPAD_CLEAR_TOOL = "scratchpad_clear";
 
     public static final String SCRATCHPAD_READ_TOOL = "scratchpad_read";
 
-    public static final String SCRATCHPAD_SEARCH_TOOL = "scratchpad_search";
+    public static final String SCRATCHPAD_OVERVIEW_TOOL = "scratchpad_overview";
 
+    /** D-2006: one notebook, six explicit verbs; the multi-note write/read/search set is gone. */
     public static final Set<String> CP_OWNED_SCRATCHPAD_TOOLS = Set.of(
-            SCRATCHPAD_WRITE_TOOL, SCRATCHPAD_READ_TOOL, SCRATCHPAD_SEARCH_TOOL);
+            SCRATCHPAD_APPEND_TOOL, SCRATCHPAD_IMPORT_TOOL, SCRATCHPAD_REPLACE_RANGE_TOOL,
+            SCRATCHPAD_CLEAR_TOOL, SCRATCHPAD_READ_TOOL, SCRATCHPAD_OVERVIEW_TOOL);
 
     public static final String TOOLS_LIST_PROBE_BODY =
             "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1,\"params\":{}}";

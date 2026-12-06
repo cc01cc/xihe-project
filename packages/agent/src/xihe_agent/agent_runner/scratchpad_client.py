@@ -11,14 +11,24 @@ from loguru import logger
 
 from xihe_agent.adapters.mcp_client import MCPClientManager, _context_headers, _resolve_tool_wait
 from xihe_agent.adapters.scratchpad_tools import (
+    ScratchpadAppendTool,
+    ScratchpadClearTool,
     ScratchpadClient,
+    ScratchpadImportTool,
+    ScratchpadOverviewTool,
     ScratchpadReadTool,
-    ScratchpadSearchTool,
-    ScratchpadWriteTool,
+    ScratchpadReplaceRangeTool,
 )
 from xihe_agent.interfaces.tool import BaseAgentTool
 
-SCRATCHPAD_TOOLS = frozenset({"scratchpad_write", "scratchpad_read", "scratchpad_search"})
+SCRATCHPAD_TOOLS = frozenset({
+    "scratchpad_append",
+    "scratchpad_import",
+    "scratchpad_replace_range",
+    "scratchpad_clear",
+    "scratchpad_read",
+    "scratchpad_overview",
+})
 MCP_PATH = "/api/v1/mcp"
 
 
@@ -78,9 +88,13 @@ def build_scratchpad_client(
         if not isinstance(structured, Mapping):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
         response = dict(structured)
-        if tool == "scratchpad_search" and not isinstance(response.get("notes"), list):
+        # Every notebook tool answers with the same metadata block; a write also rolls the
+        # revision. Only the shape that every verb promises is required here.
+        if not isinstance(response.get("revision"), int) or isinstance(
+            response.get("revision"), bool
+        ):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
-        if tool != "scratchpad_search" and not isinstance(response.get("id"), str):
+        if tool == "scratchpad_read" and not isinstance(response.get("text"), str):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
         return {"status": "ok", **response}
 
@@ -88,4 +102,11 @@ def build_scratchpad_client(
 
 
 def scratchpad_tool_faces() -> list[BaseAgentTool]:
-    return [ScratchpadWriteTool(), ScratchpadReadTool(), ScratchpadSearchTool()]
+    return [
+        ScratchpadAppendTool(),
+        ScratchpadImportTool(),
+        ScratchpadReplaceRangeTool(),
+        ScratchpadClearTool(),
+        ScratchpadReadTool(),
+        ScratchpadOverviewTool(),
+    ]

@@ -82,7 +82,8 @@ public final class ToolDescriptorRegistry {
             "spawn_agent", "acquire_credential", "skill_read",
             "git_status", "git_diff", "git_log",
             "team_task_create", "team_task_list", "team_task_get", "team_task_update",
-            "scratchpad_write", "scratchpad_read", "scratchpad_search");
+            "scratchpad_append", "scratchpad_import", "scratchpad_replace_range",
+            "scratchpad_clear", "scratchpad_read", "scratchpad_overview");
 
     private ToolDescriptorRegistry() {
     }

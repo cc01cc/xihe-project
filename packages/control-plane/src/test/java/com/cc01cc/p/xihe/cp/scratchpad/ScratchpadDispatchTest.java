@@ -69,7 +69,7 @@ class ScratchpadDispatchTest {
 
         ResponseEntity<String> response = dispatch.dispatchCpOwnedScratchpad(
                 CALL_BODY, runHeaders(), "session-1", null, "not-a-uuid", "scratchpad_read",
-                Map.of("noteId", "n-1"), null, null);
+                Map.of("mode", "lines"), null, null);
 
         JsonNode root = MAPPER.readTree(response.getBody());
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -84,7 +84,7 @@ class ScratchpadDispatchTest {
         ResponseEntity<String> response = dispatch.dispatchCpOwnedScratchpad(
                 CALL_BODY, new org.springframework.http.HttpHeaders(), "session-1", null,
                 "66666666-6666-6666-6666-666666666666", "scratchpad_read",
-                Map.of("noteId", "n-1"), null, null);
+                Map.of("mode", "lines"), null, null);
 
         JsonNode root = MAPPER.readTree(response.getBody());
         assertTrue(root.path("result").path("isError").asBoolean());
@@ -101,7 +101,7 @@ class ScratchpadDispatchTest {
         ResponseEntity<String> response = dispatch.dispatchCpOwnedScratchpad(
                 CALL_BODY, headers, "session-1", null,
                 "66666666-6666-6666-6666-666666666666", "scratchpad_read",
-                Map.of("noteId", "n-1"), null, null);
+                Map.of("mode", "lines"), null, null);
 
         JsonNode root = MAPPER.readTree(response.getBody());
         assertTrue(root.path("result").path("isError").asBoolean());
@@ -116,18 +116,19 @@ class ScratchpadDispatchTest {
         when(chatRunStatusReadService.agentPrincipalIdByRunId(RUN_ID.toString()))
                 .thenReturn(Optional.of(PRINCIPAL_ID));
         when(scratchpadService.runAgentTool(eq("scratchpad_read"), eq(PRINCIPAL_ID), eq(workspace),
-                eq(Map.of("noteId", "n-1")))).thenReturn(Map.of("id", "n-1", "body", "visible"));
+                eq(Map.of("mode", "lines"))))
+                .thenReturn(Map.of("id", "n-1", "text", "1\tvisible", "revision", 0L));
 
         ResponseEntity<String> response = dispatch.dispatchCpOwnedScratchpad(
                 CALL_BODY, runHeaders(), "session-1", null, workspace.toString(), "scratchpad_read",
-                Map.of("noteId", "n-1"), null, null);
+                Map.of("mode", "lines"), null, null);
 
         JsonNode structured = MAPPER.readTree(response.getBody())
                 .path("result").path("structuredContent");
         assertFalse(MAPPER.readTree(response.getBody()).path("result").path("isError").asBoolean());
-        assertEquals("n-1", structured.path("id").asText());
+        assertEquals("1\tvisible", structured.path("text").asText());
         verify(scratchpadService).runAgentTool(eq("scratchpad_read"), eq(PRINCIPAL_ID), eq(workspace),
-                eq(Map.of("noteId", "n-1")));
+                eq(Map.of("mode", "lines")));
     }
 
     private static org.springframework.http.HttpHeaders runHeaders() {

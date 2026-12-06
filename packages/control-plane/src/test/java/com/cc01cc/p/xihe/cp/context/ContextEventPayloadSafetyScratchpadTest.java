@@ -44,7 +44,7 @@ class ContextEventPayloadSafetyScratchpadTest {
     }
 
     @Test
-    void searchResultsNeverPersistAnyNoteBodies() {
+    void readResultsNeverPersistNotebookBodies() {
         ObjectNode note = MAPPER.createObjectNode();
         note.put("id", "11111111-1111-1111-1111-111111111111");
         note.put("title", "private title");
@@ -52,7 +52,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         ObjectNode result = MAPPER.createObjectNode();
         result.set("notes", MAPPER.createArrayNode().add(note));
         ObjectNode payload = MAPPER.createObjectNode();
-        payload.put("toolName", "scratchpad_search");
+        payload.put("toolName", "scratchpad_append");
         payload.set("result", result);
 
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
@@ -67,7 +67,7 @@ class ContextEventPayloadSafetyScratchpadTest {
     void toolRoleBodyIsReplacedWithWithheldMetadata() {
         ObjectNode message = MAPPER.createObjectNode();
         message.put("role", "tool");
-        message.put("tool_name", "scratchpad_write");
+        message.put("tool_name", "scratchpad_append");
         message.put("content", PRIVATE_BODY);
         ObjectNode payload = MAPPER.createObjectNode();
         payload.set("message", message);
@@ -87,7 +87,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("schemaVersion", 2);
         payload.put("toolCallId", "call-scratchpad");
-        payload.put("toolName", "scratchpad_write");
+        payload.put("toolName", "scratchpad_append");
         payload.set("arguments", arguments);
 
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
@@ -95,7 +95,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertFalse(safe.toString().contains("private title"));
         assertEquals("call-scratchpad", safe.path("toolCallId").asText());
-        assertEquals("scratchpad_write", safe.path("toolName").asText());
+        assertEquals("scratchpad_append", safe.path("toolName").asText());
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER,
                 safe.path("arguments").asText());
     }
@@ -171,7 +171,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         ObjectNode payload = MAPPER.createObjectNode()
                 .put("schemaVersion", 2)
                 .put("toolCallId", "call-durable")
-                .put("toolName", "scratchpad_write");
+                .put("toolName", "scratchpad_append");
         payload.set("arguments", arguments);
 
         JsonNode sanitized = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
@@ -189,7 +189,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         assertTrue(argumentsNode.toString()
                 .contains(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER));
         assertFalse(argumentsNode.toString().contains(PRIVATE_BODY));
-        assertEquals("scratchpad_write", messages.get(0).path("tool_calls").get(0)
+        assertEquals("scratchpad_append", messages.get(0).path("tool_calls").get(0)
                 .path("tool_name").asText());
     }
 
@@ -197,7 +197,7 @@ class ContextEventPayloadSafetyScratchpadTest {
     void unpairedScratchpadDeclarationDegradesToPlaceholderNotArguments() throws Exception {
         var events = mock(EventStoreService.class);
         ObjectNode payload = MAPPER.createObjectNode()
-                .put("toolName", "scratchpad_write");
+                .put("toolName", "scratchpad_append");
         payload.set("arguments", MAPPER.createObjectNode().put("body", PRIVATE_BODY));
         var event = new ContextEvent("session", "ws", "user", "tool.called", 1L,
                 MAPPER.writeValueAsString(

@@ -204,7 +204,8 @@ public class McpProxyDispatch {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_WORKSPACE_ID",
                         "Workspace id must be a UUID");
             }
-            Map<String, Object> output = scratchpadService.runAgentTool(toolName, principalId, workspace, arguments);
+            Map<String, Object> output = scratchpadService.runAgentTool(
+                    toolName, principalId, workspace, arguments);
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, output, null);
             audit.record(sessionId, toolName, "allow", "ownerPrincipalId=" + principalId);
         } catch (CpApiException error) {

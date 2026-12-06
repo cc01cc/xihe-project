@@ -19,9 +19,7 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_LIST_TO
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_GET_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS;
-import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_WRITE_TOOL;
-import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_READ_TOOL;
-import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.SCRATCHPAD_SEARCH_TOOL;
+import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_SCRATCHPAD_TOOLS;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TOOLS_LIST_PROBE_BODY;
 
 import tools.jackson.databind.JsonNode;
@@ -330,10 +328,9 @@ public class McpProxyCatalog {
             mapping.putAll(Map.of(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID));
             result.addAll(List.of(ToolDefinitions.teamTaskCreate(), ToolDefinitions.teamTaskList(),
                     ToolDefinitions.teamTaskGet(), ToolDefinitions.teamTaskUpdate()));
-            mapping.putAll(Map.of(SCRATCHPAD_WRITE_TOOL, CP_MCP_SERVER_ID,
-                    SCRATCHPAD_READ_TOOL, CP_MCP_SERVER_ID, SCRATCHPAD_SEARCH_TOOL, CP_MCP_SERVER_ID));
-            result.addAll(List.of(ToolDefinitions.scratchpadWrite(), ToolDefinitions.scratchpadRead(),
-                    ToolDefinitions.scratchpadSearch()));
+            // task-2010: one notebook, six verbs; the seed set and the definitions stay in one place.
+            CP_OWNED_SCRATCHPAD_TOOLS.forEach(name -> mapping.put(name, CP_MCP_SERVER_ID));
+            result.addAll(ToolDefinitions.scratchpadTools());
         }
         String listBody = TOOLS_LIST_PROBE_BODY;
         ResponseEntity<String> sysResp = transport.forwardToRuntime(

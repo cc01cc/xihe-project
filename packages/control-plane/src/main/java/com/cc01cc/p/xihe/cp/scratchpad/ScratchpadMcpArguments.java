@@ -10,11 +10,23 @@ import org.springframework.http.HttpStatus;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * The MCP layer refuses unknown / retired fields before dispatch: the notebook tool set replaced
+ * the multi-note verbs, and an old client argument shape must read as INVALID_ARGUMENTS rather
+ * than being half-interpreted by the service.
+ */
 public final class ScratchpadMcpArguments {
 
-    private static final Set<String> WRITE_FIELDS = Set.of("noteId", "revision", "title", "body", "refs");
-    private static final Set<String> READ_FIELDS = Set.of("noteId");
-    private static final Set<String> SEARCH_FIELDS = Set.of("query", "limit");
+    private static final Set<String> APPEND_FIELDS =
+            Set.of("revision", "operationKey", "body", "ttlDays");
+    private static final Set<String> REPLACE_FIELDS =
+            Set.of("revision", "operationKey", "startLine", "endLine", "body", "ttlDays");
+    private static final Set<String> CLEAR_FIELDS = Set.of("revision", "operationKey", "ttlDays");
+    private static final Set<String> IMPORT_FIELDS =
+            Set.of("revision", "operationKey", "fileId", "ttlDays");
+    private static final Set<String> READ_FIELDS = Set.of(
+            "mode", "fromLine", "fromParagraph", "maxLines", "maxParagraphs",
+            "everyN", "query", "cursorRevision", "cursorLine", "cursorParagraph");
 
     private ScratchpadMcpArguments() {
     }
@@ -26,12 +38,7 @@ public final class ScratchpadMcpArguments {
                 throw invalid("Scratchpad tool arguments must be a JSON object");
             }
             Map<String, Object> values = mapper.convertValue(args, new TypeReference<>() { });
-            Set<String> allowed = switch (toolName) {
-                case "scratchpad_write" -> WRITE_FIELDS;
-                case "scratchpad_read" -> READ_FIELDS;
-                case "scratchpad_search" -> SEARCH_FIELDS;
-                default -> Set.of();
-            };
+            Set<String> allowed = allowedFields(toolName);
             if (!allowed.containsAll(values.keySet())) {
                 throw invalid("Scratchpad tool arguments contain unsupported fields");
             }
@@ -40,6 +47,18 @@ public final class ScratchpadMcpArguments {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
                     "Tool arguments must be valid JSON", error);
         }
+    }
+
+    private static Set<String> allowedFields(String toolName) {
+        return switch (toolName) {
+            case "scratchpad_append" -> APPEND_FIELDS;
+            case "scratchpad_replace_range" -> REPLACE_FIELDS;
+            case "scratchpad_clear" -> CLEAR_FIELDS;
+            case "scratchpad_import" -> IMPORT_FIELDS;
+            case "scratchpad_read" -> READ_FIELDS;
+            case "scratchpad_overview" -> Set.of();
+            default -> throw invalid("Unknown Scratchpad tool");
+        };
     }
 
     private static CpApiException invalid(String message) {

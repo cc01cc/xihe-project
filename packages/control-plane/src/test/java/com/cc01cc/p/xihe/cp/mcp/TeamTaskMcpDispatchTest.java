@@ -158,9 +158,12 @@ class TeamTaskMcpDispatchTest {
         seeded.put("team_task_list", "__cp__");
         seeded.put("team_task_get", "__cp__");
         seeded.put("team_task_update", "__cp__");
-        seeded.put("scratchpad_write", "__cp__");
+        seeded.put("scratchpad_append", "__cp__");
+        seeded.put("scratchpad_import", "__cp__");
+        seeded.put("scratchpad_replace_range", "__cp__");
+        seeded.put("scratchpad_clear", "__cp__");
         seeded.put("scratchpad_read", "__cp__");
-        seeded.put("scratchpad_search", "__cp__");
+        seeded.put("scratchpad_overview", "__cp__");
         toolTimeoutService.putMapping(WS, seeded);
     }
 
@@ -261,37 +264,42 @@ class TeamTaskMcpDispatchTest {
                 .path("enum");
         assertEquals(6, actionEnum.size(), "six lifecycle verbs frozen");
         assertTrue(byName.get("team_task_list").path("inputSchema").path("properties").isEmpty());
-        for (String name : new String[]{"scratchpad_write", "scratchpad_read", "scratchpad_search"}) {
+        for (String name : new String[]{"scratchpad_append", "scratchpad_import",
+                "scratchpad_replace_range", "scratchpad_clear", "scratchpad_read",
+                "scratchpad_overview"}) {
             assertTrue(byName.containsKey(name), "tools/list must surface " + name);
         }
-        assertTrue(byName.get("scratchpad_write").path("inputSchema").path("oneOf").size() >= 2);
+        assertTrue(byName.get("scratchpad_append").path("inputSchema")
+                .path("required").toString().contains("operationKey"));
+        assertTrue(byName.get("scratchpad_replace_range").path("inputSchema")
+                .path("required").toString().contains("startLine"));
     }
 
     @Test
-    void scratchpadWriteUsesTheAgentPrincipalResolvedFromTheRun() throws Exception {
-        when(scratchpadService.runAgentTool(eq("scratchpad_write"),
+    void scratchpadAppendUsesTheAgentPrincipalResolvedFromTheRun() throws Exception {
+        when(scratchpadService.runAgentTool(eq("scratchpad_append"),
                 eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap()))
-                .thenReturn(Map.of("id", NOTE_ID, "body", "explicit tool output"));
+                .thenReturn(Map.of("id", NOTE_ID, "revision", 1L));
 
-        JsonNode structured = structured(handle(callBody("scratchpad_write",
-                "{\"title\":\"draft\",\"body\":\"private text\"}")));
+        JsonNode structured = structured(handle(callBody("scratchpad_append",
+                "{\"revision\":0,\"operationKey\":\"append-1\",\"body\":\"private text\"}")));
 
         assertEquals(NOTE_ID, structured.path("id").asText());
-        verify(scratchpadService).runAgentTool(eq("scratchpad_write"),
+        verify(scratchpadService).runAgentTool(eq("scratchpad_append"),
                 eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap());
     }
 
     @Test
-    void scratchpadSearchDispatchesThroughThePrivateOwnerService() throws Exception {
-        when(scratchpadService.runAgentTool(eq("scratchpad_search"),
+    void scratchpadReadDispatchesThroughThePrivateOwnerService() throws Exception {
+        when(scratchpadService.runAgentTool(eq("scratchpad_read"),
                 eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap()))
-                .thenReturn(Map.of("notes", List.of(Map.of("id", NOTE_ID, "body", "explicit search result"))));
+                .thenReturn(Map.of("id", NOTE_ID, "text", "1\tline one", "revision", 0L));
 
-        JsonNode structured = structured(handle(callBody("scratchpad_search", "{\"query\":\"draft\"}")));
+        JsonNode structured = structured(handle(callBody("scratchpad_read",
+                "{\"mode\":\"lines\",\"fromLine\":1}")));
 
-        assertTrue(structured.path("notes").isArray());
-        assertEquals(1, structured.path("notes").size());
-        verify(scratchpadService).runAgentTool(eq("scratchpad_search"),
+        assertEquals("1\tline one", structured.path("text").asText());
+        verify(scratchpadService).runAgentTool(eq("scratchpad_read"),
                 eq(java.util.UUID.fromString(PRINCIPAL_ID)), eq(java.util.UUID.fromString(WS)), anyMap());
     }
 
@@ -299,7 +307,7 @@ class TeamTaskMcpDispatchTest {
     void malformedWorkspaceIdIsACodedBadRequestNotADispatchFailure() throws Exception {
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", "not-a-uuid", callBody("scratchpad_read",
-                        "{\"noteId\":\"" + NOTE_ID + "\"}"), chatHeaders(), SESSION_ID,
+                        "{\"mode\":\"lines\"}"), chatHeaders(), SESSION_ID,
                 accessContext(SESSION_ID, true));
 
         JsonNode root = MAPPER.readTree(response.getBody());

@@ -8,9 +8,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,12 +16,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * D-2006/task-2010: one notebook, one owner. The owner is the authenticated human here; an
+ * Agent reaches the same document through the CP-owned MCP tools, where the run derives the
+ * effective owner. No route accepts a client-supplied owner or note id.
+ */
 @RestController
-@RequestMapping("/api/v1/scratchpad/notes")
+@RequestMapping("/api/v1/scratchpad/notebook")
 public class ScratchpadController {
 
     private final ScratchpadService scratchpadService;
@@ -37,112 +40,127 @@ public class ScratchpadController {
 
     @PreAuthorize("isAuthenticated()")
     @GetMapping
-    public ResponseEntity<?> list(
-            @RequestParam(value = "contextWorkspaceId", required = false) String contextWorkspaceId,
-            @RequestParam(value = "q", required = false) String query,
-            @RequestParam(value = "limit", required = false) Integer limit,
-            @RequestParam(value = "state", required = false, defaultValue = "active") String state) {
+    public ResponseEntity<?> metadata() {
         try {
             UUID owner = requireActor();
             requireSelfManage();
-            UUID context = optionalUuid(contextWorkspaceId);
-            boolean recoverable = recoverableState(state);
-            List<Map<String, Object>> notes = query == null || query.isBlank()
-                    ? scratchpadService.list(
-                            ScratchpadService.OWNER_USER, owner, context, recoverable)
-                    : scratchpadService.search(
-                            ScratchpadService.OWNER_USER, owner, context, query, limit,
-                            recoverable);
-            return ResponseEntity.ok(Map.of("notes", notes));
+            return ResponseEntity.ok(scratchpadService.metadata(
+                    ScratchpadService.OWNER_USER, owner));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @PostMapping
-    public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
+    @GetMapping("/export")
+    public ResponseEntity<?> export() {
         try {
             UUID owner = requireActor();
             requireSelfManage();
-            return ResponseEntity.status(HttpStatus.CREATED).body(scratchpadService.create(
-                    ScratchpadService.OWNER_USER, owner, optionalWorkspace(), body));
+            return ResponseEntity.ok(scratchpadService.export(
+                    ScratchpadService.OWNER_USER, owner));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @GetMapping("/{noteId}")
-    public ResponseEntity<?> read(@PathVariable String noteId) {
+    @GetMapping("/read")
+    public ResponseEntity<?> read(
+            @RequestParam(value = "mode", required = false, defaultValue = "lines") String mode,
+            @RequestParam(value = "fromLine", required = false) Integer fromLine,
+            @RequestParam(value = "fromParagraph", required = false) Integer fromParagraph,
+            @RequestParam(value = "maxLines", required = false) Integer maxLines,
+            @RequestParam(value = "maxParagraphs", required = false) Integer maxParagraphs,
+            @RequestParam(value = "everyN", required = false) Integer everyN,
+            @RequestParam(value = "query", required = false) String query,
+            @RequestParam(value = "cursorRevision", required = false) Long cursorRevision,
+            @RequestParam(value = "cursorLine", required = false) Integer cursorLine,
+            @RequestParam(value = "cursorParagraph", required = false) Integer cursorParagraph) {
         try {
             UUID owner = requireActor();
             requireSelfManage();
+            Map<String, Object> request = new LinkedHashMap<>();
+            request.put("mode", mode);
+            putIfPresent(request, "fromLine", fromLine);
+            putIfPresent(request, "fromParagraph", fromParagraph);
+            putIfPresent(request, "maxLines", maxLines);
+            putIfPresent(request, "maxParagraphs", maxParagraphs);
+            putIfPresent(request, "everyN", everyN);
+            putIfPresent(request, "query", query);
+            putIfPresent(request, "cursorRevision", cursorRevision);
+            putIfPresent(request, "cursorLine", cursorLine);
+            putIfPresent(request, "cursorParagraph", cursorParagraph);
             return ResponseEntity.ok(scratchpadService.read(
-                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId)));
+                    ScratchpadService.OWNER_USER, owner, request));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @PatchMapping("/{noteId}")
-    public ResponseEntity<?> update(@PathVariable String noteId,
-                                    @RequestBody(required = false) Map<String, Object> body) {
+    @PostMapping("/append")
+    public ResponseEntity<?> append(@RequestBody(required = false) Map<String, Object> body) {
         try {
             UUID owner = requireActor();
             requireSelfManage();
-            if (body == null || !(body.get("revision") instanceof Number revision)
-                    || revision.longValue() < 0
-                    || revision.doubleValue() != revision.longValue()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                        "revision must be a non-negative integer");
-            }
-            return ResponseEntity.ok(scratchpadService.update(
-                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId),
-                    revision.longValue(), null, body));
+            return ResponseEntity.ok(scratchpadService.append(
+                    ScratchpadService.OWNER_USER, owner, ScratchpadWire.writeRequest(body)));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @PostMapping("/{noteId}/recover")
-    public ResponseEntity<?> recover(@PathVariable String noteId,
-                                     @RequestBody(required = false) Map<String, Object> body) {
+    @PostMapping("/replace-range")
+    public ResponseEntity<?> replaceRange(@RequestBody(required = false) Map<String, Object> body) {
         try {
             UUID owner = requireActor();
             requireSelfManage();
-            return ResponseEntity.ok(scratchpadService.recover(
-                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId), body));
+            return ResponseEntity.ok(scratchpadService.replaceRange(
+                    ScratchpadService.OWNER_USER, owner, ScratchpadWire.writeRequest(body)));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @DeleteMapping("/{noteId}")
-    public ResponseEntity<?> delete(@PathVariable String noteId) {
+    @PostMapping("/clear")
+    public ResponseEntity<?> clear(@RequestBody(required = false) Map<String, Object> body) {
         try {
             UUID owner = requireActor();
             requireSelfManage();
-            scratchpadService.delete(
-                    ScratchpadService.OWNER_USER, owner, parseUuid(noteId));
-            return ResponseEntity.noContent().build();
+            return ResponseEntity.ok(scratchpadService.clear(
+                    ScratchpadService.OWNER_USER, owner, ScratchpadWire.writeRequest(body)));
         } catch (CpApiException error) {
             return problem(error);
         }
     }
 
     @PreAuthorize("isAuthenticated()")
-    @GetMapping("/{noteId}/admin-read")
-    public ResponseEntity<?> adminRead(@PathVariable String noteId,
-                                       @RequestParam("reason") String reason) {
+    @PostMapping("/import")
+    public ResponseEntity<?> importFile(@RequestBody(required = false) Map<String, Object> body) {
+        try {
+            UUID owner = requireActor();
+            requireSelfManage();
+            return ResponseEntity.ok(scratchpadService.importFile(
+                    ScratchpadService.OWNER_USER, owner, requireWorkspaceContext(),
+                    ScratchpadWire.writeRequest(body)));
+        } catch (CpApiException error) {
+            return problem(error);
+        }
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{notebookId}/admin-read")
+    public ResponseEntity<?> adminRead(
+            @PathVariable String notebookId,
+            @RequestParam("reason") String reason) {
         try {
             UUID actor = requireActor();
             requesterAuthority.requireActionAtom(ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ);
             return ResponseEntity.ok(scratchpadService.adminRead(
-                    parseUuid(noteId), reason, actor.toString()));
+                    parseUuid(notebookId), reason, actor.toString()));
         } catch (CpApiException error) {
             return problem(error);
         }
@@ -161,24 +179,19 @@ public class ScratchpadController {
         return parseUuid(actor);
     }
 
-    private UUID optionalWorkspace() {
+    private UUID requireWorkspaceContext() {
         String workspace = TenantContext.getWorkspaceId();
-        return workspace == null || workspace.isBlank() ? null : parseUuid(workspace);
+        if (workspace == null || workspace.isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_WORKSPACE_ID",
+                    "Importing a file requires an active workspace context");
+        }
+        return parseUuid(workspace);
     }
 
-    private UUID optionalUuid(String value) {
-        return value == null || value.isBlank() ? null : parseUuid(value);
-    }
-
-    private boolean recoverableState(String state) {
-        if (state == null || state.isBlank() || "active".equals(state)) {
-            return false;
+    private static void putIfPresent(Map<String, Object> target, String key, Object value) {
+        if (value != null) {
+            target.put(key, value);
         }
-        if ("recoverable".equals(state)) {
-            return true;
-        }
-        throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                "state must be active or recoverable");
     }
 
     private UUID parseUuid(String value) {

@@ -388,9 +388,13 @@ public class ToolFaceRegistry {
         builder.put("team_task_list", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_get", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_update", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
-        builder.put("scratchpad_write", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        // D-2006: one notebook per principal; all six notebook verbs share the self-manage atom.
+        builder.put("scratchpad_append", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_import", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_replace_range", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_clear", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         builder.put("scratchpad_read", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
-        builder.put("scratchpad_search", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
+        builder.put("scratchpad_overview", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         // PLAN-0497 M0 冻结：CP-owned credential delivery tool — face=credential_use,
         // STRUCTURED; authorization runs the credential_use evaluation on the
         // credential:<id> resource extracted from the tool arguments.
