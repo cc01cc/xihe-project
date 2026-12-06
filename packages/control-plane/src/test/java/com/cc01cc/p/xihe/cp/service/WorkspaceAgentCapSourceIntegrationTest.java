@@ -82,6 +82,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
     void omittedPermissionsInheritTheRoleBaseline() {
         User owner = newUser("inherit");
         grantDefaultService.ensureUserDefault(owner);
+        grantAgentBaselineAtomsToOwner(owner);
         Workspace ws = workspaceFixture.createOwnedWorkspace("CapInherit", owner.getId().toString());
         UUID principal = newPrincipal(owner, "InheritP");
 
@@ -106,6 +107,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
     void explicitEmptyCapIsZeroAndNotInheritance() {
         User owner = newUser("zero-cap");
         grantDefaultService.ensureUserDefault(owner);
+        grantAgentBaselineAtomsToOwner(owner);
         Workspace ws = workspaceFixture.createOwnedWorkspace("CapZero", owner.getId().toString());
         UUID principal = newPrincipal(owner, "ZeroP");
 
@@ -158,6 +160,7 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
     void emptyBodyInheritsWhileForeignKeysStayRejected() {
         User owner = newUser("http-cap");
         grantDefaultService.ensureUserDefault(owner);
+        grantAgentBaselineAtomsToOwner(owner);
         Workspace ws = workspaceFixture.createOwnedWorkspace("CapHttp", owner.getId().toString());
         UUID principal = newPrincipal(owner, "HttpP");
         HttpHeaders headers = headersFor(owner, ws);
@@ -261,5 +264,20 @@ class WorkspaceAgentCapSourceIntegrationTest extends AbstractReusableIntegration
                             .canonicalResource()));
         }
         return role.getId();
+    }
+
+    /**
+     * 0f1a1da85 (2026-12-04) moved SPAWN_AGENT into the ordinary agent baseline (clone stays on
+     * AGENT_DELEGATOR). The actor-side D-160 subset check therefore requires the human owner to
+     * hold it before an inherited cap can be raised; production grants it explicitly.
+     */
+    private void grantAgentBaselineAtomsToOwner(User owner) {
+        // Role names are globally unique and these tests share one migrated database.
+        String suffix = owner.getId().toString().replace("-", "").substring(0, 10).toUpperCase();
+        UUID role = roleWith("TEST_CAPSRC_BASELINE_" + suffix,
+                com.cc01cc.p.xihe.cp.policy.AtomNames.action(ToolFaceRegistry.ACTION_SPAWN_AGENT));
+        bindingRepository.save(new GrantPresetBinding(role, "user", owner.getId(),
+                AccessScope.INSTANCE, null, owner.getId()));
+        materializer.materializeSubject("user", owner.getId(), owner.getId(), null);
     }
 }

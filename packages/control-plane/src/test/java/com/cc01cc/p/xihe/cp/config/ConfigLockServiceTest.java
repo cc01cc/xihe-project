@@ -133,7 +133,9 @@ class ConfigLockServiceTest {
         assertEquals("INSTANCE_ONLY", runtime.get("instructions").notLockableReason());
 
         Map<String, ConfigLockAdminService.KeyView> logging = byKey(adminService.catalog("logging"));
-        assertEquals("NOT_OVERRIDABLE", logging.get("logLevel").notLockableReason());
+        // V201 declares logging.logLevel with layers=['instance']; the derived reason is now
+        // INSTANCE_ONLY (the earlier NOT_OVERRIDABLE came from the removed static table).
+        assertEquals("INSTANCE_ONLY", logging.get("logLevel").notLockableReason());
 
         Map<String, ConfigLockAdminService.KeyView> llm = byKey(adminService.catalog("model-config"));
         assertEquals("WHOLE_UNIT", llm.get("profile").notLockableReason());

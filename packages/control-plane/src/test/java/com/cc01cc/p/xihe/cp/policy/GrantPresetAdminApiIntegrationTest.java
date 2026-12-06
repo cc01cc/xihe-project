@@ -76,12 +76,10 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     @BeforeEach
     void resetState() {
         api = new TestRestClient(new JdkClientHttpRequestFactory());
-        api.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(org.springframework.http.HttpStatusCode statusCode) {
-                return statusCode.is5xxServerError();
-            }
-        });
+        // Spring 7 appends its own throwing handler after a custom predicate, so a custom
+        // hasError() cannot keep 4xx as a ResponseEntity. The client's dedicated seam does
+        // exactly this (4xx returned, 5xx thrown) and is covered by TestRestClientTest.
+        api.setFailOnServerErrorsOnly();
         // Custom roles from earlier cases must not survive: they would change the catalog counts.
         jdbc.update("DELETE FROM grant_preset_bindings WHERE role_id IN"
                 + " (SELECT id FROM grant_presets WHERE is_system = false)");

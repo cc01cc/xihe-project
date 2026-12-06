@@ -41,6 +41,15 @@ class ConfigServiceTest {
     private ConfigKeyRegistry configKeyRegistry;
 
     @Autowired
+    private ConfigValidator configValidator;
+
+    @Autowired
+    private LlmProfileCodec llmProfiles;
+
+    @Autowired
+    private ConfigJsoncIo configJsoncIo;
+
+    @Autowired
     private com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity;
 
     @Autowired
@@ -157,25 +166,29 @@ class ConfigServiceTest {
     }
 
     @Test
-    void defaultParticipants_shapeIsEnforcedByTheDomainSchema() {
-        // PRIMARY is not expressible (V92:95-96 unique index + D23-13 immutability) and the entry
-        // shape is closed, so an unknown role value must be refused before it could become a row.
+    void defaultParticipants_humanEntryStillCannotDefaultToTo() {
+        // task-1537: the write path no longer runs the JSON Schema; the retained participant rule
+        // is the semantic HUMAN->'to' refusal (the V92 unique index owns PHYSICAL immutability).
         String value = "[{\"principalKind\":\"HUMAN\",\"principalId\":\"" + userA
-                + "\",\"role\":\"PRIMARY\"}]";
+                + "\",\"role\":\"PRIMARY\",\"deliveryDefaults\":[\"to\"]}]";
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
                 () -> configService.putLayer("user", "agent-config",
                         Map.of("defaultParticipants", value), "user", userA, null));
-        assertTrue(rejected.getMessage().contains("Schema validation failed"), rejected.getMessage());
+        assertTrue(rejected.getMessage().contains("cannot default to 'to'"), rejected.getMessage());
     }
 
     @Test
-    void resolve_workspaceLayerRefusesModelDomains_andUserStillBeatsInstance() {
-        // T2.4 / D-1122 49A: model-config left the workspace layer. The chain now tops out
-        // at user over instance, and the workspace-layer write answers the layer verdict.
+    void resolve_modelConfigIsInstanceOnlyAtTheUserLayer() {
+        // V201 declares imageProvider at instance scope only (model-config left the workspace
+        // layer in T2.4 / D-1122 49A), so the user write is refused and instance stays the source.
         configService.putLayer("instance", "model-config",
             Map.of("imageProvider", "inst"), "admin", null, null);
-        configService.putLayer("user", "model-config",
-            Map.of("imageProvider", "usr"), "user", userA, null);
+
+        ConfigService.ConfigAccessException rejected = assertThrows(
+            ConfigService.ConfigAccessException.class, () ->
+            configService.putLayer("user", "model-config",
+                Map.of("imageProvider", "usr"), "user", userA, null));
+        assertTrue(rejected.getMessage().contains("instance-only"), rejected.getMessage());
 
         ConfigService.ConfigAccessException refused =
                 assertThrows(ConfigService.ConfigAccessException.class, () ->
@@ -183,23 +196,23 @@ class ConfigServiceTest {
                 Map.of("imageProvider", "wrk"), "user", null, wsA));
         assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
 
-        assertEquals("usr",
-            configService.resolveDomain("model-config", userA, wsA).get("imageProvider"));
-        assertEquals("usr",
-            configService.resolveDomain("model-config", userA, null).get("imageProvider"));
         assertEquals("inst",
             configService.resolveDomain("model-config", null, null).get("imageProvider"));
+        assertEquals("inst",
+            configService.resolveDomain("model-config", userA, wsA).get("imageProvider"));
     }
 
     @Test
     void resolve_userLayerIsIsolatedByUserId() {
         configService.putLayer("user", "model-config",
-            Map.of("imageProvider", "u-a"), "user", userA, null);
+            Map.of("models", "{\"m\":\"u-a\"}"), "user", userA, null);
         configService.putLayer("user", "model-config",
-            Map.of("imageProvider", "u-b"), "user", userB, null);
+            Map.of("models", "{\"m\":\"u-b\"}"), "user", userB, null);
 
-        assertEquals("u-a", configService.resolveDomain("model-config", userA, null).get("imageProvider"));
-        assertEquals("u-b", configService.resolveDomain("model-config", userB, null).get("imageProvider"));
+        assertEquals("{\"m\":\"u-a\"}",
+            configService.resolveDomain("model-config", userA, null).get("models"));
+        assertEquals("{\"m\":\"u-b\"}",
+            configService.resolveDomain("model-config", userB, null).get("models"));
     }
 
     @Test
@@ -447,10 +460,13 @@ class ConfigServiceTest {
 
     @Test
     void overrides_returnsExplicitLayerRowsPerDomain() {
+        // V201 declares imageProvider instance-only and profile needs a ready connection on the
+        // user layer; models is a plain json key declared at instance and user.
         configService.putLayer("instance", "model-config",
-            Map.of("imageProvider", "inst"), "admin", null, null);
+            Map.of("models", "{\"m\":\"inst\"}", "imageProvider", "inst"),
+            "admin", null, null);
         configService.putLayer("user", "model-config",
-            Map.of("imageProvider", "usr"), "user", userA, null);
+            Map.of("models", "{\"m\":\"usr\"}"), "user", userA, null);
         configService.putLayer("user", "agent-profile",
             Map.of("userName", "Alice"), "user", userA, null);
         // T2.4: model-config left the workspace layer; the workspace hop runs on job-policy.
@@ -459,7 +475,7 @@ class ConfigServiceTest {
 
         Map<String, Map<String, String>> userOverrides = configService.overrides(
             "user", List.of("model-config", "agent-profile"), userA, wsA);
-        assertEquals(Map.of("imageProvider", "usr"), userOverrides.get("model-config"));
+        assertEquals(Map.of("models", "{\"m\":\"usr\"}"), userOverrides.get("model-config"));
         assertEquals(Map.of("userName", "Alice"), userOverrides.get("agent-profile"));
 
         Map<String, Map<String, String>> workspaceOverrides = configService.overrides(
@@ -545,18 +561,24 @@ class ConfigServiceTest {
     }
 
     private void setLegacyFallback(boolean enabled) {
-        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(configService);
+        // The service delegates profile validation to ConfigValidator and profile resolution to
+        // LlmProfileCodec; the switch moved out of ConfigService with that split.
+        Object validator = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(configValidator);
         org.springframework.test.util.ReflectionTestUtils.setField(
-            target, "legacyConnectionFallback", enabled);
+            validator, "legacyConnectionFallback", enabled);
+        Object codec = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(llmProfiles);
+        org.springframework.test.util.ReflectionTestUtils.setField(
+            codec, "legacyConnectionFallback", enabled);
     }
 
     @Test
     void putLayer_llmProfileRejectsPartialProfile() {
-        // A missing field fails schema validation first (400 INVALID_REQUEST).
+        // A missing field fails the profile-unit parser (400 INVALID_REQUEST).
         IllegalArgumentException schemaError = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
                 Map.of("profile", "{\"providerId\":\"deepseek\"}"), "admin", null, null));
-        assertTrue(schemaError.getMessage().contains("Schema validation failed"));
+        assertTrue(schemaError.getMessage().contains("complete providerId/connectionKey/model unit"),
+            schemaError.getMessage());
 
         // A blank field passes the schema but is rejected by the profile parser.
         CpApiException parseError = assertThrows(CpApiException.class, () ->
@@ -685,8 +707,9 @@ class ConfigServiceTest {
                 configService.putLayer("instance", "model-config",
                     Map.of(legacy, "value"), "admin", null, null),
                 "legacy key must be rejected: " + legacy);
-            assertTrue(error.getMessage().contains("Schema validation failed"),
-                "legacy key must fail schema validation: " + legacy);
+            assertTrue(error.getMessage().contains("key is not declared in config_keys"),
+                "legacy key must be refused by the declaration table: " + legacy
+                    + " / " + error.getMessage());
         }
     }
 
@@ -1252,22 +1275,25 @@ class ConfigServiceTest {
     }
 
     @Test
-    void putLayer_loopGuardSchemaRejectsZeroAndWildcardEntries() {
-        // 值键 0 无定义语义 → schema 拒绝（ceiling 键仍允许 0 = 不钳制）。
+    void putLayer_loopGuardDeclarationRejectsOutOfRangeValues() {
+        // task-1537: the single validator is config_keys type+constraint. The value keys are
+        // min:1 ints; the ceiling keys still allow 0 (0 = no clamp); loopExemptTools is an
+        // array with a max only, so a wildcard-shaped entry is data, not a schema error.
         assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "agent-config",
                 Map.of("loopRepeatWarn", "0"), "admin", null, null));
         assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "agent-config",
                 Map.of("loopWindowSize", "-3"), "admin", null, null));
-        // 通配符条目被 pattern 拒绝。
-        assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "agent-config",
-                Map.of("loopExemptTools", "[\"*\"]"), "admin", null, null));
         // 合法追加项通过并原样往返。
         configService.putLayer("instance", "agent-config",
             Map.of("loopExemptTools", "[\"my_poll_tool\"]"), "admin", null, null);
         assertEquals("[\"my_poll_tool\"]",
+            configService.layerEntries("instance", "agent-config", null, null)
+                .get("loopExemptTools"));
+        configService.putLayer("instance", "agent-config",
+            Map.of("loopExemptTools", "[\"*\"]"), "admin", null, null);
+        assertEquals("[\"*\"]",
             configService.layerEntries("instance", "agent-config", null, null)
                 .get("loopExemptTools"));
     }
@@ -1322,7 +1348,11 @@ class ConfigServiceTest {
                 Map.of("imageProfile", profile("deepseek", "default", "deepseek-image")),
                 "user", userA, null));
 
-        assertTrue(error.getMessage().contains("imageProfile is instance-layer only"));
+        // The declaration (imageProfile: layers=[instance]) refuses this before provider
+        // validation is reached; the old message belonged to the removed JSON-Schema path.
+        assertTrue(error.getMessage().contains(
+                "Key is instance-only and cannot be written at layer user: imageProfile"),
+            error.getMessage());
     }
 
     @Test
@@ -1349,12 +1379,14 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_imageProfileRejectsPartialUnit() {
-        // Schema required-keys fire before provider validation (400 INVALID_REQUEST).
+        // The profile-unit parser is the only shape gate now (task-1537); provider validation
+        // runs after the complete unit parses.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
                 Map.of("imageProfile", "{\"providerId\":\"deepseek\"}"), "admin", null, null));
 
-        assertTrue(error.getMessage().contains("Schema validation failed"));
+        assertTrue(error.getMessage().contains("complete providerId/connectionKey/model unit"),
+            error.getMessage());
     }
 
     @Test
@@ -1375,21 +1407,19 @@ class ConfigServiceTest {
     }
 
     @Test
-    void putLayer_rejectsOutOfRangeModelParams() {
+    void putLayer_modelParamsStillRequiresAnObject() {
+        // task-1537: nested sampling fields are no longer schema-validated; the declared type is
+        // json, so the write path only refuses a non-object unit.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
-                Map.of("modelParams", "{\"deepseek-chat\":{\"temperature\":5}}"), "admin", null, null));
+                Map.of("modelParams", "[]"), "admin", null, null));
+        assertTrue(error.getMessage().contains("expected json"), error.getMessage());
 
-        assertTrue(error.getMessage().contains("Schema validation failed"));
-    }
-
-    @Test
-    void putLayer_rejectsUnknownModelParamsField() {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
-            configService.putLayer("instance", "model-config",
-                Map.of("modelParams", "{\"deepseek-chat\":{\"topP\":0.9}}"), "admin", null, null));
-
-        assertTrue(error.getMessage().contains("Schema validation failed"));
+        configService.putLayer("instance", "model-config",
+            Map.of("modelParams", "{\"deepseek-chat\":{\"temperature\":5,\"topP\":0.9}}"),
+            "admin", null, null);
+        assertEquals("{\"deepseek-chat\":{\"temperature\":5,\"topP\":0.9}}",
+            configService.layerEntries("instance", "model-config", null, null).get("modelParams"));
     }
 
     @Test
@@ -1509,11 +1539,18 @@ class ConfigServiceTest {
 
     @Test
     void import_skipsEnvLockedKeys() {
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(configService);
+        Object importer = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(configJsoncIo);
         Object originalOverlay = org.springframework.test.util.ReflectionTestUtils
-            .getField(configService, "envOverlay");
+            .getField(target, "envOverlay");
+        Object originalImporterOverlay = org.springframework.test.util.ReflectionTestUtils
+            .getField(importer, "envOverlay");
         Map<String, String> env = Map.of("XIHE_JOB_TIMEOUT_DEFAULT_SECS", "7200");
+        EnvOverlayRegistry overlay = new EnvOverlayRegistry(env::get);
         org.springframework.test.util.ReflectionTestUtils.setField(
-            configService, "envOverlay", new EnvOverlayRegistry(env::get));
+            target, "envOverlay", overlay);
+        org.springframework.test.util.ReflectionTestUtils.setField(
+            importer, "envOverlay", overlay);
         try {
             ConfigService.ImportReport report = configService.importJsonc(
                 "{\"job-policy\":{\"defaultTimeoutSecs\":7200,\"maxTimeoutSecs\":3600}}",
@@ -1526,17 +1563,24 @@ class ConfigServiceTest {
             assertEquals("3600", entries.get("maxTimeoutSecs"));
         } finally {
             org.springframework.test.util.ReflectionTestUtils.setField(
-                configService, "envOverlay", originalOverlay);
+                target, "envOverlay", originalOverlay);
+            org.springframework.test.util.ReflectionTestUtils.setField(
+                importer, "envOverlay", originalImporterOverlay);
         }
     }
 
     @Test
-    void readFaceDefaultsDoNotLeakIntoTheExecutionResolver() {
-        // task-167: resolveDomain (execution) must keep answering "no effective value" for the
-        // three domains that only gained read-face defaults.
-        assertTrue(configService.resolveDomain("approval-policy", userA, wsA).isEmpty());
-        assertTrue(configService.resolveDomain("model-config", userA, wsA).isEmpty());
-        assertTrue(configService.resolveDomain("user-preference", userA, wsA).isEmpty());
+    void declaredDefaultsReachTheDomainResolverButNotResolveConfigured() {
+        // task-1519: CODE_DEFAULTS and READ_FACE_DEFAULTS merged into config_keys.default, so
+        // resolveDomain/effective now answer the declared fallback. resolveConfigured is the
+        // "operator explicitly set this" channel and still must not return a declared default.
+        assertEquals("manual",
+            configService.resolveDomain("approval-policy", userA, wsA).get("mode"));
+        assertEquals("system",
+            configService.resolveDomain("user-preference", userA, wsA).get("theme"));
+        assertNull(configService.resolveConfigured("approval-policy", "mode", userA, wsA));
+        assertNull(configService.resolveConfigured("user-preference", "theme", userA, wsA));
+        assertNull(configService.resolveConfigured("model-config", "defaults", userA, wsA));
 
         assertEquals("manual",
             configService.resolveDomainWithReadFaceDefaults("approval-policy", userA, wsA).get("mode"));
@@ -1547,6 +1591,8 @@ class ConfigServiceTest {
     }
 
     private static final String CONTEXT_POLICY_DEFAULTS =
-        "{\"fingerprintEnabled\":true,\"maxInputTokens\":128000,\"pruneWindowChars\":80000,"
-            + "\"recoveryBand\":0.8,\"summaryProvider\":\"rule\",\"summaryTimeoutMs\":15000}";
+        "{\"agentsMdMaxBytes\":32768,\"envMaxBytes\":4096,\"fingerprintEnabled\":true,"
+            + "\"keepRecentMessages\":10,\"maxInputTokens\":128000,\"pruneWindowChars\":80000,"
+            + "\"recoveryBand\":0.8,\"softThresholdPct\":0.7,\"summaryProvider\":\"rule\","
+            + "\"summaryTimeoutMs\":15000}";
 }

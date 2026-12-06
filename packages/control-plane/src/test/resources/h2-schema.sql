@@ -273,3 +273,1238 @@ MERGE INTO config_keys (
     TRUE,
     TRUE
 );
+
+-- task-1537 / H2 lane: the full V201 declaration set. The H2 context does not run Flyway,
+-- and ConfigServiceTest / ConfigLockServiceTest exercise these domains directly. Keep this
+-- projection in sync with V201 (and later layer-bound migrations) rather than trimming it.
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.budgetAccounting',
+    'enum',
+    JSON '"growth"',
+    JSON '{"enum":["growth","cumulative"],"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.defaultAgentPrincipalId',
+    'string',
+    NULL,
+    JSON '{"pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.defaultParticipants',
+    'array',
+    JSON '[]',
+    JSON '{"max":20,"enum":["HUMAN","AGENT"],"pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.delegationMaxCountCeiling',
+    'int',
+    JSON '0',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.delegationMaxDepthCeiling',
+    'int',
+    JSON '0',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.instructions',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopErrorRunEscalate',
+    'int',
+    JSON '5',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopErrorRunEscalateCeiling',
+    'int',
+    JSON '10',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopErrorRunWarn',
+    'int',
+    JSON '3',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopExemptTools',
+    'array',
+    NULL,
+    JSON '{"max":64,"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopRepeatEscalate',
+    'int',
+    JSON '5',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopRepeatEscalateCeiling',
+    'int',
+    JSON '10',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopRepeatRefuse',
+    'int',
+    JSON '3',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopRepeatWarn',
+    'int',
+    JSON '2',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopStaleResultEscalate',
+    'int',
+    JSON '5',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopStaleResultEscalateCeiling',
+    'int',
+    JSON '10',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopStaleResultWarn',
+    'int',
+    JSON '2',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopWindowSize',
+    'int',
+    JSON '20',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.loopWindowSizeCeiling',
+    'int',
+    JSON '50',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.maxConcurrentRunsPerSession',
+    'int',
+    JSON '2',
+    JSON '{"min":1,"max":4,"pattern":"^[1-4]$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.presets',
+    'array',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.providerRequestFingerprintEnabled',
+    'enum',
+    JSON 'true',
+    JSON '{"enum":["true","false"],"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxElapsedSeconds',
+    'int',
+    JSON '600',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxElapsedSecondsCeiling',
+    'int',
+    JSON '3600',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxTokens',
+    'int',
+    JSON '500000',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxTokensCeiling',
+    'int',
+    JSON '1000000',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxTurns',
+    'int',
+    JSON '25',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.runMaxTurnsCeiling',
+    'int',
+    JSON '100',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.systemToolTimeoutS',
+    'int',
+    NULL,
+    JSON '{"min":1,"max":30,"pattern":"^(30|[12][0-9]|[1-9])$","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.templates',
+    'array',
+    NULL,
+    JSON '{"locked":"clear","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.toolOutputLimitBytes',
+    'int',
+    NULL,
+    JSON '{"min":1,"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.useRegistry',
+    'enum',
+    NULL,
+    JSON '{"enum":["true","false"],"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.useSupervisor',
+    'enum',
+    NULL,
+    JSON '{"enum":["true","false"],"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.wakeChainMaxDepth',
+    'int',
+    JSON '3',
+    JSON '{"min":1,"max":10,"pattern":"^([1-9]|10)$","mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-config.workersDir',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'agent-profile.userName',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'approval-policy.askActionClasses',
+    'array',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'approval-policy.mode',
+    'enum',
+    JSON '"manual"',
+    JSON '{"enum":["manual","auto"],"mode":"reject"}',
+    ARRAY['instance', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'context-templates.defaultTemplate',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'context-templates.providerModelDefaults',
+    'array',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'context-templates.templates',
+    'array',
+    NULL,
+    JSON '{"locked":"clear","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'context-templates.userDefault',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'embedding.profile',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'job-policy.defaultTimeoutSecs',
+    'int',
+    JSON '3600',
+    JSON '{"min":1,"pattern":"^[1-9][0-9]*$","mode":"reject"}',
+    ARRAY['instance', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'job-policy.maxTimeoutSecs',
+    'int',
+    JSON '0',
+    JSON '{"min":0,"pattern":"^(0|[1-9][0-9]*)$","mode":"reject"}',
+    ARRAY['instance', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.centralTelemetryEnabled',
+    'enum',
+    JSON 'false',
+    JSON '{"enum":["true","false"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.levelAgent',
+    'enum',
+    JSON '"INFO"',
+    JSON '{"enum":["TRACE","DEBUG","INFO","WARN","ERROR","trace","debug","info","warn","error"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.levelCp',
+    'enum',
+    JSON '"INFO"',
+    JSON '{"enum":["TRACE","DEBUG","INFO","WARN","ERROR","trace","debug","info","warn","error"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.levelRuntime',
+    'enum',
+    JSON '"INFO"',
+    JSON '{"enum":["TRACE","DEBUG","INFO","WARN","ERROR","trace","debug","info","warn","error"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.levelUi',
+    'enum',
+    NULL,
+    JSON '{"enum":["TRACE","DEBUG","INFO","WARN","ERROR","trace","debug","info","warn","error"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'logging.logLevel',
+    'enum',
+    JSON '"INFO"',
+    JSON '{"enum":["TRACE","DEBUG","INFO","WARN","ERROR","trace","debug","info","warn","error"],"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'mcp.toolAllowlist',
+    'array',
+    JSON '[]',
+    JSON '{"allowlist":[],"mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.connectionDefaultTemplates',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.agentsMdMaxBytes',
+    'int',
+    JSON '32768',
+    JSON '{"min":1024,"max":262144,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.envMaxBytes',
+    'int',
+    JSON '4096',
+    JSON '{"min":256,"max":65536,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.fingerprintEnabled',
+    'bool',
+    JSON 'true',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.hardThresholdPct',
+    'number',
+    NULL,
+    JSON '{"min":0.1,"max":1,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.keepRecentMessages',
+    'int',
+    JSON '10',
+    JSON '{"min":0,"max":200,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.maxConsecutiveIneffective',
+    'int',
+    NULL,
+    JSON '{"min":1,"max":10,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.maxInputTokens',
+    'int',
+    JSON '128000',
+    JSON '{"min":8192,"max":10000000,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.pruneWindowChars',
+    'int',
+    JSON '80000',
+    JSON '{"min":2000,"max":2000000,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.recoveryBand',
+    'number',
+    JSON '0.8',
+    JSON '{"min":0.5,"max":0.95,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.softThresholdPct',
+    'number',
+    JSON '0.7',
+    JSON '{"min":0.1,"max":1,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.summaryModel',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.summaryProvider',
+    'enum',
+    JSON '"rule"',
+    JSON '{"enum":["llm","rule"],"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.defaults.summaryTimeoutMs',
+    'int',
+    JSON '15000',
+    JSON '{"min":1000,"max":60000,"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.imageProfile',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.imageProvider',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.modelParams',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.models',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.profile',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.providerModelBindings',
+    'string',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'model-config.templates',
+    'string',
+    NULL,
+    JSON '{"locked":"clear","mode":"reject"}',
+    ARRAY['instance', 'user', 'workspace', 'workspace-default'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'pricing.models',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance'],
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'rag.chunkOverlap',
+    'int',
+    JSON '200',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'rag.chunkSize',
+    'int',
+    JSON '1000',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'rag.minScore',
+    'number',
+    JSON '0',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'rag.topK',
+    'int',
+    JSON '5',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'user-preference.language',
+    'string',
+    JSON '"zh-CN"',
+    JSON '{"pattern":"^[a-z]{2}(-[A-Z][a-z]+)?$","mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'user-preference.layout.global',
+    'json',
+    NULL,
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'user-preference.theme',
+    'enum',
+    JSON '"system"',
+    JSON '{"enum":["dark","light","system"],"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+

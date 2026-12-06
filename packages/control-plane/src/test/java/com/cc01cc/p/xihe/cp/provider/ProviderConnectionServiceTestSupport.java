@@ -37,10 +37,13 @@ abstract class ProviderConnectionServiceTestSupport {
             mock(com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository.class);
     final com.cc01cc.p.xihe.cp.policy.RequesterAuthority requesterAuthority =
             mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
+    // Fixture DNS: the developer machine's proxy resolves the fixture hosts into the
+    // 198.18.0.0/15 benchmark range, which the policy blocks unconditionally. These are Mockito
+    // tests of the connection service, not egress-policy tests, so the resolver returns public
+    // addresses; OutboundUrlPolicyTest remains the place that pins the real classification.
     final com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy =
-            new com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy(
-                    "127.0.0.1,api.deepseek.com,evil.example,pair.example,models.example.com",
-                    true);
+            com.cc01cc.p.xihe.cp.egress.TestOutboundUrlPolicies.publicResolver(
+                    "127.0.0.1,api.deepseek.com,evil.example,pair.example,models.example.com", true);
     final com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor httpExecutor =
             new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor();
     final ProviderConnectionProfileService connectionProfiles =
