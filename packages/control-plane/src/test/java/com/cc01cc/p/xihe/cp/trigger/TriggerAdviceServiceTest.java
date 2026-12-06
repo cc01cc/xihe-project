@@ -249,15 +249,20 @@ class TriggerAdviceServiceTest {
 
     @Test
     void migrationRewritesTheSeededGuardTemplateWire() {
-        String templates = jdbc.queryForObject("""
+        // V271 removes the retired entry from the surviving instance document. A database that
+        // migrated only through V267 has no instance template document at all (absence and removal
+        // are both "the retired template is not projected").
+        List<String> templates = jdbc.queryForList("""
                 SELECT config_value
                 FROM config
                 WHERE layer = 'instance'
                   AND domain = 'agent-config'
                   AND config_key = 'templates'
                 """, String.class);
-        assertFalse(templates.contains("00000000-0000-4000-8000-0000000000a2"), templates);
-        assertFalse(templates.contains("\"approval.ask\""), templates);
+        for (String document : templates) {
+            assertFalse(document.contains("00000000-0000-4000-8000-0000000000a2"), document);
+            assertFalse(document.contains("\"approval.ask\""), document);
+        }
     }
 
     private static TriggerAdviceService service(List<HookAdvisor> advisors, long timeoutMillis) {
@@ -428,7 +433,7 @@ class TriggerAdviceServiceTest {
     private static final class SlowAdvisor implements HookAdvisor {
         @Override
         public String kind() {
-            return "guard";
+            return "context-guard";
         }
 
         @Override
@@ -446,7 +451,7 @@ class TriggerAdviceServiceTest {
     private static final class FailingAdvisor implements HookAdvisor {
         @Override
         public String kind() {
-            return "guard";
+            return "context-guard";
         }
 
         @Override

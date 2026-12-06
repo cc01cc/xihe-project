@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ class GuardPresetMigrationTest {
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.emptyDatabase("guard_preset_m");
     static TestDatabaseProvider.DatabaseRef retirementPostgres =
             TestDatabaseProvider.emptyDatabase("guard_retire_m");
+    static TestDatabaseProvider.DatabaseRef advisorPostgres =
+            TestDatabaseProvider.emptyDatabase("guard_advisor_m");
 
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID LEGACY_PRINCIPAL_ID = UUID.randomUUID();
@@ -53,7 +56,11 @@ class GuardPresetMigrationTest {
         // V170's historical fail-closed rule needs its own pre-V170 fixture. Only V170 is excluded here.
         migrate(url, "169");
         String retirementUrl = retirementPostgres.jdbcUrl();
-        migrate(retirementUrl, "270", retirementPostgres);
+        // V270 belongs to task-2021 and may not exist in every checkout; anchor this fixture at the
+        // newest migration below V271 so the test means "seed before the retirement" instead of
+        // depending on a sibling card's landing order.
+        migrate(retirementUrl, versionBefore(retirementUrl, retirementPostgres, 271),
+                retirementPostgres);
         retirementConnection = DriverManager.getConnection(
                 retirementUrl, retirementPostgres.username(), retirementPostgres.password());
         migrate(retirementUrl, null, retirementPostgres);
@@ -104,26 +111,38 @@ class GuardPresetMigrationTest {
 
     @Test
     void retiredGuardAdvisorIsRemovedFromAnExistingPrincipal() throws SQLException {
-        String retirementUrl = retirementPostgres.jdbcUrl();
-        String owner = UUID.randomUUID().toString();
+        // This case needs its own database: the principal has to exist *before* V271 runs, and the
+        // shared retirement database above is already at head by the time tests execute.
+        String advisorUrl = advisorPostgres.jdbcUrl();
+        migrate(advisorUrl, versionBefore(advisorUrl, advisorPostgres, 271), advisorPostgres);
         String principal = UUID.randomUUID().toString();
-        try (Statement insert = retirementConnection.createStatement()) {
-            insert.execute("INSERT INTO users (id, email, password_hash, username, status, deleted_at)"
-                    + " VALUES ('" + owner + "', 'retire-guard-owner-" + owner
-                    + "@test.local', 'x', 'retireguardowner', 'ACTIVE', NULL)");
-            insert.execute("INSERT INTO agent_principals (id, name, created_by_user_id,"
-                    + " agent_owner_user_id, origin, hooks) VALUES ('" + principal
-                    + "', 'retired guard', '" + owner + "', '" + owner
-                    + "', 'SYSTEM_PRESET', '{\"advisors\":[{\"kind\":\"guard\","
-                    + "\"on\":[\"approval.requested\"]}]}'::jsonb)");
+        try (Connection preRetirement = DriverManager.getConnection(
+                advisorUrl, advisorPostgres.username(), advisorPostgres.password())) {
+            String owner = UUID.randomUUID().toString();
+            try (Statement insert = preRetirement.createStatement()) {
+                insert.execute("INSERT INTO users (id, email, password_hash, username, status, deleted_at)"
+                        + " VALUES ('" + owner + "', 'retire-guard-owner-" + owner
+                        + "@test.local', 'x', 'retireguardowner', 'ACTIVE', NULL)");
+                insert.execute("INSERT INTO agent_principals (id, name, created_by_user_id,"
+                        + " agent_owner_user_id, origin, preset_id, hooks) VALUES ('" + principal
+                        + "', 'retired guard', '" + owner + "', '" + owner
+                        + "', 'SYSTEM_PRESET', '00000000-0000-4000-8000-0000000000a2',"
+                        + " '{\"advisors\":[{\"kind\":\"guard\","
+                        + "\"on\":[\"approval.requested\"]}]}'::jsonb)");
+            }
         }
-        migrate(retirementUrl, null, retirementPostgres);
+        migrate(advisorUrl, null, advisorPostgres);
 
-        assertEquals(0, query(retirementConnection, "SELECT id FROM agent_principals WHERE id = '"
-                + principal + "' AND hooks -> 'advisors' @> '[{\"kind\":\"guard\"}]'::jsonb").size(),
-                "V271 removes the retired guard advisor from the surviving principal");
-        assertEquals("SYSTEM_PRESET", query(retirementConnection,
-                "SELECT origin FROM agent_principals WHERE id = '" + principal + "'").getFirst()[0]);
+        try (Connection postRetirement = DriverManager.getConnection(
+                advisorUrl, advisorPostgres.username(), advisorPostgres.password())) {
+            assertEquals(0, query(postRetirement, "SELECT id FROM agent_principals WHERE id = '"
+                    + principal + "' AND hooks -> 'advisors'"
+                    + " @> '[{\"kind\":\"guard\"}]'::jsonb").size(),
+                    "V271 removes the retired guard advisor from the surviving principal");
+            assertEquals("SYSTEM_PRESET", query(postRetirement,
+                    "SELECT origin FROM agent_principals WHERE id = '"
+                            + principal + "'").getFirst()[0]);
+        }
     }
 
     @Test
@@ -178,13 +197,44 @@ class GuardPresetMigrationTest {
 
     private static void migrate(String url, String target,
                                 TestDatabaseProvider.DatabaseRef database) {
-        var configuration = Flyway.configure()
-                .dataSource(url, database.username(), database.password())
-                .locations("classpath:db/migration");
+        var configuration = configure(url, database);
         if (target != null) {
             configuration.target(MigrationVersion.fromVersion(target));
         }
         configuration.load().migrate();
+    }
+
+    /**
+     * The newest migration strictly below {@code boundary}.
+     *
+     * <p>Used instead of a literal version when the card right before this one has not landed yet:
+     * the retirement fixture only needs "the state immediately before V271", not a named sibling.
+     */
+    private static String versionBefore(String url,
+                                        TestDatabaseProvider.DatabaseRef database, int boundary) {
+        MigrationVersion nearest = null;
+        for (MigrationInfo info : configure(url, database).load().info().all()) {
+            MigrationVersion version = info.getVersion();
+            if (version == null || version.getVersion() == null
+                    || !version.getVersion().chars().allMatch(Character::isDigit)) {
+                continue;
+            }
+            if (Integer.parseInt(version.getVersion()) >= boundary) {
+                continue;
+            }
+            if (nearest == null || nearest.compareTo(version) < 0) {
+                nearest = version;
+            }
+        }
+        assertTrue(nearest != null, "no migration precedes V" + boundary);
+        return nearest.getVersion();
+    }
+
+    private static org.flywaydb.core.api.configuration.FluentConfiguration configure(
+            String url, TestDatabaseProvider.DatabaseRef database) {
+        return Flyway.configure()
+                .dataSource(url, database.username(), database.password())
+                .locations("classpath:db/migration");
     }
 
     private static void execute(String sql) throws SQLException {

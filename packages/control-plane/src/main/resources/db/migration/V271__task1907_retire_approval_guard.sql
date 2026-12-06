@@ -73,9 +73,8 @@ SET hooks = jsonb_set(
             SELECT COALESCE(jsonb_agg(advisor ORDER BY ordinality), '[]'::jsonb)
             FROM jsonb_array_elements(hooks -> 'advisors') WITH ORDINALITY AS entries(advisor, ordinality)
             WHERE COALESCE(advisor ->> 'kind', '') <> 'guard'
-        )
-    ),
-    false
+        ),
+        false
 )
 WHERE hooks IS NOT NULL
   AND jsonb_typeof(hooks -> 'advisors') = 'array'
@@ -92,6 +91,7 @@ SET hooks = NULL
 WHERE hooks IS NOT NULL
   AND jsonb_typeof(hooks -> 'advisors') = 'array'
   AND jsonb_array_length(hooks -> 'advisors') = 0;
+
 
 -- Retire the already-materialized guard advice subscriptions. MVP is unreleased, so the
 -- retirement is one-shot rather than a disabled tombstone: the guard is a product concept being
