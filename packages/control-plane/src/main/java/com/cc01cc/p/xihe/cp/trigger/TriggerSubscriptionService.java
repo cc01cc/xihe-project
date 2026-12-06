@@ -330,9 +330,11 @@ public class TriggerSubscriptionService {
     }
 
     private static void requireAutomationAction(TriggerTypes.ActionKind actionKind) {
-        if (actionKind == null || actionKind == TriggerTypes.ActionKind.ADVISE) {
+        if (actionKind == null || actionKind == TriggerTypes.ActionKind.ADVISE
+                || actionKind == TriggerTypes.ActionKind.DECIDE_ON_BEHALF) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "advice subscriptions are managed by the approval face, not automation");
+                    "advice and decision subscriptions are projected from guard hooks, "
+                            + "not created as automation");
         }
     }
 

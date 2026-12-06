@@ -55,7 +55,7 @@ public final class TriggerValidation {
         }
         ObjectNode safeFilter = TriggerJson.objectNode(filter);
         validateFilter(safeFilter);
-        validateActionSpec(actionKind, actionSpec);
+        validateActionSpec(eventType, actionKind, actionSpec);
         return new TriggerRecords.Subscription(UUID.randomUUID(), workspaceId, ownerPrincipalKind,
                 ownerPrincipalId, eventType, safeFilter, handlerKind, actionKind, actionSpec.deepCopy(),
                 true, null, 0, createdByPrincipalKind, createdByPrincipalId);
@@ -106,7 +106,9 @@ public final class TriggerValidation {
         }
     }
 
-    private static void validateActionSpec(TriggerTypes.ActionKind actionKind, ObjectNode actionSpec) {
+    private static void validateActionSpec(TriggerTypes.EventType eventType,
+                                            TriggerTypes.ActionKind actionKind,
+                                            ObjectNode actionSpec) {
         switch (actionKind) {
             case NOTIFY_HUMAN -> notifyHumanSpec(actionSpec);
             case ADVISE -> {
@@ -115,8 +117,28 @@ public final class TriggerValidation {
                     throw invalid("advise actionSpec accepts only advisorKind");
                 }
                 JsonNode kind = actionSpec.get("advisorKind");
+                boolean requiresKind = eventType != TriggerTypes.EventType.APPROVAL_REQUESTED
+                        && (eventType == TriggerTypes.EventType.USER_QUESTION_ASKED
+                        || eventType == TriggerTypes.EventType.RUN_CONTEXT_ASSEMBLED
+                        || eventType == TriggerTypes.EventType.TOOL_SURFACE_ASSEMBLED
+                        || eventType == TriggerTypes.EventType.SKILL_SURFACE_ASSEMBLED);
+                if (requiresKind && kind == null) {
+                    throw invalid("actionSpec.advisorKind is required for " + eventType.wireName());
+                }
                 if (kind != null && (!kind.isTextual() || kind.asText().isBlank()
                         || kind.asText().length() > 64)) {
+                    throw invalid("actionSpec.advisorKind must be a non-blank string within "
+                            + "64 characters");
+                }
+            }
+            case DECIDE_ON_BEHALF -> {
+                Set<String> keys = fieldNames(actionSpec);
+                if (!keys.equals(Set.of("advisorKind"))) {
+                    throw invalid("decide_on_behalf actionSpec requires only advisorKind");
+                }
+                JsonNode kind = actionSpec.get("advisorKind");
+                if (!kind.isTextual() || kind.asText().isBlank()
+                        || kind.asText().length() > 64) {
                     throw invalid("actionSpec.advisorKind must be a non-blank string within "
                             + "64 characters");
                 }

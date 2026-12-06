@@ -14,6 +14,12 @@ public final class TriggerTypes {
 
     public enum EventType {
         APPROVAL_REQUESTED("approval.requested", SourceKind.APPROVAL, Visibility.SESSION),
+        USER_QUESTION_ASKED("user.question.asked", SourceKind.USER_QUESTION, Visibility.OWNER),
+        RUN_CONTEXT_ASSEMBLED("run.context.assembled", SourceKind.RUN_CONTEXT, Visibility.SESSION),
+        TOOL_SURFACE_ASSEMBLED("tool.surface.assembled", SourceKind.TOOL_SURFACE,
+                Visibility.SESSION),
+        SKILL_SURFACE_ASSEMBLED("skill.surface.assembled", SourceKind.SKILL_SURFACE,
+                Visibility.SESSION),
         CHAT_RUN_TERMINAL("chat.run.terminal", SourceKind.CHAT_RUN, Visibility.SESSION),
         JOB_TERMINAL("job.terminal", SourceKind.WORKSPACE_JOB, Visibility.WORKSPACE),
         WORKSPACE_FILE_CHANGED("workspace.file.changed", SourceKind.FILE, Visibility.WORKSPACE),
@@ -58,6 +64,10 @@ public final class TriggerTypes {
 
     public enum SourceKind {
         APPROVAL("approval"),
+        USER_QUESTION("user_question"),
+        RUN_CONTEXT("run_context"),
+        TOOL_SURFACE("tool_surface"),
+        SKILL_SURFACE("skill_surface"),
         CHAT_RUN("chat_run"),
         WORKSPACE_JOB("workspace_job"),
         FILE("file"),
@@ -130,6 +140,7 @@ public final class TriggerTypes {
 
     public enum HandlerKind {
         ADVICE("advice"),
+        DECISION("decision"),
         AUTOMATION("automation");
 
         private final String wireName;
@@ -154,6 +165,7 @@ public final class TriggerTypes {
 
     public enum ActionKind {
         ADVISE("advise"),
+        DECIDE_ON_BEHALF("decide_on_behalf"),
         NOTIFY_HUMAN("notify_human"),
         WAKE_AGENT("wake_agent"),
         START_AGENT_RUN("start_agent_run"),
@@ -225,7 +237,9 @@ public final class TriggerTypes {
     }
 
     private static final Set<EventType> AUTOMATION_EVENTS = EnumSet.complementOf(
-            EnumSet.of(EventType.APPROVAL_REQUESTED));
+            EnumSet.of(EventType.APPROVAL_REQUESTED, EventType.USER_QUESTION_ASKED,
+                    EventType.RUN_CONTEXT_ASSEMBLED, EventType.TOOL_SURFACE_ASSEMBLED,
+                    EventType.SKILL_SURFACE_ASSEMBLED));
 
     private TriggerTypes() {
     }
@@ -235,12 +249,22 @@ public final class TriggerTypes {
     }
 
     public static HandlerKind requiredHandler(ActionKind actionKind) {
-        return actionKind == ActionKind.ADVISE ? HandlerKind.ADVICE : HandlerKind.AUTOMATION;
+        return switch (actionKind) {
+            case ADVISE -> HandlerKind.ADVICE;
+            case DECIDE_ON_BEHALF -> HandlerKind.DECISION;
+            default -> HandlerKind.AUTOMATION;
+        };
     }
 
     public static boolean actionAllowed(ActionKind actionKind, EventType eventType) {
         return switch (actionKind) {
-            case ADVISE -> eventType == EventType.APPROVAL_REQUESTED;
+            case ADVISE -> eventType == EventType.APPROVAL_REQUESTED
+                    || eventType == EventType.USER_QUESTION_ASKED
+                    || eventType == EventType.RUN_CONTEXT_ASSEMBLED
+                    || eventType == EventType.TOOL_SURFACE_ASSEMBLED
+                    || eventType == EventType.SKILL_SURFACE_ASSEMBLED;
+            case DECIDE_ON_BEHALF -> eventType == EventType.APPROVAL_REQUESTED
+                    || eventType == EventType.USER_QUESTION_ASKED;
             case NOTIFY_HUMAN, START_AGENT_RUN -> isAutomationEvent(eventType);
             case WAKE_AGENT -> eventType == EventType.CHAT_RUN_TERMINAL
                     || eventType == EventType.SCHEDULE_DUE
