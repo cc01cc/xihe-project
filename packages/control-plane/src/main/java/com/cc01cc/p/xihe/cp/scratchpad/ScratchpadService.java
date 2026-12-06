@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.trigger.HumanNotificationStore;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,12 +42,14 @@ public class ScratchpadService {
     private final ScratchpadRepository repository;
     private final JdbcTemplate jdbcTemplate;
     private final AuditLogger auditLogger;
+    private final HumanNotificationStore humanNotifications;
 
     public ScratchpadService(ScratchpadRepository repository, JdbcTemplate jdbcTemplate,
-                             AuditLogger auditLogger) {
+                             AuditLogger auditLogger, HumanNotificationStore humanNotifications) {
         this.repository = repository;
         this.jdbcTemplate = jdbcTemplate;
         this.auditLogger = auditLogger;
+        this.humanNotifications = humanNotifications;
     }
 
     public Map<String, Object> writeAgent(String ownerType, UUID ownerId, UUID contextWorkspaceId,
@@ -258,10 +261,32 @@ public class ScratchpadService {
         ScratchpadNote note = repository.findById(noteId)
                 .filter(value -> value.getExpiresAt().isAfter(Instant.now()))
                 .orElseThrow(ScratchpadService::notFound);
-        auditLogger.recordDurableChange(actorUserId, null, "scratchpad_admin_read",
+        UUID recipient = noticeRecipient(note);
+        UUID auditId = auditLogger.recordDurableChange(actorUserId, null, "scratchpad_admin_read",
                 "scratchpad_note", noteId.toString(),
                 "reason=" + AuditLogger.escapeField(cleanReason));
+        humanNotifications.insertSecurityAccess(
+                auditId, recipient, "instance_admin_access", actor, null,
+                "scratchpad_note", noteId.toString(), cleanReason, Instant.now());
         return ScratchpadWire.toView(note);
+    }
+
+    private UUID noticeRecipient(ScratchpadNote note) {
+        if (OWNER_USER.equals(note.getOwnerPrincipalType())) {
+            return note.getOwnerPrincipalId();
+        }
+        List<UUID> owners = jdbcTemplate.query("""
+                SELECT agent_owner_user_id
+                FROM agent_principals
+                WHERE id = ?
+                """, (rs, rowNum) -> rs.getObject("agent_owner_user_id", UUID.class),
+                note.getOwnerPrincipalId());
+        if (owners.isEmpty()) {
+            throw new CpApiException(HttpStatus.CONFLICT,
+                    "SCRATCHPAD_OWNER_NOTIFICATION_UNAVAILABLE",
+                    "The note owner has no accountable human for a security notice");
+        }
+        return owners.getFirst();
     }
 
     private Map<String, Object> readOwned(String ownerType, UUID ownerId, UUID contextRestriction,
