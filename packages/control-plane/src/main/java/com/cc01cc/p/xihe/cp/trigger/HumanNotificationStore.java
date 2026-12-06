@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +33,109 @@ public class HumanNotificationStore {
                 UUID.randomUUID(), workspaceId, recipientUserId, sourceEventId, deliveryId,
                 title, body);
         return ids.getFirst();
+    }
+
+    public UUID insertSecurityAccess(UUID auditLogId, UUID recipientUserId,
+                                     String notificationType, UUID actorUserId,
+                                     UUID agentPrincipalId, String resourceType,
+                                     String resourceId, String reason, Instant accessedAt) {
+        List<UUID> inserted = jdbc.query("""
+                INSERT INTO human_notifications (
+                    id, recipient_user_id, notification_type, audit_log_id, actor_user_id,
+                    agent_principal_id, security_resource_type, security_resource_id, reason,
+                    accessed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (audit_log_id, recipient_user_id) WHERE audit_log_id IS NOT NULL
+                    DO NOTHING
+                RETURNING id
+                """, (rs, rowNum) -> rs.getObject("id", UUID.class),
+                UUID.randomUUID(), recipientUserId, notificationType, auditLogId, actorUserId,
+                agentPrincipalId, resourceType, resourceId, reason, Timestamp.from(accessedAt));
+        if (!inserted.isEmpty()) {
+            return inserted.getFirst();
+        }
+        return jdbc.queryForObject("""
+                SELECT id
+                FROM human_notifications
+                WHERE audit_log_id = ? AND recipient_user_id = ?
+                """, UUID.class, auditLogId, recipientUserId);
+    }
+
+    public List<SecurityAccessRow> securityAccessPage(
+            UUID recipientUserId, boolean unreadOnly, SecurityAccessCursor cursor,
+            int limit) {
+        String unreadPredicate = unreadOnly ? "AND read_at IS NULL" : "";
+        String cursorPredicate = cursor == null
+                ? ""
+                : "AND (accessed_at < ? OR (accessed_at = ? AND id < ?))";
+        String sql = """
+                SELECT id, notification_type, actor_user_id, agent_principal_id,
+                       security_resource_type, security_resource_id, reason, accessed_at, read_at
+                FROM human_notifications
+                WHERE recipient_user_id = ?
+                  AND audit_log_id IS NOT NULL
+                """
+                + unreadPredicate + "\n" + cursorPredicate + """
+                ORDER BY accessed_at DESC, id DESC
+                LIMIT ?
+                """;
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(recipientUserId);
+        if (cursor != null) {
+            Timestamp cursorTimestamp = Timestamp.from(cursor.accessedAt());
+            args.add(cursorTimestamp);
+            args.add(cursorTimestamp);
+            args.add(cursor.id());
+        }
+        args.add(limit);
+        return jdbc.query(sql, (rs, rowNum) -> new SecurityAccessRow(
+                rs.getObject("id", UUID.class),
+                rs.getString("notification_type"),
+                rs.getObject("actor_user_id", UUID.class),
+                rs.getObject("agent_principal_id", UUID.class),
+                rs.getString("security_resource_type"),
+                rs.getString("security_resource_id"),
+                rs.getString("reason"),
+                TriggerEventStore.instant(rs, "accessed_at"),
+                TriggerEventStore.instant(rs, "read_at")), args.toArray());
+    }
+
+    public int unreadSecurityAccessCount(UUID recipientUserId) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM human_notifications
+                WHERE recipient_user_id = ?
+                  AND audit_log_id IS NOT NULL
+                  AND read_at IS NULL
+                """, Integer.class, recipientUserId);
+        return count == null ? 0 : count;
+    }
+
+    public boolean markSecurityAccessRead(UUID notificationId, UUID recipientUserId) {
+        return !jdbc.query("""
+                UPDATE human_notifications
+                SET read_at = COALESCE(read_at, NOW())
+                WHERE id = ?
+                  AND recipient_user_id = ?
+                  AND audit_log_id IS NOT NULL
+                RETURNING id
+                """, (rs, rowNum) -> rs.getObject("id", UUID.class),
+                notificationId, recipientUserId).isEmpty();
+    }
+
+    public record SecurityAccessRow(
+            UUID id,
+            String notificationType,
+            UUID actorUserId,
+            UUID agentPrincipalId,
+            String resourceType,
+            String resourceId,
+            String reason,
+            Instant accessedAt,
+            Instant readAt) {
+    }
+
+    public record SecurityAccessCursor(Instant accessedAt, UUID id) {
     }
 
     public boolean activeUser(UUID userId) {

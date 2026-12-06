@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**481** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 380 · 服务间 101
+- 规模：**486** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 385 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（476 / 481 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（481 / 486 个操作带 tag）。
 
-## public（361 operations · 公开 · 17 tags）
+## public（366 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -152,7 +152,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（33）
+### agent（36）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -177,6 +177,9 @@
 | `GET /api/v1/agent-principals/{principalId}/skills` | `listAgentPrincipalSkills` | `bearerAuth` | List one agent principal's skill bindings (PLAN-0667) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/skills` | `bindAgentPrincipalSkill` | `bearerAuth` | Bind one skill to an agent principal (PLAN-0667) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/skills/{bindingId}` | `unbindAgentPrincipalSkill` | `bearerAuth` | Remove one skill binding from an agent principal (PLAN-0667) | 公开 |
+| `GET /api/v1/agent-principals/{principalId}/user-data-consents` | `listAgentUserDataConsents` | `bearerAuth` | List the caller's own per-resource data consents for one Agent | 公开 |
+| `PUT /api/v1/agent-principals/{principalId}/user-data-consents` | `grantAgentUserDataConsent` | `bearerAuth` | Grant or renew one per-resource consent | 公开 |
+| `DELETE /api/v1/agent-principals/{principalId}/user-data-consents/{consentId}` | `revokeAgentUserDataConsent` | `bearerAuth` | Revoke one of the caller's own per-resource consents | 公开 |
 | `GET /api/v1/agent-templates` | `listAgentTemplates` | `bearerAuth` | Read one caller-readable Agent template config layer | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents` | `listWorkspaceAgents` | `bearerAuth` | List the Agent principals a Workspace can use | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | `setWorkspaceAgentCap` | `bearerAuth` | Add or update one Workspace Agent binding cap | 公开 |
@@ -237,7 +240,7 @@
 | `DELETE /api/v1/sessions/{sessionId}/temporary-grants/{grantId}` | `revokeSessionTemporaryGrant` | `bearerAuth` | Revoke one temporary capability token of this session | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/sessions` | `createWorkspaceSession` | `bearerAuth` | Create a session under an explicit workspace (PLAN-0608) | 公开 |
 
-### chat（18）
+### chat（20）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -256,6 +259,8 @@
 | `GET /api/v1/chat/sessions/{sessionId}/dispatch-queue` | `getSessionDispatchQueue` | `bearerAuth` | Read the Session's deferred-resume queue positions | 公开 |
 | `GET /api/v1/chat/sessions/{sessionId}/monitor` | `getSessionMonitor` | `bearerAuth` | Read-only Session monitor aggregate (activity, history window, readiness) | 公开 |
 | `GET /api/v1/chat/sessions/{sessionId}/runs` | `listSessionChatRuns` | `bearerAuth` | List a Session's ChatRuns with status and spawn waiting link | 公开 |
+| `GET /api/v1/user-notifications/security-access` | `listSecurityAccessNotifications` | `bearerAuth` | Read the caller's security-access notices | 公开 |
+| `PUT /api/v1/user-notifications/security-access/{notificationId}/read` | `markSecurityAccessNotificationRead` | `bearerAuth` | Mark one security-access notice as read | 公开 |
 | `GET /api/v1/user-questions` | `listUserQuestions` | `bearerAuth` | The caller's own inbound questions (the asker's inbox) | 公开 |
 | `GET /api/v1/user-questions/{id}` | `getUserQuestion` | `bearerAuth` | One question — addressee, or a session-visible reader (read-only) | 公开 |
 | `POST /api/v1/user-questions/{id}/answer` | `answerUserQuestion` | `bearerAuth` | Answer a pending question (addressee only) | 公开 |

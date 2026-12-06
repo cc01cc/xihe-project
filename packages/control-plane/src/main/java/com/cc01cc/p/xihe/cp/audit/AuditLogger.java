@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
@@ -278,13 +280,14 @@ public class AuditLogger {
     }
 
     /** Persists sensitive state changes in the existing audit_logs stream. */
-    public void recordDurableChange(String actorUserId, String workspaceId, String action,
+    public UUID recordDurableChange(String actorUserId, String workspaceId, String action,
             String resourceType, String resourceId, String detail) {
-        recordDurableChange(actorUserId, workspaceId, action, resourceType, resourceId, detail, null);
+        return recordDurableChange(actorUserId, workspaceId, action, resourceType, resourceId,
+                detail, null);
     }
 
     /** Persists an Agent action with a separately derived user-data owner. */
-    public void recordDurableChange(String actorUserId, String workspaceId, String action,
+    public UUID recordDurableChange(String actorUserId, String workspaceId, String action,
             String resourceType, String resourceId, String detail, UUID onBehalfOfUserId) {
         if (auditLogRepository == null) {
             throw new IllegalStateException("Durable audit repository is not configured");
@@ -297,13 +300,29 @@ public class AuditLogger {
         entry.setResourceId(resourceId);
         entry.setDetails(safeDetail);
         auditLogRepository.save(entry);
+        auditLogRepository.flush();
 
-        auditLog.info("action={} | actor={} | workspace={} | resourceType={} | resourceId={} | detail={}",
-                action, actorUserId, workspaceId, resourceType, resourceId, safeDetail);
-        if (logToConsole) {
-            logger.info("[AUDIT] action={} | actor={} | workspace={} | resourceType={} | resourceId={} | detail={}",
+        Runnable logRecord = () -> {
+            auditLog.info(
+                    "action={} | actor={} | workspace={} | resourceType={} | resourceId={} | detail={}",
                     action, actorUserId, workspaceId, resourceType, resourceId, safeDetail);
+            if (logToConsole) {
+                logger.info(
+                        "[AUDIT] action={} | actor={} | workspace={} | resourceType={} | resourceId={} | detail={}",
+                    action, actorUserId, workspaceId, resourceType, resourceId, safeDetail);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    logRecord.run();
+                }
+            });
+        } else {
+            logRecord.run();
         }
+        return entry.getId();
     }
 
     public record AuditRecord(

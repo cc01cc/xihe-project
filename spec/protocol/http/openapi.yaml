@@ -1434,6 +1434,59 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/user-data-consents:
+    get:
+      tags: [agent]
+      operationId: listAgentUserDataConsents
+      summary: List the caller's own per-resource data consents for one Agent
+      description: >-
+        D-2005: the target user is the authenticated human principal; no user ID is accepted.
+        This returns only consent rows that the caller granted for this Agent, including expired
+        and revoked rows for review. Each consent covers exactly one resource.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The caller's consent rows, content: { application/json: { schema: { $ref: '#/components/schemas/AgentUserDataConsentListResponse' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [agent]
+      operationId: grantAgentUserDataConsent
+      summary: Grant or renew one per-resource consent
+      description: >-
+        D-2005: the target user is the authenticated human principal and the Agent is identified by
+        the path. The body selects exactly one resource and an expiry. Repeating the same tuple
+        renews its expiry; it never grants access to another user or resource.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentUserDataConsentRequest' }
+      responses:
+        '200': { description: The active consent, content: { application/json: { schema: { $ref: '#/components/schemas/AgentUserDataConsentView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/user-data-consents/{consentId}:
+    delete:
+      tags: [agent]
+      operationId: revokeAgentUserDataConsent
+      summary: Revoke one of the caller's own per-resource consents
+      description: >-
+        D-2005: only the authenticated target user may revoke the row. A missing or another user's
+        consent returns the same 404.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: consentId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Consent revoked }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/agent-principals/{principalId}:
     get:
       tags: [agent]
@@ -3210,6 +3263,55 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/user-notifications/security-access:
+    get:
+      tags: [chat]
+      operationId: listSecurityAccessNotifications
+      summary: Read the caller's security-access notices
+      description: >-
+        D-2005: recipient is derived from the authenticated human principal; no recipient ID is
+        accepted. Returns access metadata only, never protected resource content or secrets.
+        The cursor is opaque and stable for descending occurredAt/id order.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: unreadOnly
+          required: false
+          schema: { type: boolean, default: false }
+        - in: query
+          name: cursor
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 512 }
+      responses:
+        '200':
+          description: The authenticated recipient's security-access notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityAccessNotificationList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/user-notifications/security-access/{notificationId}/read:
+    put:
+      tags: [chat]
+      operationId: markSecurityAccessNotificationRead
+      summary: Mark one security-access notice as read
+      description: >-
+        D-2005: only the authenticated recipient may mark the notice read. A missing or
+        another user's identifier returns the same 404 and does not disclose existence.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: notificationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Notice marked read; repeated calls are idempotent }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/user-questions:
     get:
       tags: [chat]
@@ -10720,6 +10822,32 @@ components:
     AgentMemoryView: { type: object, additionalProperties: false, required: [id, pinned, createdAt, updatedAt, origin, archived, deletedAt, content], properties: { id: { type: string, format: uuid }, origin: { type: string, enum: [manual, run], description: 'PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).' }, pinned: { type: boolean, description: 'Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.' }, createdAt: { type: string, format: date-time, description: 'PLAN-0629 M1-5: when the assertion was first written; an edit keeps it.' }, updatedAt: { type: string, format: date-time }, archived: { type: boolean, description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.' }, deletedAt: { type: [string, 'null'], format: date-time, description: 'When it was archived; null while live.' }, content: { type: string, description: 'Stored (normalized) content; the UI truncates for display.' } } }
     AgentMemoryListResponse: { type: object, additionalProperties: false, required: [memories], properties: { memories: { type: array, items: { $ref: '#/components/schemas/AgentMemoryView' } } } }
     AgentMemoryCreateRequest: { type: object, additionalProperties: false, required: [content], properties: { content: { type: string, minLength: 1, maxLength: 8000, description: 'Normalised server-side (NFC -> trim -> collapse whitespace -> drop zero-width); 1..8000 characters after normalisation.' }, pinned: { type: boolean, default: false, description: 'Only the ui/cli channels may pin; this endpoint is the ui channel.' } } }
+    AgentUserDataConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [resourceType, resourceId, expiresAt]
+      properties:
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceId: { type: string, minLength: 1, maxLength: 200 }
+        expiresAt: { type: string, format: date-time }
+    AgentUserDataConsentView:
+      type: object
+      additionalProperties: false
+      required: [consentId, agentPrincipalId, resourceType, resourceId, grantedAt, expiresAt, revokedAt]
+      properties:
+        consentId: { type: string, format: uuid }
+        agentPrincipalId: { type: string, format: uuid }
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceId: { type: string }
+        grantedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+    AgentUserDataConsentListResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AgentUserDataConsentView' } }
     AgentMemoryUpdateRequest: { type: object, additionalProperties: false, minProperties: 1, properties: { content: { type: string, minLength: 1, maxLength: 8000 }, pinned: { type: boolean } } }
     DelegateSpawnSessionsResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, depth, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid }, principalId: { type: string, format: uuid }, depth: { type: string, enum: [all, direct], description: 'task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).' }, includeArchived: { type: boolean, description: 'task-134: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, direct], properties: { all: { type: integer, minimum: 0, description: 'task-134: every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized cohort in ONE traversal — never capped by limit.' }, direct: { type: integer, minimum: 0, description: 'task-134: the depth=1 subset of all, from the same traversal (so direct can never exceed all).' } } }, sessions: { type: array, items: { $ref: '#/components/schemas/DelegateSpawnSession' } }, truncated: { type: boolean, description: 'task-134: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-134: the effective row cap.' } } }
     DelegateSpawnSession: { type: object, additionalProperties: false, required: [id, parentSessionId, depth, direct, readable, title, archived, runStatus, active, spawnedAt], properties: { id: { type: string, format: uuid }, parentSessionId: { type: [string, 'null'], format: uuid, description: 'task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).' }, depth: { type: integer, minimum: 1, description: 'task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).' }, direct: { type: boolean, description: 'task-134: projection of depth == 1.' }, readable: { type: boolean, description: 'task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, title: { type: [string, 'null'], description: 'task-134: the session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).' }, archived: { type: boolean }, runStatus: { type: [string, 'null'], description: 'task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.' }, active: { type: boolean, description: 'task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.' }, spawnedAt: { type: [string, 'null'], format: date-time } } }
@@ -12949,6 +13077,31 @@ components:
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/UserQuestionView' } }
         pendingCount: { type: integer, description: 'Count of rows under the same filter as items (derived, never stored).' }
+    SecurityAccessNotification:
+      type: object
+      additionalProperties: false
+      required: [id, notificationType, actorUserId, agentPrincipalId, resourceType, resourceId, reason, result, accessedAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        notificationType: { type: string, enum: [agent_owner_access, instance_admin_access] }
+        actorUserId: { type: string, format: uuid }
+        agentPrincipalId: { type: [string, 'null'], format: uuid }
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceId: { type: string, minLength: 1 }
+        reason: { type: string, maxLength: 500 }
+        result: { type: string, enum: [allowed] }
+        accessedAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+    SecurityAccessNotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, unreadCount, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SecurityAccessNotification' }
+        unreadCount: { type: integer, minimum: 0 }
+        nextCursor: { type: [string, 'null'], maxLength: 512 }
     UserQuestionRespondRequest:
       type: object
       required: [questionId, sessionId, runId, answer]
