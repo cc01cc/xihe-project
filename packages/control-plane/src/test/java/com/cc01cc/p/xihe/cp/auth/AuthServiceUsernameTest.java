@@ -206,6 +206,7 @@ class AuthServiceUsernameTest {
                 mock(GrantDefaultService.class),
                 mock(com.cc01cc.p.xihe.cp.service.InstanceOwnershipService.class),
                 mock(CapabilityProjectionService.class),
-                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
+                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class),
+                mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
     }
 }

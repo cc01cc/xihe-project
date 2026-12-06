@@ -170,7 +170,8 @@ class CalendarVisibilityContractTest {
         CalendarRepository repository = Mockito.mock(CalendarRepository.class);
         when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
         CalendarIdentitySupport identity = new CalendarIdentitySupport(
-                repository, agents, access, new tools.jackson.databind.ObjectMapper());
+                repository, agents, access, workspaces, audit,
+                new tools.jackson.databind.ObjectMapper());
 
         CalendarEvent.EventView view = identity.project(MEMBER, row, null);
         assertEquals("Visible title", view.title());
@@ -195,16 +196,70 @@ class CalendarVisibilityContractTest {
         CalendarRepository repository = Mockito.mock(CalendarRepository.class);
         when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
         CalendarIdentitySupport identity = new CalendarIdentitySupport(
-                repository, agents, access, new tools.jackson.databind.ObjectMapper());
+                repository, agents, access, workspaces, audit,
+                new tools.jackson.databind.ObjectMapper());
 
-        CalendarEvent.EventView view = identity.project(MEMBER, row, null);
+        // busy_only is a busy block, not an event row: the list read must return no row, so
+        // the event id, title, participants and refs never reach a workspace member.
+        assertNull(identity.project(MEMBER, row, null));
+    }
 
-        assertTrue(view.masked());
-        assertNull(view.title());
-        assertNull(view.description());
-        assertTrue(view.participants().isEmpty());
-        assertTrue(view.refs().isEmpty());
-        assertNull(view.conclusion());
+    @Test
+    void fourTimeVisibilityLevelsProjectTheDocumentedFields() {
+        assertEquals(new CalendarVisibility.Projection(
+                        false, false, false, false, false, false, false, false),
+                CalendarVisibility.project(timeSettings(CalendarVisibility.TIME_NONE), false));
+        assertEquals(new CalendarVisibility.Projection(
+                        true, false, false, false, false, false, false, false),
+                CalendarVisibility.project(timeSettings(CalendarVisibility.TIME_BUSY_ONLY), false));
+        assertEquals(new CalendarVisibility.Projection(
+                        true, true, false, false, false, false, false, true),
+                CalendarVisibility.project(timeSettings(CalendarVisibility.TIME_TIME_TITLE), false));
+        assertEquals(new CalendarVisibility.Projection(
+                        true, true, true, true, true, true, true, true),
+                CalendarVisibility.project(timeSettings(CalendarVisibility.TIME_FULL_DETAILS),
+                        false));
+    }
+
+    @Test
+    void timeTitleAndNoneNeverReachTheMemberEventRow() {
+        CalendarEvent row = eventRow();
+        CalendarSubject calendar = humanCalendar(OWNER, WORKSPACE,
+                timeSettings(CalendarVisibility.TIME_TIME_TITLE));
+        row.setCalendarId(calendar.getId());
+        CalendarAgentLookup agents = Mockito.mock(CalendarAgentLookup.class);
+        CalendarWorkspaceAccess workspaces = Mockito.mock(CalendarWorkspaceAccess.class);
+        CalendarOrgAudience org = Mockito.mock(CalendarOrgAudience.class);
+        AuthzContext authz = Mockito.mock(AuthzContext.class);
+        CalendarAudit audit = Mockito.mock(CalendarAudit.class);
+        when(workspaces.isMember(WORKSPACE, MEMBER)).thenReturn(true);
+        CalendarAccess access = new CalendarAccess(agents, workspaces, org, authz, audit);
+        CalendarRepository repository = Mockito.mock(CalendarRepository.class);
+        when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
+        CalendarIdentitySupport identity = new CalendarIdentitySupport(
+                repository, agents, access, workspaces, audit,
+                new tools.jackson.databind.ObjectMapper());
+
+        CalendarEvent.EventView titleView = identity.project(MEMBER, row, null);
+        assertEquals("Visible title", titleView.title());
+        assertNull(titleView.description());
+        assertNull(titleView.conclusion());
+        assertNull(titleView.actualSource(), "time_title has no provenance");
+
+        calendar.setVisibilityDefault(CalendarVisibility.toJson(
+                new tools.jackson.databind.ObjectMapper(),
+                timeSettings(CalendarVisibility.TIME_NONE)));
+        assertNull(identity.project(MEMBER, row, null), "none returns no event row");
+    }
+
+    private static CalendarVisibility.Settings timeSettings(String timeVisibility) {
+        return new CalendarVisibility.Settings(
+                timeVisibility, CalendarVisibility.Details.visible(),
+                CalendarVisibility.Management.none(),
+                List.of(CalendarVisibility.AUD_OWNER,
+                        CalendarVisibility.AUD_WORKSPACE,
+                        CalendarVisibility.AUD_INSTANCE_ADMIN),
+                List.of());
     }
 
     private static CalendarSubject humanCalendar(UUID owner, UUID workspace,
@@ -272,7 +327,6 @@ class CalendarVisibilityContractTest {
         row.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
         row.setDisturbance(CalendarEvent.DISTURBANCE_ASYNC);
         row.setAgentQuestionPolicy(CalendarEvent.AGENT_QUESTIONS_BLOCKED);
-        row.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
         row.setOccurrenceKey("contract:" + row.getId());
         return row;
     }

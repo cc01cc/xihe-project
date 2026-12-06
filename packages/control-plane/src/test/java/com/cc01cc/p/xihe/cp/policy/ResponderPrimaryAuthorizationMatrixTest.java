@@ -207,7 +207,8 @@ class ResponderPrimaryAuthorizationMatrixTest {
                     mock(RequesterAuthority.class), mock(GrantabilityGuard.class),
                     mock(InstanceOwnerRepository.class), mock(OrgUnitGrants.class),
                     mock(com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver.class),
-                    mock(com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard.class));
+                    mock(com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard.class),
+                    mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
             this.caps = java.util.Map.of(RESPONDER, responderCap, PRIMARY, primaryCap);
         }
 

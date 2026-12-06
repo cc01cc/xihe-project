@@ -14,6 +14,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * task-1856: calendars become first-class and every occurrence has a calendar id.
@@ -32,6 +33,7 @@ class CalendarSubjectMigrationPostgresTest {
     private static UUID humanEvent;
     private static UUID agentEvent;
     private static UUID disabledAgentEvent;
+    private static UUID privateEvent;
 
     @BeforeAll
     static void seedLegacyRowsThenMigrate() {
@@ -51,6 +53,8 @@ class CalendarSubjectMigrationPostgresTest {
                 "legacy-agent:" + activeAgent);
         disabledAgentEvent = insertLegacyEvent(activeHuman, "agent", disabledAgent,
                 "legacy-disabled-agent:" + disabledAgent);
+        privateEvent = insertLegacyEvent(activeHuman, "human", null,
+                "legacy-private:" + activeHuman, "private");
 
         migrate(database, null);
     }
@@ -79,10 +83,10 @@ class CalendarSubjectMigrationPostgresTest {
         jdbc.update("INSERT INTO calendar_events (id, calendar_id, owner_user_id,"
                         + " creator_type, created_by_user_id, view_kind, status, title,"
                         + " starts_at, ends_at, timezone, availability, disturbance,"
-                        + " agent_question_policy, visibility, occurrence_key)"
+                        + " agent_question_policy, occurrence_key)"
                         + " VALUES (?, ?, ?, 'human', ?, 'schedule', 'accepted', 'Planning',"
                         + " now() + interval '1 hour', now() + interval '2 hours', 'UTC',"
-                        + " 'busy', 'async', 'blocked', 'private', ?)",
+                        + " 'busy', 'async', 'blocked', ?)",
                 event, calendar, human, human, "event:" + event);
 
         assertEquals(calendar, calendarId(event));
@@ -91,10 +95,10 @@ class CalendarSubjectMigrationPostgresTest {
                 "INSERT INTO calendar_events (id, calendar_id, owner_user_id,"
                         + " creator_type, created_by_user_id, view_kind, status, title,"
                         + " starts_at, ends_at, timezone, availability, disturbance,"
-                        + " agent_question_policy, visibility, occurrence_key)"
+                        + " agent_question_policy, occurrence_key)"
                         + " VALUES (?, ?, ?, 'human', ?, 'schedule', 'accepted', 'Planning',"
                         + " now() + interval '1 hour', now() + interval '2 hours', 'UTC',"
-                        + " 'busy', 'async', 'blocked', 'private', ?)",
+                        + " 'busy', 'async', 'blocked', ?)",
                 UUID.randomUUID(), calendar, UUID.randomUUID(), human,
                 "wrong-owner:" + calendar));
     }
@@ -106,11 +110,30 @@ class CalendarSubjectMigrationPostgresTest {
                 "INSERT INTO calendar_events (id, owner_user_id,"
                         + " creator_type, created_by_user_id, view_kind, status, title,"
                         + " starts_at, ends_at, timezone, availability, disturbance,"
-                        + " agent_question_policy, visibility, occurrence_key)"
+                        + " agent_question_policy, occurrence_key)"
                         + " VALUES (?, ?, 'human', ?, 'schedule', 'accepted', 'Planning',"
                         + " now() + interval '1 hour', now() + interval '2 hours', 'UTC',"
-                        + " 'busy', 'async', 'blocked', 'private', ?)",
+                        + " 'busy', 'async', 'blocked', ?)",
                 UUID.randomUUID(), human, human, "no-calendar:" + human));
+    }
+
+    @Test
+    void privateLegacyEventBecomesBusyOnlyOverrideAndTheColumnIsGone() {
+        Integer columnCount = jdbc.queryForObject(
+                "SELECT count(*) FROM information_schema.columns"
+                        + " WHERE table_name = 'calendar_events' AND column_name = 'visibility'",
+                Integer.class);
+        assertEquals(0, columnCount, "V270 must drop calendar_events.visibility");
+
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM calendar_events WHERE visibility_override IS NULL"
+                        + " AND id = ?", Integer.class, privateEvent));
+        String override = jdbc.queryForObject(
+                "SELECT visibility_override::text FROM calendar_events WHERE id = ?",
+                String.class, privateEvent);
+        assertNotNull(override);
+        assertTrue(override.contains("\"busy_only\""), override);
+        assertTrue(override.contains("\"title\"") && override.contains("false"), override);
     }
 
     private static void migrate(TestDatabaseProvider.DatabaseRef database, String target) {
@@ -143,25 +166,30 @@ class CalendarSubjectMigrationPostgresTest {
 
     private static UUID insertLegacyEvent(UUID owner, String creatorType, UUID agent,
                                           String occurrenceKey) {
+        return insertLegacyEvent(owner, creatorType, agent, occurrenceKey, "workspace");
+    }
+
+    private static UUID insertLegacyEvent(UUID owner, String creatorType, UUID agent,
+                                          String occurrenceKey, String visibility) {
         UUID id = UUID.randomUUID();
         if (CalendarEvent.CREATOR_AGENT.equals(creatorType)) {
             jdbc.update("INSERT INTO calendar_events (id, owner_user_id, creator_type,"
                             + " created_by_agent_principal_id, view_kind, status, title,"
                             + " starts_at, ends_at, timezone, availability, disturbance,"
-                            + " agent_question_policy, visibility, occurrence_key)"
+                            + " agent_question_policy, occurrence_key, visibility)"
                             + " VALUES (?, ?, 'agent', ?, 'schedule', 'accepted', 'Agent plan',"
                             + " now() + interval '1 hour', now() + interval '2 hours', 'UTC',"
-                            + " 'busy', 'async', 'blocked', 'private', ?)",
-                    id, owner, agent, occurrenceKey);
+                            + " 'busy', 'async', 'blocked', ?, ?)",
+                    id, owner, agent, occurrenceKey, visibility);
         } else {
             jdbc.update("INSERT INTO calendar_events (id, owner_user_id, creator_type,"
                             + " created_by_user_id, view_kind, status, title,"
                             + " starts_at, ends_at, timezone, availability, disturbance,"
-                            + " agent_question_policy, visibility, occurrence_key)"
+                            + " agent_question_policy, occurrence_key, visibility)"
                             + " VALUES (?, ?, 'human', ?, 'schedule', 'accepted', 'Human plan',"
                             + " now() + interval '1 hour', now() + interval '2 hours', 'UTC',"
-                            + " 'busy', 'async', 'blocked', 'private', ?)",
-                    id, owner, owner, occurrenceKey);
+                            + " 'busy', 'async', 'blocked', ?, ?)",
+                    id, owner, owner, occurrenceKey, visibility);
         }
         return id;
     }

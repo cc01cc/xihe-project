@@ -41,13 +41,11 @@ public class CalendarAccess {
             CalendarVisibility.Settings effective, boolean breakGlass) {
 
         public boolean detailsVisible() {
-            return owner || breakGlass
-                    || effective.timeVisibility().equals(CalendarVisibility.TIME_FULL_DETAILS)
-                    || effective.timeVisibility().equals(CalendarVisibility.TIME_TIME_TITLE);
+            return CalendarVisibility.project(effective, owner || breakGlass).anyDetailVisible();
         }
 
         public boolean canReadDetails() {
-            return owner || breakGlass || effective.management().readDetails();
+            return CalendarVisibility.project(effective, owner || breakGlass).anyDetailVisible();
         }
 
         public boolean canWriteEvents() {

@@ -414,6 +414,7 @@ class AgentPrincipalServiceTest {
                 mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows(),
                 AgentPrincipalTestSupport.ownerResolver(),
                 new com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard(principals, bindings,
-                        mock(GrantPresetBindingRepository.class)));
+                        mock(GrantPresetBindingRepository.class)),
+                mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
     }
 }

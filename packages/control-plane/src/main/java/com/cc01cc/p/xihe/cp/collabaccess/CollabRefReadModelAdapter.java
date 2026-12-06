@@ -49,12 +49,21 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
     @Override
     public Optional<Calendar> findCalendar(UUID eventId) {
         return calendars.findById(eventId).map(row -> new Calendar(row.getId(),
-                row.getWorkspaceId(), row.getOwnerUserId(), row.getTitle(), row.getStartsAt(),
-                row.getEndsAt(), row.getViewKind(), row.getStatus(), row.getVisibility(),
-                CalendarEvent.VISIBILITY_WORKSPACE.equals(row.getVisibility())
+                row.getWorkspaceId(), row.getOwnerUserId(), row.getTitle(),
+                row.getStartsAt(), row.getEndsAt(),
+                row.getViewKind(), row.getStatus(), visibilitySpelling(row),
+                row.getWorkspaceId() != null
                         && CalendarEvent.VIEW_SCHEDULE.equals(row.getViewKind())
                         && CalendarEvent.STATUS_ACCEPTED.equals(row.getStatus())
                         && !CalendarEvent.AVAILABILITY_FREE.equals(row.getAvailability())));
+    }
+
+    /** Compatibility spelling for refs: only the explicit override can make a row "workspace". */
+    private static String visibilitySpelling(CalendarEvent row) {
+        if (row.getVisibilityOverride() == null) {
+            return CalendarEvent.VISIBILITY_WORKSPACE;
+        }
+        return CalendarEvent.VISIBILITY_PRIVATE;
     }
 
     @Override

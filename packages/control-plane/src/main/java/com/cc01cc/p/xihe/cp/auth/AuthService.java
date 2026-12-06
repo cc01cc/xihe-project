@@ -14,6 +14,7 @@ import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 
 import java.util.UUID;
 
@@ -42,13 +43,15 @@ public class AuthService {
     private final CapabilityProjectionService capabilityProjection;
     /** MULTIUSER-001: registration is an account-create door, so the same cap must apply. */
     private final MultiuserUsageService multiuserUsage;
+    private final CalendarIdentitySupport calendarIdentity;
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtTokenProvider jwtTokenProvider, GrantDefaultService grantDefaultService,
                        @Lazy InstanceOwnershipService instanceOwnershipService,
                        CapabilityProjectionService capabilityProjection,
-                       MultiuserUsageService multiuserUsage) {
+                       MultiuserUsageService multiuserUsage,
+                       CalendarIdentitySupport calendarIdentity) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
@@ -56,6 +59,7 @@ public class AuthService {
         this.instanceOwnershipService = instanceOwnershipService;
         this.capabilityProjection = capabilityProjection;
         this.multiuserUsage = multiuserUsage;
+        this.calendarIdentity = calendarIdentity;
         // PLAN-0558: unknown accounts must cost one BCrypt verification too, so
         // response timing cannot distinguish "no such user" from a wrong password.
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -108,6 +112,7 @@ public class AuthService {
         } else {
             grantDefaultService.ensureUserDefault(user);
         }
+        calendarIdentity.ensurePrincipalDefault("human", user.getId());
 
         logger.info("User registered: id={} email={} username={} tier={}", user.getId(),
                 AuthLog.maskEmail(user.getEmail()), user.getUsername(),

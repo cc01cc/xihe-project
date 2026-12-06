@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import com.cc01cc.p.xihe.cp.entity.UserStatus;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
@@ -85,6 +86,7 @@ public class UserAdminService {
     private final UserLifecycleService lifecycle;
     /** MULTIUSER-001: the hard account-count gate; {@code 0 = unlimited} keeps current behaviour. */
     private final MultiuserUsageService multiuserUsage;
+    private final CalendarIdentitySupport calendarIdentity;
 
     public UserAdminService(UserRepository users,
                             InstanceOwnerRepository owners,
@@ -96,6 +98,7 @@ public class UserAdminService {
                             CapabilityProjectionService capabilityProjection,
                             UserLifecycleService lifecycle,
                             MultiuserUsageService multiuserUsage,
+                            CalendarIdentitySupport calendarIdentity,
                             PlatformTransactionManager transactionManager) {
         this.users = users;
         this.owners = owners;
@@ -107,6 +110,7 @@ public class UserAdminService {
         this.capabilityProjection = capabilityProjection;
         this.lifecycle = lifecycle;
         this.multiuserUsage = multiuserUsage;
+        this.calendarIdentity = calendarIdentity;
         this.auditTransaction = new TransactionTemplate(transactionManager);
         this.auditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -260,6 +264,7 @@ public class UserAdminService {
                 resolvedUsername);
         User saved = users.save(user);
         grantDefaultService.ensureUserDefault(saved);
+        calendarIdentity.ensurePrincipalDefault("human", saved.getId());
         audit.recordDurableChange(actorUserId, null, "user_created", RESOURCE_TYPE,
                 saved.getId().toString(),
                 "email=" + AuthLog.maskEmail(saved.getEmail()) + " tier=USER source=admin");

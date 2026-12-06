@@ -38,17 +38,24 @@ class CollabRefReadModelAdapterTest {
     void calendarBusyRequiresWorkspaceAcceptedScheduledNonFreeEvent() {
         UUID id = UUID.randomUUID();
         CalendarEvent event = CalendarEvent.create();
-        event.setVisibility(CalendarEvent.VISIBILITY_WORKSPACE);
         event.setViewKind(CalendarEvent.VIEW_SCHEDULE);
         event.setStatus(CalendarEvent.STATUS_ACCEPTED);
         event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
+        event.setOccurrenceKey("ref:" + id);
         when(calendars.findById(id)).thenReturn(Optional.of(event));
 
+        CalendarEvent workspace = CalendarEvent.create();
+        workspace.setViewKind(CalendarEvent.VIEW_SCHEDULE);
+        workspace.setStatus(CalendarEvent.STATUS_ACCEPTED);
+        workspace.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
+        workspace.setWorkspaceId(UUID.randomUUID());
+        workspace.setOccurrenceKey("ref-workspace:" + id);
+        when(calendars.findById(id)).thenReturn(Optional.of(workspace));
+
         assertTrue(adapter.findCalendar(id).orElseThrow().teamBusy());
-        event.setAvailability(CalendarEvent.AVAILABILITY_FREE);
+        workspace.setAvailability(CalendarEvent.AVAILABILITY_FREE);
         assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
         event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
-        event.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
         assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
     }
 

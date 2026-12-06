@@ -30,4 +30,11 @@ public class CalendarAudit {
                 "ownerKind=" + calendar.getOwnerPrincipalKind()
                         + ";ownerPrincipalId=" + calendar.getOwnerPrincipalId());
     }
+
+    public void calendarUpdated(UUID actorId, CalendarSubject calendar) {
+        audit.recordDurableChange(actorId.toString(), null, "calendar_updated", "calendar",
+                calendar.getId().toString(),
+                "ownerKind=" + calendar.getOwnerPrincipalKind()
+                        + ";ownerPrincipalId=" + calendar.getOwnerPrincipalId());
+    }
 }

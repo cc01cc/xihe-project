@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.config;
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,6 +100,7 @@ public class FirstRunAccountService {
     private final Function<String, String> env;
     private final Supplier<String> property;
     private final Path credentialsDir;
+    private final CalendarIdentitySupport calendarIdentity;
     private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.OPEN);
     private final Instant issuedAt = Instant.now();
 
@@ -110,10 +112,11 @@ public class FirstRunAccountService {
      */
     @Autowired
     public FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder,
-                                  @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin) {
+                                  @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin,
+                                  CalendarIdentitySupport calendarIdentity) {
         this(users, passwordEncoder, seedAdmin, FirstRunLocalAccess::envValue,
                 () -> System.getProperty(PASSWORD_ENV_KEY),
-                credentialsDir(FirstRunLocalAccess::envValue));
+                credentialsDir(FirstRunLocalAccess::envValue), calendarIdentity);
     }
 
     /** Test seam: the two suppliers are the same pair {@link DataSeeder#isPasswordConfigured} consumes. */
@@ -125,12 +128,19 @@ public class FirstRunAccountService {
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property,
                            Path credentialsDir) {
+        this(users, passwordEncoder, seedAdmin, env, property, credentialsDir, null);
+    }
+
+    FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
+                           Function<String, String> env, Supplier<String> property,
+                           Path credentialsDir, CalendarIdentitySupport calendarIdentity) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.seedAdmin = seedAdmin;
         this.env = env;
         this.property = property;
         this.credentialsDir = credentialsDir;
+        this.calendarIdentity = calendarIdentity;
     }
 
     /**
@@ -310,6 +320,9 @@ public class FirstRunAccountService {
         admin.bumpTokenVersion();
         admin.bumpSessionVersion();
         User saved = users.save(admin);
+        if (calendarIdentity != null) {
+            calendarIdentity.ensurePrincipalDefault("human", saved.getId());
+        }
         updateLauncherCredentials(saved.getUsername(), rawPassword);
         phase.set(Phase.REWRITTEN);
         acknowledgeMarker();

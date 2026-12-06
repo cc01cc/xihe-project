@@ -9,14 +9,19 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.readList;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireEnum;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireStoredActualSource;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requiredText;
+import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.timezone;
 
 /**
  * task-1856: calendar identity helpers that keep {@link CalendarService} within its file budget.
@@ -31,13 +36,18 @@ public class CalendarIdentitySupport {
     private final CalendarRepository calendars;
     private final CalendarAgentLookup principals;
     private final CalendarAccess access;
+    private final CalendarWorkspaceAccess workspaces;
+    private final CalendarAudit calendarAudit;
     private final ObjectMapper objectMapper;
 
     public CalendarIdentitySupport(CalendarRepository calendars, CalendarAgentLookup principals,
-                                   CalendarAccess access, ObjectMapper objectMapper) {
+                                   CalendarAccess access, CalendarWorkspaceAccess workspaces,
+                                   CalendarAudit calendarAudit, ObjectMapper objectMapper) {
         this.calendars = calendars;
         this.principals = principals;
         this.access = access;
+        this.workspaces = workspaces;
+        this.calendarAudit = calendarAudit;
         this.objectMapper = objectMapper;
     }
 
@@ -45,18 +55,15 @@ public class CalendarIdentitySupport {
         if (input == null) {
             throw badRequest("INVALID_REQUEST", "request body is required");
         }
-        if (workspaceId != null) {
-            return ensureHumanDefault(actor);
-        }
-        if (input.calendarId() == null) {
-            return ensureHumanDefault(actor);
-        }
-        CalendarSubject calendar = calendars.findById(input.calendarId())
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "CALENDAR_NOT_FOUND", "Calendar not found"));
-        if (!CalendarSubject.OWNER_HUMAN.equals(calendar.getOwnerPrincipalKind())
-                || !calendar.getOwnerPrincipalId().equals(actor)) {
-            throw forbidden("A human event must be written to the actor's human calendar");
+        CalendarSubject calendar = input.calendarId() == null
+                ? ensureHumanDefault(actor)
+                : calendars.findById(input.calendarId())
+                        .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                                "CALENDAR_NOT_FOUND", "Calendar not found"));
+        CalendarAccess.Decision decision = access.resolve(actor, calendar,
+                input.visibilityOverride(), null);
+        if (!decision.canWriteEvents()) {
+            throw forbidden("This calendar does not allow the caller to write events");
         }
         return calendar;
     }
@@ -77,19 +84,32 @@ public class CalendarIdentitySupport {
     public CalendarSubject ensureHumanDefault(UUID userId) {
         return calendars.findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
                         CalendarSubject.OWNER_HUMAN, userId)
-                .orElseGet(() -> calendars.findByOwnerPrincipalKindAndOwnerPrincipalId(
-                                CalendarSubject.OWNER_HUMAN, userId).stream()
-                        .findFirst()
-                        .orElseGet(() -> saveDefault(CalendarSubject.OWNER_HUMAN, userId)));
+                .orElseGet(() -> saveDefault(CalendarSubject.OWNER_HUMAN, userId));
     }
 
     public CalendarSubject ensureAgentDefault(UUID agentPrincipalId) {
         return calendars.findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
                         CalendarSubject.OWNER_AGENT, agentPrincipalId)
-                .orElseGet(() -> calendars.findByOwnerPrincipalKindAndOwnerPrincipalId(
-                                CalendarSubject.OWNER_AGENT, agentPrincipalId).stream()
-                        .findFirst()
-                        .orElseGet(() -> saveDefault(CalendarSubject.OWNER_AGENT, agentPrincipalId)));
+                .orElseGet(() -> saveDefault(CalendarSubject.OWNER_AGENT, agentPrincipalId));
+    }
+
+    /** Called inside the same account/principal creation transaction; idempotent by default index. */
+    public CalendarSubject ensurePrincipalDefault(String ownerKind, UUID ownerPrincipalId) {
+        return CalendarSubject.OWNER_AGENT.equals(ownerKind)
+                ? ensureAgentDefault(ownerPrincipalId) : ensureHumanDefault(ownerPrincipalId);
+    }
+
+    /**
+     * The event's time owner stays the calendar's human owner. A member writing through
+     * {@code writeEvents=true} must not turn the row into their own calendar row.
+     */
+    public UUID ownerUserIdOf(CalendarSubject calendar, UUID fallback) {
+        if (CalendarSubject.OWNER_HUMAN.equals(calendar.getOwnerPrincipalKind())) {
+            return calendar.getOwnerPrincipalId();
+        }
+        return principals.find(calendar.getOwnerPrincipalId())
+                .map(CalendarAgentLookup.AgentRef::ownerUserId)
+                .orElse(fallback);
     }
 
     public UUID mergeWorkspace(UUID requested, CalendarSubject calendar) {
@@ -103,6 +123,111 @@ public class CalendarIdentitySupport {
         return calendar.getWorkspaceId();
     }
 
+    /** Creating a human or Agent calendar always gives it the caller's workspace sharing scope. */
+    public UUID defaultWorkspaceScope(UUID ownerPrincipalId) {
+        return calendars.findByOwnerPrincipalKindAndOwnerPrincipalId(
+                        CalendarSubject.OWNER_HUMAN, ownerPrincipalId).stream()
+                .findFirst()
+                .map(CalendarSubject::getWorkspaceId)
+                .orElse(null);
+    }
+
+    @Transactional
+    public CalendarSubject.CalendarView createCalendar(UUID actorId, UUID ownerPrincipalId,
+                                                       String ownerKind, UUID workspaceId,
+                                                       String name, String timezoneValue,
+                                                       CalendarVisibility.Settings defaults) {
+        String kind = requireEnum(ownerKind,
+                Set.of(CalendarSubject.OWNER_HUMAN, CalendarSubject.OWNER_AGENT),
+                "ownerPrincipalKind");
+        if (workspaceId != null) {
+            workspaces.requireAccessible(workspaceId, actorId);
+        }
+        if (CalendarSubject.OWNER_AGENT.equals(kind)) {
+            CalendarAgentLookup.AgentRef agent = principals.find(ownerPrincipalId)
+                    .orElseThrow(() -> forbidden("Agent principal is unavailable"));
+            if (agent.disabled() || agent.ownerUserId() == null
+                    || !agent.ownerUserId().equals(actorId)) {
+                throw forbidden("Only the Agent Owner may create its calendar");
+            }
+        } else if (!ownerPrincipalId.equals(actorId)) {
+            throw forbidden("Only the principal may create its own calendar");
+        }
+        CalendarSubject row = CalendarSubject.create();
+        row.setOwnerPrincipalKind(kind);
+        row.setOwnerPrincipalId(ownerPrincipalId);
+        row.setWorkspaceId(workspaceId);
+        row.setName(requiredText(name, 200, "name"));
+        row.setTimezone(timezone(timezoneValue));
+        row.setVisibilityDefault(CalendarVisibility.toJson(objectMapper,
+                CalendarVisibility.normalizeDefault(defaults)));
+        row.setDefaultCalendar(calendars
+                .findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
+                        kind, ownerPrincipalId).isEmpty());
+        calendars.saveAndFlush(row);
+        calendarAudit.calendarCreated(actorId, row);
+        CalendarAccess.Decision decision = access.resolve(actorId, row, null, null);
+        return row.toView(decision.effective(),
+                decision.group().name().toLowerCase(java.util.Locale.ROOT),
+                decision.detailsVisible(), decision.canWriteEvents(),
+                decision.canManage(), decision.canCancel(),
+                CalendarVisibility.fromJson(objectMapper, row.getVisibilityDefault()));
+    }
+
+    @Transactional
+    public CalendarSubject.CalendarView updateCalendar(UUID actorId, UUID calendarId,
+                                                      String name, String timezoneValue,
+                                                      CalendarVisibility.Settings defaults) {
+        CalendarSubject row = calendars.findById(calendarId)
+                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                        "CALENDAR_NOT_FOUND", "Calendar not found"));
+        CalendarAccess.Decision decision = access.resolve(actorId, row, null, null);
+        if (!decision.canManage()) {
+            throw forbidden("Only a calendar manager may change name, timezone or visibility");
+        }
+        if (name != null) {
+            row.setName(requiredText(name, 200, "name"));
+        }
+        if (timezoneValue != null) {
+            row.setTimezone(timezone(timezoneValue));
+        }
+        if (defaults != null) {
+            row.setVisibilityDefault(CalendarVisibility.toJson(objectMapper,
+                    CalendarVisibility.normalizeDefault(defaults)));
+        }
+        calendars.saveAndFlush(row);
+        calendarAudit.calendarUpdated(actorId, row);
+        CalendarAccess.Decision fresh = access.resolve(actorId, row, null, null);
+        return row.toView(fresh.effective(),
+                fresh.group().name().toLowerCase(java.util.Locale.ROOT),
+                fresh.detailsVisible(), fresh.canWriteEvents(), fresh.canManage(),
+                fresh.canCancel(),
+                CalendarVisibility.fromJson(objectMapper, row.getVisibilityDefault()));
+    }
+
+    /**
+     * A busy block is readable only when the caller can see the event's time on its own
+     * calendar. Owner-only calendars therefore contribute no block to workspace members.
+     */
+    public boolean busyVisible(UUID actor, CalendarEvent row) {
+        CalendarSubject calendar = calendars.findById(row.getCalendarId()).orElse(null);
+        if (calendar == null) {
+            return false;
+        }
+        CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
+                objectMapper, row.getVisibilityOverride());
+        try {
+            CalendarAccess.Decision decision = access.resolve(actor, calendar, override, null);
+            return CalendarVisibility.project(decision.effective(),
+                    decision.owner() || decision.breakGlass()).timeVisible();
+        } catch (CpApiException denied) {
+            if (denied.getStatus() == HttpStatus.FORBIDDEN) {
+                return false;
+            }
+            throw denied;
+        }
+    }
+
     public EventView project(UUID actor, CalendarEvent row, String reason) {
         requireStoredActualSource(row.getActualSource());
         CalendarSubject calendar = calendars.findById(row.getCalendarId())
@@ -111,31 +236,53 @@ public class CalendarIdentitySupport {
         CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
                 objectMapper, row.getVisibilityOverride());
         CalendarAccess.Decision decision = access.resolve(actor, calendar, override, reason);
+        CalendarVisibility.Projection projection = CalendarVisibility.project(
+                decision.effective(), decision.owner() || decision.breakGlass());
+        if (!projection.eventRowVisible()) {
+            return null;
+        }
         List<ParticipantRef> participants = readList(objectMapper, row.getParticipants(),
                 new TypeReference<List<ParticipantRef>>() { });
         List<EventRef> refs = readList(objectMapper, row.getRefs(),
                 new TypeReference<List<EventRef>>() { });
-        if (!decision.detailsVisible()) {
-            return row.toView(List.of(), List.of(), true, "visibility_masked",
-                    decision.effective());
-        }
-        boolean titleVisible = decision.owner() || decision.breakGlass()
-                || decision.effective().details().title();
-        boolean descriptionVisible = decision.owner() || decision.breakGlass()
-                || decision.effective().details().description();
-        boolean participantsVisible = decision.owner() || decision.breakGlass()
-                || decision.effective().details().participants();
-        boolean refsVisible = decision.owner() || decision.breakGlass()
-                || decision.effective().details().refs();
-        boolean conclusionVisible = decision.owner() || decision.breakGlass()
-                || decision.effective().details().conclusion();
-        return row.toProjectedView(
-                titleVisible ? row.getTitle() : null,
-                descriptionVisible ? row.getDescription() : null,
-                participantsVisible ? participants : List.of(),
-                refsVisible ? refs : List.of(),
-                conclusionVisible ? row.getConclusion() : null,
+        return row.toView(
+                projection.titleVisible() ? row.getTitle() : null,
+                projection.descriptionVisible() ? row.getDescription() : null,
+                projection.participantsVisible() ? participants : List.of(),
+                projection.refsVisible() ? refs : List.of(),
+                projection.titleVisible() ? row.getScheduledTaskId() : null,
+                projection.titleVisible() ? row.getLinkedRunId() : null,
+                projection.conclusionVisible() ? row.getConclusion() : null,
+                projection.titleVisible() && row.isPreparationEnabled(),
+                projection.provenanceVisible() ? row.getActualSource() : null,
+                projection.provenanceVisible() ? row.getConfirmedAt() : null,
+                projection.masked(), projection.masked() ? "visibility_masked" : null,
                 decision.effective());
+    }
+
+    /**
+     * The visible calendar list. Owners, workspace members and organization audiences all come
+     * through the same {@link CalendarAccess#resolveListed} gate, so a calendar without a
+     * matching audience is simply absent rather than returned with an empty projection.
+     */
+    @Transactional(readOnly = true)
+    public List<CalendarSubject.CalendarView> listCalendars(UUID actor) {
+        List<CalendarSubject> rows = calendars.findByStatusOrderByCreatedAtAsc(
+                CalendarSubject.STATUS_ACTIVE);
+        List<CalendarSubject.CalendarView> visible = new java.util.ArrayList<>();
+        for (CalendarSubject calendar : rows) {
+            CalendarAccess.Decision decision = access.resolveListed(actor, calendar);
+            if (decision == null) {
+                continue;
+            }
+            CalendarVisibility.Settings defaults = CalendarVisibility.fromJson(
+                    objectMapper, calendar.getVisibilityDefault());
+            visible.add(calendar.toView(decision.effective(),
+                    decision.group().name().toLowerCase(java.util.Locale.ROOT),
+                    decision.detailsVisible(), decision.canWriteEvents(),
+                    decision.canManage(), decision.canCancel(), defaults));
+        }
+        return visible;
     }
 
     private CalendarSubject saveDefault(String ownerKind, UUID ownerId) {
@@ -149,4 +296,5 @@ public class CalendarIdentitySupport {
         row.setDefaultCalendar(true);
         return calendars.saveAndFlush(row);
     }
+
 }

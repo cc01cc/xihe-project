@@ -101,7 +101,8 @@ public final class AgentPrincipalTestSupport {
                     mock(com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository.class),
                     // PLAN-0773 M2-8b: no org-unit rows ⇒ the read points behave as before.
                     com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
-                    ownerResolver(), availabilityGuard);
+                    ownerResolver(), availabilityGuard,
+                    mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
         }
     }
 

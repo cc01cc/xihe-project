@@ -9,6 +9,7 @@ import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -26,11 +27,15 @@ import java.util.UUID;
 class PrincipalCreationSupport {
     private final AgentPrincipalService s;
     private final AgentOwnerResolver ownerResolver;
+    private final CalendarIdentitySupport calendars;
 
-    PrincipalCreationSupport(AgentPrincipalService s, AgentOwnerResolver ownerResolver) {
+    PrincipalCreationSupport(AgentPrincipalService s, AgentOwnerResolver ownerResolver,
+                             CalendarIdentitySupport calendars) {
         this.s = s;
         this.ownerResolver = java.util.Objects.requireNonNull(ownerResolver,
                 "AgentOwnerResolver is required");
+        this.calendars = java.util.Objects.requireNonNull(calendars,
+                "CalendarIdentitySupport is required");
     }
 
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId,
@@ -153,6 +158,7 @@ class PrincipalCreationSupport {
                     "origin=SYSTEM_PRESET and preset_id must be set together");
         }
         AgentPrincipal savedPrincipal = s.agentPrincipalRepository.saveAndFlush(principal);
+        calendars.ensurePrincipalDefault("agent", savedPrincipal.getId());
         s.requestAdviceProjection(savedPrincipal.getId());
 
         // PLAN-0629 (user ruling 2026-11-04, option A): the frozen ceiling is retired. Permissions of

@@ -178,7 +178,8 @@ class AuthPolicyFixtureContractTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         AuthService service = new AuthService(repository, encoder, provider,
                 mock(GrantDefaultService.class), mock(InstanceOwnershipService.class),
-                mock(CapabilityProjectionService.class), mock(MultiuserUsageService.class));
+                mock(CapabilityProjectionService.class), mock(MultiuserUsageService.class),
+                mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
         try {
             service.verifyRefresh(token);
             return true;

@@ -61,7 +61,7 @@ public class CalendarEvent {
             boolean preparationEnabled, long revision, Instant createdAt, Instant updatedAt,
             UUID calendarId, boolean masked, String maskedReason,
             CalendarVisibility.Settings effectiveVisibility) { }
-    public record BusyBlock(UUID ownerUserId, Instant startsAt, Instant endsAt,
+    public record BusyBlock(UUID calendarId, UUID ownerUserId, Instant startsAt, Instant endsAt,
             String availability, boolean masked) { }
     public record BusyView(UUID workspaceId, Instant from, Instant to,
             List<BusyBlock> blocks) { }
@@ -88,6 +88,7 @@ public class CalendarEvent {
     public static final String AGENT_QUESTIONS_ASYNC_ONLY = "async_only";
     public static final String AGENT_QUESTIONS_BLOCKED = "blocked";
 
+    /** Request-level spelling only; the stored truth is {@code visibility_override}. */
     public static final String VISIBILITY_PRIVATE = "private";
     public static final String VISIBILITY_WORKSPACE = "workspace";
 
@@ -153,9 +154,6 @@ public class CalendarEvent {
 
     @Column(name = "agent_question_policy", nullable = false, length = 16)
     private String agentQuestionPolicy;
-
-    @Column(nullable = false, length = 16)
-    private String visibility;
 
     /** Event-level visibility may only narrow the calendar default. */
     @JdbcTypeCode(SqlTypes.JSON)
@@ -276,8 +274,6 @@ public class CalendarEvent {
     public void setAgentQuestionPolicy(String agentQuestionPolicy) {
         this.agentQuestionPolicy = agentQuestionPolicy;
     }
-    public String getVisibility() { return visibility; }
-    public void setVisibility(String visibility) { this.visibility = visibility; }
     public JsonNode getVisibilityOverride() { return visibilityOverride; }
     public void setVisibilityOverride(JsonNode visibilityOverride) {
         this.visibilityOverride = visibilityOverride == null
@@ -317,38 +313,31 @@ public class CalendarEvent {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    public EventView toView(List<ParticipantRef> participantRows, List<EventRef> refRows,
+    /** The single field projection: every caller supplies exactly what the row may expose. */
+    public EventView toView(String projectedTitle, String projectedDescription,
+            List<ParticipantRef> projectedParticipants, List<EventRef> projectedRefs,
+            UUID projectedScheduledTaskId, UUID projectedLinkedRunId,
+            String projectedConclusion, boolean projectedPreparationEnabled,
+            String projectedActualSource, Instant projectedConfirmedAt,
             boolean masked, String maskedReason,
             CalendarVisibility.Settings effectiveVisibility) {
-        if (masked) {
-            return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
-                    createdByAgentPrincipalId, viewKind, status, null, null, startsAt,
-                    endsAt, timezone, availability, disturbance, agentQuestionPolicy,
-                    visibility, occurrenceKey, List.of(), List.of(), null, null,
-                    null, actualSource, null, null,
-                    false, revision, createdAt, updatedAt, calendarId, true,
-                    maskedReason, effectiveVisibility);
-        }
-        return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
-                createdByAgentPrincipalId, viewKind, status, title, description, startsAt,
-                endsAt, timezone, availability, disturbance, agentQuestionPolicy, visibility,
-                occurrenceKey, participantRows, refRows, scheduledTaskId, linkedRunId,
-                conclusion, actualSource, confirmedByUserId, confirmedAt,
-                preparationEnabled, revision, createdAt, updatedAt, calendarId, false,
-                null, effectiveVisibility);
-    }
-
-    /** Field-level projection: hidden fields are null/empty, but the row is not a busy block. */
-    public EventView toProjectedView(String projectedTitle, String projectedDescription,
-            List<ParticipantRef> projectedParticipants, List<EventRef> projectedRefs,
-            String projectedConclusion, CalendarVisibility.Settings effectiveVisibility) {
         return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
                 createdByAgentPrincipalId, viewKind, status, projectedTitle,
                 projectedDescription, startsAt, endsAt, timezone, availability,
-                disturbance, agentQuestionPolicy, visibility, occurrenceKey,
-                projectedParticipants, projectedRefs, scheduledTaskId, linkedRunId,
-                projectedConclusion, actualSource, confirmedByUserId, confirmedAt,
-                preparationEnabled, revision, createdAt, updatedAt, calendarId, false,
-                null, effectiveVisibility);
+                disturbance, agentQuestionPolicy, visibilityLabel(), occurrenceKey,
+                projectedParticipants, projectedRefs, projectedScheduledTaskId,
+                projectedLinkedRunId, projectedConclusion, projectedActualSource,
+                confirmedByUserId,
+                projectedConfirmedAt, projectedPreparationEnabled, revision, createdAt,
+                updatedAt, calendarId, masked, maskedReason, effectiveVisibility);
+    }
+
+    /** Wire label only; the stored truth is {@code visibility_override}. Never stored. */
+    private String visibilityLabel() {
+        return visibilityOverride == null ? VISIBILITY_WORKSPACE : VISIBILITY_PRIVATE;
+    }
+
+    static String wireVisibility(JsonNode override) {
+        return override == null ? VISIBILITY_WORKSPACE : VISIBILITY_PRIVATE;
     }
 }

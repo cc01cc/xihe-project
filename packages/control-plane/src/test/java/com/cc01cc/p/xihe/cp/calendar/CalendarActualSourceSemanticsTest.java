@@ -69,8 +69,10 @@ class CalendarActualSourceSemanticsTest {
         when(identity.project(any(), any(), any()))
                 .thenAnswer(invocation -> {
                     CalendarEvent row = invocation.getArgument(1);
-                    return row.toView(List.of(), List.of(), false, null,
-                            CalendarVisibility.defaultSettings());
+                    return row.toView(row.getTitle(), row.getDescription(), List.of(), List.of(),
+                            row.getScheduledTaskId(), row.getLinkedRunId(), row.getConclusion(),
+                            row.isPreparationEnabled(), row.getActualSource(), row.getConfirmedAt(),
+                            false, null, CalendarVisibility.defaultSettings());
                 });
         when(identity.resolveHumanCreate(any(), any(), any()))
                 .thenAnswer(invocation -> humanCalendar(OWNER));
@@ -78,6 +80,12 @@ class CalendarActualSourceSemanticsTest {
                 .thenAnswer(invocation -> agentCalendar(PRINCIPAL));
         when(identity.mergeWorkspace(any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(identity.ownerUserIdOf(any(), any()))
+                .thenAnswer(invocation -> {
+                    CalendarSubject calendar = invocation.getArgument(0);
+                    return CalendarSubject.OWNER_HUMAN.equals(calendar.getOwnerPrincipalKind())
+                            ? calendar.getOwnerPrincipalId() : invocation.getArgument(1);
+                });
         when(events.existsByOwnerUserIdAndOccurrenceKey(any(), any())).thenReturn(false);
     }
 
@@ -288,6 +296,7 @@ class CalendarActualSourceSemanticsTest {
 
     private static CalendarEvent actualRow(String actualSource, UUID linkedRunId) {
         CalendarEvent row = CalendarEvent.create();
+        row.setCalendarId(UUID.randomUUID());
         row.setOwnerUserId(OWNER);
         row.setCreatorType(CalendarEvent.CREATOR_HUMAN);
         row.setViewKind(CalendarEvent.VIEW_ACTUAL);
@@ -299,7 +308,6 @@ class CalendarActualSourceSemanticsTest {
         row.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
         row.setDisturbance(CalendarEvent.DISTURBANCE_ASYNC);
         row.setAgentQuestionPolicy(CalendarEvent.AGENT_QUESTIONS_BLOCKED);
-        row.setVisibility(CalendarEvent.VISIBILITY_PRIVATE);
         row.setOccurrenceKey("actual:" + actualSource);
         row.setActualSource(actualSource);
         row.setLinkedRunId(linkedRunId);

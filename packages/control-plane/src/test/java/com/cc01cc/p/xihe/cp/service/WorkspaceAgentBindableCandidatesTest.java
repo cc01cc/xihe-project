@@ -221,6 +221,7 @@ class WorkspaceAgentBindableCandidatesTest {
                 mock(PresetGrantMaterializer.class), atomAuthority, mock(GrantabilityGuard.class),
                 mock(InstanceOwnerRepository.class), OrgUnitGrantsTestFixture.withoutRows(),
                 AgentPrincipalTestSupport.ownerResolver(),
-                AgentPrincipalTestSupport.availabilityGuard());
+                AgentPrincipalTestSupport.availabilityGuard(),
+                mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
     }
 }

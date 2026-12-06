@@ -50,13 +50,26 @@ public class CalendarController {
             @RequestParam(value = "calendarIds", required = false) List<UUID> calendarIds,
             @RequestParam(value = "view", required = false) String view,
             @RequestParam(value = "from", required = false) Instant from,
-            @RequestParam(value = "to", required = false) Instant to,
-            @RequestParam(value = "reason", required = false) String reason) {
+            @RequestParam(value = "to", required = false) Instant to) {
         if (calendarIds != null && !calendarIds.isEmpty()) {
             return Map.of("events", calendar.listSubscribed(actor(), calendarIds, view,
-                    from, to, reason));
+                    from, to));
         }
         return Map.of("events", calendar.listMine(actor(), workspaceId, view, from, to));
+    }
+
+    /** Explicit break-glass read: one calendar, one required reason, one audit row. */
+    @GetMapping("/calendar/calendars/{calendarId}/break-glass")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:read", resource = "calendar:event")
+    public Map<String, List<EventView>> breakGlass(
+            @PathVariable UUID calendarId,
+            @RequestParam(value = "view", required = false) String view,
+            @RequestParam(value = "from", required = false) Instant from,
+            @RequestParam(value = "to", required = false) Instant to,
+            @RequestParam(value = "reason", required = false) String reason) {
+        return Map.of("events", calendar.breakGlassRead(actor(), calendarId, view, from, to,
+                reason));
     }
 
     @GetMapping("/calendar/calendars")
@@ -65,6 +78,62 @@ public class CalendarController {
     public Map<String, List<CalendarView>> listCalendars(
             @RequestParam(value = "reason", required = false) String reason) {
         return Map.of("calendars", calendar.listCalendars(actor(), reason));
+    }
+
+    @GetMapping("/calendar/calendars/{calendarId}/events")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:read", resource = "calendar:event")
+    public Map<String, List<EventView>> calendarEvents(
+            @PathVariable UUID calendarId,
+            @RequestParam(value = "view", required = false) String view,
+            @RequestParam(value = "from", required = false) Instant from,
+            @RequestParam(value = "to", required = false) Instant to,
+            @RequestParam(value = "reason", required = false) String reason) {
+        if (reason != null && !reason.isBlank()) {
+            return Map.of("events", calendar.breakGlassRead(actor(), calendarId, view, from,
+                    to, reason));
+        }
+        return Map.of("events", calendar.listSubscribed(actor(), List.of(calendarId), view,
+                from, to));
+    }
+
+    @PostMapping("/calendar/calendars")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:calendar")
+    public ResponseEntity<CalendarView> createCalendar(
+            @RequestBody(required = false) CalendarRequest request) {
+        if (request == null) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "request body is required");
+        }
+        if (request.ownerPrincipalId() == null || request.ownerPrincipalKind() == null
+                || request.name() == null) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "ownerPrincipalKind, ownerPrincipalId and name are required");
+        }
+        if (request.visibility() == null) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "visibility is required");
+        }
+        CalendarVisibility.Settings defaults = CalendarVisibility.normalizeDefault(
+                request.visibility());
+        return ResponseEntity.status(HttpStatus.CREATED).body(calendar.createCalendar(
+                UUID.fromString(actor()), request.ownerPrincipalId(),
+                request.ownerPrincipalKind(), request.workspaceId(), request.name(),
+                request.timezone(), defaults));
+    }
+
+    @PatchMapping("/calendar/calendars/{calendarId}")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:calendar")
+    public CalendarView patchCalendar(@PathVariable UUID calendarId,
+                                      @RequestBody(required = false) CalendarPatchRequest request) {
+        if (request == null) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "request body is required");
+        }
+        return calendar.updateCalendar(UUID.fromString(actor()), calendarId, request.name(),
+                request.timezone(), request.visibility());
     }
 
     @PostMapping("/calendar/events")
@@ -167,5 +236,14 @@ public class CalendarController {
 
     public record PatchRequest(String action, Long expectedRevision, Instant startsAt,
                                Instant endsAt, String timezone) {
+    }
+
+    public record CalendarRequest(String ownerPrincipalKind, UUID ownerPrincipalId,
+                                  UUID workspaceId, String name, String timezone,
+                                  CalendarVisibility.Settings visibility) {
+    }
+
+    public record CalendarPatchRequest(String name, String timezone,
+                                       CalendarVisibility.Settings visibility) {
     }
 }

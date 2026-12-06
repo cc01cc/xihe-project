@@ -21,6 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
 import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
 import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -99,6 +100,7 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     final PrincipalReadSupport reads;
     final AgentOwnerResolver ownerResolver;
     final AgentAvailabilityGuard availabilityGuard;
+    final CalendarIdentitySupport calendarIdentity;
     private ApplicationEventPublisher applicationEvents = event -> {
     };
     public AgentPrincipalService(AgentPrincipalRepository agentPrincipalRepository,
@@ -121,7 +123,8 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                  com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository owners,
                                  com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants,
                                  AgentOwnerResolver ownerResolver,
-                                 AgentAvailabilityGuard availabilityGuard) {
+                                 AgentAvailabilityGuard availabilityGuard,
+                                 CalendarIdentitySupport calendarIdentity) {
         this.agentPrincipalRepository = agentPrincipalRepository;
         this.grantRepository = grantRepository;
         this.authService = authService;
@@ -145,7 +148,10 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                 "AgentOwnerResolver is required");
         this.availabilityGuard = java.util.Objects.requireNonNull(availabilityGuard,
                 "AgentAvailabilityGuard is required");
-        this.creation = new PrincipalCreationSupport(this, this.ownerResolver);
+        this.calendarIdentity = java.util.Objects.requireNonNull(calendarIdentity,
+                "CalendarIdentitySupport is required");
+        this.creation = new PrincipalCreationSupport(this, this.ownerResolver,
+                this.calendarIdentity);
         this.cap = new PrincipalCapSupport(this);
         this.binding = new PrincipalBindingSupport(this);
         this.lifecycle = new PrincipalLifecycleSupport(this);

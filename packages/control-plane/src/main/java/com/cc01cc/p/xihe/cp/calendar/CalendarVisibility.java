@@ -98,18 +98,10 @@ public final class CalendarVisibility {
     public record Access(boolean member, boolean owner, String group,
             Settings effective, boolean breakGlass) {
         public boolean detailsVisible() {
-            return effective.timeVisibility().equals(TIME_FULL_DETAILS)
-                    && (effective.details().title() || effective.details().description()
-                    || effective.details().participants() || effective.details().refs()
-                    || effective.details().conclusion());
+            return CalendarVisibility.project(effective, owner || breakGlass).anyDetailVisible();
         }
         public boolean masked() {
-            return !owner && !breakGlass
-                    && (!effective.details().title()
-                    || !effective.details().description()
-                    || !effective.details().participants()
-                    || !effective.details().refs()
-                    || !effective.details().conclusion());
+            return CalendarVisibility.project(effective, owner || breakGlass).masked();
         }
     }
 
@@ -183,22 +175,50 @@ public final class CalendarVisibility {
         return override;
     }
 
-    public static Settings mask(Settings value, boolean busyOnly) {
-        Settings base = normalizeDefault(value);
-        if (!busyOnly) {
-            return base;
-        }
-        return new Settings(TIME_BUSY_ONLY, Details.hidden(), base.management(),
-                base.audiences(), base.explicitPrincipals());
-    }
-
     public static Settings fullForOwner() {
         return ownerSettings();
     }
 
-    public static Settings donothing() {
-        return new Settings(TIME_NONE, Details.hidden(), Management.none(), List.of(),
-                List.of());
+    /** One wire projection: which time and which detail fields a viewer may receive. */
+    public record Projection(boolean timeVisible, boolean titleVisible, boolean descriptionVisible,
+            boolean participantsVisible, boolean refsVisible, boolean conclusionVisible,
+            boolean provenanceVisible, boolean eventRowVisible) {
+
+        public boolean anyDetailVisible() {
+            return titleVisible || descriptionVisible || participantsVisible
+                    || refsVisible || conclusionVisible;
+        }
+
+        public boolean masked() {
+            return !(titleVisible && descriptionVisible && participantsVisible && refsVisible
+                    && conclusionVisible && provenanceVisible);
+        }
+    }
+
+    /**
+     * The four time-visibility levels are projected here once. Owners and audited break-glass
+     * readers keep their privileged full view; everyone else receives exactly the calendar/event
+     * default. A busy-only row is a busy block, not an event row, so list reads do not leak its
+     * identifier or details.
+     */
+    public static Projection project(Settings effective, boolean privileged) {
+        Settings settings = normalizeDefault(effective);
+        if (privileged) {
+            return new Projection(true, true, true, true, true, true, true, true);
+        }
+        return switch (settings.timeVisibility()) {
+            case TIME_NONE -> new Projection(false, false, false, false, false, false, false,
+                    false);
+            case TIME_BUSY_ONLY -> new Projection(true, false, false, false, false, false, false,
+                    false);
+            case TIME_TIME_TITLE -> new Projection(true, true, false, false, false, false, false,
+                    true);
+            case TIME_FULL_DETAILS -> new Projection(true, settings.details().title(),
+                    settings.details().description(), settings.details().participants(),
+                    settings.details().refs(), settings.details().conclusion(), true, true);
+            default -> throw new IllegalStateException(
+                    "unknown calendar time visibility: " + settings.timeVisibility());
+        };
     }
 
     public static String narrowerTime(String left, String right) {
