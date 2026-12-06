@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,10 +27,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The DDL is the contract, so ownership CHECKs, dedupe keys, injection indexes, refs FK/indexes and
  * the legacy row mapping are asserted against a real PostgreSQL rather than trusted from review.</p>
  *
- * <p>Legacy semantics stay intact: passive origins are candidates only; pinning is {@code ui|cli}
+ * <p>Legacy semantics stay intact where V269 did not rule otherwise: pinning is {@code ui|cli}
  * only and requires an active row; content/hash bounds are mechanical; {@code agent_memories} is gone.
  * A pre-V267 row must be readable as {@code owner_kind=agent} with the same identity, content hash,
  * origin, source_ref, lifecycle state and soft-delete timestamp.</p>
+ *
+ * <p>V269 (D-2009) narrows the lifecycle pairing to "passive is never active", lets a
+ * non-passive row start as {@code candidate}, lets a passive candidate become
+ * {@code stale}/{@code superseded}/{@code invalidated}, and removes failed rows from the dedupe
+ * keys. Those are asserted against the same real PostgreSQL as the V267 shape.</p>
  */
 @Testcontainers
 class AgentMemoryMigrationTest {
@@ -93,8 +99,10 @@ class AgentMemoryMigrationTest {
                 + "AND indexdef LIKE '%(principal_id, content_sha256)%' "
                 + "AND indexdef LIKE '%owner_kind%' "
                 + "AND indexdef LIKE '%deleted_at IS NULL%' "
+                + "AND indexdef LIKE '%invalidated%' "
+                + "AND indexdef LIKE '%superseded%' "
                 + "AND indexdef NOT LIKE '%workspace_id%'"),
-                "the agent dedupe key is live-only, principal-scoped, and has no workspace");
+                "the agent dedupe key excludes the two terminal failure states and has no workspace");
         assertEquals(1, scalarInt("SELECT count(*) FROM pg_indexes WHERE tablename = 'memories' "
                 + "AND indexname = 'ix_memories_agent_active_injection' "
                 + "AND indexdef LIKE '%(principal_id, pinned DESC, updated_at DESC)%' "
@@ -176,13 +184,96 @@ class AgentMemoryMigrationTest {
         // active + passive origin
         assertThrows(SQLException.class,
                 () -> insertMemory(HASH_B, "passive.summary", "run-x", "active", false, null));
-        // candidate + active-channel origin
-        assertThrows(SQLException.class,
-                () -> insertMemory(HASH_B, "tool", "run-x", "candidate", false, null));
+        // V269/D-2009: a non-passive origin may start as a candidate (task-2006's no-refs write).
+        insertMemory(HASH_A, "tool", "run-x", "candidate", false, null);
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE lifecycle_state = 'candidate' "
+                + "AND origin = 'tool'"));
         // candidate + passive origin is the reserved M2 shape and must be accepted
         insertMemory(HASH_B, "passive.judge", "run-x", "candidate", false, null);
         assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE lifecycle_state = 'candidate' "
                 + "AND origin = 'passive.judge'"));
+    }
+
+    @Test
+    void passiveCandidateCanBecomeStaleOrInvalidatedAndNeverActive() throws SQLException {
+        UUID candidate = insertMemory(HASH_A, "passive.summary", "run-stale", "candidate", false, null);
+        execute("UPDATE memories SET lifecycle_state = 'stale' WHERE id = '" + candidate + "'");
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + candidate
+                + "' AND lifecycle_state = 'stale'"));
+
+        UUID judge = insertMemory(HASH_B, "passive.judge", "run-invalidated", "candidate", false, null);
+        assertThrows(SQLException.class,
+                () -> execute("UPDATE memories SET lifecycle_state = 'active' WHERE id = '" + judge + "'"),
+                "a passive origin must never become active, even after it left candidate");
+        execute("UPDATE memories SET lifecycle_state = 'invalidated' WHERE id = '" + judge + "'");
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + judge
+                + "' AND lifecycle_state = 'invalidated'"));
+
+        // The same row can also be superseded by a newer assertion.
+        execute("UPDATE memories SET lifecycle_state = 'superseded' WHERE id = '" + candidate + "'");
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + candidate
+                + "' AND lifecycle_state = 'superseded'"));
+    }
+
+    @Test
+    void invalidatedRowNoLongerBlocksTheSameContentHash() throws SQLException {
+        UUID old = insertMemory(HASH_A, "tool", "run-old", "active", false, null);
+        execute("UPDATE memories SET lifecycle_state = 'invalidated' WHERE id = '" + old + "'");
+
+        UUID replacement = insertMemory(HASH_A, "ui", "user-new", "active", false, null);
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE content_sha256 = '" + HASH_A
+                + "' AND lifecycle_state = 'active'"));
+        assertNotNull(replacement);
+
+        // Superseded rows release the key too.
+        UUID superseded = insertMemory(HASH_B, "cli", "cmd-old", "active", false, null);
+        execute("UPDATE memories SET lifecycle_state = 'superseded' WHERE id = '" + superseded + "'");
+        insertMemory(HASH_B, "cli", "cmd-new", "active", false, null);
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE content_sha256 = '" + HASH_B
+                + "' AND lifecycle_state = 'active'"));
+
+        // D-2009 §3 names only invalidated/superseded: a stale row still holds the key (fail closed).
+        UUID stale = insertMemory("c".repeat(64), "ui", "user-stale", "active", false, null);
+        execute("UPDATE memories SET lifecycle_state = 'stale' WHERE id = '" + stale + "'");
+        assertThrows(SQLException.class,
+                () -> insertMemory("c".repeat(64), "ui", "user-stale-new", "active", false, null),
+                "stale is not a terminal state; it must not silently release the dedupe key");
+    }
+
+    @Test
+    void ttlAndDecayColumnsAcceptNullOrValidValues() throws SQLException {
+        UUID id = insertMemory(HASH_A, "ui", "user-1", "active", false, null);
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + id
+                + "' AND valid_from IS NULL AND valid_to IS NULL AND expires_at IS NULL"
+                + " AND decay_class IS NULL AND last_accessed_at IS NULL AND access_count = 0"));
+
+        execute("UPDATE memories SET valid_from = now() - INTERVAL '1 day',"
+                + " valid_to = now() + INTERVAL '30 days', expires_at = now() + INTERVAL '7 days',"
+                + " decay_class = 'normal', last_accessed_at = now(), access_count = 3"
+                + " WHERE id = '" + id + "'");
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + id
+                + "' AND valid_to >= valid_from AND access_count = 3"));
+
+        assertThrows(SQLException.class,
+                () -> execute("UPDATE memories SET decay_class = 'decades' WHERE id = '" + id + "'"),
+                "decay_class is a bounded vocabulary");
+        assertThrows(SQLException.class,
+                () -> execute("UPDATE memories SET access_count = -1 WHERE id = '" + id + "'"),
+                "access_count cannot go below zero");
+        assertThrows(SQLException.class,
+                () -> execute("UPDATE memories SET valid_from = now(), valid_to = now() - INTERVAL '1 day'"
+                        + " WHERE id = '" + id + "'"),
+                "valid_to must not precede valid_from");
+
+        // memory_kind / injectable defaults preserve the current semantics without an inferred kind.
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + id
+                + "' AND memory_kind = 'general' AND injectable = true"));
+        execute("UPDATE memories SET memory_kind = 'credential', injectable = false WHERE id = '" + id + "'");
+        assertEquals(1, scalarInt("SELECT count(*) FROM memories WHERE id = '" + id
+                + "' AND memory_kind = 'credential' AND injectable = false"));
+        assertThrows(SQLException.class,
+                () -> execute("UPDATE memories SET memory_kind = 'secret' WHERE id = '" + id + "'"),
+                "memory_kind is a bounded vocabulary");
     }
 
     @Test

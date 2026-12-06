@@ -174,6 +174,9 @@ class DomainSchemaMigrationTest {
         assertEquals(1, scalarInt(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '267' AND success = true"),
                 "V267 must be recorded as applied on the fresh chain");
+        assertEquals(1, scalarInt(
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '269' AND success = true"),
+                "V269 must be recorded as applied on the fresh chain");
         assertEquals(0, scalarInt(
                 "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                         + "AND table_name = 'agent_memories'"),
@@ -203,8 +206,44 @@ class DomainSchemaMigrationTest {
                 "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
                         + "AND indexname = 'uq_memories_agent_dedupe' "
                         + "AND indexdef LIKE '%(principal_id, content_sha256)%' "
+                        + "AND indexdef LIKE '%invalidated%' "
+                        + "AND indexdef LIKE '%superseded%' "
                         + "AND indexdef NOT LIKE '%workspace_id%'"),
                 "the agent dedupe key stays principal-scoped with no workspace");
+        for (String column : new String[]{"valid_from", "valid_to", "expires_at", "decay_class",
+                "last_accessed_at", "access_count", "memory_kind", "injectable"}) {
+            assertEquals(1, scalarInt(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
+                            + "AND table_name = 'memories' AND column_name = '" + column + "'"),
+                    "V269 must add memories." + column);
+        }
+        assertEquals("NO", scalarString(
+                "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'access_count'"),
+                "access_count is NOT NULL with a zero default");
+        assertEquals("0", scalarString(
+                "SELECT column_default FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'access_count'"),
+                "access_count default is 0");
+        assertEquals("'general'::character varying", scalarString(
+                "SELECT column_default FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'memory_kind'"),
+                "memory_kind defaults to general, not an inferred sensitive kind");
+        assertEquals("NO", scalarString(
+                "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'memory_kind'"),
+                "memory_kind is NOT NULL");
+        assertEquals("NO", scalarString(
+                "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'injectable'"),
+                "injectable is NOT NULL");
+        assertEquals("true", scalarString(
+                "SELECT column_default FROM information_schema.columns WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories' AND column_name = 'injectable'"),
+                "injectable preserves the current active-row injection semantics");
+        assertEquals(1, scalarInt("SELECT count(*) FROM pg_constraint "
+                        + "WHERE conname = 'ck_memories_lifecycle_passive' AND contype = 'c'"),
+                "V269 must rebuild the lifecycle CHECK under the same name");
     }
 
     @Test

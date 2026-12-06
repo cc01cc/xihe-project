@@ -25,9 +25,11 @@ import java.util.UUID;
  * The workspace remains the request's authorization/audit context and is never a storage column.</p>
  *
  * <p>{@code content_sha256} is written by {@code AgentMemoryService} from {@code AgentMemoryNormalizer};
- * no caller may supply it. {@code lifecycle_state} pairs mechanically with {@code origin}
- * (passive ⇔ candidate), {@code active} remains the only injectable state, and {@code pinned_by} can
- * only be {@code ui}/{@code cli}.</p>
+ * no caller may supply it. V269 (D-2009) narrows the lifecycle pairing to one rule: a passive origin
+ * may never become {@code active}. A non-passive write may start as {@code candidate} (task-2006),
+ * and any candidate may enter {@code stale}/{@code superseded}/{@code invalidated} (task-2007).
+ * {@code active} remains the only injectable state, and {@code pinned_by} can only be
+ * {@code ui}/{@code cli}.</p>
  */
 @Entity
 @Table(name = "memories")
@@ -60,6 +62,24 @@ public class AgentMemory {
     public static final String STATE_STALE = "stale";
     public static final String STATE_SUPERSEDED = "superseded";
     public static final String STATE_INVALIDATED = "invalidated";
+
+    /** task-1931 sensitive-class gate (V269): the conservative default is "not classified". */
+    public static final String MEMORY_KIND_GENERAL = "general";
+    public static final String MEMORY_KIND_CREDENTIAL = "credential";
+    public static final String MEMORY_KIND_PERMISSION = "permission";
+    public static final String MEMORY_KIND_IDENTITY = "identity";
+    public static final String MEMORY_KIND_PRIVATE_NOTE = "private_note";
+    public static final List<String> MEMORY_KINDS = List.of(MEMORY_KIND_GENERAL,
+            MEMORY_KIND_CREDENTIAL, MEMORY_KIND_PERMISSION, MEMORY_KIND_IDENTITY,
+            MEMORY_KIND_PRIVATE_NOTE);
+
+    /** task-1917 bounded decay vocabulary (V269); null means no decay policy declared. */
+    public static final String DECAY_NONE = "none";
+    public static final String DECAY_SLOW = "slow";
+    public static final String DECAY_NORMAL = "normal";
+    public static final String DECAY_FAST = "fast";
+    public static final List<String> DECAY_CLASSES =
+            List.of(DECAY_NONE, DECAY_SLOW, DECAY_NORMAL, DECAY_FAST);
 
     /** D29-33: bounded content (limits the injection surface and the token cost). */
     public static final int MAX_CONTENT_LENGTH = 8000;
@@ -126,6 +146,31 @@ public class AgentMemory {
 
     @Column(name = "token_budget")
     private Integer tokenBudget;
+
+    /** task-1917 validity window; null means the bound was never declared. */
+    @Column(name = "valid_from")
+    private Instant validFrom;
+
+    @Column(name = "valid_to")
+    private Instant validTo;
+
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    @Column(name = "decay_class", length = 16)
+    private String decayClass;
+
+    @Column(name = "last_accessed_at")
+    private Instant lastAccessedAt;
+
+    @Column(name = "access_count", nullable = false)
+    private long accessCount;
+
+    @Column(name = "memory_kind", nullable = false, length = 16)
+    private String memoryKind = MEMORY_KIND_GENERAL;
+
+    @Column(name = "injectable", nullable = false)
+    private boolean injectable = true;
 
     /** Soft delete (B1 ruling): "forget" hides the row, audit keeps the trace. */
     @Column(name = "deleted_at")
@@ -203,6 +248,30 @@ public class AgentMemory {
 
     public Integer getTokenBudget() { return tokenBudget; }
     public void setTokenBudget(Integer tokenBudget) { this.tokenBudget = tokenBudget; }
+
+    public Instant getValidFrom() { return validFrom; }
+    public void setValidFrom(Instant validFrom) { this.validFrom = validFrom; }
+
+    public Instant getValidTo() { return validTo; }
+    public void setValidTo(Instant validTo) { this.validTo = validTo; }
+
+    public Instant getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
+
+    public String getDecayClass() { return decayClass; }
+    public void setDecayClass(String decayClass) { this.decayClass = decayClass; }
+
+    public Instant getLastAccessedAt() { return lastAccessedAt; }
+    public void setLastAccessedAt(Instant lastAccessedAt) { this.lastAccessedAt = lastAccessedAt; }
+
+    public long getAccessCount() { return accessCount; }
+    public void setAccessCount(long accessCount) { this.accessCount = accessCount; }
+
+    public String getMemoryKind() { return memoryKind; }
+    public void setMemoryKind(String memoryKind) { this.memoryKind = memoryKind; }
+
+    public boolean isInjectable() { return injectable; }
+    public void setInjectable(boolean injectable) { this.injectable = injectable; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

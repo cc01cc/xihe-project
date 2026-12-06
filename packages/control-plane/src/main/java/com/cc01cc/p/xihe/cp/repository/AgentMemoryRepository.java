@@ -24,7 +24,13 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
      * D29-32 dedupe probe: live rows only (a soft-deleted row must not block a re-write).
      *
      * <p>Key is {@code (principal, content_sha256)}: the same sentence is the same assertion
-     * regardless of channel or of the workspace the write came from.
+     * regardless of channel or of the workspace the write came from.</p>
+     *
+     * <p>V269 (D-2009 §3) additionally removes {@code invalidated}/{@code superseded} rows from the
+     * database dedupe key ({@code stale} stays in, as a transient decay state). This finder still
+     * matches every live row, so task-2007 must switch its probe to the V269 terminal-state predicate
+     * together with the lifecycle read side; doing it here would change write semantics owned by
+     * that slice.</p>
      */
     Optional<AgentMemory> findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
             String ownerKind, UUID principalId, String contentSha256);
