@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.scheduled;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.event.TriggerAutomationPort;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -36,6 +37,8 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     private final TriggerAutomationPort automations;
     private final CalendarReminderRepository reminders;
     private final CalendarReminderOccurrenceLookup calendarOccurrences;
+    private final CalendarReminderOccurrenceLookup.AgentCreatedEvents agentCreatedEvents;
+    private final AgentAvailabilityGuard agentAvailability;
     private final ObjectMapper objectMapper;
 
     public CalendarReminderProjectionService(
@@ -43,11 +46,15 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             TriggerAutomationPort automations,
             CalendarReminderRepository reminders,
             CalendarReminderOccurrenceLookup calendarOccurrences,
+            CalendarReminderOccurrenceLookup.AgentCreatedEvents agentCreatedEvents,
+            AgentAvailabilityGuard agentAvailability,
             ObjectMapper objectMapper) {
         this.scheduledTasks = scheduledTasks;
         this.automations = automations;
         this.reminders = reminders;
         this.calendarOccurrences = calendarOccurrences;
+        this.agentCreatedEvents = agentCreatedEvents;
+        this.agentAvailability = agentAvailability;
         this.objectMapper = objectMapper;
     }
 
@@ -70,6 +77,14 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         validateOffset(offsetSec);
         if (!reminderEligible(occurrence)) {
             cancel(occurrence.id(), "calendar_not_active");
+            return;
+        }
+        // task-2022: the creator Agent is disabled. A calendar event written before the disable can
+        // still be re-armed by a reschedule/accept path, so admission is enforced at the projection
+        // entry, not only in the lifecycle cleanup loop. Human events carry no creator and skip it.
+        UUID creatorAgent = occurrence.createdByAgentPrincipalId();
+        if (creatorAgent != null && !agentActive(creatorAgent)) {
+            cancelUnpublished(occurrence.id(), "calendar_agent_disabled");
             return;
         }
         try {
@@ -102,6 +117,28 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     public void cancel(UUID calendarEventId, String reason) {
         for (CalendarReminderRepository.ReminderConfig config :
                 reminders.findByCalendarEventId(calendarEventId)) {
+            cancelOne(config, reason);
+        }
+    }
+
+    /**
+     * task-2022 (LEAD ruling A, 2026-12-07): disable-time cleanup stops future reminder delivery
+     * but must not rewrite an occurrence that already fired.
+     *
+     * <p>The existing {@link #cancel} is the <b>user event cancellation</b> path: it cancels every
+     * open occurrence, published included, because the business event itself no longer exists.
+     * Disable is an independent subject-lifecycle action with different visibility semantics — the
+     * Agent stops speaking, the event row stays. Reusing {@code cancel} would conflate these two and
+     * silently cancel an occurrence that already notified a human, so this method is deliberately
+     * separate and skips any reminder whose occurrence was published.</p>
+     */
+    @Transactional
+    public void cancelUnpublished(UUID calendarEventId, String reason) {
+        for (CalendarReminderRepository.ReminderConfig config :
+                reminders.findByCalendarEventId(calendarEventId)) {
+            if (reminders.hasPublishedOccurrence(config.scheduledTaskId())) {
+                continue;
+            }
             cancelOne(config, reason);
         }
     }
@@ -258,6 +295,20 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
                 && CalendarReminderOccurrence.VIEW_SCHEDULE.equals(occurrence.viewKind())
                 && CalendarReminderOccurrence.STATUS_ACCEPTED.equals(occurrence.status())
                 && occurrence.startsAt().isAfter(Instant.now());
+    }
+
+    /**
+     * task-2022: the single Agent admission predicate ({@code AgentAvailabilityGuard}) decides
+     * whether an Agent-created event may still be armed. The guard throws when the principal is
+     * disabled, which is exactly the reject path here; a missing principal is fail-closed too.
+     */
+    private boolean agentActive(UUID agentPrincipalId) {
+        try {
+            agentAvailability.requireActive(agentPrincipalId);
+            return true;
+        } catch (CpApiException refused) {
+            return false;
+        }
     }
 
     private static Instant reminderAt(CalendarReminderOccurrence occurrence, int offsetSec) {

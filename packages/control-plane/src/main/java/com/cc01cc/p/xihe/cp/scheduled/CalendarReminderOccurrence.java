@@ -14,6 +14,7 @@ public record CalendarReminderOccurrence(
         UUID id,
         UUID workspaceId,
         UUID ownerUserId,
+        UUID createdByAgentPrincipalId,
         String viewKind,
         String status,
         String title,
@@ -29,4 +30,12 @@ public record CalendarReminderOccurrence(
     public CalendarReminderOccurrence {
         humanParticipantIds = List.copyOf(humanParticipantIds);
     }
+
+    /**
+     * task-2022: the creator Agent of the calendar business row, read through
+     * {@code calendar_events.created_by_agent_principal_id}. The reminder domain never stores an
+     * Agent column of its own; this snapshot is the only way an arm/cancel call can tell an
+     * Agent-created event from a human one. {@code null} means a human event and skips the
+     * Agent-availability admission.
+     */
 }

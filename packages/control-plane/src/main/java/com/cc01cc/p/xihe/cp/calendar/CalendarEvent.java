@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -36,10 +35,7 @@ import java.util.UUID;
  * previous occurrence when this row is rescheduled or cancelled.</p>
  */
 @Entity
-@Table(name = "calendar_events",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uq_calendar_events_occurrence",
-                columnNames = {"owner_user_id", "occurrence_key"}))
+@Table(name = "calendar_events")
 public class CalendarEvent {
 
     public record ParticipantRef(String type, String id, String label) { }
@@ -115,6 +111,14 @@ public class CalendarEvent {
     /** Calendar time belongs to a human, even when an Agent proposed the occurrence. */
     @Column(name = "owner_user_id", nullable = false, columnDefinition = "uuid")
     private UUID ownerUserId;
+
+    /**
+     * The user-data partition this occurrence belongs to. Null keeps the existing human or
+     * principal-partition row; a non-null value marks a row that an acting-user Agent wrote for
+     * that human.
+     */
+    @Column(name = "subject_user_id", columnDefinition = "uuid")
+    private UUID subjectUserId;
 
     @Column(name = "creator_type", nullable = false, length = 16)
     private String creatorType;
@@ -244,6 +248,8 @@ public class CalendarEvent {
     public void setCalendarId(UUID calendarId) { this.calendarId = calendarId; }
     public UUID getOwnerUserId() { return ownerUserId; }
     public void setOwnerUserId(UUID ownerUserId) { this.ownerUserId = ownerUserId; }
+    public UUID getSubjectUserId() { return subjectUserId; }
+    public void setSubjectUserId(UUID subjectUserId) { this.subjectUserId = subjectUserId; }
     public String getCreatorType() { return creatorType; }
     public void setCreatorType(String creatorType) { this.creatorType = creatorType; }
     public UUID getCreatedByUserId() { return createdByUserId; }

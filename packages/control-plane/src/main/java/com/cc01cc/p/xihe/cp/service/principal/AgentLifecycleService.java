@@ -17,6 +17,8 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrenceLookup;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderProjectionService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -60,6 +62,8 @@ public class AgentLifecycleService {
     private final WakeScheduleProjectionService wakeProjections;
     private final ScheduledTaskRepository scheduledTasks;
     private final TriggerDeliveryStore triggerDeliveries;
+    private final CalendarReminderProjectionService calendarReminders;
+    private final CalendarReminderOccurrenceLookup.AgentCreatedEvents calendarEvents;
     private final SseEmitterManager sse;
     private final AuthzContext authz;
     private final RequesterAuthority requesterAuthority;
@@ -75,6 +79,8 @@ public class AgentLifecycleService {
                                  WakeScheduleProjectionService wakeProjections,
                                  ScheduledTaskRepository scheduledTasks,
                                  TriggerDeliveryStore triggerDeliveries,
+                                 CalendarReminderProjectionService calendarReminders,
+                                 CalendarReminderOccurrenceLookup.AgentCreatedEvents calendarEvents,
                                  SseEmitterManager sse, AuthzContext authz,
                                  RequesterAuthority requesterAuthority,
                                  AuditLogger audit, ObjectMapper objectMapper,
@@ -87,6 +93,8 @@ public class AgentLifecycleService {
         this.wakeProjections = wakeProjections;
         this.scheduledTasks = scheduledTasks;
         this.triggerDeliveries = triggerDeliveries;
+        this.calendarReminders = calendarReminders;
+        this.calendarEvents = calendarEvents;
         this.sse = sse;
         this.authz = authz;
         this.requesterAuthority = requesterAuthority;
@@ -158,8 +166,6 @@ public class AgentLifecycleService {
 
         int revokedTokens = 0;
         int cancelledRuns = 0;
-        int disabledParticipants = 0;
-        int cancelledProjections = 0;
         List<SessionParticipant> rows = participants
                 .findByPrincipalKindAndPrincipalId(SessionParticipant.KIND_AGENT, principalId)
                 .stream()
@@ -168,20 +174,13 @@ public class AgentLifecycleService {
         java.util.Set<UUID> affectedSessions = rows.stream()
                 .map(SessionParticipant::getSessionId)
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+        int disabledParticipants = disableParticipantRows(rows, at);
+        int cancelledProjections = 0;
         java.util.Set<UUID> wakeCancelled = new java.util.HashSet<>();
-        for (UUID sessionId : affectedSessions) {
-            for (SessionParticipant row : rows.stream()
-                    .filter(row -> sessionId.equals(row.getSessionId()))
-                    .toList()) {
-                if (row.getDisabledAt() == null) {
-                    row.setDisabledAt(at);
-                    participants.save(row);
-                    disabledParticipants++;
-                }
-                if (wakeCancelled.add(row.getId())) {
-                    wakeProjections.cancelProjection(row);
-                    cancelledProjections++;
-                }
+        for (SessionParticipant row : rows) {
+            if (wakeCancelled.add(row.getId())) {
+                wakeProjections.cancelProjection(row);
+                cancelledProjections++;
             }
         }
         // D-2002: only this Agent's live runs are cancelled. A session may host several Agents;
@@ -222,19 +221,9 @@ public class AgentLifecycleService {
         }
         java.util.Set<UUID> notifiedSessions =
                 java.util.Set.copyOf(affectedSessions);
-        int cancelledScheduledTasks = 0;
-        for (ScheduledTask task : scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
-                List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
-                        ScheduledTask.STATUS_MISSED))) {
-            cancelledScheduledTasks += scheduledTasks.markCancelled(task.getId(),
-                    List.of(task.getStatus()), "agent_disabled");
-        }
-        // D-2002 queued wakeup: the time projection is cancelled above, and a delivery that is
-        // already pending must not wake the Agent after the disable commits. The store owns the
-        // closed UPDATE; lifecycle only supplies the owner/participant identity.
-        int cancelledTriggerDeliveries = triggerDeliveries.cancelPendingForAgentOwner(
-                principalId, "agent_disabled")
-                + triggerDeliveries.cancelPendingWakeForAgent(principalId, "agent_disabled");
+        int cancelledScheduledTasks = cancelScheduledTasks(principalId);
+        int cancelledTriggerDeliveries = cancelTriggerDeliveries(principalId);
+        int cancelledCalendarReminders = cancelCalendarReminders(principalId, failedCancellations);
 
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("disabledAt", at.toString());
@@ -249,6 +238,7 @@ public class AgentLifecycleService {
         detail.put("cancelledWakeProjections", cancelledProjections);
         detail.put("cancelledScheduledTasks", cancelledScheduledTasks);
         detail.put("cancelledTriggerDeliveries", cancelledTriggerDeliveries);
+        detail.put("cancelledCalendarReminders", cancelledCalendarReminders);
         audit.recordDurableChange(auditActorId == null ? null : auditActorId.toString(), null,
                 "agent_principal_disabled",
                 AUDIT_RESOURCE, principalId.toString(), detail.toString());
@@ -302,6 +292,67 @@ public class AgentLifecycleService {
         });
         runAfterCommit(deferredCancellations);
         return true;
+    }
+
+    /**
+     * task-2022: disable also stops the Agent's future calendar reminders. The Agent still owns the
+     * calendar rows; only the reminder projection stops, so this calls the disable-specific
+     * {@code cancelUnpublished} (already-published occurrences stay) rather than the user event
+     * {@code cancel}.
+     *
+     * <p>A single failure never rolls back the disable: it is logged with the event id and counted,
+     * matching the task-1985 failure-path convention, and the loop continues with the other events.</p>
+     */
+    private int cancelCalendarReminders(UUID principalId, java.util.List<String> failures) {
+        int cancelled = 0;
+        for (UUID eventId : calendarEvents.liveEventIdsCreatedByAgent(principalId)) {
+            try {
+                calendarReminders.cancelUnpublished(eventId, "agent_disabled");
+                cancelled++;
+            } catch (RuntimeException reminderFailed) {
+                failures.add(eventId.toString());
+                org.slf4j.LoggerFactory.getLogger(AgentLifecycleService.class).warn(
+                        "[LIFECYCLE] service=cp event=calendar_reminder_cancel_failed eventId={}"
+                                + " reason=agent_disabled error={}", eventId,
+                        reminderFailed.getMessage());
+            }
+        }
+        return cancelled;
+    }
+
+    /** task-1855/D-2002: every live Agent-owned time source stops in the disable transaction. */
+    private int cancelScheduledTasks(UUID principalId) {
+        int cancelled = 0;
+        for (ScheduledTask task : scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
+                List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
+                        ScheduledTask.STATUS_MISSED))) {
+            cancelled += scheduledTasks.markCancelled(task.getId(),
+                    List.of(task.getStatus()), "agent_disabled");
+        }
+        return cancelled;
+    }
+
+    /** One disabled_at write per participant row of this Agent; repeated rows are counted once. */
+    private int disableParticipantRows(List<SessionParticipant> rows, Instant at) {
+        int disabled = 0;
+        for (SessionParticipant row : rows) {
+            if (row.getDisabledAt() == null) {
+                row.setDisabledAt(at);
+                participants.save(row);
+                disabled++;
+            }
+        }
+        return disabled;
+    }
+
+    /**
+     * D-2002 queued wakeup: the time projection is cancelled above, and a delivery that is already
+     * pending must not wake the Agent after the disable commits. The store owns the closed UPDATE;
+     * lifecycle only supplies the owner/participant identity.
+     */
+    private int cancelTriggerDeliveries(UUID principalId) {
+        return triggerDeliveries.cancelPendingForAgentOwner(principalId, "agent_disabled")
+                + triggerDeliveries.cancelPendingWakeForAgent(principalId, "agent_disabled");
     }
 
     @Transactional

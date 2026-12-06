@@ -379,10 +379,17 @@ class AgentPrincipalServiceTest {
                 mock(com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository.class);
         com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore triggerDeliveries =
                 mock(com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore.class);
+        com.cc01cc.p.xihe.cp.scheduled.CalendarReminderProjectionService calendarReminders =
+                mock(com.cc01cc.p.xihe.cp.scheduled.CalendarReminderProjectionService.class);
+        com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrenceLookup.AgentCreatedEvents
+                calendarEvents = mock(
+                        com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrenceLookup
+                                .AgentCreatedEvents.class);
 
         when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
         when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(calendarEvents.liveEventIdsCreatedByAgent(any())).thenReturn(List.of());
         // D-2002 lifecycle authority is a real guard now. The default deny above is intentional:
         // fixtures that prove a lifecycle side effect must grant the exact channel they exercise
         // (the frozen owner, the lifecycle manager, or the instance manager), so the outsider
@@ -390,7 +397,8 @@ class AgentPrincipalServiceTest {
 
         return new com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService(
                 principals, runs, participants, tokens, cancellations, wakes, scheduledTasks,
-                triggerDeliveries, sse, authz, requesterAuthority, audit, new ObjectMapper(),
+                triggerDeliveries, calendarReminders, calendarEvents, sse, authz,
+                requesterAuthority, audit, new ObjectMapper(),
                 mock(org.springframework.transaction.PlatformTransactionManager.class));
     }
 

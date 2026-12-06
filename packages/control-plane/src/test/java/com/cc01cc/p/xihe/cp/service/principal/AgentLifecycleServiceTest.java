@@ -15,6 +15,9 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrenceLookup;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
+import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderProjectionService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerDeliveryStore;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import org.junit.jupiter.api.Test;
@@ -50,13 +53,17 @@ class AgentLifecycleServiceTest {
     private final ScheduledTaskRepository scheduledTasks =
             mock(ScheduledTaskRepository.class);
     private final TriggerDeliveryStore triggerDeliveries = mock(TriggerDeliveryStore.class);
+    private final CalendarReminderProjectionService calendarReminders =
+            mock(CalendarReminderProjectionService.class);
+    private final CalendarReminderOccurrenceLookup.AgentCreatedEvents calendarEvents =
+            mock(CalendarReminderOccurrenceLookup.AgentCreatedEvents.class);
     private final SseEmitterManager sse = mock(SseEmitterManager.class);
     private final AuthzContext authz = mock(AuthzContext.class);
     private final RequesterAuthority requesterAuthority = mock(RequesterAuthority.class);
     private final AuditLogger audit = mock(AuditLogger.class);
     private final AgentLifecycleService service = new AgentLifecycleService(
             principals, runs, participants, runTokens, cancellations, wakeProjections,
-            scheduledTasks, triggerDeliveries, sse,
+            scheduledTasks, triggerDeliveries, calendarReminders, calendarEvents, sse,
             authz, requesterAuthority, audit, new ObjectMapper(),
             mock(PlatformTransactionManager.class));
 
@@ -67,6 +74,7 @@ class AgentLifecycleServiceTest {
         AgentPrincipal principal = principal(principalId, actor);
         SessionParticipant sessionRow = new SessionParticipant();
         sessionRow.setSessionId(UUID.randomUUID());
+        sessionRow.setId(UUID.randomUUID());
         sessionRow.setPrincipalKind(SessionParticipant.KIND_AGENT);
         sessionRow.setPrincipalId(principalId);
         ChatRun run = mock(ChatRun.class);
@@ -98,6 +106,7 @@ class AgentLifecycleServiceTest {
                         ScheduledTask.STATUS_MISSED))).thenReturn(List.of(scheduled));
         when(scheduledTasks.markCancelled(scheduled.getId(),
                 List.of(ScheduledTask.STATUS_SCHEDULED), "agent_disabled")).thenReturn(1);
+        when(calendarEvents.liveEventIdsCreatedByAgent(principalId)).thenReturn(List.of());
 
         assertTrue(service.disable(actor, principalId));
         assertNotNull(principal.getDisabledAt());
@@ -129,6 +138,7 @@ class AgentLifecycleServiceTest {
         AgentPrincipal principal = principal(principalId, actor);
         SessionParticipant row = new SessionParticipant();
         row.setSessionId(sessionId);
+        row.setId(UUID.randomUUID());
         row.setPrincipalKind(SessionParticipant.KIND_AGENT);
         row.setPrincipalId(principalId);
         ChatRun run = mock(ChatRun.class);
@@ -300,6 +310,77 @@ class AgentLifecycleServiceTest {
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
 
         assertTrue(service.disable(actor, principalId));
+    }
+
+    /**
+     * task-2022 acceptance: disable cancels each live Agent-created event's reminder exactly once,
+     * and enable restores admission only — it must never re-arm a cancelled reminder.
+     */
+    @Test
+    void disableCancelsRemindersForAgentCreatedEventsAndEnableDoesNotRearmThem() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        UUID firstEvent = UUID.randomUUID();
+        UUID secondEvent = UUID.randomUUID();
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
+        when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        // Already terminal: enable() below must flip the row back to active, not re-arm reminders.
+        principal.setDisabledAt(null);
+        when(calendarEvents.liveEventIdsCreatedByAgent(principalId))
+                .thenReturn(List.of(firstEvent, secondEvent));
+
+        assertTrue(service.disable(actor, principalId));
+
+        verify(calendarReminders).cancelUnpublished(firstEvent, "agent_disabled");
+        verify(calendarReminders).cancelUnpublished(secondEvent, "agent_disabled");
+        verify(calendarReminders, org.mockito.Mockito.never()).arm(any(CalendarReminderOccurrence.class));
+        verify(calendarReminders, org.mockito.Mockito.never())
+                .arm(any(CalendarReminderOccurrence.class), any(Integer.class));
+
+        assertTrue(service.enable(actor, principalId));
+        assertNull(principal.getDisabledAt());
+        verify(calendarReminders, org.mockito.Mockito.never()).arm(any(CalendarReminderOccurrence.class));
+        verify(calendarReminders, org.mockito.Mockito.never())
+                .arm(any(CalendarReminderOccurrence.class), any(Integer.class));
+    }
+
+    @Test
+    void aFailedCalendarReminderCleanupDoesNotRollBackTheDisable() {
+        UUID actor = UUID.randomUUID();
+        UUID principalId = UUID.randomUUID();
+        AgentPrincipal principal = principal(principalId, actor);
+        UUID brokenEvent = UUID.randomUUID();
+        UUID healthyEvent = UUID.randomUUID();
+        when(authz.isInstanceSuper(actor)).thenReturn(true);
+        when(requesterAuthority.holdsActionAtom(any(java.util.UUID.class), any(),
+                any(), any())).thenReturn(false);
+        when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
+        when(principals.findById(principalId)).thenReturn(Optional.of(principal));
+        when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
+        when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(calendarEvents.liveEventIdsCreatedByAgent(principalId))
+                .thenReturn(List.of(brokenEvent, healthyEvent));
+        org.mockito.Mockito.doThrow(new IllegalStateException("calendar read unavailable"))
+                .when(calendarReminders).cancelUnpublished(brokenEvent, "agent_disabled");
+
+        assertTrue(service.disable(actor, principalId));
+        assertNotNull(principal.getDisabledAt());
+        verify(calendarReminders).cancelUnpublished(healthyEvent, "agent_disabled");
+        verify(audit).recordDurableChange(
+                org.mockito.ArgumentMatchers.eq(actor.toString()),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq("agent_principal_cancel_failed"),
+                org.mockito.ArgumentMatchers.eq("agent_principal"),
+                org.mockito.ArgumentMatchers.eq(principalId.toString()),
+                org.mockito.ArgumentMatchers.contains(brokenEvent.toString()));
     }
 
     private static AgentPrincipal principal(UUID id, UUID owner) {

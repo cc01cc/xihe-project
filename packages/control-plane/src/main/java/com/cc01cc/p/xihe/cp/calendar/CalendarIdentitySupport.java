@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.readList;
@@ -228,6 +230,46 @@ public class CalendarIdentitySupport {
         }
     }
 
+    /** The subject partition that owns this occurrence's body. */
+    public static UUID partitionUserId(CalendarEvent row) {
+        return row.getSubjectUserId() == null ? row.getOwnerUserId() : row.getSubjectUserId();
+    }
+
+    /** True when the actor may change this occurrence without a second gate. */
+    public static boolean ownsPartition(UUID actor, CalendarEvent row) {
+        return row.getSubjectUserId() == null && row.getOwnerUserId().equals(actor);
+    }
+
+    /** A subject row belongs only to its subject; no owner or calendar manager may act on it. */
+    public static boolean subjectPartitionOwned(UUID actor, CalendarEvent row) {
+        return row.getSubjectUserId() == null || row.getSubjectUserId().equals(actor);
+    }
+
+    /** One durable calendar-event audit row; the optional subject is the acting user. */
+    public static void recordEventAudit(AuditLogger audit, UUID actor, CalendarEvent row,
+                                        String action) {
+        String workspaceId = row.getWorkspaceId() == null ? null
+                : row.getWorkspaceId().toString();
+        String detail = "occurrenceKey=" + AuditLogger.escapeField(row.getOccurrenceKey())
+                + ";view=" + row.getViewKind() + ";status=" + row.getStatus();
+        audit.recordDurableChange(actor.toString(), workspaceId, action,
+                "calendar_event", row.getId().toString(), detail, row.getSubjectUserId());
+    }
+
+    /** Applies calendar write/cancel management when the row is not in the actor's partition. */
+    public CalendarEvent requireManagement(UUID actor, CalendarEvent row, boolean cancellation) {
+        CalendarSubject calendar = calendars.findById(row.getCalendarId())
+                .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "CALENDAR_DATA_INVALID", "Calendar row is missing"));
+        CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
+                objectMapper, row.getVisibilityOverride());
+        CalendarAccess.Decision decision = access.resolve(actor, calendar, override, null);
+        if (!(cancellation ? decision.canCancel() : decision.canWriteEvents())) {
+            throw forbidden("This calendar does not allow the caller to change events");
+        }
+        return row;
+    }
+
     public EventView project(UUID actor, CalendarEvent row, String reason) {
         requireStoredActualSource(row.getActualSource());
         CalendarSubject calendar = calendars.findById(row.getCalendarId())
@@ -236,6 +278,11 @@ public class CalendarIdentitySupport {
         CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
                 objectMapper, row.getVisibilityOverride());
         CalendarAccess.Decision decision = access.resolve(actor, calendar, override, reason);
+        if (row.getSubjectUserId() != null && !row.getSubjectUserId().equals(actor)) {
+            return decision.owner() || decision.breakGlass() ? row.toView(
+                    null, null, List.of(), List.of(), null, null, null, false, null, null,
+                    true, "subject_partition_masked", decision.effective()) : null;
+        }
         CalendarVisibility.Projection projection = CalendarVisibility.project(
                 decision.effective(), decision.owner() || decision.breakGlass());
         if (!projection.eventRowVisible()) {

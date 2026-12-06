@@ -63,7 +63,8 @@ class CalendarActualSourceSemanticsTest {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
         CalendarIdentitySupport identity = Mockito.mock(CalendarIdentitySupport.class);
         service = new CalendarService(events, calendars, workspaceAccess, runs, principals,
-                access, identity, Mockito.mock(CalendarAudit.class),
+                access, identity, Mockito.mock(CalendarSubjectContextResolver.class),
+                Mockito.mock(CalendarAudit.class),
                 new ObjectMapper(), Mockito.mock(AuditLogger.class), reminders,
                 Mockito.mock(ScheduledTaskReferenceLookup.class));
         when(identity.project(any(), any(), any()))
@@ -86,7 +87,7 @@ class CalendarActualSourceSemanticsTest {
                     return CalendarSubject.OWNER_HUMAN.equals(calendar.getOwnerPrincipalKind())
                             ? calendar.getOwnerPrincipalId() : invocation.getArgument(1);
                 });
-        when(events.existsByOwnerUserIdAndOccurrenceKey(any(), any())).thenReturn(false);
+        when(events.existsByCalendarPartition(any(), any(), any())).thenReturn(false);
     }
 
     @Test
@@ -217,7 +218,7 @@ class CalendarActualSourceSemanticsTest {
                 actualRow(CalendarEvent.ACTUAL_SOURCE_LINKED_RUN, RUN),
                 actualRow(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED, null));
         when(events
-                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                .findVisibleToUser(
                         eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
                 .thenReturn(rows);
 
@@ -239,7 +240,7 @@ class CalendarActualSourceSemanticsTest {
         Instant to = Instant.now().plusSeconds(3600);
         CalendarEvent row = actualRow(CalendarEvent.ACTUAL_SOURCE_SYSTEM_OBSERVED, null);
         when(events
-                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                .findVisibleToUser(
                         eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
                 .thenReturn(List.of(row));
 
@@ -268,7 +269,7 @@ class CalendarActualSourceSemanticsTest {
         CalendarEvent row = actualRow(CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED, null);
         row.setConclusion(null);
         when(events
-                .findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
+                .findVisibleToUser(
                         eq(OWNER), eq(CalendarEvent.VIEW_ACTUAL), any(), any()))
                 .thenReturn(List.of(row));
 

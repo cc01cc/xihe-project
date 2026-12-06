@@ -14,7 +14,7 @@ final class CalendarReminderOccurrenceFactory {
 
     static CalendarReminderOccurrence from(CalendarEvent event) {
         Set<String> participantIds = new LinkedHashSet<>();
-        participantIds.add(event.getOwnerUserId().toString());
+        participantIds.add(reminderOwner(event).toString());
         JsonNode participants = event.getParticipants();
         if (participants != null && participants.isArray()) {
             for (JsonNode participant : participants) {
@@ -29,7 +29,8 @@ final class CalendarReminderOccurrenceFactory {
         return new CalendarReminderOccurrence(
                 event.getId(),
                 event.getWorkspaceId(),
-                event.getOwnerUserId(),
+                reminderOwner(event),
+                event.getCreatedByAgentPrincipalId(),
                 event.getViewKind(),
                 event.getStatus(),
                 event.getTitle(),
@@ -38,5 +39,10 @@ final class CalendarReminderOccurrenceFactory {
                 event.getOccurrenceKey(),
                 event.isPreparationEnabled(),
                 participantIds.stream().toList());
+    }
+
+    private static java.util.UUID reminderOwner(CalendarEvent event) {
+        return event.getSubjectUserId() == null ? event.getOwnerUserId()
+                : event.getSubjectUserId();
     }
 }

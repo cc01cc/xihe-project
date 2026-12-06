@@ -18,36 +18,123 @@ import java.util.UUID;
  */
 public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UUID> {
 
-    List<CalendarEvent> findByOwnerUserIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
-            UUID ownerUserId, String viewKind, Instant toExclusive, Instant fromExclusive);
+    @Query("""
+            SELECT e FROM CalendarEvent e
+            WHERE e.viewKind = :viewKind
+              AND e.startsAt < :toExclusive
+              AND e.endsAt > :fromExclusive
+              AND (:subjectUserId IS NULL
+                OR e.subjectUserId = :subjectUserId
+                OR (e.subjectUserId IS NULL AND e.ownerUserId = :subjectUserId))
+            ORDER BY e.startsAt ASC
+            """)
+    List<CalendarEvent> findVisibleToUser(
+            @Param("subjectUserId") UUID subjectUserId,
+            @Param("viewKind") String viewKind,
+            @Param("toExclusive") Instant toExclusive,
+            @Param("fromExclusive") Instant fromExclusive);
 
-    List<CalendarEvent> findByOwnerUserIdAndWorkspaceIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
-            UUID ownerUserId, UUID workspaceId, String viewKind,
-            Instant toExclusive, Instant fromExclusive);
+    @Query("""
+            SELECT e FROM CalendarEvent e
+            WHERE e.workspaceId = :workspaceId
+              AND e.viewKind = :viewKind
+              AND e.startsAt < :toExclusive
+              AND e.endsAt > :fromExclusive
+              AND (:subjectUserId IS NULL
+                OR e.subjectUserId = :subjectUserId
+                OR (e.subjectUserId IS NULL AND e.ownerUserId = :subjectUserId))
+            ORDER BY e.startsAt ASC
+            """)
+    List<CalendarEvent> findVisibleToUserInWorkspace(
+            @Param("subjectUserId") UUID subjectUserId,
+            @Param("workspaceId") UUID workspaceId,
+            @Param("viewKind") String viewKind,
+            @Param("toExclusive") Instant toExclusive,
+            @Param("fromExclusive") Instant fromExclusive);
 
-    List<CalendarEvent> findByCalendarIdAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
-            UUID calendarId, String viewKind, Instant toExclusive, Instant fromExclusive);
+    @Query("""
+            SELECT e FROM CalendarEvent e
+            WHERE e.calendarId = :calendarId
+              AND e.viewKind = :viewKind
+              AND e.startsAt < :toExclusive
+              AND e.endsAt > :fromExclusive
+            ORDER BY e.startsAt ASC
+            """)
+    List<CalendarEvent> findVisibleInCalendar(
+            @Param("calendarId") UUID calendarId,
+            @Param("viewKind") String viewKind,
+            @Param("toExclusive") Instant toExclusive,
+            @Param("fromExclusive") Instant fromExclusive);
 
-    List<CalendarEvent> findByCalendarIdInAndViewKindAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
-            List<UUID> calendarIds, String viewKind, Instant toExclusive, Instant fromExclusive);
+    @Query("""
+            SELECT e FROM CalendarEvent e
+            WHERE e.calendarId IN :calendarIds
+              AND e.viewKind = :viewKind
+              AND e.startsAt < :toExclusive
+              AND e.endsAt > :fromExclusive
+            ORDER BY e.startsAt ASC
+            """)
+    List<CalendarEvent> findSubscribedInCalendars(
+            @Param("calendarIds") List<UUID> calendarIds,
+            @Param("viewKind") String viewKind,
+            @Param("toExclusive") Instant toExclusive,
+            @Param("fromExclusive") Instant fromExclusive);
 
     List<CalendarEvent> findByWorkspaceIdAndViewKindAndStatusAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
             UUID workspaceId, String viewKind, String status,
             Instant toExclusive, Instant fromExclusive);
 
-    Optional<CalendarEvent> findByIdAndOwnerUserId(UUID id, UUID ownerUserId);
+    @Query("""
+            SELECT e FROM CalendarEvent e
+            WHERE e.id = :id
+              AND (:subjectUserId IS NULL
+                OR e.subjectUserId = :subjectUserId
+                OR (e.subjectUserId IS NULL AND e.ownerUserId = :subjectUserId))
+            """)
+    Optional<CalendarEvent> findVisibleToUserById(
+            @Param("id") UUID id,
+            @Param("subjectUserId") UUID subjectUserId);
 
-    boolean existsByOwnerUserIdAndOccurrenceKey(UUID ownerUserId, String occurrenceKey);
+    @Query("""
+            SELECT CASE WHEN count(e) > 0 THEN true ELSE false END
+            FROM CalendarEvent e
+            WHERE e.calendarId = :calendarId
+              AND e.occurrenceKey = :occurrenceKey
+              AND COALESCE(e.subjectUserId, e.ownerUserId) = :partitionUserId
+            """)
+    boolean existsByCalendarPartition(
+            @Param("calendarId") UUID calendarId,
+            @Param("partitionUserId") UUID partitionUserId,
+            @Param("occurrenceKey") String occurrenceKey);
+
+    /**
+     * task-2022: Agent lifecycle disable needs the Agent-created events that can still carry a
+     * live reminder. Read-only and additive; it selects ids only, so the calendar business row
+     * (visibility, participants, partition) is never copied into the reminder domain.
+     */
+    @Query("""
+            SELECT e.id FROM CalendarEvent e
+            WHERE e.createdByAgentPrincipalId = :agentPrincipalId
+              AND e.status IN ('proposed', 'accepted')
+              AND e.startsAt > :now
+            ORDER BY e.startsAt ASC
+            """)
+    List<UUID> findLiveIdsByCreatedByAgentPrincipalId(
+            @Param("agentPrincipalId") UUID agentPrincipalId,
+            @Param("now") Instant now);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CalendarEvent e SET "
             + "e.status = :toStatus, "
             + "e.revision = e.revision + 1, "
             + "e.updatedAt = :now "
-            + "WHERE e.id = :id AND e.ownerUserId = :ownerUserId "
+            + "WHERE e.id = :id "
+            + "AND (:subjectUserId IS NULL "
+            + "  OR e.subjectUserId = :subjectUserId "
+            + "  OR (e.subjectUserId IS NULL AND e.ownerUserId = :subjectUserId)) "
             + "AND e.status = :fromStatus AND e.revision = :expectedRevision")
     int casStatus(@Param("id") UUID id,
-                  @Param("ownerUserId") UUID ownerUserId,
+                  @Param("subjectUserId") UUID subjectUserId,
                   @Param("expectedRevision") long expectedRevision,
                   @Param("fromStatus") String fromStatus,
                   @Param("toStatus") String toStatus,
@@ -60,10 +147,13 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             + "e.timezone = :timezone, "
             + "e.revision = e.revision + 1, "
             + "e.updatedAt = :now "
-            + "WHERE e.id = :id AND e.ownerUserId = :ownerUserId "
+            + "WHERE e.id = :id "
+            + "AND (:subjectUserId IS NULL "
+            + "  OR e.subjectUserId = :subjectUserId "
+            + "  OR (e.subjectUserId IS NULL AND e.ownerUserId = :subjectUserId)) "
             + "AND e.status IN ('proposed', 'accepted') AND e.revision = :expectedRevision")
     int casReschedule(@Param("id") UUID id,
-                      @Param("ownerUserId") UUID ownerUserId,
+                      @Param("subjectUserId") UUID subjectUserId,
                       @Param("expectedRevision") long expectedRevision,
                       @Param("startsAt") Instant startsAt,
                       @Param("endsAt") Instant endsAt,
