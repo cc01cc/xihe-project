@@ -485,6 +485,17 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-month-view"]').text()).toContain(
             "这个月还没有实际记录",
         );
+        const empty = view.get('[data-testid="calendar-month-empty"]');
+        expect(empty.classes()).toContain("max-w-3xl");
+        expect(view.get('[data-testid="calendar-month-grid-frame"]').classes()).toContain(
+            "max-w-7xl",
+        );
+        const dayCells = view.findAll('[data-testid^="calendar-month-day-"]');
+        expect(dayCells.length).toBe(42);
+        for (const cell of dayCells) {
+            expect(cell.classes()).toContain("min-h-16");
+            expect(cell.classes()).not.toContain("min-h-24");
+        }
     });
 
     it("keeps the actual week grid usable when there are no actual records", async () => {

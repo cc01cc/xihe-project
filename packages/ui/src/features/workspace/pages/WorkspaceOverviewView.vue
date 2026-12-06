@@ -183,7 +183,7 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
         class="min-h-full bg-background px-4 py-8 sm:px-8"
         data-testid="workspace-overview-page"
     >
-        <div class="mx-auto w-full max-w-5xl">
+        <div class="mx-auto w-full max-w-6xl" data-testid="workspace-overview-content">
             <header class="border-b pb-5">
                 <p class="text-xs font-medium tracking-widest text-muted-foreground">
                     {{ t("workspaceNav.breadcrumbLabel") }}
@@ -225,7 +225,10 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                 </div>
             </header>
 
-            <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+                class="mt-6 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))]"
+                data-testid="workspace-overview-summaries"
+            >
                 <!-- 摘要一：执行环境（明细归「环境」页） -->
                 <article class="rounded-lg border p-5" data-testid="workspace-overview-environment">
                     <div class="flex items-center justify-between gap-2">

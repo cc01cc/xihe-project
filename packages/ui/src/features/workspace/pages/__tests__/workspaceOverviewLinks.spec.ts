@@ -68,6 +68,21 @@ beforeEach(() => {
 });
 
 describe("WorkspaceOverviewView navigation", () => {
+    it("keeps the overview inside a controlled reading column with a flexible 3-column summary grid", async () => {
+        const wrapper = mount(WorkspaceOverviewView, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const content = wrapper.get('[data-testid="workspace-overview-content"]');
+        expect(content.classes()).toContain("max-w-6xl");
+        expect(content.classes()).not.toContain("max-w-5xl");
+        expect(wrapper.get('[data-testid="workspace-overview-summaries"]').classes()).toContain(
+            "lg:grid-cols-[repeat(3,minmax(0,1fr))]",
+        );
+        wrapper.unmount();
+    });
+
     it("renders one page h1 and does not repeat the recent-sessions heading", async () => {
         const wrapper = mount(WorkspaceOverviewView, {
             global: { plugins: [i18n] },
