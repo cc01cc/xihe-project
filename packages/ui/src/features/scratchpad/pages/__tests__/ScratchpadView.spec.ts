@@ -18,32 +18,50 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
     };
 });
 
-const NOTE_A = {
-    id: "note-a",
+const NOTEBOOK = {
+    id: "notebook-a",
+    ownerPrincipalType: "user" as const,
     ownerPrincipalId: "owner-a",
     homeScope: "instance" as const,
-    contextWorkspaceId: "workspace-a",
-    scope: "private" as const,
-    title: "Alpha note",
-    body: "Alpha body",
-    refs: [] as Array<{ kind: "task"; id: string }>,
-    revision: 1,
+    revision: 3,
     ttlDays: 7,
     expiresAt: "2027-01-01T00:00:00Z",
+    deletedAt: null,
     createdAt: "2026-12-01T00:00:00Z",
-    updatedAt: "2026-12-01T00:00:00Z",
+    updatedAt: "2026-12-02T00:00:00Z",
+    stats: {
+        lines: 4,
+        nonEmptyLines: 3,
+        paragraphs: 2,
+        codePoints: 42,
+        utf8Bytes: 64,
+    },
+    readable: true,
 };
 
-const NOTE_B = {
-    ...NOTE_A,
-    id: "note-b",
-    contextWorkspaceId: "workspace-b",
-    title: "Beta note",
-    body: "Beta body",
+const EMPTY_NOTEBOOK = {
+    ...NOTEBOOK,
+    id: null,
+    revision: 0,
+    expiresAt: null,
+    createdAt: null,
+    updatedAt: null,
+    stats: { lines: 0, nonEmptyLines: 0, paragraphs: 0, codePoints: 0, utf8Bytes: 0 },
 };
 
-function noteList(notes: Array<typeof NOTE_A>) {
-    return { notes };
+function readWindow(overrides: Record<string, unknown> = {}) {
+    return {
+        ...NOTEBOOK,
+        text: "1\tAlpha",
+        fromLine: 1,
+        toLine: 1,
+        truncated: false,
+        sampled: false,
+        mode: "lines",
+        cursor: { revision: 3, nextLine: 2 },
+        source: "notebook.read",
+        ...overrides,
+    };
 }
 
 let wrappers: VueWrapper[] = [];
@@ -92,6 +110,10 @@ async function mountView(): Promise<VueWrapper> {
     return wrapper;
 }
 
+function writeBody(call: number): Record<string, unknown> {
+    return JSON.parse(String(requestMock.mock.calls[call]?.[1]?.body ?? "{}"));
+}
+
 beforeEach(() => {
     requestMock.mockReset();
 });
@@ -103,180 +125,208 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("ScratchpadView", () => {
-    it("names the preferred-panel toggle with the visible action copy", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
+describe("ScratchpadView single notebook", () => {
+    it("loads only the authenticated owner's notebook and renders server statistics", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
         const wrapper = await mountView();
 
-        expect(
-            wrapper.get('[data-testid="scratchpad-prefer-panel"]').attributes("aria-label"),
-        ).toBe(i18n.global.t("workspaceNav.scratchpadPage.openInNewSessions"));
+        expect(requestMock).toHaveBeenCalledWith("/scratchpad/notebook");
+        expect(wrapper.text()).toContain("64");
+        expect(wrapper.text()).toContain("2");
+        expect(wrapper.text()).not.toContain("便签列表");
+        expect(wrapper.find('[data-testid="scratchpad-new"]').exists()).toBe(false);
     });
 
-    it("shows the owner's notes from multiple workspace contexts", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A, NOTE_B]));
-
+    it("shows a readable empty state with no notes collection controls", async () => {
+        requestMock.mockResolvedValueOnce(EMPTY_NOTEBOOK);
         const wrapper = await mountView();
 
-        expect(wrapper.text()).toContain("Alpha note");
-        expect(wrapper.text()).toContain("Beta note");
-        expect(requestMock).toHaveBeenCalledWith("/scratchpad/notes");
+        expect(wrapper.find('[data-testid="scratchpad-empty"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("记事本还是空的");
+        expect(wrapper.find('[role="tablist"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="scratchpad-read-panel"]').exists()).toBe(false);
     });
 
-    it("creates an instance-owned private note without a workspace header", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
+    it("appends with the current revision, an operation key and the selected TTL", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
         const wrapper = await mountView();
 
-        requestMock.mockResolvedValueOnce({ ...NOTE_B, id: "note-new" });
-        await wrapper.get('[data-testid="scratchpad-new"]').trigger("click");
-        await wrapper.get('[data-testid="scratchpad-title"]').setValue("New title");
-        await wrapper.get('[data-testid="scratchpad-body"]').setValue("New body");
-        await wrapper.get('[data-testid="scratchpad-save"]').trigger("submit");
+        await wrapper.get('[data-testid="scratchpad-append-input"]').setValue("Next line");
+        requestMock.mockResolvedValueOnce({ ...NOTEBOOK, revision: 4 });
+        requestMock.mockResolvedValueOnce(readWindow({ revision: 4 }));
+        await wrapper.get('[data-testid="scratchpad-append"]').trigger("click");
         await flushPromises();
 
-        expect(requestMock).toHaveBeenCalledWith(
-            "/scratchpad/notes",
-            expect.objectContaining({
-                method: "POST",
-                body: JSON.stringify({
-                    title: "New title",
-                    body: "New body",
-                    refs: [],
-                    ttlDays: 7,
-                }),
-            }),
+        expect(requestMock).toHaveBeenNthCalledWith(
+            2,
+            "/scratchpad/notebook/append",
+            expect.objectContaining({ method: "POST" }),
         );
-        expect(wrapper.text()).toContain("Beta note");
+        expect(writeBody(1)).toMatchObject({
+            body: "Next line",
+            revision: 3,
+            ttlDays: 7,
+        });
+        expect(writeBody(1).operationKey).toEqual(expect.any(String));
+        expect(wrapper.text()).toContain("已保存");
     });
 
-    it("searches through the notes collection and shows the failure state", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
+    it("replaces a server line range explicitly and sends the inclusive bounds", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
         const wrapper = await mountView();
 
-        requestMock.mockRejectedValueOnce(new Error("search down"));
-        await wrapper.get('[data-testid="scratchpad-search"]').setValue("beta");
-        await wrapper.get("form[role='search']").trigger("submit");
+        await wrapper.get('[data-testid="scratchpad-replace-start"]').setValue("2");
+        await wrapper.get('[data-testid="scratchpad-replace-end"]').setValue("3");
+        await wrapper.get('[data-testid="scratchpad-replace-input"]').setValue("Replacement");
+        requestMock.mockResolvedValueOnce({ ...NOTEBOOK, revision: 4 });
+        requestMock.mockResolvedValueOnce(readWindow({ revision: 4 }));
+        await wrapper.get('[data-testid="scratchpad-replace"]').trigger("click");
         await flushPromises();
 
-        expect(wrapper.get("[role='alert']").text()).toContain("搜索便签失败");
-        expect(requestMock).toHaveBeenLastCalledWith("/scratchpad/notes?q=beta");
+        expect(requestMock).toHaveBeenNthCalledWith(
+            2,
+            "/scratchpad/notebook/replace-range",
+            expect.objectContaining({ method: "POST" }),
+        );
+        expect(writeBody(1)).toMatchObject({
+            body: "Replacement",
+            startLine: 2,
+            endLine: 3,
+            revision: 3,
+        });
     });
 
-    it("confirms before discarding an unsaved note when selecting another", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A, NOTE_B]));
+    it("requires a second clear click before sending the destructive write", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
         const wrapper = await mountView();
 
-        await wrapper.get('[data-testid="scratchpad-body"]').setValue("Unsaved body");
-        await wrapper.get('[data-testid="scratchpad-note-note-b"]').trigger("click");
+        await wrapper.get('[data-testid="scratchpad-clear"]').trigger("click");
+        expect(wrapper.get('[data-testid="scratchpad-clear"]').text()).toContain(
+            "再次选择清空以确认",
+        );
+        expect(requestMock).toHaveBeenCalledTimes(1);
 
-        const confirmation = wrapper.get('[data-testid="scratchpad-discard-confirmation"]');
-        expect(confirmation.exists()).toBe(true);
-        expect(wrapper.get('[data-testid="scratchpad-body"]').element).toHaveProperty(
+        requestMock.mockResolvedValueOnce({ ...EMPTY_NOTEBOOK, revision: 4 });
+        requestMock.mockResolvedValueOnce(readWindow({ text: "", revision: 4 }));
+        await wrapper.get('[data-testid="scratchpad-clear"]').trigger("click");
+        await flushPromises();
+
+        expect(requestMock).toHaveBeenNthCalledWith(
+            2,
+            "/scratchpad/notebook/clear",
+            expect.objectContaining({ method: "POST" }),
+        );
+        expect(writeBody(1)).toMatchObject({ revision: 3, ttlDays: 7 });
+        expect(writeBody(1)).not.toHaveProperty("body");
+        expect(wrapper.get('[data-testid="scratchpad-clear"]').text()).not.toContain(
+            "再次选择清空以确认",
+        );
+    });
+
+    it("surfaces a stable conflict message, refreshes metadata, and keeps the draft", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
+        const wrapper = await mountView();
+
+        await wrapper.get('[data-testid="scratchpad-append-input"]').setValue("Unsaved draft");
+        requestMock.mockRejectedValueOnce({
+            problem: { code: "SCRATCHPAD_CONFLICT", detail: "stale server detail" },
+        });
+        requestMock.mockResolvedValueOnce({ ...NOTEBOOK, revision: 5 });
+        await wrapper.get('[data-testid="scratchpad-append"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="scratchpad-write-error"]').text()).toContain(
+            i18n.global.t("workspaceNav.scratchpadPage.conflict"),
+        );
+        expect(wrapper.get('[data-testid="scratchpad-append-input"]').element).toHaveProperty(
             "value",
-            "Unsaved body",
+            "Unsaved draft",
         );
+        expect(requestMock).toHaveBeenLastCalledWith("/scratchpad/notebook");
+        expect(wrapper.text()).toContain("revision 5");
+        expect(wrapper.text()).not.toContain("stale server detail");
+    });
 
-        await confirmation.findAll("button")[1].trigger("click");
+    it("exports a Markdown file from the server's notebook body only", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
+        const wrapper = await mountView();
+        const createObjectUrl = vi.fn<(blob: Blob) => string>(() => "blob:notebook");
+        const revokeObjectUrl = vi.fn<(url: string) => void>();
+        const downloadClick = vi
+            .spyOn(HTMLAnchorElement.prototype, "click")
+            .mockImplementation(() => undefined);
+        vi.stubGlobal("URL", {
+            createObjectURL: createObjectUrl,
+            revokeObjectURL: revokeObjectUrl,
+        });
+        requestMock.mockResolvedValueOnce({
+            ...NOTEBOOK,
+            bodyMarkdown: "# Private\n\nOnly my text",
+            source: "notebook.export",
+        });
+
+        await wrapper.get('[data-testid="scratchpad-export"]').trigger("click");
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="scratchpad-discard-confirmation"]').exists()).toBe(
-            false,
+        expect(requestMock).toHaveBeenLastCalledWith(
+            "/scratchpad/notebook/export",
+            expect.objectContaining({ headers: undefined }),
         );
-        expect(wrapper.get('[data-testid="scratchpad-body"]').element).toHaveProperty(
-            "value",
-            "Beta body",
+        expect(createObjectUrl).toHaveBeenCalledOnce();
+        expect(await createObjectUrl.mock.calls[0]?.[0].text()).toBe("# Private\n\nOnly my text");
+        expect(downloadClick).toHaveBeenCalledOnce();
+        expect(revokeObjectUrl).toHaveBeenCalledWith("blob:notebook");
+        expect(wrapper.text()).toContain("记事本已导出为 Markdown");
+    });
+
+    it("shows a localized load failure and never renders a bare i18n key", async () => {
+        requestMock.mockRejectedValueOnce({ problem: { code: "FORBIDDEN" } });
+        const wrapper = await mountView();
+
+        expect(wrapper.get('[data-testid="scratchpad-load-error"]').text()).toContain(
+            "没有权限执行该操作",
+        );
+        expect(wrapper.text()).not.toContain("workspaceNav.scratchpadPage.");
+    });
+
+    it("labels sampled reads and exposes the next-window cursor action", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
+        const wrapper = await mountView();
+
+        requestMock.mockResolvedValueOnce(
+            readWindow({ mode: "sampled", sampled: true, fromLine: 2, toLine: 4, truncated: true }),
+        );
+        await wrapper.get('[data-testid="scratchpad-read-mode-sampled"]').trigger("click");
+        await wrapper.get('[data-testid="scratchpad-read"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="scratchpad-sampled"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("抽样结果");
+        expect(wrapper.find('[data-testid="scratchpad-read-next"]').exists()).toBe(true);
+        expect(requestMock).toHaveBeenLastCalledWith(
+            "/scratchpad/notebook/read?mode=sampled&fromLine=1&everyN=2",
         );
     });
 
-    it("confirms before leaving for another resource module and preserves the draft on cancel", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
+    it("preserves the draft when the user cancels the leave prompt", async () => {
+        requestMock.mockResolvedValueOnce(NOTEBOOK);
         const wrapper = await mountView();
 
-        await wrapper.get('[data-testid="scratchpad-title"]').setValue("Unsaved title");
+        await wrapper.get('[data-testid="scratchpad-append-input"]').setValue("Keep me");
         await wrapper.get('[data-testid="go-mcp"]').trigger("click");
         await flushPromises();
 
         expect(router.currentRoute.value.fullPath).toBe("/resources/scratchpad");
-        const confirmation = wrapper.get('[data-testid="scratchpad-leave-confirm"]');
-        expect(confirmation.text()).toContain("当前便签有未保存修改。");
-
+        expect(wrapper.get('[data-testid="scratchpad-leave-confirm"]').text()).toContain(
+            "记事本有未保存的输入。",
+        );
         await wrapper.get('[data-testid="scratchpad-leave-keep"]').trigger("click");
         await flushPromises();
 
         expect(router.currentRoute.value.fullPath).toBe("/resources/scratchpad");
-        expect(wrapper.get('[data-testid="scratchpad-title"]').element).toHaveProperty(
+        expect(wrapper.get('[data-testid="scratchpad-append-input"]').element).toHaveProperty(
             "value",
-            "Unsaved title",
+            "Keep me",
         );
-        expect(wrapper.find('[data-testid="scratchpad-leave-confirm"]').exists()).toBe(false);
-
-        await wrapper.get('[data-testid="go-mcp"]').trigger("click");
-        await flushPromises();
-        expect(wrapper.find('[data-testid="scratchpad-leave-confirm"]').exists()).toBe(true);
-
-        await wrapper.get('[data-testid="scratchpad-leave-discard"]').trigger("click");
-        await flushPromises();
-
-        expect(router.currentRoute.value.fullPath).toBe("/resources/mcp");
-        expect(wrapper.find('[data-testid="mcp-route"]').exists()).toBe(true);
-    });
-
-    it("clears the leave guard after the note is saved", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
-        const wrapper = await mountView();
-
-        await wrapper.get('[data-testid="scratchpad-title"]').setValue("Saved title");
-        requestMock.mockResolvedValueOnce({
-            ...NOTE_A,
-            title: "Saved title",
-            revision: 2,
-        });
-        await wrapper.get('[data-testid="scratchpad-editor"]').trigger("submit");
-        await flushPromises();
-
-        expect(wrapper.text()).toContain("已保存");
-        await wrapper.get('[data-testid="go-mcp"]').trigger("click");
-        await flushPromises();
-
-        expect(router.currentRoute.value.fullPath).toBe("/resources/mcp");
-        expect(wrapper.find('[data-testid="scratchpad-leave-confirm"]').exists()).toBe(false);
-    });
-
-    it("registers beforeunload only while the note has unsaved changes", async () => {
-        const addSpy = vi.spyOn(window, "addEventListener");
-        const removeSpy = vi.spyOn(window, "removeEventListener");
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
-        const wrapper = await mountView();
-
-        await wrapper.get('[data-testid="scratchpad-title"]').setValue("Unsaved title");
-        await flushPromises();
-        expect(addSpy.mock.calls.filter(([name]) => name === "beforeunload")).toHaveLength(1);
-
-        await wrapper.get('[data-testid="scratchpad-title"]').setValue(NOTE_A.title);
-        await flushPromises();
-        expect(
-            removeSpy.mock.calls.filter(([name]) => name === "beforeunload").length,
-        ).toBeGreaterThanOrEqual(1);
-    });
-
-    it("requires a second delete click before removing the note", async () => {
-        requestMock.mockResolvedValueOnce(noteList([NOTE_A]));
-        const wrapper = await mountView();
-
-        await wrapper.get('[data-testid="scratchpad-delete"]').trigger("click");
-        expect(wrapper.get('[data-testid="scratchpad-delete"]').text()).toContain(
-            "再次选择删除以确认",
-        );
-        expect(requestMock).toHaveBeenCalledTimes(1);
-
-        requestMock.mockResolvedValueOnce(undefined);
-        await wrapper.get('[data-testid="scratchpad-delete"]').trigger("click");
-        await flushPromises();
-
-        expect(requestMock).toHaveBeenLastCalledWith(
-            "/scratchpad/notes/note-a",
-            expect.objectContaining({ method: "DELETE" }),
-        );
-        expect(wrapper.text()).not.toContain("Alpha note");
     });
 });
