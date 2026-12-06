@@ -5,17 +5,20 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.MemoryRef;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.MemoryRefRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -35,14 +38,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The rules exercised here are the ones that would silently rot if only reviewed: dedupe keeps one
  * row and the <b>original</b> provenance (Lead ruling: a hit refreshes {@code updated_at} only), soft
- * delete frees the dedupe key, isolation is by owner {@code (owner_kind, principal)}, the tool channel can
- * never pin, and the v1 write surface refuses passive origins / oversized or blank content. Audit
- * assertions double as the "no raw memory content in durable audit" check.</p>
+ * delete frees the dedupe key, isolation is by the owner tuple, a tool write without refs is a candidate
+ * while one with refs may be active, refs are bounded and written in the same transaction, and the v1
+ * write surface refuses passive origins / oversized or blank content. Audit assertions double as the
+ * "no raw memory content in durable audit" check.</p>
  */
 class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
 
     @Autowired private AgentMemoryService memoryService;
     @Autowired private AgentMemoryRepository memories;
+    @Autowired private MemoryRefRepository memoryRefs;
     @Autowired private AgentPrincipalRepository principalRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
@@ -59,6 +64,9 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
+        if (principalId != null || userId != null) {
+            jdbcTemplate.update("DELETE FROM memory_refs");
+        }
         memories.deleteAll();
         if (principalId != null) {
             grantRepository.deleteAll(
@@ -86,7 +94,8 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     void aDedupeHitRefreshesUpdatedAtButKeepsTheOriginalProvenance() {
         fixture();
         AgentMemory first = memoryService.remember(write("  Likes concise answers  ",
-                AgentMemory.ORIGIN_TOOL, "run-1", false));
+                AgentMemory.ORIGIN_TOOL, "run-1", false,
+                List.of(ref(MemoryRef.REF_KIND_RUN, "run-1"))));
 
         AgentMemory second = memoryService.remember(write("Likes concise   answers",
                 AgentMemory.ORIGIN_UI, "user-1", false));
@@ -397,19 +406,291 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------
+    // task-2006: structured refs and the tool provenance rule
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    void toolWriteWithoutRefsLandsAsCandidateAndWithRefsBecomesActive() {
+        fixture();
+        AgentMemory candidate = memoryService.remember(
+                write("Tool assertion without provenance", AgentMemory.ORIGIN_TOOL, "run-1", false,
+                        List.of()));
+
+        assertEquals(AgentMemory.STATE_CANDIDATE, candidate.getLifecycleState(),
+                "D-2009: a tool write without a ref must not become injectable");
+        assertTrue(memoryService.activeMemories(principalId).isEmpty(),
+                "the candidate stays out of injection");
+        assertEquals(0, memoryRefs.countByMemoryId(candidate.getId()),
+                "a candidate without refs has no provenance rows to invent");
+
+        AgentMemory active = memoryService.remember(
+                write("Tool assertion with verified provenance", AgentMemory.ORIGIN_TOOL, "run-2",
+                        false, List.of(ref("run", "run-2"))));
+        assertEquals(AgentMemory.STATE_ACTIVE, active.getLifecycleState(),
+                "a tool write with a ref may be active");
+        assertEquals(1, memoryRefs.countByMemoryId(active.getId()));
+        assertTrue(memoryService.activeMemories(principalId).stream()
+                .anyMatch(row -> row.getId().equals(active.getId())));
+    }
+
+    @Test
+    void refsAreServerSideAndTheirVocabularyAndBoundsAreEnforced() {
+        fixture();
+        for (String kind : MemoryRef.REF_KINDS) {
+            AgentMemory stored = memoryService.remember(
+                    write("Ref kind " + kind, AgentMemory.ORIGIN_UI, "user-1", false,
+                            List.of(ref(kind, "resource-" + kind))));
+            assertEquals(1, memoryRefs.countByMemoryId(stored.getId()), kind);
+        }
+
+        CpApiException badKind = assertThrows(CpApiException.class, () -> memoryService.remember(
+                write("Bad kind", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref("profile", "x", null, null, null, null,
+                                null)))));
+        assertEquals("INVALID_REQUEST", badKind.getCode());
+        assertTrue(badKind.getMessage().contains("memory ref kind"));
+
+        CpApiException blankId = assertThrows(CpApiException.class, () -> memoryService.remember(
+                write("Blank ref id", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, " ", null,
+                                null, null, null, null)))));
+        assertTrue(blankId.getMessage().contains("memory ref id"));
+
+        CpApiException longLocator = assertThrows(CpApiException.class, () -> memoryService.remember(
+                write("Long locator", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
+                                null, null, null, "x".repeat(MemoryRef.MAX_LOCATOR_LENGTH + 1),
+                                null)))));
+        assertTrue(longLocator.getMessage().contains("locator"));
+
+        CpApiException badHash = assertThrows(CpApiException.class, () -> memoryService.remember(
+                write("Bad hash", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
+                                null, null, null, "path/to/file", "ABC")))));
+        assertTrue(badHash.getMessage().contains("excerpt hash"));
+        assertEquals(MemoryRef.REF_KINDS.size(), memories.count(),
+                "only the valid vocabulary rows may reach the table");
+    }
+
+    @Test
+    void excerptHashRequiresItsLocatorAndThePairLandsTogether() {
+        fixture();
+        CpApiException missingLocator = assertThrows(CpApiException.class, () -> memoryService.remember(
+                write("Hash without locator", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
+                                null, null, null, null, "a".repeat(64))))));
+        assertTrue(missingLocator.getMessage().contains("locator"));
+
+        AgentMemory stored = memoryService.remember(
+                write("Hash with locator", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
+                                null, null, null, "path/to/file", "b".repeat(64)))));
+        var row = memoryRefs.findByMemoryIdOrderByCreatedAtAsc(stored.getId()).getFirst();
+        assertEquals("path/to/file", row.getLocator());
+        assertEquals("b".repeat(64), row.getExcerptHash());
+        assertEquals(1, memoryRefs.countByMemoryId(stored.getId()));
+    }
+
+    @Test
+    void aRefConstraintFailureRollsTheMemoryBackInsteadOfLeavingAHalfRow() {
+        fixture();
+        assertThrows(DataAccessException.class, () -> memoryService.remember(
+                write("Memory must not survive a failed ref insert", AgentMemory.ORIGIN_UI,
+                        "user-1", false,
+                        List.of(MemoryWriteService.Ref.of(MemoryRef.REF_KIND_FILE, "file-x",
+                                UUID.randomUUID(), null, null)))));
+        assertEquals(0, memories.count(), "ref validation failure must not leave a memory row");
+        assertEquals(0, memoryRefs.count(), "and it must not leave a ref row either");
+    }
+
+    @Test
+    void repeatedRefsAreIdempotentWithinOneMemory() {
+        fixture();
+        AgentMemory first = memoryService.remember(
+                write("Same ref twice", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(ref(MemoryRef.REF_KIND_FILE, "file-a"),
+                                ref(MemoryRef.REF_KIND_FILE, "file-a"))));
+        assertEquals(1, memoryRefs.countByMemoryId(first.getId()),
+                "identical coordinates collapse to one durable provenance row");
+
+        AgentMemory second = memoryService.remember(
+                write("Same ref twice", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(ref(MemoryRef.REF_KIND_FILE, "file-a"))));
+        assertEquals(first.getId(), second.getId());
+        assertEquals(1, memoryRefs.countByMemoryId(first.getId()),
+                "a dedupe hit must not append the same provenance again");
+    }
+
+    @Test
+    void theOwnerShapeIsDerivedAndCrossOwnerHighlightsAreIsolated() {
+        fixture();
+        AgentMemory agentRow = memoryService.remember(
+                write("Agent-owned row", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(ref(MemoryRef.REF_KIND_OTHER, "agent-source"))));
+        AgentMemory userRow = memoryService.remember(agentUserWrite(
+                new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_USER, userId, null, null),
+                "User-owned row"));
+        AgentMemory agentUserRow = memoryService.remember(agentUserWrite(
+                new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT_USER, null,
+                        principalId, userId), "User-owned row"));
+
+        assertEquals(3, memories.count(), "the three owner shapes do not share a dedupe key");
+        assertEquals(AgentMemory.OWNER_KIND_AGENT, agentRow.getOwnerKind());
+        assertEquals(AgentMemory.OWNER_KIND_USER, userRow.getOwnerKind());
+        assertEquals(AgentMemory.OWNER_KIND_AGENT_USER, agentUserRow.getOwnerKind());
+
+        CpApiException mismatched = assertThrows(CpApiException.class, () -> memoryService.remember(
+                agentUserWrite(new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_USER,
+                        null, principalId, userId), "Mismatched owner")));
+        assertEquals("INVALID_REQUEST", mismatched.getCode());
+        assertTrue(mismatched.getMessage().contains("owner coordinates"));
+    }
+
+    @Test
+    void passiveReplayIsIdempotentAndKeepsCandidateOnly() {
+        fixture();
+        Optional<AgentMemory> first = memoryService.rememberPassive(passive(
+                "Passive candidate", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
+                "passive.summary:sess-6:1", List.of(ref(MemoryRef.REF_KIND_SESSION,
+                        "sess-6"))));
+        Optional<AgentMemory> second = memoryService.rememberPassive(passive(
+                "Passive candidate", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
+                "passive.summary:sess-6:1", List.of(ref(MemoryRef.REF_KIND_SESSION,
+                        "sess-6"))));
+
+        assertTrue(first.isPresent());
+        assertTrue(second.isPresent());
+        assertEquals(first.get().getId(), second.get().getId());
+        assertEquals(AgentMemory.STATE_CANDIDATE, second.get().getLifecycleState());
+        assertEquals(1, memories.count(), "one session end, one candidate");
+        assertEquals(1, memoryRefs.countByMemoryId(first.get().getId()));
+        assertTrue(memoryService.activeMemories(principalId).isEmpty());
+    }
+
+    @Test
+    void invalidatedAndSupersededRowsAreNotReusedByALaterWrite() {
+        fixture();
+        AgentMemory first = memoryService.remember(
+                write("Terminal state row", AgentMemory.ORIGIN_UI, "user-1", false,
+                        List.of(ref(MemoryRef.REF_KIND_OTHER, "first-source"))));
+        jdbcTemplate.update("UPDATE memories SET lifecycle_state = 'invalidated' WHERE id = CAST(? AS UUID)",
+                first.getId().toString());
+
+        AgentMemory second = memoryService.remember(
+                write("Terminal state row", AgentMemory.ORIGIN_UI, "user-2", false,
+                        List.of(ref(MemoryRef.REF_KIND_OTHER, "second-source"))));
+        assertEquals(2, memories.count(),
+                "D-2009 §3: an invalidated row releases the dedupe key, so a later write is a new row");
+        assertFalse(second.getId().equals(first.getId()),
+                "the failed row must not be resurrected or rewritten");
+        assertEquals(1, memoryRefs.countByMemoryId(first.getId()),
+                "the invalidated row keeps its original provenance, untouched");
+        assertEquals(1, memoryRefs.countByMemoryId(second.getId()));
+        assertEquals(AgentMemory.STATE_ACTIVE, second.getLifecycleState());
+        assertEquals(AgentMemory.ORIGIN_UI, second.getOrigin());
+        assertEquals("user-2", second.getSourceRef());
+
+        AgentMemory superseded = memoryService.remember(
+                write("Superseded row", AgentMemory.ORIGIN_UI, "user-3", false));
+        jdbcTemplate.update("UPDATE memories SET lifecycle_state = 'superseded' WHERE id = CAST(? AS UUID)",
+                superseded.getId().toString());
+        AgentMemory replacement = memoryService.remember(
+                write("Superseded row", AgentMemory.ORIGIN_UI, "user-4", false));
+        assertEquals(4, memories.count(), "superseded releases the key on the same terms as invalidated");
+        assertFalse(replacement.getId().equals(superseded.getId()));
+        assertEquals("user-4", replacement.getSourceRef());
+    }
+
+    @Test
+    void anEditMayTakeContentWhoseOnlyOtherRowIsInvalidated() {
+        fixture();
+        AgentMemory failed = memoryService.remember(
+                write("formerly occupied sentence", AgentMemory.ORIGIN_UI, "user-1", false));
+        jdbcTemplate.update("UPDATE memories SET lifecycle_state = 'invalidated' WHERE id = CAST(? AS UUID)",
+                failed.getId().toString());
+        AgentMemory target = memoryService.remember(
+                write("current sentence", AgentMemory.ORIGIN_UI, "user-2", false));
+
+        AgentMemory edited = memoryService.update(new AgentMemoryService.MemoryUpdate(
+                principalId, workspaceId, target.getId(), "formerly occupied sentence", null,
+                userId.toString()));
+        assertEquals("formerly occupied sentence", edited.getContent());
+        assertEquals(AgentMemoryNormalizer.sha256Hex(edited.getContent()), edited.getContentSha256());
+        assertEquals(2, memories.count(), "the invalidated row is untouched; the edit moves the live row");
+        assertEquals(AgentMemory.STATE_INVALIDATED,
+                memories.findById(failed.getId()).orElseThrow().getLifecycleState());
+    }
+
+    @Test
+    void userAndAgentUserWritesRequireTheirExactOwnerTupleAndUseTheirOwnKeys() {
+        fixture();
+        AgentMemory userRow = memoryService.remember(agentUserWrite(
+                AgentMemoryService.MemoryOwner.user(userId), "Shared sentence"));
+        AgentMemory agentRow = memoryService.remember(
+                write("Shared sentence", AgentMemory.ORIGIN_UI, "user-1", false));
+        AgentMemory agentUserRow = memoryService.remember(agentUserWrite(
+                AgentMemoryService.MemoryOwner.agentUser(principalId, userId), "Shared sentence"));
+
+        assertEquals(3, memories.count(),
+                "the same sentence in three owner shapes is three rows, not one shared key");
+        assertEquals(AgentMemory.OWNER_KIND_USER, userRow.getOwnerKind());
+        assertEquals(userId, userRow.getUserId());
+        assertNull(userRow.getPrincipalId(), "the user shape must not carry a principal");
+        assertNull(userRow.getSubjectUserId(), "the user shape must not carry a subject");
+        assertEquals(AgentMemory.OWNER_KIND_AGENT, agentRow.getOwnerKind());
+        assertNull(agentRow.getUserId(), "the agent shape must not carry a user");
+        assertEquals(principalId, agentRow.getPrincipalId());
+        assertEquals(AgentMemory.OWNER_KIND_AGENT_USER, agentUserRow.getOwnerKind());
+        assertNull(agentUserRow.getUserId());
+        assertEquals(principalId, agentUserRow.getPrincipalId());
+        assertEquals(userId, agentUserRow.getSubjectUserId());
+
+        assertThrows(CpApiException.class, () -> memoryService.remember(
+                new AgentMemoryService.MemoryWrite(
+                        new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT_USER, null,
+                                principalId, null), workspaceId, "x", AgentMemory.ORIGIN_UI,
+                        "user-1", false, userId.toString(), List.of())));
+    }
+
+    // ---------------------------------------------------------------------------------------
     // fixtures / helpers
     // ---------------------------------------------------------------------------------------
 
     private AgentMemoryService.PassiveWrite passive(String content, String origin,
                                                     String sourceRef) {
-        return new AgentMemoryService.PassiveWrite(principalId, workspaceId, content, origin,
-                sourceRef, userId.toString());
+        return passive(content, origin, sourceRef, List.of());
+    }
+
+    private AgentMemoryService.PassiveWrite passive(String content, String origin,
+                                                    String sourceRef,
+                                                    List<MemoryWriteService.Ref> refs) {
+        return new AgentMemoryService.PassiveWrite(
+                new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT, null, principalId,
+                        null), workspaceId, content, origin, sourceRef, userId.toString(), refs);
     }
 
     private AgentMemoryService.MemoryWrite write(String content, String origin,
                                                  String sourceRef, boolean pinned) {
-        return new AgentMemoryService.MemoryWrite(principalId, workspaceId, content, origin,
-                sourceRef, pinned, userId.toString());
+        return write(content, origin, sourceRef, pinned, List.of());
+    }
+
+    private AgentMemoryService.MemoryWrite write(String content, String origin,
+                                                 String sourceRef, boolean pinned,
+                                                 List<MemoryWriteService.Ref> refs) {
+        return new AgentMemoryService.MemoryWrite(
+                new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT, null, principalId,
+                        null), workspaceId, content, origin, sourceRef, pinned, userId.toString(),
+                refs);
+    }
+
+    private AgentMemoryService.MemoryWrite agentUserWrite(
+            AgentMemoryService.MemoryOwner owner, String content) {
+        return new AgentMemoryService.MemoryWrite(owner, workspaceId, content, AgentMemory.ORIGIN_UI,
+                "user-1", false, userId.toString(), List.of());
+    }
+
+    private static MemoryWriteService.Ref ref(String kind, String refId) {
+        return MemoryWriteService.Ref.of(kind, refId, null, null, null);
     }
 
     private void fixture() {

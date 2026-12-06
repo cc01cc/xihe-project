@@ -1,11 +1,8 @@
 package com.cc01cc.p.xihe.cp.service;
 
-import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,13 +14,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1 (V99): the memory write/read service — dedupe, soft delete and provenance.
+ * PLAN-0629 M1 (V99) + task-2006: the memory write/read facade — dedupe, soft delete and provenance.
  *
  * <p>Scope of this class: the durable rules only. There is <b>no</b> API and no UI yet (M1-3). Two
  * families of writers exist and they never share an entry point:</p>
  * <ul>
- *   <li>{@link #remember(MemoryWrite)} — the three <b>explicit</b> channels ({@code tool|ui|cli}), whose
- *       write takes effect immediately ({@code status=active});</li>
+ *   <li>{@link #remember(MemoryWrite)} — the three <b>explicit</b> channels ({@code tool|ui|cli}).
+ *       The actual write and the structured refs are owned by {@link MemoryWriteService}; a tool
+ *       assertion without a ref lands as a candidate under D-2009.</li>
  *   <li>{@link #rememberPassive(PassiveWrite)} — the M1-6 <b>system-side</b> channels
  *       ({@code passive.summary|passive.judge}), which can only ever produce
  *       {@code status=candidate} (D29-26/27). A candidate is invisible to injection and listing until
@@ -68,18 +66,36 @@ public class AgentMemoryService {
     public static final String RESOURCE_TYPE = "agent_memory";
 
     /** Only these channels may set {@code pinned} (an agent tool must never pin its own memory). */
-    private static final List<String> PIN_CHANNELS =
+    static final List<String> PIN_CHANNELS =
             List.of(AgentMemory.ORIGIN_UI, AgentMemory.ORIGIN_CLI);
 
     private final AgentMemoryRepository memories;
-    private final AuditLogger auditLogger;
-    private final ObjectMapper objectMapper;
+    private final MemoryWriteService writes;
 
-    public AgentMemoryService(AgentMemoryRepository memories, AuditLogger auditLogger,
-                              ObjectMapper objectMapper) {
+    public AgentMemoryService(AgentMemoryRepository memories, MemoryWriteService writes) {
         this.memories = memories;
-        this.auditLogger = auditLogger;
-        this.objectMapper = objectMapper;
+        this.writes = writes;
+    }
+
+    /**
+     * task-2006: the three owner shapes of V267. The service derives the tuple from a verified
+     * principal / acting-user context at the API boundary; the record itself is only a carrier and is
+     * validated again by the write service.
+     */
+    public record MemoryOwner(String ownerKind, UUID userId, UUID principalId, UUID subjectUserId) {
+
+        public static MemoryOwner agent(UUID principalId) {
+            return new MemoryOwner(AgentMemory.OWNER_KIND_AGENT, null, principalId, null);
+        }
+
+        public static MemoryOwner user(UUID userId) {
+            return new MemoryOwner(AgentMemory.OWNER_KIND_USER, userId, null, null);
+        }
+
+        public static MemoryOwner agentUser(UUID principalId, UUID subjectUserId) {
+            return new MemoryOwner(AgentMemory.OWNER_KIND_AGENT_USER, null, principalId,
+                    subjectUserId);
+        }
     }
 
     /**
@@ -95,8 +111,17 @@ public class AgentMemoryService {
      * @param authzWorkspaceId the workspace whose grant authorized this write; audit and authorization
      *     context only — the row itself is subject-scoped (V107)
      */
-    public record MemoryWrite(UUID principalId, UUID authzWorkspaceId, String content,
-                              String origin, String sourceRef, boolean pinned, String actorId) {}
+    public record MemoryWrite(MemoryOwner owner, UUID authzWorkspaceId, String content,
+                              String origin, String sourceRef, boolean pinned, String actorId,
+                              List<MemoryWriteService.Ref> refs) {
+
+        /** Compatibility constructor for the frozen agent-only wire. */
+        public MemoryWrite(UUID principalId, UUID authzWorkspaceId, String content, String origin,
+                           String sourceRef, boolean pinned, String actorId) {
+            this(MemoryOwner.agent(principalId), authzWorkspaceId, content, origin, sourceRef,
+                    pinned, actorId, List.of());
+        }
+    }
 
     /**
      * One write from a <b>system-side</b> (passive) producer, PLAN-0629 M1-6 / D29-26.
@@ -110,8 +135,25 @@ public class AgentMemoryService {
      *     actor of a system-side write, and its id would not satisfy the FK.
      * @param authzWorkspaceId the workspace whose context produced the write; audit context only (V107)
      */
-    public record PassiveWrite(UUID principalId, UUID authzWorkspaceId, String content,
-                               String origin, String sourceRef, String actorId) {}
+    public record PassiveWrite(MemoryOwner owner, UUID authzWorkspaceId, String content,
+                               String origin, String sourceRef, String actorId,
+                               List<MemoryWriteService.Ref> refs) {
+
+        /**
+         * Compatibility constructor for the frozen passive producers. The legacy record exposed
+         * {@code principalId()}; this accessor keeps that caller contract while storage keys on the
+         * owner tuple.
+         */
+        public PassiveWrite(UUID principalId, UUID authzWorkspaceId, String content, String origin,
+                            String sourceRef, String actorId) {
+            this(MemoryOwner.agent(principalId), authzWorkspaceId, content, origin, sourceRef,
+                    actorId, List.of());
+        }
+
+        public UUID principalId() {
+            return owner() == null ? null : owner().principalId();
+        }
+    }
 
     /**
      * Stores (or dedupe-hits) one assertion.
@@ -130,58 +172,12 @@ public class AgentMemoryService {
      */
     @Transactional
     public AgentMemory remember(MemoryWrite write) {
-        Objects.requireNonNull(write, "write");
-        requireAuthzContext(write.principalId(), write.authzWorkspaceId());
-        String origin = requireV1Origin(write.origin());
-        String sourceRef = requireSourceRef(write.sourceRef());
-        boolean pinned = write.pinned();
-        if (pinned && !PIN_CHANNELS.contains(origin)) {
-            throw invalid("pinned memory can only be set by the ui or cli channel; "
-                    + "the agent tool must not pin its own memory");
+        if (write == null) {
+            throw invalid("memory write is required");
         }
-        String normalized = AgentMemoryNormalizer.normalize(write.content());
-        if (normalized.isEmpty()) {
-            throw invalid("memory content must contain at least one visible character");
-        }
-        if (normalized.length() > AgentMemory.MAX_CONTENT_LENGTH) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "MEMORY_CONTENT_TOO_LONG",
-                    "memory content must be at most " + AgentMemory.MAX_CONTENT_LENGTH
-                            + " characters after normalisation");
-        }
-        String hash = AgentMemoryNormalizer.sha256Hex(normalized);
-
-        Optional<AgentMemory> existing = memories
-                .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
-                        AgentMemory.OWNER_KIND_AGENT, write.principalId(), hash);
-        if (existing.isPresent()) {
-            AgentMemory row = existing.get();
-            if (AgentMemory.STATE_CANDIDATE.equals(row.getLifecycleState())) {
-                return promote(row, write, origin, sourceRef, normalized, pinned);
-            }
-            // Keep created_at and source_ref: the assertion did not change (see the method Javadoc).
-            row.setUpdatedAt(Instant.now());
-            AgentMemory saved = memories.saveAndFlush(row);
-            audit(AUDIT_DEDUPE_HIT, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
-            return saved;
-        }
-
-        AgentMemory memory = new AgentMemory();
-        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
-        memory.setPrincipalId(write.principalId());
-        memory.setContent(normalized);
-        memory.setContentSha256(hash);
-        memory.setOrigin(origin);
-        memory.setSourceRef(sourceRef);
-        // v1 writes only active rows; the DDL pairs status with origin so a passive write cannot
-        // masquerade as active later (D29-26/27 stays a candidate-only path).
-        memory.setLifecycleState(AgentMemory.STATE_ACTIVE);
-        memory.setPinned(pinned);
-        if (pinned) {
-            memory.setPinnedBy(origin);
-        }
-        AgentMemory saved = memories.saveAndFlush(memory);
-        audit(AUDIT_CREATED, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
-        return saved;
+        return writes.remember(new MemoryWriteService.ExplicitWrite(write.owner(),
+                write.authzWorkspaceId(), write.content(), write.origin(), write.sourceRef(),
+                write.pinned(), write.actorId(), write.refs()));
     }
 
     /**
@@ -204,49 +200,12 @@ public class AgentMemoryService {
      */
     @Transactional
     public Optional<AgentMemory> rememberPassive(PassiveWrite write) {
-        Objects.requireNonNull(write, "write");
-        requireAuthzContext(write.principalId(), write.authzWorkspaceId());
-        String origin = requirePassiveOrigin(write.origin());
-        String sourceRef = requireSourceRef(write.sourceRef());
-        String normalized = AgentMemoryNormalizer.normalize(write.content());
-        if (normalized.isEmpty()) {
-            throw invalid("memory content must contain at least one visible character");
+        if (write == null) {
+            throw invalid("memory passive write is required");
         }
-        if (normalized.length() > AgentMemory.MAX_CONTENT_LENGTH) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "MEMORY_CONTENT_TOO_LONG",
-                    "memory content must be at most " + AgentMemory.MAX_CONTENT_LENGTH
-                            + " characters after normalisation");
-        }
-        String hash = AgentMemoryNormalizer.sha256Hex(normalized);
-
-        Optional<AgentMemory> existing = memories
-                .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
-                        AgentMemory.OWNER_KIND_AGENT, write.principalId(), hash);
-        if (existing.isPresent()) {
-            AgentMemory row = existing.get();
-            if (AgentMemory.STATE_ACTIVE.equals(row.getLifecycleState())) {
-                return Optional.empty();
-            }
-            row.setUpdatedAt(Instant.now());
-            AgentMemory saved = memories.saveAndFlush(row);
-            audit(AUDIT_DEDUPE_HIT, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
-            return Optional.of(saved);
-        }
-
-        AgentMemory memory = new AgentMemory();
-        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
-        memory.setPrincipalId(write.principalId());
-        memory.setContent(normalized);
-        memory.setContentSha256(hash);
-        memory.setOrigin(origin);
-        memory.setSourceRef(sourceRef);
-        // D29-26/27: the passive path can only ever produce a candidate. The DDL enforces the pairing
-        // (a passive origin with status='active' is rejected), so this line cannot drift alone.
-        memory.setLifecycleState(AgentMemory.STATE_CANDIDATE);
-        memory.setPinned(false);
-        AgentMemory saved = memories.saveAndFlush(memory);
-        audit(AUDIT_CREATED, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
-        return Optional.of(saved);
+        return writes.rememberPassive(new MemoryWriteService.PassiveWrite(write.owner(),
+                write.authzWorkspaceId(), write.content(), write.origin(), write.sourceRef(),
+                write.actorId(), write.refs()));
     }
 
     /**
@@ -264,23 +223,6 @@ public class AgentMemoryService {
         }
         return memories.existsByOwnerKindAndPrincipalIdAndSourceRefAndDeletedAtIsNull(
                 AgentMemory.OWNER_KIND_AGENT, principalId, requireSourceRef(sourceRef));
-    }
-
-    /** The only candidate → active transition: an explicit channel wrote the same assertion. */
-    private AgentMemory promote(AgentMemory row, MemoryWrite write, String origin, String sourceRef,
-                                String normalized, boolean pinned) {
-        row.setLifecycleState(AgentMemory.STATE_ACTIVE);
-        row.setContent(normalized);
-        // The explicit channel now owns the provenance: a passive origin may never carry 'active'
-        // (V99 CHECK), and the user's write is what makes the assertion true from now on.
-        row.setOrigin(origin);
-        row.setSourceRef(sourceRef);
-        row.setPinned(pinned);
-        row.setPinnedBy(pinned ? origin : null);
-        row.setUpdatedAt(Instant.now());
-        AgentMemory saved = memories.saveAndFlush(row);
-        audit(AUDIT_PROMOTED, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
-        return saved;
     }
 
     /**
@@ -302,10 +244,7 @@ public class AgentMemoryService {
                         "Memory entry not found"));
         memory.setDeletedAt(Instant.now());
         AgentMemory saved = memories.saveAndFlush(memory);
-        ObjectNode detail = objectMapper.createObjectNode();
-        detail.put("contentSha256", saved.getContentSha256());
-        auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), AUDIT_DELETED, RESOURCE_TYPE,
-                saved.getId().toString(), detail.toString());
+        writes.auditForget(saved, actorId, authzWorkspaceId);
     }
 
     /**
@@ -354,9 +293,11 @@ public class AgentMemoryService {
             if (!hash.equals(memory.getContentSha256())) {
                 // Same rule as remember(): the dedupe key is (principal, content_sha256) since V107
                 // (and V106 before it dropped the type column) — one sentence is one assertion.
-                Optional<AgentMemory> collision = memories
-                        .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
-                                AgentMemory.OWNER_KIND_AGENT, update.principalId(), hash);
+                // D-2009 §3 / V269: an invalidated/superseded row released the dedupe key, so it must
+                // not be read as a collision here either. Reuse the write service's live-row probe so
+                // the create path and the edit path cannot disagree on which states occupy the key.
+                Optional<AgentMemory> collision = writes.findLiveOwnerRow(
+                        MemoryOwner.agent(update.principalId()), hash);
                 if (collision.isPresent() && !collision.get().getId().equals(memory.getId())) {
                     throw new CpApiException(HttpStatus.CONFLICT, "MEMORY_DUPLICATE",
                             "An identical memory assertion already exists for this agent");
@@ -396,12 +337,7 @@ public class AgentMemoryService {
     }
 
     private void auditUpdate(AgentMemory memory, UUID authzWorkspaceId, String actorId) {
-        // Same rule as every other memory audit record: hash + routing facts, never the text.
-        ObjectNode detail = objectMapper.createObjectNode();
-        detail.put("contentSha256", memory.getContentSha256());
-        detail.put("pinned", memory.isPinned());
-        auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), AUDIT_UPDATED,
-                RESOURCE_TYPE, memory.getId().toString(), detail.toString());
+        writes.auditUpdate(memory, actorId, authzWorkspaceId);
     }
 
     /**
@@ -471,49 +407,6 @@ public class AgentMemoryService {
         ACTIVE, RETIRED, ALL
     }
 
-    private void audit(String action, AgentMemory memory, String actorId, UUID authzWorkspaceId,
-                       String origin, String sourceRef) {
-        // Never log the raw assertion: audit keeps the hash + the routing facts, matching the
-        // project-wide rule that untrusted content does not enter durable audit records.
-        ObjectNode detail = objectMapper.createObjectNode();
-        detail.put("contentSha256", memory.getContentSha256());
-        detail.put("origin", origin);
-        detail.put("sourceRef", sourceRef);
-        auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), action,
-                RESOURCE_TYPE, memory.getId().toString(), detail.toString());
-    }
-
-    /**
-     * The subject is the data key (V107); the workspace is only the authorization context of the call.
-     * Both are still required, because the audit row is filed against the workspace whose grant allowed
-     * the change — dropping it would leave memory audits unattributable.
-     */
-    private static void requireAuthzContext(UUID principalId, UUID authzWorkspaceId) {
-        if (principalId == null || authzWorkspaceId == null) {
-            throw invalid("memory is subject-scoped; the subject and the authorization workspace "
-                    + "are both required");
-        }
-    }
-
-
-    private static String requireV1Origin(String origin) {
-        if (origin == null || !AgentMemory.V1_WRITE_ORIGINS.contains(origin)) {
-            // The passive values exist in the DDL for D29-26/27, but they have their own entry point
-            // (rememberPassive) so the explicit write path can never be used to land a candidate.
-            throw invalid("memory origin must be one of " + AgentMemory.V1_WRITE_ORIGINS
-                    + "; passive memory writes are not available in v1");
-        }
-        return origin;
-    }
-
-    private static String requirePassiveOrigin(String origin) {
-        if (origin == null || !AgentMemory.PASSIVE_WRITE_ORIGINS.contains(origin)) {
-            throw invalid("passive memory origin must be one of " + AgentMemory.PASSIVE_WRITE_ORIGINS
-                    + "; explicit channels use the explicit write path");
-        }
-        return origin;
-    }
-
     private static String requireSourceRef(String sourceRef) {
         if (sourceRef == null || sourceRef.isBlank()
                 || sourceRef.length() > AgentMemory.MAX_SOURCE_REF_LENGTH) {
@@ -521,6 +414,13 @@ public class AgentMemoryService {
                     + " characters and is injected by the write channel");
         }
         return sourceRef;
+    }
+
+    private static void requireAuthzContext(UUID principalId, UUID authzWorkspaceId) {
+        if (principalId == null || authzWorkspaceId == null) {
+            throw invalid("memory is subject-scoped; the subject and the authorization workspace "
+                    + "are both required");
+        }
     }
 
     private static CpApiException invalid(String detail) {

@@ -7,14 +7,16 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * task-1916 / task-2005: a structured provenance reference of one memory.
  *
- * <p>This entity exists so Hibernate's {@code ddl-auto=validate} sees the V267 table; it deliberately
- * models only storage. Memory-ref writes, lifecycle invalidation and export stay with their own task
- * slices (task-2006/2007/2008) — adding those semantics here would create a second, unreviewed path.</p>
+ * <p>This class owns the storage shape and the bounded vocabulary. The write side lives in
+ * {@code MemoryWriteService} (task-2006); lifecycle invalidation and export stay with their own task
+ * slices (task-2007/2008). Keeping the check here means every caller — current or future — sees the
+ * same limits before the database CHECK decides, and the entity does not grow a second write path.</p>
  *
  * <p>{@code workspaceId}, {@code sessionId} and {@code runId} are provenance coordinates, not memory
  * ownership: memory itself is owned by {@code memories.owner_kind} and never partitioned by workspace.</p>
@@ -32,6 +34,15 @@ public class MemoryRef {
     public static final String REF_KIND_TOOL = "tool";
     public static final String REF_KIND_EVENT = "event";
     public static final String REF_KIND_OTHER = "other";
+    public static final List<String> REF_KINDS = List.of(REF_KIND_MESSAGE, REF_KIND_SESSION,
+            REF_KIND_RUN, REF_KIND_FILE, REF_KIND_ARTIFACT, REF_KIND_TOOL, REF_KIND_EVENT,
+            REF_KIND_OTHER);
+
+    /** The DDL bounds; mirrored here so a caller fails before it reaches PostgreSQL. */
+    public static final int MAX_REF_KIND_LENGTH = 32;
+    public static final int MAX_REF_ID_LENGTH = 256;
+    public static final int MAX_LOCATOR_LENGTH = 512;
+    public static final int EXCERPT_HASH_LENGTH = 64;
 
     @Id
     @Column(name = "id", columnDefinition = "uuid")
