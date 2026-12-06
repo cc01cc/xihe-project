@@ -21,14 +21,16 @@ final class ChatMessageOnlyFlow {
     /**
      * An omitted TO field is an ordinary conversation message. Explicit TO=[] keeps its D-1273
      * meaning and still bypasses the no-agent guard; every other request that asks for a response
-     * must have an enabled Agent recipient.
+     * must have an enabled Agent recipient, except an explicit Human-only TO that notifies members
+     * without invoking an Agent.
      */
     static Routing route(Object rawTargets, String asParticipantId, boolean explicitNoResponder,
-                         boolean hasAgentRecipient) {
+                         boolean hasAgentRecipient, boolean humanOnlyTargetSelection) {
         boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets)
                 && (asParticipantId == null || asParticipantId.isBlank());
         boolean recipientCheckRequired =
-                !ordinaryMessage && !explicitNoResponder && !hasAgentRecipient;
+                !ordinaryMessage && !explicitNoResponder && !hasAgentRecipient
+                        && !humanOnlyTargetSelection;
         return new Routing(ordinaryMessage, recipientCheckRequired);
     }
 

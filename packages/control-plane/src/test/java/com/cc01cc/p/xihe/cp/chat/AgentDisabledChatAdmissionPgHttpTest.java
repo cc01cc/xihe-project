@@ -53,6 +53,10 @@ import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,6 +66,8 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -71,6 +77,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.awaitility.Awaitility.await;
 
 /**
  * task-1984: the real PostgreSQL + HTTP acceptance lane for "a disabled Agent cannot be addressed
@@ -177,6 +184,7 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
     private String agentId;
     private String sessionId;
     private String primaryParticipantId;
+    private String humanMemberParticipantId;
 
     @AfterEach
     void tearDown() {
@@ -279,6 +287,120 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
         ChatRun suppressedRun = runs.findById(UUID.fromString(suppressedRunId)).orElseThrow();
         assertEquals("succeeded", suppressedRun.getStatus(),
                 "the suppression Run is terminal with no Agent dispatched to the disabled principal");
+    }
+
+    /**
+     * task-1994: an omitted TO stays an ordinary message even when the roster includes an ALWAYS
+     * Agent member. It must not create a Run for that disabled Agent.
+     */
+    @Test
+    void noToRemainsMessageOnlyWithDisabledAlwaysAgentMember() {
+        fixture("always-member");
+        AgentPrincipal alwaysMember = createAgent("AlwaysMember",
+                "always" + UUID.randomUUID().toString().replace("-", ""));
+        SessionParticipant alwaysParticipant = participants.saveAndFlush(new SessionParticipant(
+                UUID.fromString(sessionId),
+                SessionParticipant.KIND_AGENT, alwaysMember.getId(), SessionParticipant.ROLE_MEMBER,
+                20, SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+        assertEquals(HttpStatus.NO_CONTENT, disableParticipant(alwaysMember.getId()).getStatusCode());
+        long beforeMessages = userMessageCount();
+        int beforeRuns = chatRuns().size();
+
+        ResponseEntity<Map> messageOnly = postChat(Map.of("content", "task-1994 no TO message"));
+        assertEquals(HttpStatus.ACCEPTED, messageOnly.getStatusCode(), String.valueOf(messageOnly.getBody()));
+        assertEquals("message_only", messageOnly.getBody().get("status"));
+        assertNull(messageOnly.getBody().get("runId"));
+        assertEquals(beforeMessages + 1, userMessageCount());
+        assertEquals(beforeRuns, chatRuns().size(),
+                "an omitted TO never fans out to RESPOND_ALWAYS members");
+        assertNotNull(alwaysParticipant.getId());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from chat_runs where cast(agent_principal_id as varchar) = ?",
+                Integer.class, alwaysMember.getId().toString()));
+    }
+
+    /**
+     * task-1994 requirement 4: TO=[human] is a notification, not an Agent invocation. Even when the
+     * Session's PRIMARY Agent is disabled, the send still answers 202 suppressed_no_responder and
+     * creates no Agent run.
+     */
+    @Test
+    void toHumanOnlyStaysAcceptedWithoutAnAgentRunWhenTheAgentIsDisabled() {
+        fixture("to-human");
+        seedHumanMember("HumanTarget", 40);
+        assertEquals(HttpStatus.NO_CONTENT, disable().getStatusCode());
+        long beforeMessages = userMessageCount();
+
+        ResponseEntity<Map> toHuman = postChat(Map.of(
+                "toParticipantIds", List.of(humanMemberParticipantId)));
+        assertEquals(HttpStatus.ACCEPTED, toHuman.getStatusCode(), String.valueOf(toHuman.getBody()));
+        assertEquals("primary_suppressed", toHuman.getBody().get("reason"));
+        assertEquals("suppressed_no_responder", toHuman.getBody().get("terminalOutcome"));
+        assertEquals(beforeMessages + 1, userMessageCount(),
+                "the human-targeted message is still persisted");
+        String runId = String.valueOf(toHuman.getBody().get("runId"));
+        ChatRun run = runs.findById(UUID.fromString(runId)).orElseThrow();
+        assertEquals("succeeded", run.getStatus());
+        assertNull(run.getAgentPrincipalId(),
+                "a HUMAN-only TO must not leave an Agent attribution, even after the disable");
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from approval_requests where cast(session_id as varchar) = ?",
+                Integer.class, sessionId));
+    }
+
+    /**
+     * task-1994: hold the target participant row so the real disable endpoint obtains the Agent row
+     * lock and waits while updating its roster row. The chat request can pass preflight and commit
+     * its user Message, then blocks on the same Agent row lock at admission. Releasing the
+     * participant lock lets disable commit first; admission must wake, observe disabled, and record
+     * a failed submission without creating a dispatchable Run.
+     */
+    @Test
+    void disableCommitsWhileAdmissionIsBlockedBeforeTheRunInsert() throws Exception {
+        fixture("race-window");
+        long beforeMessages = userMessageCount();
+        int beforeRuns = chatRuns().size();
+        try (ExecutorService requests = executor();
+             Connection blocker = holdPrincipalRowLock(UUID.fromString(agentId))) {
+            Future<ResponseEntity<Map>> disableRequest = requests.submit(this::disable);
+            awaitLockWaiters("agent_principals", 1);
+            Future<ResponseEntity<Map>> blockedAdmission = requests.submit(() -> postChat(Map.of(
+                    "content", "task-1994 race window",
+                    "toParticipantIds", List.of(primaryParticipantId))));
+            await().atMost(Duration.ofMillis(WAIT_MS))
+                    .pollInterval(Duration.ofMillis(50))
+                    .until(() -> blockedAdmission.isDone()
+                            || lockWaiterCount("agent_principals") >= 2);
+            if (blockedAdmission.isDone()) {
+                ResponseEntity<Map> early = blockedAdmission.get(WAIT_MS, TimeUnit.MILLISECONDS);
+                fail("chat finished before the expected admission lock wait: status="
+                        + early.getStatusCode() + " body=" + early.getBody());
+            }
+
+            blocker.commit();
+            ResponseEntity<Map> disabled = disableRequest.get(WAIT_MS, TimeUnit.MILLISECONDS);
+            assertEquals(HttpStatus.NO_CONTENT, disabled.getStatusCode(),
+                    "disable owns the principal row before admission's locked recheck");
+            ResponseEntity<Map> result = blockedAdmission.get(WAIT_MS, TimeUnit.MILLISECONDS);
+            assertEquals(HttpStatus.CONFLICT, result.getStatusCode(), String.valueOf(result.getBody()));
+            assertEquals("AGENT_PRINCIPAL_DISABLED", result.getBody().get("code"));
+        }
+        long newMessages = userMessageCount() - beforeMessages;
+        int newRuns = chatRuns().size() - beforeRuns;
+        assertEquals(1, newMessages,
+                "the HTTP trace transaction commits the user Message before admission");
+        assertEquals(1, newRuns,
+                "a committed user Message must have its failed submission trace");
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from chat_runs where cast(session_id as varchar) = ?"
+                        + " and status = 'failed' and error_code = 'AGENT_PRINCIPAL_DISABLED'"
+                        + " and terminal_at is not null",
+                Integer.class, sessionId));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from chat_runs where cast(session_id as varchar) = ?"
+                        + " and terminal_at is null",
+                Integer.class, sessionId),
+                "no dispatchable nonterminal Run may survive the disable race");
     }
 
     @Test
@@ -426,6 +548,80 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
         } catch (Exception failed) {
             throw new IllegalStateException("cannot open the fixture SSE stream", failed);
         }
+    }
+
+    private AgentPrincipal createAgent(String name, String slug) {
+        JsonNode template = agentTemplates.resolveForCreation(userId, workspaceId, null).snapshot();
+        AgentPrincipal agent = agentPrincipals.createPrincipal(userId, name + slug, null, template);
+        workspaceAgents.saveAndFlush(new WorkspaceAgent(agent.getId().toString(), workspaceId,
+                agent.getTemplateSnapshot().get("permissions").deepCopy()));
+        return agent;
+    }
+
+    private void seedHumanMember(String name, int orderIndex) {
+        String email = "disabled-human-" + UUID.randomUUID() + "@test.com";
+        ResponseEntity<AuthResponse> registered = restClient.postForEntity(
+                url("/api/v1/auth/register"),
+                new RegisterRequest(email, TestDataFactory.PASSWORD, name,
+                        "dh" + UUID.randomUUID().toString().substring(0, 8)),
+                AuthResponse.class);
+        assertEquals(HttpStatus.CREATED, registered.getStatusCode(), "human member registers");
+        String memberUserId = registered.getBody().getUser().getId();
+        workspaces.bindWorkspaceRole(workspaceId, memberUserId, WorkspaceRole.VIEWER);
+        SessionParticipant human = new SessionParticipant(UUID.fromString(sessionId),
+                SessionParticipant.KIND_HUMAN, UUID.fromString(memberUserId),
+                SessionParticipant.ROLE_MEMBER, orderIndex,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        humanMemberParticipantId = participants.saveAndFlush(human).getId().toString();
+    }
+
+    private ResponseEntity<Map> disableParticipant(UUID principalId) {
+        return restClient.exchange(url("/api/v1/agent-principals/" + principalId + "/disable"),
+                HttpMethod.POST, new HttpEntity<>(null, headers()), Map.class);
+    }
+
+    /** Hold the Agent row so the lifecycle request queues before the submission admission recheck. */
+    private Connection holdPrincipalRowLock(UUID principalId) throws Exception {
+        Connection connection = jdbc.getDataSource().getConnection();
+        connection.setAutoCommit(false);
+        try (PreparedStatement statement = connection.prepareStatement(
+                "select id from agent_principals where id = ? for update")) {
+            statement.setObject(1, principalId);
+            ResultSet rows = statement.executeQuery();
+            assertTrue(rows.next(), "the Agent row must exist before the race probe locks it");
+        }
+        return connection;
+    }
+
+    private void awaitLockWaiters(String queryFragment, int expected) {
+        try {
+            await().atMost(Duration.ofMillis(WAIT_MS))
+                    .pollInterval(Duration.ofMillis(50))
+                    .untilAsserted(() -> assertTrue(expected <= lockWaiterCount(queryFragment),
+                            "expected at least " + expected + " request(s) waiting on " + queryFragment));
+        } catch (org.awaitility.core.ConditionTimeoutException timeout) {
+            List<Map<String, Object>> lockWaits = jdbc.queryForList(
+                    "select state, wait_event_type, wait_event, query from pg_stat_activity"
+                            + " where pid <> pg_backend_pid() and wait_event_type = 'Lock'");
+            fail("lock waiters for " + queryFragment + " expected " + expected
+                    + "; actual=" + lockWaits, timeout);
+        }
+    }
+
+    private int lockWaiterCount(String queryFragment) {
+        Integer count = jdbc.queryForObject(
+                "select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
+                        + " and query ilike ? and pid <> pg_backend_pid()",
+                Integer.class, "%" + queryFragment + "%");
+        return count == null ? 0 : count;
+    }
+
+    private static java.util.concurrent.ExecutorService executor() {
+        return Executors.newFixedThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "disabled-admission-race");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     private ResponseEntity<Map> postChat(Map<String, Object> extra) {

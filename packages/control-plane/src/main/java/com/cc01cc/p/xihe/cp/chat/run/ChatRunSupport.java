@@ -58,6 +58,25 @@ class ChatRunSupport {
         }
     }
 
+    boolean hasHumanOnlyTargetSelection(String sessionId, List<UUID> targetParticipantIds) {
+        if (targetParticipantIds == null || targetParticipantIds.isEmpty()) {
+            return false;
+        }
+        UUID sessionUuid = UUID.fromString(sessionId);
+        for (UUID participantId : targetParticipantIds) {
+            try {
+                SessionParticipantService.Responder target =
+                        c.sessionParticipantService.responderFor(sessionUuid, participantId.toString());
+                if (target == null || !SessionParticipant.KIND_HUMAN.equals(target.principalKind())) {
+                    return false;
+                }
+            } catch (RuntimeException unresolvedTarget) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * task-1365：默认 TO 可以多选。显式 {@code as} 仍然只解析那一个（旧客户端/点选「对谁说」的
      * 语义不变）；没有 {@code as} 时按每个成员自己的 {@code respond_policy} 求值：

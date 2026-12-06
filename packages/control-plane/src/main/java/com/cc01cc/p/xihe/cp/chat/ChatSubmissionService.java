@@ -15,6 +15,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.List;
 import java.util.Optional;
+import java.util.ArrayList;
 import java.util.UUID;
 
 /**
@@ -175,13 +177,22 @@ public class ChatSubmissionService {
             // the Run, the Message and the Inbox claim all roll back together with their caller.
             // The independent trace only applies to the request-thread path, which has no outer
             // transaction to belong to.
+            List<UUID> agentPrincipalIds = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
+            boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
+            if (agentPrincipalIds.isEmpty() && asParticipantId != null && !asParticipantId.isBlank()) {
+                agentPrincipalIds = explicitResponderPrincipalIds(sessionId, asParticipantId);
+            }
+            // task-1994 lock order: Session row first, then the principal rows lifecycle disables,
+            // then the ChatRun insert (persistPublic re-enters the same Session lock).
+            admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
+            trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
             Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                     workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                     providerConnectionId, connectionRevision, leaseOwner, requestId, content,
                     attachmentsJson, attachmentIds, asParticipantId, false,
                     Message.VISIBILITY_USER, deliveryJson,
                     null, null);
-            return narrowToResponder(submission, sessionId, asParticipantId);
+            return narrowToResponder(submission, sessionId, asParticipantId, humanOnlyDelivery);
         }
         // task-931 (D-1934 / R65): three independent transactions, in a fixed order.
         //
@@ -196,9 +207,19 @@ public class ChatSubmissionService {
         //    failure (e.g. LLM_NOT_CONFIGURED from ChatModelResolutionService) rolls this back,
         //    but step 2 is already committed; the failure then gets its own terminal Run row so
         //    the conversation can say what happened after a reload.
+        // task-1994: the durable delivery audience decides which Agent principals this send can
+        // invoke. A human-only TO and a plain message both resolve to an empty set; an explicit
+        // TO/as that names Agents resolves to the same principals the roster gate authorized.
+        List<UUID> audiencePrincipals = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
+        if (audiencePrincipals.isEmpty() && asParticipantId != null && !asParticipantId.isBlank()) {
+            // task-1984 preserves the explicit as=agent refusal even when no TO accompanied it.
+            audiencePrincipals = explicitResponderPrincipalIds(sessionId, asParticipantId);
+        }
+        final List<UUID> agentPrincipalIds = List.copyOf(audiencePrincipals);
+        final boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
         com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace.Preflight preflight = trace.inNewTransaction(() ->
                 trace.preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey,
-                        asParticipantId, hasAgentResponderIntent(asParticipantId)));
+                        agentPrincipalIds));
         Message userMessage = trace.inNewTransaction(() ->
                 trace.persistUserMessage(sessionId, userId, workspaceId, preflight.branchId(),
                         content, attachmentsJson, attachmentIds, Message.VISIBILITY_USER, deliveryJson));
@@ -208,16 +229,18 @@ public class ChatSubmissionService {
                 // D-2002 / task-1984: preflight ran in its own transaction, so a disable that
                 // committed in between must be refused here too — otherwise the Run row lands
                 // after the durable disable and only the next read discovers the mismatch.
-                if (hasAgentResponderIntent(asParticipantId)) {
-                    trace.rejectDisabledResponder(sessionId, asParticipantId);
-                }
+                // task-1994: this read takes the same principal row lock as
+                // AgentLifecycleService.disable(), after the Session row lock and before the Run
+                // insert, so the two windows close in one order rather than racing.
+                admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
+                trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
                         attachmentsJson, attachmentIds, asParticipantId, false,
                         Message.VISIBILITY_USER, deliveryJson,
                         preflight.branchId(), userMessage);
-                return narrowToResponder(submission, sessionId, asParticipantId);
+                return narrowToResponder(submission, sessionId, asParticipantId, humanOnlyDelivery);
             });
         } catch (RuntimeException failure) {
             trace.recordFailedSubmission(runId, sessionId, userId, workspaceId, preflight.branchId(),
@@ -240,7 +263,11 @@ public class ChatSubmissionService {
      * attribution carries the human).</p>
      */
     private Submission narrowToResponder(Submission submission, String sessionId,
-                                         String asParticipantId) {
+                                         String asParticipantId, boolean humanOnlyDelivery) {
+        if (humanOnlyDelivery && (asParticipantId == null || asParticipantId.isBlank())) {
+            submission.run().setAgentPrincipalId(null);
+            return submission;
+        }
         SessionParticipantService.Responder responder = sessionParticipantService.responderFor(
                 UUID.fromString(sessionId), asParticipantId);
         if (responder != null) {
@@ -252,16 +279,88 @@ public class ChatSubmissionService {
     }
 
     /**
-     * task-1984: "this submission has an Agent responder intent".
+     * task-1994: the Agent principals named by the Message's durable delivery audience.
      *
-     * <p>Only an explicit {@code asParticipantId} names an Agent that will actually speak. A
-     * plain message, an explicit-empty TO and a HUMAN-only TO all reach {@code create()} without one
-     * — none of them dispatches a model — so the disabled-Agent gate must not turn them into
-     * refusals (task-1365 / D-1273). The gate itself filters on {@code principalKind}, so a HUMAN
-     * {@code as} is still not refused here.</p>
+     * <p>The delivery JSON is written from the same TO/as values the controller authorized, so this
+     * is a projection of the request rather than a second roster decision. A HUMAN participant id
+     * resolves to a HUMAN responder and is ignored; an unreadable payload is ignored too (the
+     * existing roster gates already ran), so this gate can only add a refusal for an Agent that the
+     * caller actually named.</p>
      */
-    private static boolean hasAgentResponderIntent(String asParticipantId) {
-        return asParticipantId != null && !asParticipantId.isBlank();
+    private List<UUID> agentPrincipalIdsForDelivery(String sessionId, String deliveryJson) {
+        if (sessionId == null || sessionId.isBlank()
+                || deliveryJson == null || deliveryJson.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode delivery = objectMapper.readTree(deliveryJson);
+            JsonNode to = delivery == null ? null : delivery.get("to");
+            if (to == null || !to.isArray()) {
+                return List.of();
+            }
+            List<UUID> principals = new ArrayList<>();
+            for (JsonNode entry : to) {
+                if (entry == null || !entry.isTextual() || entry.asText().isBlank()) {
+                    continue;
+                }
+                SessionParticipantService.Responder responder =
+                        sessionParticipantService.responderFor(
+                                UUID.fromString(sessionId), entry.asText());
+                if (responder != null
+                        && SessionParticipant.KIND_AGENT.equals(responder.principalKind())
+                        && responder.principalId() != null) {
+                    principals.add(responder.principalId());
+                }
+            }
+            return List.copyOf(principals);
+        } catch (RuntimeException unreadable) {
+            logger.warn("[LIFECYCLE] service=cp event=chat_delivery_agent_scan_unreadable "
+                    + "sessionId={} reason={}", sessionId,
+                    unreadable.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    private List<UUID> explicitResponderPrincipalIds(String sessionId, String asParticipantId) {
+        SessionParticipantService.Responder explicit = sessionParticipantService.responderFor(
+                UUID.fromString(sessionId), asParticipantId);
+        return explicit != null
+                && SessionParticipant.KIND_AGENT.equals(explicit.principalKind())
+                && explicit.principalId() != null
+                ? List.of(explicit.principalId())
+                : List.of();
+    }
+
+    private boolean hasHumanOnlyDeliveryAudience(String sessionId, String deliveryJson) {
+        if (sessionId == null || sessionId.isBlank()
+                || deliveryJson == null || deliveryJson.isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode delivery = objectMapper.readTree(deliveryJson);
+            JsonNode to = delivery == null ? null : delivery.get("to");
+            if (to == null || !to.isArray() || to.isEmpty()) {
+                return false;
+            }
+            UUID sessionUuid = UUID.fromString(sessionId);
+            for (JsonNode entry : to) {
+                if (entry == null || !entry.isTextual() || entry.asText().isBlank()) {
+                    return false;
+                }
+                SessionParticipantService.Responder responder =
+                        sessionParticipantService.responderFor(sessionUuid, entry.asText());
+                if (responder == null
+                        || !SessionParticipant.KIND_HUMAN.equals(responder.principalKind())) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (RuntimeException invalidAudience) {
+            logger.warn("[LIFECYCLE] service=cp event=chat_delivery_human_scan_unreadable "
+                    + "sessionId={} reason={}", sessionId,
+                    invalidAudience.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /**

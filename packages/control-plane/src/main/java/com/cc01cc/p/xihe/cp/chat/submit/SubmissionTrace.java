@@ -7,7 +7,6 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
@@ -109,26 +108,24 @@ public class SubmissionTrace {
                                String requestedBranchId, boolean followUpAdmission,
                                String idempotencyKey) {
         return preflight(sessionId, userId, workspaceId, requestedBranchId, followUpAdmission,
-                idempotencyKey, null, false);
+                idempotencyKey, List.of());
     }
 
     /**
-     * D-2002 / task-1984: the same refusal gates, plus the AGENT-responder availability check for a
-     * Run-bearing submission. {@code asParticipantId} names the responder the caller asked for
-     * (already validated by {@code authorizeAsParticipant}); {@code null} resolves the PRIMARY.
+     * D-2002 / task-1984 / task-1994: the same refusal gates, plus the AGENT-responder availability
+     * check for a Run-bearing submission. {@code agentPrincipalIds} is the responder set the caller
+     * resolved from the durable delivery audience (explicit TO/as), not a re-read of the roster.
      *
-     * <p>Message-only sends pass {@code enforceResponderAvailability=false}: task-1365 keeps "no TO
-     * ⇒ no Agent is invoked" a legal product path, so a disabled Agent must not turn a plain message
-     * into a refusal.</p>
+     * <p>An empty set is a message-only or explicit-empty-TO send: task-1365 keeps "no TO ⇒ no Agent
+     * is invoked" a legal product path, so a disabled Agent must not turn a plain message into a
+     * refusal. The read here is deliberately unlocked; the admission recheck below takes the same
+     * principal row lock lifecycle uses.</p>
      */
     public Preflight preflight(String sessionId, String userId, String workspaceId,
                                String requestedBranchId, boolean followUpAdmission,
-                               String idempotencyKey, String asParticipantId,
-                               boolean enforceResponderAvailability) {
+                               String idempotencyKey, List<UUID> agentPrincipalIds) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
-        if (enforceResponderAvailability) {
-            rejectDisabledResponder(sessionId, asParticipantId);
-        }
+        rejectDisabledPrincipals(agentPrincipalIds, false);
         // A template/revision conflict is also a refusal: keep it before the Message write.
         apiRequestTemplates.admissionSnapshot(session);
         if (session.getDeleteRequestedAt() != null) {
@@ -148,7 +145,7 @@ public class SubmissionTrace {
     }
 
     /**
-     * D-2002 / task-1984: the submission-time fail-closed gate for an AGENT responder.
+     * D-2002 / task-1984 / task-1994: the submission-time fail-closed gate for an AGENT responder.
      *
      * <p>A disabled Agent stays listed in {@code session_participants} until enable restores it, so a
      * real {@code POST /api/v1/chat} could otherwise persist a Run before anyone noticed it was
@@ -158,26 +155,44 @@ public class SubmissionTrace {
      * owns, so a refusal can be told apart from a missing recipient.</p>
      *
      * <p>Only AGENT responders are refused: a send with no AGENT responder (an ordinary message or a
-     * HUMAN-only roster) never reaches this method. {@code ChatSubmissionService} calls it from
-     * preflight (a refusal writes nothing) and again from admission (the race-safe recheck after the
-     * two REQUIRES_NEW transactions).</p>
+     * HUMAN-only TO) never reaches this method. Preflight uses the unlocked read (a refusal writes
+     * nothing); admission calls {@link #lockAndRejectDisabledPrincipals(List)} so the lifecycle
+     * disable's {@code findByIdForUpdate} cannot commit between the recheck and the ChatRun insert.</p>
      */
-    public void rejectDisabledResponder(String sessionId, String asParticipantId) {
-        if (sessionId == null || sessionId.isBlank()) {
+    public void rejectDisabledPrincipals(List<UUID> principalIds) {
+        rejectDisabledPrincipals(principalIds, false);
+    }
+
+    /**
+     * task-1994: the admission-time recheck. The caller must already hold the Session row lock and
+     * must insert the ChatRun in this same transaction. {@code AgentLifecycleService.disable()} writes
+     * the same principal row with {@code findByIdForUpdate}, so a disable that commits before this
+     * read is refused, and one that arrives after blocks until the Run insert commits (it then
+     * cancels the newly-visible run in its post-commit cleanup).
+     */
+    public void lockAndRejectDisabledPrincipals(List<UUID> principalIds) {
+        rejectDisabledPrincipals(principalIds, true);
+    }
+
+    private void rejectDisabledPrincipals(List<UUID> principalIds, boolean locked) {
+        if (principalIds == null || principalIds.isEmpty()) {
             return;
         }
-        SessionParticipantService.Responder responder = sessionParticipantService.responderFor(
-                UUID.fromString(sessionId),
-                asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId);
-        if (responder == null || !SessionParticipant.KIND_AGENT.equals(responder.principalKind())) {
-            return;
-        }
-        AgentPrincipal principal = agentPrincipalRepository.findById(responder.principalId())
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
-        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
-            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_DISABLED",
-                    "Agent principal is disabled");
+        List<UUID> ordered = principalIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+        for (UUID principalId : ordered) {
+            AgentPrincipal principal = (locked
+                    ? agentPrincipalRepository.findByIdForUpdate(principalId)
+                    : agentPrincipalRepository.findById(principalId))
+                    .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                            "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
+            if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_PRINCIPAL_DISABLED",
+                        "Agent principal is disabled");
+            }
         }
     }
 

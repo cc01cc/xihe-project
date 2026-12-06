@@ -305,7 +305,8 @@ final class ChatRunSubmission {
     ResponseEntity<Map<String, Object>> prepare() {
         ChatMessageOnlyFlow.Routing routing = ChatMessageOnlyFlow.route(
                 request.get(ChatToTargets.FIELD), asParticipantId, explicitNoResponder,
-                c.support.hasAgentRecipient(userId, workspaceId, sessionId));
+                c.support.hasAgentRecipient(userId, workspaceId, sessionId),
+                c.support.hasHumanOnlyTargetSelection(sessionId, toParticipantIds));
         if (routing.recipientCheckRequired()) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
                     "This session has no agent recipient; add an agent before sending");
