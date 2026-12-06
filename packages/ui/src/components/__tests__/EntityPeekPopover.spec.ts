@@ -45,7 +45,7 @@ function mountPopover(onSelect = vi.fn<() => void>()) {
     return wrapper;
 }
 
-function keydown(element: HTMLElement, key: string, shiftKey = false): KeyboardEvent {
+function keydown(element: Element, key: string, shiftKey = false): KeyboardEvent {
     const event = new KeyboardEvent("keydown", {
         key,
         shiftKey,
@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe("EntityPeekPopover", () => {
-    it("opens the shared read-only preview on focus and Escape restores its button trigger", async () => {
+    it("keeps focus on the caller button, lets Tab reach links, and Escape restores focus", async () => {
         vi.useFakeTimers();
         const wrapper = mountPopover();
         const trigger = wrapper.get('[data-testid="calendar-event-trigger"]');
@@ -87,9 +87,16 @@ describe("EntityPeekPopover", () => {
             `/workbench/${WORKSPACE}/tasks?focus=task:${TASK}`,
             `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
         ]);
-        expect(document.activeElement).toBe(links[0]!.element);
+        // Enter/Space must keep operating on the button that owns the action.
+        expect(document.activeElement).toBe(trigger.element);
 
-        keydown(links[0]!.element as HTMLElement, "Escape");
+        keydown(trigger.element, "Tab");
+        expect(document.activeElement).toBe(links[0]!.element);
+        keydown(links[0]!.element, "Tab");
+        expect(document.activeElement).toBe(links[1]!.element);
+
+        keydown(links[0]!.element, "Tab", true);
+        keydown(links[1]!.element, "Escape");
         await nextTick();
         await vi.runOnlyPendingTimersAsync();
         await nextTick();
@@ -119,5 +126,30 @@ describe("EntityPeekPopover", () => {
         await vi.waitFor(() => {
             expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
         });
+    });
+
+    it("closes from the last link with Tab and returns focus to the caller button", async () => {
+        vi.useFakeTimers();
+        const wrapper = mountPopover();
+        const trigger = wrapper.get('[data-testid="calendar-event-trigger"]');
+        (trigger.element as HTMLElement).focus();
+        await flushPromises();
+        const links = wrapper
+            .get('[data-testid="entity-peek-popover"]')
+            .findAll("a[data-entity-link]");
+        const after = document.createElement("button");
+        after.type = "button";
+        after.textContent = "After event";
+        document.body.append(after);
+
+        keydown(trigger.element, "Tab");
+        expect(document.activeElement).toBe(links[0]!.element);
+        keydown(links[0]!.element, "Tab");
+        expect(document.activeElement).toBe(links[1]!.element);
+        keydown(links[1]!.element, "Tab");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(after);
     });
 });

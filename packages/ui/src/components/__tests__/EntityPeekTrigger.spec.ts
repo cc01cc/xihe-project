@@ -31,11 +31,15 @@ const wrappers: VueWrapper[] = [];
 function mountTrigger(
     refValue: EntityRef,
     value: EntityPeekProjection | null = projection(),
-    router?: Awaited<ReturnType<typeof createTestRouter>>,
+    options: {
+        router?: Awaited<ReturnType<typeof createTestRouter>>;
+        slots?: Record<string, string>;
+    } = {},
 ) {
     const wrapper = mount(EntityPeekTrigger, {
         props: { refValue, projection: value, label: "Preview task" },
-        global: { plugins: router ? [i18n, router] : [i18n] },
+        slots: options.slots,
+        global: { plugins: options.router ? [i18n, options.router] : [i18n] },
         attachTo: document.body,
     });
     wrappers.push(wrapper);
@@ -52,7 +56,7 @@ async function createTestRouter() {
     return router;
 }
 
-function keydown(element: HTMLElement, key: string, shiftKey = false): KeyboardEvent {
+function keydown(element: Element, key: string, shiftKey = false): KeyboardEvent {
     const event = new KeyboardEvent("keydown", {
         key,
         shiftKey,
@@ -76,13 +80,30 @@ function dispatchPointer(
     element.dispatchEvent(event);
 }
 
+/** Adds a surrounding Tab stop so leaving the preview has a real destination. */
+function mountNeighbours(wrapper: VueWrapper): { back: HTMLButtonElement; forward: HTMLElement } {
+    const back = document.createElement("button");
+    back.type = "button";
+    back.textContent = "Before";
+    const forward = document.createElement("a");
+    forward.href = "#after-peek";
+    forward.textContent = "After";
+    wrapper.element.parentElement?.insertBefore(back, wrapper.element);
+    wrapper.element.parentElement?.append(forward);
+    return { back, forward };
+}
+
+function previewLinks(wrapper: VueWrapper) {
+    return wrapper.get('[data-testid="entity-peek-popover"]').findAll("a[data-entity-link]");
+}
+
 afterEach(() => {
     for (const wrapper of wrappers.splice(0)) wrapper.unmount();
     vi.useRealTimers();
 });
 
 describe("EntityPeekTrigger", () => {
-    it("keeps a real href and opens the shared preview on hover", async () => {
+    it("keeps a real href and opens the same preview on hover", async () => {
         vi.useFakeTimers();
         const wrapper = mountTrigger({ kind: "task", id: TASK, workspaceId: WORKSPACE });
         const trigger = wrapper.get("[data-entity-peek-trigger]");
@@ -94,6 +115,7 @@ describe("EntityPeekTrigger", () => {
         const preview = wrapper.get('[data-testid="entity-peek-popover"]');
         expect(preview.text()).toContain("Ship the release gate");
         expect(preview.find('[data-testid="entity-peek"]').exists()).toBe(true);
+        expect(document.activeElement).toBe(document.body);
 
         dispatchPointer(trigger.element as HTMLElement, "pointerleave", preview.element);
         expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(true);
@@ -101,32 +123,48 @@ describe("EntityPeekTrigger", () => {
         await vi.advanceTimersByTimeAsync(150);
         await nextTick();
         expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(document.body);
     });
 
-    it("opens from keyboard focus, keeps links tabbable in order, and Escape restores the trigger", async () => {
+    it("opens on focus without stealing focus, enters links with Tab, and Escape restores the trigger", async () => {
         vi.useFakeTimers();
         const wrapper = mountTrigger({ kind: "task", id: TASK, workspaceId: WORKSPACE });
         const trigger = wrapper.get("[data-entity-peek-trigger]");
+        const { back } = mountNeighbours(wrapper);
 
         (trigger.element as HTMLElement).focus();
         await flushPromises();
 
-        const preview = wrapper.get('[data-testid="entity-peek-popover"]');
-        const links = preview.findAll("a[data-entity-link]");
+        const links = previewLinks(wrapper);
         expect(links.map((link) => link.attributes("href"))).toEqual([
             `/workbench/${WORKSPACE}/tasks?focus=task:${TASK}`,
             `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
             `/workbench/${WORKSPACE}/tasks?focus=task:${TASK}`,
         ]);
         expect(links.every((link) => link.attributes("tabindex") !== "-1")).toBe(true);
-        expect(document.activeElement).toBe(links[0]!.element);
+        // Focus stays on the trigger; the preview must not hijack Enter/Space.
+        expect(document.activeElement).toBe(trigger.element);
 
-        keydown(links[0]!.element as HTMLElement, "Tab", true);
-        expect(document.activeElement).toBe(links.at(-1)!.element);
-        keydown(links.at(-1)!.element as HTMLElement, "Tab");
+        keydown(trigger.element, "Tab");
         expect(document.activeElement).toBe(links[0]!.element);
+        keydown(links[0]!.element, "Tab");
+        expect(document.activeElement).toBe(links[1]!.element);
+        keydown(links[1]!.element, "Tab", true);
+        expect(document.activeElement).toBe(links[0]!.element);
+        keydown(links[0]!.element, "Tab", true);
+        expect(document.activeElement).toBe(trigger.element);
+        await vi.runOnlyPendingTimersAsync();
+        await nextTick();
+        expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
 
-        keydown(links[0]!.element as HTMLElement, "Escape");
+        back.focus();
+        expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
+        (trigger.element as HTMLElement).focus();
+        await flushPromises();
+        const reopened = previewLinks(wrapper);
+        keydown(trigger.element, "Tab");
+        expect(document.activeElement).toBe(reopened[0]!.element);
+        keydown(reopened[0]!.element, "Escape");
         await nextTick();
         await vi.runOnlyPendingTimersAsync();
         await nextTick();
@@ -134,12 +172,44 @@ describe("EntityPeekTrigger", () => {
         expect(document.activeElement).toBe(trigger.element);
     });
 
+    it("leaves the preview with Tab instead of trapping FocusScope and never lands on body", async () => {
+        vi.useFakeTimers();
+        const wrapper = mountTrigger({ kind: "task", id: TASK, workspaceId: WORKSPACE });
+        const trigger = wrapper.get("[data-entity-peek-trigger]");
+        mountNeighbours(wrapper);
+
+        (trigger.element as HTMLElement).focus();
+        await flushPromises();
+        const links = previewLinks(wrapper);
+
+        keydown(trigger.element, "Tab");
+        expect(document.activeElement).toBe(links[0]!.element);
+        keydown(links[0]!.element, "Tab", true);
+        expect(document.activeElement).toBe(trigger.element);
+        expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(true);
+
+        (document.activeElement as HTMLElement).blur();
+        await nextTick();
+        (trigger.element as HTMLElement).focus();
+        await flushPromises();
+        keydown(trigger.element, "Tab");
+        const activeLinks = previewLinks(wrapper);
+        keydown(activeLinks[0]!.element, "Tab");
+        keydown(activeLinks[1]!.element, "Tab");
+        expect(document.activeElement).toBe(activeLinks[2]!.element);
+        keydown(activeLinks[2]!.element, "Tab");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement?.textContent).toContain("After");
+    });
+
     it("keeps related refs as native links and routes their Enter activation", async () => {
         const router = await createTestRouter();
         const wrapper = mountTrigger(
             { kind: "task", id: TASK, workspaceId: WORKSPACE },
             projection(),
-            router,
+            { router },
         );
         const trigger = wrapper.get("[data-entity-peek-trigger]");
         (trigger.element as HTMLElement).focus();
@@ -153,7 +223,7 @@ describe("EntityPeekTrigger", () => {
             `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
         );
 
-        const enter = keydown(relatedLink.element as HTMLElement, "Enter");
+        const enter = keydown(relatedLink.element, "Enter");
         expect(enter.defaultPrevented).toBe(false);
         // jsdom does not synthesize an anchor's native Enter activation; invoke the same
         // native click path after verifying the key is not intercepted by the preview.
@@ -162,6 +232,37 @@ describe("EntityPeekTrigger", () => {
         expect(router.currentRoute.value.fullPath).toBe(
             `/workbench/${WORKSPACE}/decisions?focus=decision:${DECISION}`,
         );
+    });
+
+    it("keeps modifier and non-primary clicks on the trigger on their native path", async () => {
+        const router = await createTestRouter();
+        const wrapper = mountTrigger(
+            { kind: "task", id: TASK, workspaceId: WORKSPACE },
+            projection(),
+            { router },
+        );
+        const trigger = wrapper.get("[data-entity-peek-trigger]");
+        expect(trigger.attributes("href")).toBe(`/workbench/${WORKSPACE}/tasks?focus=task:${TASK}`);
+
+        const modified = new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            ctrlKey: true,
+        });
+        trigger.element.dispatchEvent(modified);
+        await flushPromises();
+        expect(modified.defaultPrevented).toBe(false);
+        expect(router.currentRoute.value.fullPath).toBe("/");
+
+        const contextMenu = new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+        });
+        trigger.element.dispatchEvent(contextMenu);
+        expect(contextMenu.defaultPrevented).toBe(false);
+        expect(router.currentRoute.value.fullPath).toBe("/");
     });
 
     it("supports a slot label while keeping the preview projection", () => {
@@ -182,6 +283,7 @@ describe("EntityPeekTrigger", () => {
         const wrapper = mountTrigger({ kind: "task", id: "" }, null);
         expect(wrapper.find("[data-entity-peek-trigger]").exists()).toBe(true);
         expect(wrapper.find("a").exists()).toBe(false);
+        expect(wrapper.text()).toContain("Preview task");
         wrapper.unmount();
         wrappers.splice(wrappers.indexOf(wrapper), 1);
     });
