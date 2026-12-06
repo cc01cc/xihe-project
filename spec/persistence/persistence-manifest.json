@@ -57,10 +57,10 @@
     }
   },
   "migrationInventory": {
-    "count": 250,
-    "latest": "V267__task1916_memory_unified_schema.sql",
-    "liveTableCount": 143,
-    "retiredTableCount": 12,
+    "count": 259,
+    "latest": "V276__task1924_guard_template_presets.sql",
+    "liveTableCount": 150,
+    "retiredTableCount": 13,
     "renameCount": 8,
     "retiredTables": [
       "agent_memories",
@@ -72,6 +72,7 @@
       "operation_extensions",
       "operation_items",
       "runtime_jobs",
+      "scratchpad_notes",
       "workspace_snapshot_files",
       "workspace_snapshots",
       "workspace_users"
@@ -1076,6 +1077,42 @@
       {
         "name": "V267__task1916_memory_unified_schema.sql",
         "sha256": "43042fda9e86db6fa8c51e317020cd8a727ed3b5ca10f3ae9d3565b26aa73306"
+      },
+      {
+        "name": "V268__task2010_scratchpad_single_notebook.sql",
+        "sha256": "ff1475d368b12ce987d09105d796857d78a9dbb1ec1113ff2719078e81f04bef"
+      },
+      {
+        "name": "V269__task2050_memory_lifecycle_reconcile.sql",
+        "sha256": "426878eb48d77b2c6556612a611121fa25b3899222ced4ec9080d6919510cdff"
+      },
+      {
+        "name": "V270__task2021_calendar_visibility.sql",
+        "sha256": "f21fc67cba18cdd70fcfc0df306ce0848717697040836aa6148b8d1c56474489"
+      },
+      {
+        "name": "V271__task1907_retire_approval_guard.sql",
+        "sha256": "a8bc331bd9cbac0f5878011bdb086bd76ed9fcb7fb70f7254347bba1d7e878d2"
+      },
+      {
+        "name": "V272__task1911_trigger_guard_catalog.sql",
+        "sha256": "55893c4f027b4502ab91685b189c07ef3eac2e63c8c73d3f4c734e97f475ad04"
+      },
+      {
+        "name": "V273__task1989_proxy_registry.sql",
+        "sha256": "a283da9493106c3f2096511ee291102c8c65e01a95adbdea0c72007d0a610dfc"
+      },
+      {
+        "name": "V274__task1913_decision_guard.sql",
+        "sha256": "642cad0c7474cd1b7527f0248891c3327cc14424792557213fb783897d2137c1"
+      },
+      {
+        "name": "V275__task1909_org_unit_kind.sql",
+        "sha256": "183e7599a6f0d324d21ed823dc7f4211c1c32d764d2a8a52314a0009aa2fa728"
+      },
+      {
+        "name": "V276__task1924_guard_template_presets.sql",
+        "sha256": "646f257fa44fab66563d178c5d195040a88fad0352cb66b64b6681179d0eb642"
       }
     ]
   },
@@ -1213,7 +1250,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "250 Flyway files produce 143 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "259 Flyway files produce 150 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -3365,6 +3402,106 @@
           ],
           "predicate": "deleted_at IS NULL",
           "source": "V63__credential_core.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "decision_guard_profiles",
+      "domain": "security",
+      "createdIn": "V274__task1913_decision_guard.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "owner",
+        "keys": [
+          "owner_user_id",
+          "principal_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_decision_guard_profiles_principal_enabled",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "owner_user_id"
+          ],
+          "predicate": "enabled",
+          "source": "V274__task1913_decision_guard.sql"
+        },
+        {
+          "name": "uq_decision_guard_profiles_user_principal",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "owner_user_id",
+            "principal_id"
+          ],
+          "predicate": null,
+          "source": "V274__task1913_decision_guard.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "decision_ledger",
+      "domain": "security",
+      "createdIn": "V274__task1913_decision_guard.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_decision_ledger_on_behalf_user_created",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "on_behalf_of_user_id",
+            "created_at DESC",
+            "id DESC"
+          ],
+          "predicate": null,
+          "source": "V274__task1913_decision_guard.sql"
+        },
+        {
+          "name": "idx_decision_ledger_subject",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "subject_kind",
+            "subject_id",
+            "created_at DESC"
+          ],
+          "predicate": null,
+          "source": "V274__task1913_decision_guard.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -5642,8 +5779,8 @@
             "principal_id",
             "content_sha256"
           ],
-          "predicate": "owner_kind = 'agent' AND deleted_at IS NULL",
-          "source": "V267__task1916_memory_unified_schema.sql"
+          "predicate": "owner_kind = 'agent' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded')",
+          "source": "V269__task2050_memory_lifecycle_reconcile.sql"
         },
         {
           "name": "uq_memories_agent_user_dedupe",
@@ -5654,8 +5791,8 @@
             "subject_user_id",
             "content_sha256"
           ],
-          "predicate": "owner_kind = 'agent_user' AND deleted_at IS NULL",
-          "source": "V267__task1916_memory_unified_schema.sql"
+          "predicate": "owner_kind = 'agent_user' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded')",
+          "source": "V269__task2050_memory_lifecycle_reconcile.sql"
         },
         {
           "name": "uq_memories_user_dedupe",
@@ -5665,8 +5802,8 @@
             "user_id",
             "content_sha256"
           ],
-          "predicate": "owner_kind = 'user' AND deleted_at IS NULL",
-          "source": "V267__task1916_memory_unified_schema.sql"
+          "predicate": "owner_kind = 'user' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded')",
+          "source": "V269__task2050_memory_lifecycle_reconcile.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -6047,6 +6184,16 @@
           ],
           "predicate": null,
           "source": "V163__plan0773_org_units.sql"
+        },
+        {
+          "name": "uq_org_units_single_central",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "kind"
+          ],
+          "predicate": "kind = 'central'",
+          "source": "V275__task1909_org_unit_kind.sql"
         }
       ],
       "uniqueConstraints": [
@@ -6622,6 +6769,151 @@
       "transactionBoundaries": []
     },
     {
+      "name": "proxy_instance_policy",
+      "domain": "provider",
+      "createdIn": "V273__task1989_proxy_registry.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "proxy_registry",
+      "domain": "provider",
+      "createdIn": "V273__task1989_proxy_registry.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "ix_proxy_registry_exit_kind",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "exit_kind",
+            "enabled"
+          ],
+          "predicate": null,
+          "source": "V273__task1989_proxy_registry.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_proxy_registry_key",
+          "columns": [
+            "proxy_key"
+          ],
+          "source": "V273__task1989_proxy_registry.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "proxy_run_freeze",
+      "domain": "provider",
+      "createdIn": "V273__task1989_proxy_registry.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "chat_runs.workspace_id"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "proxy_session_selection",
+      "domain": "provider",
+      "createdIn": "V273__task1989_proxy_registry.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "sessions.workspace_id"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "proxy_workspace_policy",
+      "domain": "provider",
+      "createdIn": "V273__task1989_proxy_registry.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
       "name": "run_checkpoints",
       "domain": "session",
       "createdIn": "V27__run_checkpoints_workspace_slices.sql",
@@ -6754,18 +7046,19 @@
       ]
     },
     {
-      "name": "scratchpad_notes",
+      "name": "scratchpad_notebooks",
       "domain": "collaboration",
-      "createdIn": "V237__scratchpad_notes.sql",
+      "createdIn": "V268__task2010_scratchpad_single_notebook.sql",
       "renamedFrom": [],
       "renamedIn": [],
       "ownerRole": "xihe_migrator",
       "runtimeRole": "xihe_cp_app",
       "dataPlane": "cp",
       "workspaceScope": {
-        "kind": "direct",
+        "kind": "owner",
         "keys": [
-          "workspace_id"
+          "owner_principal_type",
+          "owner_principal_id"
         ]
       },
       "rls": {
@@ -6774,12 +7067,8 @@
           "forced": true,
           "policies": [
             {
-              "name": "scratchpad_notes_workspace_isolation",
-              "source": "V237__scratchpad_notes.sql"
-            },
-            {
-              "name": "scratchpad_notes_principal_isolation",
-              "source": "V240__scratchpad_instance_ownership.sql"
+              "name": "scratchpad_notebooks_principal_isolation",
+              "source": "V268__task2010_scratchpad_single_notebook.sql"
             }
           ]
         },
@@ -6787,42 +7076,26 @@
       },
       "indexes": [
         {
-          "name": "idx_scratchpad_expiry",
+          "name": "idx_scratchpad_notebook_expiry",
           "unique": false,
           "method": "btree",
           "columns": [
             "expires_at"
           ],
           "predicate": null,
-          "source": "V237__scratchpad_notes.sql"
-        },
-        {
-          "name": "idx_scratchpad_owner_context_updated",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            "owner_principal_type",
-            "owner_principal_id",
-            "context_workspace_id",
-            "updated_at DESC"
-          ],
-          "predicate": null,
-          "source": "V240__scratchpad_instance_ownership.sql"
-        },
-        {
-          "name": "idx_scratchpad_owner_updated",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            "owner_principal_type",
-            "owner_principal_id",
-            "updated_at DESC"
-          ],
-          "predicate": null,
-          "source": "V240__scratchpad_instance_ownership.sql"
+          "source": "V268__task2010_scratchpad_single_notebook.sql"
         }
       ],
-      "uniqueConstraints": [],
+      "uniqueConstraints": [
+        {
+          "name": "uq_scratchpad_notebook_owner",
+          "columns": [
+            "owner_principal_type",
+            "owner_principal_id"
+          ],
+          "source": "V268__task2010_scratchpad_single_notebook.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {

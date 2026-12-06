@@ -125,7 +125,7 @@ assignDomain('collaboration', [
   'calendar_events',
   'calendar_reminder_configs',
   'collab_decisions',
-  'scratchpad_notes',
+  'scratchpad_notebooks',
 ]);
 assignDomain('automation', [
   'trigger_events',
@@ -189,6 +189,11 @@ assignDomain('provider', [
   'credential_events',
   'credential_leases',
   'oauth_credentials',
+  'proxy_registry',
+  'proxy_instance_policy',
+  'proxy_workspace_policy',
+  'proxy_session_selection',
+  'proxy_run_freeze',
 ]);
 assignDomain('plugin', [
   'plugins',
@@ -217,6 +222,8 @@ assignDomain('security', [
   'policy_revision',
   'tool_descriptors',
   'tool_settings',
+  'decision_guard_profiles',
+  'decision_ledger',
 ]);
 
 const direct = (keys = ['workspace_id']) => ({ kind: 'direct', keys });
@@ -284,6 +291,7 @@ assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['audit_logs']
 assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['user_layout_preferences']);
 assignScope({ kind: 'mixed', keys: ['layer', 'scope_id'] }, ['tool_settings']);
 assignScope({ kind: 'direct', keys: ['id'] }, ['workspaces']);
+assignScope({ kind: 'owner', keys: ['owner_user_id', 'principal_id'] }, ['decision_guard_profiles']);
 assignScope(
   { kind: 'owner', keys: ['owner_principal_kind', 'owner_principal_id'] },
   ['calendars'],
@@ -350,6 +358,12 @@ assignScope({ kind: 'owner', keys: ['owner_type', 'owner_id'] }, [
   'mcp_instance_servers',
   'skill_bindings',
 ]);
+assignScope(
+  { kind: 'owner', keys: ['owner_principal_type', 'owner_principal_id'] },
+  ['scratchpad_notebooks'],
+);
+assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, ['proxy_session_selection']);
+assignScope({ kind: 'derived', via: 'chat_runs.workspace_id' }, ['proxy_run_freeze']);
 assignScope(
   { kind: 'derived', via: 'provider_connections.id' },
   ['provider_connection_profiles'],
@@ -423,7 +437,7 @@ assignRls('force', [
   'mcp_workspace_materialization_state',
   'mcp_workspace_materializations',
   'plugin_bindings',
-  'scratchpad_notes',
+  'scratchpad_notebooks',
   'provider_credential_leases',
   'sessions',
   'task_execution_links',
