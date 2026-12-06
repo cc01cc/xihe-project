@@ -35,6 +35,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../compo
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
 import DecisionGapAlert from "../components/DecisionGapAlert.vue";
 import NotificationAnnouncementRow from "../components/NotificationAnnouncementRow.vue";
+import SecurityNoticeRow from "../components/SecurityNoticeRow.vue";
+import { SECURITY_NOTICE_TEXT_KEYS, useSecurityNotices } from "../useSecurityNotices";
 import { questionErrorKey } from "../../workspace/composables/userQuestionError";
 import type { UserQuestionView } from "../../../types/userQuestion";
 
@@ -45,7 +47,10 @@ const route = useRoute();
 const questions = useUserQuestionsStore();
 const agent = useAgentStore();
 const sessionStore = useSessionStore();
+const securityNotices = useSecurityNotices();
+const securityUnreadCount = securityNotices.unreadCount;
 const { items, loading, error, forbidden } = storeToRefs(questions);
+const { items: securityRows } = securityNotices;
 const { pendingApprovalSummaries, pendingApprovalsLoading, pendingApprovalsError } =
     storeToRefs(agent);
 
@@ -162,7 +167,8 @@ const visibleAnnouncements = computed(() => announcementRows.value ?? []);
 const pageLoading = computed(
     () =>
         (loading.value && items.value === null) ||
-        (pendingApprovalsLoading.value && approvalRows.value.length === 0),
+        (pendingApprovalsLoading.value && approvalRows.value.length === 0) ||
+        (securityNotices.loading.value && securityRows.value === null),
 );
 /** 一条都没有、且两路都成功读完 ⇒ 真空（与「还没加载」区分开）。 */
 const pageEmpty = computed(
@@ -170,11 +176,23 @@ const pageEmpty = computed(
         !pageLoading.value &&
         !error.value &&
         !pendingApprovalsError.value &&
+        !securityNotices.error.value &&
+        !securityNotices.forbidden.value &&
         questionRows.value.length === 0 &&
-        approvalRows.value.length === 0,
+        approvalRows.value.length === 0 &&
+        (securityRows.value ?? []).length === 0,
 );
-/** 问句面 403：按「无权 + 不泄露存在性」处理，不当作错误重试。 */
+/** 问句面与分区通知面 403：按「无权 + 不泄露存在性」处理，不当作错误重试。 */
 const questionsForbidden = computed(() => forbidden.value);
+const securityForbidden = computed(() => securityNotices.forbidden.value);
+
+/** 分区通知状态由 task-2070 读模型派生；403 归页面既有的 forbidden 块。 */
+const securityNoticeState = securityNotices.kind;
+const securityNoticeText = computed(() => t(SECURITY_NOTICE_TEXT_KEYS[securityNoticeState.value]));
+const securityNoticeClass = computed(() => [
+    "text-xs",
+    securityNoticeState.value === "error" ? "text-destructive" : "text-muted-foreground",
+]);
 
 async function reloadQuestions(): Promise<void> {
     await questions.reload();
@@ -357,6 +375,7 @@ function retry(): void {
     void agent.refreshPendingApprovals(true);
     void reloadAnnouncements();
     void loadSubscriptions();
+    void securityNotices.reload();
 }
 
 async function submit(question: UserQuestionView, text: string): Promise<void> {
@@ -428,6 +447,7 @@ onMounted(() => {
     void loadSubscriptions();
     void reloadAnnouncements();
     void loadWorkspaceOptions();
+    void securityNotices.ensureLoaded();
 });
 </script>
 
@@ -688,8 +708,54 @@ onMounted(() => {
             data-testid="notifications-decision-gaps"
         />
 
+        <div class="flex flex-col gap-3" data-testid="notifications-security-access">
+            <h2 class="text-sm font-medium">
+                {{ t("userQuestions.securityAccess.title") }}
+                <span
+                    v-if="securityUnreadCount > 0"
+                    class="text-xs text-muted-foreground"
+                    data-testid="notifications-security-access-unread"
+                    >{{
+                        t("userQuestions.securityAccess.unreadCount", {
+                            count: securityUnreadCount,
+                        })
+                    }}</span
+                >
+            </h2>
+            <p
+                :class="securityNoticeClass"
+                :role="securityNoticeState === 'error' ? 'alert' : undefined"
+                :data-testid="`notifications-security-access-${securityNoticeState || 'status'}`"
+            >
+                {{ securityNoticeText }}
+            </p>
+            <div v-if="!securityNoticeState && securityRows" class="flex flex-col gap-2">
+                <SecurityNoticeRow
+                    v-for="notice in securityRows"
+                    :key="notice.id"
+                    :row="notice"
+                    @read="securityNotices.markRead(notice.id)"
+                />
+                <Button
+                    v-if="securityNotices.nextCursor.value"
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
+                    :disabled="securityNotices.loadingMore.value"
+                    data-testid="notifications-security-access-load-more"
+                    @click="securityNotices.loadMore()"
+                >
+                    {{
+                        securityNotices.loadingMore.value
+                            ? t("userQuestions.securityAccess.loadingMore")
+                            : t("userQuestions.securityAccess.loadMore")
+                    }}
+                </Button>
+            </div>
+        </div>
+
         <div
-            v-if="questionsForbidden"
+            v-if="questionsForbidden || securityForbidden"
             class="flex flex-col items-start gap-1 rounded-md border border-border/60 bg-muted/20 p-4"
             data-testid="notifications-forbidden"
         >

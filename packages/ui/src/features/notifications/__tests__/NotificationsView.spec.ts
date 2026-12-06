@@ -4,13 +4,15 @@ import { createPinia, setActivePinia } from "pinia";
 import type { Pinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 
+import { useAuthStore } from "../../../stores/auth";
 import { i18n } from "../../../i18n";
 import { messages as userQuestionMessages } from "../../../i18n/messages/userQuestions";
-import { request } from "../../../composables/api";
+import { ApiError, request } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
+import { useSecurityNotices } from "../useSecurityNotices";
 import NotificationsView from "../pages/NotificationsView.vue";
 
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -84,9 +86,14 @@ beforeEach(() => {
     pinia = createPinia();
     setActivePinia(pinia);
     vi.clearAllMocks();
+    useAuthStore().$patch({ user: { id: "user-a" } as never });
+    useSecurityNotices().dispose();
     requestMock.mockImplementation(async (url) => {
         if (String(url).startsWith("/announcements/subscriptions")) return [];
         if (String(url).startsWith("/announcements")) return [];
+        if (String(url).startsWith("/user-notifications/security-access")) {
+            return { items: [], unreadCount: 0, nextCursor: null };
+        }
         return [];
     });
     const questions = useUserQuestionsStore();
@@ -102,6 +109,80 @@ beforeEach(() => {
 });
 
 describe("NotificationsView", () => {
+    it("separation: shows security-access notices beside the existing groups", async () => {
+        requestMock.mockImplementation(async (url) => {
+            if (String(url).startsWith("/announcements/subscriptions")) return [];
+            if (String(url).startsWith("/announcements")) return [];
+            if (String(url).startsWith("/user-notifications/security-access")) {
+                return {
+                    items: [
+                        {
+                            id: "77777777-7777-4777-8777-777777777777",
+                            notificationType: "agent_owner_access",
+                            actorUserId: "11111111-1111-4111-8111-111111111111",
+                            agentPrincipalId: null,
+                            resourceType: "memory",
+                            resourceId: "memory-1",
+                            reason: "review request",
+                            result: "allowed",
+                            accessedAt: "2026-12-06T04:00:00Z",
+                            readAt: null,
+                        },
+                    ],
+                    unreadCount: 1,
+                    nextCursor: null,
+                };
+            }
+            return [];
+        });
+
+        const { wrapper } = await mountPage();
+
+        expect(wrapper.find('[data-testid="notifications-security-access"]').exists()).toBe(true);
+        expect(
+            wrapper
+                .find(
+                    '[data-testid="notifications-security-access-77777777-7777-4777-8777-777777777777"]',
+                )
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper.get('[data-testid="notifications-security-access-unread"]').text(),
+        ).toContain("1");
+        expect(wrapper.find('[data-testid="notifications-security-access-empty"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("security-access empty state stays distinct from page loading", async () => {
+        const { wrapper } = await mountPage();
+        expect(wrapper.find('[data-testid="notifications-security-access-empty"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('[data-testid="notifications-security-access-loading"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("security-access 403 走既有 notifications-forbidden，不显示为错误或空态", async () => {
+        requestMock.mockImplementation(async (url) => {
+            if (String(url).startsWith("/announcements/subscriptions")) return [];
+            if (String(url).startsWith("/announcements")) return [];
+            if (String(url).startsWith("/user-notifications/security-access")) {
+                throw new ApiError({ status: 403, code: "FORBIDDEN", detail: "denied" });
+            }
+            return [];
+        });
+        const { wrapper } = await mountPage();
+        expect(wrapper.find('[data-testid="notifications-forbidden"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="notifications-security-access-error"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-testid="notifications-security-access-empty"]').exists()).toBe(
+            false,
+        );
+    });
+
     it("keeps notification-page keys identical in zh-Hans and en", () => {
         const zh = flattenKeys(userQuestionMessages["zh-Hans"].userQuestions);
         const en = flattenKeys(userQuestionMessages.en.userQuestions);
