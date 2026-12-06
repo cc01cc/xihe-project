@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The rules exercised here are the ones that would silently rot if only reviewed: dedupe keeps one
  * row and the <b>original</b> provenance (Lead ruling: a hit refreshes {@code updated_at} only), soft
- * delete frees the dedupe key, isolation is by {@code (principal, workspace)}, the tool channel can
+ * delete frees the dedupe key, isolation is by owner {@code (owner_kind, principal)}, the tool channel can
  * never pin, and the v1 write surface refuses passive origins / oversized or blank content. Audit
  * assertions double as the "no raw memory content in durable audit" check.</p>
  */
@@ -242,7 +242,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
 
         assertTrue(written.isPresent(), "a clean passive write must land");
         AgentMemory candidate = written.get();
-        assertEquals(AgentMemory.STATUS_CANDIDATE, candidate.getStatus(),
+        assertEquals(AgentMemory.STATE_CANDIDATE, candidate.getLifecycleState(),
                 "the passive path writes candidates only");
         assertEquals(AgentMemory.ORIGIN_PASSIVE_SUMMARY, candidate.getOrigin(),
                 "the origin records WHICH passive producer wrote it (audit/UI distinction)");
@@ -260,11 +260,10 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         // Proof that "passive ⇒ candidate" is a database invariant, not service discipline: this insert
         // bypasses the service entirely and must be rejected by V99's CHECK pair.
         assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbcTemplate.update(
-                "INSERT INTO agent_memories (principal_id, workspace_id, content, content_sha256,"
-                        + " origin, source_ref, status) VALUES (CAST(? AS UUID), CAST(? AS UUID),"
+                "INSERT INTO memories (owner_kind, principal_id, content, content_sha256,"
+                        + " origin, source_ref, lifecycle_state) VALUES ('agent', CAST(? AS UUID),"
                         + " 'active by hand', ?, 'passive.summary', 'hand-written', 'active')",
-                principalId.toString(), workspaceId.toString(),
-                "0".repeat(64)));
+                principalId.toString(), "0".repeat(64)));
         assertEquals(0, memories.count(), "the rejected row must not be there");
     }
 
@@ -279,7 +278,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         AgentMemory promoted = memoryService.remember(
                 write("Prefers concise answers", AgentMemory.ORIGIN_UI, "user-9", false));
 
-        assertEquals(AgentMemory.STATUS_ACTIVE, promoted.getStatus(),
+        assertEquals(AgentMemory.STATE_ACTIVE, promoted.getLifecycleState(),
                 "only an explicit channel write promotes a candidate");
         assertEquals(AgentMemory.ORIGIN_UI, promoted.getOrigin(),
                 "the explicit channel takes over the provenance (a passive origin may not be active)");

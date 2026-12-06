@@ -168,7 +168,8 @@ capabilities:
       - "com.cc01cc.p.xihe.cp.service"         # Agent*/Principal*/PassiveMemoryJudge in Phase 0
     ownedTables:
       - agent_principals
-      - agent_memories
+      - memories
+      - memory_refs
       - agent_lineage_invocations
     apis: []
     events:

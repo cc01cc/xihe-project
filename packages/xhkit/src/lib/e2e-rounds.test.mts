@@ -118,9 +118,9 @@ test('per-round run ids are what isolates round 2 from round 1 state', () => {
 
 test('the truncate statement keeps schema history and quotes every table', () => {
     const sql = buildTruncateSql({
-        tables: ['sessions', 'chat_runs', 'flyway_schema_history', 'agent_memories'],
+        tables: ['sessions', 'chat_runs', 'flyway_schema_history', 'memories'],
     });
-    assert.equal(sql, 'TRUNCATE TABLE "sessions", "chat_runs", "agent_memories" CASCADE;');
+    assert.equal(sql, 'TRUNCATE TABLE "sessions", "chat_runs", "memories" CASCADE;');
     for (const kept of NEVER_TRUNCATE) {
         assert.ok(!sql.includes(kept), `${kept} must survive a reset`);
     }

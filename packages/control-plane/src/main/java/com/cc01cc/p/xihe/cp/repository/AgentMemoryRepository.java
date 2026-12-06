@@ -9,13 +9,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1 (V99) + user ruling 2026-11-04 (V107): memory rows are read through the
- * <b>subject</b> ({@code principal_id}) alone — the workspace is no longer part of any key, so the
- * same agent principal sees one memory set everywhere it is bound.
+ * task-1916 / V267: memory rows are read through the owner tuple — the agent shapes key on
+ * {@code principal_id}, the user shape on {@code user_id}. The workspace is not a key: the same agent
+ * principal sees one memory set everywhere it is bound, and authorization is decided by the caller.
  *
- * <p>Every finder below carries the principal, so a query cannot accidentally cross the subject
- * boundary; authorization (which workspace context allowed the call) is decided by the caller before
- * the repository is reached.</p>
+ * <p>Every finder carries the owner predicate, so a query cannot accidentally cross the ownership
+ * boundary. The current CP chain writes only {@code owner_kind=agent}; other owner shapes wait for
+ * their own task slices.</p>
  */
 @Repository
 public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> {
@@ -26,8 +26,8 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
      * <p>Key is {@code (principal, content_sha256)}: the same sentence is the same assertion
      * regardless of channel or of the workspace the write came from.
      */
-    Optional<AgentMemory> findByPrincipalIdAndContentSha256AndDeletedAtIsNull(
-            UUID principalId, String contentSha256);
+    Optional<AgentMemory> findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
+            String ownerKind, UUID principalId, String contentSha256);
 
     /**
      * PLAN-0629 M1-6 idempotency probe: has this exact passive write already landed? The natural key is
@@ -35,20 +35,22 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
      * session end cannot write twice even when the summary text differs between attempts. Live rows
      * only — a rejected (soft-deleted) candidate must not block a later write.
      */
-    boolean existsByPrincipalIdAndSourceRefAndDeletedAtIsNull(UUID principalId, String sourceRef);
+    boolean existsByOwnerKindAndPrincipalIdAndSourceRefAndDeletedAtIsNull(
+            String ownerKind, UUID principalId, String sourceRef);
 
     /** D29-34 injection read: pinned first, then freshest; only the requested status. */
-    List<AgentMemory> findByPrincipalIdAndStatusAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-            UUID principalId, String status);
+    List<AgentMemory> findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
+            String ownerKind, UUID principalId, String lifecycleState);
 
     /**
      * PLAN-0629 M1-5 "归档" view: the same ordering but <b>including</b> soft-deleted rows, so the API
      * can show what was archived (and only the API: injection keeps using the live-only finder above).
      * Candidates stay excluded by the status filter — they are invisible to every listing.
      */
-    List<AgentMemory> findByPrincipalIdAndStatusOrderByPinnedDescUpdatedAtDesc(
-            UUID principalId, String status);
+    List<AgentMemory> findByOwnerKindAndPrincipalIdAndLifecycleStateOrderByPinnedDescUpdatedAtDesc(
+            String ownerKind, UUID principalId, String lifecycleState);
 
     /** Subject-checked lookup for "forget"/"update" — an id of another principal is unreachable. */
-    Optional<AgentMemory> findByIdAndPrincipalIdAndDeletedAtIsNull(UUID id, UUID principalId);
+    Optional<AgentMemory> findByIdAndOwnerKindAndPrincipalIdAndDeletedAtIsNull(
+            UUID id, String ownerKind, UUID principalId);
 }

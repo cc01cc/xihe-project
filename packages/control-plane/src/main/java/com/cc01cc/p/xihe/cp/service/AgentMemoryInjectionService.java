@@ -20,7 +20,7 @@ import java.util.UUID;
  * keeps the ordering/limit rule in one place (CP owns the data) and the budget in one place (Agent
  * owns {@code charge_assembly}).</p>
  *
- * <p>Frozen selection rule (D29-20 / task book): rows of exactly one {@code (principal, workspace)}
+ * <p>Frozen selection rule (D29-20 / task book): rows of exactly one {@code (owner_kind, principal)}
  * with {@code status='active' AND deleted_at IS NULL}, ordered
  * <b>pinned DESC, then updated_at DESC</b> (the {@code type='profile'} key is gone with V106), capped
  * by both {@code maxEntries} and {@code maxTokens}. Candidates (passive writes, D29-26/27) are never
@@ -99,8 +99,8 @@ public class AgentMemoryInjectionService {
             return view(STATUS_FAILED, List.of(), false, diagnostics, maxEntries, maxTokens, 0);
         }
         List<AgentMemory> rows = memories
-                .findByPrincipalIdAndStatusAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-                        principalId, AgentMemory.STATUS_ACTIVE);
+                .findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
+                        AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
         if (rows.isEmpty()) {
             // PLAN-0678 T2.3: "nothing to inject" must be distinguishable from "injection skipped".
             diagnostics.add(DIAGNOSTIC_NO_MEMORIES);

@@ -102,7 +102,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         fixture();
         // A passive write may only land as a candidate (V99 CHECK); v1 must not inject it.
         saveMemory("candidate assertion", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
-                AgentMemory.STATUS_CANDIDATE, false, 1, null);
+                AgentMemory.STATE_CANDIDATE, false, 1, null);
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
         assertTrue(entries(view).isEmpty(), "a candidate is not part of the injected memory");
@@ -112,8 +112,8 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     @Test
     void pinnedRowsComeFirst() {
         fixture();
-        saveMemory("newer unpinned", AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE, false, 3, null);
-        saveMemory("older pinned", AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE, true, 1, null);
+        saveMemory("newer unpinned", AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, 3, null);
+        saveMemory("older pinned", AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, true, 1, null);
         List<String> contents = contents(injection.snapshot(principalId, workspaceId, 24, 4_000));
         assertEquals(List.of("older pinned", "newer unpinned"), contents);
     }
@@ -123,7 +123,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     void maxEntriesTruncatesAndReportsIt() {
         fixture();
         for (int i = 1; i <= 3; i++) {
-            saveMemory("assertion " + i, AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE,
+            saveMemory("assertion " + i, AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE,
                     false, 5 - i, null);
         }
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 2, 4_000);
@@ -137,8 +137,8 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     @Test
     void maxTokensTruncatesAndReportsIt() {
         fixture();
-        saveMemory("x".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE, false, 2, null);
-        saveMemory("y".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE, false, 1, null);
+        saveMemory("x".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, 2, null);
+        saveMemory("y".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, 1, null);
         // Each entry estimates ~100 tokens; a 150-token cap admits exactly one.
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 150);
         assertEquals(AgentMemoryInjectionService.STATUS_TRUNCATED, view.get("status"));
@@ -164,7 +164,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     @Test
     void softDeletedRowsAreNotInjected() {
         fixture();
-        saveMemory("forgotten assertion", AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE,
+        saveMemory("forgotten assertion", AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE,
                 false, 1, Instant.now());
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
@@ -208,7 +208,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     }
 
     private void saveMemoryIn(String content, UUID workspace, int ageMinutes) {
-        saveMemory(content, AgentMemory.ORIGIN_UI, AgentMemory.STATUS_ACTIVE, false, ageMinutes, null,
+        saveMemory(content, AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, ageMinutes, null,
                 workspace);
     }
 
@@ -220,12 +220,13 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     private void saveMemory(String content, String origin, String status, boolean pinned,
                             int ageMinutes, Instant deletedAt, UUID workspace) {
         AgentMemory memory = new AgentMemory();
+        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
         memory.setPrincipalId(principalId);
         memory.setContent(content);
         memory.setContentSha256(AgentMemoryNormalizer.sha256Hex(AgentMemoryNormalizer.normalize(content)));
         memory.setOrigin(origin);
         memory.setSourceRef("test-" + UUID.randomUUID());
-        memory.setStatus(status);
+        memory.setLifecycleState(status);
         memory.setPinned(pinned);
         memory.setPinnedBy(pinned ? AgentMemory.ORIGIN_UI : null);
         memory.setUpdatedAt(Instant.now().minusSeconds(60L * ageMinutes));

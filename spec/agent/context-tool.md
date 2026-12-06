@@ -50,9 +50,10 @@
 
 ## MVP 记忆归属与生命周期（task-1908）
 
-记忆是 CP 持有的主体数据。当前实现只有以 Agent principal 为键的
-`agent_memories`，且只包含 `candidate` / `active`；以下是 task-1916 承接的
-MVP 目标契约，不应据此宣称三层记忆已实现。
+记忆是 CP 持有的主体数据。旧实现只有以 Agent principal 为键的
+`agent_memories`，且只包含 `candidate` / `active`；`task-2005` 通过 V267
+切换到 `memories` + `memory_refs`。以下是 `task-2005`–`task-2008` 承接的
+MVP 目标契约；在实现与真实 PG 读数落地前，不应宣称三层记忆已实现。
 
 ### 三层归属
 
@@ -90,7 +91,7 @@ Owner 按主体治理权限管理；用户分区内容仍受用户授权与 brea
 读取正文必须再次按记忆归属、来源资源权限和当前 acting user 授权。
 任何一层拒绝都必须 fail closed，不得回退到跨用户或跨 Workspace 读取。
 
-三层记忆承接 task-1916，acting-user 解析承接 task-1910，Owner 可见性沿用
+三层记忆承接 `task-2005`–`task-2008`，acting-user 解析承接 task-1910，Owner 可见性沿用
 D-2002/task-1855；所有记忆仍受 D-1999/D-2000 的实例边界约束。
 
 ## 当前实现差距

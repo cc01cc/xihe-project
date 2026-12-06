@@ -57,12 +57,13 @@
     }
   },
   "migrationInventory": {
-    "count": 244,
-    "latest": "V261__agent_owner_and_clone_preset_parity.sql",
-    "liveTableCount": 141,
-    "retiredTableCount": 11,
+    "count": 250,
+    "latest": "V267__task1916_memory_unified_schema.sql",
+    "liveTableCount": 143,
+    "retiredTableCount": 12,
     "renameCount": 8,
     "retiredTables": [
+      "agent_memories",
       "diagnostic_artifacts",
       "ledger_operations",
       "legacy_chat_attachment_files",
@@ -1051,6 +1052,30 @@
       {
         "name": "V261__agent_owner_and_clone_preset_parity.sql",
         "sha256": "233ca75296cac4ebdd12fba0b8645555d160f16618e5fe9db14201fd0f0e5049"
+      },
+      {
+        "name": "V262__agent_accepts_delegation.sql",
+        "sha256": "66a90a086e8c041b299aa957a1911e596feb0c636cb3bcfcec50a25c88294f21"
+      },
+      {
+        "name": "V263__task1910_agent_data_partition.sql",
+        "sha256": "2c49333fc1a079a532eae5e674bad06344a3823688a0c235077aa0251fa7c32e"
+      },
+      {
+        "name": "V264__task1910_audit_on_behalf_of_user.sql",
+        "sha256": "f54c91a47468d5544fcf818f290db01ed86bcd4e6f0ed465a66ac4f8854cdc06"
+      },
+      {
+        "name": "V265__task1997_security_notifications.sql",
+        "sha256": "2ada012f0345da46b9f55c117c0c6741d25c4dde3522f14935f6d3cf84a75e05"
+      },
+      {
+        "name": "V266__task1998_agent_user_data_consents.sql",
+        "sha256": "67fb15d8bbef301272ab96f793265cc006df8f5ad1894481c3daae148b8faf34"
+      },
+      {
+        "name": "V267__task1916_memory_unified_schema.sql",
+        "sha256": "43042fda9e86db6fa8c51e317020cd8a727ed3b5ca10f3ae9d3565b26aa73306"
       }
     ]
   },
@@ -1188,7 +1213,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "244 Flyway files produce 141 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "250 Flyway files produce 143 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -1441,54 +1466,6 @@
       "transactionBoundaries": []
     },
     {
-      "name": "agent_memories",
-      "domain": "security",
-      "createdIn": "V99__agent_memories.sql",
-      "renamedFrom": [],
-      "renamedIn": [],
-      "ownerRole": "xihe_migrator",
-      "runtimeRole": "xihe_cp_app",
-      "dataPlane": "cp",
-      "workspaceScope": {
-        "kind": "instance"
-      },
-      "rls": {
-        "current": {
-          "enabled": false,
-          "forced": false,
-          "policies": []
-        },
-        "target": "not-applicable"
-      },
-      "indexes": [
-        {
-          "name": "ix_agent_memories_active_injection",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            "principal_id",
-            "pinned DESC",
-            "updated_at DESC"
-          ],
-          "predicate": "deleted_at IS NULL AND status = 'active'",
-          "source": "V107__agent_memories_principal_scope.sql"
-        },
-        {
-          "name": "uq_agent_memories_dedupe",
-          "unique": true,
-          "method": "btree",
-          "columns": [
-            "principal_id",
-            "content_sha256"
-          ],
-          "predicate": "deleted_at IS NULL",
-          "source": "V107__agent_memories_principal_scope.sql"
-        }
-      ],
-      "uniqueConstraints": [],
-      "transactionBoundaries": []
-    },
-    {
       "name": "agent_principals",
       "domain": "security",
       "createdIn": "V42__agent_principal_workspace_binding.sql",
@@ -1591,6 +1568,57 @@
           "source": "V190__agent_run_tokens.sql"
         }
       ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "agent_user_data_consents",
+      "domain": "security",
+      "createdIn": "V266__task1998_agent_user_data_consents.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_agent_user_data_consents_user_agent_granted",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "target_user_id",
+            "agent_principal_id",
+            "granted_at DESC",
+            "id DESC"
+          ],
+          "predicate": null,
+          "source": "V266__task1998_agent_user_data_consents.sql"
+        },
+        {
+          "name": "uq_agent_user_data_consents_active_resource",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "target_user_id",
+            "agent_principal_id",
+            "resource_type",
+            "resource_id"
+          ],
+          "predicate": "revoked_at IS NULL",
+          "source": "V266__task1998_agent_user_data_consents.sql"
+        }
+      ],
+      "uniqueConstraints": [],
       "transactionBoundaries": []
     },
     {
@@ -4719,6 +4747,18 @@
           "source": "V224__trigger_foundation.sql"
         },
         {
+          "name": "idx_human_notifications_security_inbox",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "recipient_user_id",
+            "accessed_at DESC",
+            "id DESC"
+          ],
+          "predicate": "audit_log_id IS NOT NULL",
+          "source": "V265__task1997_security_notifications.sql"
+        },
+        {
           "name": "idx_human_notifications_workspace",
           "unique": false,
           "method": "btree",
@@ -4728,6 +4768,17 @@
           ],
           "predicate": null,
           "source": "V224__trigger_foundation.sql"
+        },
+        {
+          "name": "uq_human_notifications_audit_recipient",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "audit_log_id",
+            "recipient_user_id"
+          ],
+          "predicate": "audit_log_id IS NOT NULL",
+          "source": "V265__task1997_security_notifications.sql"
         }
       ],
       "uniqueConstraints": [
@@ -5520,6 +5571,170 @@
           ],
           "predicate": null,
           "source": "V220__mcp_install_materialization.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "memories",
+      "domain": "security",
+      "createdIn": "V267__task1916_memory_unified_schema.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "ix_memories_agent_active_injection",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "pinned DESC",
+            "updated_at DESC"
+          ],
+          "predicate": "owner_kind = 'agent' AND deleted_at IS NULL AND lifecycle_state = 'active'",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "ix_memories_agent_user_active_injection",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "subject_user_id",
+            "pinned DESC",
+            "updated_at DESC"
+          ],
+          "predicate": "owner_kind = 'agent_user' AND deleted_at IS NULL AND lifecycle_state = 'active'",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "ix_memories_user_active",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "user_id",
+            "pinned DESC",
+            "updated_at DESC"
+          ],
+          "predicate": "owner_kind = 'user' AND deleted_at IS NULL AND lifecycle_state = 'active'",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "uq_memories_agent_dedupe",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "content_sha256"
+          ],
+          "predicate": "owner_kind = 'agent' AND deleted_at IS NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "uq_memories_agent_user_dedupe",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "subject_user_id",
+            "content_sha256"
+          ],
+          "predicate": "owner_kind = 'agent_user' AND deleted_at IS NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "uq_memories_user_dedupe",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "user_id",
+            "content_sha256"
+          ],
+          "predicate": "owner_kind = 'user' AND deleted_at IS NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        }
+      ],
+      "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "memory_refs",
+      "domain": "security",
+      "createdIn": "V267__task1916_memory_unified_schema.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "instance"
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "ix_memory_refs_memory_id",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "memory_id"
+          ],
+          "predicate": null,
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "ix_memory_refs_run",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "run_id",
+            "created_at DESC"
+          ],
+          "predicate": "run_id IS NOT NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "ix_memory_refs_session",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "session_id",
+            "created_at DESC"
+          ],
+          "predicate": "session_id IS NOT NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
+        },
+        {
+          "name": "ix_memory_refs_workspace",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "created_at DESC"
+          ],
+          "predicate": "workspace_id IS NOT NULL",
+          "source": "V267__task1916_memory_unified_schema.sql"
         }
       ],
       "uniqueConstraints": [],

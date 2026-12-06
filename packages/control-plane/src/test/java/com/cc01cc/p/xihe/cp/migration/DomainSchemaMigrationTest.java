@@ -170,27 +170,41 @@ class DomainSchemaMigrationTest {
     }
 
     @Test
-    void v106RemovesTheMemoryTypeAndKeepsTheDedupeKeyOnTheContentHash() throws SQLException {
-        // PLAN-0629 M1-5 (user ruling 2026-11-03): the profile/fact classification is gone, and the
-        // migration is destructive by the same ruling — the table is cleared rather than back-filled.
-        // A missing column yields no row at all, so count the catalog entry instead of reading null.
+    void v267UnifiesMemoryAndRetiresAgentMemories() throws SQLException {
+        assertEquals(1, scalarInt(
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '267' AND success = true"),
+                "V267 must be recorded as applied on the fresh chain");
         assertEquals(0, scalarInt(
-                "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
-                        + "AND table_name = 'agent_memories' AND column_name = 'type'"),
-                "V106 must drop the profile/fact classification column");
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
+                        + "AND table_name = 'agent_memories'"),
+                "V267 retires agent_memories in the same migration");
+        assertEquals(1, scalarInt(
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
+                        + "AND table_name = 'memories'"),
+                "V267 creates memories");
+        assertEquals(1, scalarInt(
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
+                        + "AND table_name = 'memory_refs'"),
+                "V267 creates memory_refs");
+        for (String constraint : new String[]{"ck_memories_owner_user", "ck_memories_owner_agent",
+                "ck_memories_owner_agent_user"}) {
+            assertEquals(1, scalarInt("SELECT count(*) FROM pg_constraint WHERE conname = '"
+                            + constraint + "' AND contype = 'c'"),
+                    constraint + " must enforce the three-way ownership");
+        }
+        assertEquals(1, scalarInt(
+                "SELECT count(*) FROM pg_constraint WHERE conname = 'memory_refs_memory_id_fkey' "
+                        + "AND contype = 'f'"), "memory_refs must reference memories");
         assertEquals(1, scalarInt(
                 "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
-                        + "AND indexname = 'uq_agent_memories_dedupe' "
-                        + "AND indexdef LIKE '%(principal_id, content_sha256)%' "
-                        + "AND indexdef NOT LIKE '%workspace_id%' "
-                        + "AND indexdef NOT LIKE '%type%'"),
-                "the dedupe key must be (principal, content_sha256) after V107 "
-                        + "(memory follows the principal, not the workspace)");
-        assertEquals(0, scalarInt("SELECT count(*) FROM agent_memories"),
-                "V106 clears the table by user ruling 2026-11-03 (no back-fill, not a migration bug)");
+                        + "AND indexname = 'ix_memory_refs_memory_id'"),
+                "memory_refs must index the FK column");
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '106' AND success = true"),
-                "V106 must be recorded as applied");
+                "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
+                        + "AND indexname = 'uq_memories_agent_dedupe' "
+                        + "AND indexdef LIKE '%(principal_id, content_sha256)%' "
+                        + "AND indexdef NOT LIKE '%workspace_id%'"),
+                "the agent dedupe key stays principal-scoped with no workspace");
     }
 
     @Test
@@ -252,8 +266,9 @@ class DomainSchemaMigrationTest {
         UUID branchId = UUID.randomUUID();
         executeUpdate("INSERT INTO workspaces (id, name) VALUES ('" + workspaceId
                 + "'::uuid, 'v59-ws')");
-        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v59-session')");
+        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) VALUES ('"
+                + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                + "'::uuid, 'v59-session', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
         executeUpdate("INSERT INTO session_branches (id, session_id, created_at) VALUES ('" + branchId
                 + "'::uuid, '" + sessionId + "'::uuid, NOW())");
 
@@ -396,8 +411,9 @@ class DomainSchemaMigrationTest {
 
         UUID runId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
-        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'cp-session')");
+        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) VALUES ('"
+                + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                + "'::uuid, 'cp-session', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
         UUID checkpointId = UUID.randomUUID();
         executeUpdate("INSERT INTO run_checkpoints (id, workspace_id, root_id, slice_ref, captured_at, source_run_id, "
                 + "source_session_id, predecessor_ref, changed_files, opaque_nested_repos, state) VALUES ('"
@@ -456,13 +472,15 @@ class DomainSchemaMigrationTest {
                 "V89 drops the workspace owner FK with the column");
         for (String fk : new String[]{
                 "fk_sessions_user", "fk_chat_runs_user",
-                "fk_files_user", "fk_context_events_user", "fk_context_projections_user",
+                "fk_context_events_user", "fk_context_projections_user",
                 "fk_approval_requests_user"}) {
-            String deleteRule = scalarString(
-                    "SELECT confdeltype FROM pg_constraint WHERE conname = '" + fk + "'");
-            // 'a' = NO ACTION (explicit per PLAN-280 Decision 18 gate).
-            assertEquals("a", deleteRule, "FK must declare explicit ON DELETE: " + fk);
+            assertEquals(1, scalarInt("SELECT count(*) FROM pg_constraint WHERE conname = '"
+                    + fk + "' AND contype = 'f' AND confdeltype = 'a'"),
+                    "FK must declare explicit NO ACTION: " + fk);
         }
+        assertEquals(1, scalarInt("SELECT count(*) FROM pg_constraint WHERE conname = "
+                + "'fk_files_owner' AND contype = 'f' AND confdeltype = 'r'"),
+                "V239 replaces fk_files_user with fk_files_owner ON DELETE RESTRICT");
         assertEquals(0, scalarInt(
                 "SELECT count(*) FROM pg_indexes WHERE indexname IN ("
                         + "'idx_workspace_execution_specs_workspace_generation',"
@@ -595,9 +613,9 @@ class DomainSchemaMigrationTest {
                     + "'::uuid, 'v57-" + userId + "@test.local', 'hash')");
             // V57 schema: owner_id is still NOT NULL here.
             executeUpdate(c, "INSERT INTO workspaces (id, name, owner_id) VALUES ('" + workspaceId
-                    + "'::uuid, 'v57-workspace', '" + userId + "'::uuid)");
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57-session')");
+                + "'::uuid, 'v57-workspace', '" + userId + "'::uuid)");
+        executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
+                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57-session')");
             executeUpdate(c, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('" + branchId
                     + "'::uuid, '" + sessionId + "'::uuid, NOW())");
             executeUpdate(c, "INSERT INTO chat_runs (id, session_id, user_id, workspace_id, idempotency_key, "
@@ -794,9 +812,9 @@ class DomainSchemaMigrationTest {
                     + "'::uuid, 'v57backup-" + userId + "@test.local', 'hash')");
             // V57 schema: owner_id is still NOT NULL here.
             executeUpdate(c, "INSERT INTO workspaces (id, name, owner_id) VALUES ('" + workspaceId
-                    + "'::uuid, 'v57backup-workspace', '" + userId + "'::uuid)");
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57backup-session')");
+                + "'::uuid, 'v57backup-workspace', '" + userId + "'::uuid)");
+        executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
+                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57backup-session')");
             executeUpdate(c, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('" + branchId
                     + "'::uuid, '" + sessionId + "'::uuid, NOW())");
             executeUpdate(c, "INSERT INTO chat_runs (id, session_id, user_id, workspace_id, idempotency_key, "
@@ -883,9 +901,9 @@ class DomainSchemaMigrationTest {
                     + "'::uuid, 'v57backup-" + userId + "@test.local', 'hash')");
             // V56 schema: owner_id is still NOT NULL here.
             executeUpdate(c, "INSERT INTO workspaces (id, name, owner_id) VALUES ('" + workspaceId
-                    + "'::uuid, 'v57backup-workspace', '" + userId + "'::uuid)");
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57backup-session')");
+                + "'::uuid, 'v57backup-workspace', '" + userId + "'::uuid)");
+        executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
+                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'v57backup-session')");
             executeUpdate(c, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('" + branchId
                     + "'::uuid, '" + sessionId + "'::uuid, NOW())");
             executeUpdate(c, "INSERT INTO chat_runs (id, session_id, user_id, workspace_id, idempotency_key, "
@@ -932,8 +950,9 @@ class DomainSchemaMigrationTest {
                 + "'::uuid, 'fresh-" + userId + "@test.local', 'hash')");
         executeUpdate("INSERT INTO workspaces (id, name) VALUES ('" + workspaceId
                 + "'::uuid, 'fresh-ws')");
-        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'fresh-session')");
+        executeUpdate("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) VALUES ('"
+                + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                + "'::uuid, 'fresh-session', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
         return sessionId;
     }
 
@@ -979,8 +998,8 @@ class DomainSchemaMigrationTest {
                     + "'::uuid, 'upgrade-workspace', '" + userId + "'::uuid)");
             executeUpdate(c, "INSERT INTO workspace_users (workspace_id, user_id, role) VALUES ('"
                     + workspaceId + "'::uuid, '" + userId + "'::uuid, 'OWNER')");
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'upgrade-session')");
+        executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
+                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'upgrade-session')");
             executeUpdate(c, "INSERT INTO chat_runs (id, session_id, user_id, workspace_id, idempotency_key, "
                     + "request_hash, status) VALUES ('" + chatRunId + "'::uuid, '" + sessionId + "'::uuid, '"
                     + userId + "'::uuid, '" + workspaceId + "'::uuid, 'old-submit', 'old-hash', 'accepted')");
@@ -1029,10 +1048,14 @@ class DomainSchemaMigrationTest {
                     scalarString(c, "SELECT agent_permissions_snapshot::text FROM sessions WHERE id = '"
                             + sessionId + "'::uuid"));
             UUID forkSessionId = UUID.randomUUID();
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title, spawned_from_session_id, "
-                    + "spawned_from_run_id, spawned_at, kind) VALUES ('" + forkSessionId + "'::uuid, '"
-                    + workspaceId + "'::uuid, '" + userId + "'::uuid, 'fork-session', '" + sessionId
-                    + "'::uuid, '" + chatRunId + "'::uuid, NOW(), 'fork')");
+            String snapshotColumn = hasSessionConfigSnapshotColumn(c) ? "config_snapshot, " : "";
+            String snapshotValue = hasSessionConfigSnapshotColumn(c)
+                    ? "'{\"values\":{},\"digest\":\"\"}'::jsonb, " : "";
+            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title, " + snapshotColumn
+                    + "spawned_from_session_id, spawned_from_run_id, spawned_at, kind) VALUES ('"
+                    + forkSessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                    + "'::uuid, 'fork-session', " + snapshotValue + "'"
+                    + sessionId + "'::uuid, '" + chatRunId + "'::uuid, NOW(), 'fork')");
             assertEquals("fork", scalarString(c,
                     "SELECT kind FROM sessions WHERE id = '" + forkSessionId + "'::uuid"));
             assertEquals(1, scalarInt(c, "SELECT count(*) FROM grants WHERE source = 'default' "
@@ -1060,9 +1083,11 @@ class DomainSchemaMigrationTest {
                     + "AND workspace_id = '" + workspaceId + "'::uuid"),
                     "V42 principal backfill must be durably audited as a system migration");
             assertThrows(SQLException.class, () -> executeUpdate(c,
-                    "INSERT INTO sessions (id, workspace_id, user_id, title, spawned_from_session_id) "
-                            + "VALUES ('" + UUID.randomUUID() + "'::uuid, '" + workspaceId + "'::uuid, '"
-                            + userId + "'::uuid, 'partial-provenance', '" + sessionId + "'::uuid)"),
+                    "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot, "
+                            + "spawned_from_session_id) VALUES ('" + UUID.randomUUID()
+                            + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                            + "'::uuid, 'partial-provenance', '{\"values\":{},\"digest\":\"\"}'::jsonb, '"
+                            + sessionId + "'::uuid)"),
                     "provenance fields must be all-null or all-present");
             assertEquals(1, scalarInt(c, "SELECT count(*) FROM operation_extensions WHERE item_id = '"
                     + itemId + "'::uuid"), "existing extension rows must survive the upgrade");
@@ -1076,10 +1101,21 @@ class DomainSchemaMigrationTest {
             UUID childSessionA = UUID.randomUUID();
             UUID childSessionB = UUID.randomUUID();
             UUID spawnEventId = UUID.randomUUID();
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + childSessionA
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'spawn-a')");
-            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + childSessionB
-                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, 'spawn-b')");
+            if (hasSessionConfigSnapshotColumn(c)) {
+                executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) "
+                        + "VALUES ('" + childSessionA + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                        + "'::uuid, 'spawn-a', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
+                executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) "
+                        + "VALUES ('" + childSessionB + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                        + "'::uuid, 'spawn-b', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
+            } else {
+                executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('"
+                        + childSessionA + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                        + "'::uuid, 'spawn-a')");
+                executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('"
+                        + childSessionB + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                        + "'::uuid, 'spawn-b')");
+            }
             // PLAN-0410 V43: chat_runs.branch_id is NOT NULL. Raw SQL bypasses
             // the JPA root-branch bootstrap (production Session writes run
             // through Session @PostPersist), so the fixture adds the root rows.
@@ -1157,6 +1193,17 @@ class DomainSchemaMigrationTest {
         }
     }
 
+    private static boolean hasSessionConfigSnapshotColumn(Connection c) throws SQLException {
+        try (java.sql.PreparedStatement statement = c.prepareStatement(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'"
+                        + " AND table_name = 'sessions' AND column_name = 'config_snapshot'")) {
+            try (java.sql.ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getInt(1) > 0;
+            }
+        }
+    }
+
     private static UUID insertV44Fixture(Connection c, UUID userId, String label) throws SQLException {
         UUID workspaceId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -1171,8 +1218,14 @@ class DomainSchemaMigrationTest {
             executeUpdate(c, "INSERT INTO workspaces (id, name) VALUES ('" + workspaceId
                     + "'::uuid, '" + label + "-ws')");
         }
-        executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
-                + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, '" + label + "-session')");
+        if (hasSessionConfigSnapshotColumn(c)) {
+            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot) VALUES ('"
+                    + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                    + "'::uuid, '" + label + "-session', '{\"values\":{},\"digest\":\"\"}'::jsonb)");
+        } else {
+            executeUpdate(c, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + sessionId
+                    + "'::uuid, '" + workspaceId + "'::uuid, '" + userId + "'::uuid, '" + label + "-session')");
+        }
         executeUpdate(c, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('" + branchId
                 + "'::uuid, '" + sessionId + "'::uuid, NOW())");
         executeUpdate(c, "INSERT INTO chat_runs (id, session_id, user_id, workspace_id, idempotency_key, "
@@ -1464,12 +1517,9 @@ class DomainSchemaMigrationTest {
                     + "' AND column_name = 'workspace_id'"),
                     table + ".workspace_id must stay NOT NULL (fail-closed boundary, design §2.4)");
         }
-        // verify V1 pins agent_memories(V99:29), but V107 dropped that column (principal-scoped memories).
-        // The column being absent is strictly stronger than NOT NULL; assert the current shape explicitly.
-        assertEquals(0, scalarInt("SELECT count(*) FROM information_schema.columns "
-                + "WHERE table_schema = 'public' AND table_name = 'agent_memories' "
-                + "AND column_name = 'workspace_id'"),
-                "V107 dropped agent_memories.workspace_id; a pure-chat session must never reach memory writes");
+        assertEquals(0, scalarInt("SELECT count(*) FROM information_schema.tables "
+                + "WHERE table_schema = 'public' AND table_name = 'agent_memories'"),
+                "V267 retired agent_memories; a pure-chat session must never reach memory writes");
         String index = scalarString("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' "
                 + "AND indexname = 'idx_sessions_user_active_no_workspace'");
         assertTrue(index.contains("workspace_id IS NULL"),

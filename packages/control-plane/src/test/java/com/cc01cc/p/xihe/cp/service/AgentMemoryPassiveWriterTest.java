@@ -346,7 +346,9 @@ class AgentMemoryPassiveWriterTest {
     private static AgentMemory storedCandidate() {
         AgentMemory memory = new AgentMemory();
         memory.setId(UUID.fromString("44444444-4444-4444-8444-444444444444"));
-        memory.setStatus(AgentMemory.STATUS_CANDIDATE);
+        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
+        memory.setPrincipalId(PRINCIPAL_ID);
+        memory.setLifecycleState(AgentMemory.STATE_CANDIDATE);
         memory.setOrigin(AgentMemory.ORIGIN_PASSIVE_SUMMARY);
         return memory;
     }

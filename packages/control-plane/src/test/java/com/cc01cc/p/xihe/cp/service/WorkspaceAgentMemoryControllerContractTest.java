@@ -29,7 +29,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.util.List;
@@ -77,18 +76,15 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     void initPatchClient() {
         // PATCH is not supported by HttpURLConnection (the shared TestRestClient's default factory).
         patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
-        patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(org.springframework.http.client.ClientHttpResponse response) {
-                return false;
-            }
-        });
+        // Assert on 400/409 bodies, but keep an unexpected 5xx a loud failure.
+        patchClient.setFailOnServerErrorsOnly();
     }
 
     @AfterEach
     void cleanFixtures() {
         if (principalId != null || otherPrincipalId != null) {
-            jdbcTemplate.update("DELETE FROM agent_memories WHERE principal_id IN (CAST(? AS UUID), CAST(? AS UUID))",
+            jdbcTemplate.update("DELETE FROM memories WHERE owner_kind = 'agent' "
+                            + "AND principal_id IN (CAST(? AS UUID), CAST(? AS UUID))",
                     String.valueOf(principalId), String.valueOf(otherPrincipalId));
         }
         if (principalId != null && workspaceId != null) {

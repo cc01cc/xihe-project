@@ -117,7 +117,7 @@ class WorkspaceLessForbiddenNegativeTest extends AbstractIntegrationTest {
         Map<String, Long> tables = Map.of(
                 "run_checkpoints", count("run_checkpoints"),
                 "agent_graph_checkpoint_lineages", count("agent_graph_checkpoint_lineages"),
-                "agent_memories", count("agent_memories"),
+                "memories", count("memories"),
                 "approval_requests", count("approval_requests"),
                 "scheduled_tasks", count("scheduled_tasks"));
         assertTrue(tables.values().stream().allMatch(value -> value == 0L),

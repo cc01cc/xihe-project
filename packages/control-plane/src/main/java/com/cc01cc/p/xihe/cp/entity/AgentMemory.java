@@ -12,24 +12,25 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1 (V99) + user ruling 2026-11-04 (V107): one durable memory assertion of an agent
- * subject.
+ * PLAN-0629 M1 (V99) + V107 + task-1916 (V267): one durable memory assertion.
  *
- * <p>Scoped to the <b>subject</b> ({@code principal_id}) only: the same agent principal shares one
- * memory set across every workspace it is bound to, so a memory can never leak to another principal
- * but is deliberately not partitioned per workspace. The workspace survives in the API as the
- * <b>authorization context</b> of a write/read request, never as a column here.</p>
+ * <p>{@code owner_kind} is the authoritative owner shape:</p>
+ * <ul>
+ *   <li>{@code user}: {@code user_id}, shared by every Agent that works for that user;</li>
+ *   <li>{@code agent}: {@code principal_id}, private to the principal;</li>
+ *   <li>{@code agent_user}: {@code principal_id + subject_user_id}, owned by both.</li>
+ * </ul>
+ * <p>Only the agent shapes are written by the current CP chain: each existing principal row maps to
+ * {@code owner_kind=agent}, and the same principal still shares one memory set across every workspace.
+ * The workspace remains the request's authorization/audit context and is never a storage column.</p>
  *
- * <p>Why this entity carries so many constants: the v1 vocabulary is frozen (D29-25 / D29-31..34) and
- * the database enforces it too (V99 CHECKs). Keeping the names here means the service, the tests and a
- * future API all cite one place instead of scattering string literals that could drift from the DDL.</p>
- *
- * <p>Not modelled on purpose: {@code content_sha256} is written by {@code AgentMemoryService} from
- * {@code AgentMemoryNormalizer} — no caller may supply it; {@code status} pairs mechanically with
- * {@code origin} (active ⇔ non-passive); {@code pinned_by} can only be {@code ui}/{@code cli}.</p>
+ * <p>{@code content_sha256} is written by {@code AgentMemoryService} from {@code AgentMemoryNormalizer};
+ * no caller may supply it. {@code lifecycle_state} pairs mechanically with {@code origin}
+ * (passive ⇔ candidate), {@code active} remains the only injectable state, and {@code pinned_by} can
+ * only be {@code ui}/{@code cli}.</p>
  */
 @Entity
-@Table(name = "agent_memories")
+@Table(name = "memories")
 public class AgentMemory {
 
     /**
@@ -50,8 +51,15 @@ public class AgentMemory {
     public static final List<String> PASSIVE_WRITE_ORIGINS =
             List.of(ORIGIN_PASSIVE_SUMMARY, ORIGIN_PASSIVE_JUDGE);
 
-    public static final String STATUS_ACTIVE = "active";
-    public static final String STATUS_CANDIDATE = "candidate";
+    public static final String OWNER_KIND_USER = "user";
+    public static final String OWNER_KIND_AGENT = "agent";
+    public static final String OWNER_KIND_AGENT_USER = "agent_user";
+
+    public static final String STATE_ACTIVE = "active";
+    public static final String STATE_CANDIDATE = "candidate";
+    public static final String STATE_STALE = "stale";
+    public static final String STATE_SUPERSEDED = "superseded";
+    public static final String STATE_INVALIDATED = "invalidated";
 
     /** D29-33: bounded content (limits the injection surface and the token cost). */
     public static final int MAX_CONTENT_LENGTH = 8000;
@@ -62,8 +70,17 @@ public class AgentMemory {
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    @Column(name = "principal_id", nullable = false, columnDefinition = "uuid")
+    @Column(name = "owner_kind", nullable = false, length = 16)
+    private String ownerKind = OWNER_KIND_AGENT;
+
+    @Column(name = "user_id", columnDefinition = "uuid")
+    private UUID userId;
+
+    @Column(name = "principal_id", columnDefinition = "uuid")
     private UUID principalId;
+
+    @Column(name = "subject_user_id", columnDefinition = "uuid")
+    private UUID subjectUserId;
 
     /** Normalised content (single normalizer); the DDL enforces 1..8000 characters. */
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
@@ -79,8 +96,8 @@ public class AgentMemory {
     @Column(name = "source_ref", nullable = false, length = 256)
     private String sourceRef;
 
-    @Column(name = "status", nullable = false, length = 16)
-    private String status = STATUS_ACTIVE;
+    @Column(name = "lifecycle_state", nullable = false, length = 16)
+    private String lifecycleState = STATE_ACTIVE;
 
     @Column(name = "pinned", nullable = false)
     private boolean pinned;
@@ -94,6 +111,21 @@ public class AgentMemory {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "importance", nullable = false)
+    private Float importance = 0.5f;
+
+    @Column(name = "confidence", nullable = false)
+    private Float confidence = 0.5f;
+
+    @Column(name = "conflict_group_id", columnDefinition = "uuid")
+    private UUID conflictGroupId;
+
+    @Column(name = "supersedes_memory_id", columnDefinition = "uuid")
+    private UUID supersedesMemoryId;
+
+    @Column(name = "token_budget")
+    private Integer tokenBudget;
 
     /** Soft delete (B1 ruling): "forget" hides the row, audit keeps the trace. */
     @Column(name = "deleted_at")
@@ -124,8 +156,17 @@ public class AgentMemory {
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
 
+    public String getOwnerKind() { return ownerKind; }
+    public void setOwnerKind(String ownerKind) { this.ownerKind = ownerKind; }
+
+    public UUID getUserId() { return userId; }
+    public void setUserId(UUID userId) { this.userId = userId; }
+
     public UUID getPrincipalId() { return principalId; }
     public void setPrincipalId(UUID principalId) { this.principalId = principalId; }
+
+    public UUID getSubjectUserId() { return subjectUserId; }
+    public void setSubjectUserId(UUID subjectUserId) { this.subjectUserId = subjectUserId; }
 
     public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }
@@ -139,14 +180,29 @@ public class AgentMemory {
     public String getSourceRef() { return sourceRef; }
     public void setSourceRef(String sourceRef) { this.sourceRef = sourceRef; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public String getLifecycleState() { return lifecycleState; }
+    public void setLifecycleState(String lifecycleState) { this.lifecycleState = lifecycleState; }
 
     public boolean isPinned() { return pinned; }
     public void setPinned(boolean pinned) { this.pinned = pinned; }
 
     public String getPinnedBy() { return pinnedBy; }
     public void setPinnedBy(String pinnedBy) { this.pinnedBy = pinnedBy; }
+
+    public Float getImportance() { return importance; }
+    public void setImportance(Float importance) { this.importance = importance; }
+
+    public Float getConfidence() { return confidence; }
+    public void setConfidence(Float confidence) { this.confidence = confidence; }
+
+    public UUID getConflictGroupId() { return conflictGroupId; }
+    public void setConflictGroupId(UUID conflictGroupId) { this.conflictGroupId = conflictGroupId; }
+
+    public UUID getSupersedesMemoryId() { return supersedesMemoryId; }
+    public void setSupersedesMemoryId(UUID supersedesMemoryId) { this.supersedesMemoryId = supersedesMemoryId; }
+
+    public Integer getTokenBudget() { return tokenBudget; }
+    public void setTokenBudget(Integer tokenBudget) { this.tokenBudget = tokenBudget; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

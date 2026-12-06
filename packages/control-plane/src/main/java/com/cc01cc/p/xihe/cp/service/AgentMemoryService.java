@@ -151,10 +151,11 @@ public class AgentMemoryService {
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
 
         Optional<AgentMemory> existing = memories
-                .findByPrincipalIdAndContentSha256AndDeletedAtIsNull(write.principalId(), hash);
+                .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
+                        AgentMemory.OWNER_KIND_AGENT, write.principalId(), hash);
         if (existing.isPresent()) {
             AgentMemory row = existing.get();
-            if (AgentMemory.STATUS_CANDIDATE.equals(row.getStatus())) {
+            if (AgentMemory.STATE_CANDIDATE.equals(row.getLifecycleState())) {
                 return promote(row, write, origin, sourceRef, normalized, pinned);
             }
             // Keep created_at and source_ref: the assertion did not change (see the method Javadoc).
@@ -165,6 +166,7 @@ public class AgentMemoryService {
         }
 
         AgentMemory memory = new AgentMemory();
+        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
         memory.setPrincipalId(write.principalId());
         memory.setContent(normalized);
         memory.setContentSha256(hash);
@@ -172,7 +174,7 @@ public class AgentMemoryService {
         memory.setSourceRef(sourceRef);
         // v1 writes only active rows; the DDL pairs status with origin so a passive write cannot
         // masquerade as active later (D29-26/27 stays a candidate-only path).
-        memory.setStatus(AgentMemory.STATUS_ACTIVE);
+        memory.setLifecycleState(AgentMemory.STATE_ACTIVE);
         memory.setPinned(pinned);
         if (pinned) {
             memory.setPinnedBy(origin);
@@ -218,10 +220,11 @@ public class AgentMemoryService {
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
 
         Optional<AgentMemory> existing = memories
-                .findByPrincipalIdAndContentSha256AndDeletedAtIsNull(write.principalId(), hash);
+                .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
+                        AgentMemory.OWNER_KIND_AGENT, write.principalId(), hash);
         if (existing.isPresent()) {
             AgentMemory row = existing.get();
-            if (AgentMemory.STATUS_ACTIVE.equals(row.getStatus())) {
+            if (AgentMemory.STATE_ACTIVE.equals(row.getLifecycleState())) {
                 return Optional.empty();
             }
             row.setUpdatedAt(Instant.now());
@@ -231,6 +234,7 @@ public class AgentMemoryService {
         }
 
         AgentMemory memory = new AgentMemory();
+        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
         memory.setPrincipalId(write.principalId());
         memory.setContent(normalized);
         memory.setContentSha256(hash);
@@ -238,7 +242,7 @@ public class AgentMemoryService {
         memory.setSourceRef(sourceRef);
         // D29-26/27: the passive path can only ever produce a candidate. The DDL enforces the pairing
         // (a passive origin with status='active' is rejected), so this line cannot drift alone.
-        memory.setStatus(AgentMemory.STATUS_CANDIDATE);
+        memory.setLifecycleState(AgentMemory.STATE_CANDIDATE);
         memory.setPinned(false);
         AgentMemory saved = memories.saveAndFlush(memory);
         audit(AUDIT_CREATED, saved, write.actorId(), write.authzWorkspaceId(), origin, sourceRef);
@@ -258,14 +262,14 @@ public class AgentMemoryService {
         if (principalId == null) {
             throw invalid("memory subject (principalId) is required");
         }
-        return memories.existsByPrincipalIdAndSourceRefAndDeletedAtIsNull(
-                principalId, requireSourceRef(sourceRef));
+        return memories.existsByOwnerKindAndPrincipalIdAndSourceRefAndDeletedAtIsNull(
+                AgentMemory.OWNER_KIND_AGENT, principalId, requireSourceRef(sourceRef));
     }
 
     /** The only candidate → active transition: an explicit channel wrote the same assertion. */
     private AgentMemory promote(AgentMemory row, MemoryWrite write, String origin, String sourceRef,
                                 String normalized, boolean pinned) {
-        row.setStatus(AgentMemory.STATUS_ACTIVE);
+        row.setLifecycleState(AgentMemory.STATE_ACTIVE);
         row.setContent(normalized);
         // The explicit channel now owns the provenance: a passive origin may never carry 'active'
         // (V99 CHECK), and the user's write is what makes the assertion true from now on.
@@ -292,7 +296,8 @@ public class AgentMemoryService {
         requireAuthzContext(principalId, authzWorkspaceId);
         Objects.requireNonNull(memoryId, "memoryId");
         AgentMemory memory = memories
-                .findByIdAndPrincipalIdAndDeletedAtIsNull(memoryId, principalId)
+                .findByIdAndOwnerKindAndPrincipalIdAndDeletedAtIsNull(
+                        memoryId, AgentMemory.OWNER_KIND_AGENT, principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "MEMORY_NOT_FOUND",
                         "Memory entry not found"));
         memory.setDeletedAt(Instant.now());
@@ -350,7 +355,8 @@ public class AgentMemoryService {
                 // Same rule as remember(): the dedupe key is (principal, content_sha256) since V107
                 // (and V106 before it dropped the type column) — one sentence is one assertion.
                 Optional<AgentMemory> collision = memories
-                        .findByPrincipalIdAndContentSha256AndDeletedAtIsNull(update.principalId(), hash);
+                        .findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
+                                AgentMemory.OWNER_KIND_AGENT, update.principalId(), hash);
                 if (collision.isPresent() && !collision.get().getId().equals(memory.getId())) {
                     throw new CpApiException(HttpStatus.CONFLICT, "MEMORY_DUPLICATE",
                             "An identical memory assertion already exists for this agent");
@@ -376,9 +382,10 @@ public class AgentMemoryService {
     /** Live + active, or the same 404 a missing id gets. */
     private AgentMemory requireEditable(UUID principalId, UUID memoryId) {
         AgentMemory memory = memories
-                .findByIdAndPrincipalIdAndDeletedAtIsNull(memoryId, principalId)
+                .findByIdAndOwnerKindAndPrincipalIdAndDeletedAtIsNull(
+                        memoryId, AgentMemory.OWNER_KIND_AGENT, principalId)
                 .orElseThrow(AgentMemoryService::memoryNotFound);
-        if (!AgentMemory.STATUS_ACTIVE.equals(memory.getStatus())) {
+        if (!AgentMemory.STATE_ACTIVE.equals(memory.getLifecycleState())) {
             throw memoryNotFound();
         }
         return memory;
@@ -409,8 +416,9 @@ public class AgentMemoryService {
         if (principalId == null) {
             throw invalid("memory subject (principalId) is required");
         }
-        return memories.findByPrincipalIdAndStatusAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-                principalId, AgentMemory.STATUS_ACTIVE);
+        return memories
+                .findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
+                        AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
     }
 
     /**
@@ -433,10 +441,12 @@ public class AgentMemoryService {
             throw invalid("memory subject (principalId) is required");
         }
         List<AgentMemory> rows = status == MemoryStatus.ACTIVE
-                ? memories.findByPrincipalIdAndStatusAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-                        principalId, AgentMemory.STATUS_ACTIVE)
-                : memories.findByPrincipalIdAndStatusOrderByPinnedDescUpdatedAtDesc(
-                        principalId, AgentMemory.STATUS_ACTIVE);
+                ? memories
+                        .findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
+                                AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE)
+                : memories
+                        .findByOwnerKindAndPrincipalIdAndLifecycleStateOrderByPinnedDescUpdatedAtDesc(
+                                AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
         if (status == MemoryStatus.ALL) {
             return rows;
         }
