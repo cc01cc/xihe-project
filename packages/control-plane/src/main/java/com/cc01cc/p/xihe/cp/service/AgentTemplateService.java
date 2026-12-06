@@ -18,6 +18,7 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -45,6 +46,16 @@ public class AgentTemplateService {
 
     private static final Logger logger = LoggerFactory.getLogger(AgentTemplateService.class);
     private static final String DOMAIN = "agent-config";
+    /**
+     * task-1924: the four system guard template ids. Ownership of system assets follows the
+     * template id, not a free-form label, so an admin cannot mint a guard by writing
+     * {@code category=system} into an ordinary template.
+     */
+    private static final Set<String> SYSTEM_GUARD_TEMPLATE_IDS = Set.of(
+            "00000000-0000-4000-8000-0000000000c1",
+            "00000000-0000-4000-8000-0000000000c2",
+            "00000000-0000-4000-8000-0000000000c3",
+            "00000000-0000-4000-8000-0000000000c4");
     /**
      * task-873: the pre-MVP config vocabulary. Every one of these names is retired; a submission
      * that still carries one is refused with 400 instead of being silently accepted or rejected by
@@ -753,8 +764,93 @@ public class AgentTemplateService {
             if (hooks != null && !hooks.isNull()) {
                 HookAdvisorRegistry.validateSubscriptions(hooks);
             }
+            if (text(template, "category") != null && !SYSTEM_GUARD_TEMPLATE_IDS.contains(templateId)) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "Only a seeded system template may declare a category");
+            }
+            if (text(template, "template_kind") != null && !SYSTEM_GUARD_TEMPLATE_IDS.contains(templateId)) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "Only a seeded system template may declare template_kind");
+            }
+            JsonNode defaultGrants = template.get("default_grants");
+            if (defaultGrants != null) {
+                requireGrantArray(defaultGrants);
+            }
+            JsonNode subscriptions = template.get("trigger_subscriptions");
+            if (subscriptions != null) {
+                validateTriggerSubscriptions(subscriptions);
+            }
         }
         return templates.deepCopy();
+    }
+
+    private void requireGrantArray(JsonNode grants) {
+        if (!grants.isArray()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                    "default_grants must be an array of {actionClass, resource?}");
+        }
+        for (JsonNode atom : grants) {
+            if (!atom.isObject()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "each default_grants entry must be an object");
+            }
+            String actionClass = text(atom, "actionClass");
+            if (actionClass == null || actionClass.isBlank()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "default_grants[].actionClass must be a non-empty string");
+            }
+            String resource = text(atom, "resource");
+            if (resource != null && resource.isBlank()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "default_grants[].resource must be non-blank when present");
+            }
+        }
+    }
+
+    /**
+     * task-1924: validation only. `trigger_subscriptions` is the readable projection of the
+     * template's hooks; the execution source stays the frozen hooks document plus the durable
+     * subscription table. Each projection entry must name one closed event and an action pair the
+     * 1911 matrix allows, otherwise a template could advertise a subscription it can never project.
+     */
+    private void validateTriggerSubscriptions(JsonNode subscriptions) {
+        if (!subscriptions.isArray()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                    "trigger_subscriptions must be an array");
+        }
+        for (JsonNode entry : subscriptions) {
+            if (!entry.isObject()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "each trigger_subscriptions entry must be an object");
+            }
+            String eventName = text(entry, "eventType");
+            String handlerName = text(entry, "handlerKind");
+            String actionName = text(entry, "actionKind");
+            String advisorKind = text(entry, "advisorKind");
+            try {
+                TriggerTypes.EventType eventType = TriggerTypes.EventType.fromWire(eventName);
+                TriggerTypes.HandlerKind handlerKind = TriggerTypes.HandlerKind.fromWire(handlerName);
+                TriggerTypes.ActionKind actionKind = TriggerTypes.ActionKind.fromWire(actionName);
+                requireMatrixCompatible(eventType, handlerKind, actionKind);
+                if (advisorKind != null && (advisorKind.isBlank() || advisorKind.length() > 64)) {
+                    throw new IllegalArgumentException("advisorKind must be non-blank and <=64 chars");
+                }
+            } catch (IllegalArgumentException | NullPointerException invalid) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "trigger_subscriptions entry is not a valid closed-vocabulary subscription",
+                        invalid);
+            }
+        }
+    }
+
+    private static void requireMatrixCompatible(TriggerTypes.EventType eventType,
+                                                TriggerTypes.HandlerKind handlerKind,
+                                                TriggerTypes.ActionKind actionKind) {
+        if (handlerKind != TriggerTypes.requiredHandler(actionKind)
+                || !TriggerTypes.actionAllowed(actionKind, eventType)) {
+            throw new IllegalArgumentException(
+                    "handlerKind/actionKind is not allowed for " + eventType.wireName());
+        }
     }
 
     private JsonNode defaultSnapshot(UUID creatorId) {
@@ -865,6 +961,19 @@ public class AgentTemplateService {
         copyTextIfPresent(template, snapshot, "provider");
         copyTextIfPresent(template, snapshot, "model");
         snapshot.set("permissions", preset.get("permissions").deepCopy());
+        if (SYSTEM_GUARD_TEMPLATE_IDS.contains(templateId)) {
+            snapshot.put("category", "system");
+            copyTextIfPresent(template, snapshot, "template_kind");
+            if (template.has("enabled")) {
+                snapshot.put("enabled", template.path("enabled").asBoolean(false));
+            }
+            if (template.has("default_grants")) {
+                snapshot.set("default_grants", template.get("default_grants").deepCopy());
+            }
+            if (template.has("trigger_subscriptions")) {
+                snapshot.set("trigger_subscriptions", template.get("trigger_subscriptions").deepCopy());
+            }
+        }
         // PLAN-0625 D25-09 (Gap H): hooks are part of the capability face, and the template is the
         // declaration source of the preset guard's subscriptions. Without this copy the snapshot
         // dropped them and `AgentPrincipalService.createPrincipalFromTemplate` read a missing node
@@ -938,6 +1047,7 @@ public class AgentTemplateService {
 
     public record ResolvedTemplate(String sourceLayer, JsonNode snapshot) {}
     public record TemplateListView(String layer, UUID workspaceId, ArrayNode templates) {}
+
     private record ConfigScope(String layer, UUID userId, UUID workspaceId) {}
 }
 

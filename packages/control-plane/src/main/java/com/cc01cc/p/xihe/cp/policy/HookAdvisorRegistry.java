@@ -35,8 +35,20 @@ public class HookAdvisorRegistry {
     /** Approval creation event in the unified trigger vocabulary. */
     public static final String ACTION_APPROVAL_REQUESTED = "approval.requested";
 
-    /** The frozen action-class vocabulary. Exact match only — globs are rejected by ruling. */
-    public static final Set<String> ALLOWED_ACTION_CLASSES = Set.of(ACTION_APPROVAL_REQUESTED);
+    /**
+     * The frozen action-class vocabulary. Exact match only — globs are rejected by ruling.
+     *
+     * <p>task-1924: the four context/tool/skill/decision guard inputs are actual trigger events
+     * (V272 established the closed event catalog). A template may subscribe only to those four
+     * plus the approval fact; any other event remains an ordinary automation target and never a
+     * hook source.</p>
+     */
+    public static final Set<String> ALLOWED_ACTION_CLASSES = Set.of(
+            ACTION_APPROVAL_REQUESTED,
+            "user.question.asked",
+            "run.context.assembled",
+            "tool.surface.assembled",
+            "skill.surface.assembled");
 
     private final List<HookAdvisor> advisors;
 

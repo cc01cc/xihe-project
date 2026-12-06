@@ -116,6 +116,9 @@ Subscription 的必填身份为 `subscriptionId`、`workspaceId`、`owner`、`ev
 - `pathPrefixes` 只接受 Workspace-relative POSIX path，必须先规范化再比较。
 - `excludeActor=true` 表示 actor 与订阅 owner 相同的投递不产生副作用，用于阻断自触发。
 - advice 订阅由 principal hook 配置投影，不由普通 automation HTTP 面创建。
+- 系统守卫模板的 `trigger_subscriptions` 只是声明的只读投影，随模板版本校验；
+  真正落库的 advice 订阅在 principal 绑定 Workspace 后生成，四类守卫事件默认
+  `enabled=false`，只有 `approval.requested` 沿历史行为自动启用。
 - automation 订阅写面按 owner 当前 `AUTOMATION_SELF_MANAGE` 或 `AUTOMATION_MANAGE` 鉴权。
 
 事件可见性在求值时必须与订阅主体相交：

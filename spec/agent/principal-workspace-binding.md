@@ -92,13 +92,25 @@ D-2002 重新解析；模板来源或被复制 Agent 的 Owner 不自动继承�
 
 ### 守卫 Agent
 
-守卫是带 `origin=SYSTEM_PRESET` 来源的 Agent，分类由模板承载，能力由 grant
-定义，触发由 hooks 决定，启停沿用 Agent 生命周期。系统预置来源与守卫模板
-本身均不授予额外权限。
+守卫是系统资产的**模板**，分类由 `template_kind` 承载，能力由 `default_grants`
+定义，触发由 `hooks` 的 `advisors[].on` 决定；模板本身不授予额外权限，也不创建
+principal。四类模板（`decision_guard`、`context_guard`、`tool_guard`、`skill_guard`）
+在实例层 `agent-config` 的 `templates` 文档内 seed，ID 固定，旧 `守卫 Guard`
+模板 ID 已退役且不复活。
+
+每个模板附带只读投影 `trigger_subscriptions`，其事件闭集为
+`user.question.asked`、`approval.requested`、`run.context.assembled`、
+`tool.surface.assembled`、`skill.surface.assembled`。投影是声明与校验来源，
+执行仍只读 `hooks` 与 `trigger_subscriptions` 表，不另建守卫注册表。
+
+四类模板默认 `enabled=false`：从模板创建 principal 时，只有历史
+`approval.requested` 订阅自动启用；其余四类守卫事件只落 disabled 订阅，
+由显式生命周期启用（opt-in）后才生效。决策守卫同样默认关闭。
 
 守卫不得进入组织汇报链或成为可分派目标。旧审批守卫退役由 task-1907 承接；
-四类守卫的模板、grant 与触发实现由对应任务承接。不得新增
-`guard_policy`、`guard_kind` 或通用 `assignable` 主体字段。
+四类守卫的模板 seed、订阅投影与默认关闭由 task-1924 承接，advisor 执行由
+task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-1914/1915
+承接。不得新增 `guard_policy`、`guard_kind` 或通用 `assignable` 主体字段。
 
 ## scope 三档与三段授权（PLAN-0622 增补，实现状态 `partial`）
 

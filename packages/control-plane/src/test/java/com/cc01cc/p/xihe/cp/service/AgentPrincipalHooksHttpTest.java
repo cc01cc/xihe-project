@@ -10,6 +10,7 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.policy.AccessScope;
+import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
@@ -380,6 +381,42 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(readJson(HOOKS_JSON),
                 principalRepository.findById(principalId).orElseThrow().getHooks(),
                 "none of the rejected bodies may change the stored document");
+    }
+
+    /**
+     * task-1924: a template may now declare the four guard events. Their durable projection must
+     * start disabled (opt-in only); the historical approval fact keeps its auto-enable so existing
+     * approval-guard traffic does not regress.
+     */
+    @Test
+    void guardEventSubscriptionsAreProjectedDisabledWhileApprovalStaysEnabled() {
+        fixture();
+        String hooks = "{\"advisors\":["
+                + "{\"kind\":\"decision-guard\",\"on\":[\"user.question.asked\",\"approval.requested\"]},"
+                + "{\"kind\":\"context-guard\",\"on\":[\"run.context.assembled\"]},"
+                + "{\"kind\":\"tool-guard\",\"on\":[\"tool.surface.assembled\"]},"
+                + "{\"kind\":\"skill-guard\",\"on\":[\"skill.surface.assembled\"]}]}";
+        UUID principalId = createPrincipal("FourGuardEventsAgent", hooks);
+        bindToWorkspace(principalId);
+
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+                SELECT event_type, enabled
+                FROM trigger_subscriptions
+                WHERE owner_principal_kind = 'agent' AND owner_principal_id = ?
+                  AND handler_kind = 'advice' AND action_kind = 'advise'
+                """, principalId);
+        assertEquals(5, rows.size(), "one durable advice row per declared event: " + rows);
+        for (Map<String, Object> row : rows) {
+            String eventType = String.valueOf(row.get("event_type"));
+            String enabled = String.valueOf(row.get("enabled"));
+            if (HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED.equals(eventType)) {
+                assertEquals("true", enabled,
+                        "the historical approval fact must keep auto-enabling: " + rows);
+            } else {
+                assertEquals("false", enabled,
+                        "a guard event is opt-in and must start disabled: " + eventType + " " + rows);
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------

@@ -437,6 +437,29 @@
         "presetId": {
           "$ref": "#/$defs/uuid"
         },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/permission"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "trigger_subscriptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/triggerSubscription"
+          }
+        },
         "hooks": {
           "$ref": "#/$defs/hookSubscriptions"
         }
@@ -481,6 +504,35 @@
             "type": "string",
             "minLength": 1
           }
+        }
+      }
+    },
+    "triggerSubscription": {
+      "description": "task-1924: readable projection of a template's hook declaration. The projection is not an execution source; execution reads hooks + trigger_subscriptions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventType",
+        "handlerKind",
+        "actionKind"
+      ],
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "handlerKind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actionKind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "advisorKind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
         }
       }
     }

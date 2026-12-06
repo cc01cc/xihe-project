@@ -163,7 +163,7 @@ class WorkspaceAgentBindableCandidatesTest {
     @DisplayName("a system preset is an ordinary bind candidate and keeps its origin")
     void systemPresetPrincipalIsAnOrdinaryWorkspaceCandidate() {
         AgentPrincipal systemPreset = TestAgentPrincipals.newPresetGuardPrincipal(actor,
-                AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID);
+                "00000000-0000-4000-8000-0000000000a2");
         systemPreset.setId(UUID.randomUUID());
         systemPreset.setName("system-preset-principal");
         systemPreset.setCreatedByUserId(actor.toString());

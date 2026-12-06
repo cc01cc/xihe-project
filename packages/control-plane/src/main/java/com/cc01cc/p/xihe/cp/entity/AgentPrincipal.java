@@ -62,15 +62,9 @@ public class AgentPrincipal {
     @Column(name = "disabled_at")
     private Instant disabledAt;
 
-    /**
-     * Provenance only: USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard
-     * preset. Both are organization members.
-     */
+    /** Provenance only: USER = an ordinary organization member; SYSTEM_PRESET = a system asset. */
     public static final String ORIGIN_USER = "USER";
     public static final String ORIGIN_SYSTEM_PRESET = "SYSTEM_PRESET";
-
-    /** PLAN-0625 task-92: the guard template seeded in the instance agent-config config (V95/V98). */
-    public static final String BUILTIN_GUARD_PRESET_TEMPLATE_ID = "00000000-0000-4000-8000-0000000000a2";
 
     @jakarta.persistence.Column(name = "origin", nullable = false, length = 16)
     private String origin = ORIGIN_USER;
