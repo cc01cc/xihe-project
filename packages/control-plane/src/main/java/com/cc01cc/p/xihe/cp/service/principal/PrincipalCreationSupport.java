@@ -43,32 +43,23 @@ class PrincipalCreationSupport {
         AgentTemplateService.ResolvedTemplate resolved = s.agentTemplateService.resolveForCreation(
                 actorUserId, null, templateId);
         String resolvedTemplateId = s.lifecycle.optionalText(resolved.snapshot(), "templateId");
-        // PLAN-0625 task-92 (D25-09): the builtin preset template is what makes a row a preset guard
-        // (origin + preset_id), and the template's own hooks document is the DEFAULT subscription.
-        boolean builtinPreset = "instance".equals(resolved.sourceLayer())
-                && AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID.equals(resolvedTemplateId);
-        String authorizationAction;
-        if (builtinPreset) {
-            // A system preset is an organization member like any other agent, but creating this
-            // builtin guard remains an instance-management operation. The ordinary create face is
-            // the only face; the action atom decides whether this caller may install the preset.
-            s.lifecycle.requireUserAction(actorId, ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
-                    "*", null);
-            authorizationAction = ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS;
-        } else {
-            UUID workspaceContext = currentWorkspaceContext();
-            // PLAN-0750 M1 (G1/G2): the gate reports the atom it authorized with, so the durable audit
-            // names the real source instead of a hard-coded workspace-administration action.
-            authorizationAction = requireCreationAction(actorId, workspaceContext);
-        }
+        // task-1907/D25-09: the retired approval-guard preset no longer grants provenance through
+        // this path. The template's own hooks document is still the DEFAULT subscription, but a row
+        // is no longer a preset guard just because it resolved to the old builtin template id: that
+        // template is deleted (V271), so the dead branch would only resurrect SYSTEM_PRESET
+        // provenance for a template nobody can subscribe to. Origin and preset id come from the
+        // caller; task-1924 seeds the four replacement system templates with their own provenance.
+        UUID workspaceContext = currentWorkspaceContext();
+        // PLAN-0750 M1 (G1/G2): the gate reports the atom it authorized with, so the durable audit
+        // names the real source instead of a hard-coded workspace-administration action.
+        String authorizationAction = requireCreationAction(actorId, workspaceContext);
         JsonNode templateHooks = resolved.snapshot().path("hooks");
         JsonNode effectiveHooks = hooks != null ? hooks
                 : (templateHooks.isMissingNode() || templateHooks.isNull()) ? null : templateHooks.deepCopy();
         return createPrincipal(actorUserId, name, resolvedTemplateId, resolved.snapshot(),
                 defaultModelProvider, defaultModelName, allowedModels, effectiveHooks,
-                builtinPreset ? AgentPrincipal.ORIGIN_SYSTEM_PRESET
-                        : origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin,
-                builtinPreset ? resolvedTemplateId : presetId, roleIds, authorizationAction);
+                origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin,
+                presetId, roleIds, authorizationAction);
     }
 
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
