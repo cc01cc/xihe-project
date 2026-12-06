@@ -224,6 +224,7 @@ assignDomain('security', [
   'tool_settings',
   'decision_guard_profiles',
   'decision_ledger',
+  'guard_surface_applications',
 ]);
 
 const direct = (keys = ['workspace_id']) => ({ kind: 'direct', keys });
@@ -233,6 +234,7 @@ assignScope(direct(), [
   'calendar_reminder_configs',
   'chat_runs',
   'collab_decisions',
+  'guard_surface_applications',
   'context_events',
   'context_projections',
   'context_source_hashes',

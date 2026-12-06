@@ -57,9 +57,9 @@
     }
   },
   "migrationInventory": {
-    "count": 259,
-    "latest": "V276__task1924_guard_template_presets.sql",
-    "liveTableCount": 150,
+    "count": 261,
+    "latest": "V278__task1912_guard_surface_applications.sql",
+    "liveTableCount": 151,
     "retiredTableCount": 13,
     "renameCount": 8,
     "retiredTables": [
@@ -1108,11 +1108,19 @@
       },
       {
         "name": "V275__task1909_org_unit_kind.sql",
-        "sha256": "183e7599a6f0d324d21ed823dc7f4211c1c32d764d2a8a52314a0009aa2fa728"
+        "sha256": "b3de61d5ee36453365b3520c496611247c9883cdb32ce12618ba23b02e369870"
       },
       {
         "name": "V276__task1924_guard_template_presets.sql",
         "sha256": "646f257fa44fab66563d178c5d195040a88fad0352cb66b64b6681179d0eb642"
+      },
+      {
+        "name": "V277__task1920_calendar_subject_partition.sql",
+        "sha256": "08111220ec3dc0a38990b9358d4afa8a4ff7602018859ce3dd961b963e38ba5c"
+      },
+      {
+        "name": "V278__task1912_guard_surface_applications.sql",
+        "sha256": "e08afbfe478d361ed6cea20b9843bf59fcde9bc51ff305071a3b829f287c0105"
       }
     ]
   },
@@ -1250,7 +1258,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "259 Flyway files produce 150 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "261 Flyway files produce 151 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -2147,6 +2155,29 @@
           "source": "V213__collab_calendar.sql"
         },
         {
+          "name": "idx_calendar_events_subject_occurrence",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "subject_user_id",
+            "occurrence_key"
+          ],
+          "predicate": "subject_user_id IS NOT NULL",
+          "source": "V277__task1920_calendar_subject_partition.sql"
+        },
+        {
+          "name": "idx_calendar_events_subject_window",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "subject_user_id",
+            "starts_at",
+            "ends_at"
+          ],
+          "predicate": "subject_user_id IS NOT NULL",
+          "source": "V277__task1920_calendar_subject_partition.sql"
+        },
+        {
           "name": "idx_calendar_events_workspace_busy",
           "unique": false,
           "method": "btree",
@@ -2157,18 +2188,21 @@
           ],
           "predicate": "workspace_id IS NOT NULL AND view_kind = 'schedule' AND status = 'accepted' AND availability <> 'free'",
           "source": "V213__collab_calendar.sql"
-        }
-      ],
-      "uniqueConstraints": [
+        },
         {
           "name": "uq_calendar_events_occurrence",
+          "unique": true,
+          "method": "btree",
           "columns": [
-            "owner_user_id",
+            "calendar_id",
+            "COALESCE(subject_user_id, owner_user_id)",
             "occurrence_key"
           ],
-          "source": "V213__collab_calendar.sql"
+          "predicate": null,
+          "source": "V277__task1920_calendar_subject_partition.sql"
         }
       ],
+      "uniqueConstraints": [],
       "transactionBoundaries": [
         "calendar-reminder-projection"
       ]
@@ -3830,6 +3864,65 @@
         }
       ],
       "uniqueConstraints": [],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "guard_surface_applications",
+      "domain": "security",
+      "createdIn": "V278__task1912_guard_surface_applications.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "direct",
+        "keys": [
+          "workspace_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_guard_surface_run",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "run_id",
+            "applied_at DESC",
+            "id DESC"
+          ],
+          "predicate": null,
+          "source": "V278__task1912_guard_surface_applications.sql"
+        },
+        {
+          "name": "idx_guard_surface_session_applied",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "session_id",
+            "applied_at DESC"
+          ],
+          "predicate": "status = 'applied'",
+          "source": "V278__task1912_guard_surface_applications.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_guard_surface_delivery",
+          "columns": [
+            "delivery_id"
+          ],
+          "source": "V278__task1912_guard_surface_applications.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {
