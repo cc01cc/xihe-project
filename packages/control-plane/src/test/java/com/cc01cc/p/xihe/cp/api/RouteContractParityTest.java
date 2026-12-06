@@ -185,6 +185,24 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         // silently documenting it in a parallel contract file.
         KNOWN_GAPS.put("/api/v1/harness/imports", "task-1819");
 
+        // task-2010 (D-2006): the single-notebook surface is live in CP while the contract owner
+        // (task-2009 B2) has not opened the scratchpad window yet. The retired multi-note paths are
+        // the mirrored half of the same debt: still documented, no longer served. Delete all twelve
+        // entries when task-2009 lands the notebook contract and drops the /notes paths.
+        // Keys are shapes (no METHOD): see notExempt/intersectShapes.
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/export", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/read", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/{}/admin-read", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/append", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/clear", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/import", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/replace-range", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notes", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}/recover", "task-2009");
+        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}/admin-read", "task-2009");
+
         // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path
         //      升级抓到的两条债（setWorkspaceAgentCap 轴错位、files/{fileId} 的 delete 残留）

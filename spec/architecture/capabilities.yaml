@@ -624,7 +624,7 @@ capabilities:
     javaPackages:
       - "com.cc01cc.p.xihe.cp.scratchpad"
     ownedTables:
-      - scratchpad_notes
+      - scratchpad_notebooks
     apis: []
     events: { produced: [], consumed: [] }
     allowedDependencies:
