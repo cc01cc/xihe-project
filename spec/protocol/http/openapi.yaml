@@ -1471,6 +1471,27 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN — the caller lacks the tier authority; or GUARD_HOOKS_IMMUTABLE — a preset guard owns its subscriptions through the template, not the API; or GUARD_CONTEXT_POLICY_IMMUTABLE — a preset guard is a system asset, so its memory policy is not a user setting', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: AGENT_PRINCIPAL_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-principals/{principalId}/governance:
+    get:
+      tags: [agent]
+      operationId: getAgentPrincipalGovernance
+      summary: Read Agent governance and privacy-safe participation summaries
+      description: >-
+        task-1995: returns Agent governance fields, workspace binding, participation counts,
+        delegated-session counts, and run summaries for sessions the caller may read. Unreadable
+        sessions remain counted but expose no title; run summaries never include prompts, messages,
+        or tool results. Access is limited to the Agent Owner, workspace governance readers, or a
+        holder of AGENT_GOVERNANCE_READ for this Agent resource.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Agent governance projection, content: { application/json: { schema: { $ref: '#/components/schemas/AgentGovernanceView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/agent-principals/{principalId}/sessions:
     get:
       tags: [agent]
@@ -10723,7 +10744,7 @@ components:
       type: object
       required:
         [principalId, createdAt, origin, defaultModelProvider, defaultModelName, allowedModels,
-         systemPrompt, presetIds]
+         systemPrompt, presetIds, dataPartition, contentVisibilityPolicy]
       properties:
         principalId: { type: string, format: uuid }
         templateId: { type: [string, 'null'], format: uuid }
@@ -10736,6 +10757,14 @@ components:
             USER = an ordinary organization member created by a human. SYSTEM_PRESET = the builtin
             guard preset; its preset_id is set together with this provenance. This is the only
             system/user discriminator; there is no ownership column.
+        dataPartition:
+          type: string
+          enum: [principal, acting_user, workspace]
+          description: 'task-1910: the data owner partition for resources consumed by this Agent. The create response reports the stored server default; clients cannot set this field here.'
+        contentVisibilityPolicy:
+          type: string
+          enum: [owner_metadata_only, owner_content_with_consent, owner_content_always, break_glass_only]
+          description: 'task-1910: the stored content visibility policy. The create response reports the server default; clients cannot set this field here.'
         defaultModelProvider: { type: [string, 'null'] }
         defaultModelName: { type: [string, 'null'] }
         allowedModels:
@@ -10758,7 +10787,7 @@ components:
       type: object
       required:
         [principalId, name, createdAt, origin, defaultModelProvider, defaultModelName,
-         allowedModels, systemPrompt, acceptsDelegation]
+         allowedModels, systemPrompt, acceptsDelegation, dataPartition, contentVisibilityPolicy]
       properties:
         principalId: { type: string, format: uuid }
         name: { type: string }
@@ -10795,6 +10824,71 @@ components:
             task-1889: target-side consent. true (the default) means another caller may select this
             Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop.
             This is governance on the target, never a caller grant and never CLONE.
+        dataPartition:
+          type: string
+          enum: [principal, acting_user, workspace]
+          description: 'task-1910: the resource data-owner partition; this is server-owned governance state.'
+        contentVisibilityPolicy:
+          type: string
+          enum: [owner_metadata_only, owner_content_with_consent, owner_content_always, break_glass_only]
+          description: 'task-1910: the policy governing Agent Owner visibility into user-partition content.'
+    AgentGovernanceView:
+      type: object
+      additionalProperties: false
+      required: [principalId, name, ownerUserId, disabled, disabledAt, origin, defaultModelProvider, defaultModelName, acceptsDelegation, binding, participationCounts, sessions, delegatedSessionCounts, runs]
+      properties:
+        principalId: { type: string, format: uuid }
+        name: { type: string }
+        ownerUserId: { type: [string, 'null'], format: uuid }
+        disabled: { type: boolean }
+        disabledAt: { type: [string, 'null'], format: date-time }
+        origin: { type: string, enum: [USER, SYSTEM_PRESET] }
+        defaultModelProvider: { type: [string, 'null'] }
+        defaultModelName: { type: [string, 'null'] }
+        acceptsDelegation: { type: boolean }
+        binding: { $ref: '#/components/schemas/AgentGovernanceBinding' }
+        participationCounts: { $ref: '#/components/schemas/PrincipalSessionCounts' }
+        sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }
+        delegatedSessionCounts: { $ref: '#/components/schemas/AgentDelegatedSessionCounts' }
+        runs: { type: array, items: { $ref: '#/components/schemas/AgentGovernanceRunSummary' } }
+    AgentGovernanceBinding:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, bound, capSource]
+      properties:
+        workspaceId: { type: string, format: uuid }
+        bound: { type: boolean }
+        capSource: { type: [string, 'null'] }
+    PrincipalSessionCounts:
+      type: object
+      additionalProperties: false
+      required: [all, primary, member, guard]
+      properties:
+        all: { type: integer, minimum: 0 }
+        primary: { type: integer, minimum: 0 }
+        member: { type: integer, minimum: 0 }
+        guard: { type: integer, minimum: 0 }
+    AgentDelegatedSessionCounts:
+      type: object
+      additionalProperties: false
+      required: [all, direct]
+      properties:
+        all: { type: integer, minimum: 0 }
+        direct: { type: integer, minimum: 0 }
+    AgentGovernanceRunSummary:
+      type: object
+      additionalProperties: false
+      required: [runId, sessionId, status, startedAt, finishedAt, trigger, origin, parentRunId, errorCode]
+      properties:
+        runId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        status: { type: string }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        trigger: { type: [string, 'null'] }
+        origin: { type: [string, 'null'] }
+        parentRunId: { type: [string, 'null'], format: uuid }
+        errorCode: { type: [string, 'null'] }
     AgentPrincipalListResponse: { type: object, required: [principals], properties: { principals: { type: array, items: { $ref: '#/components/schemas/AgentPrincipalView' } } } }
     AgentPrincipalUpdateRequest: { type: object, additionalProperties: false, minProperties: 1, description: 'PLAN-0625 M2 (D25-14) + PLAN-0629 M1 (D29-21) + PLAN-0630 M1: the subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. task-413 (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. task-1889: acceptsDelegation is the target-side consent boolean; absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does not replace CLONE. No new authority: the write gate is unchanged.', properties: { systemPrompt: { type: [string, 'null'], description: 'task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.' }, defaultModelProvider: { type: [string, 'null'], description: 'task-413: model intent provider half; both-or-neither with defaultModelName on the merged result. null clears (only legal together with defaultModelName null).' }, defaultModelName: { type: [string, 'null'], description: 'task-413: model intent model half; both-or-neither with defaultModelProvider on the merged result. null clears (only legal together with defaultModelProvider null).' }, allowedModels: { type: [array, 'null'], items: { type: object, required: [provider, model], additionalProperties: false, properties: { provider: { type: string }, model: { type: string } } }, description: 'task-413: optional allow-list of {provider, model}; every entry needs both halves, an empty array or null clears the column. The principal declares intent only and never holds a connection (PLAN-0622 §2).' }, hooks: { type: [object, 'null'], description: 'D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire.' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 D29-25/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. task-16: the same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).' }, delegationPolicy: { type: [object, 'null'], description: 'PLAN-0630 M1: the delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a delegation tree is ever read; a sub-agent own limits are inert as a subagent.' }, acceptsDelegation: { type: boolean, description: 'task-1889: target-side spawn consent. true (default) allows others to select this Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop. Only the Agent Owner, instance administrator, or a workspace OWNER with MANAGE_WORKSPACE_AGENTS may write it; the Agent itself and ordinary members cannot. It is governance on the target, never a caller grant and never CLONE.' } } }
     AgentPrincipalUpdateView: { type: object, required: [principalId, hooks, contextPolicy, delegationPolicy, defaultModelProvider, defaultModelName, allowedModels, systemPrompt, acceptsDelegation], description: 'PLAN-0625 M2 + PLAN-0629 M1 + PLAN-0630 M1 + task-413 + task-1889: every persisted document, the model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.', properties: { principalId: { type: string, format: uuid }, systemPrompt: { type: [string, 'null'], description: 'task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.' }, defaultModelProvider: { type: [string, 'null'], description: 'The stored model intent provider; null when unset / after a clear.' }, defaultModelName: { type: [string, 'null'], description: 'The stored model intent model; null when unset / after a clear.' }, allowedModels: { type: [array, 'null'], items: { type: object, properties: { provider: { type: string }, model: { type: string } } }, description: 'The stored allow-list, normalized (trimmed, empty list stored as null).' }, hooks: { type: [object, 'null'], description: 'The stored subscription document; null when none / after a clear.' }, contextPolicy: { type: [object, 'null'], description: 'The stored memory policy; null when none / after a clear.' }, delegationPolicy: { type: [object, 'null'], description: 'The stored delegation budget; null when none / after a clear (code defaults then apply).' }, acceptsDelegation: { type: boolean, description: 'task-1889: the stored target-side spawn consent. true by default; false refuses a spawn with TARGET_REFUSED before any approval stop.' } } }

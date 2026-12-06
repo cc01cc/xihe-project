@@ -118,6 +118,8 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertFalse(body.containsKey("scope"),
                 "D-174 removed the principal tier from the wire (no `scope` in AgentPrincipalView)");
         assertEquals("USER", body.get("origin"));
+        assertEquals("principal", body.get("dataPartition"));
+        assertEquals("owner_metadata_only", body.get("contentVisibilityPolicy"));
         assertFalse(body.containsKey("ownerUserId"));
         assertFalse(body.containsKey("ownership"));
         // task-1002 (follow-up of task-974 / R35): the persona key is part of the create echo.
@@ -168,6 +170,18 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals(principalId.toString(), jdbcTemplate.queryForObject(
                 "SELECT resource_id FROM audit_logs WHERE action = 'agent_principal_created' AND user_id = ?::uuid",
                 String.class, userId));
+    }
+
+    @Test
+    void createEchoExposesDefaultUserDataPolicies() {
+        fixture();
+        addGrant("MANAGE_WORKSPACE_AGENTS", "*");
+
+        ResponseEntity<Map> created = create(Map.of("name", "UserDataPoliciesAgent"), workspaceId);
+
+        assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
+        assertEquals("principal", created.getBody().get("dataPartition"));
+        assertEquals("owner_metadata_only", created.getBody().get("contentVisibilityPolicy"));
     }
 
     @Test

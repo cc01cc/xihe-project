@@ -19,6 +19,14 @@ import java.util.UUID;
 @Table(name = "agent_principals")
 public class AgentPrincipal {
 
+    public static final String DATA_PARTITION_PRINCIPAL = "principal";
+    public static final String DATA_PARTITION_ACTING_USER = "acting_user";
+    public static final String DATA_PARTITION_WORKSPACE = "workspace";
+    public static final String CONTENT_VISIBILITY_OWNER_METADATA_ONLY = "owner_metadata_only";
+    public static final String CONTENT_VISIBILITY_OWNER_CONTENT_WITH_CONSENT = "owner_content_with_consent";
+    public static final String CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS = "owner_content_always";
+    public static final String CONTENT_VISIBILITY_BREAK_GLASS_ONLY = "break_glass_only";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", columnDefinition = "uuid")
@@ -41,6 +49,12 @@ public class AgentPrincipal {
     /** D-2002: the one accountable human. Provenance ({@link #createdByUserId}) is not ownership. */
     @Column(name = "agent_owner_user_id", nullable = false, columnDefinition = "uuid")
     private UUID agentOwnerUserId;
+
+    @Column(name = "data_partition", nullable = false)
+    private String dataPartition = DATA_PARTITION_PRINCIPAL;
+
+    @Column(name = "content_visibility_policy", nullable = false)
+    private String contentVisibilityPolicy = CONTENT_VISIBILITY_OWNER_METADATA_ONLY;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -145,6 +159,14 @@ public class AgentPrincipal {
 
     public UUID getAgentOwnerUserId() { return agentOwnerUserId; }
     public void setAgentOwnerUserId(UUID agentOwnerUserId) { this.agentOwnerUserId = agentOwnerUserId; }
+
+    public String getDataPartition() { return dataPartition; }
+    public void setDataPartition(String dataPartition) { this.dataPartition = dataPartition; }
+
+    public String getContentVisibilityPolicy() { return contentVisibilityPolicy; }
+    public void setContentVisibilityPolicy(String contentVisibilityPolicy) {
+        this.contentVisibilityPolicy = contentVisibilityPolicy;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

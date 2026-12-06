@@ -29,6 +29,8 @@ public final class AgentPrincipalWireView {
                 ? principal.getTemplateSnapshot().path("templateName").asText() : null);
         result.put("createdAt", principal.getCreatedAt().toString());
         result.put("origin", principal.getOrigin());
+        result.put("dataPartition", principal.getDataPartition());
+        result.put("contentVisibilityPolicy", principal.getContentVisibilityPolicy());
         result.put("defaultModelProvider", principal.getDefaultModelProvider());
         result.put("defaultModelName", principal.getDefaultModelName());
         result.put("allowedModels", JacksonNodeExit.toDocument(objectMapper, principal.getAllowedModels()));
@@ -66,6 +68,8 @@ public final class AgentPrincipalWireView {
         result.put("systemPrompt", view.systemPrompt());
         // task-1889: target-side consent is part of the governance read, not a workspace setting.
         result.put("acceptsDelegation", view.acceptsDelegation());
+        result.put("dataPartition", view.dataPartition());
+        result.put("contentVisibilityPolicy", view.contentVisibilityPolicy());
         return result;
     }
 

@@ -164,11 +164,11 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         Map<String, Object> row = personalPrincipalRow(principalId);
         assertEquals(plainJson(POLICY_JSON), row.get("contextPolicy"),
                 "GET /agent-principals projects the memory policy: " + row);
+        assertEquals(java.util.List.of("principal", "owner_metadata_only"),
+                java.util.List.of(row.get("dataPartition"), row.get("contentVisibilityPolicy")));
     }
 
-    // --- task-423: the user-face LIST projection carries the allow-list too ---------------------
-    // Same shared projection as the instance face (AgentPrincipalWireView#principalView, D-932),
-    // pinned here so ui-2's edit comparison has a guaranteed contract on both faces.
+    // LIST shares AgentPrincipalWireView with the instance face (D-932).
 
     @Test
     void patchStoresAllowedModelsAndTheListSurfaceProjectsIt() {

@@ -61,6 +61,11 @@ Agent Owner 对用户分区默认只读治理元数据；正文需要用户授�
 - Agent 私有分区归 Agent principal；其 Owner 可读该分区正文。
 - 用户分区归用户；Agent Owner 默认只读治理元数据。
 - 用户授权可开放指定正文；break-glass 必须填写原因、留 durable audit 并通知用户。
+- `owner_metadata_only` 只允许 Owner 读取治理元数据，不返回用户分区正文。
+- `owner_content_always` 允许 Owner 读取用户分区正文；每次读取都留审计并通知目标用户。
+- `owner_content_with_consent` 要求目标用户对该 Agent 和具体资源有有效同意；同意可撤销并设过期时间。
+- `break_glass_only` 允许 Owner 对单个资源逐次申请读取；每次必须提供原因并通过 `AGENT_OWNER_BREAK_GLASS`。
+- 所有允许的 Owner 用户分区正文读取都写 durable audit 和 durable 通知，不随可见性策略关闭。
 - Workspace 分区按 Workspace membership、资源授权与 grant 判定。
 - `agent_owner_user_id` 本身不扩大 Workspace 或用户分区的内容可见性。
 
@@ -251,3 +256,24 @@ UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}
 - 边界：Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 只表达 owner/visibility，不授权 Agent。
 - 反例：运行期按主体当前 grants 重算会话 cap，或让 snapshot 随 grants 漂移。
 - 被否掉的替代方案：把 snapshot 当活配置——绑定后的权限变更会静默改写已有会话的授权面。
+
+### user-partition-owner-access
+
+- 裁定：Agent Owner 对用户分区正文按目标用户与具体资源逐次授权、审计和通知。
+  审计或通知任一无法持久化时，内容不得返回。
+- 边界：目标用户和资源身份由受保护资源的服务端记录派生。
+  客户端不得提交 `acting_for_user_id` 或替换目标用户。
+  `owner_content_with_consent` 的同意绑定 Agent、目标用户和具体资源，可撤销且有过期时间。
+  `break_glass_only` 每次读取都需要原因和 `AGENT_OWNER_BREAK_GLASS`。
+  所有策略允许的 Owner 正文读取都写 durable audit 和 durable 通知。
+  通知收件人从资源记录派生，读取面从认证主体派生。
+  通知只含访问元数据，不含正文或 secret。
+  通知与审计复用现有 `human_notifications` / `audit_logs`。
+  安全通知以审计记录和收件人为来源；触发通知的既有来源语义保持不变。
+  用户通道提示仅是提交后的刷新提示，durable 通知记录才是事实源。
+  Agent Owner 读取不使用 `on_behalf_of_user_id` 表示 Agent 代用户操作。
+- 反例：用 `session_temporary_grants` 给用户分区发通用时间窗；从请求体取目标用户；
+  只发在线 SSE 而不落 durable 通知；或在审计/通知提交失败后仍返回正文。
+- 被否掉的替代方案：独立 break-glass 请求回执签发通用权限窗口。
+  该回执没有资源读取点可消费，容易被 UI 或调用方误认为已获授权。
+  最终读取必须发生在具体资源操作中；MVP 未发布，不保留请求回执别名或双路径。

@@ -169,7 +169,9 @@ class PrincipalReadSupport {
                 principal.getHooks() == null ? null : principal.getHooks().deepCopy(),
                 principal.getContextPolicy() == null ? null : principal.getContextPolicy().deepCopy(),
                 s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"),
-                principal.isAcceptsDelegation());
+                principal.isAcceptsDelegation(),
+                principal.getDataPartition(),
+                principal.getContentVisibilityPolicy());
     }
 
     public boolean isCreatedBy(UUID principalId, UUID userId) {

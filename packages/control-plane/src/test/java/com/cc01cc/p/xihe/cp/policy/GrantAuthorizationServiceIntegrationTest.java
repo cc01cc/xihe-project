@@ -5,12 +5,13 @@ import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.Session;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,7 +46,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -111,12 +112,16 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private AgentRunTokenService agentRunTokens;
+
     private String userId;
     /** task-81 / G-2：共用前置里的读会话 id（{@link #seedPrefixFixture()} 填）。 */
     private String prefixSessionId;
     private UUID workspaceId;
     private UUID unjoinedWorkspaceId;
     private UUID principalId;
+    private UUID actingOwnerBId;
     private UUID parentRunId;
     private final List<UUID> sessionIds = new ArrayList<>();
     private final List<UUID> chatRunIds = new ArrayList<>();
@@ -128,6 +133,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
 
     @AfterEach
     void cleanFixtures() {
+        SecurityContextHolder.clearContext();
         // PLAN-0625: the instance agent-config rows are product seeds (V97/V98). The fixture appends
         // to them, so the shared rows are restored byte-identical before the fixture's own rows go.
         mergedConfigOriginals.forEach((id, originalValue) -> configJpaRepository.findById(id).ifPresent(row -> {
@@ -138,9 +144,13 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         configJpaRepository.deleteAllById(configIds);
         grantRepository.deleteAllById(grantIds);
         if (parentRunId != null) {
+            jdbcTemplate.update("DELETE FROM agent_run_tokens WHERE run_id = ?", parentRunId);
             chatRunRepository.deleteById(parentRunId);
         }
-        chatRunIds.forEach(chatRunRepository::deleteById);
+        chatRunIds.forEach(runId -> {
+            jdbcTemplate.update("DELETE FROM agent_run_tokens WHERE run_id = ?", runId);
+            chatRunRepository.deleteById(runId);
+        });
         sessionIds.forEach(sessionRepository::deleteById);
         workspaceAgentRepository.deleteAllById(workspaceAgentIds);
         if (principalId != null) {
@@ -158,6 +168,81 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));
         }
+        if (actingOwnerBId != null) {
+            grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
+                    "user", actingOwnerBId));
+            userRepository.deleteById(actingOwnerBId);
+        }
+    }
+
+    @Test
+    void actingUserGrantsNarrowAgentPermissionsForTheVerifiedSessionOwner() {
+        User ownerA = userRepository.saveAndFlush(new User(
+                "acting-a-" + UUID.randomUUID() + "@test.local", "hash", "Acting A"));
+        userId = ownerA.getId().toString();
+        Workspace workspace = workspaceFixture.createOwnedWorkspace(
+                "Acting-user grant workspace", userId);
+        workspaceId = workspace.getId();
+        workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
+
+        User ownerB = userRepository.saveAndFlush(new User(
+                "acting-b-" + UUID.randomUUID() + "@test.local", "hash", "Acting B"));
+        actingOwnerBId = ownerB.getId();
+        workspaceFixture.bindWorkspaceRole(workspaceId.toString(), actingOwnerBId.toString(),
+                WorkspaceRole.VIEWER);
+        grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("user", ownerA.getId()));
+        grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("user", ownerB.getId()));
+        addGrant("user", ownerA.getId(), GrantSources.ASSIGNED, null, null, atoms("write"));
+        addGrant("user", ownerB.getId(), GrantSources.ASSIGNED, null, null, atoms("read"));
+
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(ownerA.getId());
+        principal.setName("Acting-user Agent");
+        principal.setCreatedByUserId(userId);
+        principal.setDataPartition(AgentPrincipal.DATA_PARTITION_ACTING_USER);
+        principal.setTemplateSnapshot(objectMapper.createObjectNode());
+        principalId = agentPrincipalRepository.saveAndFlush(principal).getId();
+        bindPrincipal(workspaceId, atoms("write"));
+        addGrant(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
+                GrantSources.ASSIGNED, null, null, atoms("write"));
+
+        Session sessionA = saveAgentSession(workspaceId, userId, "Acting A", atoms("write"));
+        Session sessionB = saveAgentSession(workspaceId, actingOwnerBId.toString(),
+                "Acting B", atoms("write"));
+        sessionParticipantService.ensureOwnerParticipant(sessionA.getId(), userId);
+        sessionParticipantService.ensureOwnerParticipant(sessionB.getId(), actingOwnerBId.toString());
+        ChatRun runA = saveActingRun(sessionA, ownerA.getId());
+        ChatRun runB = saveActingRun(sessionB, actingOwnerBId);
+        AgentRunTokenService.IssuedToken tokenA = agentRunTokens.issue(
+                runA.getId(), sessionA.getId(), workspaceId, principalId,
+                AgentRunTokenService.ISSUER_DISPATCH);
+        AgentRunTokenService.IssuedToken tokenB = agentRunTokens.issue(
+                runB.getId(), sessionB.getId(), workspaceId, principalId,
+                AgentRunTokenService.ISSUER_DISPATCH);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                AgentRunTokenAuthentication.of(tokenA.context()));
+        assertTrue(grantAuthorizationService.allows(
+                request(workspaceId, userId, sessionA, "write", "src/main.java"),
+                runA.getId().toString()),
+                "the Agent's grants intersect with owner A's write grant");
+
+        SecurityContextHolder.getContext().setAuthentication(
+                AgentRunTokenAuthentication.of(tokenB.context()));
+        assertFalse(grantAuthorizationService.allows(
+                request(workspaceId, actingOwnerBId.toString(), sessionB, "write", "src/main.java"),
+                runB.getId().toString()),
+                "owner A's write grant must not be reused for owner B's run");
+        assertFalse(grantAuthorizationService.allows(
+                request(workspaceId, actingOwnerBId.toString(), sessionB, "write", "src/main.java"),
+                runA.getId().toString()),
+                "a request carrying run B's owner and Session cannot claim run A");
+
+        SecurityContextHolder.getContext().setAuthentication(
+                AgentRunTokenAuthentication.of(tokenA.context()));
+        assertFalse(grantAuthorizationService.allows(
+                request(workspaceId, actingOwnerBId.toString(), sessionB, "write", "src/main.java"),
+                runB.getId().toString()),
+                "run A's verified token cannot authorize a request carrying owner B and Session B");
     }
 
     @Test
@@ -507,23 +592,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 + "WHERE action = 'workspace_agent_unbound' AND workspace_id = ? AND resource_id = ?",
                 Integer.class, workspaceId, principalId.toString()));
 
-        // PLAN-0622 D22: disabling a WORKSPACE-scope principal requires an explicit workspace
-        // context — the refusal is the contract (never a silent instance-wide disable), so assert
-        // it first, then prove the authorized path still works inside a real context.
-        CpApiException withoutContext = assertThrows(CpApiException.class,
-                () -> agentPrincipalService.disablePrincipal(userId, principalId));
-        assertEquals("WORKSPACE_CONTEXT_REQUIRED", withoutContext.getCode(),
-                "D22: without a workspace context the disable is refused");
-        assertNull(agentPrincipalRepository.findById(principalId).orElseThrow().getDisabledAt(),
-                "the refused call must not disable anything");
-        TenantContext.setUserId(userId);
-        TenantContext.setWorkspaceId(workspaceId.toString());
-        TenantContext.setWorkspaceSource("header");
-        try {
-            assertTrue(agentPrincipalService.disablePrincipal(userId, principalId));
-        } finally {
-            TenantContext.clear();
-        }
+        // This fixture grants the instance-scoped management atom. That authority is sufficient
+        // without workspace context; do not preserve the retired unconditional context refusal.
+        assertTrue(agentPrincipalService.disablePrincipal(userId, principalId));
         AgentPrincipal disabled = agentPrincipalRepository.findById(principalId).orElseThrow();
         assertTrue(disabled.getDisabledAt() != null);
         assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs "
@@ -812,6 +883,17 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Session saved = sessionRepository.save(session);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         sessionIds.add(saved.getId());
+        return saved;
+    }
+
+    private ChatRun saveActingRun(Session session, UUID actingUserId) {
+        UUID runId = UUID.randomUUID();
+        ChatRun run = new ChatRun(runId.toString(), session.getId().toString(),
+                actingUserId.toString(), workspaceId.toString(), "acting-" + runId,
+                "a".repeat(64), "provider", "model", "workspace", "running");
+        run.setAgentPrincipalId(principalId);
+        ChatRun saved = chatRunRepository.saveAndFlush(run);
+        chatRunIds.add(saved.getId());
         return saved;
     }
 

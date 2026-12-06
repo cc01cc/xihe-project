@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,6 +48,35 @@ public class GrantAuthorizationService {
     /** task-1591: PRIMARY ceiling resolution by participant kind (breaks the existing bean cycle). */
     private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants;
     private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
+    private final AgentActingUserContextResolver actingUserContextResolver;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GrantAuthorizationService(AuthorizationGrantRepository grantRepository,
+                                     ChatRunRepository runRepository,
+                                     AgentPrincipalRepository agentPrincipalRepository,
+                                     WorkspaceAgentRepository workspaceAgentRepository,
+                                     GrantPrincipalPathResolver principalPathResolver,
+                                     GrantIntersectionEvaluator evaluator,
+                                     WorkspaceRepository workspaceRepository,
+                                     WorkspaceMembershipService memberships,
+                                     SessionTemporaryGrantStore temporaryGrants,
+                                     @org.springframework.context.annotation.Lazy
+                                     com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
+                                     com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection,
+                                     AgentActingUserContextResolver actingUserContextResolver) {
+        this.grantRepository = grantRepository;
+        this.runRepository = runRepository;
+        this.agentPrincipalRepository = agentPrincipalRepository;
+        this.workspaceAgentRepository = workspaceAgentRepository;
+        this.principalPathResolver = principalPathResolver;
+        this.evaluator = evaluator;
+        this.workspaceRepository = workspaceRepository;
+        this.memberships = memberships;
+        this.temporaryGrants = temporaryGrants;
+        this.sessionParticipants = sessionParticipants;
+        this.capabilityProjection = capabilityProjection;
+        this.actingUserContextResolver = actingUserContextResolver;
+    }
 
     public GrantAuthorizationService(AuthorizationGrantRepository grantRepository,
                                      ChatRunRepository runRepository,
@@ -58,17 +90,9 @@ public class GrantAuthorizationService {
                                      @org.springframework.context.annotation.Lazy
                                      com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
                                      com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection) {
-        this.grantRepository = grantRepository;
-        this.runRepository = runRepository;
-        this.agentPrincipalRepository = agentPrincipalRepository;
-        this.workspaceAgentRepository = workspaceAgentRepository;
-        this.principalPathResolver = principalPathResolver;
-        this.evaluator = evaluator;
-        this.workspaceRepository = workspaceRepository;
-        this.memberships = memberships;
-        this.temporaryGrants = temporaryGrants;
-        this.sessionParticipants = sessionParticipants;
-        this.capabilityProjection = capabilityProjection;
+        this(grantRepository, runRepository, agentPrincipalRepository, workspaceAgentRepository,
+                principalPathResolver, evaluator, workspaceRepository, memberships, temporaryGrants,
+                sessionParticipants, capabilityProjection, null);
     }
 
     /**
@@ -137,6 +161,35 @@ public class GrantAuthorizationService {
             List<Set<GrantIntersectionEvaluator.PermissionAtom>> permissionPath = new ArrayList<>();
             permissionPath.add(evaluator.union(principalGrants));
             permissionPath.add(evaluator.parse(binding.getPermissionsSnapshot()));
+            if (AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
+                if (actingUserContextResolver == null) {
+                    return false;
+                }
+                Optional<AgentActingUserContextResolver.ActingUserContext> actingContext;
+                try {
+                    actingContext = actingUserContextResolver.resolveForPrincipal(principal.getId());
+                } catch (CpApiException invalidActingContext) {
+                    logger.warn("[POLICY] event=grant_evaluation_fail_closed"
+                            + " reason=acting_user_context_invalid code={}", invalidActingContext.getCode());
+                    return false;
+                }
+                if (actingContext.isEmpty()) {
+                    return false;
+                }
+                AgentActingUserContextResolver.ActingUserContext context = actingContext.orElseThrow();
+                if (request.userId() == null || request.sessionId() == null
+                        || runId == null || runId.isBlank()
+                        || !context.actingForUserId().equals(UUID.fromString(request.userId()))
+                        || !context.sessionId().equals(UUID.fromString(request.sessionId()))
+                        || !context.runId().equals(UUID.fromString(runId))
+                        || !Objects.equals(context.workspaceId(), workspaceId)) {
+                    return false;
+                }
+                List<AuthorizationGrant> actingUserGrants = grantRepository.findScopedGrants(
+                        GrantPrincipalPathResolver.USER, context.actingForUserId(),
+                        GrantSources.EVALUATION_SOURCES, workspaceId);
+                permissionPath.add(evaluator.union(actingUserGrants));
+            }
             // task-1591 / D-1971: a responder that is not the Session PRIMARY may only use a SUBSET of
             // the PRIMARY's binding cap. The leaf hop was skipped below because "the leaf's own binding
             // cap is the layer above" — true only while the leaf identity IS the PRIMARY. Once the

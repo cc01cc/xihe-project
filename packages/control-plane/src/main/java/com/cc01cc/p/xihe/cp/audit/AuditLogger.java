@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -278,12 +279,20 @@ public class AuditLogger {
 
     /** Persists sensitive state changes in the existing audit_logs stream. */
     public void recordDurableChange(String actorUserId, String workspaceId, String action,
-            String resourceType, String resourceId, String detail) {        if (auditLogRepository == null) {
+            String resourceType, String resourceId, String detail) {
+        recordDurableChange(actorUserId, workspaceId, action, resourceType, resourceId, detail, null);
+    }
+
+    /** Persists an Agent action with a separately derived user-data owner. */
+    public void recordDurableChange(String actorUserId, String workspaceId, String action,
+            String resourceType, String resourceId, String detail, UUID onBehalfOfUserId) {
+        if (auditLogRepository == null) {
             throw new IllegalStateException("Durable audit repository is not configured");
         }
         String safeDetail = sanitize(detail);
         AuditLog entry = new AuditLog(action, resourceType);
         entry.setUserId(actorUserId);
+        entry.setOnBehalfOfUserId(onBehalfOfUserId == null ? null : onBehalfOfUserId.toString());
         entry.setWorkspaceId(workspaceId);
         entry.setResourceId(resourceId);
         entry.setDetails(safeDetail);

@@ -24,6 +24,10 @@ public class AuditLog {
     @Convert(converter = UuidStringConverter.class)
     private String userId;
 
+    @Column(name = "on_behalf_of_user_id", length = 36)
+    @Convert(converter = UuidStringConverter.class)
+    private String onBehalfOfUserId;
+
     @Column(name = "workspace_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
@@ -60,6 +64,11 @@ public class AuditLog {
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
+
+    public String getOnBehalfOfUserId() { return onBehalfOfUserId; }
+    public void setOnBehalfOfUserId(String onBehalfOfUserId) {
+        this.onBehalfOfUserId = onBehalfOfUserId;
+    }
 
     public String getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(String workspaceId) { this.workspaceId = workspaceId; }

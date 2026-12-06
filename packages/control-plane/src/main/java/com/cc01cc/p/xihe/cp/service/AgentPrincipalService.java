@@ -577,7 +577,10 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                      // only that key, never the CP-owned snapshot keys beside it.
                                      String systemPrompt,
                                      // task-1889: target-side consent, read by the delegation governance UI.
-                                     boolean acceptsDelegation) {}
+                                     boolean acceptsDelegation,
+                                     // task-1910: read-only user-data partition governance facts.
+                                     String dataPartition,
+                                     String contentVisibilityPolicy) {}
     public record WorkspaceAgentView(UUID principalId, String name, String templateId,
                                      String templateName, Instant createdAt, String origin,
                                      JsonNode permissions,

@@ -6,6 +6,8 @@ import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -102,5 +104,20 @@ class AuditLoggerTest {
         assertEquals("grant-id", row.getResourceId());
         assertFalse(row.getDetails().contains("secret-value"));
         assertTrue(row.getDetails().contains("***redacted***"));
+    }
+
+    @Test
+    void recordDurableChangeStoresTheActingUserSeparatelyFromTheActor() {
+        AuditLogRepository repository = mock(AuditLogRepository.class);
+        AuditLogger durableLogger = new AuditLogger(false, repository);
+        UUID actingUserId = UUID.randomUUID();
+
+        durableLogger.recordDurableChange("agent-owner-id", "workspace-id", "memory_read",
+                "agent_memory", "memory-id", "result=allowed", actingUserId);
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(repository).save(captor.capture());
+        assertEquals("agent-owner-id", captor.getValue().getUserId());
+        assertEquals(actingUserId.toString(), captor.getValue().getOnBehalfOfUserId());
     }
 }
