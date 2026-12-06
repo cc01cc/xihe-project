@@ -124,7 +124,7 @@ public class OrgUnitReadService {
                 .filter(row -> scope.path() == null || OrgUnitAccess.within(row.path(), scope.path()))
                 .map(row -> new OrgUnitWireView.Node(
                         row.id(), OrgUnitNameKeys.label(row.nameKey(), row.name(), locale),
-                        row.parentId(), row.depth(), parents.contains(row.id())))
+                        row.parentId(), row.depth(), parents.contains(row.id()), row.kind()))
                 .toList();
     }
 

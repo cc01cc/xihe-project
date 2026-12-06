@@ -18,7 +18,25 @@ import java.util.UUID;
  */
 public final class OrgUnitWireView {
 
-    public record Node(UUID id, String name, UUID parentId, int depth, boolean hasChildren) {}
+    /**
+     * One org-tree node.
+     *
+     * <p>{@code kind} (task-1909) is {@code root} / {@code central} / {@code team}, parsed from the
+     * stored column by the service. It is a component of the record rather than an omitted field
+     * because the response contract carries {@code additionalProperties: false}: a serializer that
+     * added the property only when non-null would violate the schema for every node without a kind,
+     * and a client that branched on presence would read absence as a fourth vocabulary value.
+     * A {@code null} here therefore means "this caller did not read the column" (a fixture or a
+     * half-built node), never "a kind outside the three".</p>
+     */
+    public record Node(UUID id, String name, UUID parentId, int depth, boolean hasChildren,
+                       String kind) {
+
+        /** Convenience for callers that build a node without the kind (pre-1909 shape). */
+        public Node(UUID id, String name, UUID parentId, int depth, boolean hasChildren) {
+            this(id, name, parentId, depth, hasChildren, null);
+        }
+    }
 
     public record NodeList(List<Node> nodes) {}
 

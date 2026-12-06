@@ -48,8 +48,15 @@ import java.util.UUID;
 @Repository
 public class OrgUnitGrantRowsRepository {
 
-    /** One {@code org_units} row of the member's chain; {@code depth} keeps the chain root-first. */
-    public record UnitRow(UUID id, String path, int depth) {
+    /**
+     * One {@code org_units} row of the member's chain; {@code depth} keeps the chain root-first.
+     *
+     * <p>{@code kind} (task-1909) is the stored {@code org_units.kind}: the recursive walk stops
+     * AT a {@code central} row, so this read has to carry the value the stop is decided on. It is
+     * the raw column text rather than an enum because the repository's job is to load rows; the
+     * closed vocabulary is parsed at the policy edge ({@link OrgUnitKind}).</p>
+     */
+    public record UnitRow(UUID id, String path, int depth, String kind) {
     }
 
     /**
@@ -64,7 +71,8 @@ public class OrgUnitGrantRowsRepository {
     }
 
     private static final RowMapper<UnitRow> UNIT_MAPPER = (rs, rowNum) -> new UnitRow(
-            rs.getObject("id", UUID.class), rs.getString("path"), rs.getInt("depth"));
+            rs.getObject("id", UUID.class), rs.getString("path"), rs.getInt("depth"),
+            rs.getString("kind"));
 
     private static final RowMapper<BindingRow> BINDING_MAPPER = (rs, rowNum) -> new BindingRow(
             rs.getObject("org_unit_id", UUID.class), rs.getObject("role_id", UUID.class),
@@ -76,24 +84,43 @@ public class OrgUnitGrantRowsRepository {
      * on PostgreSQL (ltree has a text output) and on H2 (the shim column is VARCHAR); the
      * recursive chain has the same rows as the ltree ancestor test, root last in the recursion and
      * root first in the final ordering.
+     *
+     * <p><b>Where the walk stops (task-1909 requirement 3).</b> A {@code central} row is
+     * <b>included</b> and recursion ends after it: the member still receives the central group's
+     * own bindings (explicit authority on the central group is allowed), but nothing above the
+     * central group is added to the chain. The stop is expressed inside the recursive step rather
+     * than in a caller filter, because a filter applied afterwards would already have loaded the
+     * ancestors it is supposed to exclude — and a second read that forgot the filter would
+     * inherit again. {@code c.kind <> 'central'} is the whole rule: {@code central} itself does not
+     * continue the climb.
+     *
+     * <p>On a database migrated by V275 no non-{@code root} row exists above a central row (the
+     * central group is a child of the root and the single-central index forbids a second one), so
+     * the stop changes nothing about which rows are reachable that the tree shape did not already
+     * decide. It is still written here because the requirement is about the <i>rule</i>: if an
+     * operator later moves a tree so that a central group sits under a team, the team's bindings
+     * must not flow down past it. The guard is cheap and the failure it prevents is a silent
+     * privilege escalation.
      */
     private static final String MEMBER_CHAIN_CTE =
-            "WITH RECURSIVE chain (id, parent_id, path, depth) AS ("
-                    + " SELECT own.id, own.parent_id, CAST(own.path AS VARCHAR), own.depth"
+            "WITH RECURSIVE chain (id, parent_id, path, depth, kind) AS ("
+                    + " SELECT own.id, own.parent_id, CAST(own.path AS VARCHAR), own.depth, own.kind"
                     + " FROM org_unit_members m"
                     + " JOIN org_units own ON own.id = m.org_unit_id"
                     + " WHERE m.member_kind = ? AND m.member_id = ?"
                     + " UNION ALL"
-                    + " SELECT parent.id, parent.parent_id, CAST(parent.path AS VARCHAR), parent.depth"
+                    + " SELECT parent.id, parent.parent_id, CAST(parent.path AS VARCHAR), parent.depth,"
+                    + " parent.kind"
                     + " FROM chain c"
-                    + " JOIN org_units parent ON parent.id = c.parent_id)";
+                    + " JOIN org_units parent ON parent.id = c.parent_id"
+                    + " WHERE c.kind <> 'central')";
 
     /**
      * The member's unit plus every ancestor, root first. Empty when the member has no membership
      * row — a legal answer, not a failure (the port documents it).
      */
     private static final String MEMBER_UNIT_CHAIN =
-            MEMBER_CHAIN_CTE + " SELECT id, path, depth FROM chain ORDER BY depth";
+            MEMBER_CHAIN_CTE + " SELECT id, path, depth, kind FROM chain ORDER BY depth";
 
     /**
      * The bindings that sit on the member's chain, each joined with its role name and the role's

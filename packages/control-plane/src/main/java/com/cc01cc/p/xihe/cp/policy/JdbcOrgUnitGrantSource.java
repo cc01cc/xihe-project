@@ -73,7 +73,7 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
         }
         List<OrgUnitGrantExpander.UnitRow> units = new ArrayList<>(chain.size());
         for (OrgUnitGrantRowsRepository.UnitRow unit : chain) {
-            units.add(new OrgUnitGrantExpander.UnitRow(unit.id(), unit.path()));
+            units.add(new OrgUnitGrantExpander.UnitRow(unit.id(), unit.path(), unit.kind()));
         }
         List<OrgUnitGrantExpander.MembershipRow> memberships = List.of(
                 new OrgUnitGrantExpander.MembershipRow(member.memberKind(), member.memberId(),

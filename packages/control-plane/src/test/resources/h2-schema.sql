@@ -60,6 +60,11 @@ CREATE TABLE IF NOT EXISTS org_units (
     name VARCHAR(120) NOT NULL,
     path VARCHAR NOT NULL,
     depth INT NOT NULL,
+    -- task-1909 / V275: the node kind. The shim has no CHECK vocabulary (H2's crossmodule lane
+    -- only needs the column to exist so the shared org reads compile on both databases); the
+    -- production CHECK lives in V275. DEFAULT 'team' matches it so a fixture that omits the
+    -- column keeps the pre-1909 meaning.
+    kind VARCHAR(16) NOT NULL DEFAULT 'team',
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_org_units PRIMARY KEY (id),

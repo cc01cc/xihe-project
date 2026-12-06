@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.instance.OrgUnitWireView;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.repository.OrgUnitKind;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitWriteRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -109,13 +110,18 @@ public class OrgUnitWriteService {
         } catch (DataAccessException e) {
             throw translate(e);
         }
-        return node(unit.id(), name, unit.parentId(), unit.depth());
+        return node(unit.id(), name, unit.parentId(), unit.depth(), unit.kind());
     }
 
     @Transactional
     public OrgUnitWireView.Node move(String unitIdValue, String parentIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
         OrgUnitReadRepository.UnitRow unit = require(unitIdValue, scope);
+        // task-1909 requirement 5: the central group is the one node whose position decides where
+        // grant inheritance stops. A move is a structural change to that decision, so it is refused
+        // here as an operator error rather than allowed to silently reshape the authorization tree.
+        // Renaming stays allowed: the card keeps the name editable and only freezes the kind.
+        requireNotCentral(unit, "move");
         UUID parentId = OrgUnitAccess.parseUuid(parentIdValue, "INVALID_ORG_UNIT_ID");
         String parentPath = null;
         int newDepth = 0;
@@ -140,7 +146,7 @@ public class OrgUnitWriteService {
         } catch (DataAccessException e) {
             throw translate(e);
         }
-        return node(unit.id(), unit.name(), parentId, newDepth);
+        return node(unit.id(), unit.name(), parentId, newDepth, unit.kind());
     }
 
     /**
@@ -165,6 +171,9 @@ public class OrgUnitWriteService {
     public void delete(String unitIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
         OrgUnitReadRepository.UnitRow unit = require(unitIdValue, scope);
+        // Same argument as move(): deleting the central group would leave a tree whose remaining
+        // units inherit past where the stop used to be, with nothing left to say so.
+        requireNotCentral(unit, "delete");
 
         int childCount = writer.countChildren(unit.id());
         int memberCount = writer.countMembers(unit.id());
@@ -211,8 +220,9 @@ public class OrgUnitWriteService {
         return unit;
     }
 
-    private static OrgUnitWireView.Node node(UUID id, String name, UUID parentId, int depth) {
-        return new OrgUnitWireView.Node(id, name, parentId, depth, false);
+    private static OrgUnitWireView.Node node(UUID id, String name, UUID parentId, int depth,
+                                             String kind) {
+        return new OrgUnitWireView.Node(id, name, parentId, depth, false, kind);
     }
 
     /**
@@ -225,6 +235,21 @@ public class OrgUnitWriteService {
         if (!scope.wholeTree()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "only an instance-level holder may create or promote a root unit");
+        }
+    }
+
+    /**
+     * Refuse a structural write against a central group (task-1909).
+     *
+     * <p>The kind is frozen by the card: an operator may rename the central group but may not move
+     * or delete it. Enforced here rather than in a database constraint because the refusal has to
+     * carry a readable reason and a stable code; the database's job (single-central, closed
+     * vocabulary) is already handled by V275.</p>
+     */
+    private static void requireNotCentral(OrgUnitReadRepository.UnitRow unit, String operation) {
+        if (unit.kind() != null && OrgUnitKind.parse(unit.kind()).stopsGrantInheritance()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "ORG_UNIT_CENTRAL_IMMUTABLE",
+                    "the central org unit cannot be " + operation + "d; only its name may change");
         }
     }
 

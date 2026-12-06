@@ -46,6 +46,8 @@ class OrgUnitGrantExpanderTest {
     private static final UUID UNIT_B = UUID.fromString("00000000-0000-4000-8000-0000000000b1");
     private static final UUID UNIT_C = UUID.fromString("00000000-0000-4000-8000-0000000000c1");
     private static final UUID UNIT_D = UUID.fromString("00000000-0000-4000-8000-0000000000d1");
+    private static final UUID CENTRAL = UUID.fromString("00000000-0000-4000-8000-0000000000e4");
+    private static final UUID CENTRAL_PARENT = UUID.fromString("00000000-0000-4000-8000-0000000000e5");
 
     private static final UUID USER = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final UUID OTHER_USER = UUID.fromString("99999999-9999-4999-8999-999999999999");
@@ -55,6 +57,7 @@ class OrgUnitGrantExpanderTest {
     private static final UUID ROLE_CONTENT = UUID.fromString("22222222-2222-4222-8222-222222222224");
     private static final UUID ROLE_DESCENDANT = UUID.fromString("22222222-2222-4222-8222-222222222225");
     private static final UUID ROLE_SIBLING = UUID.fromString("22222222-2222-4222-8222-222222222226");
+    private static final UUID ROLE_CENTRAL = UUID.fromString("22222222-2222-4222-8222-222222222227");
 
     private final OrgUnitGrantExpander expander = new OrgUnitGrantExpander();
 
@@ -158,6 +161,70 @@ class OrgUnitGrantExpanderTest {
                 "a descendant's binding must not travel upwards (ltree: 'root.a.b' <@ 'root.a.b.c' is false)");
         assertFalse(roles.contains("SIBLING_D"), "a sibling unit's binding is not on the ancestor chain");
         grants.forEach(grant -> assertEquals(OrgUnitGrantExpander.SCOPE_INSTANCE, grant.getScopeType()));
+    }
+
+    /**
+     * task-1909 requirement 3: a {@code central} node takes part in the chain (its own binding is
+     * explicit authority for the central group) but nothing above it does.
+     *
+     * <p>The fixture puts a binding on the central group AND on the root above it. The expected
+     * answer is one row: the central group's. A stop rule that merely skipped the central row
+     * would return zero, and one that stopped <i>before</i> adding it would also return zero —
+     * both would be wrong in the direction that silently removes authority the card says is legal.
+     * A stop rule applied after the loop would return two, which is the escalation this exists to
+     * prevent.</p>
+     */
+    @Test
+    void aCentralGroupContributesItsOwnBindingButNothingAboveIt() {
+        // CENTRAL is a re-used sentinel here only because it is unique; its PATH is what makes it
+        // central in this fixture ("root.central"), exactly as the JDBC row would.
+        List<OrgUnitGrantExpander.UnitRow> chain = List.of(
+                new OrgUnitGrantExpander.UnitRow(ROOT, "root", "root"),
+                new OrgUnitGrantExpander.UnitRow(CENTRAL, "root.g", "central"),
+                new OrgUnitGrantExpander.UnitRow(UNIT_A, "root.g.a", "team"));
+        List<AuthorizationGrant> grants = expander.expand(user(), new OrgUnitGrantExpander.Rows(
+                chain,
+                memberOf(UNIT_A),
+                List.of(
+                        binding(ROOT, ROLE_LEADER_ROOT, "ORG_LEADER_ROOT", READ_ATOMS,
+                                "READ_ORG_UNIT_MEMBERS"),
+                        binding(CENTRAL, ROLE_CENTRAL, "ORG_CENTRAL", MANAGE_ATOMS,
+                                "MANAGE_ORG_UNITS"),
+                        binding(UNIT_A, ROLE_MEMBER_B, "MEMBER_A", READ_ATOMS,
+                                "READ_ORG_UNIT_MEMBERS"))));
+
+        Set<String> roles = grants.stream().map(AuthorizationGrant::getRoleName).collect(Collectors.toSet());
+        assertEquals(Set.of("ORG_CENTRAL", "MEMBER_A"), roles,
+                "the central group's own binding must survive, and a team below it keeps its own;"
+                        + " the root above the central group must NOT be inherited");
+        assertEquals(2, grants.size(), "exactly the central and the own-unit binding");
+        assertFalse(roles.contains("ORG_LEADER_ROOT"),
+                "a binding above the central group must not flow down past it");
+    }
+
+    /**
+     * A chain whose own unit is the central group itself: the member inherits the central group's
+     * binding (explicit authority is allowed) and nothing from the root above it.
+     */
+    @Test
+    void aCentralGroupAsTheOwnUnitInheritsItsOwnBindingOnly() {
+        // The root's path must be the PREFIX of the central group's path ("root" vs "root.central"):
+        // rows are keyed by path, so a mismatched prefix is a different tree, not a different label.
+        // CENTRAL_AS_ROOT uses a distinct id so the two rows cannot be confused by identity either.
+        List<OrgUnitGrantExpander.UnitRow> chain = List.of(
+                new OrgUnitGrantExpander.UnitRow(CENTRAL_PARENT, "rootx", "root"),
+                new OrgUnitGrantExpander.UnitRow(CENTRAL, "rootx.central", "central"));
+        List<AuthorizationGrant> grants = expander.expand(user(), new OrgUnitGrantExpander.Rows(
+                chain,
+                memberOf(CENTRAL),
+                List.of(
+                        binding(CENTRAL_PARENT, ROLE_LEADER_ROOT, "ORG_LEADER_ROOT", READ_ATOMS,
+                                "READ_ORG_UNIT_MEMBERS"),
+                        binding(CENTRAL, ROLE_CENTRAL, "ORG_CENTRAL", MANAGE_ATOMS,
+                                "MANAGE_ORG_UNITS"))));
+
+        assertEquals(1, grants.size(), "the central group's own binding is explicit authority");
+        assertEquals("ORG_CENTRAL", grants.get(0).getRoleName());
     }
 
     /**

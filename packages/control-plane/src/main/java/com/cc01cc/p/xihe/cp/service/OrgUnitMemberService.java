@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.repository.OrgUnitKind;
 import com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -88,6 +89,12 @@ public class OrgUnitMemberService {
         OrgUnitReadRepository.UnitRow unit = requireUnit(unitIdValue, scope);
         String memberKind = requireKind(memberKindValue);
         UUID memberId = requireMemberId(memberIdValue);
+        // task-1909 requirement 4: a guard is a system-preset agent and may only sit under the
+        // central group. It is never a team's parent (a guard is an org_unit_members row, not an
+        // org_units row, so it cannot be a parent at all) and it never enters reports_to: this
+        // refusal is the first half of that promise, because "someone can drag the guard into a
+        // team" is the only way the placement could contradict the seed.
+        requireGuardPlacementAllowed(unit, memberKind, memberId);
 
         List<UUID> affected = members.ownedWorkspaceIds(memberKind, memberId);
         if (!affected.isEmpty() && !confirmAffected) {
@@ -193,6 +200,35 @@ public class OrgUnitMemberService {
      * @return true when the subject was already deactivated (a legacy row whose membership outlived
      *     the account), false when this call performed the transition.
      */
+    /**
+     * task-1909 requirement 4: a guard belongs under the central group and nowhere else.
+     *
+     * <p>The judgement is "is this subject a system preset?" and "is the target the central
+     * group?" — both are facts of the data, not of the display name. A human member is never a
+     * guard; an ordinary {@code USER} agent is never a guard. When the target is not the central
+     * group the write is refused with a readable code rather than silently allowed, because a guard
+     * placed inside a team would inherit that team's bindings and, worse, could be read as the
+     * team's parent by anyone looking at the tree.</p>
+     */
+    private void requireGuardPlacementAllowed(OrgUnitReadRepository.UnitRow target,
+                                              String memberKind, UUID memberId) {
+        if (!OrgUnitMemberRepository.KIND_AGENT_PRINCIPAL.equals(memberKind)) {
+            return;
+        }
+        boolean isGuard = principals.findById(memberId)
+                .map(principal -> principal.isSystemPreset())
+                .orElse(false);
+        if (!isGuard) {
+            return;
+        }
+        boolean targetIsCentral = target.kind() != null
+                && OrgUnitKind.parse(target.kind()).stopsGrantInheritance();
+        if (!targetIsCentral) {
+            throw new CpApiException(HttpStatus.CONFLICT, "ORG_UNIT_GUARD_PLACEMENT",
+                    "a system-preset guard may only be placed under the central org unit");
+        }
+    }
+
     private OrgUnitReadRepository.UnitRow requireUnit(String unitIdValue, OrgUnitAccess.Scope scope) {
         UUID unitId = OrgUnitAccess.parseUuid(unitIdValue, "INVALID_ORG_UNIT_ID");
         if (unitId == null) {

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.repository.OrgUnitKind;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.stereotype.Component;
@@ -90,8 +91,24 @@ public final class OrgUnitGrantExpander {
         STRICT
     }
 
-    /** The {@code org_units} columns this expander needs: identity plus the materialised path. */
-    public record UnitRow(UUID id, String path) {
+    /**
+     * The {@code org_units} columns this expander needs: identity, the materialised path, and the
+     * node kind (task-1909).
+     *
+     * <p>{@code kind} is nullable on purpose. Rows reach this class from two places: the JDBC
+     * source, which always carries the column, and fixtures that predate task-1909 and describe
+     * only a tree shape. Treating {@code null} as "unknown" rather than as {@code team} is what
+     * keeps the stop rule from silently depending on a field a caller did not provide: a null
+     * kind simply means "no central node on this chain", which is exactly the pre-1909 behaviour.
+     * Anything <b>non-null</b> is parsed against the closed vocabulary and an unknown value fails
+     * closed instead of being ignored.</p>
+     */
+    public record UnitRow(UUID id, String path, String kind) {
+
+        /** Convenience for the many fixtures that only describe a tree shape (no kinds). */
+        public UnitRow(UUID id, String path) {
+            this(id, path, null);
+        }
     }
 
     /** An {@code org_unit_members} row; its primary key is {@code (member_kind, member_id)}. */
@@ -177,6 +194,17 @@ public final class OrgUnitGrantExpander {
                     throw new IllegalStateException("org_units.path is not fully materialised: missing row '"
                             + ancestorPath + "' while expanding '" + own.path() + "'");
                 }
+                // task-1909 requirement 3: the walk is ROOT-FIRST, so "stop at central" cannot be
+                // a `break` — by the time central is reached the rows above it are already in the
+                // set, and a break would keep exactly what the rule excludes. Instead the set is
+                // discarded at the moment a central row is seen and central is re-added: what
+                // remains is central plus everything BELOW it (the later, deeper prefixes).
+                //   root,g,team   -> discarded at g, result [g, team]
+                //   root,g        -> discarded at g, result [g]          (own unit is central)
+                //   root,team     -> no central, result unchanged         (pre-1909 behaviour)
+                if (stopsInheritance(ancestor)) {
+                    chainUnitIds.clear();
+                }
                 chainUnitIds.add(ancestor.id());
             }
         }
@@ -227,6 +255,18 @@ public final class OrgUnitGrantExpander {
             chain.add(prefix.toString());
         }
         return chain;
+    }
+
+    /**
+     * Whether this unit ends ancestor grant inheritance (task-1909).
+     *
+     * <p>{@code null} kind means "the caller did not describe kinds" (the pre-1909 fixture shape)
+     * and therefore "no stop" — see {@link UnitRow}. A non-null value is parsed strictly so a row
+     * carrying a spelling outside the V275 CHECK fails closed instead of being quietly treated as
+     * a team.</p>
+     */
+    private static boolean stopsInheritance(UnitRow unit) {
+        return unit.kind() != null && OrgUnitKind.parse(unit.kind()).stopsGrantInheritance();
     }
 
     /**

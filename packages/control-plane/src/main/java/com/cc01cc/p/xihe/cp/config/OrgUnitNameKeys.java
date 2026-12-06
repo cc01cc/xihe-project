@@ -34,6 +34,14 @@ public final class OrgUnitNameKeys {
     public static final String SEED_LEADERS = "orgUnit.seedLeaders";
     public static final String SEED_EXECUTION = "orgUnit.seedExecution";
 
+    /**
+     * task-1909: the central group V275 seeds. Unlike the comment this constant first shipped with,
+     * V275 <b>does</b> write this key into {@code org_units.name_key} — exactly as V181 does for the
+     * other three seeded rows — because the read face translates a unit only when the key is present.
+     * Without it the central group would be the one seeded unit that stays zh under an en-US request.
+     */
+    public static final String SEED_CENTRAL = "orgUnit.seedCentral";
+
     private static final Map<String, Map<String, String>> LABELS = build();
 
     private OrgUnitNameKeys() {
@@ -72,6 +80,7 @@ public final class OrgUnitNameKeys {
     private static Map<String, Map<String, String>> build() {
         Map<String, Map<String, String>> labels = new LinkedHashMap<>();
         put(labels, SEED_ROOT, "默认组织", "Default organization");
+        put(labels, SEED_CENTRAL, "中枢组", "Central group");
         put(labels, SEED_LEADERS, "负责人组", "Leads");
         put(labels, SEED_EXECUTION, "执行组", "Execution");
         return labels;

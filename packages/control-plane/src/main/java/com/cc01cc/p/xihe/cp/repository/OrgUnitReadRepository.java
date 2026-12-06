@@ -34,7 +34,26 @@ public class OrgUnitReadRepository {
      * translation itself does not happen here: a repository that picked a locale would be a second
      * source of truth beside the request, so the service resolves it (OrgUnitReadService.nodes).
      */
-    public record UnitRow(UUID id, UUID parentId, String name, String nameKey, String path, int depth) {}
+    /**
+     * One unit row.
+     *
+     * <p>{@code kind} (task-1909) is the stored {@code org_units.kind} as raw text; the service
+     * parses it with the closed vocabulary ({@link OrgUnitKind}) before it reaches the wire, so this
+     * row stays a storage record rather than a second validation site.</p>
+     */
+    public record UnitRow(UUID id, UUID parentId, String name, String nameKey, String path, int depth,
+                          String kind) {
+
+        /**
+         * The pre-1909 fixture shape. {@code kind} is left {@code null} ("no kind was read") rather
+         * than guessed as {@code team}, so a fixture never silently claims the production default.
+         * Callers that decide on the kind treat null as "no central node", which is the behaviour
+         * every fixture written before V275 describes.
+         */
+        public UnitRow(UUID id, UUID parentId, String name, String nameKey, String path, int depth) {
+            this(id, parentId, name, nameKey, path, depth, null);
+        }
+    }
 
     /** One membership row plus the unit's path, so callers can compare subtree membership. */
     public record MembershipRow(UUID orgUnitId, String path) {}
@@ -50,7 +69,7 @@ public class OrgUnitReadRepository {
                             String origin) {}
 
     private static final String UNIT_COLUMNS =
-            "id, parent_id, name, name_key, path::text AS path, depth";
+            "id, parent_id, name, name_key, path::text AS path, depth, kind";
 
     private final JdbcTemplate jdbc;
 
@@ -172,6 +191,7 @@ public class OrgUnitReadRepository {
                 rs.getString("name"),
                 rs.getString("name_key"),
                 rs.getString("path"),
-                rs.getInt("depth"));
+                rs.getInt("depth"),
+                rs.getString("kind"));
     }
 }

@@ -268,13 +268,66 @@ class JdbcOrgUnitGrantSourceIntegrationTest extends AbstractIntegrationTest {
                         + " without a single test noticing, was " + refused.getMessage());
     }
 
+    /**
+     * task-1909 requirement 3, through the REAL recursive CTE (not the expander fixture): a member
+     * of a team below a central group inherits the central group's binding and the team's own,
+     * but nothing from a row ABOVE the central group.
+     *
+     * <p>The fixture deliberately inserts a root binding too. {@code c.kind <> 'central'} stops the
+     * walk after the central row, so that root binding must be absent from the returned chain —
+     * a filter applied after loading would have kept it.</p>
+     */
+    @Test
+    void theRecursiveWalkStopsAtTheCentralGroupAndInheritsNothingAboveIt() {
+        UUID rootUnit = insertUnit(null, "root-above-central", null, 0);
+        String rootPath = jdbc.queryForObject(
+                "SELECT path::text FROM org_units WHERE id = ?", String.class, rootUnit);
+        UUID central = insertUnitOfKind(rootUnit, "central-above-team", rootPath, 1, "central");
+        String centralPath = jdbc.queryForObject(
+                "SELECT path::text FROM org_units WHERE id = ?", String.class, central);
+        UUID team = insertUnitOfKind(central, "team-under-central", centralPath, 2, "team");
+
+        insertMembership(team, HUMAN, member);
+        UUID rootRole = insertRole(Map.of("MANAGE_ORG_UNITS", "*"));
+        UUID centralRole = insertRole(Map.of("READ_ORG_UNIT_MEMBERS", "*"));
+        bind(rootUnit, rootRole);
+        bind(central, centralRole);
+
+        // The port is what production uses; its Rows carry the chain this stop was implemented in.
+        OrgUnitGrantExpander.Rows rows = source.rowsFor(
+                new OrgUnitGrantExpander.MemberRef(HUMAN, member));
+
+        List<OrgUnitGrantExpander.UnitRow> chain = rows.units();
+        assertEquals(2, chain.size(),
+                "the chain is the team and the central group; the row ABOVE central must be absent,"
+                        + " was " + chain);
+        assertEquals(central, chain.get(0).id(), "chain is root-first, so central comes first");
+        assertEquals(team, chain.get(1).id(), "the member's own unit closes the chain");
+        assertEquals("central", chain.get(0).kind(), "the stored kind is what the stop was decided on");
+        assertEquals("team", chain.get(1).kind(), "a business unit below central is team");
+        assertFalse(chain.stream().anyMatch(row -> row.id().equals(rootUnit)),
+                "nothing above the central group may reach the member");
+        System.out.println("[kind-readings] stage=chain-stop rows=" + chain);
+    }
+
     // ------------------------------------------------------------------ fixtures
+
+    /** Like {@link #insertUnit} but the caller chooses the kind (task-1909). */
+    private UUID insertUnitOfKind(UUID parentId, String name, String parentPath, int depth, String kind) {
+        UUID id = UUID.randomUUID();
+        String path = parentPath == null ? label(id) : parentPath + "." + label(id);
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                + " VALUES (?, ?, ?, ?::ltree, ?, ?)", id, parentId, name, path, depth, kind);
+        return id;
+    }
 
     private UUID insertUnit(UUID parentId, String name, String parentPath, int depth) {
         UUID id = UUID.randomUUID();
         String path = parentPath == null ? label(id) : parentPath + "." + label(id);
-        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                + " VALUES (?, ?, ?, ?::ltree, ?)", id, parentId, name, path, depth);
+        // task-1909: ck_org_units_kind_root makes kind='root' the same statement as "no parent".
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                + " VALUES (?, ?, ?, ?::ltree, ?, ?)", id, parentId, name, path, depth,
+                parentId == null ? "root" : "team");
         return id;
     }
 
