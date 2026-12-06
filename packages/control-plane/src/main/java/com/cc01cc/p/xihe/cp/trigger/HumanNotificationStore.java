@@ -2,8 +2,14 @@ package com.cc01cc.p.xihe.cp.trigger;
 
 import com.cc01cc.p.xihe.cp.event.TriggerEventStore;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
+import com.cc01cc.p.xihe.cp.event.UserChannelPort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -14,10 +20,19 @@ import java.util.UUID;
 @Repository
 public class HumanNotificationStore {
 
+    private static final Logger logger = LoggerFactory.getLogger(HumanNotificationStore.class);
+
     private final JdbcTemplate jdbc;
+    private final UserChannelPort userChannel;
 
     public HumanNotificationStore(JdbcTemplate jdbc) {
+        this(jdbc, null);
+    }
+
+    @Autowired
+    public HumanNotificationStore(JdbcTemplate jdbc, UserChannelPort userChannel) {
         this.jdbc = jdbc;
+        this.userChannel = userChannel;
     }
 
     public UUID insertOrGet(UUID workspaceId, UUID recipientUserId, UUID sourceEventId,
@@ -52,13 +67,39 @@ public class HumanNotificationStore {
                 UUID.randomUUID(), recipientUserId, notificationType, auditLogId, actorUserId,
                 agentPrincipalId, resourceType, resourceId, reason, Timestamp.from(accessedAt));
         if (!inserted.isEmpty()) {
-            return inserted.getFirst();
+            UUID notificationId = inserted.getFirst();
+            publishAfterCommit(recipientUserId, notificationId);
+            return notificationId;
         }
         return jdbc.queryForObject("""
                 SELECT id
                 FROM human_notifications
                 WHERE audit_log_id = ? AND recipient_user_id = ?
                 """, UUID.class, auditLogId, recipientUserId);
+    }
+
+    private void publishAfterCommit(UUID recipientUserId, UUID notificationId) {
+        if (userChannel == null) {
+            return;
+        }
+        Runnable push = () -> {
+            try {
+                userChannel.securityNoticeCreated(recipientUserId.toString(), notificationId);
+            } catch (RuntimeException failure) {
+                logger.warn("[SECURITY] event=security_notice_hint_failed notificationId={} "
+                                + "failureType={}", notificationId, failure.getClass().getSimpleName());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    push.run();
+                }
+            });
+            return;
+        }
+        push.run();
     }
 
     public List<SecurityAccessRow> securityAccessPage(

@@ -33,7 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li>keyed by <b>userId</b> (not session, not workspace) — the channel survives workspace switching;</li>
  *   <li>event names are a closed set of <b>public wire</b> names: {@code connected},
- *       {@code participant_notified}, {@code user_question}, {@code announcement_changed} —
+ *       {@code participant_notified}, {@code user_question}, {@code announcement_changed},
+ *       {@code security_notice_created} —
  *       deliberately <b>not</b> the internal {@code wake_*} names (renaming an internal event must
  *       never break the UI);</li>
  *   <li><b>multiple tabs are all kept</b> (no single-connection replacement, unlike Chat SSE);</li>
@@ -60,6 +61,7 @@ public class UserChannelSseManager implements UserChannelPort {
     static final String EVENT_PARTICIPANT_NOTIFIED = EventKeys.PARTICIPANT_NOTIFIED.key();
     static final String EVENT_USER_QUESTION = EventKeys.USER_QUESTION.key();
     static final String EVENT_ANNOUNCEMENT_CHANGED = EventKeys.ANNOUNCEMENT_CHANGED.key();
+    static final String EVENT_SECURITY_NOTICE_CREATED = EventKeys.SECURITY_NOTICE_CREATED.key();
 
     private final Map<String, Set<Subscriber>> subscribers = new ConcurrentHashMap<>();
     private final JdbcTemplate jdbc;
@@ -187,6 +189,15 @@ public class UserChannelSseManager implements UserChannelPort {
         payload.put("channelId", channelId);
         payload.put("state", state);
         broadcast(userId, EVENT_ANNOUNCEMENT_CHANGED, payload);
+    }
+
+    @Override
+    public void securityNoticeCreated(String userId, UUID notificationId) {
+        if (notificationId == null) {
+            return;
+        }
+        broadcast(userId, EVENT_SECURITY_NOTICE_CREATED,
+                Map.of("notificationId", notificationId.toString()));
     }
 
     /** Visible for tests: how many live connections this user currently has. */

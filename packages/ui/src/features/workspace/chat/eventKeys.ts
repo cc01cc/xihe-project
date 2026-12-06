@@ -53,6 +53,7 @@ export const EventKeys = {
     PARTICIPANT_NOTIFIED: eventKey("participant_notified", "notifications", "user_sse"),
     USER_QUESTION: eventKey("user_question", "notifications", "user_sse"),
     ANNOUNCEMENT_CHANGED: eventKey("announcement_changed", "notifications", "user_sse"),
+    SECURITY_NOTICE_CREATED: eventKey("security_notice_created", "notifications", "user_sse"),
 
     SNAPSHOT_REQUIRED: eventKey("snapshot_required", "workspace", "workspace_event"),
     SCHEDULED_TASKS_CHANGED: eventKey(

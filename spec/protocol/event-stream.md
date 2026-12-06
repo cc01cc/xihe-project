@@ -84,7 +84,9 @@
    UI 不会出现“卡片没有对应行”；子 run 上也不会发出该事件（T5.16）。
 5. **通道无 replay**：用户通道没有 `Last-Event-ID` 语义，订阅晚于发送就丢 hint。
    重连是全新订阅；hint 只是 refresh 提示，事实源是用户问答读面与派生 `pendingCount`。
-6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` / `announcement_changed` 四个（`spec/session/user-channel.md` §4），内部 `wake_*` 名永不过该通道。
+6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` /
+   `announcement_changed` / `security_notice_created` 五个（`spec/session/user-channel.md` §4），
+   内部 `wake_*` 名永不过该通道。
 
 ## 5. Automation event stream
 
@@ -109,7 +111,7 @@
 - `workspace_task.completed` 的 `blocked` 是读时派生状态，不是第四种持久状态，也不是独立事件。
 - 事件不是状态重建源；不从 `trigger_events` 重放业务状态。
 - `trigger_events.workspace_id` 必填；没有 workspace 的 pure-chat run 不发布 `chat.run.terminal`。
-- user channel 的 `user_notification` 是通知 hint，不属于本节事件目录。
+- user channel 的 `security_notice_created`（以及 trigger notification hint）不属于本节事件目录。
 - 进程内终态通知仍可服务现有观察者，但不是 durable wire 事件。
 
 ### 5.2 Event envelope

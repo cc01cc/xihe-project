@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.event;
 
+import java.util.UUID;
+
 /**
  * PLAN-0660 T5.4/T5.5 — the narrow seam the notification domain uses to reach a **user's** channel.
  *
@@ -26,4 +28,13 @@ public interface UserChannelPort {
      * this method is only the invalidation signal for the message center.</p>
      */
     void announcementChanged(String userId, String announcementId, String channelId, String state);
+
+    /**
+     * Hint: {@code security_notice_created} — {@code {notificationId}} only.
+     *
+     * <p>The durable security notice (and the user inbox projection) stays the source of truth.
+     * This carries no reason, resource text, secret or actor identity.</p>
+     */
+    default void securityNoticeCreated(String userId, UUID notificationId) {
+    }
 }

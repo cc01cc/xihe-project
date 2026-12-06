@@ -1,17 +1,22 @@
 package com.cc01cc.p.xihe.cp.event;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.trigger.HumanNotificationStore;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * PLAN-0660 T5.4 / T5.5 — the user-channel contract (`spec/session/user-channel.md` §4/§5).
@@ -48,9 +57,11 @@ class UserChannelSseManagerTest {
     private static final Set<String> QUESTION_HINT_KEYS = Set.of("questionId", "sessionId", "state");
     private static final Set<String> ANNOUNCEMENT_HINT_KEYS =
             Set.of("announcementId", "channelId", "state");
+    private static final Set<String> SECURITY_NOTICE_HINT_KEYS = Set.of("notificationId");
 
     private JdbcTemplate jdbc;
     private UserChannelSseManager manager;
+    private final List<String> pushedNotifications = new ArrayList<>();
 
     @BeforeEach
     void createDatabase() {
@@ -148,10 +159,13 @@ class UserChannelSseManagerTest {
         assertEquals("participant_notified", UserChannelSseManager.EVENT_PARTICIPANT_NOTIFIED);
         assertEquals("user_question", UserChannelSseManager.EVENT_USER_QUESTION);
         assertEquals("announcement_changed", UserChannelSseManager.EVENT_ANNOUNCEMENT_CHANGED);
+        assertEquals("security_notice_created",
+                UserChannelSseManager.EVENT_SECURITY_NOTICE_CREATED);
         for (String name : new String[] {UserChannelSseManager.EVENT_CONNECTED,
                 UserChannelSseManager.EVENT_PARTICIPANT_NOTIFIED,
                 UserChannelSseManager.EVENT_USER_QUESTION,
-                UserChannelSseManager.EVENT_ANNOUNCEMENT_CHANGED}) {
+                UserChannelSseManager.EVENT_ANNOUNCEMENT_CHANGED,
+                UserChannelSseManager.EVENT_SECURITY_NOTICE_CREATED}) {
             assertTrue(!name.startsWith("wake_"),
                     "public wire names are intentionally NOT the internal wake_* names (D-102)");
         }
@@ -202,6 +216,181 @@ class UserChannelSseManagerTest {
                 .orElseThrow(() -> new AssertionError("the announcement_changed hint was not pushed"));
         assertEquals(ANNOUNCEMENT_HINT_KEYS, hint.keySet(),
                 "the announcement body and read counts stay behind the durable projection");
+    }
+
+    @Test
+    void theSecurityNoticeHintCarriesOnlyTheNotificationIdAndNoOtherUserSeesIt() {
+        CountingEmitter mine = new CountingEmitter();
+        CountingEmitter other = new CountingEmitter();
+        manager.registerForTest(USER_A, 0, mine);
+        manager.registerForTest(USER_B, 0, other);
+
+        UUID notificationId = UUID.randomUUID();
+        manager.securityNoticeCreated(USER_A, notificationId);
+
+        Map<?, ?> hint = mine.payloads().stream()
+                .filter(payload -> payload.containsKey("notificationId"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the security_notice_created hint was not pushed"));
+        assertEquals(SECURITY_NOTICE_HINT_KEYS, hint.keySet(),
+                "the hint carries the notification id only — no reason, resource text or secret");
+        assertEquals(notificationId.toString(), hint.get("notificationId"));
+        assertEquals(2, mine.frames(), "the recipient gets exactly one additional frame");
+        assertEquals(1, other.frames(), "another user's channel never sees the notice existence");
+        assertTrue(other.payloads().stream().noneMatch(payload -> payload.containsKey("notificationId")));
+    }
+
+    @Test
+    void noticeHintWaitsForCommitAndUsesTheExistingUserChannelPort() {
+        UUID recipient = UUID.randomUUID();
+        UUID auditId = UUID.randomUUID();
+        UUID expectedNotificationId = UUID.randomUUID();
+        JdbcTemplate stored = mock(JdbcTemplate.class);
+        UserChannelPort port = recordingPort();
+        HumanNotificationStore store = new HumanNotificationStore(stored, port);
+        when(stored.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(expectedNotificationId));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            UUID notificationId = store.insertSecurityAccess(auditId, recipient,
+                    "agent_owner_access", UUID.randomUUID(), null, "memory", "memory-private-1",
+                    "review request", Instant.now());
+
+            assertEquals(expectedNotificationId, notificationId);
+            assertEquals(List.of(), pushedNotifications,
+                    "inside the transaction the hint must not precede the durable commit");
+            List<TransactionSynchronization> syncs = TransactionSynchronizationManager.getSynchronizations();
+            assertEquals(1, syncs.size(), "exactly one after-commit hook is registered");
+            syncs.forEach(TransactionSynchronization::afterCommit);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        assertEquals(List.of(recipient.toString() + "/" + expectedNotificationId),
+                pushedNotifications, "after commit the hint is pushed once through the existing port");
+    }
+
+    @Test
+    void noticeHintIsSkippedWhenTheSecurityInsertHitsTheIdempotentConflict() {
+        UUID recipient = UUID.randomUUID();
+        UUID existingNotificationId = UUID.randomUUID();
+        JdbcTemplate stored = mock(JdbcTemplate.class);
+        UserChannelPort port = recordingPort();
+        HumanNotificationStore store = new HumanNotificationStore(stored, port);
+        when(stored.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of());
+        when(stored.queryForObject(anyString(), org.mockito.ArgumentMatchers.eq(UUID.class),
+                any(Object[].class))).thenReturn(existingNotificationId);
+
+        UUID notificationId = store.insertSecurityAccess(UUID.randomUUID(), recipient,
+                "agent_owner_access", UUID.randomUUID(), null, "memory", "memory-private-2",
+                "review request", Instant.now());
+
+        assertEquals(existingNotificationId, notificationId,
+                "the conflict path returns the old durable row");
+        assertEquals(List.of(), pushedNotifications,
+                "the old row is not a new notice; no duplicate hint is emitted");
+    }
+
+    @Test
+    void noticeHintIsStitchedToRollbackSoNoHypotheticalCommitPublishes() {
+        UUID recipient = UUID.randomUUID();
+        UUID expectedNotificationId = UUID.randomUUID();
+        JdbcTemplate stored = mock(JdbcTemplate.class);
+        UserChannelPort port = recordingPort();
+        HumanNotificationStore store = new HumanNotificationStore(stored, port);
+        when(stored.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(expectedNotificationId));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            store.insertSecurityAccess(UUID.randomUUID(), recipient, "agent_owner_access",
+                    UUID.randomUUID(), null, "memory", "memory-private-3", "review request",
+                    Instant.now());
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    synchronization -> synchronization.afterCompletion(
+                            org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        assertEquals(List.of(), pushedNotifications,
+                "afterCompletion without commit must not publish the hint");
+    }
+
+
+    @Test
+    void noticeHintFailureAfterCommitIsSwallowed() {
+        UUID recipient = UUID.randomUUID();
+        UUID expectedNotificationId = UUID.randomUUID();
+        JdbcTemplate stored = mock(JdbcTemplate.class);
+        UserChannelPort failing = new UserChannelPort() {
+            @Override
+            public void participantNotified(String userId, String sessionId, String participantId) {
+            }
+
+            @Override
+            public void questionChanged(String userId, String questionId, String sessionId,
+                                        String state) {
+            }
+
+            @Override
+            public void announcementChanged(String userId, String announcementId, String channelId,
+                                            String state) {
+            }
+
+            @Override
+            public void securityNoticeCreated(String userId, UUID notificationId) {
+                throw new IllegalStateException("simulated post-commit push failure");
+            }
+        };
+        HumanNotificationStore store = new HumanNotificationStore(stored, failing);
+        when(stored.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(expectedNotificationId));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            UUID notificationId = store.insertSecurityAccess(UUID.randomUUID(), recipient,
+                    "agent_owner_access", UUID.randomUUID(), null, "memory", "memory-private-4",
+                    "review request", Instant.now());
+            assertEquals(expectedNotificationId, notificationId, "the durable insert already succeeded");
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    TransactionSynchronization::afterCommit);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void noticeHintWithoutAnActiveTransactionIsPublishedImmediately() {
+        UUID recipient = UUID.randomUUID();
+        UUID expectedNotificationId = UUID.randomUUID();
+        JdbcTemplate stored = mock(JdbcTemplate.class);
+        UserChannelPort port = recordingPort();
+        HumanNotificationStore store = new HumanNotificationStore(stored, port);
+        when(stored.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(expectedNotificationId));
+
+        store.insertSecurityAccess(UUID.randomUUID(), recipient, "agent_owner_access",
+                UUID.randomUUID(), null, "memory", "memory-private-5", "review request",
+                Instant.now());
+
+        assertEquals(List.of(recipient.toString() + "/" + expectedNotificationId),
+                pushedNotifications, "no transaction means the hint is not silently skipped");
+    }
+
+    @Test
+    void theSecurityHintCarriesNoUserDataFromTheDurableNotice() {
+        UUID notificationId = UUID.randomUUID();
+        CountingEmitter mine = new CountingEmitter();
+        manager.registerForTest(USER_A, 0, mine);
+
+        manager.securityNoticeCreated(USER_A, notificationId);
+
+        Map<?, ?> hint = mine.payloads().stream()
+                .filter(payload -> payload.containsKey("notificationId"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(Map.of("notificationId", notificationId.toString()), hint,
+                "a future reason/resource/secret field fails here: the wire carries the id only");
     }
 
     @Test
@@ -424,6 +613,29 @@ class UserChannelSseManagerTest {
     private void insertQuestion(UUID questionId, String addresseeUserId) {
         jdbc.update("INSERT INTO user_questions (id, addressee_user_id, state) VALUES (?, ?, 'pending')",
                 questionId, UUID.fromString(addresseeUserId));
+    }
+
+    private UserChannelPort recordingPort() {
+        return new UserChannelPort() {
+            @Override
+            public void participantNotified(String userId, String sessionId, String participantId) {
+            }
+
+            @Override
+            public void questionChanged(String userId, String questionId, String sessionId,
+                                        String state) {
+            }
+
+            @Override
+            public void announcementChanged(String userId, String announcementId, String channelId,
+                                            String state) {
+            }
+
+            @Override
+            public void securityNoticeCreated(String userId, UUID notificationId) {
+                pushedNotifications.add(userId + "/" + notificationId);
+            }
+        };
     }
 
     private Timestamp firstDeliveredAt(UUID questionId) {

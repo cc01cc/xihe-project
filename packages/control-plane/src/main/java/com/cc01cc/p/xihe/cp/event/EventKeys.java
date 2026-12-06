@@ -49,6 +49,8 @@ public final class EventKeys {
             EventKey.of("user_question", "notifications", "user_sse");
     public static final EventKey ANNOUNCEMENT_CHANGED =
             EventKey.of("announcement_changed", "notifications", "user_sse");
+    public static final EventKey SECURITY_NOTICE_CREATED =
+            EventKey.of("security_notice_created", "notifications", "user_sse");
 
     public static final EventKey SNAPSHOT_REQUIRED =
             EventKey.of("snapshot_required", "workspace", "workspace_event");

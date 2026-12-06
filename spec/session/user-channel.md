@@ -35,7 +35,7 @@
 ## 4 用户通道 SSE（事件与路由）
 
 - 路由：`GET /api/v1/user-events`（用户 Bearer，SSE；`Accept: text/event-stream`）。
-- **事件名集合封闭为四个**，不得再扩：
+- **事件名集合封闭为五个**，不得再扩：
 
 | 事件 | data 载荷 | 语义 |
 |---|---|---|
@@ -43,6 +43,7 @@
 | `participant_notified` | `{sessionId, participantId}` | 「有人 @ 了你 / cc 了你」的 **refresh hint**；接收端据此重读名册投影 |
 | `user_question` | `{questionId, sessionId, state}` | **仅在提问落库后推一次**（`state=pending`）的 refresh hint；正文走投影拉取。结算（`answered`/`expired`/`cancelled`）**不重推**，见 §6a.4 |
 | `announcement_changed` | `{announcementId, channelId, state}` | 公告发布后的 refresh hint；正文、订阅偏好与已读状态走公告投影拉取 |
+| `security_notice_created` | `{notificationId}` | 安全通知事务提交后推送的 refresh hint；只在新建 durable notice 时发一次，幂等冲突旧行不重推。收件箱与已读状态走安全通知投影拉取 |
 
 - hint **只做失效提示**：不得携带计数、正文、答案或任何业务数据（同 `derived_state_changed` 的冻结口径）。
 - **通道无 replay**：订阅晚于发送就**永久丢掉那条 hint**（不是延迟送达，也没有补发）；UI 必须以 `GET /api/v1/user-questions` 等投影读面收敛，不得把 hint 当事实源。
@@ -143,7 +144,7 @@
 
 ## 7 不扩契约
 
-- 本文件冻结的三类面之外**不新增**事件名、计数维度或路由；用户通道之外若有新面，必须先改本文件再落码。
+- 本文件冻结的面之外**不新增**事件名、计数维度或路由；用户通道之外若有新面，必须先改本文件再落码。
 - 路由总量（M5 批）：**4 条 public**（`user-events` + 3 条问答）+ **1 条 internal**（Agent 回传）；`docs/api/inventory.md` 与 OpenAPI 同批登记。
 - `FrozenWakeEventNameScanTest` 守护的是 `wake_*` 事件名集合，**不覆盖** `user-events` 通道；故用户通道事件名在本文件冻结，并由契约测试断言（防止后续静默新增）。
 
