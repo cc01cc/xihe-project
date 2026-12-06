@@ -16,26 +16,27 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0625 E (V95): the guard preset principal.
+ * Upgrade path for the retired approval guard (task-1907/V271).
  *
- * <ol>
- *   <li>{@code agent_principals} gains {@code origin} (every pre-V95 principal is a
- *       user-created principal — the NOT NULL DEFAULT backfills) + {@code preset_id};</li>
- *   <li>the builtin guard template + role land in the {@code agent-config} config domain
- *       at the instance layer (D25-01: config-domain home, not a code constant).</li>
- * </ol>
+ * <p>The V95/V97 guard seed is deliberately historical: this test migrates a pre-V95 database to
+ * V169, then to the current head, and asserts that V271 removed the retired template/preset pair
+ * while leaving the origin vocabulary and preset index intact.</p>
  */
 class GuardPresetMigrationTest {
     /** PLAN-eff/task-13 M1（A1）：空库由 JVM 单例容器下发；本类仍自行 Flyway 到目标版本。 */
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.emptyDatabase("guard_preset_m");
+    static TestDatabaseProvider.DatabaseRef retirementPostgres =
+            TestDatabaseProvider.emptyDatabase("guard_retire_m");
 
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID LEGACY_PRINCIPAL_ID = UUID.randomUUID();
 
     private static Connection connection;
+    private static Connection retirementConnection;
 
     @BeforeAll
     static void seedLegacyPrincipalThenMigrate() throws SQLException {
@@ -51,6 +52,11 @@ class GuardPresetMigrationTest {
         // "migrate a pre-V170 database to head" is no longer a supported path; the refusal itself is
         // V170's historical fail-closed rule needs its own pre-V170 fixture. Only V170 is excluded here.
         migrate(url, "169");
+        String retirementUrl = retirementPostgres.jdbcUrl();
+        migrate(retirementUrl, "270", retirementPostgres);
+        retirementConnection = DriverManager.getConnection(
+                retirementUrl, retirementPostgres.username(), retirementPostgres.password());
+        migrate(retirementUrl, null, retirementPostgres);
     }
 
     @Test
@@ -78,27 +84,46 @@ class GuardPresetMigrationTest {
     }
 
     @Test
-    void builtinGuardTemplateIsSeededViaTheInnerKeyConvention() throws SQLException {
-        // Gap E/task-91: domain docs assemble from INNER keys — the V95 seed keyed the row with
-        // the domain name and every read died on the schema. V97 reseeds roles/templates rows.
-        assertEquals(0, query("SELECT id FROM config WHERE layer = 'instance'"
+    void retiredGuardTemplateIsAbsentAfterHead() throws SQLException {
+        // Migration history: V95 seeded the guard with the domain name as its config key, V97
+        // corrected that and seeded the inner-keyed rows, V271 removes both entries from the
+        // surviving instance document. A separate empty database migrates through V270 to V271:
+        // the legacy-principal fixture above stops at V169 because V170 intentionally refuses it.
+        assertEquals(0, query(retirementConnection, "SELECT id FROM config WHERE layer = 'instance'"
                 + " AND domain = 'agent-config' AND config_key = 'agent-config'").size(),
                 "the mis-keyed V95 row must be gone");
-        List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-config' AND config_key = 'templates'");
-        assertEquals(1, templateRows.size(), "exactly one builtin templates row at the instance layer");
-        tools.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
-        assertEquals("00000000-0000-4000-8000-0000000000a2", template.path("id").asText());
-        assertEquals("none", template.path("toolMode").asText(),
-                "the guard holds no workspace tools of its own — verdicts reach approvals via the policy summary");
-        List<String[]> roleRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-config' AND config_key = 'roles'");
-        assertEquals(1, roleRows.size());
-        tools.jackson.databind.JsonNode role = parseJson(roleRows.getFirst()[0]).get(0);
-        assertEquals(template.path("roleId").asText(), role.path("id").asText());
-        assertEquals(1, role.path("permissions").size());
-        assertEquals("read", role.path("permissions").get(0).path("actionClass").asText(),
-                "the builtin guard cap is read-only (D25-02: fixed at the input side)");
+        assertTrue(retiredTemplateIds(retirementConnection).isEmpty(),
+                "V271 removes the retired guard template");
+        assertTrue(retiredPresetIds(retirementConnection).isEmpty(),
+                "V271 removes the retired guard preset");
+        assertEquals(0, query(retirementConnection, "SELECT id FROM trigger_subscriptions WHERE handler_kind = 'advice'"
+                + " AND action_kind = 'advise' AND event_type = 'approval.requested'"
+                + " AND action_spec ->> 'advisorKind' = 'guard'").size(),
+                "V271 leaves no guard advice subscription");
+    }
+
+    @Test
+    void retiredGuardAdvisorIsRemovedFromAnExistingPrincipal() throws SQLException {
+        String retirementUrl = retirementPostgres.jdbcUrl();
+        String owner = UUID.randomUUID().toString();
+        String principal = UUID.randomUUID().toString();
+        try (Statement insert = retirementConnection.createStatement()) {
+            insert.execute("INSERT INTO users (id, email, password_hash, username, status, deleted_at)"
+                    + " VALUES ('" + owner + "', 'retire-guard-owner-" + owner
+                    + "@test.local', 'x', 'retireguardowner', 'ACTIVE', NULL)");
+            insert.execute("INSERT INTO agent_principals (id, name, created_by_user_id,"
+                    + " agent_owner_user_id, origin, hooks) VALUES ('" + principal
+                    + "', 'retired guard', '" + owner + "', '" + owner
+                    + "', 'SYSTEM_PRESET', '{\"advisors\":[{\"kind\":\"guard\","
+                    + "\"on\":[\"approval.requested\"]}]}'::jsonb)");
+        }
+        migrate(retirementUrl, null, retirementPostgres);
+
+        assertEquals(0, query(retirementConnection, "SELECT id FROM agent_principals WHERE id = '"
+                + principal + "' AND hooks -> 'advisors' @> '[{\"kind\":\"guard\"}]'::jsonb").size(),
+                "V271 removes the retired guard advisor from the surviving principal");
+        assertEquals("SYSTEM_PRESET", query(retirementConnection,
+                "SELECT origin FROM agent_principals WHERE id = '" + principal + "'").getFirst()[0]);
     }
 
     @Test
@@ -117,42 +142,44 @@ class GuardPresetMigrationTest {
     }
 
     @Test
-    void builtinGuardTemplateCarriesItsHookSubscription() throws SQLException {
-        // task-92 (D25-09): the template is the declaration source — without the hooks document the
-        // preset guard subscribes to nothing and its advice chain is a dead end.
-        List<String[]> templateRows = query("SELECT config_value FROM config WHERE layer = 'instance'"
-                + " AND domain = 'agent-config' AND config_key = 'templates'");
-        assertEquals(1, templateRows.size());
-        tools.jackson.databind.JsonNode template = parseJson(templateRows.getFirst()[0]).get(0);
-        tools.jackson.databind.JsonNode hooks = template.path("hooks");
-        assertEquals(1, hooks.path("advisors").size(), "V98 seeds exactly one subscription entry");
-        assertEquals("guard", hooks.path("advisors").get(0).path("kind").asText(),
-                "kind must match the retired guard subscription kind");
-        assertEquals("approval.ask", hooks.path("advisors").get(0).path("on").get(0).asText(),
-                "on must hit HookAdvisorRegistry.ALLOWED_ACTION_CLASSES");
-        assertEquals(com.cc01cc.p.xihe.cp.entity.AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID,
-                template.path("id").asText(),
-                "the seeded subscription belongs to the guard template the entity constant names");
-    }
-
-    @Test
     void presetIndexExistsForPresetLookups() throws SQLException {
         List<String[]> rows = query("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
                 + " AND tablename = 'agent_principals' AND indexname = 'idx_agent_principals_preset'");
         assertEquals(1, rows.size());
     }
 
-    private static tools.jackson.databind.JsonNode parseJson(String value) {
-        try {
-            return new tools.jackson.databind.ObjectMapper().readTree(value);
-        } catch (Exception unparseable) {
-            throw new IllegalStateException("seeded config row is not valid JSON", unparseable);
-        }
+    private List<String[]> retiredTemplateIds(Connection source) throws SQLException {
+        return query(source, """
+                SELECT t ->> 'id'
+                FROM config c
+                CROSS JOIN LATERAL jsonb_array_elements(c.config_value::jsonb) AS t
+                WHERE c.layer = 'instance'
+                  AND c.domain = 'agent-config'
+                  AND c.config_key = 'templates'
+                  AND t ->> 'id' = '00000000-0000-4000-8000-0000000000a2'
+                """.stripIndent());
+    }
+
+    private List<String[]> retiredPresetIds(Connection source) throws SQLException {
+        return query(source, """
+                SELECT t ->> 'id'
+                FROM config c
+                CROSS JOIN LATERAL jsonb_array_elements(c.config_value::jsonb) AS t
+                WHERE c.layer = 'instance'
+                  AND c.domain = 'agent-config'
+                  AND c.config_key = 'presets'
+                  AND t ->> 'id' = '00000000-0000-4000-8000-0000000000a1'
+                """.stripIndent());
     }
 
     private static void migrate(String url, String target) {
+        migrate(url, target, postgres);
+    }
+
+    private static void migrate(String url, String target,
+                                TestDatabaseProvider.DatabaseRef database) {
         var configuration = Flyway.configure()
-                .dataSource(url, postgres.username(), postgres.password())
+                .dataSource(url, database.username(), database.password())
                 .locations("classpath:db/migration");
         if (target != null) {
             configuration.target(MigrationVersion.fromVersion(target));
@@ -167,8 +194,12 @@ class GuardPresetMigrationTest {
     }
 
     private static List<String[]> query(String sql) throws SQLException {
+        return query(connection, sql);
+    }
+
+    private static List<String[]> query(Connection source, String sql) throws SQLException {
         List<String[]> rows = new ArrayList<>();
-        try (Statement statement = connection.createStatement();
+        try (Statement statement = source.createStatement();
              ResultSet result = statement.executeQuery(sql)) {
             int columns = result.getMetaData().getColumnCount();
             while (result.next()) {

@@ -80,11 +80,11 @@ class TriggerAdviceServiceTest {
     @Test
     void eventAndDurableAdviceProduceOnePatchWithoutCreatingExecutionObjects() throws Exception {
         Fixture fixture = fixture();
-        subscribe(fixture, "guard");
+        subscribe(fixture, "context-guard");
         publish(fixture);
         assertEquals(1, fanout.fanOutOnce());
         TriggerAdviceService service = service(List.of(new FixedAdvisor(
-                "guard", HookVerdict.allow("safe path"))), 500L);
+                "context-guard", HookVerdict.allow("safe path"))), 500L);
 
         assertEquals(1, service.runOnce());
         assertEquals(0, service.runOnce());
@@ -92,7 +92,7 @@ class TriggerAdviceServiceTest {
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
-        assertEquals("advice:patch:guard", delivery.resultRef());
+        assertEquals("advice:patch:context-guard", delivery.resultRef());
         var hooks = MAPPER.readTree(summary(fixture)).path("hooks").path("advisors");
         assertEquals(1, hooks.size(), "replay must not append a second advice row");
         assertEquals("approve", hooks.get(0).path("verdict").asText());
@@ -104,11 +104,11 @@ class TriggerAdviceServiceTest {
     @Test
     void duplicateAdviceDeliveryDoesNotAppendASecondPatch() throws Exception {
         Fixture fixture = fixture();
-        subscribe(fixture, "guard");
+        subscribe(fixture, "context-guard");
         publish(fixture);
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new FixedAdvisor(
-                "guard", HookVerdict.allow("safe path"))), 500L);
+                "context-guard", HookVerdict.allow("safe path"))), 500L);
 
         assertEquals(1, service.runOnce());
         jdbc.update("""
@@ -121,7 +121,7 @@ class TriggerAdviceServiceTest {
 
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(1, delivery.attempts());
-        assertEquals("advice:presented:guard", delivery.resultRef());
+        assertEquals("advice:presented:context-guard", delivery.resultRef());
         assertEquals(1, MAPPER.readTree(summary(fixture))
                 .path("hooks").path("advisors").size());
     }
@@ -129,7 +129,7 @@ class TriggerAdviceServiceTest {
     @Test
     void timeoutSettlesAsAskExactlyOnceAndNeverRetries() throws Exception {
         Fixture fixture = fixture();
-        subscribe(fixture, "guard");
+        subscribe(fixture, "context-guard");
         publish(fixture);
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new SlowAdvisor()), 100L);
@@ -147,7 +147,7 @@ class TriggerAdviceServiceTest {
     @Test
     void exceptionSettlesAsAskExactlyOnceAndNeverRetries() throws Exception {
         Fixture fixture = fixture();
-        subscribe(fixture, "guard");
+        subscribe(fixture, "context-guard");
         publish(fixture);
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new FailingAdvisor()), 500L);
@@ -158,14 +158,14 @@ class TriggerAdviceServiceTest {
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
-        assertEquals("advice:ask:guard", delivery.resultRef());
+        assertEquals("advice:ask:context-guard", delivery.resultRef());
         assertTrue(MAPPER.readTree(summary(fixture)).path("hooks").isMissingNode());
     }
 
     @Test
     void expiredLeaseRecoversAsAskAndDoesNotRetry() throws Exception {
         Fixture fixture = fixture();
-        subscribe(fixture, "guard");
+        subscribe(fixture, "context-guard");
         publish(fixture);
         fanout.fanOutOnce();
         jdbc.update("""
@@ -174,7 +174,7 @@ class TriggerAdviceServiceTest {
                     lease_expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second'
                 """);
         TriggerAdviceService service = service(List.of(
-                new FixedAdvisor("guard", HookVerdict.deny("must not run"))), 500L);
+                new FixedAdvisor("context-guard", HookVerdict.deny("must not run"))), 500L);
 
         assertEquals(0, service.runOnce());
 
@@ -256,7 +256,7 @@ class TriggerAdviceServiceTest {
                   AND domain = 'agent-config'
                   AND config_key = 'templates'
                 """, String.class);
-        assertTrue(templates.contains("\"approval.requested\""), templates);
+        assertFalse(templates.contains("00000000-0000-4000-8000-0000000000a2"), templates);
         assertFalse(templates.contains("\"approval.ask\""), templates);
     }
 

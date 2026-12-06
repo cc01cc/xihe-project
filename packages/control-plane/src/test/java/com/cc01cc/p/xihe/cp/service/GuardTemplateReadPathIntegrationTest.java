@@ -25,16 +25,15 @@ import org.springframework.http.ResponseEntity;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0625 task-91 (Gap E): the builtin guard template must be READABLE through the real
- * HTTP path — {@code GET /api/v1/agent-templates?layer=instance} returns the guard template
- * (...a2) and its role (...a1) instead of 409 {@code AGENT_TEMPLATE_CONFIG_INVALID}.
+ * After the approval-guard retirement (task-1907), the instance template read path must remain
+ * readable and must no longer list the retired guard template/preset pair (...a2/...a1).
  *
- * <p>The V95 seed mis-keyed the config row (domain name as key), which poisoned the assembled
- * document against the schema; V97 reseeds the two inner-keyed rows. This test pins the read
- * path so the blind spot (migration-internal shape assertions only) cannot regress.</p>
+ * <p>V271 removes both entries from the instance document. The exact ids are asserted absent so
+ * the retirement cannot be mistaken for a "template still exists, just unused" state.</p>
  */
 class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTest {
 
@@ -66,7 +65,7 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     @Test
-    void builtinGuardTemplateIsReadableThroughTheInstanceLayerEndpoint() {
+    void guardTemplateIsGoneAndTheInstanceLayerStaysReadable() {
         User admin = userRepository.saveAndFlush(new User(
                 "guard-read-admin-" + UUID.randomUUID() + "@test.com", "hash", "Guard read admin"));
         adminUserId = admin.getId();
@@ -87,10 +86,11 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
         assertEquals(HttpStatus.OK, response.getStatusCode(),
                 "Gap E regression guard: mis-keyed seed made every instance read 409 "
                         + "AGENT_TEMPLATE_CONFIG_INVALID");
-        assertTrue(response.getBody() != null && response.getBody().contains(GUARD_TEMPLATE_ID),
-                "the builtin guard template must be listed at the instance layer");
-        assertTrue(response.getBody() != null && response.getBody().contains(GUARD_ROLE_ID),
-                "the builtin guard role must be listed at the instance layer");
+        assertTrue(response.getBody() != null, "the instance template read still returns a body");
+        assertFalse(response.getBody().contains(GUARD_TEMPLATE_ID),
+                "V271 removes the retired approval-guard template");
+        assertFalse(response.getBody().contains(GUARD_ROLE_ID),
+                "V271 removes the retired approval-guard preset");
     }
 
     private HttpHeaders bearerHeaders(String token) {

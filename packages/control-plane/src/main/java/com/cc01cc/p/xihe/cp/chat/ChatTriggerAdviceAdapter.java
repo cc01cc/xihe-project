@@ -14,7 +14,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Chat-owned approval advice implementation. */
+/**
+ * The approval-backed implementation of the generic advice port.
+ *
+ * <p>The port is event-neutral: it accepts whichever advisor kind the durable subscription named.
+ * This adapter only supplies the approval-row lookup and passes the selected advisors to the
+ * generic merge service; it does not assume {@code approval.requested} or {@code guard}.</p>
+ */
 @Component
 public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
 

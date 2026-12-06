@@ -46,7 +46,7 @@ class HookAdviceDispatchTest {
     void twoAdvisorsBothLandInTheVersionedSection() throws Exception {
         List<AdviceMergeService.Advice> verdicts = service.advise(
                 approval, PARTICIPANT_ID, WORKSPACE_ID,
-                List.of(new FixedAdvisor("guard", HookVerdict.deny("unsafe")),
+                List.of(new FixedAdvisor("context-guard", HookVerdict.deny("unsafe")),
                         new FixedAdvisor("lint", HookVerdict.allow("fine"))));
 
         JsonNode advisors = MAPPER.readTree(service.mergePolicySummary(null, verdicts, AT))
@@ -60,7 +60,7 @@ class HookAdviceDispatchTest {
     void denyIsPresentedAndNeverAutoRejects() throws Exception {
         List<AdviceMergeService.Advice> verdicts = service.advise(
                 approval, PARTICIPANT_ID, WORKSPACE_ID,
-                List.of(new FixedAdvisor("guard", HookVerdict.deny("touches prod"))));
+                List.of(new FixedAdvisor("context-guard", HookVerdict.deny("touches prod"))));
         String merged = service.mergePolicySummary("{\"effect\":\"ask\"}", verdicts, AT);
 
         assertEquals("pending", approval.getState());

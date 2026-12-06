@@ -18,11 +18,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Pure multi-advisor merge for the approval advice channel.
+ * Pure multi-advisor merge for the generic advice channel.
  *
  * <p>The trigger advice channel selects the durable subscription and supplies the registered
  * advisors. This service only evaluates them and merges their presented verdicts; it never scans
  * principal hooks, writes advice asynchronously, approves, rejects or dispatches a tool.</p>
+ *
+ * <p>An approval-backed adapter supplies the event shape while these merge rules stay event-neutral:
+ * the same presented allow/deny rows and the same idempotent deny priority are reused as the
+ * advice catalog grows (task-1911).</p>
  */
 @Service
 public class AdviceMergeService {

@@ -46,13 +46,13 @@ class AdviceMergeServiceTest {
     void approveVerdictPatchesTheVersionedHooksSection() throws Exception {
         String merged = service.mergePolicySummary(
                 "{\"actionClass\":\"write\",\"effect\":\"ask\"}",
-                List.of(new AdviceMergeService.Advice("guard", HookVerdict.allow("safe path"))),
+                List.of(new AdviceMergeService.Advice("context-guard", HookVerdict.allow("safe path"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
 
         JsonNode root = MAPPER.readTree(merged);
         assertEquals(AdviceMergeService.HOOKS_SECTION_VERSION,
                 root.path("hooks").path("version").asInt());
-        assertEquals("guard", root.path("hooks").path("advisors").get(0).path("kind").asText());
+        assertEquals("context-guard", root.path("hooks").path("advisors").get(0).path("kind").asText());
         assertEquals("approve",
                 root.path("hooks").path("advisors").get(0).path("verdict").asText());
         assertEquals("ask", root.path("effect").asText());
@@ -61,10 +61,10 @@ class AdviceMergeServiceTest {
     @Test
     void denyWinsAndRepeatedAllowDoesNotDuplicateTheEntry() throws Exception {
         String denied = service.mergePolicySummary(null,
-                List.of(new AdviceMergeService.Advice("guard", HookVerdict.deny("touches prod"))),
+                List.of(new AdviceMergeService.Advice("context-guard", HookVerdict.deny("touches prod"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
         String stillDenied = service.mergePolicySummary(denied,
-                List.of(new AdviceMergeService.Advice("guard", HookVerdict.allow("changed my mind"))),
+                List.of(new AdviceMergeService.Advice("context-guard", HookVerdict.allow("changed my mind"))),
                 Instant.parse("2026-12-01T00:00:01Z"));
 
         assertEquals(denied, stillDenied);
@@ -77,7 +77,7 @@ class AdviceMergeServiceTest {
     void askAndFailureLeaveTheSummaryUntouched() throws Exception {
         String baseline = "{\"effect\":\"ask\"}";
         String merged = service.mergePolicySummary(baseline,
-                List.of(new AdviceMergeService.Advice("guard", HookVerdict.ask("timeout"))),
+                List.of(new AdviceMergeService.Advice("context-guard", HookVerdict.ask("timeout"))),
                 Instant.parse("2026-12-01T00:00:00Z"));
 
         assertEquals(baseline, merged);
@@ -88,7 +88,7 @@ class AdviceMergeServiceTest {
     void subscribedAdvisorsAreEvaluatedThroughThePureSeam() {
         List<AdviceMergeService.Advice> result = service.advise(
                 approval, PARTICIPANT_ID, WORKSPACE_ID,
-                List.of(new FixedAdvisor("guard", HookVerdict.deny("unsafe")),
+                List.of(new FixedAdvisor("context-guard", HookVerdict.deny("unsafe")),
                         new FixedAdvisor("lint", HookVerdict.allow("fine"))));
 
         assertEquals("deny", result.get(0).verdict().decision());

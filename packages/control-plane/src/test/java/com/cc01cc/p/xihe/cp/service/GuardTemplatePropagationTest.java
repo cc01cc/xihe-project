@@ -22,26 +22,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0625 task-92 (D25-09): the builtin guard template is the declaration source — creating a
- * principal from it must carry the template's hook subscriptions AND its provenance
- * (origin=SYSTEM_PRESET + preset_id).
+ * Template-hook propagation after the approval-guard retirement (task-1907).
  *
- * <p><b>What this class does and does not prove.</b> It hands {@code AgentPrincipalService} a
- * <i>given</i> snapshot ({@code resolveForCreation} is mocked), so it covers the consumer side: "if a
- * resolved snapshot already carries hooks, the create path copies them and marks provenance". It
- * cannot see the resolver, because the snapshot here is written by the test itself.</p>
+ * <p>The create path still treats a template's hooks document as the default subscription, but a
+ * template no longer confers {@code SYSTEM_PRESET} provenance by itself. The retired guard preset
+ * is gone (V271); the generic advice channel stays and is checked here.</p>
  *
- * <p>The walkthrough's Gap H was exactly that blind spot: the real
- * {@code AgentTemplateService.snapshotFromTemplate} never copied {@code hooks}, so the mocked snapshot
- * "passing" proved nothing. The real chain (config-domain template → resolver → snapshot → create →
- * {@code agent_principals.hooks} row) is asserted in
- * {@link AgentPrincipalHooksHttpTest#templateHooksReachTheDatabaseThroughTheRealResolver}; the create
- * <i>response</i> shape is asserted in {@link AgentPrincipalHooksHttpTest} too. Do not cite this class
- * as evidence that template propagation works end to end.</p>
+ * <p>This class hands the service a given snapshot ({@code resolveForCreation} is mocked), so it
+ * covers the consumer side only. The real resolver chain is asserted in
+ * {@link AgentPrincipalHooksHttpTest#templateHooksReachTheDatabaseThroughTheRealResolver}.</p>
  */
 class GuardTemplatePropagationTest {
 
-    private static final String GUARD_TEMPLATE_ID = AgentPrincipal.BUILTIN_GUARD_PRESET_TEMPLATE_ID;
+    private static final String GUARD_TEMPLATE_ID = "00000000-0000-4000-8000-0000000000a2";
 
     private AgentPrincipalRepository principals;
     private AgentTemplateService templates;
@@ -132,14 +125,14 @@ class GuardTemplatePropagationTest {
         if (withHooks) {
             ObjectNode hooks = snapshot.putObject("hooks");
             ObjectNode entry = hooks.withArray("advisors").addObject();
-            entry.put("kind", "guard");
+            entry.put("kind", "context-guard");
             entry.withArray("on").add("approval.requested");
         }
         return snapshot;
     }
 
     @Test
-    void theOrdinaryFaceCreatesTheBuiltinPresetWithSystemProvenance() {
+    void theOrdinaryFaceNoLongerCreatesTheRetiredPresetWithSystemProvenance() {
         when(templates.resolveForCreation(any(), any(), any()))
                 .thenReturn(new AgentTemplateService.ResolvedTemplate("instance", guardSnapshot(true)));
         String actor = UUID.randomUUID().toString();
@@ -147,8 +140,9 @@ class GuardTemplatePropagationTest {
         AgentPrincipal principal = service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,
                 null, null, null, null, null, null, null);
 
-        assertEquals(AgentPrincipal.ORIGIN_SYSTEM_PRESET, principal.getOrigin());
-        assertEquals(GUARD_TEMPLATE_ID, principal.getPresetId());
+        assertEquals(AgentPrincipal.ORIGIN_USER, principal.getOrigin(),
+                "the retired template id is not a preset-provenance path");
+        assertNull(principal.getPresetId());
     }
 
     @Test
@@ -163,7 +157,7 @@ class GuardTemplatePropagationTest {
         assertEquals(AgentPrincipal.ORIGIN_SYSTEM_PRESET, principal.getOrigin(),
                 "the builtin preset template marks the row as a preset guard");
         assertEquals(GUARD_TEMPLATE_ID, principal.getPresetId());
-        assertEquals("guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
+        assertEquals("context-guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
                 "D25-09: the template is the declaration source of the subscription");
         assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED,
                 principal.getHooks().path("advisors").get(0).path("on").get(0).asText());
@@ -198,14 +192,14 @@ class GuardTemplatePropagationTest {
         AgentPrincipal principal = service.createPrincipalFromTemplate(actor, "Guard", GUARD_TEMPLATE_ID,
                 null, null, null, null, null, null, null);
 
-        assertEquals("guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
+        assertEquals("context-guard", principal.getHooks().path("advisors").get(0).path("kind").asText(),
                 "D25-09: the template is the declaration source of the subscription");
         assertEquals(HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED,
                 principal.getHooks().path("advisors").get(0).path("on").get(0).asText());
     }
 
     @Test
-    void givenAStoredRowTheServiceListViewCarriesTheSubscription() throws Exception {
+    void givenAStoredRowTheServiceListViewCarriesTheGenericSubscription() throws Exception {
         // Read surface (task-92 item 3): the UI subscription row lights up only if the list projection
         // carries the subscription, so the projection is asserted on a real principal row.
         UUID workspaceId = UUID.randomUUID();
@@ -215,7 +209,7 @@ class GuardTemplatePropagationTest {
         principal.setName("守卫 Guard");
         principal.setCreatedAt(java.time.Instant.now());
         principal.setHooks(new ObjectMapper().readTree(
-                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}"));
+                "{\"advisors\":[{\"kind\":\"lint\",\"on\":[\"approval.requested\"]}]}"));
         com.cc01cc.p.xihe.cp.entity.WorkspaceAgent binding =
                 new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(principal.getId().toString(),
                         workspaceId.toString(), new ObjectMapper().createArrayNode());
@@ -226,7 +220,7 @@ class GuardTemplatePropagationTest {
                 service.listWorkspaceAgents(UUID.randomUUID().toString(), workspaceId);
 
         assertEquals(1, views.size());
-        assertEquals("guard", views.get(0).hooks().path("advisors").get(0).path("kind").asText(),
+        assertEquals("lint", views.get(0).hooks().path("advisors").get(0).path("kind").asText(),
                 "the subscription is visible on the workspace-agent read surface");
     }
 
@@ -240,7 +234,7 @@ class GuardTemplatePropagationTest {
                 null, null, null, null, null, null, null);
 
         assertEquals(AgentPrincipal.ORIGIN_USER, principal.getOrigin(),
-                "only the builtin instance-layer preset makes a SYSTEM_PRESET row");
+                "a user template remains a USER principal");
         assertNull(principal.getPresetId());
         org.junit.jupiter.api.Assertions.assertNull(principal.getHooks());
     }
