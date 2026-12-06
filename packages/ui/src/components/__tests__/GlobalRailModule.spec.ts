@@ -9,6 +9,20 @@ import { globalModule } from "../../lib/globalModules";
 // 菜单项的 labelKey 来自 SSOT（`settingsIa` 的资源矩阵）⇒ 必须用**真 locale**，
 // 局部 messages 夹具会漏掉一半键、让渲染结果里出现裸键（task-93/task-105 的探针就是这么抓的）。
 import { i18n } from "../../i18n";
+import { useAuthStore } from "../../stores/auth";
+import { useSecurityNotices } from "../../features/notifications/useSecurityNotices";
+import { request } from "../../composables/api";
+import type * as apiModule from "../../composables/api";
+
+vi.mock("../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        request: vi.fn<typeof request>(),
+    };
+});
+
+const requestMock = vi.mocked(request);
 
 /**
  * task-259：**折叠态指针不再打开二级菜单**（回退 `83b4fd213`），菜单本体与点击/键盘通道保留。
@@ -27,6 +41,35 @@ import { i18n } from "../../i18n";
  * —— 它自带 document 级 ⌘B 监听与 `16rem` 宽度副作用。</p>
  */
 const resources = globalModule("resources");
+
+function mountNotificationModule() {
+    const Host = defineComponent({
+        setup() {
+            const sidebarOpen = ref(false);
+            provideSidebarContext({
+                state: computed(() => (sidebarOpen.value ? "expanded" : "collapsed")),
+                open: sidebarOpen,
+                setOpen: (value: boolean) => {
+                    sidebarOpen.value = value;
+                },
+                isMobile: ref(false),
+                openMobile: ref(false),
+                setOpenMobile: () => {},
+                toggleSidebar: () => {
+                    sidebarOpen.value = !sidebarOpen.value;
+                },
+            });
+            return () =>
+                h(TooltipProvider, { delayDuration: 0 }, () => [
+                    h(GlobalRailModule, {
+                        module: globalModule("notifications"),
+                        active: false,
+                    }),
+                ]);
+        },
+    });
+    return mount(Host, { global: { plugins: [i18n] }, attachTo: document.body });
+}
 
 function mountModule(open = false, expanded = false) {
     const Host = defineComponent({
@@ -61,6 +104,9 @@ function mountModule(open = false, expanded = false) {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    useAuthStore().$patch({ token: "token", user: { id: "user-a" } as never });
+    useSecurityNotices().dispose();
+    requestMock.mockResolvedValue({ items: [], unreadCount: 0, nextCursor: null });
     localStorage.clear();
     // reka 的 `TooltipContent` 走 `PopperContent`，挂载时 `useSize()` 直接 `new ResizeObserver`
     // ⇒ jsdom 没有它就抛 `ReferenceError`（不是断言失败，而是 unhandled rejection）。
@@ -76,6 +122,23 @@ beforeEach(() => {
 });
 
 describe("GlobalRailModule（task-1443：单一直接入口）", () => {
+    it("notifications 模块共用安全通知读模型并渲染服务端未读徽标", async () => {
+        requestMock.mockResolvedValueOnce({
+            items: [],
+            unreadCount: 2,
+            nextCursor: null,
+        });
+        await useSecurityNotices().reload();
+
+        const wrapper = mountNotificationModule();
+        await flushPromises();
+        const badge = wrapper.find('[data-testid="global-rail-notifications-badge"]');
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe("2");
+        expect(wrapper.findAll("button")).toHaveLength(1);
+        wrapper.unmount();
+    });
+
     it("折叠态不渲染二级菜单触发器或菜单内容", async () => {
         const wrapper = mountModule();
         await flushPromises();

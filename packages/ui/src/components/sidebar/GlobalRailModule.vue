@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import type { GlobalModuleDef } from "../../lib/globalModules";
-import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { useSecurityNotices } from "../../features/notifications/useSecurityNotices";
+import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 
 /**
  * GlobalRail 的一个模块行。
@@ -26,6 +27,15 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+/**
+ * task-2070 / D-2005：认证主体安全访问通知的入口徽标。
+ *
+ * <p>只挂在既有消息模块上，不加第二个侧栏按钮；计数取服务端 `unreadCount`，
+ * 页面与入口共用同一个读模型，不各拉一条。非消息模块的用户看不到这条徽标，
+ * 也不会因此多一次请求。</p>
+ */
+const { unreadCount } = useSecurityNotices();
 </script>
 
 <template>
@@ -51,6 +61,11 @@ const { t } = useI18n();
             <span class="truncate group-data-[collapsible=icon]:hidden">{{
                 t(module.labelKey)
             }}</span>
+            <SidebarMenuBadge
+                v-if="module.id === 'notifications' && unreadCount > 0"
+                data-testid="global-rail-notifications-badge"
+                >{{ unreadCount }}</SidebarMenuBadge
+            >
         </SidebarMenuButton>
     </SidebarMenuItem>
 </template>
