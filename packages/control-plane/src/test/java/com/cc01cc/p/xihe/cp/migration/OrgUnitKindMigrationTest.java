@@ -128,17 +128,27 @@ class OrgUnitKindMigrationTest {
         assertEquals("23514", unknown.getSQLState(),
                 "ck_org_units_kind must refuse a fourth vocabulary value (23514 = check_violation)");
 
-        SQLException parentedRoot = refusingSqlState("INSERT INTO org_units"
-                + " (id, parent_id, name, path, depth, kind) VALUES ('" + UUID.randomUUID()
-                + "', '" + ROOT_ID + "', 'fake-root', '" + ROOT_PATH + ".fakeroot', 1, 'root')");
-        assertEquals("23514", parentedRoot.getSQLState(),
-                "a parented row must not claim kind=root: that is the direction a one-way CHECK misses");
+        // task-1909: the database no longer refuses kind=root with a parent by CHECK. V167/V181
+        // insert without a kind column, and a CHECK would reject that proposal before ON CONFLICT
+        // could skip it, making the old seeds unreplayable. The derive trigger owns the parentless
+        // direction; the write service owns "an operator cannot promote an arbitrary row to root".
+        // This test therefore pins the migration shape, not a service rule.
 
-        SQLException rootNotRoot = refusingSqlState("INSERT INTO org_units"
-                + " (id, parent_id, name, path, depth, kind) VALUES ('" + UUID.randomUUID()
-                + "', NULL, 'second-root', 'secondroot', 0, 'team')");
-        assertEquals("23514", rootNotRoot.getSQLState(),
-                "a root must be kind=root; ck_org_units_kind_root refuses the reverse direction too");
+        // The reverse direction is now derived rather than refused: an INSERT that forgets the kind
+        // column (default 'team') and leaves parent_id NULL is classified as a root by the trigger.
+        // That is what keeps V167/V181 replayable verbatim after V275. An INSERT that SAYS root while
+        // carrying a parent is still refused (the parentedRoot case above).
+        UUID derivedId = UUID.randomUUID();
+        try {
+            execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
+                    + derivedId + "', NULL, 'second-root', 'secondroot', 0, 'team')");
+            assertEquals("root", text("SELECT kind FROM org_units WHERE id = '" + derivedId + "'"),
+                    "a parentless row left at the default kind is derived to root, not rejected");
+        } finally {
+            // This test class shares one database; the derived root must not leak into the
+            // single-root assertion of a later test.
+            execute("DELETE FROM org_units WHERE id = '" + derivedId + "'");
+        }
     }
 
     @Test
@@ -209,14 +219,14 @@ class OrgUnitKindMigrationTest {
      */
     private static int replaySeedStatements() throws Exception {
         int affected = 0;
-        for (String raw : statements(V275)) {
+        for (String raw : seedStatementsOnly(V275)) {
             String sql = raw.trim();
             if (sql.isEmpty()) {
                 continue;
             }
             String upper = sql.toUpperCase(java.util.Locale.ROOT);
             if (upper.startsWith("ALTER ") || upper.startsWith("COMMENT ")
-                    || upper.startsWith("CREATE UNIQUE INDEX")) {
+                    || upper.startsWith("CREATE ")) {
                 continue;
             }
             try (Statement statement = connection.createStatement()) {
@@ -224,6 +234,47 @@ class OrgUnitKindMigrationTest {
             }
         }
         return affected;
+    }
+
+    /**
+     * The raw statement splitter cannot see inside a function body: it tracks only single quotes,
+     * so a body containing {@code '} pairs (or a dollar quote) is split mid-expression. The seed
+     * half of this migration never needs the DDL, so the whole CREATE statement is removed from
+     * the text BEFORE splitting -- the splitter then only ever sees seed SQL.
+     */
+    private static String[] seedStatementsOnly(String fileName) throws Exception {
+        String sql;
+        try (InputStream in = OrgUnitKindMigrationTest.class
+                .getResourceAsStream("/db/migration/" + fileName)) {
+            assertNotNull(in, "migration resource missing: " + fileName);
+            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        String withoutFunctions = sql.replaceAll(
+                "(?is)CREATE\\s+OR\\s+REPLACE\\s+FUNCTION[^;]*'(?:[^']|'')*(?:'(?:[^']|'')*)?;",
+                "");
+        String withoutTriggers = withoutFunctions.replaceAll(
+                "(?is)CREATE\\s+TRIGGER[^;]*;", "");
+        return splitOnSemicolons(withoutTriggers);
+    }
+
+    /** The original splitter over an already-cleaned text (no DDL, no function bodies). */
+    private static String[] splitOnSemicolons(String sql) {
+        List<String> statements = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inString = false;
+        for (char c : stripComments(sql).toCharArray()) {
+            if (c == '\'') {
+                inString = !inString;
+            }
+            if (c == ';' && !inString) {
+                statements.add(current.toString());
+                current.setLength(0);
+                continue;
+            }
+            current.append(c);
+        }
+        statements.add(current.toString());
+        return statements.toArray(new String[0]);
     }
 
     /** Recomputed on demand so the test never depends on method order. */

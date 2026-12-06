@@ -169,8 +169,8 @@ class OrgUnitMembersMigrationTest {
 
     private static UUID insertUnit(String name) throws SQLException {
         UUID id = UUID.randomUUID();
-        execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('" + id + "', "
-                + "NULL, '" + name + "', '" + id.toString().replace("-", "") + "', 0)");
+        execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('" + id + "', "
+                + "NULL, '" + name + "', '" + id.toString().replace("-", "") + "', 0, 'root')");
         return id;
     }
 

@@ -56,6 +56,9 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     private static final String ORG_UNITS = "/api/v1/org-units";
     /** V167's ltree path for the root; the user-created unit below hangs off it (D-1116). */
     private static final String ROOT_PATH = "000000000000400080000000000000e1";
+    /** task-1909/V275 inserted the central group between the root and the two V181 groups. */
+    private static final String CENTRAL_ORG_UNIT_ID = "00000000-0000-4000-8000-0000000000e4";
+    private static final String CENTRAL_LABEL = "000000000000400080000000000000e4";
 
     @Autowired
     private DataSeeder dataSeeder;
@@ -146,9 +149,9 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * The lazy second level, i.e. what {@code hasChildren=true} promises. V181 seeds a <b>chain</b>, not
-     * a fan-out: the root has exactly one child (负责人组, depth 1), and 执行组 (depth 2) hangs under
-     * 负责人组 — so each level is asked separately and each answer is asserted by name.
+     * The lazy second level, i.e. what {@code hasChildren=true} promises. After task-1909/V275 the
+     * chain is root -> 中枢组 (depth 1) -> 负责人组 / 执行组 (depth 2, siblings). Each level is asked
+     * separately and each answer is asserted by name.
      *
      * <p>Assertions are looked up <b>by name</b>, not by position: {@code findChildren} orders by
      * {@code name, id} under the database collation, and asserting a zh name order would pin a
@@ -162,28 +165,32 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK, children.getStatusCode());
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) children.getBody().get("nodes");
 
-        assertEquals(1, nodes.size(), "V181 hangs exactly one group under the root: " + nodes);
-        Map<String, Object> leaders = nodes.get(0);
-        assertEquals("负责人组", leaders.get("name"),
+        assertEquals(1, nodes.size(), "V275 hangs exactly the central group under the root: " + nodes);
+        Map<String, Object> central = nodes.get(0);
+        assertEquals("中枢组", central.get("name"),
                 "the seeded name is the STORED zh literal (the i18n key is a separate column,"
                         + " translated only at the read face for a locale that has a label)");
-        assertEquals(DataSeeder.ROOT_ORG_UNIT_ID.toString(), leaders.get("parentId"));
-        assertEquals(1, leaders.get("depth"));
-        assertEquals(true, leaders.get("hasChildren"),
-                "V181 hangs 执行组 under 负责人组, so this node must advertise a child");
+        assertEquals(DataSeeder.ROOT_ORG_UNIT_ID.toString(), central.get("parentId"));
+        assertEquals(1, central.get("depth"));
+        assertEquals(true, central.get("hasChildren"),
+                "the central group owns the two V181 groups, so this node must advertise children");
 
         ResponseEntity<Map> grandChildren = restClient.exchange(
-                url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e2"),
+                url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e4"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, grandChildren.getStatusCode());
         List<Map<String, Object>> leaves =
                 (List<Map<String, Object>>) grandChildren.getBody().get("nodes");
-        assertEquals(1, leaves.size(), "执行组 is the only child of 负责人组: " + leaves);
-        assertEquals("执行组", leaves.get(0).get("name"));
-        assertEquals(2, leaves.get(0).get("depth"));
-        assertEquals(false, leaves.get(0).get("hasChildren"),
-                "执行组 is the last level V181 seeds -- it must be a leaf, otherwise a fourth unit"
-                        + " appeared that the decided shape does not have");
+        assertEquals(2, leaves.size(), "负责人组 and 执行组 hang under the central group: " + leaves);
+        assertTrue(leaves.stream().anyMatch(n -> "负责人组".equals(n.get("name"))),
+                "the leader group survives under the central group: " + leaves);
+        assertTrue(leaves.stream().anyMatch(n -> "执行组".equals(n.get("name"))),
+                "the execution group survives under the central group: " + leaves);
+        for (Map<String, Object> leaf : leaves) {
+            assertEquals(2, leaf.get("depth"));
+            assertEquals(false, leaf.get("hasChildren"),
+                    "V275 seeds nothing below these two groups, so both are leaves");
+        }
     }
 
     /**
@@ -199,18 +206,22 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, en.getStatusCode());
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) en.getBody().get("nodes");
-        assertEquals(List.of("Leads"), nodes.stream()
+        // task-1909/V275 inserted 中枢组 between the root and the two V181 groups, so the first
+        // child is now the central group, and it is translated by the same name_key mechanism.
+        assertEquals(List.of("Central group"), nodes.stream()
                 .map(node -> (String) node.get("name")).toList(),
-                "en-US must translate the seeded group through its name_key");
+                "en-US must translate the seeded central group through its name_key");
 
         ResponseEntity<Map> enExecution = restClient.exchange(
-                url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e2&locale=en-US"),
+                url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e4&locale=en-US"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, enExecution.getStatusCode());
         List<Map<String, Object>> execution = (List<Map<String, Object>>) enExecution.getBody().get("nodes");
-        assertEquals(List.of("Execution"), execution.stream()
-                .map(node -> (String) node.get("name")).toList(),
-                "the second seeded group is translated at its own level");
+        assertEquals(2, execution.size(), "the central group owns both V181 groups: " + execution);
+        assertTrue(execution.stream().anyMatch(node -> "Leads".equals(node.get("name"))),
+                "负责人组 is translated at its own level: " + execution);
+        assertTrue(execution.stream().anyMatch(node -> "Execution".equals(node.get("name"))),
+                "执行组 is translated at its own level: " + execution);
 
         assertEquals("负责人组", jdbc.queryForObject(
                 "SELECT name FROM org_units WHERE id = '00000000-0000-4000-8000-0000000000e2'",
@@ -223,12 +234,14 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         // the write face's authorization, and routing through POST would drag MANAGE_ORG_UNITS into
         // an otherwise unrelated assertion.
         UUID userUnitId = UUID.randomUUID();
-        String userPath = ROOT_PATH + "." + userUnitId.toString().replace("-", "");
+        String userPath = ROOT_PATH + "." + CENTRAL_LABEL + "."
+                + userUnitId.toString().replace("-", "");
         try {
-            jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES (?, ?, ?, ?::ltree, 1)",
-                    userUnitId, DataSeeder.ROOT_ORG_UNIT_ID, "用户自建组", userPath);
+            jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                            + " VALUES (?, ?, ?, ?::ltree, 2, 'team')",
+                    userUnitId, UUID.fromString(CENTRAL_ORG_UNIT_ID), "用户自建组", userPath);
             ResponseEntity<Map> enAfterInsert = restClient.exchange(
-                    url(ORG_UNITS + "?parentId=" + DataSeeder.ROOT_ORG_UNIT_ID + "&locale=en-US"),
+            url(ORG_UNITS + "?parentId=" + CENTRAL_ORG_UNIT_ID + "&locale=en-US"),
                     HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
             List<Map<String, Object>> all =
                     (List<Map<String, Object>>) enAfterInsert.getBody().get("nodes");

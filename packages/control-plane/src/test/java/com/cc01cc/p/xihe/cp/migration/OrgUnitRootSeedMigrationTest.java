@@ -65,9 +65,12 @@ class OrgUnitRootSeedMigrationTest {
     /** The three ltree labels V181 leaves behind: one per sentinel id, each the id without hyphens. */
     private static final String LEADERS_ID = "00000000-0000-4000-8000-0000000000e2";
     private static final String EXECUTION_ID = "00000000-0000-4000-8000-0000000000e3";
+    /** task-1909/V275: the central group inserted between the root and the two V181 groups. */
+    private static final UUID CENTRAL_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e4");
+    private static final String CENTRAL_LABEL = CENTRAL_ID.toString().replace("-", "");
     private static final String SECOND_LABEL = LEADERS_ID.replace("-", "");
     private static final String THIRD_LABEL = EXECUTION_ID.replace("-", "");
-    private static final String LEAF_LABEL = ROOT_ID.toString().replace("-", "");
+    private static final String LEAF_LABEL = CENTRAL_ID.toString().replace("-", "");
 
     private static TestDatabaseProvider.DatabaseRef postgres;
     private static Connection connection;
@@ -100,17 +103,20 @@ class OrgUnitRootSeedMigrationTest {
                 "M1-6: a fresh database must not be an empty tree -- that is what made the org-members"
                         + " page report 「无法查看组织单元」 (task-260). DSD-1513 keeps exactly ONE root:"
                         + " a second root would make the member-facing list show a unit nobody asked for");
-        assertEquals(3, scalar("SELECT count(*) FROM org_units"),
-                "DSD-1513 / V181: the tree is the root plus the two groups V181 seeds (负责人组 / 执行组);"
-                        + " three rows is the whole decided shape, so a fourth means something was invented");
+        assertEquals(4, scalar("SELECT count(*) FROM org_units"),
+                "task-1909/V275 moved the decided shape one level down: the root, the central group,"
+                        + " and V181's 负责人组 + 执行组 now sit under it. Four rows is the whole shape,"
+                        + " so a fifth means something was invented");
         assertEquals(List.of(
                         ROOT_ID + "|null|默认组织|orgUnit.seedRoot|" + ROOT_PATH,
-                        LEADERS_ID + "|" + ROOT_ID + "|负责人组|orgUnit.seedLeaders|"
-                                + ROOT_PATH + "." + SECOND_LABEL,
-                        EXECUTION_ID + "|" + LEADERS_ID + "|执行组|orgUnit.seedExecution|"
-                                + ROOT_PATH + "." + SECOND_LABEL + "." + THIRD_LABEL),
+                        LEADERS_ID + "|" + CENTRAL_ID + "|负责人组|orgUnit.seedLeaders|"
+                                + ROOT_PATH + "." + CENTRAL_LABEL + "." + SECOND_LABEL,
+                        EXECUTION_ID + "|" + CENTRAL_ID + "|执行组|orgUnit.seedExecution|"
+                                + ROOT_PATH + "." + CENTRAL_LABEL + "." + THIRD_LABEL,
+                        CENTRAL_ID + "|" + ROOT_ID + "|中枢组|orgUnit.seedCentral|"
+                                + ROOT_PATH + "." + CENTRAL_LABEL),
                 treeRows(),
-                "the tree must be exactly V181's three rows: id, parent chain, name, i18n key and ltree"
+                "the tree must be exactly the V275 four rows: id, parent chain, name, i18n key and ltree"
                         + " path all pinned -- a count-only assertion would pass on three unrelated units");
         // The path convention D-1116 fixes is one UUID label per level, so the root — depth 0 — carries a
         // ONE-label path: the invariant is nlevel(path) - 1 = depth, not nlevel(path) = depth.
@@ -170,9 +176,11 @@ class OrgUnitRootSeedMigrationTest {
         // stored name). Inserted AFTER the chain, so V181's backfill has already run and cannot have
         // been the one that set it.
         String userLabel = "usercreated";
-        String userPath = ROOT_PATH + "." + userLabel;
-        execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('"
-                + UUID.randomUUID() + "', '" + ROOT_ID + "', '用户自建', '" + userPath + "', 1)");
+        // task-1909/V275: the root grew a central child, so a user-created unit now lands beside the
+        // central group, not directly under the root. The path must stay one label per level.
+        String userPath = ROOT_PATH + "." + CENTRAL_LABEL + "." + userLabel;
+        execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
+                + UUID.randomUUID() + "', '" + CENTRAL_ID + "', '用户自建', '" + userPath + "', 2, 'team')");
         try {
             int affected = executeSeedDmlAgain(V181);
 
@@ -180,9 +188,9 @@ class OrgUnitRootSeedMigrationTest {
                     "V181 must be re-runnable: both the backfill (name_key IS NULL guard) and the two inserts"
                             + " (ON CONFLICT DO NOTHING) have to converge to zero rows of change");
             assertEquals(unitsBefore + 1, scalar("SELECT count(*) FROM org_units"),
-                    "a replay must not add a fourth unit -- three seeded rows is the decided shape");
-            assertEquals(3, scalar("SELECT count(*) FROM org_units WHERE name_key IS NOT NULL"),
-                    "exactly the three seeded units carry an i18n key; the user's unit must stay NULL,"
+                    "a replay must not add a fifth unit -- four seeded rows is the decided shape");
+            assertEquals(4, scalar("SELECT count(*) FROM org_units WHERE name_key IS NOT NULL"),
+                    "exactly the four seeded units carry an i18n key; the user's unit must stay NULL,"
                             + " otherwise the read face would translate a name the user typed");
             assertNull(text("SELECT name_key FROM org_units WHERE path::text = '" + userPath + "'"),
                     "the backfill is pinned to the sentinel id, not to 'every unit without a key'");
@@ -225,15 +233,15 @@ class OrgUnitRootSeedMigrationTest {
     void bothCollisionPathsAreRefusedRatherThanSilentlyDuplicated() throws SQLException {
         // (a) the primary key: same id, different path and name.
         SQLException sameId = org.junit.jupiter.api.Assertions.assertThrows(SQLException.class,
-                () -> execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('"
-                        + ROOT_ID + "', NULL, 'another-name', 'anotherlabel', 0)"));
+                () -> execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
+                        + ROOT_ID + "', NULL, 'another-name', 'anotherlabel', 0, 'root')"));
         assertEquals("23505", sameId.getSQLState(),
                 "the primary key is one of the two collisions V167's untargeted DO NOTHING absorbs");
 
         // (b) uq_org_units_path: a different id claiming the seeded label.
         SQLException samePath = org.junit.jupiter.api.Assertions.assertThrows(SQLException.class,
-                () -> execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('"
-                        + UUID.randomUUID() + "', NULL, 'default-org-2', '" + ROOT_PATH + "', 0)"));
+                () -> execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
+                        + UUID.randomUUID() + "', NULL, 'default-org-2', '" + ROOT_PATH + "', 0, 'root')"));
         assertEquals("23505", samePath.getSQLState(),
                 "uq_org_units_path is the second collision; a targeted ON CONFLICT (id) would let this"
                         + " one raise instead of being skipped");

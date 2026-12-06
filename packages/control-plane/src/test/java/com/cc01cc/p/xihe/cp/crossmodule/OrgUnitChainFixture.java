@@ -85,9 +85,9 @@ final class OrgUnitChainFixture {
 
     private static void insertUnit(JdbcTemplate jdbc, UUID id, UUID parentId, String path, int depth,
                                    String pathPlaceholder) {
-        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                        + " VALUES (?, ?, ?, " + pathPlaceholder + ", ?)",
-                id, parentId, "unit-" + id, path, depth);
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                        + " VALUES (?, ?, ?, " + pathPlaceholder + ", ?, ?)",
+                id, parentId, "unit-" + id, path, depth, parentId == null ? "root" : "team");
     }
 
     /** D-1116: one ltree label per level, the UUID without hyphens. */

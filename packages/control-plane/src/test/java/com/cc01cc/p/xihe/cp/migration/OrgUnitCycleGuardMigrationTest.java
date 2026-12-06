@@ -138,6 +138,8 @@ class OrgUnitCycleGuardMigrationTest {
     void movingToTheRootIsLegal() throws SQLException {
         UUID a = insertUnit("a", null, 0);
         UUID b = insertUnit("b", a, 1);
+        // task-1909/V275: the derive-kind trigger fills 'root' when parent_id becomes NULL, so the
+        // historical move statement keeps working verbatim.
         assertEquals(1, update("UPDATE org_units SET parent_id = NULL, depth = 0 WHERE id = '"
                 + b + "'"));
         assertEquals(null, parentOf(b));
@@ -149,9 +151,9 @@ class OrgUnitCycleGuardMigrationTest {
         String path = parentId == null
                 ? label
                 : text("SELECT path::text FROM org_units WHERE id = '" + parentId + "'") + "." + label;
-        execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('" + id + "', "
+        execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('" + id + "', "
                 + (parentId == null ? "NULL" : "'" + parentId + "'") + ", '" + name + "', '"
-                + path + "', " + depth + ")");
+                + path + "', " + depth + ", " + (parentId == null ? "'root'" : "'team'") + ")");
         return id;
     }
 

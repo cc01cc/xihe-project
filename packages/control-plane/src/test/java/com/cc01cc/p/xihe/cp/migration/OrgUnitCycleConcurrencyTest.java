@@ -333,9 +333,9 @@ class OrgUnitCycleConcurrencyTest {
                 ? label
                 : text(connection, "SELECT path::text FROM org_units WHERE id = '" + parentId + "'")
                         + "." + label;
-        execute(connection, "INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('"
+        execute(connection, "INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
                 + id + "', " + (parentId == null ? "NULL" : "'" + parentId + "'") + ", '" + name
-                + "', '" + path + "', " + depth + ")");
+                + "', '" + path + "', " + depth + ", " + (parentId == null ? "'root'" : "'team'") + ")");
         return id;
     }
 

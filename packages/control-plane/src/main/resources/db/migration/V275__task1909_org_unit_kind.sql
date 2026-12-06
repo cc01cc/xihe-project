@@ -92,9 +92,23 @@ UPDATE org_units
  WHERE parent_id IS NULL
    AND kind = 'team';
 
-ALTER TABLE org_units
-    ADD CONSTRAINT ck_org_units_kind_root
-        CHECK ((parent_id IS NULL) = (kind = 'root'));
+-- Why the root direction is derived by a trigger instead of a CHECK
+--   V167/V181 are older seeds that INSERT org_units without a kind column. PostgreSQL evaluates
+--   every CHECK on the proposed row BEFORE resolving ON CONFLICT DO NOTHING, so a
+--   "(kind = root) = (parent_id IS NULL)" CHECK rejects that proposal even when the row already
+--   exists and would have been skipped -- which makes the old migrations unreplayable, and
+--   OrgUnitRootSeedMigrationTest asserts exactly that replay (affected = 0).
+--   Deriving the flag from parent_id keeps the invariant for every writer (including a raw INSERT
+--   that never heard of kind) without taking the old files out of service.
+--   The body is a plain single-quoted literal (not a dollar quote): the migration replay helper
+--   splits files on ';' and only understands single quotes, so a `$$...$$` body would be torn apart.
+--   A semicolon inside the literal is fine; a quote is not needed by this body.
+CREATE OR REPLACE FUNCTION org_units_derive_kind() RETURNS trigger LANGUAGE plpgsql AS
+    'BEGIN IF NEW.kind = ''team'' AND NEW.parent_id IS NULL THEN NEW.kind := ''root''; END IF; RETURN NEW; END';
+
+CREATE TRIGGER trg_org_units_derive_kind
+    BEFORE INSERT OR UPDATE OF parent_id, kind ON org_units
+    FOR EACH ROW EXECUTE FUNCTION org_units_derive_kind();
 
 COMMENT ON COLUMN org_units.kind IS
     'task-1909: root / central / team. central stops ancestor grant inheritance (the recursive '

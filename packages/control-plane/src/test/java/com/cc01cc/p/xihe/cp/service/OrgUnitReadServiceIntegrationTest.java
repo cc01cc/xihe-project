@@ -246,8 +246,8 @@ class OrgUnitReadServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void insertUnit(UUID id, UUID parentId, String name, String path, int depth) {
-        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                + " VALUES (?, ?, ?, ?::ltree, ?)", id, parentId, name, path, depth);
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                + " VALUES (?, ?, ?, ?::ltree, ?, ?)", id, parentId, name, path, depth, parentId == null ? "root" : "team");
     }
 
     private void insertMembership(NodeRef unit, String kind, UUID memberId) {

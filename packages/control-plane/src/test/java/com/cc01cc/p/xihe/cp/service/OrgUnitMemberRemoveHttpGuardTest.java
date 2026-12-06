@@ -135,8 +135,8 @@ class OrgUnitMemberRemoveHttpGuardTest extends AbstractIntegrationTest {
 
     private UUID insertUnit() {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                + " VALUES (?, NULL, ?, ?::ltree, 0)",
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                + " VALUES (?, NULL, ?, ?::ltree, 0, 'root')",
                 id, "remove-guard-" + id, label(id));
         return id;
     }

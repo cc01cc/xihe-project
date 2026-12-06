@@ -224,8 +224,8 @@ class OrgUnitMemberCandidateReadTest extends AbstractIntegrationTest {
     private UUID insertUnit(UUID parentId, String name, String parentPath, int depth) {
         UUID id = UUID.randomUUID();
         String path = parentPath == null ? label(id) : parentPath + "." + label(id);
-        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                + " VALUES (?, ?, ?, ?::ltree, ?)", id, parentId, name, path, depth);
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                + " VALUES (?, ?, ?, ?::ltree, ?, ?)", id, parentId, name, path, depth, parentId == null ? "root" : "team");
         return id;
     }
 

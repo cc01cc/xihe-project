@@ -119,8 +119,8 @@ class OrgUnitsMigrationTest {
 
         UUID id = UUID.randomUUID();
         SQLException rejected = assertThrows(SQLException.class, () -> execute(
-                "INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('" + id
-                        + "', NULL, 'hyphen', '" + id + "', 0)"));
+                "INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('" + id
+                        + "', NULL, 'hyphen', '" + id + "', 0, 'root')"));
         assertEquals("23514", rejected.getSQLState(),
                 "the row must be refused by ck_org_units_path_no_hyphen (a raw uuid path)");
     }
@@ -186,8 +186,8 @@ class OrgUnitsMigrationTest {
         String childPath = text("SELECT path::text FROM org_units WHERE id = '" + childId + "'");
 
         SQLException duplicatedPath = assertThrows(SQLException.class, () -> execute(
-                "INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('"
-                        + UUID.randomUUID() + "', NULL, 'other', '" + childPath + "', 0)"));
+                "INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('"
+                        + UUID.randomUUID() + "', NULL, 'other', '" + childPath + "', 0, 'root')"));
         assertEquals("23505", duplicatedPath.getSQLState(), "uq_org_units_path must hold");
 
         SQLException orphan = assertThrows(SQLException.class,
@@ -204,9 +204,9 @@ class OrgUnitsMigrationTest {
                 ? id.toString().replace("-", "")
                 : text("SELECT path::text FROM org_units WHERE id = '" + parentId + "'")
                         + "." + id.toString().replace("-", "");
-        execute("INSERT INTO org_units (id, parent_id, name, path, depth) VALUES ('" + id + "', "
+        execute("INSERT INTO org_units (id, parent_id, name, path, depth, kind) VALUES ('" + id + "', "
                 + (parentId == null ? "NULL" : "'" + parentId + "'") + ", '" + name + "', "
-                + "'" + path + "', " + depth + ")");
+                + "'" + path + "', " + depth + ", " + (parentId == null ? "'root'" : "'team'") + ")");
         return id;
     }
 
