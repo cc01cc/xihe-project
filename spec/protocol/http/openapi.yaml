@@ -9831,13 +9831,14 @@ components:
     OrgUnitNode:
       type: object
       additionalProperties: false
-      required: [id, name, parentId, depth, hasChildren]
+      required: [id, name, parentId, depth, hasChildren, kind]
       properties:
         id: { type: string, format: uuid }
         name: { type: string, minLength: 1, maxLength: 120 }
         parentId: { type: [string, 'null'], format: uuid, description: 'null for a root unit.' }
         depth: { type: integer, minimum: 0, description: '0 for a root, parent depth + 1 otherwise (org_units.depth, a materialized index beside parent_id).' }
         hasChildren: { type: boolean, description: 'true when at least one unit has parent_id = this id — lets a tree UI decide whether expanding is worth a request.' }
+        kind: { type: string, enum: [root, central, team], description: 'The closed node-kind vocabulary (V275 / task-1909). root parent_id is null; central stops ancestor grant inheritance; team is the ordinary business or guard group. Parsed from org_units.kind, never supplied on create.' }
     OrgUnitNodeListResponse:
       type: object
       additionalProperties: false
