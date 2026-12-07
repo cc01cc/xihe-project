@@ -163,7 +163,7 @@ public class CalendarService {
      * target calendar's audience, and the break-glass audit row is written once. A reason can never
      * fan out across several calendar ids.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EventView> breakGlassRead(String userId, UUID calendarId, String view,
                                           Instant from, Instant to, String reason) {
         UUID actor = requireUser(userId);

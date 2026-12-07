@@ -194,7 +194,9 @@ class CalendarSubjectPartitionTest {
         assertTrue(view.refs().isEmpty());
         assertTrue(view.masked());
         assertEquals("subject_partition_masked", view.maskedReason());
-        assertEquals(row.getOccurrenceKey(), view.occurrenceKey());
+        // task-2021 3b: a masked projection must not carry the real occurrence key, since it
+        // correlates the row back to a run or a recurring schedule. The placeholder is constant.
+        assertEquals(CalendarEvent.MASKED_OCCURRENCE_KEY, view.occurrenceKey());
         verify(audit, never()).recordDurableChange(any(), any(), any(), any(), any(), any(),
                 any());
     }

@@ -87,6 +87,12 @@ public class CalendarEvent {
     /** Request-level spelling only; the stored truth is {@code visibility_override}. */
     public static final String VISIBILITY_PRIVATE = "private";
     public static final String VISIBILITY_WORKSPACE = "workspace";
+    /**
+     * task-2021 3b: a masked projection must not leak the real occurrence key. The placeholder is
+     * deliberately constant and carries no identifier, so it cannot be correlated back to a run
+     * or a recurring schedule; the wire type stays a string.
+     */
+    public static final String MASKED_OCCURRENCE_KEY = "masked";
 
     public static final String CREATOR_HUMAN = "human";
     public static final String CREATOR_AGENT = "agent";
@@ -330,7 +336,8 @@ public class CalendarEvent {
         return new EventView(id, workspaceId, ownerUserId, creatorType, createdByUserId,
                 createdByAgentPrincipalId, viewKind, status, projectedTitle,
                 projectedDescription, startsAt, endsAt, timezone, availability,
-                disturbance, agentQuestionPolicy, visibilityLabel(), occurrenceKey,
+                disturbance, agentQuestionPolicy, visibilityLabel(),
+                masked ? MASKED_OCCURRENCE_KEY : occurrenceKey,
                 projectedParticipants, projectedRefs, projectedScheduledTaskId,
                 projectedLinkedRunId, projectedConclusion, projectedActualSource,
                 confirmedByUserId,
