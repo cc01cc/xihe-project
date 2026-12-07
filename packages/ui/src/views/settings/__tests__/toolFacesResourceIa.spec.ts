@@ -33,16 +33,16 @@ describe("task-1686 内置工具 IA 归位", () => {
         ]);
     });
 
-    it("路由把 /resources/tool-descriptors 注册成主入口，并把旧书签 302 过去", () => {
+    it("路由把 /resources/tool-descriptors 注册成主入口，并把分类旧书签 302 到分类页", () => {
         const live = router.resolve("/resources/tool-descriptors");
         expect(live.name).toBe("resources-tool-descriptors");
         expect(live.meta.resourceId).toBe("tool-descriptors");
 
         const old = router.resolve("/settings/tool-faces").matched.at(-1);
-        expect(old?.redirect).toEqual({ name: "resources-tool-descriptors" });
+        expect(old?.redirect).toEqual({ name: "resources-tool-faces" });
     });
 
-    it("审批策略的旧 ?tab=tool-faces 深链由路由守卫改道到 descriptor 页", () => {
+    it("审批策略的旧 ?tab=tool-faces 深链由路由守卫改道到分类页", () => {
         for (const path of [
             "/settings/instance/approval-policy",
             "/settings/workspace-default/approval-policy",
@@ -53,7 +53,7 @@ describe("task-1686 内置工具 IA 归位", () => {
             const decide = guard as unknown as (to: { query: Record<string, string> }) => unknown;
 
             expect(decide({ query: { tab: "tool-faces" } }), path).toEqual({
-                name: "resources-tool-descriptors",
+                name: "resources-tool-faces",
             });
             expect(decide({ query: {} }), path).toBe(true);
         }

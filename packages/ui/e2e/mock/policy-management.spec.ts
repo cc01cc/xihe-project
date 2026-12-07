@@ -451,9 +451,9 @@ test.describe("Policy management (desktop)", () => {
         await page.goto("/settings/tool-faces");
 
         // task-1686：旧书签 `/settings/tool-faces` 与 approval-policy 的 `?tab=tool-faces`
-        // 都 302 到资源区「工具 > 内置工具」；同一条工具表不再保留双活页签。
+        // 都 302 到资源区「工具 > 工具分类与审批形状」；同一条工具表不再保留双活页签。
         await expect(page).toHaveURL(/\/resources\/tool-faces$/);
-        await expect(page.getByTestId("resources-breadcrumb")).toContainText("内置工具");
+        await expect(page.getByTestId("resources-breadcrumb")).toContainText("工具分类与审批形状");
         await expect(page.getByTestId("settings-domain-tab-tool-faces")).toHaveCount(0);
 
         await expect(page.getByTestId("settings-tool-faces-heading")).toBeVisible({

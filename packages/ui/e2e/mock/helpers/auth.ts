@@ -13,7 +13,7 @@
 //
 // 注：本注释**刻意用行注释**而不是块注释 —— `**/api/v1/**` 里的 `*` 紧跟 `/` 会提前闭合块注释
 // （`lint:e2e` 的 block-comment 门就是查这类事故，task-66）。
-import { test, type Page } from "@playwright/test";
+import { test, type Page, type Route } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
     participantRoster,
@@ -502,6 +502,191 @@ const DEFAULT_CAPABILITIES = {
 
 /** task-180：`exposeFunction` 每页只能注册一次，用 WeakSet 记住已暴露的 page。 */
 const settleBridgeExposed = new WeakSet<object>();
+
+type MockUserLayoutView = {
+    scope: "global" | "workspace";
+    workspaceId: string | null;
+    navWidth: number | null;
+    treeWidth: number | null;
+    dockWidth: number | null;
+    orgTreeWidth: number | null;
+    sessionOrder: string[];
+    pinnedPanelViews: string[];
+    mainFloorHintShown: boolean;
+    schemaVersion: number;
+    revision: number;
+};
+
+const USER_LAYOUT_WIDTH_FIELDS = ["navWidth", "treeWidth", "dockWidth", "orgTreeWidth"] as const;
+const USER_LAYOUT_ARRAY_FIELDS = ["sessionOrder", "pinnedPanelViews"] as const;
+
+function defaultUserLayoutView(
+    scope: MockUserLayoutView["scope"],
+    workspaceId: string | null,
+): MockUserLayoutView {
+    return {
+        scope,
+        workspaceId,
+        navWidth: null,
+        treeWidth: null,
+        dockWidth: null,
+        orgTreeWidth: null,
+        sessionOrder: [],
+        pinnedPanelViews: [],
+        mainFloorHintShown: false,
+        schemaVersion: 1,
+        revision: 0,
+    };
+}
+
+function userLayoutKey(scope: MockUserLayoutView["scope"], workspaceId: string | null): string {
+    return scope === "global" ? "global" : `workspace:${workspaceId}`;
+}
+
+function userLayoutProblem(
+    route: Route,
+    status: number,
+    code: string,
+    detail: string,
+    extra: Record<string, unknown> = {},
+) {
+    return route.fulfill({
+        status,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ code, detail, ...extra }),
+    });
+}
+
+function patchUserLayout(
+    route: Route,
+    layouts: Map<string, MockUserLayoutView>,
+    scope: MockUserLayoutView["scope"],
+    workspaceId: string | null,
+) {
+    const key = userLayoutKey(scope, workspaceId);
+    const current = layouts.get(key) ?? defaultUserLayoutView(scope, workspaceId);
+    let raw: unknown;
+    try {
+        raw = route.request().postDataJSON();
+    } catch {
+        return userLayoutProblem(route, 400, "INVALID_REQUEST", "request body is required");
+    }
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+        return userLayoutProblem(route, 400, "INVALID_REQUEST", "request body is required");
+    }
+    const patch = raw as Record<string, unknown>;
+    const expectedRevision = patch.expectedRevision;
+    if (
+        typeof expectedRevision !== "number" ||
+        !Number.isSafeInteger(expectedRevision) ||
+        expectedRevision < 0
+    ) {
+        return userLayoutProblem(
+            route,
+            400,
+            "INVALID_REQUEST",
+            "expectedRevision must be a non-negative integer",
+        );
+    }
+    if (expectedRevision !== current.revision) {
+        return userLayoutProblem(
+            route,
+            409,
+            "LAYOUT_REVISION_CONFLICT",
+            `Layout revision is stale; current revision is ${current.revision}`,
+            { currentRevision: current.revision },
+        );
+    }
+
+    const next: MockUserLayoutView = {
+        ...current,
+        sessionOrder: [...current.sessionOrder],
+        pinnedPanelViews: [...current.pinnedPanelViews],
+    };
+    for (const field of USER_LAYOUT_WIDTH_FIELDS) {
+        const value = patch[field];
+        if (value === undefined || value === null) continue;
+        if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+            return userLayoutProblem(
+                route,
+                400,
+                "INVALID_REQUEST",
+                `${field} must be a non-negative integer`,
+            );
+        }
+        next[field] = value;
+    }
+    for (const field of USER_LAYOUT_ARRAY_FIELDS) {
+        const value = patch[field];
+        if (value === undefined || value === null) continue;
+        if (
+            !Array.isArray(value) ||
+            value.some((item) => typeof item !== "string" || !item.trim())
+        ) {
+            return userLayoutProblem(
+                route,
+                400,
+                "INVALID_REQUEST",
+                `${field} entries must be non-blank strings`,
+            );
+        }
+        next[field] = [...new Set(value)];
+    }
+    if (patch.mainFloorHintShown !== undefined && patch.mainFloorHintShown !== null) {
+        if (typeof patch.mainFloorHintShown !== "boolean") {
+            return userLayoutProblem(
+                route,
+                400,
+                "INVALID_REQUEST",
+                "mainFloorHintShown must be a boolean",
+            );
+        }
+        next.mainFloorHintShown = patch.mainFloorHintShown;
+    }
+    next.revision = current.revision + 1;
+    layouts.set(key, next);
+    return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(next),
+    });
+}
+
+async function installMockUserLayouts(page: Page) {
+    const layouts = new Map<string, MockUserLayoutView>();
+    await page.route(/\/api\/v1\/user-layouts\/global(?:\?.*)?$/, async (route) => {
+        const method = route.request().method();
+        if (method === "GET") {
+            const view = layouts.get("global") ?? defaultUserLayoutView("global", null);
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(view),
+            });
+        }
+        if (method === "PATCH") return patchUserLayout(route, layouts, "global", null);
+        return route.fallback();
+    });
+    await page.route(/\/api\/v1\/user-layouts\/workspaces\/[^/]+(?:\?.*)?$/, async (route) => {
+        const workspaceId = decodeURIComponent(
+            new URL(route.request().url()).pathname.split("/").at(-1) ?? "",
+        );
+        const key = userLayoutKey("workspace", workspaceId);
+        const method = route.request().method();
+        if (method === "GET") {
+            const view = layouts.get(key) ?? defaultUserLayoutView("workspace", workspaceId);
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(view),
+            });
+        }
+        if (method === "PATCH") {
+            return patchUserLayout(route, layouts, "workspace", workspaceId);
+        }
+        return route.fallback();
+    });
+}
 
 export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // task-1719: the global rail is collapsed by default (`globalRailState`), and collapsing it
@@ -1309,6 +1494,86 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // task-1863: workspace-scoped config is a separate path from the instance/user config
+    // routes above. The neutral fixture mirrors the same domain entries for both the layer
+    // view and its provenance request; otherwise every workspace settings mount leaves two
+    // 404s per configured domain in the strict browser-failure gate.
+    await page.route(
+        /\/api\/v1\/workspaces\/[^/]+\/config\/(agent-config|approval-policy|job-policy)(\/meta)?(?:\?.*)?$/,
+        async (route) => {
+            if (route.request().method() !== "GET") return route.fallback();
+            const url = new URL(route.request().url());
+            const match = /\/config\/([^/]+)(\/meta)?$/.exec(url.pathname);
+            const domain = match?.[1] ?? "";
+            const fixture = INSTANCE_CONFIG_FIXTURES[domain];
+            if (!fixture) return route.fallback();
+            const entries: Record<string, string> = {};
+            for (const [key, value] of Object.entries(fixture)) {
+                entries[key] = typeof value === "string" ? value : JSON.stringify(value);
+            }
+            if (match?.[2] === "/meta") {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        keys: buildConfigMetaKeys(entries).map((key) =>
+                            Object.assign(key, { source: "workspace" }),
+                        ),
+                    }),
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify(
+                    url.searchParams.get("includeMeta") === "true"
+                        ? { domain, layer: "workspace", entries, envOverridden: {} }
+                        : entries,
+                ),
+            });
+        },
+    );
+
+    // task-1866: the MCP budget panel is mounted from both workspace settings and the
+    // instance resources page. An empty cap list is a legal neutral state.
+    await page.route(/\/api\/v1\/instance\/mcp\/budget-caps(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([]),
+        });
+    });
+
+    // task-1990: the managed-Node panel reads the effective download proxy on mount.
+    // A direct/no-credential view is the neutral state and never invents a host.
+    await page.route(/\/api\/v1\/instance\/mcp\/runtimes\/node\/proxy(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                source: "direct",
+                selection: "direct",
+                proxyKey: null,
+                protocol: null,
+                host: null,
+                port: null,
+                credentialId: null,
+                noProxy: [],
+                legacyConfig: null,
+                environment: null,
+                direct: true,
+                instanceDefaultSelection: "direct",
+                approvedProxyKeys: [],
+                allowDirect: true,
+                revision: 0,
+                configError: null,
+            }),
+        });
+    });
+
     // ②c 其余读面族（task-149 B）：形状全部照产品侧消费点/预览 mock 的真实实现，
     //     不是「最小桩」—— 每个端点的语义约束写在 helpers/stub-families.ts 的夹具注释里。
     await page.route("**/api/v1/provider-catalog", async (route) => {
@@ -1923,51 +2188,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-1867：durable layout preferences are their own resource; the shell reads both
-    // scopes on every mount. The contract says a missing row returns the default view
-    // (revision=0) and never 404, so answer that shape instead of falling to the
-    // "no mock route claimed this URL" 404 gate.
-    await page.route(/\/api\/v1\/user-layouts\/global(?:\?.*)?$/, async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                scope: "global",
-                workspaceId: null,
-                navWidth: null,
-                treeWidth: null,
-                dockWidth: null,
-                orgTreeWidth: null,
-                sessionOrder: [],
-                pinnedPanelViews: [],
-                mainFloorHintShown: false,
-                schemaVersion: 1,
-                revision: 0,
-            }),
-        });
-    });
-    await page.route(/\/api\/v1\/user-layouts\/workspaces\/[^/]+(?:\?.*)?$/, async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        const workspaceId = new URL(route.request().url()).pathname.split("/").at(-1);
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                scope: "workspace",
-                workspaceId,
-                navWidth: null,
-                treeWidth: null,
-                dockWidth: null,
-                orgTreeWidth: null,
-                sessionOrder: [],
-                pinnedPanelViews: [],
-                mainFloorHintShown: false,
-                schemaVersion: 1,
-                revision: 0,
-            }),
-        });
-    });
+    // task-1867：durable layout preferences are their own resource; the shell reads and writes
+    // both scopes. The mock keeps one state machine per scope so expectedRevision, CAS conflicts
+    // and the returned view follow the CP contract instead of letting PATCH fall through to 404.
+    await installMockUserLayouts(page);
     // task-1429：原来用 glob，`…/agents?includeBindable=true` 匹配不上（glob 要匹配整条 URL），
     // 于是残差里这条被记 47 次未桩。改用带可选查询串的 regex。
     // 形状：`WorkspaceAgentListResponse.agents`（openapi.yaml:8545 / controller listWorkspaceAgents）；

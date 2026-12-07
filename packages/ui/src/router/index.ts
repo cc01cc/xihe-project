@@ -61,10 +61,10 @@ const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
  *
  * <p>旧书签有两种形态：顶级 `/settings/tool-faces`（下方 redirect）与
  * `/settings/{instance,workspace-default}/approval-policy?tab=tool-faces`（本守卫）。
- * 两者都 302 到资源页，**不保留双活页签**；否则同一张工具表仍会从审批策略进入。</p>
+ * 两者都 302 到资源区的分类页，**不保留双活页签**；否则同一张工具表仍会从审批策略进入。</p>
  */
 function redirectLegacyToolFacesTab(to: RouteLocationNormalized): RouteLocationRaw | true {
-    return to.query.tab === "tool-faces" ? { name: RESOURCE_TOOL_DESCRIPTORS_ROUTE } : true;
+    return to.query.tab === "tool-faces" ? { name: RESOURCE_TOOL_FACES_ROUTE } : true;
 }
 
 /**
@@ -386,10 +386,10 @@ const router = createRouter({
                     redirect: () => defaultLayerPath("instance"),
                 },
                 {
-                    // task-1686：工具分类已归位到「资源 > 内置工具」；旧书签 302 到资源页，
+                    // task-1686：工具分类已归位到「资源 > 内置工具 > 分类」；旧书签 302 到分类页，
                     // 不再落到实例审批策略（审批策略只保留只读摘要 + 去资源页链接）。
                     path: "tool-faces",
-                    redirect: { name: RESOURCE_TOOL_DESCRIPTORS_ROUTE },
+                    redirect: { name: RESOURCE_TOOL_FACES_ROUTE },
                 },
                 // 实例运维 / 安全与权限（不是配置域，路径不在层段下）
                 {
