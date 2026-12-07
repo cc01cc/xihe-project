@@ -7,17 +7,16 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-26：五个**专用面板**（ProviderHub / AgentTemplatesPanel / ContextTemplatesPanel /
+ * task-26：四个**专用面板**（ProviderHub / ContextTemplatesPanel /
  * EmbeddingSettingsPanel / ContextModelOverrides）的脏状态必须汇进 task-190 J1 的**同一张**
  * 聚合表（\`ConfigLayerPanels.draftDomains\`），再经 \`dirty-change\` 喂给路由离开守卫。
  *
  * 为什么本 spec 用 stub 而不是真面板：这里要锁的是**接线**（面板 emit 的 dirty 有没有进表、
  * 只读层有没有被挡），面板各自的脏判据由各自的 \`*.dirty\` 例覆盖；真挂五个面板会把
- * 五个域的网络/状态一起拖进来，接线错了也未必报红。
+ * 四个域的网络/状态一起拖进来，接线错了也未必报红。
  */
 const DIRTY_PANELS = [
     { domain: "model-config", name: "ProviderHub" },
-    { domain: "agent-config", name: "AgentTemplatesPanel" },
     { domain: "model-config", name: "ContextTemplatesPanel" },
     { domain: "embedding", name: "EmbeddingSettingsPanel" },
     { domain: "model-config", name: "ContextModelOverrides" },
@@ -48,12 +47,11 @@ const DomainPanelStub = defineComponent({
         readonly: { type: Boolean, default: false },
     },
     emits: ["save", "reset", "dirty"],
-    template: '<div data-testid="domain-panel-stub" />',
+    template: '<div data-testid="domain-panel-stub"><slot name="subsections" /><slot /></div>',
 });
 
 const stubs = {
     ProviderHub: panelStub("ProviderHub"),
-    AgentTemplatesPanel: panelStub("AgentTemplatesPanel"),
     ContextTemplatesPanel: panelStub("ContextTemplatesPanel"),
     EmbeddingSettingsPanel: panelStub("EmbeddingSettingsPanel"),
     ContextModelOverrides: panelStub("ContextModelOverrides"),

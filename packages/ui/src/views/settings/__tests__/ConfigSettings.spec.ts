@@ -225,15 +225,13 @@ describe("ConfigSettings Agent template and approval policy (PLAN-0374)", () => 
         expect(LAYER_DOMAINS.user).toContain("agent-config");
     });
 
-    it("renders the structured template editor while keeping approval action classes in approval-policy", async () => {
+    it("retires the legacy template JSON editor while keeping approval action classes in approval-policy", async () => {
         const wrapper = await mountView();
 
-        const templatesPanel = wrapper.find('[data-testid="agent-config-panel"]');
-        expect(templatesPanel.exists()).toBe(true);
-        expect(wrapper.find('[data-testid="agent-template-prompt"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="agent-template-role"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="agent-template-provider"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="agent-template-model"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-form"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-template-role"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-template-provider"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-template-model"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="agent-template-secret"]').exists()).toBe(false);
 
         const approvalPanel = wrapper.find('[data-testid="config-domain-approval-policy"]');
@@ -254,7 +252,8 @@ describe("ConfigSettings Agent template and approval policy (PLAN-0374)", () => 
 
         await wrapper.find('[data-testid="config-tab-user"]').trigger("click");
         await flushPromises();
-        expect(wrapper.find('[data-testid="agent-config-panel"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-form"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="config-domain-agent-config"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="config-domain-approval-policy"]').exists()).toBe(false);
     });
 
@@ -345,13 +344,13 @@ describe("ConfigSettings 模型提供方分区 (PLAN-0523 T3.1)", () => {
         wrapper.unmount();
     });
 
-    it("model-config 域渲染为单一「模型提供方」分区（kicker + 标题 + 说明）", async () => {
+    it("model-config 域渲染为单一「连接」分区（kicker + 标题 + 说明）", async () => {
         const wrapper = await mountView();
         const partition = wrapper.find('[data-testid="provider-partition"]');
         expect(partition.exists()).toBe(true);
         const text = partition.text();
-        expect(text).toContain("模型提供方");
-        expect(text).toContain("LLM 连接与默认身份");
+        expect(text).toContain("连接分区");
+        expect(text).toContain("连接管理本层的模型连接与默认模型。");
         wrapper.unmount();
     });
 
@@ -363,10 +362,9 @@ describe("ConfigSettings 模型提供方分区 (PLAN-0523 T3.1)", () => {
         expect(partition.find("provider-hub-stub").exists()).toBe(true);
         // 旧的实例专属 3 字段面板已无挂载点（文件保留，见 task-284 的删除另立步）。
         expect(wrapper.find('[data-testid="llm-instance-default"]').exists()).toBe(false);
-        // 逐层说明同步改口径：旧文案「实例层只保存默认的 provider、模型与连接槽位」已不再成立。
-        // task-1011 去术语化后真值 = settings.ts:288（原文含「实例连接」的写法已消失）。
-        expect(partition.text()).toContain("实例层与个人层使用同一套结构");
-        expect(partition.text()).toContain("可以在实例层创建多条连接与多个模型");
+        // task-1457 把分区壳收窄为「连接 + 本层连接管理说明」；旧的双层说明不再渲染。
+        expect(partition.text()).toContain("连接分区");
+        expect(partition.text()).toContain("连接管理本层的模型连接与默认模型。");
         expect(partition.text()).not.toContain("只保存默认的 provider");
         wrapper.unmount();
     });

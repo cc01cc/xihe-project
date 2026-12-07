@@ -12,7 +12,6 @@ import ConfigDomainPanel, { type DomainField } from "./ConfigDomainPanel.vue";
 import { useSettingsStore } from "../../stores/settings";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locale";
 import type { Language } from "../../types";
-import AgentTemplatesPanel from "./AgentTemplatesPanel.vue";
 import ContextTemplatesPanel from "./ContextTemplatesPanel.vue";
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
 import { isEmbeddingWriteLayer } from "../../services/embeddingProfile";
@@ -634,8 +633,8 @@ const editableFieldCount = computed<number>(() => {
     if (domain === "embedding") return isEmbeddingWriteLayer(props.layer) ? 1 : 0;
     // task-1411：合并域 = 专用面板字段数 + 通用表单字段数，两者都算。
     // model-config：ProviderHub 0 + API 请求模板 3（类型/名称/正文）+ context-policy 的 typed 叶子。
-    // agent-config：智能体模板 7（名称/描述/prompt/工具模式/角色/provider/model）+ 运行阈值。
-    const dedicated = domain === "model-config" ? 3 : domain === "agent-config" ? 7 : 0;
+    // task-2073：agent-config 不再挂旧模板/角色编辑器，本域只数通用运行阈值。
+    const dedicated = domain === "model-config" ? 3 : 0;
     const meta = configStore.layerMeta[props.layer]?.[domain] ?? {};
     const envLocked = envLockedFor(domain);
     return (
@@ -684,7 +683,7 @@ function onDomainDirty(domain: string, dirty: boolean) {
     draftDomains.value = next;
 }
 /**
- * task-26：五个**专用面板**（ProviderHub / AgentTemplatesPanel / ContextTemplatesPanel /
+ * task-26：四个**专用面板**（ProviderHub / ContextTemplatesPanel /
  * EmbeddingSettingsPanel / ModelConfigOverridesSection）的脏状态也走上面这张**同一张**聚合表。
  *
  * <p>为什么不另开一张表：离开守卫消费的是「哪几域有未保存编辑」这一个集合；两张表必然漂移，
@@ -726,19 +725,6 @@ function entriesFor(domain: string): Record<string, string> {
     }
     if (domain !== "user-preference") return entries;
     return { ...entries, language: settings.language };
-}
-
-/**
- * task-1411：合并域的模板面板只拿**模板键**。
- *
- * <p>为什么必须过滤：`ContextTemplatesPanel` 保存时是 `{ ...props.entries, templates }`。
- * 并域前 `entries` 就是 api-request-templates 那一个域，整份回写无害；并域后整份会带上
- * provider/defaults/models 等其它面板的键 ⇒ 一次模板保存变成整域覆盖，**保存粒度变粗**
- * （违反卡面要求 6）。这里只传模板键，面板的 spread 自然只剩自己的面。</p>
- */
-function templatesEntriesFor(domain: string): Record<string, string> {
-    const entries = configStore.layerConfig[props.layer][domain] || {};
-    return typeof entries.templates === "string" ? { templates: entries.templates } : {};
 }
 
 async function loadProviderCatalog() {
@@ -1031,7 +1017,9 @@ async function handleReset(domain: string, key: string) {
             <ContextTemplatesPanel
                 :key="layer + '-templates'"
                 class="mb-2"
-                :entries="templatesEntriesFor(domain)"
+                :entries="{
+                    templates: (configStore.layerConfig[layer][domain] || {}).templates ?? '',
+                }"
                 :saving="savingDomains[domain] || false"
                 :layer="layer"
                 :readonly="readonly"
@@ -1041,14 +1029,6 @@ async function handleReset(domain: string, key: string) {
             />
         </template>
         <template v-else-if="domain === 'agent-config'">
-            <AgentTemplatesPanel
-                class="p-4"
-                :entries="configStore.layerConfig[layer][domain] || {}"
-                :saving="savingDomains[domain] || false"
-                :readonly="readonly"
-                @save="handleSave(domain, $event, true)"
-                @dirty="onPanelDirty(domain, $event)"
-            />
             <ConfigDomainPanel
                 :domain="domain"
                 :server-errors="serverErrorsByDomain[domain] || {}"

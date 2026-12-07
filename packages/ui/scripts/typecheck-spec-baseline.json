@@ -36,7 +36,6 @@
         "src/components/settings/__tests__/AgentPrincipalsPanel.spec.ts",
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts",
         "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts",
-        "src/components/settings/__tests__/AgentTemplatesPanelCredential.spec.ts",
         "src/components/settings/__tests__/AgentWorkspaceBindingsPanel.spec.ts",
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.copy.spec.ts",
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts",
@@ -494,13 +493,6 @@
         },
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts": {
             "TS2345": 1
-        },
-        "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts": {
-            "TS2339": 2,
-            "TS2550": 12
-        },
-        "src/components/settings/__tests__/AgentTemplatesPanelCredential.spec.ts": {
-            "TS2550": 1
         },
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts": {
             "TS2322": 1,
