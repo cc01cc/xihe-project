@@ -35,7 +35,8 @@ final class ChatRunSubmission {
     String sessionId;
     String branchId;
     String content;
-    String asParticipantId;
+    /** Participant that owns this submission's Run (derived from the first AGENT TO target). */
+    String responderParticipantId;
     List<UUID> ccParticipantIds;
     List<UUID> toParticipantIds;
     boolean explicitNoResponder;
@@ -60,7 +61,6 @@ final class ChatRunSubmission {
     com.cc01cc.p.xihe.cp.chat.ChatProviderLeasePort.Admission admission;
     com.cc01cc.p.xihe.cp.policy.ResourceGovernor.RunAdmission runAdmission;
     List<com.cc01cc.p.xihe.cp.policy.ResourceGovernor.Lease> admittedLeases;
-    boolean explicitAsParticipant;
     boolean handedOff;
     ChatRun chatRun;
     Message userMessage;
@@ -86,10 +86,6 @@ final class ChatRunSubmission {
             return early;
         }
         early = authorizeWorkspace();
-        if (early != null) {
-            return early;
-        }
-        early = flow.authorizeAs();
         if (early != null) {
             return early;
         }
@@ -173,20 +169,9 @@ final class ChatRunSubmission {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
         }
         content = (String) request.getOrDefault("content", "");
-        // PLAN-0689 A2 (T1.2 / design §3 B3) retired the ENTRY, not this field: `asParticipantId` is
-        // deprecated-NOT-removed and still live below — it is read at the next line, cross-checked
-        // against toParticipantIds[0] (the 400 further down), kept as the explicit-attribution branch
-        // after the TO authorization, and passed into create(), where responderFor() lets it win over
-        // the PRIMARY. What A2 actually removed is the composer control and the caller-supplied
-        // `agentPrincipalId` field; old clients that still send this one are served, not rejected (the body is
-        // a Map, so nothing 400s on an unknown key) — BL-444 tracks the window. Do not read this
-        // comment as "the value is ignored": ChatSubmissionService:207-211 is the authority.
-        Object rawAsParticipantId = request.get("asParticipantId");
-        if (rawAsParticipantId != null && !(rawAsParticipantId instanceof String)) {
-            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
-                    "INVALID_REQUEST", "asParticipantId must be a UUID string");
-        }
-        asParticipantId = (String) rawAsParticipantId;
+        // task-1864: the retired `asParticipantId` wire field is gone. A submission's responder is
+        // derived only from the first AGENT TO target (`authorizeTargets`); an absent TO is an
+        // ordinary message and an explicit TO=[] keeps its D-1273 suppression meaning.
         // PLAN-0630 M5b (D30-14): optional composer cc list — observer participant ids. Every
         // entry must be a UUID string (400 INVALID_REQUEST otherwise); roster membership and
         // disabled state are resolved fail-closed in WakeFanOutService, same as mentions.
@@ -209,19 +194,6 @@ final class ChatRunSubmission {
             toParticipantIds = ChatToTargets.parse(rawTargets);
         } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-        if (!toParticipantIds.isEmpty()) {
-            // PLAN-0665 M1/Q1: asParticipantId may not contradict the explicit selection.
-            // task-87: the Run owner is NOT derived here any more — deciding who can ANSWER needs the
-            // roster (a HUMAN target never answers), so the derivation moved below the TO
-            // authorization. Deriving it from TO[0] unconditionally made the same target set answer
-            // 403 or 202 depending on which position the human happened to sit in.
-            String firstTarget = toParticipantIds.get(0).toString();
-            if (asParticipantId != null && !asParticipantId.isBlank()
-                    && !asParticipantId.equalsIgnoreCase(firstTarget)) {
-                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                        "asParticipantId conflicts with toParticipantIds[0]");
-            }
         }
         provider = (String) request.get("provider");
         model = (String) request.get("model");
@@ -304,17 +276,18 @@ final class ChatRunSubmission {
 
     ResponseEntity<Map<String, Object>> prepare() {
         ChatMessageOnlyFlow.Routing routing = ChatMessageOnlyFlow.route(
-                request.get(ChatToTargets.FIELD), asParticipantId, explicitNoResponder,
+                request.get(ChatToTargets.FIELD), explicitNoResponder,
                 c.support.hasAgentRecipient(userId, workspaceId, sessionId),
                 c.support.hasHumanOnlyTargetSelection(sessionId, toParticipantIds));
         if (routing.recipientCheckRequired()) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
                     "This session has no agent recipient; add an agent before sending");
         }
-        // task-1365: 默认 TO 可多选。显式 as 仍只解析那一个；没有 as 时按 respond_policy 求值。
+        // task-1365: TO 拥有本 Run 时只解析那一个；否则按 respond_policy 求值。
         responders = routing.ordinaryMessage()
                 ? List.of()
-                : c.support.respondersFor(userId, workspaceId, sessionId, content, asParticipantId);
+                : c.support.respondersFor(userId, workspaceId, sessionId, content,
+                        responderParticipantId);
         responder = responders.isEmpty() ? null : responders.get(0);
         // 没有 TO、没有显式「谁都不答」、也解析不出任何回答者 ⇒ 这条消息只落库，不建 run。
         // 显式 TO=[] 保留 D-1273 语义（仍旧建 run 并终结为 suppressed_no_responder）。
@@ -450,7 +423,7 @@ final class ChatRunSubmission {
         // can no longer appear in the canonical form, so this hash family is "identity v3".
         requestHash = c.support.requestHash(content, provider, model, toolMode, attachmentIds,
                 perCallTimeouts.values(), null, branchId,
-                ChatToTargets.canonical(toParticipantIds), asParticipantId);
+                ChatToTargets.canonical(toParticipantIds));
         try {
             var replay = c.chatSubmissionService.findSubmissionReplay(
                     userId, sessionId, idempotencyKey, requestHash);

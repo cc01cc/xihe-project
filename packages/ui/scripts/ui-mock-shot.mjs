@@ -56,7 +56,7 @@ const { chromium } = require("@playwright/test");
 
 /** 画布契约尺寸：1920x1080（AGENTS.md 规定的最小交付尺寸）。 */
 const CANVAS = { width: 1920, height: 1080 };
-/** 视口要留出画布外的 chrome 与 SheetFrame 的自动缩放空间，否则 scale < 1 会缩图。 */
+/** 视口要留出画布外的 chrome 余量，否则 scale < 1 会缩图。 */
 const VIEWPORT = { width: 2000, height: 1400 };
 
 /**
@@ -88,9 +88,8 @@ const SHOT_CSS_FULL = [
 ].join("\n");
 
 /**
- * 交付镜头（task-127 / D-903 起）：**单页合一**。SHEETS/hash 切换器已撤（MockApp 直渲
- * MockSinglePage），交付图 = 单页整图一张（fullPage 收全高）；query 为空 ⇒ 干净基址天然正确。
- * 退役的场景稿条目（?notes=0&domain=…#N 与 #4/#5/#6 整屏）留在 git 历史，勿复用。
+ * 交付镜头（task-137 rev2 起）：**真产品页面**。旧静态稿入口与场景屏已删除（task-1864），
+ * 每个镜头都必须声明 `app: true` 与真实 `path`。
  */
 const SHOTS = [
     // task-137 rev2（D-914）：交付对象是**真产品页面**（真路由 + 真组件），
@@ -822,9 +821,7 @@ async function waitForServer(bases, child, timeoutMs, options = {}) {
         if (child && child.exitCode !== null) {
             throw new Error("dev server 提前退出，exitCode=" + child.exitCode);
         }
-        const results = await Promise.all(
-            bases.map((base) => probeOnce(base + "/preview-mock.html")),
-        );
+        const results = await Promise.all(bases.map((base) => probeOnce(base + "/settings")));
         results.forEach((result, index) => {
             const stat = stats[index];
             stat.attempts += 1;
@@ -836,7 +833,7 @@ async function waitForServer(bases, child, timeoutMs, options = {}) {
         if (hit) {
             return {
                 base: hit.base,
-                readyVia: hit.base + "/preview-mock.html",
+                readyVia: hit.base + "/settings",
                 attempts: hit.attempts,
             };
         }
@@ -1313,9 +1310,10 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
             ? shot.expand
             : [shot.expand]
         : [];
-    const targetUrl = shot.app
-        ? base + shot.path
-        : base + "/preview-mock.html" + (shot.query ?? "");
+    if (!shot.app || !shot.path) {
+        throw new Error("镜头 " + shot.id + " 没有真实产品路径：静态 mock 画布已退役（task-1864）");
+    }
+    const targetUrl = base + shot.path;
     // 真页面有 /user-events 的 SSE 长连接（task-149 stub 会保持连接）⇒ networkidle 永不满足，
     // 所以 app 镜头等 DOM 就绪 + 显式等 #app 挂载；mock 画布镜头仍用 networkidle。
     await page.goto(targetUrl, { waitUntil: shot.app ? "domcontentloaded" : "networkidle" });
@@ -1539,11 +1537,9 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         name: shot.name,
         // 临时加拍（`--extra-shot`）的镜头必须自证「我不是那 14 张交付批次之一」。
         adHoc: Boolean(shot.adHoc),
-        // task-189：`app` 镜头跑的是**真路由**（`base + shot.path`），此前这里一律写
-        // `preview-mock.html` + `shot.query` ⇒ 真页面镜头的 manifest 记成
-        // `preview-mock.htmlundefined`，即「图从哪来」这件事记错了。证据包的 url 必须可复算，
-        // 记错来源比缺字段更糟（照着它无法重建图）。
-        url: shot.app ? base + shot.path : base + "/preview-mock.html" + (shot.query ?? ""),
+        // task-189/task-1864：`app` 镜头跑的是真路由（`base + shot.path`）；静态 mock 画布
+        // 已退役，manifest 的 url 必须始终是可复算的真实页面地址。
+        url: base + shot.path,
         file: mainFile,
         sha256_16: stable.digest,
         size,

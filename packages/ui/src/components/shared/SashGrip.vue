@@ -5,8 +5,8 @@ import { GripVertical } from "@lucide/vue";
  * PLAN-0762 M4 (T4.1) — the ⋮ grip shown on hover/drag by a column separator.
  *
  * The three separators (`sidebar-resizer` / `tree-resizer` / `dock-resizer`) share this
- * one definition so the affordance cannot drift per pane; the visual mirrors
- * `src/preview/mock/SashHandle.vue` (pill + lucide `GripVertical`, no hand-drawn SVG).
+ * one definition so the affordance cannot drift per pane; the visual is a pill plus
+ * lucide `GripVertical`, with no hand-drawn SVG.
  *
  * The parent must be the separator element itself and carry `group/sash` plus a
  * `data-state` attribute (`inactive | hover | drag`): the two reka handles get it from

@@ -76,8 +76,8 @@ class WorkspaceLessForbiddenNegativeTest extends AbstractIntegrationTest {
 
     @Test
     void memoryWriteIsRefusedWithoutWorkspace() throws Exception {
-        assertRefused("POST", "/api/v1/workspaces/" + UUID.randomUUID() + "/agents/"
-                + UUID.randomUUID() + "/memories", Map.of("content", "x"));
+        assertRefused("POST", "/api/v1/agent-principals/" + UUID.randomUUID()
+                + "/memories", Map.of("content", "x"));
     }
 
     @Test

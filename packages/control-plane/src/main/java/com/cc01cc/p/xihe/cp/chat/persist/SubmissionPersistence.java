@@ -105,7 +105,7 @@ public class SubmissionPersistence {
                              String toolMode, String providerConnectionId, Long connectionRevision,
                              String leaseOwner, String requestId, String content, String attachmentsJson,
                              List<String> attachmentIds,
-                             String asParticipantId,
+                             String responderParticipantId,
                              boolean followUpAdmission, String messageVisibility, String deliveryJson,
                              String preResolvedBranchId, Message preexistingUserMessage) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
@@ -113,7 +113,8 @@ public class SubmissionPersistence {
         // Agent whose declared model intent feeds runtime resolution (D42-03 step 3).
         SessionParticipantService.Responder admissionResponder = sessionParticipantService.responderFor(
                 parseUuidOrNull(sessionId, "run_principal_stamp"),
-                asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId);
+                responderParticipantId == null || responderParticipantId.isBlank()
+                        ? null : responderParticipantId);
         UUID admissionPrincipalId = admissionResponder != null
                 && SessionParticipant.KIND_AGENT.equals(admissionResponder.principalKind())
                 ? admissionResponder.principalId() : null;
@@ -197,10 +198,8 @@ public class SubmissionPersistence {
         // them and the dispatch read (memory / skill_catalog components) lost the principal.
         // PLAN-0689 A1: the stamp now comes from the admission responder resolved above — AGENT-only,
         // because a HUMAN responder can never be stored (V92 FK) and NULL is better than a wrong
-        // actor. create() still narrows it to the actual asParticipantId responder when the caller
-        // passed one (that wire field is deprecated-not-removed: the composer no longer offers the
-        // control, but a legacy client that sends it still decides who answers — see ChatController's
-        // A2 comment).
+        // actor. create() still narrows it to the TO-owned responder when the caller passed one
+        // (task-1864 removed the retired caller-supplied speaker field).
         chatRun.setAgentPrincipalId(admissionPrincipalId);
         // PLAN-0464 T1.1: ChatRun is the only admission root. Conflicts are owned
         // by the chat_runs unique indexes; a race that slips past the in-memory

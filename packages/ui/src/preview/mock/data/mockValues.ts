@@ -3,7 +3,7 @@
  *
  * 值域纪律：enum 字段的值必须 ∈ SCHEMA_CATALOG options（对账脚本逐键校验）；
  * 文案用产品语境真实样例（连接名 / 模型名 / 路径），不写 xxx / lorem / placeholder。
- * model-config 无 config-schema（CP 侧专用面板承载），其内容由 MockSinglePage 手工排布。
+ * model-config 无 config-schema（CP 侧专用面板承载），其示例值仍由本表提供。
  */
 
 import { apiRequestTemplateEntries } from "./apiRequestTemplates";

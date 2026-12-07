@@ -144,10 +144,10 @@ public class ChatSubmissionService {
             String provider, String model, String toolMode, String providerConnectionId,
             Long connectionRevision, String leaseOwner, String requestId,
             String content, String attachmentsJson, List<String> attachmentIds,
-            String asParticipantId) {
+            String responderParticipantId) {
         return create(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                 requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
-                leaseOwner, requestId, content, attachmentsJson, attachmentIds, asParticipantId, null);
+                leaseOwner, requestId, content, attachmentsJson, attachmentIds, responderParticipantId, null);
     }
 
     /**
@@ -170,7 +170,7 @@ public class ChatSubmissionService {
             String provider, String model, String toolMode, String providerConnectionId,
             Long connectionRevision, String leaseOwner, String requestId,
             String content, String attachmentsJson, List<String> attachmentIds,
-            String asParticipantId, String deliveryJson) {
+            String responderParticipantId, String deliveryJson) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             // Callers that already own a transaction (the integration suite's rollback contract,
             // and any future in-process caller) keep the pre-R65 "one transaction" semantics:
@@ -179,8 +179,9 @@ public class ChatSubmissionService {
             // transaction to belong to.
             List<UUID> agentPrincipalIds = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
             boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
-            if (agentPrincipalIds.isEmpty() && asParticipantId != null && !asParticipantId.isBlank()) {
-                agentPrincipalIds = explicitResponderPrincipalIds(sessionId, asParticipantId);
+            if (agentPrincipalIds.isEmpty() && responderParticipantId != null
+                    && !responderParticipantId.isBlank()) {
+                agentPrincipalIds = responderPrincipalIds(sessionId, responderParticipantId);
             }
             // task-1994 lock order: Session row first, then the principal rows lifecycle disables,
             // then the ChatRun insert (persistPublic re-enters the same Session lock).
@@ -189,10 +190,10 @@ public class ChatSubmissionService {
             Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                     workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                     providerConnectionId, connectionRevision, leaseOwner, requestId, content,
-                    attachmentsJson, attachmentIds, asParticipantId, false,
+                    attachmentsJson, attachmentIds, responderParticipantId, false,
                     Message.VISIBILITY_USER, deliveryJson,
                     null, null);
-            return narrowToResponder(submission, sessionId, asParticipantId, humanOnlyDelivery);
+            return narrowToResponder(submission, sessionId, responderParticipantId, humanOnlyDelivery);
         }
         // task-931 (D-1934 / R65): three independent transactions, in a fixed order.
         //
@@ -211,9 +212,10 @@ public class ChatSubmissionService {
         // invoke. A human-only TO and a plain message both resolve to an empty set; an explicit
         // TO/as that names Agents resolves to the same principals the roster gate authorized.
         List<UUID> audiencePrincipals = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
-        if (audiencePrincipals.isEmpty() && asParticipantId != null && !asParticipantId.isBlank()) {
-            // task-1984 preserves the explicit as=agent refusal even when no TO accompanied it.
-            audiencePrincipals = explicitResponderPrincipalIds(sessionId, asParticipantId);
+        if (audiencePrincipals.isEmpty() && responderParticipantId != null
+                && !responderParticipantId.isBlank()) {
+            // The TO-owned responder is also the Agent principal this send may invoke.
+            audiencePrincipals = responderPrincipalIds(sessionId, responderParticipantId);
         }
         final List<UUID> agentPrincipalIds = List.copyOf(audiencePrincipals);
         final boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
@@ -237,10 +239,10 @@ public class ChatSubmissionService {
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
-                        attachmentsJson, attachmentIds, asParticipantId, false,
+                        attachmentsJson, attachmentIds, responderParticipantId, false,
                         Message.VISIBILITY_USER, deliveryJson,
                         preflight.branchId(), userMessage);
-                return narrowToResponder(submission, sessionId, asParticipantId, humanOnlyDelivery);
+                return narrowToResponder(submission, sessionId, responderParticipantId, humanOnlyDelivery);
             });
         } catch (RuntimeException failure) {
             trace.recordFailedSubmission(runId, sessionId, userId, workspaceId, preflight.branchId(),
@@ -251,7 +253,7 @@ public class ChatSubmissionService {
     }
 
     /**
-     * R1 (PLAN-0623): record who answered. `asParticipantId` wins (already authorized by the
+     * R1 (PLAN-0623): record who answered. The TO-owned responder wins (already authorized by the
      * controller); otherwise the PRIMARY participant answers; a Session with neither keeps NULL —
      * the same "never invent a responder" rule the V92 backfill follows.
      *
@@ -263,13 +265,13 @@ public class ChatSubmissionService {
      * attribution carries the human).</p>
      */
     private Submission narrowToResponder(Submission submission, String sessionId,
-                                         String asParticipantId, boolean humanOnlyDelivery) {
-        if (humanOnlyDelivery && (asParticipantId == null || asParticipantId.isBlank())) {
+                                         String responderParticipantId, boolean humanOnlyDelivery) {
+        if (humanOnlyDelivery && (responderParticipantId == null || responderParticipantId.isBlank())) {
             submission.run().setAgentPrincipalId(null);
             return submission;
         }
         SessionParticipantService.Responder responder = sessionParticipantService.responderFor(
-                UUID.fromString(sessionId), asParticipantId);
+                UUID.fromString(sessionId), responderParticipantId);
         if (responder != null) {
             submission.run().setAgentPrincipalId(
                     SessionParticipant.KIND_AGENT.equals(responder.principalKind())
@@ -321,9 +323,9 @@ public class ChatSubmissionService {
         }
     }
 
-    private List<UUID> explicitResponderPrincipalIds(String sessionId, String asParticipantId) {
+    private List<UUID> responderPrincipalIds(String sessionId, String responderParticipantId) {
         SessionParticipantService.Responder explicit = sessionParticipantService.responderFor(
-                UUID.fromString(sessionId), asParticipantId);
+                UUID.fromString(sessionId), responderParticipantId);
         return explicit != null
                 && SessionParticipant.KIND_AGENT.equals(explicit.principalKind())
                 && explicit.principalId() != null
@@ -729,7 +731,7 @@ public class ChatSubmissionService {
                                      String requestHash, String provider, String model, String toolMode,
                                      String providerConnectionId, Long connectionRevision, String leaseOwner,
                                      String requestId, String content, String attachmentsJson,
-                                     List<String> attachmentIds, String asParticipantId,
+                                     List<String> attachmentIds, String responderParticipantId,
                                      boolean followUpAdmission,
                                      String messageVisibility, String deliveryJson,
                                      String preResolvedBranchId, Message preexistingUserMessage) {
@@ -737,7 +739,7 @@ public class ChatSubmissionService {
                 persistence.persist(origin, runId, sessionId, userId, workspaceId, requestedBranchId,
                         idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                         connectionRevision, leaseOwner, requestId, content, attachmentsJson,
-                        attachmentIds, asParticipantId, followUpAdmission, messageVisibility, deliveryJson,
+                        attachmentIds, responderParticipantId, followUpAdmission, messageVisibility, deliveryJson,
                         preResolvedBranchId, preexistingUserMessage);
         // BL-354 (unchanged, moved one frame up): derived runs with a NULL principal stay readable.
         RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());

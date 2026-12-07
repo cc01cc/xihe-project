@@ -577,35 +577,35 @@ public class SessionParticipantService {
     // ------------------------------------------------------------------ D23-08
 
         /**
-     * R1 (PLAN-0623): the principal this run speaks as. {@code asParticipantId} wins (the caller was
-     * already authorized by {@code authorizeAsParticipant}); otherwise the PRIMARY participant answers
-     * for the conversation. null when the Session has neither — a legacy/placeholder run keeps NULL,
-     * exactly like the V92 backfill which never invents a responder.
+     * R1 (PLAN-0623): the principal this run answers as. An explicit participant wins (the caller
+     * was already authorized by {@code authorizeAsParticipant}); otherwise the PRIMARY participant
+     * answers for the conversation. null when the Session has neither — a legacy/placeholder run
+     * keeps NULL, exactly like the V92 backfill which never invents a responder.
      */
     @Transactional(readOnly = true)
-    public UUID responderPrincipalIdFor(UUID sessionId, String asParticipantId) {
-        Responder responder = responderFor(sessionId, asParticipantId);
+    public UUID responderPrincipalIdFor(UUID sessionId, String responderParticipantId) {
+        Responder responder = responderFor(sessionId, responderParticipantId);
         return responder == null ? null : responder.principalId();
     }
 
     /**
      * PLAN-0623 M1b-②: the responder as a <b>single value object</b>.
      *
-     * <p>Same resolution as {@link #responderPrincipalIdFor} (explicit {@code asParticipantId} wins,
+     * <p>Same resolution as {@link #responderPrincipalIdFor} (an explicit participant wins,
      * otherwise the PRIMARY; a session without either keeps {@code null}), but it also carries the
      * {@code principalKind}. Callers must derive <b>both</b> the run attribution
      * ({@code chat_runs.agent_principal_id}) and the run's capability from this one object — never
      * re-resolve either side on its own, otherwise "A's cap" can end up driving "B's" message.</p>
      */
     @Transactional(readOnly = true)
-    public Responder responderFor(UUID sessionId, String asParticipantId) {
+    public Responder responderFor(UUID sessionId, String responderParticipantId) {
         if (sessionId == null) {
             return null;
         }
         SessionParticipant row;
-        if (asParticipantId != null && !asParticipantId.isBlank()) {
+        if (responderParticipantId != null && !responderParticipantId.isBlank()) {
             row = participantRepository
-                    .findByIdAndSessionId(parseUuid(asParticipantId, "PARTICIPANT_NOT_FOUND"), sessionId)
+                    .findByIdAndSessionId(parseUuid(responderParticipantId, "PARTICIPANT_NOT_FOUND"), sessionId)
                     .orElseThrow(SessionParticipantService::participantNotFound);
         } else {
             row = participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()

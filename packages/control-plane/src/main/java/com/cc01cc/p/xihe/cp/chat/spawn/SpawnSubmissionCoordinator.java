@@ -122,7 +122,7 @@ public class SpawnSubmissionCoordinator {
                                                    String model, String toolMode, String providerConnectionId,
                                                    Long connectionRevision, String leaseOwner, String requestId,
                                                    String content, String attachmentsJson,
-                                                   List<String> attachmentIds, String asParticipantId,
+                                                   List<String> attachmentIds, String responderParticipantId,
                                                    boolean followUpAdmission,
                                                    String messageVisibility, String deliveryJson,
                                                    String preResolvedBranchId, Message preexistingUserMessage) {
@@ -130,7 +130,7 @@ public class SpawnSubmissionCoordinator {
                 persistence.persist(origin, runId, sessionId, userId, workspaceId, requestedBranchId,
                         idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                         connectionRevision, leaseOwner, requestId, content, attachmentsJson,
-                        attachmentIds, asParticipantId, followUpAdmission, messageVisibility, deliveryJson,
+                        attachmentIds, responderParticipantId, followUpAdmission, messageVisibility, deliveryJson,
                         preResolvedBranchId, preexistingUserMessage);
         RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());
         return new ChatSubmissionService.Submission(persisted.run(), persisted.userMessage());

@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,63 +21,6 @@ final class ChatRunSubmissionFlow {
     ChatRunSubmissionFlow(ChatRunSubmission q) {
         this.q = q;
         this.c = q.c;
-    }
-
-    ResponseEntity<Map<String, Object>> authorizeAs() {
-        // PLAN-0623 D23-08: `asParticipantId` lets the conversation owner speak *as* an added
-        // participant (the agent answers under that identity). Adding a member never grants this —
-        // it is a separate authorization, so it is gated in the request thread and answers 403
-        // PARTICIPANT_CAP_DENIED before any run exists.
-        if (q.asParticipantId != null && !q.asParticipantId.isBlank()) {
-            try {
-                c.sessionParticipantService.authorizeAsParticipant(q.userId, q.workspaceId, q.sessionId, q.asParticipantId);
-            } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
-                return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-            }
-        }
-        // task-110 (Lead ruling B; source cp-1 task-106): "as = my own participant row" with NO TO
-        // target is a DEAD LETTER, not a mode. The chain, all of it upstream of the HTTP call:
-        //   as = the caller's own HUMAN row => responder.principalKind = HUMAN
-        //   => ChatSubmissionService:203-207 stores agent_principal_id = NULL (V92 FK: a human id can
-        //      never be stored) => :1787 resolveSystemInstructionsForRun(null)
-        //   => AgentPrincipalService:302-303 parseUuid(null, INVALID_AGENT_PRINCIPAL) THROWS at :1844
-        //   => the upstream request is never built => the Agent never receives anything, while the user
-        //      message IS persisted and the error code points at principal CONFIGURATION, which is not
-        //      where the problem is.
-        // Mention hand-off cannot save it either: with an explicit as, MentionParser:125 keeps
-        // suppressesPrimary false on purpose (an explicit as is never suppressed by mentions), so the
-        // fan-out at :963-970 never runs and mentioned agents are not woken.
-        //
-        // Why refuse instead of closing it as SUPPRESSED_NO_RESPONDER (option A): D-1273 gives that
-        // terminal state the meaning THE CALLER EXPLICITLY ASKED FOR NO ANSWER (explicit TO=[]).
-        // Reaching it from an accidental dead end would dress a broken request up as a designed one:
-        // the caller never said "do not answer", they said "I am speaking as myself".
-        //
-        // Why the cell is exactly TO-absent: with TO non-empty as must equal TO[0] (:577-581), so
-        // "as = my own row" is already 400 PARTICIPANT_SELF_TARGET there (task-104), and an explicit
-        // TO=[] must keep its D-1273 meaning (pinned by the explicit-empty-TO cases). Nothing else can
-        // reach the NULL-responder dispatch, so this is the only place the refusal is needed - and it
-        // is a precondition, evaluated before any run or message row exists.
-        if (q.asParticipantId != null && !q.asParticipantId.isBlank()
-                && q.toParticipantIds.isEmpty() && !q.explicitNoResponder) {
-            SessionParticipantService.Responder selfAs =
-                    c.sessionParticipantService.responderFor(UUID.fromString(q.sessionId), q.asParticipantId);
-            // Kind-agnostic predicate, same source as task-104: an AGENT row carries an agent principal
-            // id, which never equals a user id, so "as = an agent" + no TO stays untouched.
-            if (selfAs != null && c.support.isSelfPrincipal(selfAs.principalId(), q.userId)
-                    && selfAs.participantId() != null
-                    && selfAs.participantId().toString().equalsIgnoreCase(q.asParticipantId)) {
-                ChatController.logger.info("[LIFECYCLE] service=cp event=chat_as_self_without_target q.requestId={} "
-                                + "q.sessionId={} participantId={}", c.diagnostics.currentRequestId(), q.sessionId,
-                        selfAs.participantId());
-                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
-                        "AS_SELF_WITHOUT_TARGET",
-                        "q.asParticipantId names the caller's own participant while q.toParticipantIds "
-                                + "is absent: nothing could answer");
-            }
-        }
-
-        return null;
     }
 
     ResponseEntity<Map<String, Object>> authorizeTargets() {
@@ -122,29 +64,18 @@ final class ChatRunSubmissionFlow {
                 }
             }
             // task-87 (from task-80 §B): the submission Run belongs to a target that can ANSWER —
-            // the first AGENT in request order — not blindly to TO[0]. With as = TO[0] a HUMAN first
-            // target went through the speak-as gate and answered 403 PARTICIPANT_CAP_DENIED, while
-            // the very same set answered 202 when the agent happened to be listed first.
-            // A caller-supplied as is left untouched: that is the D23-08 speak-as path, validated
-            // above against TO[0].
-            if (q.asParticipantId == null || q.asParticipantId.isBlank()) {
-                q.toRunOwner = c.support.firstAgentTarget(toTargetRows);
-                if (q.toRunOwner != null) {
-                    q.asParticipantId = q.toRunOwner.getId().toString();
-                    try {
-                        c.sessionParticipantService.authorizeAsParticipant(q.userId, q.workspaceId, q.sessionId,
-                                q.asParticipantId);
-                    } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
-                        return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(),
-                                e.getMessage());
-                    }
+            // the first AGENT in request order — not blindly to TO[0]. task-1864 removed the
+            // caller-supplied speaker, so this is the only attribution source left.
+            q.toRunOwner = c.support.firstAgentTarget(toTargetRows);
+            if (q.toRunOwner != null) {
+                q.responderParticipantId = q.toRunOwner.getId().toString();
+                try {
+                    c.sessionParticipantService.authorizeAsParticipant(q.userId, q.workspaceId, q.sessionId,
+                            q.responderParticipantId);
+                } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
+                    return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(),
+                            e.getMessage());
                 }
-            } else {
-                String explicitAs = q.asParticipantId;
-                q.toRunOwner = toTargetRows.stream()
-                        .filter(row -> row.getId().toString().equalsIgnoreCase(explicitAs))
-                        .findFirst()
-                        .orElse(null);
             }
         }
         // PLAN-0623 M1b-②: cap 与 run 归属必须出自同一个 Responder —— 在请求线程解析一次并随
@@ -168,12 +99,6 @@ final class ChatRunSubmissionFlow {
             return ProblemDetailsHandler.problemResponse(HttpStatus.CONFLICT, "CHAT_IN_PROGRESS", "A chat run is already active for this q.session");
         }
 
-        // PLAN-0648 D1 + decision v15 (2026-11-04): an explicit `as` only counts as a targeted answer
-        // when it points at a NON-PRIMARY participant. The UI sends `asParticipantId = PRIMARY` on
-        // every ordinary submission, so treating that as "explicit" would silently disable `@` for
-        // the default form — which is exactly the case the suppression exists for.
-        q.explicitAsParticipant = q.asParticipantId != null && !q.asParticipantId.isBlank()
-                && !q.asParticipantId.equalsIgnoreCase(c.support.primaryParticipantId(q.userId, q.workspaceId, q.sessionId));
         q.handedOff = false;
         return null;
     }
@@ -181,15 +106,16 @@ final class ChatRunSubmissionFlow {
     ResponseEntity<Map<String, Object>> submit() {
             ChatSubmissionService.Submission submission = c.chatSubmissionService.create(
                     // 0689 B3/A4b: no caller can name a run PRINCIPAL — that parameter (agentPrincipalId)
-                    // is gone. asParticipantId is still passed and still resolves attribution.
+                    // is gone. The TO-owned responder is the only attribution input.
                     q.runId, q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                     // DEV-017 §4: the binding recorded for this submission, never a re-read of the
                     // Session row — a re-bind that lands mid-submission must not retarget this Run.
                     q.provider, q.model, q.toolMode,
                     q.boundAtSubmissionAdmission ? q.frozenConnectionId : q.session.getProviderConnectionId(),
                     q.boundAtSubmissionAdmission ? q.frozenConnectionRevision : q.session.getConnectionRevision(),
-                    c.lifecycle.instanceId(), q.requestId, q.content, q.attachmentsJson, q.attachmentIds, q.asParticipantId,
-                    ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.asParticipantId, q.ccParticipantIds));
+                    c.lifecycle.instanceId(), q.requestId, q.content, q.attachmentsJson, q.attachmentIds,
+                    q.responderParticipantId,
+                    ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
             q.chatRun = submission.run();
             if (!q.admission.isEmpty() && !q.admission.covers(q.chatRun.getProviderConnectionId(),
                     q.chatRun.getProvider(), q.chatRun.getModel())) {
@@ -309,43 +235,6 @@ final class ChatRunSubmissionFlow {
                 // 同一个成员不能既由 targetedFanOut 派生 run，又被 mention/cc 扇出再派生一次。
                 toTargetIds.addAll(extraResponders);
             }
-            // PLAN-0665 M1: an explicit TO selection outranks the mention suppression — the caller
-            // named exactly who should answer, so the first target always owns this run.
-            boolean suppressPrimary = extraResponders.isEmpty() && q.toParticipantIds.isEmpty()
-                    && MentionParser.suppressesPrimary(mentions,
-                            q.responder == null ? null : q.responder.participantId(), q.explicitAsParticipant);
-            if (suppressPrimary) {
-                List<String> mentionedNames = mentions.mentions().stream().map(MentionParser.Mention::displayName)
-                        .toList();
-                // PLAN-0648 task-33: "suppress" means "I do not answer", never "nobody answers". The
-                // suppression is therefore only legal once the hand-off to the @-target is actually
-                // enqueued; a round that finds no recipient falls back to answering here instead of
-                // leaving the message unanswered (that silent loss is what session e1d08857 hit).
-                WakeFanOutService.WakeHandoff handoff = c.wakeFanOutService.fanOut(
-                        UUID.fromString(q.sessionId), q.workspaceId, q.userId, q.runId,
-                        q.content, roster, q.ccParticipantIds);
-                if (!handoff.enqueued()) {
-                    ChatController.logger.error("[LIFECYCLE] service=cp event=wake_handoff_lost q.requestId={} q.sessionId={} "
-                                    + "q.runId={} mentioned={} skipReason={} fallback=primary_dispatch",
-                            q.requestId, q.sessionId, q.runId, mentionedNames, handoff.skipReason());
-                } else {
-                    c.chatRunLifecycleService.transition(q.runId, List.of("accepted"), "succeeded",
-                            ChatController.SUPPRESSED_NO_RESPONDER, null, null, 0, 0, null);
-                    ChatController.logger.info("[LIFECYCLE] service=cp event=chat_primary_suppressed q.requestId={} q.sessionId={} "
-                                    + "q.runId={} mentioned={} handoffRound={} handoffRecipients={} "
-                                    + "cause=explicit_mention_of_other",
-                            q.requestId, q.sessionId, q.runId, mentionedNames, handoff.roundId(),
-                            handoff.recipients());
-                    q.handedOff = true;
-                    Map<String, Object> suppressedBody = c.support.runAcceptedBody(q.chatRun, "succeeded", q.sessionId,
-                            q.userMessage.getId(), q.runId, "primary_suppressed");
-                    // Same token in all three places: the wire body, the durable run row
-                    // (terminal_outcome, written by the transition above) and the log line.
-                    suppressedBody.put("terminalOutcome", ChatController.SUPPRESSED_NO_RESPONDER);
-                    return ResponseEntity.accepted().body(suppressedBody);
-                }
-            }
-
             // task-87: an explicit TO set whose every target is HUMAN has no responder at all — a
             // HUMAN target is a notification, never an answer (task-65). Mirror the explicit-empty-TO
             // suppression (task-443 / D-1273) but keep the notifications the sender asked for: the

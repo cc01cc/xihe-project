@@ -17,22 +17,19 @@ import java.util.UUID;
  * behind. {@code @}-mentions are deliberately <b>not</b> stored here: they are rebuilt from the
  * message body + roster, which already survives refreshes today (BL-239 only lost TO/CC).</p>
  *
- * <p>{@code to} falls back to the explicit responder ({@code asParticipantId}) when the caller did not
- * send a TO set — that keeps the "发送→X" badge alive across refreshes for the plain speak-as path
- * too. Returns {@code null} when there is nothing to persist (no TO and no CC), so Messages written
- * by non-composer callers keep the pre-V120 shape.</p>
+ * <p>{@code to} is exactly the caller's TO set. task-1864 removed the retired explicit-speaker field,
+ * so there is no second attribution source to fold in. Returns {@code null} when there is nothing to
+ * persist (no TO and no CC), so Messages written by non-composer callers keep the pre-V120 shape.</p>
  */
 final class ChatDeliveryPayload {
 
     private ChatDeliveryPayload() {}
 
-    static String toJson(ObjectMapper objectMapper, List<UUID> toTargets, String explicitResponder,
+    static String toJson(ObjectMapper objectMapper, List<UUID> toTargets,
                          List<UUID> ccParticipantIds) {
         List<String> to = new ArrayList<>();
         if (toTargets != null && !toTargets.isEmpty()) {
             toTargets.forEach(id -> to.add(id.toString()));
-        } else if (explicitResponder != null && !explicitResponder.isBlank()) {
-            to.add(explicitResponder.trim());
         }
         List<String> cc = new ArrayList<>();
         if (ccParticipantIds != null) {

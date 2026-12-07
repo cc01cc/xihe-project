@@ -3,9 +3,9 @@ import { SCHEMA_CATALOG } from "../data/schema-catalog";
 import { MOCK_VALUES } from "../data/mockValues";
 
 /**
- * task-127：MOCK_VALUES 覆盖门 —— 稿上每个 schema 字段必须有真实取值（禁占位）。
- * 与 scripts/check-mock-domains.mjs（DOM 侧 ⊆ 对账）互补：这里管静态值表，
- * 那里管渲染结果。enum 值必须 ∈ SCHEMA_CATALOG options。
+ * task-127：MOCK_VALUES 覆盖门 —— 每个 schema 字段必须有真实取值（禁占位）。
+ * 旧 DOM 侧对账脚本随静态稿一并退役；本 spec 只校验静态值表。
+ * enum 值必须 ∈ SCHEMA_CATALOG options。
  */
 
 const UI_DOMAINS = [

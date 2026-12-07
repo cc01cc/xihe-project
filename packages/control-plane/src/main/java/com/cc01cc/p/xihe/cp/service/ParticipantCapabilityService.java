@@ -19,9 +19,9 @@ import java.util.UUID;
  *
  * <p>Three rules, in order (Lead ruling 2026-11-02, option B — dual track):</p>
  * <ol>
- *   <li>The default path (no {@code asParticipantId}) keeps the Session's frozen cap snapshot
+ *   <li>The default path (no TO-owned responder) keeps the Session's frozen cap snapshot
  *       (PLAN-0622 checklist C3) — no live re-resolution. This class is never called for it.</li>
- *   <li>An explicit {@code asParticipantId} overrides <b>this run's</b> cap with the participant's
+ *   <li>An explicit TO-owned responder overrides <b>this run's</b> cap with the participant's
  *       live cap: AGENT → {@code AgentPrincipalService.resolveCapFor} (the single entry, same
  *       semantics); HUMAN → {@code CapabilityProjectionService.permissionsFor}, the same projection
  *       {@code GET /api/v1/me/permissions} uses. Never a second rule.</li>

@@ -13,7 +13,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void omittedTargetSelectionIsAnOrdinaryMessageEvenWithoutAgents() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(null, null, false, false, false);
+                ChatMessageOnlyFlow.route(null, false, false, false);
 
         assertTrue(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -22,7 +22,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitEmptySelectionKeepsItsSuppressedRunSemantics() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of(), null, true, false, false);
+                ChatMessageOnlyFlow.route(List.of(), true, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -31,7 +31,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitTargetsWithoutAnAgentStillRequireARecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), null, false, false, false);
+                ChatMessageOnlyFlow.route(List.of("participant-1"), false, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertTrue(routing.recipientCheckRequired());
@@ -40,7 +40,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitAgentRunWithAResolvedRecipientIsNotBlocked() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), null, false, true, false);
+                ChatMessageOnlyFlow.route(List.of("participant-1"), false, true, false);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -49,7 +49,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void humanOnlyTargetsRemainValidWithoutAnAgentRecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("human-1"), null, false, false, true);
+                ChatMessageOnlyFlow.route(List.of("human-1"), false, false, true);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());

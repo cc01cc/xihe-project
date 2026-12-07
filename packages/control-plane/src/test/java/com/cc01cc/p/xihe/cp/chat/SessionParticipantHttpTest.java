@@ -155,44 +155,6 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
         assertTrue(list.path("capabilities").path("manage").asBoolean(), "capabilities ride every list read");
     }
 
-    @Test
-    void speakingAsAnotherHumanIsRefusedWithTheStableCode() throws Exception {
-        AuthResponse other = register("p623-human");
-        assertEquals(201, send(ownerToken, "POST", participantsPath(),
-                """
-                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}"""
-                        .formatted(other.getUser().getId())).status());
-        String foreignParticipant = find(send(ownerToken, "GET", participantsPath(), null).body()
-                .path("participants"), other.getUser().getId()).path("participantId").asText();
-
-        Reply reply = send(ownerToken, "POST", "/api/v1/chat",
-                """
-                {"sessionId":"%s","branchId":"%s","content":"hi","asParticipantId":"%s"}"""
-                        .formatted(sessionId, UUID.randomUUID(), foreignParticipant));
-
-        assertEquals(403, reply.status(), reply.body().toString());
-        assertEquals("PARTICIPANT_CAP_DENIED", reply.body().path("code").asText());
-    }
-
-    @Test
-    void speakingAsYourselfPassesTheGate() throws Exception {
-        Reply added = send(ownerToken, "POST", participantsPath(),
-                """
-                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}""".formatted(ownerId));
-        assertEquals(201, added.status(), added.body().toString());
-        String self = added.body().path("participantId").asText();
-
-        Reply reply = send(ownerToken, "POST", "/api/v1/chat",
-                """
-                {"sessionId":"%s","branchId":"%s","content":"hi","asParticipantId":"%s"}"""
-                        .formatted(sessionId, UUID.randomUUID(), self));
-
-        // No SSE subscription in this fixture, so the gate passing is observable as "not 403":
-        // the request reaches the SSE precondition (409 SSE_SUBSCRIPTION_REQUIRED).
-        assertFalse(reply.status() == 403, reply.body().toString());
-        assertFalse("PARTICIPANT_CAP_DENIED".equals(reply.body().path("code").asText()), reply.body().toString());
-    }
-
     private String participantsPath() {
         return "/api/v1/sessions/" + sessionId + "/participants";
     }

@@ -71,155 +71,6 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-930 (user ruling 2026-11-24): a workspace may only <b>bind</b> an existing principal,
-     * never create one ("an agent created inside a workspace escapes organisation management").
-     *
-     * <p>{@code includeBindable=true} adds {@code bindableCandidates} to the envelope: the principals
-     * the caller may pull into this workspace and that are not reachable here yet. It is an
-     * <b>additive</b> opt-in — called without the flag the response is byte-identical to the frozen
-     * {@code {agents:[…]}} contract, so every existing consumer (session pickers included) is
-     * untouched.</p>
-     *
-     * <p>Reading candidates demands the {@code MANAGE_WORKSPACE_AGENTS} atom in this workspace (the
-     * same gate the bind write face uses); a member without it answers 403 with no principal name in
-     * the body. Plain listing stays membership-gated, exactly as before.</p>
-     *
-     * <p>Binding is <b>not</b> a move: it makes the principal usable in this workspace and never
-     * changes its organisation membership — that stays owned by the organisation-members page
-     * (the user's "created members are outside organisation management" concern is answered by
-     * not creating anything here at all).</p>
-     */
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping
-    public ResponseEntity<?> list(@PathVariable String workspaceId,
-                                  @RequestParam(value = "includeBindable", required = false)
-                                  Boolean includeBindable) {
-        try {
-            String actor = requireActor();
-            UUID workspace = parseUuid(workspaceId);
-            String defaultPrincipalId = trimToNull(configService.resolve(
-                    "agent-config", "defaultAgentPrincipalId", UUID.fromString(actor), workspace));
-            List<Map<String, Object>> views = agentPrincipalService.listWorkspaceAgents(
-                    actor, workspace).stream()
-                    .map(view -> toView(view, defaultPrincipalId)).toList();
-            // PLAN-0622 M1.2 frozen envelope: `{agents:[…]}` (was a bare array before).
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("agents", views);
-            // task-930: the second key exists only when the caller asked for it, so the frozen
-            // single-key envelope above keeps its exact shape for every unflagged call.
-            if (Boolean.TRUE.equals(includeBindable)) {
-                response.put("bindableCandidates", agentPrincipalService
-                        .listBindableCandidates(actor, workspace).stream()
-                        .map(this::toBindableCandidateView).toList());
-            }
-            return ResponseEntity.ok(response);
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * task-1669: the default is a config value, not a per-binding flag. The route remains the
-     * workspace-agent face so the caller still passes the same two-tier authorization that the
-     * panel already uses; the stored source is exactly {@code agent-config.defaultAgentPrincipalId}.
-     */
-    @PreAuthorize("isAuthenticated()")
-    @PutMapping("/{principalId}/default")
-    public ResponseEntity<?> setDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
-        try {
-            AgentPrincipalBindingAuthority.Caller caller =
-                    bindingAuthority.require(principalId, workspaceId);
-            agentPrincipalService.requireActiveWorkspaceBinding(principalId, workspaceId);
-            configService.putLayer("workspace", "agent-config",
-                    Map.of("defaultAgentPrincipalId", principalId), caller.actorUserId(), null,
-                    caller.workspaceId());
-            auditLogger.record(null, "workspace-agent", "default_agent_set",
-                    "principalId=" + principalId, workspaceId, caller.actorUserId());
-            return ResponseEntity.noContent().build();
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /** Clears the workspace layer; the config chain then falls back to user/instance. */
-    @PreAuthorize("isAuthenticated()")
-    @DeleteMapping("/{principalId}/default")
-    public ResponseEntity<?> clearDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
-        try {
-            AgentPrincipalBindingAuthority.Caller caller =
-                    bindingAuthority.require(principalId, workspaceId);
-            configService.deleteKey("workspace", "agent-config", "defaultAgentPrincipalId",
-                    caller.actorUserId(), null, caller.workspaceId());
-            auditLogger.record(null, "workspace-agent", "default_agent_cleared",
-                    "principalId=" + principalId, workspaceId, caller.actorUserId());
-            return ResponseEntity.noContent().build();
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * task-448 (D-1286 / ui-2 417 P1-6): the live-cap public read face. Returns the LIVE
-     * resolveCapFor evaluation (not the stored snapshot) plus its hit source and grant provenance,
-     * so the UI can read the true effective cap. Additive (D-206 reversible); the gate is workspace
-     * membership — the same sensitivity class as the snapshot list above, no privilege escalation.
-     */
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping("/{principalId}/effective-cap")
-    public ResponseEntity<?> effectiveCap(@PathVariable String workspaceId, @PathVariable String principalId) {
-        try {
-            String actor = requireActor();
-            AgentPrincipalService.EffectiveCapResult result =
-                    agentPrincipalService.resolveCapWithSourceFor(actor, principalId, workspaceId);
-            // Read-face access audit: actor/workspace/principal only — never the cap value itself.
-            auditLogger.record(null, "workspace-agent", "effective_cap_read",
-                    "principalId=" + principalId, workspaceId, actor);
-            return ResponseEntity.ok(toEffectiveCapView(result));
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * task-134 (D-1785): the workspace-level read face for "how many child sessions has this Agent
-     * been delegated".
-     *
-     * <p>Why a new route instead of filtering the session list: {@code GET /api/v1/sessions} is the
-     * CALLER's visible set (owner, or an enabled HUMAN participant), so a multi-member workspace makes
-     * a client-side filter under-report silently. This face counts server-side by
-     * (workspace, PRIMARY agent principal) and is therefore the only honest source for the number.</p>
-     *
-     * <p>Two invariants that must stay independent (Lead ruling 2026-11-17):</p>
-     * <ol>
-     *   <li><b>count face</b> — the whole delegated cone in this workspace, no read-visibility
-     *       filter; {@code counts.all}/{@code counts.direct} are honest;</li>
-     *   <li><b>content face</b> — {@code title} only for a session the caller may read
-     *       (PLAN-0668 D1b keeps managers out of content read); an unreadable row answers
-     *       {@code title:null, readable:false} and is still counted.</li>
-     * </ol>
-     *
-     * <p>Gate = the member roster's gate (OWNER/EDITOR; a VIEWER answers 403 WORKSPACE_FORBIDDEN,
-     * instance scope via the MANAGE_WORKSPACE_MEMBERS atom). Read-only: no durable write, no SSE.</p>
-     */
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping("/{principalId}/spawn-sessions")
-    public ResponseEntity<?> spawnSessions(@PathVariable String workspaceId,
-                                           @PathVariable String principalId,
-                                           @RequestParam(value = "depth", required = false) String depth,
-                                           @RequestParam(value = "includeArchived", required = false)
-                                           Boolean includeArchived,
-                                           @RequestParam(value = "limit", required = false) Integer limit) {
-        try {
-            AgentSpawnSessionReadService.Response result = spawnSessionReadService.read(
-                    requireActor(), parseUuid(workspaceId), parseUuid(principalId),
-                    depth, Boolean.TRUE.equals(includeArchived), limit);
-            return ResponseEntity.ok(toSpawnSessionsView(result));
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
      * PLAN-0629 M1-4 (C) + M1-5: the memory tab of the workspace agent dialog (read face).
      *
      * <p>Authorization reuses the list gate: a caller who cannot see the principal in this workspace
@@ -376,6 +227,155 @@ public class WorkspaceAgentController {
         // BL-345: same shared gate as the canonical subject route (MEMORY_WRITE first, then
         // MEMORY_WRITE_SELF + creator); this deprecated alias must not keep the old semantics.
         memoryWriteAuthorizer.require(workspace, principal);
+    }
+
+    /**
+     * task-930 (user ruling 2026-11-24): a workspace may only <b>bind</b> an existing principal,
+     * never create one ("an agent created inside a workspace escapes organisation management").
+     *
+     * <p>{@code includeBindable=true} adds {@code bindableCandidates} to the envelope: the principals
+     * the caller may pull into this workspace and that are not reachable here yet. It is an
+     * <b>additive</b> opt-in — called without the flag the response is byte-identical to the frozen
+     * {@code {agents:[…]}} contract, so every existing consumer (session pickers included) is
+     * untouched.</p>
+     *
+     * <p>Reading candidates demands the {@code MANAGE_WORKSPACE_AGENTS} atom in this workspace (the
+     * same gate the bind write face uses); a member without it answers 403 with no principal name in
+     * the body. Plain listing stays membership-gated, exactly as before.</p>
+     *
+     * <p>Binding is <b>not</b> a move: it makes the principal usable in this workspace and never
+     * changes its organisation membership — that stays owned by the organisation-members page
+     * (the user's "created members are outside organisation management" concern is answered by
+     * not creating anything here at all).</p>
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping
+    public ResponseEntity<?> list(@PathVariable String workspaceId,
+                                  @RequestParam(value = "includeBindable", required = false)
+                                  Boolean includeBindable) {
+        try {
+            String actor = requireActor();
+            UUID workspace = parseUuid(workspaceId);
+            String defaultPrincipalId = trimToNull(configService.resolve(
+                    "agent-config", "defaultAgentPrincipalId", UUID.fromString(actor), workspace));
+            List<Map<String, Object>> views = agentPrincipalService.listWorkspaceAgents(
+                    actor, workspace).stream()
+                    .map(view -> toView(view, defaultPrincipalId)).toList();
+            // PLAN-0622 M1.2 frozen envelope: `{agents:[…]}` (was a bare array before).
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("agents", views);
+            // task-930: the second key exists only when the caller asked for it, so the frozen
+            // single-key envelope above keeps its exact shape for every unflagged call.
+            if (Boolean.TRUE.equals(includeBindable)) {
+                response.put("bindableCandidates", agentPrincipalService
+                        .listBindableCandidates(actor, workspace).stream()
+                        .map(this::toBindableCandidateView).toList());
+            }
+            return ResponseEntity.ok(response);
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-1669: the default is a config value, not a per-binding flag. The route remains the
+     * workspace-agent face so the caller still passes the same two-tier authorization that the
+     * panel already uses; the stored source is exactly {@code agent-config.defaultAgentPrincipalId}.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @PutMapping("/{principalId}/default")
+    public ResponseEntity<?> setDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
+        try {
+            AgentPrincipalBindingAuthority.Caller caller =
+                    bindingAuthority.require(principalId, workspaceId);
+            agentPrincipalService.requireActiveWorkspaceBinding(principalId, workspaceId);
+            configService.putLayer("workspace", "agent-config",
+                    Map.of("defaultAgentPrincipalId", principalId), caller.actorUserId(), null,
+                    caller.workspaceId());
+            auditLogger.record(null, "workspace-agent", "default_agent_set",
+                    "principalId=" + principalId, workspaceId, caller.actorUserId());
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /** Clears the workspace layer; the config chain then falls back to user/instance. */
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/{principalId}/default")
+    public ResponseEntity<?> clearDefault(@PathVariable String workspaceId, @PathVariable String principalId) {
+        try {
+            AgentPrincipalBindingAuthority.Caller caller =
+                    bindingAuthority.require(principalId, workspaceId);
+            configService.deleteKey("workspace", "agent-config", "defaultAgentPrincipalId",
+                    caller.actorUserId(), null, caller.workspaceId());
+            auditLogger.record(null, "workspace-agent", "default_agent_cleared",
+                    "principalId=" + principalId, workspaceId, caller.actorUserId());
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-448 (D-1286 / ui-2 417 P1-6): the live-cap public read face. Returns the LIVE
+     * resolveCapFor evaluation (not the stored snapshot) plus its hit source and grant provenance,
+     * so the UI can read the true effective cap. Additive (D-206 reversible); the gate is workspace
+     * membership — the same sensitivity class as the snapshot list above, no privilege escalation.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{principalId}/effective-cap")
+    public ResponseEntity<?> effectiveCap(@PathVariable String workspaceId, @PathVariable String principalId) {
+        try {
+            String actor = requireActor();
+            AgentPrincipalService.EffectiveCapResult result =
+                    agentPrincipalService.resolveCapWithSourceFor(actor, principalId, workspaceId);
+            // Read-face access audit: actor/workspace/principal only — never the cap value itself.
+            auditLogger.record(null, "workspace-agent", "effective_cap_read",
+                    "principalId=" + principalId, workspaceId, actor);
+            return ResponseEntity.ok(toEffectiveCapView(result));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-134 (D-1785): the workspace-level read face for "how many child sessions has this Agent
+     * been delegated".
+     *
+     * <p>Why a new route instead of filtering the session list: {@code GET /api/v1/sessions} is the
+     * CALLER's visible set (owner, or an enabled HUMAN participant), so a multi-member workspace makes
+     * a client-side filter under-report silently. This face counts server-side by
+     * (workspace, PRIMARY agent principal) and is therefore the only honest source for the number.</p>
+     *
+     * <p>Two invariants that must stay independent (Lead ruling 2026-11-17):</p>
+     * <ol>
+     *   <li><b>count face</b> — the whole delegated cone in this workspace, no read-visibility
+     *       filter; {@code counts.all}/{@code counts.direct} are honest;</li>
+     *   <li><b>content face</b> — {@code title} only for a session the caller may read
+     *       (PLAN-0668 D1b keeps managers out of content read); an unreadable row answers
+     *       {@code title:null, readable:false} and is still counted.</li>
+     * </ol>
+     *
+     * <p>Gate = the member roster's gate (OWNER/EDITOR; a VIEWER answers 403 WORKSPACE_FORBIDDEN,
+     * instance scope via the MANAGE_WORKSPACE_MEMBERS atom). Read-only: no durable write, no SSE.</p>
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{principalId}/spawn-sessions")
+    public ResponseEntity<?> spawnSessions(@PathVariable String workspaceId,
+                                           @PathVariable String principalId,
+                                           @RequestParam(value = "depth", required = false) String depth,
+                                           @RequestParam(value = "includeArchived", required = false)
+                                           Boolean includeArchived,
+                                           @RequestParam(value = "limit", required = false) Integer limit) {
+        try {
+            AgentSpawnSessionReadService.Response result = spawnSessionReadService.read(
+                    requireActor(), parseUuid(workspaceId), parseUuid(principalId),
+                    depth, Boolean.TRUE.equals(includeArchived), limit);
+            return ResponseEntity.ok(toSpawnSessionsView(result));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
     }
 
     @PreAuthorize("isAuthenticated()")

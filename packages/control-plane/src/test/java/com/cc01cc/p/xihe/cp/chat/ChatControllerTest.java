@@ -694,7 +694,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         try {
             ResponseEntity<Map> first = postChat("attribution A");
-            ResponseEntity<Map> second = postChat("attribution B", pair[1]);
+            ResponseEntity<Map> second = postChatWithTo("attribution B", List.of(pair[1]));
             assertEquals(HttpStatus.ACCEPTED, first.getStatusCode());
             assertEquals(HttpStatus.ACCEPTED, second.getStatusCode());
             String runA = (String) first.getBody().get("runId"),
@@ -2712,62 +2712,19 @@ class ChatControllerTest extends AbstractIntegrationTest {
         return postChatWithTo(content, List.of(primaryParticipantId()));
     }
 
-    private ResponseEntity<Map> postChat(String content, String asParticipantId) {
-        if (asParticipantId == null) {
-            return postChat(content);
-        }
-        // "as X" answers as X; TO X keeps the as == TO[0] contract and avoids the
-        // explicit speaker/target contradiction.
-        return postChatWithToAs(content, List.of(asParticipantId), asParticipantId);
-    }
-
     /** For contract tests that genuinely exercise the omitted-TO (message_only) wire shape. */
-    private ResponseEntity<Map> postChatWithoutTo(String content, String asParticipantId) {
+    private ResponseEntity<Map> postChatWithoutTo(String content) {
         Map<String, Object> request = new java.util.LinkedHashMap<>();
         request.put("sessionId", sessionId);
         request.put("content", content);
         request.put("workspaceId", workspaceId);
         request.put("userId", userId);
         request.put("branchId", branchId);
-        if (asParticipantId != null) {
-            request.put("asParticipantId", asParticipantId);
-        }
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
-    }
-
-    @Test
-    void chat_mentioningAnotherParticipant_suppressesPrimaryAndCarriesTheOutcomeEverywhere() {
-        String[] pair = seedMentionPair("MentionTargetB");
-        // The fan-out itself is covered by WakeFanOutServiceTest; here we assert the branch calls it.
-        Mockito.when(wakeFanOutService.fanOut(Mockito.any(), Mockito.anyString(),
-                        Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(),
-                        Mockito.any()))
-                .thenReturn(WakeFanOutService.WakeHandoff.enqueued("wake:mention:test", 1, 0));
-
-        // A mention only suppresses the PRIMARY on the TO-absent path. An explicit TO outranks it.
-        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetB 你来答这个", pair[0]);
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        Map body = response.getBody();
-        java.util.Objects.requireNonNull(body);
-        assertEquals("succeeded", body.get("status"),
-                "the PRIMARY Run is terminalized as the mention-wake anchor");
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"));
-
-        String runId = (String) body.get("runId");
-        await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
-            ChatRun run = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
-            assertEquals("succeeded", run.getStatus());
-            assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, run.getTerminalOutcome());
-        });
-
-        Mockito.verify(wakeFanOutService).fanOut(Mockito.eq(UUID.fromString(sessionId)),
-                Mockito.eq(workspaceId), Mockito.eq(userId), Mockito.eq(runId),
-                Mockito.contains("@MentionTargetB"), Mockito.any(), Mockito.any());
     }
 
     @Test
@@ -2795,55 +2752,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
                         String.class, runId),
                 "the Run must keep its normal, non-suppressed lifecycle");
     }
-    // ── PLAN-0648 decision v15: the UI default as=PRIMARY must not disable @ ─────
-
-    @Test
-    void chat_withAsPrimaryAndMentionOfAnother_stillSuppressesThePrimary() {
-        String primaryParticipantId = seedAgentParticipant(primaryPrincipal(),
-                SessionParticipant.ROLE_PRIMARY, SessionParticipant.RESPOND_ALWAYS, 0);
-        AgentPrincipal member = seedMentionablePrincipal("MentionTargetD");
-        seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
-                SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
-        Mockito.when(wakeFanOutService.fanOut(Mockito.any(), Mockito.anyString(),
-                        Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(),
-                        Mockito.any()))
-                .thenReturn(WakeFanOutService.WakeHandoff.enqueued("wake:mention:test", 1, 0));
-
-        // The UI posts every ordinary message with asParticipantId = PRIMARY; that is the default
-        // shape, not an explicit re-targeting, so an @ of the member must still win.
-        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetD 你来答这个",
-                primaryParticipantId);
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        Map body = response.getBody();
-        java.util.Objects.requireNonNull(body);
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
-                "as=PRIMARY is the default form and must not disable the mention suppression");
-    }
-
-    @Test
-    void chat_withAsAnotherParticipant_isAnExplicitAnswerAndIsNotSuppressed() {
-        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
-        AgentPrincipal member = seedMentionablePrincipal("MentionTargetE");
-        String memberParticipantId = seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
-                SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
-        Mockito.when(wakeFanOutService.fanOut(Mockito.any(), Mockito.anyString(),
-                        Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(),
-                        Mockito.any()))
-                .thenReturn(WakeFanOutService.WakeHandoff.enqueued("wake:mention:test", 1, 0));
-
-        // Answering *as* that member is an explicit targeting: the mention must not suppress it.
-        ResponseEntity<Map> response = postChat("@MentionTargetE 你来答这个",
-                memberParticipantId);
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        Map body = response.getBody();
-        java.util.Objects.requireNonNull(body);
-        assertNull(body.get("terminalOutcome"),
-                "as=<member> is an explicit answer and keeps the normal lifecycle");
-    }
-
     // ── task-443 (F-12 / D-1273): absent TO field vs explicit empty array are distinct contracts ──
 
     /** postChat variant that carries the raw toParticipantIds wire value (null ⇒ field omitted). */
@@ -3212,36 +3120,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "the PRIMARY must not answer a TO set it was not part of");
     }
 
-    /**
-     * task-87: an explicit as may not contradict the explicit TO selection (PLAN-0665 Q1). Pinned
-     * here on purpose: task-87 moved this validation while refactoring the Run-owner derivation and
-     * the guard was dropped for a moment — 224 tests stayed green, so the coverage did not exist.
-     */
-    @Test
-    void chat_asContradictingTheFirstToTargetIsRejected() {
-        String[] pair = seedMentionPair("ToConflictAsE");
-        SessionParticipant human = seedHumanMember(SessionParticipant.RESPOND_ALWAYS);
-        stubAgentSuccessReply();
-
-        Map<String, Object> request = new java.util.LinkedHashMap<>();
-        request.put("sessionId", sessionId);
-        request.put("content", "as 与 TO 首目标不一致");
-        request.put("workspaceId", workspaceId);
-        request.put("userId", userId);
-        request.put("branchId", branchId);
-        request.put("toParticipantIds", List.of(pair[1]));
-        request.put("asParticipantId", human.getId().toString());
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<Map> response = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
-                chatEntity(request, headers), Map.class);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("INVALID_REQUEST",
-                java.util.Objects.requireNonNull(response.getBody()).get("code"));
-    }
-
     // ── task-66②: 人在 composer 里打错名字 ⇒ 既有 durable 行，又有可见投影 ────────────────────
 
     /**
@@ -3362,23 +3240,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
         return count == null ? 0 : count;
     }
 
-    private ResponseEntity<Map> postChatWithToAs(String content, List<String> toParticipantIds,
-                                                 String asParticipantId) {
-        Map<String, Object> request = new java.util.LinkedHashMap<>();
-        request.put("sessionId", sessionId);
-        request.put("content", content);
-        request.put("workspaceId", workspaceId);
-        request.put("userId", userId);
-        request.put("branchId", branchId);
-        request.put("toParticipantIds", toParticipantIds);
-        request.put("asParticipantId", asParticipantId);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
-                chatEntity(request, headers), Map.class);
-    }
-
     /**
      * task-104 judgement ①: naming your own participant row as a TO target is refused with its own
      * code — not silently dropped (a dropped target would turn the caller's explicit intent into a
@@ -3439,8 +3300,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         String[] pair = seedMentionPair("ToSelfAgentOwnerK");
         stubAgentSuccessReply();
 
-        ResponseEntity<Map> response = postChatWithToAs("以 Primary 身份发给 Primary",
-                List.of(pair[0]), pair[0]);
+        ResponseEntity<Map> response = postChatWithTo("以 Primary 身份发给 Primary",
+                List.of(pair[0]));
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
                 () -> "as == TO[0] for an AGENT is the normal shape: " + response.getBody());
@@ -3498,112 +3359,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 () -> "cc stays lenient: " + response.getBody());
         assertEquals(0, wakeDispatchRows(self.getId().toString(), "notify"),
                 "cc to yourself carries no information — it must not become a notify row");
-    }
-
-    // ── task-110: as = my own participant + TO absent is a dead letter, refused at admission ───────
-
-    /**
-     * task-110 judgement ①: naming your own participant as the speaker while giving TO no target used
-     * to be ACCEPTED and then die asynchronously: responder = HUMAN ⇒ {@code agent_principal_id = NULL}
-     * ⇒ {@code resolveSystemInstructionsForRun(null)} ⇒ {@code AgentPrincipalService.parseUuid(null)}
-     * throws {@code INVALID_AGENT_PRINCIPAL} ⇒ the Agent never received an HTTP request, while the user
-     * message stayed persisted and the error code pointed at principal configuration. Asserting the
-     * message count is what separates "refused before persistence" from "accepted, then failed".
-     */
-    @Test
-    void chat_asOwnParticipantWithoutTo_isRefusedBeforeAnyRun() {
-        SessionParticipant self = seedSelfHumanMember(5);
-        stubAgentSuccessReply();
-
-        ResponseEntity<Map> response = postChatWithoutTo("我自己说一句，但没指定谁来答",
-                self.getId().toString());
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),
-                () -> "as=self + no TO must be refused at admission: " + response.getBody());
-        Map body = java.util.Objects.requireNonNull(response.getBody());
-        assertEquals("AS_SELF_WITHOUT_TARGET", body.get("code"));
-        // The old failure mode still surfaced a code — the point is that it named the WRONG thing.
-        assertNotEquals("INVALID_AGENT_PRINCIPAL", body.get("code"),
-                "the new refusal must never borrow the principal-configuration code");
-        assertEquals(0, sessionMessageCount(), "the refusal precedes persistence");
-        assertEquals(0, sessionRunCount(), "and no run row exists to die later");
-    }
-
-    /**
-     * task-110 judgement ② (do-not-break): an EXPLICIT {@code toParticipantIds: []} keeps its D-1273
-     * meaning even when `as` names the caller — "I deliberately asked for no answer" is a designed
-     * terminal state, and it never reaches dispatch, so there is no dead letter to fix here.
-     */
-    @Test
-    void chat_asOwnParticipantWithExplicitEmptyTo_staysSuppressedNoResponder() {
-        SessionParticipant self = seedSelfHumanMember(5);
-        stubAgentSuccessReply();
-
-        ResponseEntity<Map> response = postChatWithToAs("我说话，也不要回答", List.of(),
-                self.getId().toString());
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
-                () -> "explicit TO=[] keeps its own meaning: " + response.getBody());
-        Map body = java.util.Objects.requireNonNull(response.getBody());
-        assertEquals("succeeded", body.get("status"));
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
-                "D-1273: an explicit empty selection is a designed suppression, not the new 400");
-        // The suppressed path still persists ONE user_submission run — it is terminalized, never
-        // dispatched — so the proof that nothing can die later is the durable outcome + the
-        // NULL responder stamp, not a zero run count.
-        String runId = (String) body.get("runId");
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, jdbcTemplate.queryForObject(
-                        "SELECT terminal_outcome FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                        String.class, runId),
-                "the durable row carries the same outcome token");
-        assertNull(jdbcTemplate.queryForObject(
-                        "SELECT CAST(agent_principal_id AS VARCHAR) FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                        String.class, runId),
-                "the suppressed run has no responder stamp (nothing was dispatched, so nothing dies)");
-        assertEquals(0, wakeDispatchPayloads().size(), "no hand-off was attempted at all");
-    }
-
-    /**
-     * task-110 judgement ③ (do-not-break): `as` naming an AGENT participant with no TO is the ordinary
-     * speak-as path — the agent answers its own run. The guard is kind-agnostic over principalId, and
-     * an agent principal id never equals a user id, so this must stay untouched.
-     */
-    @Test
-    void chat_asAgentWithoutTo_stillDispatchesToThatAgent() {
-        String primaryId = primaryParticipantId();
-        stubAgentSuccessReply();
-
-        ResponseEntity<Map> response = postChatWithoutTo("以 Primary 身份发言", primaryId);
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
-                () -> "as=AGENT + no TO is the normal path: " + response.getBody());
-        Map body = java.util.Objects.requireNonNull(response.getBody());
-        assertEquals(1, sessionRunCount());
-        String runId = (String) body.get("runId");
-        assertNotNull(runId);
-        assertNotNull(jdbcTemplate.queryForObject(
-                "SELECT CAST(agent_principal_id AS VARCHAR) FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                String.class, runId),
-                "the run belongs to the agent it dispatched to (not a NULL-responder dead letter)");
-    }
-
-    /**
-     * task-110 judgement ④ (precedence): with a NON-empty TO the same speaker is already refused by
-     * task-104 as PARTICIPANT_SELF_TARGET (:577-581 forces as == TO[0]). The new guard must not take
-     * that cell over — two refusals for two different mistakes, each naming its own cause.
-     */
-    @Test
-    void chat_asOwnParticipantWithTo_keepsTheSelfTargetCode() {
-        SessionParticipant self = seedSelfHumanMember(5);
-        stubAgentSuccessReply();
-
-        ResponseEntity<Map> response = postChatWithToAs("发给我自己",
-                List.of(self.getId().toString()), self.getId().toString());
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("PARTICIPANT_SELF_TARGET",
-                java.util.Objects.requireNonNull(response.getBody()).get("code"),
-                "the TO-facing refusal keeps its own code; the new one is only for TO-absent");
     }
 
     @Test
@@ -3731,36 +3486,13 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_withAsPrimaryAndMentionOfAnother_handsTheTurnOverToTheMentionedParticipant() {
-        String[] pair = seedMentionPair("MentionTargetF");
-        stubAgentSuccessReply();
-
-        // The UI sends the PRIMARY *participant* id: that is the default form (decision v15).
-        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetF 你来答这个", pair[0]);
-
-        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        Map body = response.getBody();
-        java.util.Objects.requireNonNull(body);
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
-                "the PRIMARY Run is the mention-wake anchor and carries the suppression outcome");
-        await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() -> {
-            Integer wakeRuns = jdbcTemplate.queryForObject(
-                    "SELECT count(*) FROM chat_runs WHERE origin = 'scheduled' "
-                            + "AND CAST(session_id AS VARCHAR) = ? "
-                            + "AND CAST(agent_principal_id AS VARCHAR) = ?",
-                    Integer.class, sessionId, pair[2]);
-            assertEquals(1, wakeRuns, "the mentioned member still gets its hand-off");
-        });
-    }
-
-    @Test
-    void chat_withoutAs_mentioningAnother_persistsMessageOnlyAndDoesNotHandOff() {
+    void chat_withoutTo_mentioningAnother_persistsMessageOnlyAndDoesNotHandOff() {
         String[] pair = seedMentionPair("MentionTargetG");
         stubAgentSuccessReply();
 
-        // task-1673: absent TO + absent `as` is an ordinary conversation message. It must not
-        // create a Run and must not reinterpret the @ mention as a hand-off.
-        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetG 你来答这个", null);
+        // task-1673: absent TO is an ordinary conversation message. It must not create a Run and
+        // must not reinterpret the @ mention as a hand-off.
+        ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetG 你来答这个");
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = java.util.Objects.requireNonNull(response.getBody());
@@ -3790,40 +3522,6 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "a hand-off that could not be enqueued must not suppress the answer");
     }
     // ── PLAN-0648 task-34: every enqueued hand-off must drain (no "enqueued then nothing") ──
-
-    @Test
-    void chat_twoBackToBackMentions_bothHandoffsDrainAndTheMentionedAgentAnswersTwice() {
-        String[] pair = seedMentionPair("MentionTargetI");
-        String memberPrincipalId = pair[2];
-        stubAgentSuccessReply();
-
-        ResponseEntity<Map> first = postChatWithoutTo("@MentionTargetI 第一条", pair[0]);
-        assertEquals(HttpStatus.ACCEPTED, first.getStatusCode());
-        ResponseEntity<Map> second = postChatWithoutTo("@MentionTargetI 第二条", pair[0]);
-        assertEquals(HttpStatus.ACCEPTED, second.getStatusCode(), String.valueOf(second.getBody()));
-
-        // Both submissions are suppressed (the hand-off owns the turn) and both hand-offs must end in
-        // a wake run that actually answers: "enqueued then nothing" is the defect this guards.
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, first.getBody().get("terminalOutcome"));
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, second.getBody().get("terminalOutcome"));
-
-        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30))
-                .untilAsserted(() -> {
-                    Integer wakeRuns = jdbcTemplate.queryForObject(
-                            "SELECT count(*) FROM chat_runs WHERE origin = 'scheduled' "
-                                    + "AND CAST(session_id AS VARCHAR) = ? "
-                                    + "AND CAST(agent_principal_id AS VARCHAR) = ?",
-                            Integer.class, sessionId, memberPrincipalId);
-                    assertEquals(2, wakeRuns, "both rounds must own a scheduled wake run");
-                    Integer replies = jdbcTemplate.queryForObject(
-                            "SELECT count(*) FROM messages WHERE role = 'ASSISTANT' "
-                                    + "AND CAST(run_id AS VARCHAR) IN (SELECT CAST(id AS VARCHAR) FROM chat_runs "
-                                    + "WHERE origin = 'scheduled' AND CAST(session_id AS VARCHAR) = ? "
-                                    + "AND CAST(agent_principal_id AS VARCHAR) = ?)",
-                            Integer.class, sessionId, memberPrincipalId);
-                    assertEquals(2, replies, "the mentioned agent must answer both rounds");
-                });
-    }
 
     /**
      * PLAN-0660 T5.6 / BL-273：roster 读面故障必须**可观测**（greppable warn 带 sessionId/requestId）

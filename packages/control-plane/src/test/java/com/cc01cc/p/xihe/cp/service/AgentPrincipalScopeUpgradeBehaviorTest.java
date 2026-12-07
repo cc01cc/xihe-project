@@ -291,7 +291,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         assertEquals("SSE_SUBSCRIPTION_REQUIRED", allowed.body().path("code").asText());
         assertFalse(allowed.body().has("scope"), allowed.body().toString());
 
-        Response denied = chatAs(outsider, sessionId, participantId);
+        Response denied = chatTo(outsider, sessionId, participantId);
         assertEquals(403, denied.status(), denied.body().toString());
         assertEquals("PARTICIPANT_CAP_DENIED", denied.body().path("code").asText());
         assertFalse(denied.body().has("scope"), denied.body().toString());
@@ -453,13 +453,13 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
     }
 
     private Response chat(UUID sessionId, String participantId) throws Exception {
-        return chatAs(owner, sessionId, participantId);
+        return chatTo(owner, sessionId, participantId);
     }
 
-    private Response chatAs(Actor actor, UUID sessionId, String participantId) throws Exception {
+    private Response chatTo(Actor actor, UUID sessionId, String participantId) throws Exception {
         return send(actor.token(), AgentPrincipalScopeUpgradeFixture.WORKSPACE_ID.toString(), "POST", "/api/v1/chat",
                 Map.of("sessionId", sessionId.toString(), "branchId", UUID.randomUUID().toString(),
-                        "content", "v19", "asParticipantId", participantId));
+                        "content", "v19", "toParticipantIds", List.of(participantId)));
     }
 
     private Actor register(String label) throws Exception {

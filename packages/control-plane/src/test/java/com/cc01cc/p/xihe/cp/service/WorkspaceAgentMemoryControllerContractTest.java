@@ -362,25 +362,29 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     }
 
     private String basePath(String principalId) {
-        return "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId + "/memories";
+        // The contract tests exercise the canonical subject-level route; the workspace travels as
+        // the authorization context via the query parameter.
+        return "/api/v1/agent-principals/" + principalId + "/memories";
     }
 
     private ResponseEntity<Map> createMemory(String principalId, Map<String, Object> body) {
-        return exchange(HttpMethod.POST, basePath(principalId), body);
+        return exchange(HttpMethod.POST, basePath(principalId) + "?workspaceId=" + workspaceId, body);
     }
 
     private ResponseEntity<Map> patchMemory(String principalId, String memoryId, Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return patchClient.exchange(url(basePath(principalId) + "/" + memoryId), HttpMethod.PATCH,
+        return patchClient.exchange(url(basePath(principalId) + "/" + memoryId
+                        + "?workspaceId=" + workspaceId), HttpMethod.PATCH,
                 new HttpEntity<>(body, headers), Map.class);
     }
 
     private ResponseEntity<Void> deleteMemory(String principalId, String memoryId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        return restClient.exchange(url(basePath(principalId) + "/" + memoryId), HttpMethod.DELETE,
+        return restClient.exchange(url(basePath(principalId) + "/" + memoryId
+                        + "?workspaceId=" + workspaceId), HttpMethod.DELETE,
                 new HttpEntity<>(headers), Void.class);
     }
 
@@ -394,7 +398,8 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     }
 
     private ResponseEntity<Map> listMemoriesResponse(String status) {
-        return exchange(HttpMethod.GET, basePath(principalId.toString()) + "?status=" + status, null);
+        return exchange(HttpMethod.GET, basePath(principalId.toString())
+                + "?workspaceId=" + workspaceId + "&status=" + status, null);
     }
 
     private int countAudit(String action) {
@@ -416,7 +421,9 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
         addGrant("MEMORY_WRITE", "*");
         String id = createdId(createMemory(principalId.toString(), Map.of("content", "Shared across workspaces")));
 
-        ResponseEntity<Map> oldPath = exchange(HttpMethod.GET, basePath(principalId.toString()) + "?status=active", null);
+        ResponseEntity<Map> oldPath = exchange(HttpMethod.GET,
+                "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId
+                        + "/memories?status=active", null);
         assertEquals(HttpStatus.OK, oldPath.getStatusCode(), String.valueOf(oldPath.getBody()));
         ResponseEntity<Map> newPath = exchange(HttpMethod.GET,
                 subjectBasePath() + "?workspaceId=" + workspaceId + "&status=active", null);

@@ -24,10 +24,9 @@ final class ChatMessageOnlyFlow {
      * must have an enabled Agent recipient, except an explicit Human-only TO that notifies members
      * without invoking an Agent.
      */
-    static Routing route(Object rawTargets, String asParticipantId, boolean explicitNoResponder,
+    static Routing route(Object rawTargets, boolean explicitNoResponder,
                          boolean hasAgentRecipient, boolean humanOnlyTargetSelection) {
-        boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets)
-                && (asParticipantId == null || asParticipantId.isBlank());
+        boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets);
         boolean recipientCheckRequired =
                 !ordinaryMessage && !explicitNoResponder && !hasAgentRecipient
                         && !humanOnlyTargetSelection;
@@ -40,8 +39,7 @@ final class ChatMessageOnlyFlow {
         Message only = c.chatSubmissionService.createMessageOnly(
                 q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                 q.content, q.attachmentsJson, q.attachmentIds,
-                ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.asParticipantId,
-                        q.ccParticipantIds));
+                ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
         q.userMessage = only;
         q.handedOff = true;
         Map<String, Object> body = new LinkedHashMap<>();

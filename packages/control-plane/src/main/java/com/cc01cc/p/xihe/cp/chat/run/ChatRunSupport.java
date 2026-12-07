@@ -78,20 +78,19 @@ class ChatRunSupport {
     }
 
     /**
-     * task-1365：默认 TO 可以多选。显式 {@code as} 仍然只解析那一个（旧客户端/点选「对谁说」的
-     * 语义不变）；没有 {@code as} 时按每个成员自己的 {@code respond_policy} 求值：
-     * ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。
+     * task-1365：TO 拥有本 Run 时只解析那一个；否则按每个成员自己的 {@code respond_policy}
+     * 求值：ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。
      *
      * <p>空列表表示没有按策略命中的回答者；task-1673 之后“TO 字段省略”由调用方直接走
      * message-only，不依赖本方法。显式 TO=[] 仍保留 D-1273 的 suppress 路径。</p>
      */
     List<SessionParticipantService.Responder> respondersFor(String userId, String workspaceId,
                                                            String sessionId, String content,
-                                                           String asParticipantId) {
+                                                           String responderParticipantId) {
         UUID sessionUuid = UUID.fromString(sessionId);
-        if (asParticipantId != null && !asParticipantId.isBlank()) {
+        if (responderParticipantId != null && !responderParticipantId.isBlank()) {
             SessionParticipantService.Responder explicit =
-                    c.sessionParticipantService.responderFor(sessionUuid, asParticipantId);
+                    c.sessionParticipantService.responderFor(sessionUuid, responderParticipantId);
             return explicit == null ? List.of() : List.of(explicit);
         }
         List<MentionParser.RosterEntry> roster = mentionRoster(userId, workspaceId, sessionId);
@@ -236,10 +235,10 @@ class ChatRunSupport {
     String requestHash(String content, String provider, String model,
                                String toolMode, List<String> attachmentIds,
                                Map<String, Integer> toolTimeouts, String agentPrincipalId, String branchId,
-                               List<String> toParticipantIds, String asParticipantId) {
+                               List<String> toParticipantIds) {
         return ChatRequestHash.calculate(c.objectMapper, content, provider, model,
                 toolMode, attachmentIds, toolTimeouts, agentPrincipalId, branchId,
-                toParticipantIds, asParticipantId);
+                toParticipantIds);
     }
 
     static Map<String, String> targetEntry(WakeFanOutService.TargetedFailure target) {

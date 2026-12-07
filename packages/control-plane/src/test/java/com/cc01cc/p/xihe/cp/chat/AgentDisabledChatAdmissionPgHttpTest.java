@@ -215,11 +215,6 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
         assertEquals("PARTICIPANT_DISABLED", explicitTarget.getBody().get("code"),
                 "the roster gate names the disabled Agent participant, not a generic 403");
         assertAdmissionWroteNothing(beforeMessages, "explicit TO to a disabled Agent");
-
-        ResponseEntity<Map> speakAs = postChat(Map.of("asParticipantId", primaryParticipantId));
-        assertEquals(HttpStatus.FORBIDDEN, speakAs.getStatusCode(), String.valueOf(speakAs.getBody()));
-        assertEquals("PARTICIPANT_DISABLED", speakAs.getBody().get("code"));
-        assertAdmissionWroteNothing(beforeMessages, "speak-as a disabled Agent");
     }
 
     /**
