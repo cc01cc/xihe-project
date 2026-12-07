@@ -7,12 +7,14 @@ export const messages = {
             actionClone: "复制此智能体",
             actionSaveAsTemplate: "另存为模板",
             cloneTitle: "复制智能体",
-            cloneDesc: "复制配置生成一个同级智能体；不会复制记忆、日历、便签、token、run、会话、审计或凭据。",
+            cloneDesc:
+                "复制配置生成一个同级智能体；不会复制记忆、日历、便签、token、run、会话、审计或凭据。",
             cloneName: "新智能体名称",
             cloneConfirm: "确认复制",
             cloneDone: "已复制智能体「{name}」",
             saveAsTitle: "另存为模板",
-            saveAsDesc: "只抽取配置生成模板，不创建智能体；不会复制记忆、日历、便签、token、run、会话、审计或凭据。",
+            saveAsDesc:
+                "只抽取配置生成模板，不创建智能体；不会复制记忆、日历、便签、token、run、会话、审计或凭据。",
             saveAsName: "模板名称",
             saveAsDescription: "模板说明（可选）",
             saveAsScope: "模板范围",
@@ -25,8 +27,7 @@ export const messages = {
             confirmCancel: "取消",
             confirmAction: "确认",
             actionFailed: "操作失败，请重试",
-            actionForbidden:
-                "当前账号没有 MANAGE_AGENT_PRINCIPALS，不能复制或另存为模板。",
+            actionForbidden: "当前账号没有 MANAGE_AGENT_PRINCIPALS，不能复制或另存为模板。",
             templateSource: "来源模板",
             templateNone: "无模板（基线人设）",
             versionsTitle: "版本历史",
@@ -45,6 +46,7 @@ export const messages = {
             createFromTemplate: "从此模板创建",
             syncToAgent: "同步到智能体",
             syncHint: "同步会先显示字段差异，确认后才写入；不会自动覆盖。",
+            syncTargetLabel: "智能体 ID",
             pickerTitle: "选择来源",
             pickerFromTemplate: "从模板创建",
             pickerBlank: "从空白创建",
@@ -107,6 +109,7 @@ export const messages = {
             syncToAgent: "Sync to Agent",
             syncHint:
                 "Sync shows a field diff first and writes only after confirmation; never automatic.",
+            syncTargetLabel: "Agent ID",
             pickerTitle: "Choose a source",
             pickerFromTemplate: "From a template",
             pickerBlank: "Start blank",
@@ -118,8 +121,7 @@ export const messages = {
             pickerSourceLabel: "Agent to clone",
             pickerSourceEmpty: "This workspace has no Agent to clone yet.",
             pickerRequired: "Choose an Agent to clone.",
-            templatesLoadFailed:
-                "Could not read templates; you can still start from blank.",
+            templatesLoadFailed: "Could not read templates; you can still start from blank.",
         },
     },
 };

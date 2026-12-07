@@ -166,6 +166,7 @@ function submit(): void {
                         :data-testid="`ctx-model-name-${index}`"
                         :disabled="locked"
                         :placeholder="t('settings.ctxModelNamePlaceholder')"
+                        :aria-label="t('settings.ctxModelName')"
                         class="min-w-0"
                     />
                     <span class="min-w-0 truncate text-xs" :title="overriddenKeys(row)">

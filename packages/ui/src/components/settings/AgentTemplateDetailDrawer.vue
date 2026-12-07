@@ -790,12 +790,12 @@ watch(
                 <DialogDescription>{{ t(K + "syncHint") }}</DialogDescription>
             </DialogHeader>
             <label class="block text-sm">
-                <span class="text-xs text-muted-foreground">principalId</span>
+                <span class="text-xs text-muted-foreground">{{ t(K + "syncTargetLabel") }}</span>
                 <input
                     v-model="syncPrincipalId"
                     data-testid="agent-template-sync-target"
                     class="mt-1 w-full rounded border bg-background px-2 py-1.5 font-mono text-xs"
-                    aria-label="principalId"
+                    :aria-label="t(K + 'syncTargetLabel')"
                     @change="loadSyncTarget"
                 />
             </label>

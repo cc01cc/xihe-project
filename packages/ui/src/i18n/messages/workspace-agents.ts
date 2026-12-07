@@ -241,7 +241,7 @@ export const shardMessages = {
         agentMemoryPartitionOthers: "其他用户（仅元数据）",
         agentMemoryPartitionAria: "记忆分区",
         agentMemoryMineHint:
-            "这里只显示属于你的 user / agent_user 记忆；Agent 私有记忆不在这个分区。",
+            "这里只显示你的个人记忆和此智能体为你维护的记忆；Agent 私有记忆不在这个分区。",
         agentMemoryMineEmpty: "你的两个用户分区暂无记忆。",
         agentMemoryMineOwner: "归属 Agent：{principal}",
         agentMemoryOwnerUnknown: "未提供",
@@ -265,7 +265,7 @@ export const shardMessages = {
         agentMemoryDisclosureOwnerMissing: "Owner 未填充",
         agentMemoryDisclosurePartition: "数据分区",
         agentMemoryDisclosurePartitionPrincipal: "Agent 私有（principal）",
-        agentMemoryDisclosurePartitionActingUser: "代当前用户操作（acting_user）",
+        agentMemoryDisclosurePartitionActingUser: "代当前用户操作",
         agentMemoryDisclosurePartitionWorkspace: "工作区（workspace）",
         agentMemoryDisclosurePolicy: "内容可见性",
         agentMemoryDisclosurePolicyMetadataOnly: "Owner 仅治理元数据",
@@ -590,7 +590,7 @@ export const shardMessages = {
         agentMemoryPartitionOthers: "Other users (metadata only)",
         agentMemoryPartitionAria: "Memory partitions",
         agentMemoryMineHint:
-            "Only your own user / agent_user memories appear here; Agent-private memory is not this partition.",
+            "Only your personal memories and memories this Agent maintains for you appear here; Agent-private memory is not this partition.",
         agentMemoryMineEmpty: "You have no memories in either user-owned partition yet.",
         agentMemoryMineOwner: "Owning Agent: {principal}",
         agentMemoryOwnerUnknown: "not provided",
@@ -614,7 +614,7 @@ export const shardMessages = {
         agentMemoryDisclosureOwnerMissing: "Owner not populated",
         agentMemoryDisclosurePartition: "Data partition",
         agentMemoryDisclosurePartitionPrincipal: "Agent-private (principal)",
-        agentMemoryDisclosurePartitionActingUser: "Acts for the current user (acting_user)",
+        agentMemoryDisclosurePartitionActingUser: "Acts for the current user",
         agentMemoryDisclosurePartitionWorkspace: "Workspace",
         agentMemoryDisclosurePolicy: "Content visibility",
         agentMemoryDisclosurePolicyMetadataOnly: "Owner sees governance metadata only",
@@ -624,8 +624,10 @@ export const shardMessages = {
         agentMemoryDisclosureRetention: "Memory retention",
         agentMemoryDisclosureRetentionUndeclared: "Not declared in the contract (no invented days)",
         agentMemoryDisclosureUnknown: "Not provided",
-        agentMemoryDisclosureForbidden: "This member may not read the Agent's governance disclosure.",
-        agentMemoryDisclosureFailed: "Failed to read the governance disclosure; no inferred value is shown.",
+        agentMemoryDisclosureForbidden:
+            "This member may not read the Agent's governance disclosure.",
+        agentMemoryDisclosureFailed:
+            "Failed to read the governance disclosure; no inferred value is shown.",
         agentDisabledSuccess: "Agent disabled",
         agentDisableForbidden:
             "Missing permission: ask an administrator to grant MANAGE_WORKSPACE_AGENTS here, or let the Personal Agent's owner do it.",

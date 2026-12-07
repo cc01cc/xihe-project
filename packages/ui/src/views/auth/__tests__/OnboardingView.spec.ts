@@ -626,7 +626,8 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(error.get("p").text()).not.toContain("network down");
         const diagnostic = error.get('[data-testid="onboarding-mcp-runtime-install-diagnostic"]');
         expect(diagnostic.attributes("open")).toBeUndefined();
-        expect(diagnostic.text()).toContain("network down");
+        expect(diagnostic.text()).toContain("onboarding.diagnosticFallback");
+        expect(diagnostic.text()).not.toContain("network down");
         const retry = wrapper.find('[data-testid="onboarding-mcp-runtime-confirm-install"]');
         expect(retry.text()).toContain("onboarding.providerWizardMcpRuntimeRetry");
         expect(retry.attributes("disabled")).toBeUndefined();

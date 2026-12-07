@@ -221,7 +221,7 @@ function diagnosticText(cause: unknown): string {
         const detail = cause.problem.detail?.trim();
         return detail ? `${cause.problem.code}: ${detail}` : cause.problem.code;
     }
-    return cause instanceof Error ? cause.message.trim() : "";
+    return t("onboarding.diagnosticFallback");
 }
 
 async function loadMcpRuntime(): Promise<void> {
