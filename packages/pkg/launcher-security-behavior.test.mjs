@@ -1485,7 +1485,7 @@ test('task-1828: instance list and per-instance shortcuts use the manifest ident
     'remove must delete the target instance start shortcut');
   assert.ok(!existsSync(join(root, 'Programs', 'XH', '停止 XH (one - production 1.0.0).lnk')),
     'remove must delete the target instance stop shortcut');
-  assert.ok(!existsSync(join(root, 'Programs', 'XH', '卸载 XH 实例 (one - production 1.0.0).lnk')),
+  assert.ok(!existsSync(join(root, 'Programs', 'XH', '移除 XH 实例入口 (one - production 1.0.0).lnk')),
     'remove must delete the target instance remove shortcut');
   assert.ok(!existsSync(join(root, 'Desktop', 'XH (one - production 1.0.0).lnk')),
     'remove must delete the target instance desktop shortcut');
@@ -1499,6 +1499,33 @@ test('task-1828: instance list and per-instance shortcuts use the manifest ident
     'remove must not delete a prefix-colliding instance desktop shortcut');
   assert.ok(existsSync(join(box.localAppData, 'Xihe', 'instances', 'one', 'instance.json')),
     'default instance removal must keep data');
+});
+
+test('task-1828: installer shortcut refresh covers every existing instance', () => {
+  const box = sandbox('instance-shortcuts-all');
+  const root = join(box.root, 'shortcut-root-all-create');
+  for (const id of ['one', 'two']) {
+    assert.equal(launcher(box, ['status', '--install', box.install, '--instance', id,
+      '--app-version', '1.0.0', '--no-browser']).code, 1);
+  }
+  const created = launcher(box, ['instance', 'shortcuts', '--install', box.install,
+    '--all-instances', '--shortcut-root', root]);
+  assert.equal(created.code, 0, `all-instance shortcuts failed: ${created.stderr}`);
+  assert.match(created.stdout, /instance shortcuts count=2 failures=0/);
+  for (const id of ['one', 'two']) {
+    assert.ok(existsSync(join(root, 'Programs', 'XH', `启动 XH (${id} - production 1.0.0).lnk`)));
+    assert.ok(existsSync(join(root, 'Desktop', `XH (${id} - production 1.0.0).lnk`)));
+  }
+});
+
+test('task-1828: installer shortcut refresh succeeds before the first instance exists', () => {
+  const box = sandbox('instance-shortcuts-all-empty');
+  const root = join(box.root, 'shortcut-root-all-empty');
+  const created = launcher(box, ['instance', 'shortcuts', '--install', box.install,
+    '--all-instances', '--shortcut-root', root]);
+  assert.equal(created.code, 0, `empty all-instance shortcut refresh failed: ${created.stderr}`);
+  assert.match(created.stdout, /instance shortcuts count=0 failures=0/);
+  assert.ok(!existsSync(join(root, 'Programs', 'XH')), 'no instance means no per-instance shortcuts');
 });
 
 test('task-1828: instance purge moves only the selected instance root to trash', () => {
@@ -1928,18 +1955,23 @@ test('task-1825/1828: upgrade refuses sibling version mix before touching any ma
 
 test('task-1828: NSIS uninstall removes program files and preserves every instance root', () => {
   const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
+  const uninstall = template.slice(template.indexOf('Section "Uninstall"'));
   assert.match(template, /DEFAULT_INSTANCE_ID "default"/);
   assert.match(template, /stop --all-instances --quiet/);
   assert.match(template, /start --instance \$\{DEFAULT_INSTANCE_ID\}/);
   assert.match(template, /启动 XH \(\$\{DEFAULT_INSTANCE_ID\} - production \$\{APP_VERSION\}\)\.lnk/);
-  assert.match(template, /instance remove --instance \$\{DEFAULT_INSTANCE_ID\} --quiet/);
+  assert.match(template, /instance shortcuts --all-instances --quiet/);
   assert.match(template, /instance remove-shortcuts --all-instances --quiet/);
-  assert.ok(!/instance remove[^\r\n]*--purge/.test(template),
+  assert.doesNotMatch(uninstall, /instance remove --instance/,
+    'program uninstall must not remove an instance entry');
+  assert.ok(!/instance remove[^\r\n]*--purge/.test(uninstall),
     'uninstall must never purge instance data');
-  assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe\\instances'),
+  assert.ok(!uninstall.includes('RMDir /r "$LOCALAPPDATA\\Xihe\\instances'),
     'uninstall must not remove an instance data root');
-  assert.ok(!template.includes('RMDir /r "$LOCALAPPDATA\\Xihe"'),
+  assert.ok(!uninstall.includes('RMDir /r "$LOCALAPPDATA\\Xihe"'),
     'uninstall must not delete all instances');
+  assert.match(template, /DisplayName" "\$\{APP_NAME\} \(\$\{APP_VERSION\}\)"/,
+    'the uninstall entry is app-level, not tied to the default instance');
 });
 
 test('A(1): the WARN signature from the explicit list fails the start with exit 4 and names its source', () => {

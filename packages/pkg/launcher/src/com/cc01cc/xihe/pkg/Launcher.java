@@ -318,6 +318,10 @@ public final class Launcher {
         if ("instance".equals(parsed.action) && "remove-shortcuts".equals(parsed.instanceAction)) {
             return instanceRemoveShortcuts(parsed);
         }
+        if ("instance".equals(parsed.action) && "shortcuts".equals(parsed.instanceAction)
+                && parsed.allInstances) {
+            return instanceShortcutsAll(parsed);
+        }
         if ("instance".equals(parsed.action) && "edit".equals(parsed.instanceAction)
                 && parsed.jsonManifest) {
             return instanceEditJson(parsed);
@@ -578,7 +582,7 @@ public final class Launcher {
                   --mxc-version <v>      写入清单的 MXC 版本
                   --db-schema-version <v>写入清单的 DB schema 版本
                   --browser-origin <url> 追加浏览器精确 origin allowlist（可重复）
-                  --all-instances        stop：停止全部实例；instance remove-shortcuts：清理全部实例入口
+                  --all-instances        stop/remove-shortcuts/shortcuts：覆盖全部实例
                   --backup <dir>         backup/restore/upgrade 的备份目录
                   --files-only           backup/restore 只处理文件（不含数据库，供诊断）
                   --purge                instance remove：把目标实例移入可恢复 trash
@@ -990,13 +994,74 @@ public final class Launcher {
     }
 
     private int instanceShortcuts(Args parsed) {
+        return instanceShortcuts(instance, parsed);
+    }
+
+    private int instanceShortcutsAll(Args parsed) throws IOException {
+        Path root = parsed.instancesRoot == null ? defaultInstancesRoot() : parsed.instancesRoot;
+        List<InstanceManifest> manifests = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int failures = 0;
+        for (ManagerState.State state : manager.list()) {
+            Path instanceRoot = Path.of(state.dataRoot()).toAbsolutePath().normalize();
+            seen.add(instanceRoot.toString());
+            Path manifestFile = instanceRoot.resolve(INSTANCE_FILE);
+            if (!Files.isRegularFile(manifestFile)) {
+                System.err.println("[launcher] instance shortcut skipped slug=" + state.slug()
+                        + " reason=manifest missing");
+                failures++;
+                continue;
+            }
+            try {
+                InstanceManifest manifest = readInstanceManifest(manifestFile);
+                manifest.slug = state.slug();
+                manifests.add(manifest);
+            } catch (IOException | RuntimeException error) {
+                System.err.println("[launcher] instance shortcut skipped slug=" + state.slug()
+                        + " reason=" + error.getMessage());
+                failures++;
+            }
+        }
+        if (Files.isDirectory(root)) {
+            try (var children = Files.list(root)) {
+                for (Path instanceRoot : children.filter(Files::isDirectory)
+                        .filter(path -> !path.getFileName().toString().startsWith("."))
+                        .filter(path -> Files.isRegularFile(path.resolve(INSTANCE_FILE)))
+                        .sorted().toList()) {
+                    if (!seen.add(instanceRoot.toAbsolutePath().normalize().toString())) {
+                        continue;
+                    }
+                    try {
+                        manifests.add(readInstanceManifest(instanceRoot.resolve(INSTANCE_FILE)));
+                    } catch (IOException | RuntimeException error) {
+                        System.err.println("[launcher] instance shortcut skipped slug="
+                                + instanceRoot.getFileName() + " reason=" + error.getMessage());
+                        failures++;
+                    }
+                }
+            }
+        }
+        int created = 0;
+        for (InstanceManifest manifest : manifests) {
+            if (instanceShortcuts(manifest, parsed) == 0) {
+                created++;
+            } else {
+                failures++;
+            }
+        }
+        System.out.println("[launcher] instance shortcuts count=" + created
+                + " failures=" + failures);
+        return failures == 0 ? 0 : 1;
+    }
+
+    private int instanceShortcuts(InstanceManifest manifest, Args parsed) {
         Path target = appPayloadDir().resolve("jre").resolve("bin").resolve("javaw.exe");
         if (!Files.isRegularFile(target)) {
             target = appPayloadDir().resolve("jre").resolve("bin").resolve("java.exe");
         }
         String jar = installDir.resolve("app").resolve("xihe-launcher.jar").toString();
-        String id = instance.slug;
-        String label = id + " - " + instance.purpose + " " + instance.appVersion;
+        String id = manifest.slug;
+        String label = id + " - " + manifest.purpose + " " + manifest.appVersion;
         String script = String.join("\n",
                 "$root=$env:XH_SHORTCUT_ROOT",
                 "if ([string]::IsNullOrWhiteSpace($root)) {",

@@ -102,6 +102,18 @@ Section "XH 运行时" SEC_APP
 SectionEnd
 
 Section "快捷方式与卸载登记" SEC_SHORTCUTS
+  ; Rebuild every existing instance entry from its own manifest. The default bootstrap links
+  ; below are only for a fresh install where no instance has been created yet.
+  IfFileExists "$INSTDIR\${LAUNCHER_JAR}" 0 defaultShortcuts
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} instance remove-shortcuts --all-instances --quiet'
+  Pop $0
+  DetailPrint "实例快捷方式清理结果: $0"
+  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} instance shortcuts --all-instances --quiet'
+  Pop $0
+  DetailPrint "实例快捷方式创建结果: $0"
+  IfFileExists "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}\instance.json" shortcutsReady
+
+defaultShortcuts:
   CreateDirectory "$SMPROGRAMS\XH"
   CreateShortCut "$SMPROGRAMS\XH\启动 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVA_EXE}" \
     '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}'
@@ -113,7 +125,8 @@ Section "快捷方式与卸载登记" SEC_SHORTCUTS
   CreateShortCut "$DESKTOP\XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk" "$INSTDIR\${JAVA_EXE}" \
     '-cp "$INSTDIR\app\xihe-launcher.jar" ${LAUNCHER_MAIN} start --instance ${DEFAULT_INSTANCE_ID}'
 
-  WriteRegStr HKCU "${APP_REGKEY}" "DisplayName" "${APP_NAME} - ${DEFAULT_INSTANCE_ID} (${APP_VERSION})"
+shortcutsReady:
+  WriteRegStr HKCU "${APP_REGKEY}" "DisplayName" "${APP_NAME} (${APP_VERSION})"
   WriteRegStr HKCU "${APP_REGKEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${APP_REGKEY}" "Publisher" "${APP_PUBLISHER}"
   WriteRegStr HKCU "${APP_REGKEY}" "DisplayIcon" "$INSTDIR\${JAVA_EXE}"
@@ -142,15 +155,6 @@ noStop:
   Pop $0
   DetailPrint "实例快捷方式清理结果: $0"
 noShortcutRemove:
-
-  ; Remove shortcuts through the launcher first: it deletes every label variant for this
-  ; instance (version changes across upgrades), while keeping the instance data.
-  IfFileExists "$LOCALAPPDATA\Xihe\instances\${DEFAULT_INSTANCE_ID}\instance.json" 0 noInstanceRemove
-  DetailPrint "移除默认实例的快捷方式 ..."
-  nsExec::ExecToLog '"$INSTDIR\${JAVA_EXE}" -cp "$INSTDIR\${LAUNCHER_JAR}" ${LAUNCHER_MAIN} instance remove --instance ${DEFAULT_INSTANCE_ID} --quiet'
-  Pop $0
-  DetailPrint "实例快捷方式移除结果: $0"
-noInstanceRemove:
 
   Delete "$SMPROGRAMS\XH\启动 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
   Delete "$SMPROGRAMS\XH\停止 XH (${DEFAULT_INSTANCE_ID} - production ${APP_VERSION}).lnk"
