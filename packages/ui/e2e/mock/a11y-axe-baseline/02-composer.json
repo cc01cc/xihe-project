@@ -1,0 +1,16 @@
+{
+    "task": "task-2083",
+    "face": "02-composer",
+    "label": "聊天 / composer",
+    "selector": "[data-testid=\"chat-composer\"]",
+    "tool": "@axe-core/playwright",
+    "tags": "wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa",
+    "violations": [
+        {
+            "id": "aria-allowed-attr",
+            "impact": "critical",
+            "help": "Elements must only use supported ARIA attributes",
+            "target": "textarea"
+        }
+    ]
+}

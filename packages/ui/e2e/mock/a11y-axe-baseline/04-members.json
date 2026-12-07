@@ -1,0 +1,9 @@
+{
+    "task": "task-2083",
+    "face": "04-members",
+    "label": "成员页",
+    "selector": "[data-testid=\"workspace-members-page\"]",
+    "tool": "@axe-core/playwright",
+    "tags": "wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa",
+    "violations": []
+}

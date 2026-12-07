@@ -1,0 +1,16 @@
+{
+    "task": "task-2083",
+    "face": "01-session-list",
+    "label": "会话列表",
+    "selector": "[data-testid=\"sidebar-session-list\"]",
+    "tool": "@axe-core/playwright",
+    "tags": "wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa",
+    "violations": [
+        {
+            "id": "nested-interactive",
+            "impact": "serious",
+            "help": "Interactive controls must not be nested",
+            "target": ".bg-selected-bg"
+        }
+    ]
+}

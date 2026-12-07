@@ -1,0 +1,9 @@
+{
+    "task": "task-2083",
+    "face": "03-settings",
+    "label": "设置（Provider/模型）",
+    "selector": "[data-testid=\"provider-hub\"]",
+    "tool": "@axe-core/playwright",
+    "tags": "wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa",
+    "violations": []
+}
