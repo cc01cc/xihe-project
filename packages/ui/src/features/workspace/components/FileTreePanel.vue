@@ -1,18 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-    ChevronRight,
-    FileText,
-    Folder,
-    FolderOpen,
-    FolderPlus,
-    PanelLeftClose,
-    RefreshCw,
-    Search,
-    Upload,
-    X,
-} from "@lucide/vue";
+import { FileText, FolderPlus, PanelLeftClose, RefreshCw, Search, Upload, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useWorkspaceStore } from "../stores/workspace";
 // task-59：判据与文案键从 lib 直接取 —— 它们不依赖 store 实例，
@@ -29,6 +18,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
 import { toast } from "vue-sonner";
 import FileTree from "./FileTree.vue";
+import WorkspaceRootGroups from "./WorkspaceRootGroups.vue";
 
 /**
  * PLAN-0582 S3a: the file tree moved inside the workbench's left column, so it
@@ -615,115 +605,15 @@ function upload() {
 
         <!-- PLAN-0639 M2: multi-root workspaces render one group per declared root;
             selecting a root group expands and lazily loads its tree. -->
-        <div
+        <WorkspaceRootGroups
             v-else-if="rootGroups"
-            data-testid="workspace-tree-grouped"
-            class="flex-1 overflow-y-auto py-1 px-1"
-        >
-            <section
-                v-for="group in rootGroups"
-                :key="group.root.id"
-                data-testid="workspace-tree-root-group"
-            >
-                <button
-                    type="button"
-                    data-testid="workspace-tree-root-header"
-                    :aria-expanded="group.expanded"
-                    :data-default="group.isDefault ? 'true' : undefined"
-                    :data-access="group.root.access"
-                    class="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :class="group.expanded ? 'bg-accent/40 text-foreground' : ''"
-                    @click="ws.toggleRoot(group.root.id)"
-                >
-                    <ChevronRight
-                        class="size-3.5 shrink-0 transition-transform"
-                        :class="group.expanded ? 'rotate-90' : ''"
-                        aria-hidden="true"
-                    />
-                    <component
-                        :is="group.expanded ? FolderOpen : Folder"
-                        class="size-3.5 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span
-                        data-testid="workspace-tree-root-label"
-                        class="min-w-0 flex-1 truncate"
-                        :title="group.label"
-                        >{{ group.label }}</span
-                    >
-                    <span
-                        v-if="group.isDefault"
-                        data-testid="workspace-tree-root-default"
-                        class="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 text-[10px] text-primary"
-                    >
-                        {{ t("sessionSettings.workingRootDefaultBadge") }}
-                    </span>
-                    <span
-                        data-testid="workspace-tree-root-access"
-                        class="shrink-0 rounded border border-border px-1 text-[10px]"
-                    >
-                        {{
-                            group.root.access === "read"
-                                ? t("sessionSettings.workingRootAccessRead")
-                                : t("sessionSettings.workingRootAccessWrite")
-                        }}
-                    </span>
-                </button>
-                <div v-if="group.expanded" class="pb-1">
-                    <div
-                        v-if="!group.isDefault && group.state.loading"
-                        data-testid="workspace-tree-root-loading"
-                        class="flex items-center justify-center py-2"
-                    >
-                        <LoaderCircle class="size-4 text-muted-foreground" aria-hidden="true" />
-                    </div>
-                    <div
-                        v-else-if="!group.isDefault && group.state.error"
-                        data-testid="workspace-tree-root-error"
-                        role="alert"
-                        class="mx-1 mt-1 flex items-start gap-2 rounded-md border border-destructive/40 bg-background px-2 py-1.5 text-xs text-destructive"
-                    >
-                        <p class="min-w-0 flex-1 line-clamp-2">{{ group.state.error }}</p>
-                        <button
-                            type="button"
-                            data-testid="workspace-tree-root-retry"
-                            class="shrink-0 rounded border px-1.5 py-0.5 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            @click="ws.loadRootTree(group.root.id)"
-                        >
-                            {{ t("workspace.retry") }}
-                        </button>
-                    </div>
-                    <p
-                        v-else-if="
-                            !group.isDefault && group.state.loaded && group.state.nodes.length === 0
-                        "
-                        data-testid="workspace-tree-root-empty"
-                        class="px-2 py-1.5 text-xs text-muted-foreground"
-                    >
-                        {{ t("workspace.rootEmpty") }}
-                    </p>
-                    <FileTree
-                        v-else-if="group.isDefault"
-                        :search-query="filteredTree?.query ?? ''"
-                        :root-id="group.root.id"
-                        :nested-repos="undeclaredNestedRepos"
-                        :nested-repo-can-declare="canDeclareNestedRepo"
-                        :nested-repo-declaring="declaringNestedRepo"
-                        @declare-nested-repo="declareNestedRepo"
-                    />
-                    <FileTree
-                        v-else
-                        :nodes="group.state.nodes"
-                        :root-id="group.root.id"
-                        :search-query="filteredTree?.query ?? ''"
-                        :nested-repos="undeclaredNestedRepos"
-                        :nested-repo-can-declare="canDeclareNestedRepo"
-                        :nested-repo-declaring="declaringNestedRepo"
-                        @declare-nested-repo="declareNestedRepo"
-                    />
-                </div>
-            </section>
-        </div>
+            :groups="rootGroups"
+            :filtered-tree="filteredTree"
+            :undeclared-nested-repos="undeclaredNestedRepos"
+            :can-declare-nested-repo="canDeclareNestedRepo"
+            :declaring-nested-repo="declaringNestedRepo"
+            @declare-nested-repo="declareNestedRepo"
+        />
 
         <div v-else class="flex-1 overflow-y-auto py-1 px-1">
             <FileTree

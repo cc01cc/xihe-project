@@ -17,104 +17,31 @@ import { readActiveWorkspaceId, tabWorkspaceRevisionRef } from "../../../lib/wor
 import { humanizeErrorCode } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
 import type { FileNode, OpenFile, UploadItem, WorkspaceEvent } from "../../../types";
+import {
+    detectLanguage,
+    detectMimeType,
+    emptyRootTreeState,
+    openFileKey,
+    pruneNestedRootNodes,
+    type RootTreeState,
+} from "./workspaceTreeModel";
+import { fetchWorkspaceDirectoryTree } from "./workspaceDirectoryTree";
+import { isTextualFile } from "./workspaceUploadModel";
 
-function detectLanguage(path: string): string {
-    const ext = path.split(".").pop()?.toLowerCase() || "";
-    const map: Record<string, string> = {
-        ts: "typescript",
-        tsx: "typescript",
-        js: "javascript",
-        jsx: "javascript",
-        py: "python",
-        rs: "rust",
-        java: "java",
-        go: "go",
-        vue: "vue",
-        svelte: "svelte",
-        html: "html",
-        css: "css",
-        json: "json",
-        yaml: "yaml",
-        yml: "yaml",
-        md: "markdown",
-        sql: "sql",
-        xml: "xml",
-        sh: "shell",
-        bash: "shell",
-        toml: "toml",
-        c: "c",
-        cpp: "cpp",
-        h: "c",
-    };
-    return map[ext] || "plaintext";
-}
-
-/**
- * 运行产物【文件】：不进树（.xihe-* 运行时状态、容器运行时日志）。
- * task-484：语义未变，只是从私有提升为导出 —— 原先 stores/workspace.ts 与 FileTree.vue
- * 各写一份同样的正则，改一处会漂。
- */
-export function isRuntimeArtifact(name: string): boolean {
-    return name.startsWith(".xihe-") || /^container-runtime\.log(?:\..*)?$/.test(name);
-}
-
-/**
- * 运行产物【目录】：不进树。
- * Lead 2026-11-14 裁定（task-484 / D-1393）：空 `logs` 目录维持隐藏是**合法例外**，
- * 不算 D-1234「空目录都显示」的缺口 —— 它与 .xihe-* 同属运行产物目录。
- * 单立常量的理由：原实现把 `name === "logs"` 直接写在两处（store 与 FileTree），
- * 而「空则隐、非空则显」这种半条规则散落两处必然不自洽；此处收成一处判据。
- * 【不要】把这里扩成「隐藏所有 logs」—— 那会改变用户可见面，属另一个决策。
- */
-export const RUNTIME_ARTIFACT_DIRS: readonly string[] = ["logs"];
-
-export function isRuntimeArtifactDir(name: string): boolean {
-    return RUNTIME_ARTIFACT_DIRS.includes(name);
-}
-
-/**
- * VCS 内部目录：不进树（**.git 目录**）。
- * D-1234 边界（台账 lead-decisions-ledger.md:9451-9452）：显示 dotfile ≠ 显示 .git ——
- * 「不暴露版本库内部」与「不隐藏所有 dotfile」独立成立。
- * 【关键区分】只有**目录**形态的 .git 被排除：worktree 子仓的 .git 是**文件**（gitdir 指针），
- * 它必须保留可见可读（task-378 T3：\`.git\` 以文件呈现可读 gitdir，当目录展开/报错才红）。
- */
-export const VCS_INTERNAL_DIRS: readonly string[] = [".git"];
-
-export function isVcsInternalDir(name: string, isDir: boolean): boolean {
-    return isDir && VCS_INTERNAL_DIRS.includes(name);
-}
-
-/** dotfile（以 `.` 开头的条目）。D-1234：可见、排普通条目之后、置灰。 */
-export function isDotfileName(name: string): boolean {
-    return name.startsWith(".");
-}
-
-/**
- * 空目录判据（D-1234「空目录淡样式」的唯一来源）。
- * 卡面明确要求「在 store 层露出判据，不许在模板里靠猜」⇒ 模板只消费这个函数。
- */
-export function isEmptyDirectoryNode(node: Pick<FileNode, "type" | "children">): boolean {
-    return node.type === "directory" && (node.children?.length ?? 0) === 0;
-}
-
-/** 树里是否隐藏该条目（唯一判据；store 构建与 FileTree 渲染共用）。 */
-export function isHiddenTreeEntry(entry: { name: string; type: "file" | "directory" }): boolean {
-    return (
-        isRuntimeArtifact(entry.name) || isVcsInternalDir(entry.name, entry.type === "directory")
-    );
-}
-
-/**
- * 同层排序（D-1234）：普通条目在前、dotfile 在后，各组内按名称升序。
- * 目录组与文件组各自排序、目录组整体在前 —— 这部分沿用既有行为，未改。
- */
-export function compareTreeEntries(left: { name: string }, right: { name: string }): number {
-    const leftDotfile = isDotfileName(left.name),
-        rightDotfile = isDotfileName(right.name);
-    if (leftDotfile !== rightDotfile) return leftDotfile ? 1 : -1;
-    return left.name.localeCompare(right.name);
-}
+export {
+    RUNTIME_ARTIFACT_DIRS,
+    VCS_INTERNAL_DIRS,
+    compareTreeEntries,
+    isDotfileName,
+    isEmptyDirectoryNode,
+    isHiddenTreeEntry,
+    isRuntimeArtifact,
+    isRuntimeArtifactDir,
+    isVcsInternalDir,
+    openFileKey,
+    pruneNestedRootNodes,
+    type RootTreeState,
+} from "./workspaceTreeModel";
 
 // task-59（D-1708 缺陷 B）：文件级/树级故障的判据与文案键在 `../lib/fileOpError` —— 纯函数、
 // 可被组件与单测直接使用，不依赖 store 是否被测试替身（`nestedRepos.spec.ts` 等会把整个 store
@@ -134,60 +61,6 @@ export {
     type FileOpReason,
     type TreeErrorKind,
 } from "../lib/fileOpError";
-
-/**
- * task-2091: per-root lazy tree state. The Workspace default root keeps living in
- * `fileTree`; every other declared root is loaded on selection only.
- */
-export interface RootTreeState {
-    nodes: FileNode[];
-    loaded: boolean;
-    loading: boolean;
-    error: string | null;
-}
-
-function emptyRootTreeState(): RootTreeState {
-    return { nodes: [], loaded: false, loading: false, error: null };
-}
-
-/** task-2091: relative paths are only unique inside one declared root. */
-export function openFileKey(
-    rootId: string | null | undefined,
-    path: string,
-    defaultRootId?: string | null,
-): string {
-    if (!rootId || rootId === defaultRootId) return path;
-    return `${rootId}\u0000${path}`;
-}
-
-/**
- * task-2091: when the parent is the Workspace default root, the wire path of any
- * nested declared root is workspace-relative, so that subtree must not be mounted a
- * second time under the parent group. Other parents do not expose a derivable
- * relative path; they are left untouched rather than guessed.
- */
-export function pruneNestedRootNodes(
-    nodes: FileNode[],
-    parentRootId: string | null,
-    roots: readonly ApiWorkspaceRoot[],
-): FileNode[] {
-    const parent = roots.find((root) => root.id === parentRootId);
-    if (!parent || parent.path) return nodes;
-    const nested = new Set(
-        roots
-            .filter((root) => root.id !== parent.id && !!root.path)
-            .map((root) => (root.path ?? "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")),
-    );
-    if (nested.size === 0) return nodes;
-    const walk = (input: FileNode[], prefix: string): FileNode[] =>
-        input.flatMap((node) => {
-            const path = prefix ? `${prefix}/${node.name}` : node.name;
-            if (nested.has(path)) return [];
-            const children = node.children ? walk(node.children, path) : undefined;
-            return [{ ...node, ...(children ? { children } : {}) }];
-        });
-    return walk(nodes, "");
-}
 
 export const useWorkspaceStore = defineStore("workspace", () => {
     const sessionStore = useSessionStore(),
@@ -432,77 +305,16 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         return Array.from(openFiles.value.values());
     });
 
-    /**
-     * task-2091: `rootId` scopes the recursive listing to one declared root. Paths stay
-     * root-relative; the Runtime resolves the root, never the UI.
-     */
-    async function fetchDirectoryTree(dirPath: string, rootId?: string): Promise<FileNode[]> {
-        if (treeContextClosed) return [];
-        const nodes: FileNode[] = [];
-        const res = await api.listDirectory(dirPath, requireWorkspaceId(), rootId);
-        if (treeContextClosed) return [];
-        // task-484：过滤与排序都走上面导出的统一判据（此前过滤只挡运行产物文件、
-        // .git 目录会一路进树；排序用纯 localeCompare 让 dotfile 排到最前，与 D-1234 相反）。
-        const entries = (res?.entries ?? []).filter((entry: any) => !isHiddenTreeEntry(entry));
-        const dirs = entries.filter((e: any) => e.type === "directory").sort(compareTreeEntries),
-            files = entries.filter((e: any) => e.type === "file").sort(compareTreeEntries);
-        for (const dir of dirs) {
-            if (treeContextClosed) return [];
-            const childPath = dirPath ? `${dirPath}/${dir.name}` : dir.name,
-                children = await fetchDirectoryTree(childPath, rootId);
-            if (treeContextClosed) return [];
-            // 运行产物目录：空则隐（Lead 2026-11-14 裁定的合法例外），非空则显。
-            if (isRuntimeArtifactDir(dir.name) && children.length === 0) continue;
-            nodes.push({
-                name: dir.name,
-                path: childPath,
-                type: "directory",
-                children,
-            });
-        }
-        for (const file of files) {
-            const filePath = dirPath ? `${dirPath}/${file.name}` : file.name;
-            nodes.push({
-                name: file.name,
-                path: filePath,
-                type: "file",
-                size: file.size,
-                modified: file.modified,
-                mimeType: detectMimeType(file.name),
-            });
-        }
-        return nodes;
-    }
-
-    // PLAN-292 T6: raster-image extensions routed to the binary-safe
-    // read_file_range path (aligned with FileEditor's isImage list);
-    // svg is text and takes the utf8 data-URL branch below.
     const IMAGE_PREVIEW_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
 
-    function detectMimeType(name: string): string {
-        const ext = name.split(".").pop()?.toLowerCase() || "";
-        const map: Record<string, string> = {
-            md: "text/markdown",
-            pdf: "application/pdf",
-            ts: "text/typescript",
-            tsx: "text/typescript",
-            js: "text/javascript",
-            py: "text/x-python",
-            rs: "text/x-rust",
-            vue: "text/html",
-            json: "application/json",
-            yaml: "text/yaml",
-            png: "image/png",
-            jpg: "image/jpeg",
-            jpeg: "image/jpeg",
-            gif: "image/gif",
-            svg: "image/svg+xml",
-            webp: "image/webp",
-            txt: "text/plain",
-            csv: "text/csv",
-            log: "text/plain",
-        };
-        return map[ext] || "application/octet-stream";
+    /** task-2091: `rootId` scopes the recursive listing to one declared root. */
+    async function fetchDirectoryTree(dirPath: string, rootId?: string): Promise<FileNode[]> {
+        return fetchWorkspaceDirectoryTree({
+            dirPath,
+            rootId,
+            workspaceId: requireWorkspaceId(),
+            isClosed: () => treeContextClosed,
+        });
     }
 
     async function loadTree() {
@@ -1405,52 +1217,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         uploadQueue.value.splice(index, 1);
     }
 
-    const TEXT_EXTENSIONS = new Set([
-        "md",
-        "txt",
-        "csv",
-        "json",
-        "yaml",
-        "yml",
-        "toml",
-        "xml",
-        "svg",
-        "ts",
-        "tsx",
-        "js",
-        "jsx",
-        "mjs",
-        "cjs",
-        "py",
-        "rs",
-        "java",
-        "go",
-        "vue",
-        "svelte",
-        "css",
-        "scss",
-        "html",
-        "sh",
-        "bash",
-        "sql",
-        "log",
-        "gitignore",
-    ]);
     const MAX_WORKSPACE_FILE_BYTES = 64 * 1024 * 1024;
-
-    function isTextualFile(file: File): boolean {
-        if (file.type.startsWith("text/")) return true;
-        if (
-            file.type === "application/json" ||
-            file.type === "application/xml" ||
-            file.type === "application/yaml" ||
-            file.type === "application/javascript" ||
-            file.type === "application/x-yaml"
-        )
-            return true;
-        const ext = file.name.split(".").pop()?.toLowerCase() || "";
-        return TEXT_EXTENSIONS.has(ext);
-    }
 
     async function executeUpload(targetDir: string, splitPreference?: boolean, rootId?: string) {
         if (!ensureWritable()) return;
