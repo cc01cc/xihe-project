@@ -301,7 +301,7 @@ paths:
     get:
       tags: [scratchpad]
       operationId: readScratchpadNotebookRange
-      summary: Read a line/paragraph range, a sample or a search of the notebook
+      summary: Read a range/search, or one persisted notebook under the disclosure gate
       description: |
         One read endpoint, five modes. `lines` (default) and `skip_empty` page numbered lines;
         `sampled` takes every Nth line (`everyN` >= 2); `paragraphs` pages blank-line separated
@@ -309,8 +309,19 @@ paths:
         `maxParagraphs` is 1..100 (search caps at 50 hits). A cursor is `cursorRevision` plus
         either `cursorLine` or `cursorParagraph`; a stale revision is a 409 rather than a
         shifted read. Response carries the metadata block plus the range fields named below.
+
+        task-2001 branch: when `notebookId` is present, the operation reads that persisted
+        notebook instead of the caller's own range. The owner comes from the row; a notebook
+        belonging to another user requires `agentPrincipalId` as the disclosure agent. A
+        policy/consent/break-glass refusal returns 200 with `masked=true`, `maskedReason`
+        and no Markdown; it is never silently dropped. A non-Owner is 403, and a missing,
+        expired, soft-deleted or Agent-private notebook is the same 404. The single-document
+        branch has no revision cursor and therefore never emits 409.
       security: [{ bearerAuth: [] }]
       parameters:
+        - { in: query, name: notebookId, required: false, schema: { type: string, format: uuid }, description: 'Selects the single persisted-notebook branch (task-2001).' }
+        - { in: query, name: agentPrincipalId, required: false, schema: { type: string, format: uuid }, description: 'Disclosure agent; required when notebookId belongs to another user.' }
+        - { in: query, name: reason, required: false, schema: { type: string, maxLength: 500 }, description: 'Break-glass reason for the single-document branch.' }
         - { in: query, name: mode, required: false, schema: { type: string, enum: [lines, paragraphs, skip_empty, sampled, search], default: lines } }
         - { in: query, name: fromLine, required: false, schema: { type: integer, minimum: 1 } }
         - { in: query, name: fromParagraph, required: false, schema: { type: integer, minimum: 1 } }
@@ -322,11 +333,19 @@ paths:
         - { in: query, name: cursorLine, required: false, schema: { type: integer, minimum: 1 } }
         - { in: query, name: cursorParagraph, required: false, schema: { type: integer, minimum: 1 } }
       responses:
-        '200': { description: One range of the notebook, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookRead' } } } }
-        '400': { description: 'INVALID_REQUEST, SCRATCHPAD_RANGE_INVALID or an unknown mode', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '200':
+          description: 'One range of the caller notebook, or the selected notebook with its disclosure decision'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ScratchpadNotebookRead'
+                  - $ref: '#/components/schemas/ScratchpadNotebookDisclosureView'
+        '400': { description: 'INVALID_REQUEST (bad notebookId/agentPrincipalId), SCRATCHPAD_RANGE_INVALID or an unknown mode', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '409': { description: 'SCRATCHPAD_CURSOR_STALE (the notebook changed after the cursor was issued)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '403': { description: 'FORBIDDEN (scratchpad.self_manage missing on the self branch) or OWNER_CONTENT_DISCLOSURE_FORBIDDEN (not the Agent Owner)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'SCRATCHPAD_NOTEBOOK_NOT_FOUND (missing, expired, soft-deleted, Agent-private or unreadable)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'SCRATCHPAD_CURSOR_STALE (range branch only: the notebook changed after the cursor was issued)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '410': { description: 'SCRATCHPAD_NOTEBOOK_EXPIRED (TTL elapsed; recovery cleanup pending)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/scratchpad/notebook/append:
     post:
@@ -937,6 +956,58 @@ paths:
         '403': { description: 'FORBIDDEN (MEMORY_WRITE not held in the authorizing workspace)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: 'AGENT_PRINCIPAL_NOT_FOUND (also for a principal the caller cannot see)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/agent-principals/{principalId}/memories/{memoryId}:
+    get:
+      tags: [agent]
+      operationId: readAgentMemoryOwner
+      summary: Read one agent memory assertion under the owner-disclosure gate
+      description: |
+        task-2001: the single-memory body read. The path names the Agent whose partition
+        authored the row; the data subject comes from the persisted row, never from the
+        request. A body outside the caller's own partition is evaluated by the Agent's
+        four-tier content policy. A policy/consent/break-glass refusal is NOT a 403: the
+        row stays visible as metadata with `masked=true`, `maskedReason` naming the stable
+        reason and `content=""`. A non-Owner or unavailable protected Agent is 403; a
+        missing, archived, candidate, retired or other-principal row is 404. A read has no
+        revision precondition, so this GET never emits 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: memoryId, required: true, schema: { type: string, format: uuid } }
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+          description: Required by the break-glass-only policy; ignored by same-partition reads.
+      responses:
+        '200':
+          description: Memory metadata/body plus the disclosure decision
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [memory]
+                properties:
+                  memory:
+                    $ref: '#/components/schemas/AgentMemoryDisclosureView'
+        '400':
+          description: 'INVALID_REQUEST (bad principalId/memoryId or reason > 500 chars) or AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: 'OWNER_CONTENT_DISCLOSURE_FORBIDDEN (not the Agent Owner, protected partition unavailable or metadata access denied)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '404':
+          description: MEMORY_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
     patch:
       tags: [agent]
       operationId: updateAgentMemory
@@ -6475,6 +6546,84 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { description: 'This is the code the window-2 incident saw. Distinguish with `branch` (task-142): owner-scope family (`THREAD_NOT_BOUND_TO_OWNER`, `SESSION_OWNER_TRIPLE_UNMATCHED`, `BRANCH_MISSING_FOR_SESSION`); `CHECKPOINT_TARGET_NOT_FOUND` `CHECKPOINT_ROW_MISSING` (the `FOR UPDATE` read found no checkpoint for this `checkpointId`/`checkpointNs` — the checkpoint never landed, or landed in another namespace); `CHECKPOINT_TARGET_NOT_FOUND` `PENDING_WRITE_ROW_MISSING_AFTER_CONFLICT` (the insert reported the saver-key conflict and the row then read back empty). Both storage branches deliberately stay **404**: the Agent waits for the checkpoint insert to become visible and retries the 404 family only.', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { description: '`CHECKPOINT_WRITE_CONFLICT` `PENDING_WRITE_KEY_BOUND_TO_OTHER_DATA` — the saver key `(thread_id, checkpoint_ns, checkpoint_id, task_id, write_index)` already holds a write whose `taskPath`/`channel`/`payloadType`/bytes differ. Not retryable with the same payload: the producer must use a new `taskId`/`writeIndex` or the same values. Budget exhaustion is a separate `400 INVALID_CHECKPOINT_REQUEST`.', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /internal/v1/harness/runs/{runId}/history/search:
+    get:
+      tags: [service-agent]
+      operationId: searchHarnessHistoryForRun
+      summary: Run-scoped Agent search over imported harness history
+      description: |
+        task-1840: the Agent-facing search face. The run row is the actor: workspace and
+        owner are loaded from CP, never from a tool argument. Requires
+        `harness_history.search` at the run's workspace scope; private/workspace-shared
+        visibility still applies. Search is metadata-only and never context-eligible.
+        The call writes a durable `harness_history_search` audit row. `limit` defaults to
+        20 and is capped at 100.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: runId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 1 } }
+        - { in: query, name: sourceKind, required: false, schema: { type: string } }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 20 }
+          description: Values <=0 use 20; values above 100 are capped.
+      responses:
+        '200':
+          description: Metadata-only search hits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistorySearchResponse' }
+        '400':
+          description: 'INVALID_RUNID / HARNESS_HISTORY_QUERY_REQUIRED'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: 'FORBIDDEN / HARNESS_WORKSPACE_REQUIRED / HARNESS_OWNER_REQUIRED'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '404': { description: HARNESS_RUN_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}:
+    get:
+      tags: [service-agent]
+      operationId: readHarnessHistorySessionForRun
+      summary: Run-scoped Agent read of one imported harness session
+      description: |
+        task-1840: the explicit body read for the Agent. The run row supplies workspace and
+        owner; requires `harness_history.read` at that workspace scope. The response is
+        `contextEligible=true` and `isInjected=true`, and the durable
+        `harness_history_read` audit row is written before the body reaches the model.
+        `includeDsh` defaults to true.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: runId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: includeDsh, required: false, schema: { type: boolean, default: true } }
+      responses:
+        '200':
+          description: Context-eligible session detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistoryInternalReadResponse' }
+        '400':
+          description: 'INVALID_RUNID / INVALID_SESSIONID'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: 'FORBIDDEN / HARNESS_WORKSPACE_REQUIRED / HARNESS_OWNER_REQUIRED'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '404':
+          description: 'HARNESS_RUN_NOT_FOUND / HARNESS_SESSION_NOT_FOUND'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
   /internal/v1/context/{sessionId}/snapshot:
     get:
       tags: [service-misc]
@@ -9540,6 +9689,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/CalendarEventView"
   /api/v1/calendar/events/{eventId}:
+    get:
+      operationId: readCalendarEvent
+      summary: Read one occurrence under the subject-disclosure gate
+      description: |
+        task-2001: the single-occurrence body face. List/range reads stay metadata-only;
+        this route is where the four-tier disclosure decision and its one audit/notice run.
+        A same-partition row is visible. An Agent Owner reading another subject's partition
+        gets the body only when the policy allows it; a refusal is still 200 with
+        `masked=true` and a stable `maskedReason`, never a bare 403. A non-Owner, an
+        unavailable Agent, an invisible calendar or failed metadata access is 403; a
+        missing row or a projection that must not appear is 404. This GET has no revision
+        precondition and never emits 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: eventId, required: true, schema: { type: string, format: uuid } }
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+          description: Break-glass reason; required by the break-glass-only policy.
+      responses:
+        '200':
+          description: Occurrence body/metadata plus the disclosure decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEventView'
+        '400':
+          description: INVALID_REQUEST (bad eventId) or AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403':
+          description: 'CALENDAR_FORBIDDEN or OWNER_CONTENT_DISCLOSURE_FORBIDDEN'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '404':
+          description: CALENDAR_EVENT_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '500':
+          description: CALENDAR_DATA_INVALID (the persisted calendar row is missing)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
     patch:
       summary: Accept, decline, reschedule, or cancel an owned schedule occurrence
       parameters:
@@ -10321,6 +10520,131 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  /api/v1/harness/history:
+    get:
+      tags: [harness]
+      operationId: browseHarnessHistory
+      summary: Browse imported harness sources, sessions and detections
+      description: |
+        task-1840: the human read face for imported history. Requires the workspace-scoped
+        `harness_history.search` action atom. Visibility is private/workspace-shared on top
+        of the workspace boundary. `limit` defaults to 100 and is capped at 500; values <=0
+        use the default. `from`/`to` are ISO-8601 instants matched against `startedAt`;
+        `project` and `q` are case-insensitive substring filters; `role` keeps sessions with
+        at least one matching event role.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: sourceKind, required: false, schema: { type: string } }
+        - { in: query, name: project, required: false, schema: { type: string } }
+        - { in: query, name: from, required: false, schema: { type: string, format: date-time } }
+        - { in: query, name: to, required: false, schema: { type: string, format: date-time } }
+        - { in: query, name: role, required: false, schema: { type: string } }
+        - { in: query, name: q, required: false, schema: { type: string } }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 100 }
+          description: Values <=0 use 100; values above 500 are capped.
+      responses:
+        '200':
+          description: Catalog with sources, sessions, recent detections and counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistoryCatalog' }
+        '400':
+          description: WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / INVALID_FROM / INVALID_TO
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (harness_history.search not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/harness/history/sessions/{sessionId}:
+    get:
+      tags: [harness]
+      operationId: readHarnessHistorySession
+      summary: Read one imported session, its events and optional DSH projection
+      description: |
+        task-1840: the human detail face. Requires `harness_history.read`. Event bodies are
+        returned only here; search remains metadata-only. `includeDsh` defaults to true and
+        adds the normalized DSH v4 projection when the session's source is `dsh`; if that
+        projection is absent the response carries `dsh=null` plus
+        `dshUnavailableReason=DSH_PROJECTION_MISSING`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: includeDsh, required: false, schema: { type: boolean, default: true } }
+      responses:
+        '200':
+          description: Session metadata, event bodies and optional DSH projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistorySessionDetail' }
+        '400':
+          description: 'WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / INVALID_SESSIONID'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (harness_history.read not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: HARNESS_SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/harness/history/search:
+    get:
+      tags: [harness]
+      operationId: searchHarnessHistory
+      summary: Search imported harness history without returning event bodies
+      description: |
+        task-1840: metadata-only search. A hit reports whether the query matched an event
+        body and how many events matched, but never includes the body. Every hit carries
+        `contextEligible=false`; this face is never injected into a model context. Requires
+        `harness_history.search`. `limit` defaults to 20 and is capped at 100.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: q, required: true, schema: { type: string, minLength: 1 } }
+        - { in: query, name: sourceKind, required: false, schema: { type: string } }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 20 }
+          description: Values <=0 use 20; values above 100 are capped.
+      responses:
+        '200':
+          description: Metadata-only search hits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistorySearchResponse' }
+        '400':
+          description: 'HARNESS_HISTORY_QUERY_REQUIRED / WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (harness_history.search not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/harness/history/detections:
+    get:
+      tags: [harness]
+      operationId: listHarnessHistoryDetections
+      summary: List recent harness format detections
+      description: |
+        task-1840: recent ingress detection rows for the workspace. Requires
+        `harness_history.search`. `limit` defaults to 50; values <=0 use 20 and values above
+        100 are capped.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: sourceKind, required: false, schema: { type: string } }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 50 }
+          description: Values <=0 use 20; values above 100 are capped.
+      responses:
+        '200':
+          description: Recent detection rows
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HarnessHistoryDetectionPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (harness_history.search not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/harness/imports:
     post:
       tags: [harness]
@@ -10487,13 +10811,24 @@ components:
         codePoints: { type: integer, minimum: 0 }
         utf8Bytes: { type: integer, minimum: 0 }
     ScratchpadNotebookExport:
-      allOf:
-        - { $ref: '#/components/schemas/ScratchpadNotebookView' }
-        - type: object
-          required: [bodyMarkdown, source]
-          properties:
-            bodyMarkdown: { type: string }
-            source: { type: string, enum: [notebook.export, notebook.admin_read] }
+      type: object
+      additionalProperties: false
+      required: [id, ownerPrincipalType, ownerPrincipalId, homeScope, revision, ttlDays, expiresAt, deletedAt, createdAt, updatedAt, stats, readable, bodyMarkdown, source]
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: 'null for a principal that has never written.' }
+        ownerPrincipalType: { type: string, enum: [user, agent_principal] }
+        ownerPrincipalId: { type: string, format: uuid }
+        homeScope: { type: string, enum: [instance] }
+        revision: { type: integer, format: int64, minimum: 0, description: '0 for an empty notebook; each accepted write advances it by one.' }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        stats: { $ref: '#/components/schemas/ScratchpadNotebookStats' }
+        readable: { type: boolean, description: 'false only after TTL expiry; a cleared notebook stays readable.' }
+        bodyMarkdown: { type: string }
+        source: { type: string, enum: [notebook.export, notebook.admin_read] }
     ScratchpadNotebookCursor:
       type: object
       additionalProperties: false
@@ -10503,31 +10838,80 @@ components:
         nextLine: { type: integer, minimum: 1 }
         nextParagraph: { type: integer, minimum: 1, description: 'Present only for the paragraphs mode.' }
     ScratchpadNotebookRead:
-      allOf:
-        - { $ref: '#/components/schemas/ScratchpadNotebookView' }
-        - type: object
-          required: [mode, truncated, sampled, cursor, source]
-          properties:
-            text: { type: string, description: 'Present for lines, paragraphs, skip_empty and sampled modes.' }
-            fromLine: { type: integer, minimum: 0 }
-            toLine: { type: integer, minimum: 0 }
-            fromParagraph: { type: integer, minimum: 0 }
-            toParagraph: { type: integer, minimum: 0 }
-            hits:
-              type: array
-              description: 'Present for search mode only.'
-              items:
-                type: object
-                additionalProperties: false
-                required: [line, text]
-                properties:
-                  line: { type: integer, minimum: 1 }
-                  text: { type: string }
-            mode: { type: string, enum: [lines, paragraphs, skip_empty, sampled, search] }
-            truncated: { type: boolean }
-            sampled: { type: boolean }
-            cursor: { $ref: '#/components/schemas/ScratchpadNotebookCursor' }
-            source: { type: string, enum: [notebook.read, notebook.search] }
+      type: object
+      additionalProperties: false
+      required: [id, ownerPrincipalType, ownerPrincipalId, homeScope, revision, ttlDays, expiresAt, deletedAt, createdAt, updatedAt, stats, readable, mode, truncated, sampled, cursor, source]
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: 'null for a principal that has never written.' }
+        ownerPrincipalType: { type: string, enum: [user, agent_principal] }
+        ownerPrincipalId: { type: string, format: uuid }
+        homeScope: { type: string, enum: [instance] }
+        revision: { type: integer, format: int64, minimum: 0, description: '0 for an empty notebook; each accepted write advances it by one.' }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        stats: { $ref: '#/components/schemas/ScratchpadNotebookStats' }
+        readable: { type: boolean, description: 'false only after TTL expiry; a cleared notebook stays readable.' }
+        text: { type: string, description: 'Present for lines, paragraphs, skip_empty and sampled modes.' }
+        fromLine: { type: integer, minimum: 0 }
+        toLine: { type: integer, minimum: 0 }
+        fromParagraph: { type: integer, minimum: 0 }
+        toParagraph: { type: integer, minimum: 0 }
+        hits:
+          type: array
+          description: 'Present for search mode only.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, text]
+            properties:
+              line: { type: integer, minimum: 1 }
+              text: { type: string }
+        mode: { type: string, enum: [lines, paragraphs, skip_empty, sampled, search] }
+        truncated: { type: boolean }
+        sampled: { type: boolean }
+        cursor: { $ref: '#/components/schemas/ScratchpadNotebookCursor' }
+        source: { type: string, enum: [notebook.read, notebook.search] }
+    ScratchpadNotebookDisclosureView:
+      type: object
+      additionalProperties: false
+      required: [id, ownerPrincipalType, ownerPrincipalId, homeScope, revision, ttlDays, expiresAt, deletedAt, createdAt, updatedAt, stats, readable, bodyMarkdown, masked, maskedReason]
+      description: |
+        task-2001: the single-document branch of `GET /scratchpad/notebook/read`.
+        A visible notebook carries the export body and `source=notebook.export`.
+        A masked notebook carries `bodyMarkdown=""`, zeroed `stats` and `status` copies
+        and a stable `maskedReason`; it deliberately has no `source` because no body was read.
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: 'null for a principal that has never written.' }
+        ownerPrincipalType: { type: string, enum: [user, agent_principal] }
+        ownerPrincipalId: { type: string, format: uuid }
+        homeScope: { type: string, enum: [instance] }
+        revision: { type: integer, format: int64, minimum: 0, description: '0 for an empty notebook; each accepted write advances it by one.' }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        stats: { $ref: '#/components/schemas/ScratchpadNotebookStats' }
+        readable: { type: boolean, description: 'false only after TTL expiry; a cleared notebook stays readable.' }
+        bodyMarkdown: { type: string }
+        source:
+          type: [string, "null"]
+          enum: [notebook.export, null]
+        masked: { type: boolean }
+        maskedReason:
+          type: [string, "null"]
+          enum:
+            - owner_metadata_only
+            - owner_content_with_consent
+            - break_glass_only
+            - owner_content_forbidden
+            - null
+        status:
+          $ref: '#/components/schemas/ScratchpadNotebookStats'
+          description: Masked branch only; all counters are zero because they derive from the body.
     ScratchpadNotebookAppendRequest:
       type: object
       additionalProperties: false
@@ -11945,6 +12329,33 @@ components:
     DelegateSpawnSession: { type: object, additionalProperties: false, required: [id, parentSessionId, depth, direct, readable, title, archived, runStatus, active, spawnedAt], properties: { id: { type: string, format: uuid }, parentSessionId: { type: [string, 'null'], format: uuid, description: 'task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).' }, depth: { type: integer, minimum: 1, description: 'task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).' }, direct: { type: boolean, description: 'task-134: projection of depth == 1.' }, readable: { type: boolean, description: 'task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, title: { type: [string, 'null'], description: 'task-134: the session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).' }, archived: { type: boolean }, runStatus: { type: [string, 'null'], description: 'task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.' }, active: { type: boolean, description: 'task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.' }, spawnedAt: { type: [string, 'null'], format: date-time } } }
     PrincipalSessionListResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid, description: 'task-19: the authorizing Workspace echoed back; the cohort was filtered to it.' }, principalId: { type: string, format: uuid, description: 'task-19: the Agent principal whose participant rows were read.' }, includeArchived: { type: boolean, description: 'task-19: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, primary, member, guard], description: 'task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.', properties: { all: { type: integer, minimum: 0, description: 'task-19: every participating Session (PRIMARY + MEMBER + GUARD) in the cohort.' }, primary: { type: integer, minimum: 0 }, member: { type: integer, minimum: 0 }, guard: { type: integer, minimum: 0 } } }, sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }, truncated: { type: boolean, description: 'task-19: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-19: the effective row cap.' } } }
     PrincipalSessionRow: { type: object, additionalProperties: false, required: [id, title, readable, archived, role, kind, spawnedFromSessionId, spawnedAt, createdAt, updatedAt], properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'task-19: the Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).' }, readable: { type: boolean, description: 'task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, archived: { type: boolean }, role: { type: string, enum: [PRIMARY, MEMBER, GUARD], description: 'task-19: the subject''s role in this Session (session_participants.role). This is the row that made the Session part of the cohort.' }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid, description: 'task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.' }, spawnedAt: { type: [string, 'null'], format: date-time }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } } }
+    AgentMemoryDisclosureView:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2001: the single-memory read projection. `masked=true` means the row is
+        visible but `content` is forced to the empty string; `maskedReason` is one of
+        the stable owner-disclosure tokens. `masked=false` always pairs with a null
+        reason and the real body.
+      required: [id, pinned, createdAt, updatedAt, origin, archived, deletedAt, content, masked, maskedReason]
+      properties:
+        id: { type: string, format: uuid }
+        origin: { type: string, enum: [manual, run], description: 'PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).' }
+        pinned: { type: boolean, description: 'Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.' }
+        createdAt: { type: string, format: date-time, description: 'PLAN-0629 M1-5: when the assertion was first written; an edit keeps it.' }
+        updatedAt: { type: string, format: date-time }
+        archived: { type: boolean, description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.' }
+        deletedAt: { type: [string, 'null'], format: date-time, description: 'When it was archived; null while live.' }
+        content: { type: string, description: 'Stored (normalized) content; the UI truncates for display. The empty string is returned when masked.' }
+        masked: { type: boolean }
+        maskedReason:
+          type: [string, "null"]
+          enum:
+            - owner_metadata_only
+            - owner_content_with_consent
+            - break_glass_only
+            - owner_content_forbidden
+            - null
     AgentMemoryResponse: { type: object, additionalProperties: false, required: [memory], properties: { memory: { $ref: '#/components/schemas/AgentMemoryView' } } }
     AgentPrincipalRoleBindingView: { type: object, additionalProperties: false, required: [bindingId, principalId, presetId, name, scopeType, isSystem, atomCount, atoms, grantedAt], description: 'PLAN-0667: one preset binding of an agent principal. `name`/`displayName` identify the preset, `scopeName` carries the workspace name for workspace-scope rows; `atoms` are localized short labels (PermissionAtomLabels, at most 12) and `atomCount` is the real distinct atom count, so the UI can show the first three plus 共 N 个 without exposing the whole permission set (D5). Labels follow `?locale=` (zh-CN default, en-US supported) or the Accept-Language header; machine atom names never leave the server.', properties: { bindingId: { type: string, format: uuid }, principalId: { type: string, format: uuid }, presetId: { type: string, format: uuid }, name: { type: string, description: 'grant_presets.name, e.g. WS_EDITOR' }, displayName: { type: [string, 'null'] }, description: { type: [string, 'null'] }, scopeType: { type: string, enum: [instance, workspace] }, scopeId: { type: [string, 'null'], format: uuid }, scopeName: { type: [string, 'null'], description: 'workspace name when scopeType=workspace, else null' }, isSystem: { type: boolean, description: 'PLAN-0667 (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable (204).' }, atomCount: { type: integer, description: 'distinct derived atom count of the preset' }, atoms: { type: array, maxItems: 12, items: { type: string }, description: 'localized short labels (PermissionAtomLabels); slice(0,3) for display' }, grantedBy: { type: [string, 'null'], format: uuid }, grantedAt: { type: string, format: date-time } } }
     AgentPrincipalRoleBindingListResponse: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AgentPrincipalRoleBindingView' } } } }
@@ -15372,6 +15783,370 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HarnessImportIssue"
+    HarnessHistoryStats:
+      type: object
+      additionalProperties: false
+      required: [sourceCount, sessionCount, detectionCount, metadataOnlyCount, unverifiedCount]
+      properties:
+        sourceCount: { type: integer, minimum: 0 }
+        sessionCount: { type: integer, minimum: 0 }
+        detectionCount: { type: integer, minimum: 0 }
+        metadataOnlyCount: { type: integer, format: int64, minimum: 0 }
+        unverifiedCount: { type: integer, format: int64, minimum: 0 }
+    HarnessHistorySource:
+      type: object
+      additionalProperties: false
+      required: [id, sourceKind, sourceId, label, formatFamily, formatVersion, adapterVersion, detectionConfidence, detectionEvidence, unverified, createdAt, lastImportAt]
+      properties:
+        id: { type: string, format: uuid }
+        sourceKind: { type: string }
+        sourceId: { type: string }
+        label: { type: string }
+        formatFamily: { type: [string, "null"] }
+        formatVersion: { type: [integer, "null"] }
+        adapterVersion: { type: [string, "null"] }
+        detectionConfidence: { type: [string, "null"] }
+        detectionEvidence: { type: [string, "null"] }
+        unverified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        lastImportAt: { type: [string, "null"], format: date-time }
+    HarnessHistorySession:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1840: one imported session. Format/detection fields are nullable because a
+        fallback metadata row may predate the V255 format projection; `metadataOnly` and
+        `unverified` are the server's fail-closed interpretation of that row.
+      required:
+        - sessionId
+        - sourceKind
+        - sourceId
+        - sourceLabel
+        - sourceSessionId
+        - title
+        - cwdLabel
+        - startedAt
+        - endedAt
+        - visibility
+        - ownerPrincipalId
+        - lastImportedAt
+        - formatFamily
+        - formatVersion
+        - adapterVersion
+        - normalizedSchemaVersion
+        - completeness
+        - projectionDomain
+        - detectionConfidence
+        - detectionEvidence
+        - metadataOnly
+        - unverified
+      properties:
+        sessionId: { type: string, format: uuid }
+        sourceKind: { type: [string, "null"] }
+        sourceId: { type: [string, "null"] }
+        sourceLabel: { type: [string, "null"] }
+        sourceSessionId: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+        cwdLabel: { type: [string, "null"] }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        visibility: { type: [string, "null"], enum: [private, workspace_shared, null] }
+        ownerPrincipalId: { type: [string, "null"], format: uuid }
+        lastImportedAt: { type: [string, "null"], format: date-time }
+        formatFamily: { type: [string, "null"] }
+        formatVersion: { type: [integer, "null"] }
+        adapterVersion: { type: [string, "null"] }
+        normalizedSchemaVersion: { type: [string, "null"] }
+        completeness: { type: [string, "null"], enum: [full, partial, metadata_only, unknown, null] }
+        projectionDomain: { type: [string, "null"] }
+        detectionConfidence: { type: [string, "null"] }
+        detectionEvidence: { type: [string, "null"] }
+        metadataOnly: { type: boolean }
+        unverified: { type: boolean }
+    HarnessHistoryDetection:
+      type: object
+      additionalProperties: false
+      required: [sourceSessionId, sourceKind, status, completeness, formatFamily, formatVersion, adapterVersion, normalizedSchemaVersion, projectionDomain, detectionConfidence, detectionEvidence, errorCode, errorDetail, eventCount, chunkCount, attachmentCount, metadataOnly, unverified, startedAt, finishedAt]
+      properties:
+        sourceSessionId: { type: [string, "null"] }
+        sourceKind: { type: [string, "null"] }
+        status: { type: [string, "null"] }
+        completeness: { type: [string, "null"] }
+        formatFamily: { type: [string, "null"] }
+        formatVersion: { type: [integer, "null"] }
+        adapterVersion: { type: [string, "null"] }
+        normalizedSchemaVersion: { type: [string, "null"] }
+        projectionDomain: { type: [string, "null"] }
+        detectionConfidence: { type: [string, "null"] }
+        detectionEvidence: { type: [string, "null"] }
+        errorCode: { type: [string, "null"] }
+        errorDetail: { type: [string, "null"] }
+        eventCount: { type: integer, minimum: 0 }
+        chunkCount: { type: integer, minimum: 0 }
+        attachmentCount: { type: integer, minimum: 0 }
+        metadataOnly: { type: boolean }
+        unverified: { type: boolean }
+        startedAt: { type: [string, "null"], format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+    HarnessHistoryCatalog:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, sources, sessions, detections, stats]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistorySource' }
+        sessions:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistorySession' }
+        detections:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDetection' }
+        stats: { $ref: '#/components/schemas/HarnessHistoryStats' }
+    HarnessHistoryDetectionPage:
+      type: object
+      additionalProperties: false
+      required: [detections]
+      properties:
+        detections:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDetection' }
+    HarnessHistoryAttachment:
+      type: object
+      additionalProperties: false
+      required: [linkId, fileId, status, sourceKind, sourceRef, originalName, mimeType, sizeBytes, href]
+      properties:
+        linkId: { type: string, format: uuid }
+        fileId: { type: [string, "null"], format: uuid }
+        status: { type: string, description: 'Lower-cased AttachmentStatus wire value.' }
+        sourceKind: { type: string, description: 'Lower-cased attachment source kind.' }
+        sourceRef: { type: string }
+        originalName: { type: [string, "null"] }
+        mimeType: { type: [string, "null"] }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        href: { type: [string, "null"], description: 'CP file download href; null until the attachment is materialized.' }
+    HarnessHistoryEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, sequence, role, eventType, toolName, occurredAt, contentText, contentHash, rawFileId, chunkCount, attachments]
+      properties:
+        eventId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64, minimum: 0 }
+        role: { type: [string, "null"] }
+        eventType: { type: [string, "null"] }
+        toolName: { type: [string, "null"] }
+        occurredAt: { type: [string, "null"], format: date-time }
+        contentText: { type: string }
+        contentHash: { type: string }
+        rawFileId: { type: [string, "null"], format: uuid }
+        chunkCount: { type: integer, minimum: 0 }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryAttachment' }
+    HarnessHistoryDshEdge:
+      type: object
+      additionalProperties: false
+      required: [parentSessionId, childSessionId, relationType, depth, sourceSeq]
+      properties:
+        parentSessionId: { type: string }
+        childSessionId: { type: string }
+        relationType: { type: string }
+        depth: { type: integer, minimum: 0 }
+        sourceSeq: { type: integer, format: int64, minimum: 0 }
+    HarnessHistoryDshTask:
+      type: object
+      additionalProperties: false
+      required: [teamId, taskId, revision, subject, description, status, ownerId, ownerName, blockedBy, writeScopes, sourceSeqFirst, sourceSeqLast, deleted]
+      properties:
+        teamId: { type: string }
+        taskId: { type: string }
+        revision: { type: integer, format: int64, minimum: 0 }
+        subject: { type: string }
+        description: { type: string }
+        status: { type: string }
+        ownerId: { type: [string, "null"] }
+        ownerName: { type: [string, "null"] }
+        blockedBy: { type: string, description: 'JSONB rendered as text by the read projection.' }
+        writeScopes: { type: string, description: 'JSONB rendered as text by the read projection.' }
+        sourceSeqFirst: { type: integer, format: int64, minimum: 0 }
+        sourceSeqLast: { type: integer, format: int64, minimum: 0 }
+        deleted: { type: boolean }
+    HarnessHistoryDshTodo:
+      type: object
+      additionalProperties: false
+      required: [snapshotSeq, position, content, status]
+      properties:
+        snapshotSeq: { type: integer, format: int64, minimum: 0 }
+        position: { type: integer, minimum: 0 }
+        content: { type: string }
+        status: { type: string }
+    HarnessHistoryDshSubagent:
+      type: object
+      additionalProperties: false
+      required: [childSessionId, kind, label, mode, edgeMatched, sourceSeq]
+      properties:
+        childSessionId: { type: [string, "null"] }
+        kind: { type: string, enum: [catalog, descriptor] }
+        label: { type: [string, "null"] }
+        mode: { type: [string, "null"] }
+        edgeMatched: { type: boolean }
+        sourceSeq: { type: integer, format: int64, minimum: 0 }
+    HarnessHistoryDshEventRef:
+      type: object
+      additionalProperties: false
+      required: [sourceSeq, eventType, toolName, occurredAt, summary, dataJson, payloadTruncated]
+      properties:
+        sourceSeq: { type: integer, format: int64, minimum: 0 }
+        eventType: { type: string }
+        toolName: { type: [string, "null"] }
+        occurredAt: { type: [string, "null"], format: date-time }
+        summary: { type: string }
+        dataJson: { type: string }
+        payloadTruncated: { type: boolean }
+    HarnessHistoryDshApprovalPair:
+      type: object
+      additionalProperties: false
+      required: [approvalId, asked, decided, paired]
+      properties:
+        approvalId: { type: [string, "null"] }
+        asked: { anyOf: [{ $ref: '#/components/schemas/HarnessHistoryDshEventRef' }, { type: "null" }] }
+        decided: { anyOf: [{ $ref: '#/components/schemas/HarnessHistoryDshEventRef' }, { type: "null" }] }
+        paired: { type: boolean }
+    HarnessHistoryDshJobPair:
+      type: object
+      additionalProperties: false
+      required: [jobId, registered, settled, paired]
+      properties:
+        jobId: { type: [string, "null"] }
+        registered: { anyOf: [{ $ref: '#/components/schemas/HarnessHistoryDshEventRef' }, { type: "null" }] }
+        settled: { anyOf: [{ $ref: '#/components/schemas/HarnessHistoryDshEventRef' }, { type: "null" }] }
+        paired: { type: boolean }
+    HarnessHistoryDshDiffRef:
+      type: object
+      additionalProperties: false
+      required: [ref, sourceSeq, eventType, toolName, occurredAt, summary, payloadTruncated]
+      properties:
+        ref: { type: string }
+        sourceSeq: { type: integer, format: int64, minimum: 0 }
+        eventType: { type: string }
+        toolName: { type: [string, "null"] }
+        occurredAt: { type: [string, "null"], format: date-time }
+        summary: { type: string }
+        payloadTruncated: { type: boolean }
+    HarnessHistoryDshDetail:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1840: the normalized DSH v4 projection carried by the single-session detail
+        when `sourceKind=dsh` and `includeDsh=true`. This is imported history, not a live
+        Runtime object.
+      required:
+        - sourceSessionId
+        - parentSessionId
+        - origin
+        - delegationDepth
+        - formatVersion
+        - adapterVersion
+        - normalizedSchemaVersion
+        - title
+        - cwdLabel
+        - startedAt
+        - endedAt
+        - agentPreset
+        - completeness
+        - edges
+        - tasks
+        - todos
+        - subagents
+        - approvals
+        - jobs
+        - diffs
+      properties:
+        sourceSessionId: { type: string }
+        parentSessionId: { type: [string, "null"] }
+        origin: { type: [string, "null"] }
+        delegationDepth: { type: integer, minimum: 0 }
+        formatVersion: { type: integer, minimum: 1 }
+        adapterVersion: { type: string }
+        normalizedSchemaVersion: { type: string }
+        title: { type: [string, "null"] }
+        cwdLabel: { type: [string, "null"] }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        agentPreset: { type: [string, "null"] }
+        completeness: { type: string, enum: [full, partial, metadata_only] }
+        edges:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshEdge' }
+        tasks:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshTask' }
+        todos:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshTodo' }
+        subagents:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshSubagent' }
+        approvals:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshApprovalPair' }
+        jobs:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshJobPair' }
+        diffs:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryDshDiffRef' }
+    HarnessHistorySessionDetail:
+      type: object
+      additionalProperties: false
+      required: [session, events, dsh, dshUnavailableReason]
+      properties:
+        session: { $ref: '#/components/schemas/HarnessHistorySession' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistoryEvent' }
+        dsh: { anyOf: [{ $ref: '#/components/schemas/HarnessHistoryDshDetail' }, { type: "null" }] }
+        dshUnavailableReason: { type: [string, "null"], enum: [DSH_PROJECTION_MISSING, null] }
+    HarnessHistorySearchHit:
+      type: object
+      additionalProperties: false
+      required: [sessionId, sourceKind, formatFamily, formatVersion, adapterVersion, completeness, metadataOnly, unverified, title, cwdLabel, sourceSessionId, startedAt, endedAt, eventBodyMatched, matchedEventCount, contextEligible]
+      properties:
+        sessionId: { type: string, format: uuid }
+        sourceKind: { type: [string, "null"] }
+        formatFamily: { type: [string, "null"] }
+        formatVersion: { type: [integer, "null"] }
+        adapterVersion: { type: [string, "null"] }
+        completeness: { type: [string, "null"] }
+        metadataOnly: { type: boolean }
+        unverified: { type: boolean }
+        title: { type: [string, "null"] }
+        cwdLabel: { type: [string, "null"] }
+        sourceSessionId: { type: [string, "null"] }
+        startedAt: { type: [string, "null"], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+        eventBodyMatched: { type: boolean }
+        matchedEventCount: { type: integer, minimum: 0 }
+        contextEligible: { type: boolean, enum: [false], description: 'Always false: search never returns a model-injectable body.' }
+    HarnessHistorySearchResponse:
+      type: object
+      additionalProperties: false
+      required: [contextEligible, isInjected, hits]
+      properties:
+        contextEligible: { type: boolean, enum: [false] }
+        isInjected: { type: boolean, enum: [false] }
+        hits:
+          type: array
+          items: { $ref: '#/components/schemas/HarnessHistorySearchHit' }
+    HarnessHistoryInternalReadResponse:
+      type: object
+      additionalProperties: false
+      required: [contextEligible, isInjected, detail]
+      properties:
+        contextEligible: { type: boolean, enum: [true] }
+        isInjected: { type: boolean, enum: [true] }
+        detail: { $ref: '#/components/schemas/HarnessHistorySessionDetail' }
     McpBudgetCapExceededProblem:
       type: object
       description: '429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.'
@@ -16668,10 +17443,19 @@ components:
             description, participants, refs, conclusion, scheduledTaskId and linkedRunId are
             null/empty, and `maskedReason` explains why.
         maskedReason:
-          type: string
-          nullable: true
-          enum: [visibility_masked, null]
-          description: Null unless `masked`; currently `visibility_masked`.
+          type: [string, "null"]
+          enum:
+            - visibility_masked
+            - subject_partition_masked
+            - owner_metadata_only
+            - owner_content_with_consent
+            - break_glass_only
+            - owner_content_forbidden
+            - null
+          description: |
+            Null unless `masked`. `visibility_masked` is the ordinary calendar visibility
+            projection; the other values are the task-2001 subject partition/disclosure
+            reasons and are stable tokens a client may branch on.
         effectiveVisibility:
           $ref: "#/components/schemas/CalendarVisibilitySettings"
     CalendarBusyView:

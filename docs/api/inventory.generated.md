@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**513** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 412 · 服务间 101
+- 规模：**521** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 418 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（504 / 513 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（511 / 521 个操作带 tag）。
 
-## public（387 operations · 公开 · 17 tags）
+## public（388 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -154,7 +154,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（51）
+### agent（52）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -170,6 +170,7 @@
 | `POST /api/v1/agent-principals/{principalId}/memories` | `createAgentMemory` | `bearerAuth` | Write one agent memory assertion (subject-level, V107) | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/memories/export` | `exportAgentMemoriesOwn` | `bearerAuth` | Export every live memory the authenticated subject owns | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/memories/own/{memoryId}` | `deleteAgentMemoryOwn` | `bearerAuth` | Soft-delete one memory owned by the authenticated subject | 公开 |
+| `GET /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `readAgentMemoryOwner` | `bearerAuth` | Read one agent memory assertion under the owner-disclosure gate | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `updateAgentMemory` | `bearerAuth` | Edit one agent memory assertion (subject-level, V107) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `deleteAgentMemory` | `bearerAuth` | Archive (soft-delete) one agent memory assertion (subject-level, V107) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/owner` | `transferAgentPrincipalOwner` | `bearerAuth` | Transfer the Agent Owner of one principal | 公开 |
@@ -483,9 +484,9 @@
 | `POST /api/v1/telemetry/logs` | `ingestTelemetry` | `bearerAuth` | Ingest telemetry events | 公开 |
 | `GET /api/v1/version` | `deploymentVersion` | `bearerAuth` | Deployment identity and module versions | 公开 |
 
-## internal（101 operations · 服务间 · 3 tags）
+## internal（103 operations · 服务间 · 3 tags）
 
-### service-agent（22）
+### service-agent（24）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -511,6 +512,8 @@
 | `GET /internal/v1/agent/tools` | `agentTools` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/user-question/respond` | `agentUserQuestionRespond` | `bearerAuth` | Deliver the user's answer to the Agent's blocked ask_user wait | 服务间 |
 | `POST /internal/v1/agents/spawn` | `spawnAgentSession` | `bearerAuth` | Create an Agent spawn child Session from a durable parent run | 服务间 |
+| `GET /internal/v1/harness/runs/{runId}/history/search` | `searchHarnessHistoryForRun` | `bearerAuth` | Run-scoped Agent search over imported harness history | 服务间 |
+| `GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}` | `readHarnessHistorySessionForRun` | `bearerAuth` | Run-scoped Agent read of one imported harness session | 服务间 |
 
 ### service-runtime（38）
 
@@ -601,9 +604,9 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（25 operations · 未归组，按 path 前缀兜底）
+## 其它（30 operations · 未归组，按 path 前缀兜底）
 
-### /api/v1（9）
+### /api/v1（10）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -614,13 +617,18 @@
 | `GET /api/v1/calendar/calendars/{calendarId}/events` | `listCalendarEvents` | `bearerAuth` | List occurrences visible in one calendar | 公开 |
 | `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
 | `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
+| `GET /api/v1/calendar/events/{eventId}` | `readCalendarEvent` | `bearerAuth` | Read one occurrence under the subject-disclosure gate | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
 
-### harness（2）
+### harness（6）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
+| `GET /api/v1/harness/history` | `browseHarnessHistory` | `bearerAuth` | Browse imported harness sources, sessions and detections | 公开 |
+| `GET /api/v1/harness/history/detections` | `listHarnessHistoryDetections` | `bearerAuth` | List recent harness format detections | 公开 |
+| `GET /api/v1/harness/history/search` | `searchHarnessHistory` | `bearerAuth` | Search imported harness history without returning event bodies | 公开 |
+| `GET /api/v1/harness/history/sessions/{sessionId}` | `readHarnessHistorySession` | `bearerAuth` | Read one imported session, its events and optional DSH projection | 公开 |
 | `POST /api/v1/harness/imports` | `runHarnessImport` | `bearerAuth` | Import configured harness history into the current workspace | 公开 |
 | `POST /api/v1/harness/sessions/{sourceSessionId}/replay` | `replayHarnessSession` | `bearerAuth` | Replay one imported harness session from its CP raw snapshot | 公开 |
 
@@ -640,7 +648,7 @@
 | `POST /api/v1/scratchpad/notebook/clear` | `clearScratchpadNotebook` | `bearerAuth` | Clear the notebook body while keeping it readable | 公开 |
 | `GET /api/v1/scratchpad/notebook/export` | `exportScratchpadNotebook` | `bearerAuth` | Export the caller's single private notebook verbatim | 公开 |
 | `POST /api/v1/scratchpad/notebook/import` | `importScratchpadNotebookFile` | `bearerAuth` | Append a text workspace file to the caller's notebook | 公开 |
-| `GET /api/v1/scratchpad/notebook/read` | `readScratchpadNotebookRange` | `bearerAuth` | Read a line/paragraph range, a sample or a search of the notebook | 公开 |
+| `GET /api/v1/scratchpad/notebook/read` | `readScratchpadNotebookRange` | `bearerAuth` | Read a range/search, or one persisted notebook under the disclosure gate | 公开 |
 | `POST /api/v1/scratchpad/notebook/replace-range` | `replaceScratchpadNotebookRange` | `bearerAuth` | Replace one inclusive line range of the caller's notebook | 公开 |
 | `GET /api/v1/scratchpad/notebook/{notebookId}/admin-read` | `adminReadScratchpadNotebook` | `bearerAuth` | Break-glass read of one notebook with a reason and a durable notice | 公开 |
 
