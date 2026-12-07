@@ -278,3 +278,56 @@ def test_budget_denial_degrades_to_empty_without_touching_other_sources():
 def test_jit_tool_set_is_read_list_only():
     assert {"read_file", "read_file_range", "list_directory"} == JIT_FILE_TOOLS
     assert "apply_patch" not in JIT_FILE_TOOLS and "write_file" not in JIT_FILE_TOOLS
+
+
+@pytest.mark.asyncio
+async def test_tool_adapter_forwards_explicit_root_id(monkeypatch):
+    from xihe_agent.agent_runner import tool_adapter_support
+
+    captured: dict = {}
+
+    async def fake_resolve(**kwargs):
+        captured.update(kwargs)
+        return ""
+
+    monkeypatch.setattr(
+        "xihe_agent.context.nested_injection.resolve_and_render", fake_resolve
+    )
+    monkeypatch.setattr(tool_adapter_support, "_nested_agents_client", lambda: object())
+
+    await tool_adapter_support._nested_agents_rules(
+        "read_file",
+        {"path": "src/a.ts", "rootId": "root-b"},
+        AgentContext.empty("session-1"),
+    )
+
+    assert captured["root_id"] == "root-b"
+
+
+@pytest.mark.asyncio
+async def test_tool_adapter_leaves_root_for_frozen_epoch_fallback(monkeypatch):
+    from xihe_agent.agent_runner import tool_adapter_support
+
+    captured: dict = {}
+
+    async def fake_resolve(**kwargs):
+        captured.update(kwargs)
+        return ""
+
+    monkeypatch.setattr(
+        "xihe_agent.context.nested_injection.resolve_and_render", fake_resolve
+    )
+    monkeypatch.setattr(tool_adapter_support, "_nested_agents_client", lambda: object())
+    context = AgentContext.empty("session-1")
+    context.set_epoch(ContextEpoch(
+        epoch_id="e",
+        baseline_hash="",
+        system_messages=[],
+        l1_root_id="root-a",
+    ))
+
+    await tool_adapter_support._nested_agents_rules(
+        "read_file", {"path": "src/a.ts"}, context
+    )
+
+    assert captured["root_id"] is None

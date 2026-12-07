@@ -173,17 +173,13 @@ public class ContextSourceRefreshService {
         String lastInjected = lastSessionL1Hash(sessionId, rootId);
         boolean firstOrChanged = lastInjected == null || !lastInjected.equals(hash);
 
-        String scopedKey = rootCacheKey(rootId);
         Optional<ContextSourceHash> existing = sourceHashRepository
-                .findByWorkspaceIdAndSourceKey(workspaceId, scopedKey);
+                .findByWorkspaceIdAndRootIdAndSourceKey(workspaceId, rootId, SOURCE_KEY);
         String prevRootHash = existing.map(ContextSourceHash::getHash).orElse(null);
         boolean created = prevRootHash == null;
 
-        // The old workspace-scoped row is rebuildable and can never represent all roots.
-        sourceHashRepository.deleteByWorkspaceIdAndSourceKey(workspaceId, SOURCE_KEY);
-
         if (!firstOrChanged) {
-            upsertRootHash(workspaceId, scopedKey, hash, existing.orElse(null));
+            upsertRootHash(workspaceId, rootId, hash, existing.orElse(null));
             return STATUS_UNCHANGED;
         }
 
@@ -213,7 +209,7 @@ public class ContextSourceRefreshService {
 
         contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed",
                 objectMapper.convertValue(payload, Map.class));
-        upsertRootHash(workspaceId, scopedKey, hash, existing.orElse(null));
+        upsertRootHash(workspaceId, rootId, hash, existing.orElse(null));
         logger.info(LogRedactor.redact(
                 "context sources refreshed sessionId=" + sessionId + " rootId=" + rootId
                         + " status=" + payload.get("status").asText()
@@ -438,10 +434,10 @@ public class ContextSourceRefreshService {
         return rootId.isBlank() ? null : rootId;
     }
 
-    private void upsertRootHash(String workspaceId, String scopedKey, String hash,
+    private void upsertRootHash(String workspaceId, String rootId, String hash,
                                 ContextSourceHash existing) {
         ContextSourceHash row = existing != null
-                ? existing : new ContextSourceHash(workspaceId, scopedKey, hash);
+                ? existing : new ContextSourceHash(workspaceId, rootId, SOURCE_KEY, hash);
         row.setHash(hash);
         sourceHashRepository.save(row);
     }
@@ -461,10 +457,6 @@ public class ContextSourceRefreshService {
 
     private static String projectedRoot(ObjectNode epoch) {
         return epoch.hasNonNull("l1_root_id") ? epoch.get("l1_root_id").asText() : null;
-    }
-
-    public static String rootCacheKey(String rootId) {
-        return rootId + ":" + SOURCE_KEY;
     }
 
     static String sha256(byte[] content) {

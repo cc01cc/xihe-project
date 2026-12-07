@@ -439,12 +439,13 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         assertThat(projectedEpochText(sessionId, "l1_root_id")).isEqualTo(rootB);
         assertThat(projectedEpochText(sessionId, "l1_rendered")).contains("root B rules");
 
-        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
-                ws.getId().toString(), ContextSourceRefreshService.rootCacheKey(rootA))).isPresent();
-        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
-                ws.getId().toString(), ContextSourceRefreshService.rootCacheKey(rootB))).isPresent();
-        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
-                ws.getId().toString(), ContextSourceRefreshService.SOURCE_KEY)).isEmpty();
+        assertThat(sourceHashRepository.findByWorkspaceIdAndRootIdAndSourceKey(
+                ws.getId().toString(), rootA, ContextSourceRefreshService.SOURCE_KEY)).isPresent();
+        assertThat(sourceHashRepository.findByWorkspaceIdAndRootIdAndSourceKey(
+                ws.getId().toString(), rootB, ContextSourceRefreshService.SOURCE_KEY)).isPresent();
+        assertThat(sourceHashRepository.findByWorkspaceIdAndRootIdAndSourceKey(
+                ws.getId().toString(), rootB, ContextSourceRefreshService.SOURCE_KEY)
+                .orElseThrow().getRootId()).isEqualTo(rootB);
 
         assertThat(refreshService.refreshForRoot(
                 sessionId, ws.getId().toString(), userId, rootB, true))

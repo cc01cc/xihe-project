@@ -85,6 +85,9 @@ def test_absent_keys_roundtrip_as_absent_not_fabricated():
 def test_render_env_block_uses_only_snapshot_facts():
     epoch = _epoch()
     text = _render_env_block(epoch)
+    assert "workingRootId: unknown" in text
+    assert "source: legacy_workspace_projection" in text
+    assert "no facts are implied for other roots" in text
     assert "cwd: /workspace" in text
     assert "platform: planos-sentinel" in text
     assert "shell: xihe-shell" in text
@@ -107,6 +110,48 @@ def test_render_env_block_unknown_when_facts_absent():
     host_shell = os.environ.get("SHELL") or os.environ.get("COMSPEC")
     if host_shell:
         assert f"shell: {host_shell}" not in text
+
+
+def test_render_env_block_renders_every_root_under_the_working_root_identity():
+    epoch = _epoch(
+        l1_root_id="root-a",
+        env_roots={
+            "root-b": {
+                "root_id": "root-b",
+                "status": "ok",
+                "cwd": "D:/root-b",
+                "platform": "linux",
+                "shell": "bash",
+                "is_repository": True,
+                "branch": "feature/b",
+                "head": "bbb222",
+                "executable_dirs": ["/usr/bin"],
+                "source": "runtime",
+            },
+            "root-a": {
+                "root_id": "root-a",
+                "status": "ok",
+                "cwd": "C:/root-a",
+                "platform": "windows",
+                "shell": "pwsh",
+                "is_repository": True,
+                "branch": "main",
+                "head": "aaa111",
+                "executable_dirs": ["C:/tools/bin"],
+                "source": "runtime",
+            },
+        },
+    )
+
+    text = _render_env_block(epoch)
+
+    assert "workingRootId: root-a" in text
+    assert text.index("rootId: root-a") < text.index("rootId: root-b")
+    assert "cwd: C:/root-a" in text and "cwd: D:/root-b" in text
+    assert "git.branch: main" in text and "git.branch: feature/b" in text
+    assert "git.head: aaa111" in text and "git.head: bbb222" in text
+    assert "platform: windows" in text and "platform: linux" in text
+    assert "executableDirs: C:/tools/bin" in text and "executableDirs: /usr/bin" in text
 
 
 # --- V5: L1 fail-closed family -------------------------------------------

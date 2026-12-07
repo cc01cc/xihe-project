@@ -16,7 +16,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "context_source_hashes",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"workspace_id", "source_key"}))
+       uniqueConstraints = @UniqueConstraint(columnNames = {"workspace_id", "root_id", "source_key"}))
 public class ContextSourceHash {
 
     @Id
@@ -27,6 +27,10 @@ public class ContextSourceHash {
     @Column(name = "workspace_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
+
+    @Column(name = "root_id", nullable = false, length = 36)
+    @Convert(converter = UuidStringConverter.class)
+    private String rootId;
 
     @Column(name = "source_key", nullable = false, length = 255)
     private String sourceKey;
@@ -42,8 +46,9 @@ public class ContextSourceHash {
 
     public ContextSourceHash() {}
 
-    public ContextSourceHash(String workspaceId, String sourceKey, String hash) {
+    public ContextSourceHash(String workspaceId, String rootId, String sourceKey, String hash) {
         this.workspaceId = workspaceId;
+        this.rootId = rootId;
         this.sourceKey = sourceKey;
         this.hash = hash;
     }
@@ -64,6 +69,9 @@ public class ContextSourceHash {
 
     public String getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(String workspaceId) { this.workspaceId = workspaceId; }
+
+    public String getRootId() { return rootId; }
+    public void setRootId(String rootId) { this.rootId = rootId; }
 
     public String getSourceKey() { return sourceKey; }
     public void setSourceKey(String sourceKey) { this.sourceKey = sourceKey; }

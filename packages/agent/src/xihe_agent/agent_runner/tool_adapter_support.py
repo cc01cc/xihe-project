@@ -122,12 +122,21 @@ async def _nested_agents_rules(tool_name: str, kwargs: dict[str, Any], context: 
         path = "."
     if not path:
         return ""
+    raw_root_id = kwargs.get("rootId")
+    if raw_root_id is None:
+        raw_root_id = kwargs.get("root_id")
+    explicit_root_id = (
+        raw_root_id.strip()
+        if isinstance(raw_root_id, str) and raw_root_id.strip()
+        else None
+    )
     try:
         return await resolve_and_render(
             client=_nested_agents_client(),
             context=context,
             tool_name=tool_name,
             path=path,
+            root_id=explicit_root_id,
         )
     except Exception as error:  # injection must never break the tool call
         logger.warning(
