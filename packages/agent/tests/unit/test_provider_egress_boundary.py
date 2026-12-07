@@ -26,6 +26,7 @@ HOSTS = catalog_hosts(json.loads(CATALOG.read_text(encoding="utf-8")))
 PROVIDER_HOST = re.compile("|".join(re.escape(host) for host in sorted(HOSTS)), re.I)
 PROVIDER_ENV = re.compile(r"(?:XIHE_)?(?:[A-Z0-9]+_)+(?:API_KEY|API_BASE)", re.I)
 PROVIDER_SDKS = frozenset({"openai", "anthropic", "dashscope", "cohere"})
+RUST_TEST_FILE = re.compile(r"(^|/)(tests[^/]*|[^/]*_tests[^/]*)\.rs$")
 
 
 def python_violations(source: str) -> list[str]:
@@ -67,6 +68,8 @@ def test_agent_and_runtime_have_no_new_provider_direct_paths():
             issues.append(f"{path.relative_to(ROOT)}: {violation}")
     runtime = ROOT / "packages" / "runtime" / "src"
     for path in runtime.rglob("*.rs"):
+        if RUST_TEST_FILE.search(path.relative_to(runtime).as_posix()):
+            continue
         source = path.read_text(encoding="utf-8")
         source = re.split(r"#\[cfg\(test\)\]\s*mod\s+\w+\s*\{", source, maxsplit=1)[0]
         for number, line in enumerate(source.splitlines(), 1):

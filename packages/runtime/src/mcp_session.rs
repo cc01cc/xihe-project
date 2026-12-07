@@ -21,7 +21,6 @@ use tracing::{info, warn};
 
 use crate::backend::Capability;
 use crate::error::{Result, RuntimeError};
-use crate::plugin::spec::INHERITED_ENV_KEYS;
 
 /// 双向帧上限（spec §5）。
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
@@ -35,6 +34,22 @@ pub const RESTART_BUDGET: u32 = 3;
 pub const BACKOFF_SECS: [u64; 3] = [1, 5, 15];
 /// 预算耗尽后的冷却窗口（决策 #8）。
 pub const FAILURE_COOLDOWN: Duration = Duration::from_secs(300);
+
+mod fetch;
+mod host_env;
+mod lane;
+mod match_response;
+mod policy;
+mod split_lines;
+
+pub use fetch::fetch_stdio_specs;
+use host_env::mcp_host_env;
+#[cfg(test)]
+use host_env::mcp_host_env_from;
+pub use lane::McpExecutionLane;
+pub use match_response::match_response;
+pub use policy::{PolicyOutcome, RestartPolicy};
+pub use split_lines::split_complete_lines;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,226 +79,6 @@ pub struct StdioServerSpec {
     pub args: Vec<String>,
     /// CP 配置 hash（变化视为新故障周期并重建会话）。
     pub spec_hash: String,
-}
-
-/// Where the stdio MCP server process runs. Both Windows execution modes use
-/// the same host-long-lived child; Docker is a terminal `UNSUPPORTED` state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum McpExecutionLane {
-    Host,
-    Mxc,
-    DockerFrozen,
-    Unsupported,
-}
-
-impl McpExecutionLane {
-    pub fn from_execution_mode(mode: &str) -> Self {
-        match mode {
-            "windows-host" => Self::Host,
-            "windows-mxc" => Self::Mxc,
-            "docker" => Self::DockerFrozen,
-            _ => Self::Unsupported,
-        }
-    }
-
-    /// Read-only capability projection for the execution lane. It states where
-    /// the stdio MCP process runs; it does not alter the spawn path.
-    pub fn capability(&self) -> Value {
-        match self {
-            Self::Host => serde_json::json!({
-                "lane": "host",
-                "processHost": "windows-host",
-                "hostProcess": true,
-                "entersMxcSandbox": false,
-                "pathScopeAdvisoryOnly": true,
-                "available": true,
-            }),
-            Self::Mxc => serde_json::json!({
-                "lane": "mxc",
-                "processHost": "windows-host",
-                "hostProcess": true,
-                "entersMxcSandbox": false,
-                "pathScopeAdvisoryOnly": false,
-                "available": true,
-            }),
-            Self::DockerFrozen => serde_json::json!({
-                "lane": "docker-frozen",
-                "processHost": "windows-host",
-                "hostProcess": false,
-                "entersMxcSandbox": false,
-                "pathScopeAdvisoryOnly": false,
-                "available": false,
-                "reason": self.unsupported_reason(),
-            }),
-            Self::Unsupported => serde_json::json!({
-                "lane": "unsupported",
-                "processHost": "windows-host",
-                "hostProcess": false,
-                "entersMxcSandbox": false,
-                "pathScopeAdvisoryOnly": false,
-                "available": false,
-                "reason": self.unsupported_reason(),
-            }),
-        }
-    }
-
-    /// The only process carrier this lane supports. Both Windows execution
-    /// modes share the host child; Docker and unknown modes have none.
-    pub fn process_carrier(&self) -> Option<&'static str> {
-        match self {
-            Self::Host | Self::Mxc => Some("windows-host"),
-            Self::DockerFrozen | Self::Unsupported => None,
-        }
-    }
-
-    pub fn is_host(&self) -> bool {
-        matches!(self, Self::Host | Self::Mxc)
-    }
-
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Host => "host",
-            Self::Mxc => "mxc",
-            Self::DockerFrozen => "docker-frozen",
-            Self::Unsupported => "unsupported",
-        }
-    }
-
-    pub fn unsupported_reason(&self) -> Option<String> {
-        match self {
-            Self::Host | Self::Mxc => None,
-            Self::DockerFrozen => {
-                Some("UNSUPPORTED: Docker is frozen for stdio MCP; no host fallback".to_string())
-            }
-            Self::Unsupported => {
-                Some("UNSUPPORTED: stdio MCP requires windows-host or windows-mxc".to_string())
-            }
-        }
-    }
-}
-
-/// CP stdio 配置拉取：`Err` 与「空配置」必须可区分（CHN-2），调用方在错误时保留现有会话。
-pub async fn fetch_stdio_specs(
-    cp_url: &str,
-    api_token: &str,
-    workspace_id: &str,
-) -> std::result::Result<(String, Vec<StdioServerSpec>), String> {
-    let url = format!("{cp_url}/internal/v1/workspaces/{workspace_id}/stdio-servers");
-    let resp = reqwest::Client::new()
-        .get(&url)
-        .bearer_auth(api_token)
-        .send()
-        .await
-        .map_err(|error| format!("stdio-servers request failed: {error}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("stdio-servers returned {}", resp.status()));
-    }
-    let config = resp
-        .json::<Value>()
-        .await
-        .map_err(|error| format!("failed to parse stdio-servers: {error}"))?;
-    let hash = config
-        .get("hash")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    let mut specs = Vec::new();
-    if let Some(servers) = config.get("servers").and_then(Value::as_array) {
-        for server in servers {
-            let server_id = server.get("name").and_then(Value::as_str).unwrap_or("");
-            if server_id.is_empty() {
-                continue;
-            }
-            let config_obj = server.get("config");
-            let command = config_obj
-                .and_then(|c| c.get("command"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            if command.is_empty() {
-                continue;
-            }
-            let args: Vec<String> = config_obj
-                .and_then(|c| c.get("args"))
-                .and_then(Value::as_array)
-                .map(|values| {
-                    values
-                        .iter()
-                        .filter_map(|value| value.as_str().map(String::from))
-                        .collect()
-                })
-                .unwrap_or_default();
-            specs.push(StdioServerSpec {
-                server_id: server_id.to_string(),
-                command: command.to_string(),
-                args,
-                spec_hash: hash.clone(),
-            });
-        }
-    }
-    Ok((hash, specs))
-}
-
-/// 纯重启策略：预算 / 退避 / 冷却（决策 #8），可单测。
-#[derive(Debug, Default, Clone)]
-pub struct RestartPolicy {
-    attempt: u32,
-    failed_since: Option<Instant>,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum PolicyOutcome {
-    RetryIn(Duration),
-    /// 预算耗尽：进入 Failed，冷却 5 分钟（半开）。
-    Exhausted,
-}
-
-impl RestartPolicy {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn attempt(&self) -> u32 {
-        self.attempt
-    }
-
-    pub fn on_success(&mut self) {
-        self.attempt = 0;
-        self.failed_since = None;
-    }
-
-    pub fn on_failure(&mut self) -> PolicyOutcome {
-        self.attempt = self.attempt.saturating_add(1);
-        if self.attempt > RESTART_BUDGET {
-            self.failed_since = Some(Instant::now());
-            PolicyOutcome::Exhausted
-        } else {
-            let index = (self.attempt as usize - 1).min(BACKOFF_SECS.len() - 1);
-            PolicyOutcome::RetryIn(Duration::from_secs(BACKOFF_SECS[index]))
-        }
-    }
-
-    /// 冷却结束后的下一次触发开启新一轮预算（半开）。
-    pub fn cooldown_elapsed(&self) -> bool {
-        self.failed_since
-            .map(|since| since.elapsed() >= FAILURE_COOLDOWN)
-            .unwrap_or(true)
-    }
-
-    pub fn reset_for_half_open(&mut self) {
-        self.attempt = 0;
-        self.failed_since = None;
-    }
-}
-
-/// 从缓冲中切出完整行（含边界处理）；调用方负责上限判定。
-pub fn split_complete_lines(buf: &mut Vec<u8>) -> Vec<Vec<u8>> {
-    let mut lines = Vec::new();
-    while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-        let mut line: Vec<u8> = buf.drain(..=pos).collect();
-        line.pop(); // 去掉 '\n'
-        lines.push(line);
-    }
-    lines
 }
 
 enum Command {
@@ -1156,165 +951,6 @@ async fn host_reader_task(
 }
 
 /// 响应配对：仅当帧含 `id` 且与请求 id 一致时视为响应；无 id（通知）不计数。
-pub fn match_response(line: &[u8], request_id: Option<&Value>) -> Option<Value> {
-    let value = serde_json::from_slice::<Value>(line).ok()?;
-    let response_id = value.get("id")?;
-    if request_id.is_some_and(|id| id != response_id) {
-        return None;
-    }
-    Some(value)
-}
-
-/// Host MCP children get the OS discovery keys they need, never the Runtime's
-/// API tokens or provider credentials. CP-owned execution modes remain the
-/// authority for network/egress policy.
-fn mcp_host_env() -> HashMap<String, String> {
-    mcp_host_env_from(std::env::vars_os())
-}
-
-fn mcp_host_env_from<I>(vars: I) -> HashMap<String, String>
-where
-    I: IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
-{
-    const MCP_EXTRA_KEYS: &[&str] = &[
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-        "PROGRAMDATA",
-        "PROGRAMFILES",
-        "PROGRAMFILES(X86)",
-        "PROGRAMW6432",
-        "NUMBER_OF_PROCESSORS",
-        "PROCESSOR_ARCHITECTURE",
-        "PROCESSOR_IDENTIFIER",
-    ];
-    let mut env = HashMap::new();
-    for (key, value) in vars {
-        let Some(name) = key.to_str() else {
-            continue;
-        };
-        let upper = name.to_ascii_uppercase();
-        if !INHERITED_ENV_KEYS.contains(&upper.as_str())
-            && !MCP_EXTRA_KEYS.contains(&upper.as_str())
-        {
-            continue;
-        }
-        let Some(text) = value.to_str() else {
-            continue;
-        };
-        env.insert(upper, text.to_string());
-    }
-    env
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn restart_policy_backoff_then_cooldown_half_open() {
-        let mut policy = RestartPolicy::new();
-        assert_eq!(policy.attempt(), 0);
-        assert_eq!(
-            policy.on_failure(),
-            PolicyOutcome::RetryIn(Duration::from_secs(1))
-        );
-        assert_eq!(
-            policy.on_failure(),
-            PolicyOutcome::RetryIn(Duration::from_secs(5))
-        );
-        assert_eq!(
-            policy.on_failure(),
-            PolicyOutcome::RetryIn(Duration::from_secs(15))
-        );
-        assert_eq!(policy.on_failure(), PolicyOutcome::Exhausted);
-        assert_eq!(policy.attempt(), 4, "budget exhausted after 4 failures");
-        assert!(!policy.cooldown_elapsed());
-        policy.reset_for_half_open();
-        assert_eq!(policy.attempt(), 0);
-        assert!(policy.cooldown_elapsed());
-        policy.on_success();
-        assert_eq!(policy.attempt(), 0);
-    }
-
-    #[test]
-    fn split_lines_handles_partial_and_batched_frames() {
-        let mut buf = b"{\"id\":1}\n{\"id\":2}".to_vec();
-        let lines = split_complete_lines(&mut buf);
-        assert_eq!(lines, vec![b"{\"id\":1}".to_vec()]);
-        assert_eq!(buf, b"{\"id\":2}".to_vec());
-        buf.extend_from_slice(b"}\n");
-        let lines = split_complete_lines(&mut buf);
-        assert_eq!(lines, vec![b"{\"id\":2}}".to_vec()]);
-        assert!(buf.is_empty());
-    }
-
-    #[test]
-    fn lane_selector_host_and_mxc_are_host_lanes() {
-        assert_eq!(
-            McpExecutionLane::from_execution_mode("windows-host"),
-            McpExecutionLane::Host
-        );
-        assert_eq!(
-            McpExecutionLane::from_execution_mode("windows-mxc"),
-            McpExecutionLane::Mxc
-        );
-        assert!(McpExecutionLane::from_execution_mode("windows-host").is_host());
-        assert!(McpExecutionLane::from_execution_mode("windows-mxc").is_host());
-    }
-
-    #[test]
-    fn host_mcp_env_keeps_os_keys_and_drops_runtime_secrets() {
-        let env = mcp_host_env_from([
-            ("Path".into(), "C:\\Windows\\System32".into()),
-            ("USERPROFILE".into(), "C:\\Users\\test".into()),
-            ("XIHE_CP_API_TOKEN".into(), "cp-secret".into()),
-            ("OPENAI_API_KEY".into(), "provider-secret".into()),
-        ]);
-        assert_eq!(
-            env.get("PATH").map(String::as_str),
-            Some("C:\\Windows\\System32")
-        );
-        assert_eq!(
-            env.get("USERPROFILE").map(String::as_str),
-            Some("C:\\Users\\test")
-        );
-        assert!(!env.keys().any(|key| key.contains("TOKEN")));
-        assert!(!env.keys().any(|key| key.contains("API_KEY")));
-    }
-
-    #[test]
-    fn lane_selector_docker_is_frozen_and_unknown_is_unsupported() {
-        assert_eq!(
-            McpExecutionLane::from_execution_mode("docker"),
-            McpExecutionLane::DockerFrozen
-        );
-        for mode in ["", "windows-sandbox", "mxc"] {
-            let lane = McpExecutionLane::from_execution_mode(mode);
-            assert_eq!(lane, McpExecutionLane::Unsupported, "mode={mode}");
-            assert!(!lane.is_host(), "mode={mode} must not fall back to host");
-            assert_eq!(lane.code(), "unsupported");
-        }
-        assert_eq!(
-            McpExecutionLane::from_execution_mode("docker").unsupported_reason(),
-            Some("UNSUPPORTED: Docker is frozen for stdio MCP; no host fallback".to_string())
-        );
-    }
-
-    #[test]
-    fn match_response_requires_matching_id() {
-        let request_id = serde_json::json!(7);
-        let response = serde_json::json!({"jsonrpc":"2.0","id":7,"result":{"ok":true}});
-        let line = serde_json::to_vec(&response).unwrap();
-        assert!(match_response(&line, Some(&request_id)).is_some());
-        // 通知（无 id）不计入响应。
-        let notification =
-            serde_json::json!({"jsonrpc":"2.0","method":"notifications/tools/list_changed"});
-        let line = serde_json::to_vec(&notification).unwrap();
-        assert!(match_response(&line, Some(&request_id)).is_none());
-        // 不匹配的 id 不计入响应。
-        let other = serde_json::json!({"jsonrpc":"2.0","id":8,"result":{}});
-        let line = serde_json::to_vec(&other).unwrap();
-        assert!(match_response(&line, Some(&request_id)).is_none());
-    }
-}
+#[cfg(test)]
+mod tests;
