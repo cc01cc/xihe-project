@@ -67,7 +67,7 @@ const CATALOG: HarnessCatalogView = {
         {
             sourceSessionId: "metadata-only",
             sourceKind: "dsh",
-            status: "metadata_only",
+            status: "METADATA_ONLY",
             completeness: "metadata_only",
             formatFamily: "dsh.session",
             formatVersion: 4,
@@ -156,7 +156,7 @@ const PREVIEW_REPORT: HarnessImportReport = {
     outcomes: [
         {
             sourceSessionId: "metadata-only",
-            status: "metadata_only",
+            status: "METADATA_ONLY",
             eventCount: 0,
             chunkCount: 0,
             attachmentCount: 0,
@@ -204,6 +204,24 @@ describe("HarnessHistoryView", () => {
         expect(requestMock).toHaveBeenCalledWith("/harness/history", expect.anything());
         expect(wrapper.find('[data-testid="harness-empty"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="harness-import-wizard"]').exists()).toBe(true);
+    });
+
+    it.each([
+        ["empty object", {}],
+        [
+            "nested session type error",
+            {
+                ...CATALOG,
+                sessions: [{ ...SESSION, sourceKind: 7 }],
+            },
+        ],
+    ])("fails closed on a malformed catalog: %s", async (_name, payload) => {
+        requestMock.mockResolvedValueOnce(payload);
+        const wrapper = await mountView();
+
+        expect(wrapper.text()).toContain("读取导入历史失败。");
+        expect(wrapper.find('[data-testid="harness-empty"]').exists()).toBe(false);
+        expect(wrapper.find(".harness-stats").exists()).toBe(false);
     });
 
     it("marks metadata_only and unverified sessions, then opens the read-only detail", async () => {
@@ -262,5 +280,23 @@ describe("HarnessHistoryView", () => {
             expect.anything(),
         );
         expect(requestMock).toHaveBeenNthCalledWith(4, "/harness/history", expect.anything());
+    });
+
+    it("fails closed when the session detail or import report is malformed", async () => {
+        requestMock
+            .mockResolvedValueOnce(CATALOG)
+            .mockResolvedValueOnce({})
+            .mockResolvedValueOnce({});
+        const wrapper = await mountView();
+
+        await wrapper.find(`[data-session-id="${SESSION.sessionId}"]`).trigger("click");
+        await flushPromises();
+        expect(wrapper.text()).toContain("读取导入历史失败。");
+        expect(wrapper.find('[data-testid="harness-session-detail"]').exists()).toBe(false);
+
+        await wrapper.find('[data-testid="harness-preview"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.text()).toContain("操作失败，请重试。");
+        expect(wrapper.find('[data-testid="harness-import-report"]').exists()).toBe(false);
     });
 });

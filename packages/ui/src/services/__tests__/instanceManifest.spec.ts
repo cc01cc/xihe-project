@@ -33,6 +33,8 @@ const view = {
             enabled: true,
         },
     ],
+    labels: {},
+    notes: [],
     revision: 9,
     sha256: SHA,
     createdAt: "2026-12-06T00:00:00Z",
@@ -69,6 +71,25 @@ describe("instance manifest typed client", () => {
                 expectedSha256: SHA,
                 storageRoots: view.storageRoots,
             }),
+        });
+    });
+
+    it("fails closed when the manifest envelope or a nested root is malformed", async () => {
+        request.mockResolvedValueOnce({});
+        await expect(getInstanceManifest()).rejects.toMatchObject({
+            name: "ApiPayloadValidationError",
+            code: "API_PAYLOAD_INVALID",
+            boundary: "instance-manifest",
+        });
+
+        request.mockResolvedValueOnce({
+            ...view,
+            storageRoots: [{ ...view.storageRoots[0], quotaBytes: "1024" }],
+        });
+        await expect(getInstanceManifest()).rejects.toMatchObject({
+            name: "ApiPayloadValidationError",
+            code: "API_PAYLOAD_INVALID",
+            boundary: "instance-manifest",
         });
     });
 

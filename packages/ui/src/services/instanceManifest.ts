@@ -1,4 +1,6 @@
 import { request } from "../composables/api";
+import { parseInstanceManifestPayload } from "./apiPayloadValidation";
+import type { components } from "../types/generated/openapi";
 
 /**
  * task-2032: the typed client for task-2031's launcher-owned instance manifest.
@@ -8,28 +10,14 @@ import { request } from "../composables/api";
  * ETag the caller just read, and refuses to invent one.</p>
  */
 
-export interface ManifestStorageRoot {
-    rootId: string;
-    kind: string;
-    path: string;
-    quotaBytes: number;
-    priority: number;
-    enabled: boolean;
-}
+type ManifestWire = components["schemas"];
 
-export interface InstanceManifestView {
-    schemaVersion: number;
-    instanceId: string;
-    purpose: string;
-    description: string;
-    versions: { app: string; pg: string; node: string; mxc: string };
-    ports: { ui: number; cp: number; agent: number; runtime: number; pg: number };
-    storageRoots: ManifestStorageRoot[];
-    revision: number;
-    sha256: string;
-    createdAt: string;
-    updatedAt: string;
-}
+export type ManifestStorageRoot = ManifestWire["InstanceManifestStorageRoot"];
+
+export type InstanceManifestView = Omit<
+    ManifestWire["InstanceManifestView"],
+    "dataRoot" | "labels" | "notes"
+>;
 
 /**
  * Only these fields are writable through the typed endpoint. `instanceId`, `dataRoot`,
@@ -139,43 +127,19 @@ export function validateStorageRoots(
 
 /** The view shape the UI consumes: host-only fields such as `dataRoot` are dropped. */
 function toView(raw: unknown): InstanceManifestView {
-    const value = raw as Partial<InstanceManifestView> & { storageRoots?: unknown };
-    const roots = Array.isArray(value.storageRoots)
-        ? value.storageRoots.map((entry) => {
-              const root = entry as Partial<ManifestStorageRoot>;
-              return {
-                  rootId: String(root.rootId ?? ""),
-                  kind: String(root.kind ?? "local"),
-                  path: String(root.path ?? ""),
-                  quotaBytes: Number(root.quotaBytes ?? 0),
-                  priority: Number(root.priority ?? 0),
-                  enabled: Boolean(root.enabled),
-              };
-          })
-        : [];
+    const manifest = parseInstanceManifestPayload(raw);
     return {
-        schemaVersion: Number(value.schemaVersion ?? 0),
-        instanceId: String(value.instanceId ?? ""),
-        purpose: String(value.purpose ?? ""),
-        description: String(value.description ?? ""),
-        versions: {
-            app: String(value.versions?.app ?? ""),
-            pg: String(value.versions?.pg ?? ""),
-            node: String(value.versions?.node ?? ""),
-            mxc: String(value.versions?.mxc ?? ""),
-        },
-        ports: {
-            ui: Number(value.ports?.ui ?? 0),
-            cp: Number(value.ports?.cp ?? 0),
-            agent: Number(value.ports?.agent ?? 0),
-            runtime: Number(value.ports?.runtime ?? 0),
-            pg: Number(value.ports?.pg ?? 0),
-        },
-        storageRoots: roots,
-        revision: Number(value.revision ?? 0),
-        sha256: String(value.sha256 ?? ""),
-        createdAt: String(value.createdAt ?? ""),
-        updatedAt: String(value.updatedAt ?? ""),
+        schemaVersion: manifest.schemaVersion,
+        instanceId: manifest.instanceId,
+        purpose: manifest.purpose,
+        description: manifest.description,
+        versions: manifest.versions,
+        ports: manifest.ports,
+        storageRoots: manifest.storageRoots,
+        revision: manifest.revision,
+        sha256: manifest.sha256,
+        createdAt: manifest.createdAt,
+        updatedAt: manifest.updatedAt,
     };
 }
 

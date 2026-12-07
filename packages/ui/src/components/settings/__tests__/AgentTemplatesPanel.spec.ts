@@ -39,7 +39,7 @@ const TEMPLATE = {
     toolMode: "workspace" as const,
     presetId: "33333333-4444-4555-8666-777777777777",
     category: "standard",
-    templateKind: "agent",
+    template_kind: "agent",
     scope: "user",
     scopeId: null,
     version: 2,
@@ -130,6 +130,37 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
         expect(wrapper.find('[data-testid="agent-config-empty"]').exists()).toBe(false);
     });
 
+    it.each([
+        ["empty object", {}],
+        [
+            "wrong nested row type",
+            {
+                layer: "user",
+                workspaceId: null,
+                templates: [{ ...TEMPLATE, toolMode: "all" }],
+            },
+        ],
+        [
+            "missing nested row id",
+            {
+                layer: "user",
+                workspaceId: null,
+                templates: [{ ...TEMPLATE, id: undefined }],
+            },
+        ],
+    ])("fails closed on a malformed list payload: %s", async (_name, payload) => {
+        mockedApi.getAgentTemplates.mockResolvedValue(
+            payload as unknown as apiModule.AgentTemplateLayerResponse,
+        );
+        const wrapper = await mountPanel();
+
+        expect(wrapper.get('[data-testid="agent-template-list-error"]').text()).toContain(
+            "模板列表读取失败",
+        );
+        expect(wrapper.find('[data-testid="agent-template-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-config-empty"]').exists()).toBe(false);
+    });
+
     it("does not emit presets/templates JSON and never calls the retired config PUT", async () => {
         const fetchMock = vi
             .spyOn(globalThis, "fetch")
@@ -156,7 +187,7 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
         await wrapper.get(`[data-testid="agent-template-open-${TEMPLATE_ID}"]`).trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-drawer"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-drawer"]').exists()).toBe(true);
         expect(mockedApi.getAgentTemplate).toHaveBeenCalledWith(TEMPLATE_ID);
         expect(mockedApi.getAgentTemplateVersions).toHaveBeenCalledWith(TEMPLATE_ID);
         expect(mockedApi.getAgentTemplateReferences).toHaveBeenCalledWith(TEMPLATE_ID);
@@ -179,12 +210,12 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
         await wrapper.get(`[data-testid="agent-template-open-${TEMPLATE_ID}"]`).trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
             true,
         );
-        expect(wrapper.get('[data-testid="agent-template-detail-references-empty"]').exists()).toBe(
-            true,
-        );
+        expect(
+            wrapper.find('[data-testid="agent-template-detail-references-empty"]').exists(),
+        ).toBe(true);
     });
 
     it("previews the template diff inside the settings drawer without writing", async () => {
@@ -208,7 +239,7 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
         await wrapper.get('[data-testid="agent-template-sync-target"]').trigger("change");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-sync-diff-body"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-sync-diff-body"]').exists()).toBe(true);
         expect(
             wrapper.get('[data-testid="agent-template-sync-row-systemPrompt"]').text(),
         ).toContain("Old persona");
@@ -278,7 +309,7 @@ describe("AgentTemplatesPanel settings-page composition (task-2074)", () => {
         await wrapper.get(`[data-testid="agent-template-open-${TEMPLATE_ID}"]`).trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-drawer"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-drawer"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="agent-template-detail-identity"]').text()).toContain(
             "Workspace Reader",
         );

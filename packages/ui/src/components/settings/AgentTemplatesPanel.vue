@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-    api,
-    ApiError,
-    type AgentTemplateLayerResponse,
-    type AgentTemplateSummary,
-    request,
-} from "../../composables/api";
+import { api, ApiError, type AgentTemplateSummary, request } from "../../composables/api";
 import { presentCauseError } from "../../lib/errorMessages";
 import { logger } from "../../lib/logger";
+import { parseAgentTemplateLayerPayload } from "../../services/apiPayloadValidation";
 import { LayoutTemplate } from "@lucide/vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 import AgentTemplateDetailDrawer from "./AgentTemplateDetailDrawer.vue";
@@ -110,27 +105,17 @@ function versionOf(template: TemplateRow): string {
         : t("agentTemplates.versionLabel", { version: template.version });
 }
 
-/** Reject a malformed 200 envelope instead of collapsing it into an empty list. */
-function requireAgentTemplateLayerResponse(
-    value: AgentTemplateLayerResponse,
-): AgentTemplateLayerResponse {
-    if (!value || !Array.isArray(value.templates)) {
-        throw new Error("Invalid Agent template list response: templates must be an array");
-    }
-    return value;
-}
-
 async function loadList(): Promise<void> {
     listState.value = "loading";
     listError.value = "";
     try {
-        const response = requireAgentTemplateLayerResponse(
+        const response = parseAgentTemplateLayerPayload(
             await api.getAgentTemplates(
                 props.layer,
                 props.layer === "workspace" && props.workspaceId ? props.workspaceId : undefined,
             ),
         );
-        templates.value = response.templates as TemplateRow[];
+        templates.value = response.templates;
         listState.value = "ready";
         if (selectedId.value && !templates.value.some((row) => row.id === selectedId.value)) {
             closeManagement();

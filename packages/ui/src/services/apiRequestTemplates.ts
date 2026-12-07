@@ -1,5 +1,6 @@
 import { request } from "../composables/api";
 import { logger } from "../lib/logger";
+import { parseConfigWithMetaPayload } from "./apiPayloadValidation";
 
 export interface TemplateRef {
     // task-253：工作区层移除后，模板引用只可能在实例/用户两层。
@@ -110,10 +111,8 @@ export function probeTemplate(input: TemplateProbeInput) {
 }
 export async function readTemplateConfig(layer: TemplateRef["layer"]) {
     const query = new URLSearchParams({ layer, includeMeta: "true" });
-    const body = await request<{ entries?: Record<string, string> }>(
-        `/config/model-config?${query}`,
-    );
-    return body.entries ?? {};
+    const raw = await request<unknown>(`/config/model-config?${query}`);
+    return parseConfigWithMetaPayload(raw).entries;
 }
 /** task-253：只列实例 / 用户两层（工作区层调用已从 UI 移除）。 */
 export async function listVisibleTemplates(): Promise<TemplateOption[]> {

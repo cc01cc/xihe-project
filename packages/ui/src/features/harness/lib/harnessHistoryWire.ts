@@ -1,234 +1,77 @@
 import { request, workspaceHeaders } from "../../../composables/api";
 import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
+import {
+    parseHarnessCatalogPayload,
+    parseHarnessImportPayload,
+    parseHarnessSessionPayload,
+} from "../../../services/apiPayloadValidation";
+import type { components } from "../../../types/generated/openapi";
 
-export interface HarnessSourceView {
-    id: string;
-    sourceKind: string;
-    sourceId: string;
-    label: string;
-    formatFamily: string | null;
-    formatVersion: number | null;
-    adapterVersion: string | null;
-    detectionConfidence: string | null;
-    detectionEvidence: string | null;
-    unverified: boolean;
-    createdAt: string | null;
-    lastImportAt: string | null;
-}
+type HarnessWire = components["schemas"];
 
 export interface HarnessSourceOption {
     sourceKind: string;
     label: string;
 }
 
-export interface HarnessSessionView {
-    sessionId: string;
-    sourceKind: string;
-    sourceId: string | null;
-    sourceLabel: string | null;
-    sourceSessionId: string;
-    title: string | null;
-    cwdLabel: string | null;
-    startedAt: string | null;
-    endedAt: string | null;
-    visibility: string;
-    ownerPrincipalId: string;
-    lastImportedAt: string | null;
-    formatFamily: string | null;
-    formatVersion: number | null;
-    adapterVersion: string | null;
-    normalizedSchemaVersion: string | null;
-    completeness: string | null;
-    projectionDomain: string | null;
-    detectionConfidence: string | null;
-    detectionEvidence: string | null;
-    metadataOnly: boolean;
-    unverified: boolean;
-}
+export type HarnessSourceView = Omit<HarnessWire["HarnessHistorySource"], "createdAt"> & {
+    createdAt: string | null;
+};
 
-export interface HarnessDetectionView {
+export type HarnessSessionView = Omit<
+    HarnessWire["HarnessHistorySession"],
+    "sourceKind" | "sourceSessionId" | "visibility" | "ownerPrincipalId"
+> & {
+    sourceKind: string;
+    sourceSessionId: string;
+    visibility: NonNullable<HarnessWire["HarnessHistorySession"]["visibility"]>;
+    ownerPrincipalId: string;
+};
+
+export type HarnessDetectionView = Omit<
+    HarnessWire["HarnessHistoryDetection"],
+    "sourceSessionId" | "sourceKind" | "status"
+> & {
     sourceSessionId: string;
     sourceKind: string;
     status: string;
-    completeness: string | null;
-    formatFamily: string | null;
-    formatVersion: number | null;
-    adapterVersion: string | null;
-    normalizedSchemaVersion: string | null;
-    projectionDomain: string | null;
-    detectionConfidence: string | null;
-    detectionEvidence: string | null;
-    errorCode: string | null;
-    errorDetail: string | null;
-    eventCount: number;
-    chunkCount: number;
-    attachmentCount: number;
-    metadataOnly: boolean;
-    unverified: boolean;
-    startedAt: string | null;
-    finishedAt: string | null;
-}
+};
 
-export interface HarnessCatalogView {
+export type HarnessCatalogView = {
     generatedAt: string;
     sources: HarnessSourceView[];
     sessions: HarnessSessionView[];
     detections: HarnessDetectionView[];
-    stats: {
-        sourceCount: number;
-        sessionCount: number;
-        detectionCount: number;
-        metadataOnlyCount: number;
-        unverifiedCount: number;
-    };
-}
+    stats: HarnessWire["HarnessHistoryStats"];
+};
 
-export interface HarnessAttachmentView {
-    linkId: string;
-    fileId: string | null;
-    status: string;
-    sourceKind: string;
-    sourceRef: string;
-    originalName: string | null;
-    mimeType: string | null;
-    sizeBytes: number;
-    href: string | null;
-}
+export type HarnessAttachmentView = HarnessWire["HarnessHistoryAttachment"];
 
-export interface HarnessEventView {
-    eventId: string;
-    sequence: number;
-    role: string | null;
-    eventType: string | null;
-    toolName: string | null;
-    occurredAt: string | null;
-    contentText: string;
-    contentHash: string;
-    rawFileId: string | null;
-    chunkCount: number;
+export type HarnessEventView = Omit<HarnessWire["HarnessHistoryEvent"], "attachments"> & {
     attachments: HarnessAttachmentView[];
-}
+};
 
-export interface HarnessDshDetail {
-    sourceSessionId: string;
-    parentSessionId: string | null;
-    origin: string | null;
-    delegationDepth: number;
-    formatVersion: number;
-    adapterVersion: string;
-    normalizedSchemaVersion: string;
-    title: string | null;
-    cwdLabel: string | null;
-    startedAt: string | null;
-    endedAt: string | null;
-    agentPreset: string | null;
-    completeness: string;
-    edges: {
-        parentSessionId: string;
-        childSessionId: string;
-        relationType: string;
-        depth: number;
-        sourceSeq: number;
-    }[];
-    tasks: {
-        teamId: string;
-        taskId: string;
-        revision: number;
-        subject: string;
-        description: string;
-        status: string;
-        ownerId: string | null;
-        ownerName: string | null;
-        blockedBy: string;
-        writeScopes: string;
-        sourceSeqFirst: number;
-        sourceSeqLast: number;
-        deleted: boolean;
-    }[];
-    todos: {
-        snapshotSeq: number;
-        position: number;
-        content: string;
-        status: string;
-    }[];
-    subagents: {
-        childSessionId: string | null;
-        kind: string;
-        label: string | null;
-        mode: string | null;
-        edgeMatched: boolean;
-        sourceSeq: number;
-    }[];
-    approvals: {
-        approvalId: string | null;
-        asked: HarnessDshEventRef | null;
-        decided: HarnessDshEventRef | null;
-        paired: boolean;
-    }[];
-    jobs: {
-        jobId: string | null;
-        registered: HarnessDshEventRef | null;
-        settled: HarnessDshEventRef | null;
-        paired: boolean;
-    }[];
-    diffs: {
-        ref: string;
-        sourceSeq: number;
-        eventType: string;
-        toolName: string | null;
-        occurredAt: string | null;
-        summary: string;
-        payloadTruncated: boolean;
-    }[];
-}
+export type HarnessDshDetail = HarnessWire["HarnessHistoryDshDetail"];
+export type HarnessDshEventRef = HarnessWire["HarnessHistoryDshEventRef"];
 
-export interface HarnessDshEventRef {
-    sourceSeq: number;
-    eventType: string;
-    toolName: string | null;
-    occurredAt: string | null;
-    summary: string;
-    dataJson: string;
-    payloadTruncated: boolean;
-}
-
-export interface HarnessSessionDetailView {
+export type HarnessSessionDetailView = {
     session: HarnessSessionView;
     events: HarnessEventView[];
     dsh: HarnessDshDetail | null;
-    dshUnavailableReason: string | null;
-}
+    dshUnavailableReason: HarnessWire["HarnessHistorySessionDetail"]["dshUnavailableReason"];
+};
 
-export interface HarnessImportOutcome {
-    sourceSessionId: string;
-    status: string;
-    eventCount: number;
-    chunkCount: number;
-    attachmentCount: number;
-    errorCode: string | null;
-    errorDetail: string | null;
-}
+export type HarnessImportOutcome = HarnessWire["HarnessImportSessionOutcome"];
 
-export interface HarnessImportIssue {
-    sourceSessionId: string;
-    phase: string;
-    code: string;
-    detail: string;
-}
+export type HarnessImportIssue = HarnessWire["HarnessImportIssue"];
 
-export interface HarnessImportReport {
-    dryRun: boolean;
-    sourceKind: string;
-    listed: number;
-    imported: number;
-    skipped: number;
-    failed: number;
-    eventCount: number;
-    chunkCount: number;
-    attachmentCount: number;
+export type HarnessImportReport = Omit<
+    HarnessWire["HarnessImportReport"],
+    "outcomes" | "issues"
+> & {
     outcomes: HarnessImportOutcome[];
     issues: HarnessImportIssue[];
-}
+};
 
 export interface BrowseParams {
     sourceKind?: string;
@@ -255,7 +98,7 @@ function queryString(params: Record<string, string | number | undefined>): strin
 }
 
 export async function browseHarnessHistory(params: BrowseParams = {}): Promise<HarnessCatalogView> {
-    return request<HarnessCatalogView>(
+    const raw = await request<unknown>(
         `/harness/history${queryString({
             sourceKind: params.sourceKind,
             project: params.project,
@@ -267,18 +110,20 @@ export async function browseHarnessHistory(params: BrowseParams = {}): Promise<H
         })}`,
         { headers: scopedHeaders() },
     );
+    return parseHarnessCatalogPayload(raw);
 }
 
 export async function readHarnessSession(
     sessionId: string,
     includeDsh = true,
 ): Promise<HarnessSessionDetailView> {
-    return request<HarnessSessionDetailView>(
+    const raw = await request<unknown>(
         `/harness/history/sessions/${encodeURIComponent(sessionId)}${queryString({
             includeDsh: includeDsh ? "true" : "false",
         })}`,
         { headers: scopedHeaders() },
     );
+    return parseHarnessSessionPayload(raw);
 }
 
 export async function runHarnessImport(
@@ -289,8 +134,9 @@ export async function runHarnessImport(
         sourceKind,
         dryRun: dryRun ? "true" : "false",
     });
-    return request<HarnessImportReport>(`/harness/imports${query}`, {
+    const raw = await request<unknown>(`/harness/imports${query}`, {
         method: "POST",
         headers: scopedHeaders(),
     });
+    return parseHarnessImportPayload(raw);
 }
