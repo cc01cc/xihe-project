@@ -1,10 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { Socket } from "node:net";
 
 interface PackagedInstanceFixture {
     label: string;
     uiUrl: string;
     cpUrl: string;
+    agentUrl: string;
+    runtimeUrl: string;
     pgPort: number;
     token: string;
     workspaceId: string;
@@ -15,6 +17,8 @@ interface PackagedInstanceFixture {
 const REQUIRED_DUAL_ENV = [
     "XIHE_E2E_DUAL_A_UI_URL",
     "XIHE_E2E_DUAL_A_CP_URL",
+    "XIHE_E2E_DUAL_A_AGENT_URL",
+    "XIHE_E2E_DUAL_A_RUNTIME_URL",
     "XIHE_E2E_DUAL_A_PG_PORT",
     "XIHE_E2E_DUAL_A_TOKEN",
     "XIHE_E2E_DUAL_A_WORKSPACE_ID",
@@ -22,6 +26,8 @@ const REQUIRED_DUAL_ENV = [
     "XIHE_E2E_DUAL_A_FILE_ID",
     "XIHE_E2E_DUAL_B_UI_URL",
     "XIHE_E2E_DUAL_B_CP_URL",
+    "XIHE_E2E_DUAL_B_AGENT_URL",
+    "XIHE_E2E_DUAL_B_RUNTIME_URL",
     "XIHE_E2E_DUAL_B_PG_PORT",
     "XIHE_E2E_DUAL_B_TOKEN",
     "XIHE_E2E_DUAL_B_WORKSPACE_ID",
@@ -54,6 +60,8 @@ function readInstance(prefix: "A" | "B"): PackagedInstanceFixture {
         label: prefix,
         uiUrl: requiredEnv(`XIHE_E2E_DUAL_${prefix}_UI_URL`).replace(/\/+$/, ""),
         cpUrl: requiredEnv(`XIHE_E2E_DUAL_${prefix}_CP_URL`).replace(/\/+$/, ""),
+        agentUrl: requiredEnv(`XIHE_E2E_DUAL_${prefix}_AGENT_URL`).replace(/\/+$/, ""),
+        runtimeUrl: requiredEnv(`XIHE_E2E_DUAL_${prefix}_RUNTIME_URL`).replace(/\/+$/, ""),
         pgPort: port,
         token: requiredEnv(`XIHE_E2E_DUAL_${prefix}_TOKEN`),
         workspaceId: requiredEnv(`XIHE_E2E_DUAL_${prefix}_WORKSPACE_ID`),
@@ -86,6 +94,21 @@ async function expectPortOpen(port: number): Promise<void> {
     });
 }
 
+async function expectNoForeignCors(
+    request: APIRequestContext,
+    url: string,
+    foreignOrigin: string,
+): Promise<void> {
+    const response = await request.get(url, {
+        headers: { Origin: foreignOrigin },
+        failOnStatusCode: false,
+    });
+    expect(response.status(), `${url} returned ${await response.text()}`).toBeLessThan(500);
+    const allowOrigin = response.headers()["access-control-allow-origin"];
+    expect(allowOrigin, `${url} must not grant ${foreignOrigin}`).not.toBe("*");
+    expect(allowOrigin, `${url} must not grant ${foreignOrigin}`).not.toBe(foreignOrigin);
+}
+
 test.describe.configure({ mode: "serial", retries: 0 });
 
 test.describe("@host @packaged-dual task-2030 packaged A/B isolation", () => {
@@ -96,6 +119,8 @@ test.describe("@host @packaged-dual task-2030 packaged A/B isolation", () => {
         const b = readInstance("B");
         expect(a.uiUrl).not.toBe(b.uiUrl);
         expect(a.cpUrl).not.toBe(b.cpUrl);
+        expect(a.agentUrl).not.toBe(b.agentUrl);
+        expect(a.runtimeUrl).not.toBe(b.runtimeUrl);
         expect(a.pgPort).not.toBe(b.pgPort);
 
         for (const instance of [a, b]) {
@@ -103,13 +128,44 @@ test.describe("@host @packaged-dual task-2030 packaged A/B isolation", () => {
             expect(ui.status(), `${instance.label} UI: ${await ui.text()}`).toBe(200);
             const cp = await request.get(`${instance.cpUrl}/actuator/health`);
             expect(cp.status(), `${instance.label} CP: ${await cp.text()}`).toBe(200);
+            const agent = await request.get(`${instance.agentUrl}/internal/v1/agent/health`, {
+                failOnStatusCode: false,
+            });
+            expect(agent.status(), `${instance.label} Agent: ${await agent.text()}`).toBe(200);
+            const runtime = await request.get(`${instance.runtimeUrl}/health`, {
+                failOnStatusCode: false,
+            });
+            expect(runtime.status(), `${instance.label} Runtime: ${await runtime.text()}`).toBe(
+                200,
+            );
             await expectPortOpen(instance.pgPort);
         }
     });
 
-    test("A session and file ids fail closed on B", async ({ request }) => {
+    test("A origin receives no B CORS grant on cp/agent/runtime", async ({ request }) => {
         const a = readInstance("A");
         const b = readInstance("B");
+
+        await expectNoForeignCors(request, `${b.uiUrl}/`, a.uiUrl);
+        await expectNoForeignCors(request, `${b.cpUrl}/actuator/health`, a.uiUrl);
+        await expectNoForeignCors(request, `${b.agentUrl}/internal/v1/agent/health`, a.uiUrl);
+        await expectNoForeignCors(request, `${b.runtimeUrl}/health`, a.uiUrl);
+    });
+
+    test("A workspace, session and file ids fail closed on B", async ({ request }) => {
+        const a = readInstance("A");
+        const b = readInstance("B");
+
+        const ownWorkspace = await request.get(`${a.cpUrl}/api/v1/workspaces/${a.workspaceId}`, {
+            headers: instanceHeaders(a),
+        });
+        expect(ownWorkspace.status(), await ownWorkspace.text()).toBe(200);
+
+        const foreignWorkspace = await request.get(
+            `${b.cpUrl}/api/v1/workspaces/${a.workspaceId}`,
+            { headers: instanceHeaders(b) },
+        );
+        expect([403, 404]).toContain(foreignWorkspace.status());
 
         const ownSession = await request.get(`${a.cpUrl}/api/v1/sessions/${a.sessionId}`, {
             headers: instanceHeaders(a),
