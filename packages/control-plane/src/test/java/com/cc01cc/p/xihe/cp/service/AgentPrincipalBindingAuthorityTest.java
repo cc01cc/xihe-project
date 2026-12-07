@@ -63,10 +63,17 @@ class AgentPrincipalBindingAuthorityTest {
     }
 
     private AgentPrincipal principalCreatedBy(String createdBy) {
-        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(createdBy));
+        // LEAD 2026-12-07: a null createdBy is a legitimate fixture shape (system/orphan agent);
+        // UUID.fromString(null) throws before the authority is even exercised.
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(
+                createdBy == null ? primaryUserId() : UUID.fromString(createdBy));
         principal.setName("bl352subject");
         principal.setCreatedByUserId(createdBy);
         return principal;
+    }
+
+    private UUID primaryUserId() {
+        return actor;
     }
 
     private AgentPrincipalService.WorkspaceAgentView view(UUID id) {

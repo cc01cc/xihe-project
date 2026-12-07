@@ -523,10 +523,10 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         assertEquals(listRow, read.getBody(), "task-195: the single read is the list projection");
         // task-1002 (follow-up of task-974 / R35): the persona key joined the projection, so the
         // field set is pinned BY NAME (a bare `size() == 14` would let any key swap pass unnoticed).
-        java.util.Set<String> expectedKeys = java.util.Set.of(
-                "principalId", "name", "templateId", "templateName", "createdAt", "origin",
-                "defaultModelProvider", "defaultModelName", "allowedModels",
-                "disabledAt", "hooks", "contextPolicy", "systemPrompt");
+        java.util.Set<String> expectedKeys = java.util.Set.of("principalId", "name", "templateId",
+                "templateName", "createdAt", "origin", "defaultModelProvider", "defaultModelName",
+                "allowedModels", "disabledAt", "hooks", "contextPolicy", "systemPrompt",
+                "acceptsDelegation", "dataPartition", "contentVisibilityPolicy");
         assertEquals(expectedKeys, new java.util.LinkedHashSet<>(read.getBody().keySet()),
                 "the list/single projection field set: " + read.getBody());
         assertTrue(read.getBody().containsKey("systemPrompt"),
@@ -750,7 +750,6 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         assertNotNull(rows, "the response must be the frozen {principals:[...]} envelope");
         return rows;
     }
-
     private List<String> personalIds(List<Map<String, Object>> rows) {
         return rows.stream().map(item -> String.valueOf(item.get("principalId"))).toList();
     }
