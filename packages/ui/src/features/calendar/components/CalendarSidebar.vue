@@ -27,13 +27,12 @@ const props = defineProps<{
     subscriptions: CalendarSubscription[];
     members: CalendarMemberFilter;
     memberOptions: { principalId: string; label: string }[];
-    selectedCalendarId: string;
     newEventLabel?: string;
 }>();
+const selectedCalendarId = defineModel<string>("selectedCalendarId", { required: true });
 const emit = defineEmits<{
     selectDate: [date: Date];
     newEvent: [];
-    "update:selectedCalendarId": [calendarId: string];
     "toggle-subscription": [calendarId: string];
     "toggle-member": [principalId: string];
 }>();
@@ -60,9 +59,7 @@ const writableCalendars = computed(() => props.subscriptions.filter((row) => row
                 class="h-8 min-w-0 rounded border border-border bg-background px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 data-testid="calendar-create-calendar"
                 :value="selectedCalendarId"
-                @change="
-                    emit('update:selectedCalendarId', ($event.target as HTMLSelectElement).value)
-                "
+                @change="selectedCalendarId = ($event.target as HTMLSelectElement).value"
             >
                 <option
                     v-for="calendar in writableCalendars"
