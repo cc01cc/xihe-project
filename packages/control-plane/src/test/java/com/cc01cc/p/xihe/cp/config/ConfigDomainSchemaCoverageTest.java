@@ -1,8 +1,11 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
@@ -12,6 +15,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +42,8 @@ class ConfigDomainSchemaCoverageTest extends AbstractIntegrationTest {
 
     @Autowired
     private ConfigService configService;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void everyDomainHasExactlyOneSchemaFile() throws IOException {
@@ -52,6 +58,19 @@ class ConfigDomainSchemaCoverageTest extends AbstractIntegrationTest {
         assertEquals(Set.of(), withoutSchema,
                 "every domain must carry a schema after the task-1411 merge; a schema-less domain "
                         + "would let the generic path accept arbitrary keys");
+    }
+
+    @Test
+    void agentConfigSchemaDoesNotPublishRetiredTemplateKeys() throws IOException {
+        try (var input = new ClassPathResource("config-schemas/agent-config.json").getInputStream()) {
+            JsonNode schema = objectMapper.readTree(input);
+            JsonNode properties = schema.path("properties");
+            assertFalse(properties.has("presets"), "agent-config.presets is retired");
+            assertFalse(properties.has("templates"), "agent-config.templates is retired");
+            JsonNode definitions = schema.path("$defs");
+            assertTrue(definitions.isMissingNode() || definitions.isEmpty(),
+                    "the template-only $defs block must not survive: " + definitions);
+        }
     }
 
     @Test

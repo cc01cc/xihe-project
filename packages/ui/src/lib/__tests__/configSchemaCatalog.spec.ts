@@ -132,6 +132,11 @@ describe("生成物与 CP 真源", () => {
         // description 原样带出（中文 label 不在本模块）。
         expect(fieldOf("model-config", "modelParams")?.description).toBeTruthy();
     });
+
+    it("agent-config 不再暴露已退役的模板文档键", () => {
+        expect(fieldOf("agent-config", "presets")).toBeUndefined();
+        expect(fieldOf("agent-config", "templates")).toBeUndefined();
+    });
 });
 
 describe("漂移门 (--check)", () => {
