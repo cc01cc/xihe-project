@@ -132,9 +132,7 @@ test.describe("Chat", () => {
         const created = page.waitForResponse(
             (response) =>
                 response.request().method() === "POST" &&
-                /\/api\/v1\/workspaces\/[^/]+\/sessions$/.test(
-                    new URL(response.url()).pathname,
-                ) &&
+                /\/api\/v1\/workspaces\/[^/]+\/sessions$/.test(new URL(response.url()).pathname) &&
                 response.status() === 201,
         );
         await agentlessCreate.click();
@@ -142,9 +140,7 @@ test.describe("Chat", () => {
 
         await expect(page).toHaveURL(
             (url) =>
-                url.pathname.startsWith(
-                    "/workbench/11111111-1111-4111-8111-111111111111/session/",
-                ),
+                url.pathname.startsWith("/workbench/11111111-1111-4111-8111-111111111111/session/"),
             { timeout: EXPECT_TIMEOUT_MS },
         );
         await expect(page.getByTestId("sidebar-session-list")).toBeVisible({
