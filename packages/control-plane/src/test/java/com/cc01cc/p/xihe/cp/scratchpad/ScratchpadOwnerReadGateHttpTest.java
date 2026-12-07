@@ -126,9 +126,10 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals("", response.getBody().get("bodyMarkdown"));
         assertEquals(true, response.getBody().get("masked"));
         assertEquals("owner_content_with_consent", response.getBody().get("maskedReason"));
-        assertEquals(Map.of("lines", 0, "nonEmptyLines", 0, "paragraphs", 0,
-                        "codePoints", 0, "utf8Bytes", 0),
-                response.getBody().get("status"));
+        Map<String, Object> zeroStats = Map.of("lines", 0, "nonEmptyLines", 0, "paragraphs", 0,
+                "codePoints", 0, "utf8Bytes", 0);
+        assertEquals(zeroStats, response.getBody().get("stats"));
+        assertEquals(zeroStats, response.getBody().get("status"));
         assertFalse(response.getBody().toString().contains("must not leave the server"));
         assertEquals(0, ownerReadAudits());
         assertEquals(0, ownerNotices(targetA, notebookId));

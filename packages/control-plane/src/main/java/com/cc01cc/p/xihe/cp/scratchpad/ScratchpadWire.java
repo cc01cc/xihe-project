@@ -198,13 +198,16 @@ final class ScratchpadWire {
         if (masked) {
             result.put("bodyMarkdown", "");
             // The metadata view derives line/paragraph/byte counts from the Markdown. Those are
-            // still body-derived facts, so a masked row must not expose them either.
-            result.put("status", Map.of(
+            // still body-derived facts, so neither the stats nor their status copy may expose
+            // the masked document's shape.
+            Map<String, Object> zeroStats = Map.of(
                     "lines", 0,
                     "nonEmptyLines", 0,
                     "paragraphs", 0,
                     "codePoints", 0,
-                    "utf8Bytes", 0));
+                    "utf8Bytes", 0);
+            result.put("stats", zeroStats);
+            result.put("status", zeroStats);
         }
         return result;
     }
