@@ -53,6 +53,7 @@ export interface PackagedPortsDocument {
 export interface PackagedLaneOptions {
     instance: string;
     root: string;
+    dataRoot?: string;
     stage: string;
     portBase: number;
     build: boolean;
@@ -266,11 +267,21 @@ export function isFirstRunPending(payload: unknown): boolean {
  * instance directory (`instances/<slug>/secrets`), not the global LOCALAPPDATA/Xihe root.
  * Read the manifest so the lane proves the real write location instead of a stale path.
  */
-export function resolveInstanceDataRoot(localAppData: string, instance?: string): string {
-    const dataRoot = instanceDataRoot(localAppData, instance);
+export function resolveInstanceDataRoot(
+    localAppData: string,
+    instance?: string,
+    explicitDataRoot?: string,
+): string {
+    const dataRoot =
+        explicitDataRoot === undefined
+            ? instanceDataRoot(localAppData, instance)
+            : resolve(explicitDataRoot);
     const manifestPath = resolve(dataRoot, "instance.json");
     if (!existsSync(manifestPath)) {
-        throw new Error(`instance manifest missing: ${manifestPath}`);
+        throw new Error(
+            `instance manifest missing: ${manifestPath}` +
+                (explicitDataRoot === undefined ? "" : " (from --data-root)"),
+        );
     }
     return dataRoot;
 }

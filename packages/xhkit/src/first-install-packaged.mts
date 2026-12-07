@@ -45,6 +45,7 @@ const STOP_TIMEOUT_MS = 90_000;
 
 interface CliOptions extends PackagedLaneOptions {
     rootProvided: boolean;
+    dataRoot?: string;
     noSpec: boolean;
 }
 
@@ -75,6 +76,7 @@ goldpath-first-install.spec.ts and always stops the stack.
 Options:
   --instance <id>              packaged instance id (default: default)
   --root <dir>                 isolated root outside the checkout
+  --data-root <dir>            explicit instance data root (default <root>/localappdata/Xihe/instances/<id>)
   --stage <dir>                explicit packaged stage (default <root>/pkg/stage)
   --port-base <n>              first of five contiguous ports
   --reuse-stage                do not rebuild the stage
@@ -105,6 +107,7 @@ function requireValue(argv: string[], index: number, flag: string): string {
 
 export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
     let root: string | undefined;
+    let dataRoot: string | undefined;
     let stage: string | undefined;
     let portBase: number | undefined;
     let instance: string | undefined;
@@ -130,6 +133,10 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
         switch (token) {
             case "--root":
                 root = requireValue(argv, index, token);
+                index += 1;
+                break;
+            case "--data-root":
+                dataRoot = requireValue(argv, index, token);
                 index += 1;
                 break;
             case "--instance":
@@ -229,6 +236,7 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
     return {
         instance: resolvedInstance,
         root: resolvedRoot,
+        ...(dataRoot === undefined ? {} : { dataRoot: resolve(dataRoot) }),
         stage: resolve(stage ?? join(resolvedRoot, "pkg", "stage")),
         portBase: portBase ?? 0,
         build: !reuseStage,
@@ -494,7 +502,11 @@ async function waitForFirstRunReady(input: {
         isFirstRunPending,
     );
     if (!isFirstRunPending(status)) throw new Error("first-run status did not report pending=true");
-    const resolvedDataRoot = resolveInstanceDataRoot(input.localAppData, input.instance);
+    const resolvedDataRoot = resolveInstanceDataRoot(
+        input.localAppData,
+        input.instance,
+        input.dataRoot,
+    );
     requireFile(instanceSecretPath(resolvedDataRoot, "first-run.pending"), "first-run.pending");
     requireFile(
         instanceSecretPath(resolvedDataRoot, "admin-credentials.json"),
@@ -529,7 +541,11 @@ async function runOne(input: {
 }> {
     const label = `${input.coverage.locale}/${input.coverage.viewport}`;
     const localAppData = coverageLocalAppData(input.options.root, input.coverage);
-    const dataRoot = instanceDataRoot(localAppData, input.options.instance);
+    // Keep the root reused across locale/viewport coverage in the same instance, but let a
+    // caller supply an explicit absolute data root for A/B packaged isolation. The launcher
+    // and `waitForFirstRunReady` still read `instance.json`, never a guessed path.
+    const dataRoot =
+        input.options.dataRoot ?? instanceDataRoot(localAppData, input.options.instance);
     if (existsSync(dataRoot)) {
         throw new Error(`refusing to reuse data root ${dataRoot}; use a new --root`);
     }
@@ -675,10 +691,9 @@ async function main(argv: string[]): Promise<number> {
         instance: options.instance,
         root: options.root,
         stage: options.stage,
-        dataRoot: instanceDataRoot(
-            coverageLocalAppData(options.root, coverage[0]!),
-            options.instance,
-        ),
+        dataRoot:
+            options.dataRoot ??
+            instanceDataRoot(coverageLocalAppData(options.root, coverage[0]!), options.instance),
         ports: null,
         firstRunPending: false,
         specRan: false,

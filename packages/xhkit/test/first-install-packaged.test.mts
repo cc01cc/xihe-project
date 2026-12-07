@@ -239,11 +239,21 @@ test("CLI keeps the default paths and isolates a custom instance lane", () => {
     assert.equal(base.instance, "default");
     assert.equal(base.root, "G:\\zeotmp\\xh-first-install\\run");
     assert.equal(base.stage, "G:\\zeotmp\\xh-first-install\\run\\pkg\\stage");
+    assert.equal(base.dataRoot, undefined);
 
     const custom = parseCliOptions(["--instance", "alpha", "--no-spec"], "run");
     assert.equal(custom.instance, "alpha");
     assert.equal(custom.root, "G:\\zeotmp\\xh-first-install\\run\\instances\\alpha");
     assert.equal(custom.stage, `${custom.root}\\pkg\\stage`);
+    assert.equal(custom.dataRoot, undefined);
+
+    const explicit = parseCliOptions(
+        ["--instance", "beta", "--data-root", "G:\\zeotmp\\beta-data", "--no-spec"],
+        "run",
+    );
+    assert.equal(explicit.instance, "beta");
+    assert.equal(explicit.dataRoot, "G:\\zeotmp\\beta-data");
+    assert.notEqual(explicit.root, "G:\\zeotmp\\beta-data");
 });
 
 test("instance data root resolves only the requested manifest", (t) => {
@@ -269,5 +279,27 @@ test("instance data root resolves only the requested manifest", (t) => {
     assert.throws(
         () => resolveInstanceDataRoot(localAppData, "missing"),
         /instance manifest missing/,
+    );
+});
+
+test("explicit --data-root selects the manifest instead of instances/default", (t) => {
+    const localAppData = mkdtempSync(join(tmpdir(), "xh-instance-explicit-root-"));
+    t.after(() => rmSync(localAppData, { recursive: true, force: true }));
+    const explicit = join(localAppData, "Xihe", "instances", "alpha");
+    mkdirSync(explicit, { recursive: true });
+    writeFileSync(
+        join(explicit, "instance.json"),
+        `${JSON.stringify({ dataRoot: explicit }, null, 2)}\n`,
+        "utf8",
+    );
+    assert.equal(resolveInstanceDataRoot(localAppData, "alpha", explicit), explicit);
+    assert.equal(
+        instanceDataRoot(localAppData, "default"),
+        join(localAppData, "Xihe", "instances", "default"),
+    );
+    const missing = join(localAppData, "Xihe", "instances", "missing");
+    assert.throws(
+        () => resolveInstanceDataRoot(localAppData, "default", missing),
+        /instance manifest missing: .*missing.*--data-root/,
     );
 });
