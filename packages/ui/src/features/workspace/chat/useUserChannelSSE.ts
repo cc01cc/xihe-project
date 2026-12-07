@@ -27,6 +27,7 @@ import {
     type SharedLeaderDeps,
     type SharedLeaderRole,
 } from "@/composables/useSharedEventLeader";
+import { createParser } from "eventsource-parser";
 import type { Ref } from "vue";
 import { SSE_SUBSCRIBER_LIMIT_CODES } from "../composables/sseSubscriberLimit";
 import { EventKeys } from "./eventKeys";
@@ -39,37 +40,22 @@ export interface SseFrame {
 /**
  * Incremental `text/event-stream` parser: chunks may split anywhere (even mid-frame), so the caller
  * feeds decoded strings and receives only complete frames.
+ *
+ * The wire grammar is owned by the dependency-free `eventsource-parser`; this adapter only maps its
+ * optional event name to our existing `message` default. Reconnect policy, ids and retry stay with
+ * this client, which deliberately does not opt into `onId`/`onRetry`.
  */
 export function createSseFrameParser(): (chunk: string) => SseFrame[] {
-    let buffer = "";
+    const frames: SseFrame[] = [];
+    const parser = createParser({
+        onEvent(event) {
+            frames.push({ event: event.event ?? "message", data: event.data });
+        },
+    });
     return (chunk: string): SseFrame[] => {
-        buffer += chunk;
-        const frames: SseFrame[] = [];
-        let separator = buffer.indexOf("\n\n");
-        while (separator >= 0) {
-            const raw = buffer.slice(0, separator);
-            buffer = buffer.slice(separator + 2);
-            const frame = parseFrame(raw);
-            if (frame) frames.push(frame);
-            separator = buffer.indexOf("\n\n");
-        }
-        return frames;
+        parser.feed(chunk);
+        return frames.splice(0);
     };
-}
-
-function parseFrame(raw: string): SseFrame | null {
-    let event = "message";
-    const data: string[] = [];
-    for (const line of raw.split("\n")) {
-        if (line.startsWith(":")) continue;
-        if (line.startsWith("event:")) {
-            event = line.slice("event:".length).trim();
-        } else if (line.startsWith("data:")) {
-            data.push(line.slice("data:".length).trimStart());
-        }
-    }
-    if (data.length === 0) return null;
-    return { event, data: data.join("\n") };
 }
 
 export interface UserChannelSseOptions {

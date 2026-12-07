@@ -299,28 +299,47 @@ describe("useWorkspaceSSE", () => {
         expect(useWorkspaceConnectionStore().subscribed).toBe(false);
     });
 
-    it("keeps the upstream for the next page during the release grace", async () => {
+    it("stops the old upstream during grace and drops its late events after the next page starts", async () => {
         __setWorkspaceSseReleaseGraceMsForTests(20_000);
-        const first = mountSseProbe("ws-grace");
+        const onEvent = vi.fn<NonNullable<WorkspaceSSEOptions["onEvent"]>>();
+        const first = mountSseProbe("ws-grace", { onEvent });
+        await flushPromises();
         await flushPromises();
         expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
+        const oldStream = vi.mocked(chatTransport.sendMessages).mock.calls[0]![1];
 
         first.wrapper.unmount();
         await flushPromises();
-        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
+        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-grace");
 
-        const second = mountSseProbe("ws-grace");
+        const second = mountSseProbe("ws-grace", { onEvent });
         await flushPromises();
         await flushPromises();
-        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
-        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(2);
+
+        // 真实定时器下让旧连接有充分机会迟到；generation 闸门必须把它挡在 hub 之外。
+        await oldStream.onmessage?.({
+            id: "late-1",
+            event: "file_changed",
+            data: JSON.stringify({
+                workspaceId: "ws-grace",
+                sequence: 1,
+                kind: "file_changed",
+                path: "late.ts",
+                changeType: "modified",
+                source: "runtime",
+            }),
+        });
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        expect(onEvent).not.toHaveBeenCalled();
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(2);
 
         second.wrapper.unmount();
         await flushPromises();
-        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-grace");
+        expect(chatTransport.stop).toHaveBeenCalledTimes(2);
     });
 
-    it("hands the same-workspace connection to the next page without aborting it", async () => {
+    it("reuses the same-workspace hub for an immediate handoff with a fresh upstream", async () => {
         const first = mountSseProbe("ws-handoff");
         await flushPromises();
 
@@ -329,12 +348,12 @@ describe("useWorkspaceSSE", () => {
         await flushPromises();
         await flushPromises();
 
-        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(1);
-        expect(chatTransport.stop).not.toHaveBeenCalledWith("workspace:ws-handoff");
+        expect(chatTransport.sendMessages).toHaveBeenCalledTimes(2);
+        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-handoff");
 
         second.wrapper.unmount();
         await flushPromises();
-        expect(chatTransport.stop).toHaveBeenCalledWith("workspace:ws-handoff");
+        expect(chatTransport.stop).toHaveBeenCalledTimes(2);
     });
 
     it("aborts the outgoing workspace immediately when the route moves to another workspace", async () => {

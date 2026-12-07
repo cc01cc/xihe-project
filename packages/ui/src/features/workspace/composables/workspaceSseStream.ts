@@ -30,6 +30,8 @@ export function openWorkspaceSseStream(
     const id = target.workspaceId;
     const channel = workspaceSseChannel(id);
     const key = `workspace:${id}`;
+    let active = true;
+    const isActive = () => active && target.isActive();
     const headers: Record<string, string> = {
         ...workspaceHeaders(id),
         Accept: "text/event-stream",
@@ -43,7 +45,7 @@ export function openWorkspaceSseStream(
             url: `/api/v1/workspaces/${encodeURIComponent(id)}/events`,
             headers,
             onopen: async (response) => {
-                if (!target.isActive()) return;
+                if (!isActive()) return;
                 if (!response.ok) {
                     try {
                         await apiErrorFromResponse(response);
@@ -63,7 +65,7 @@ export function openWorkspaceSseStream(
                 clearSseSubscriberLimit(undefined, channel);
             },
             onmessage: async (message) => {
-                if (!target.isActive()) return;
+                if (!isActive()) return;
                 let payload: unknown;
                 try {
                     payload = JSON.parse(message.data) as unknown;
@@ -86,25 +88,28 @@ export function openWorkspaceSseStream(
                 target.emit(event);
             },
             onerror: (error) => {
-                if (!target.isActive()) return;
+                if (!isActive()) return;
                 context.setConnected(false);
                 const code = error instanceof ApiError ? (error.problem.code ?? null) : null;
                 target.onConnectionError(error.message, code);
                 reportSseSubscriberLimit(code, channel);
             },
             onclose: () => {
-                if (!target.isActive()) return;
+                if (!isActive()) return;
                 context.setConnected(false);
             },
         })
         .catch((error: unknown) => {
-            if (!target.isActive()) return;
+            if (!isActive()) return;
             context.setConnected(false);
             const code = error instanceof ApiError ? (error.problem.code ?? null) : null;
             target.onConnectionError(error instanceof Error ? error.message : String(error), code);
             reportSseSubscriberLimit(code, channel);
         });
     return {
-        close: () => chatTransport.stop(key),
+        close: () => {
+            active = false;
+            chatTransport.stop(key);
+        },
     };
 }

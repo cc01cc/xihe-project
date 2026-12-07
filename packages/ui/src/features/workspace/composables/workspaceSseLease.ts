@@ -54,10 +54,10 @@ interface WorkspaceSseHub {
  * Last-subscriber release grace.
  *
  * A workspace page handoff can outlive one microtask (route teardown, async setup, drawer
- * transition). Disposing immediately makes the next page open a second upstream while CP
- * still counts the first until its 15 s heartbeat notices the closed client. Rapid page
- * switches then exhaust `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT` (8) even though only one tab
- * is open. Keep the same hub (and upstream) briefly so the next page joins it instead.
+ * transition). Keep the hub metadata briefly so the next page reuses the same workspace/leader
+ * identity, but stop the old upstream immediately: a page that has no subscribers must never keep
+ * reconnecting with its previous workspace headers. The next page starts a fresh stream from the
+ * retained hub instead of leaking the old one for the grace period.
  */
 export const WORKSPACE_SSE_RELEASE_GRACE_MS = 20_000;
 let workspaceSseReleaseGraceMs = WORKSPACE_SSE_RELEASE_GRACE_MS;
@@ -138,7 +138,11 @@ function openHubWorkspaceStream(hub: WorkspaceSseHub, context: SharedLeaderConne
 }
 
 function startWorkspaceSseHub(hub: WorkspaceSseHub, leaderDeps?: SharedLeaderDeps): void {
-    if (hub.disposed || hub.subscribers.size === 0 || hub.leader) return;
+    if (hub.disposed || hub.subscribers.size === 0) return;
+    if (hub.leader) {
+        hub.leader.start();
+        return;
+    }
     const scope = effectScope(true);
     hub.scope = scope;
     const createdLeader = scope.run(() => {
@@ -286,6 +290,9 @@ function releaseWorkspaceSseHub(hub: WorkspaceSseHub, subscriber: WorkspaceSseSu
     if (hub.subscribers.size === 0) {
         clearSseSubscriberLimit(undefined, workspaceSseChannel(hub.id));
         if (activeWorkspaceSseHub === hub) hub.connectionStore?.reset();
+        // Grace retains the hub identity, never an upstream that can reconnect with the old
+        // workspace headers. `startWorkspaceSseHub` restarts this same leader for the next page.
+        hub.leader?.stop();
         scheduleWorkspaceSseHubDispose(hub);
         return;
     }

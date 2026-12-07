@@ -124,10 +124,14 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
     await page.waitForTimeout(1500);
 
     const onStandalone = rows.slice(boundary);
+    const workspaceEventStreamsOnStandalone = onStandalone.filter((row) =>
+        /^\/api\/v1\/workspaces\/[^/]+\/events(?:\?|$)/.test(row.path),
+    );
     const out = {
         baselineToStandaloneBoundary: boundary,
         standaloneRouteRequests: onStandalone,
         withNonEmptyWorkspaceHeader: onStandalone.filter((row) => row.workspaceHeader !== ""),
+        workspaceEventStreamsOnStandalone,
         workspaceScopedReadsOnStandalone: onStandalone.filter(
             (row) => /^\/api\/v1\/sessions\/[^/]+$/.test(row.path) && row.workspaceHeader !== "",
         ),
@@ -137,11 +141,14 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
 
     // 底线判据：独立会话页上不得有「带非空工作区头的 session 详情读」（585 的 404 形态）。
     expect(out.workspaceScopedReadsOnStandalone, "独立会话页不得带工作区头读会话详情").toEqual([]);
+    // G11：旧工作区 SSE 不得在租约释放后继续重连；浏览器真实 timer 下必须归零。
+    expect(workspaceEventStreamsOnStandalone, "独立会话页不得继续重连旧工作区 SSE").toEqual([]);
     console.log(
         "WSLESS_AUDIT " +
             JSON.stringify({
                 n: onStandalone.length,
                 withHeader: out.withNonEmptyWorkspaceHeader.length,
+                workspaceEventStreams: workspaceEventStreamsOnStandalone.length,
                 out: OUT,
             }),
     );

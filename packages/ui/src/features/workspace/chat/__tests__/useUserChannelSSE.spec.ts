@@ -38,6 +38,61 @@ describe("useUserChannelSSE", () => {
         expect(frames[1]).toEqual({ event: "participant_notified", data: '{"sessionId":"s"}' });
     });
 
+    it("handles BOM, CRLF, comments, multi-line data and an event block split across chunks", () => {
+        const parse = createSseFrameParser();
+
+        expect(parse("\uFEFF: keep-alive\r")).toEqual([]);
+        expect(parse("\nevent: participant_notified\r")).toEqual([]);
+        expect(parse("\nid: event-7\r\nretry: 5000\r\ndata: first line\r")).toEqual([]);
+        expect(parse("\ndata: second line\r")).toEqual([]);
+        expect(parse("\n")).toEqual([]);
+        expect(parse("\n")).toEqual([
+            {
+                event: "participant_notified",
+                data: "first line\nsecond line",
+            },
+        ]);
+    });
+
+    it("does not dispatch an event block before its blank-line terminator", () => {
+        const parse = createSseFrameParser();
+
+        expect(parse("event: connected\ndata: {}")).toEqual([]);
+        expect(parse("\n")).toEqual([]);
+        expect(parse("\n")).toEqual([{ event: "connected", data: "{}" }]);
+    });
+
+    it("keeps client backoff and no-replay semantics when the server sends id/retry fields", async () => {
+        const delays: number[] = [];
+        const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+            const headers = new Headers(init?.headers);
+            expect(headers.has("Last-Event-ID")).toBe(false);
+            return new Response(
+                streamOf([
+                    "id: event-7\nretry: 5000\nevent: participant_notified\n" +
+                        'data: {"sessionId":"s-1","participantId":"p-1"}\n\n',
+                ]),
+                { status: 200 },
+            );
+        });
+        const client = createUserChannelSse({
+            getToken: () => "token-1",
+            onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
+            fetchImpl,
+            schedule: (_callback, delayMs) => {
+                delays.push(delayMs);
+                return delays.length;
+            },
+            cancel: () => undefined,
+        });
+
+        client.start();
+        await vi.waitFor(() => expect(delays).toEqual([1_000]));
+
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+        client.dispose();
+    });
+
     it("dispatches participant_notified and user_question, ignores unknown events", async () => {
         const onNotified = vi.fn<(sessionId: string, participantId: string) => void>();
         const onQuestion = vi.fn<(questionId: string, sessionId: string, state: string) => void>();
