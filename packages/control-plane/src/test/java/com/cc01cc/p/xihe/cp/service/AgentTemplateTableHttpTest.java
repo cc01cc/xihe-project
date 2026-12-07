@@ -23,6 +23,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 import java.util.Map;
 import java.util.UUID;
@@ -60,6 +61,7 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
 
     @BeforeEach
     void fixture() throws Exception {
+        restClient.setRequestFactory(new JdkClientHttpRequestFactory());
         User owner = users.saveAndFlush(new User(
                 "tpl-table-" + UUID.randomUUID() + "@test.com", "hash", "Template table owner"));
         ownerId = owner.getId();
@@ -235,6 +237,69 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
+    void editPublishesANewVersionAndMakesTheOldRowReadOnly() throws Exception {
+        Map<String, Object> patch = Map.of("systemPrompt", "You are a fixture template v2.");
+        ResponseEntity<Map> edited = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId), HttpMethod.PATCH,
+                new HttpEntity<>(mapper.writeValueAsString(patch), bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, edited.getStatusCode(), String.valueOf(edited.getBody()));
+        UUID nextId = UUID.fromString((String) edited.getBody().get("id"));
+        assertEquals(2, edited.getBody().get("version"));
+        assertEquals(AgentTemplate.STATUS_ACTIVE, templates.findById(nextId).orElseThrow().getStatus());
+        assertEquals(AgentTemplate.STATUS_ARCHIVED,
+                templates.findById(templateId).orElseThrow().getStatus());
+
+        ResponseEntity<Map> readonly = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId), HttpMethod.PATCH,
+                new HttpEntity<>(mapper.writeValueAsString(patch), bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.CONFLICT, readonly.getStatusCode(), String.valueOf(readonly.getBody()));
+        assertEquals("AGENT_TEMPLATE_ARCHIVED", readonly.getBody().get("code"));
+    }
+
+    @Test
+    void archivedTemplateIsHiddenByDefaultAndCannotCreateAgents() throws Exception {
+        ResponseEntity<Map> archived = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId + "/archive"), HttpMethod.POST,
+                new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, archived.getStatusCode(), String.valueOf(archived.getBody()));
+
+        ResponseEntity<Map> activeOnly = restClient.exchange(
+                url("/api/v1/agent-templates?layer=user"), HttpMethod.GET,
+                new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, activeOnly.getStatusCode(), String.valueOf(activeOnly.getBody()));
+        assertEquals(0, ((java.util.List<?>) activeOnly.getBody().get("templates")).size());
+
+        ResponseEntity<Map> withArchived = restClient.exchange(
+                url("/api/v1/agent-templates?layer=user&includeArchived=true"), HttpMethod.GET,
+                new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(1, ((java.util.List<?>) withArchived.getBody().get("templates")).size());
+
+        ResponseEntity<Map> created = restClient.exchange(
+                url("/api/v1/agent-principals"), HttpMethod.POST,
+                new HttpEntity<>(mapper.writeValueAsString(Map.of(
+                        "name", "ArchivedTemplateAgent",
+                        "templateId", templateId.toString())), bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.CONFLICT, created.getStatusCode(), String.valueOf(created.getBody()));
+        assertEquals("AGENT_TEMPLATE_ARCHIVED", created.getBody().get("code"));
+    }
+
+    @Test
+    void saveAsTemplateWithTheSameNameKeepsExactlyOneActiveVersion() throws Exception {
+        AgentPrincipal source = createSourcePrincipal();
+        Map<String, Object> body = Map.of("name", "table-template", "scope", "user",
+                "scopeId", ownerId.toString());
+        ResponseEntity<Map> saved = restClient.exchange(
+                url("/api/v1/agent-principals/" + source.getId() + "/save-as-template"),
+                HttpMethod.POST,
+                new HttpEntity<>(mapper.writeValueAsString(body), bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.CREATED, saved.getStatusCode(), String.valueOf(saved.getBody()));
+        assertEquals(2, saved.getBody().get("version"));
+        assertEquals(1, templates.findActiveVersions(
+                AgentTemplate.SCOPE_USER, ownerId, "table-template").size(),
+                "same-name save-as-template must not leave two active rows");
+    }
+
+    @Test
     void archiveRecordsHowManyPrincipalsStillReferenceIt() throws Exception {
         AgentPrincipal referenced = createSourcePrincipal();
         ResponseEntity<Map> archived = restClient.exchange(
@@ -247,6 +312,17 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
         AgentPrincipal stillThere = principals.findById(referenced.getId()).orElseThrow();
         assertEquals(templateId.toString(), stillThere.getTemplateId());
         assertNotNull(stillThere.getTemplateSnapshot());
+    }
+
+    @Test
+    void thereIsNoHardDeleteRouteForATemplate() {
+        ResponseEntity<Map> deleted = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId), HttpMethod.DELETE,
+                new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, deleted.getStatusCode(),
+                String.valueOf(deleted.getBody()));
+        assertTrue(templates.findById(templateId).isPresent(),
+                "a template is archived, never hard-deleted");
     }
 
     private void addGrant(String actionClass, String resource) throws Exception {

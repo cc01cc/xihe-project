@@ -51,7 +51,9 @@ public class AgentTemplateController {
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(value = "layer", required = false) String layer,
-                                  @RequestParam(value = "workspaceId", required = false) String workspaceId) {
+                                  @RequestParam(value = "workspaceId", required = false) String workspaceId,
+                                  @RequestParam(value = "includeArchived", required = false,
+                                          defaultValue = "false") boolean includeArchived) {
         if (layer == null || !LAYERS.contains(layer)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
                     "INVALID_REQUEST", "layer must be one of instance, user, workspace");
@@ -77,7 +79,8 @@ public class AgentTemplateController {
         }
         try {
             AgentTemplateService.TemplateListView view = agentTemplateService.listForCaller(
-                    actorUserId, layer, "workspace".equals(layer) ? workspaceUuid : null);
+                    actorUserId, layer, "workspace".equals(layer) ? workspaceUuid : null,
+                    includeArchived);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("layer", view.layer());
             body.put("workspaceId", view.workspaceId() == null ? null : view.workspaceId().toString());
@@ -85,6 +88,62 @@ public class AgentTemplateController {
             return ResponseEntity.ok(body);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-1926: the read-only diff a caller must inspect before confirming a sync. The response
+     * carries no write side effect and names every protected field (permissions) explicitly.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{templateId}/sync-diff")
+    public ResponseEntity<?> syncDiff(@PathVariable String templateId,
+                                      @RequestParam("principalId") String principalId) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        try {
+            return ResponseEntity.ok(agentTemplateService.previewSync(
+                    actorUserId, parseUuid(templateId), parseUuid(principalId)));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (com.cc01cc.p.xihe.cp.config.ConfigService.ConfigAccessException e) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    e.getMessage());
+        }
+    }
+
+    /** task-1926: the explicit confirmation write; the token comes from the preview response. */
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/{templateId}/sync")
+    public ResponseEntity<?> sync(@PathVariable String templateId,
+                                  @RequestBody(required = false) Map<String, Object> body) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        Object principalId = body == null ? null : body.get("principalId");
+        Object confirmToken = body == null ? null : body.get("confirmToken");
+        if (!(principalId instanceof String principal) || principal.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "principalId is required");
+        }
+        if (!(confirmToken instanceof String token) || token.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                    "AGENT_TEMPLATE_SYNC_CONFIRMATION_REQUIRED",
+                    "confirmToken from the sync-diff response is required");
+        }
+        try {
+            return ResponseEntity.ok(agentTemplateService.applySync(
+                    actorUserId, parseUuid(templateId), parseUuid(principal), token));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (com.cc01cc.p.xihe.cp.config.ConfigService.ConfigAccessException e) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    e.getMessage());
         }
     }
 

@@ -1,7 +1,9 @@
 package com.cc01cc.p.xihe.cp.repository;
 
 import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,9 +24,24 @@ public interface AgentTemplateRepository extends JpaRepository<AgentTemplate, UU
 
     List<AgentTemplate> findByScopeAndScopeIdOrderByCreatedAtAsc(String scope, UUID scopeId);
 
+    List<AgentTemplate> findByScopeAndScopeIdIsNullAndStatusOrderByCreatedAtAsc(
+            String scope, String status);
+
+    List<AgentTemplate> findByScopeAndScopeIdAndStatusOrderByCreatedAtAsc(
+            String scope, UUID scopeId, String status);
+
     Optional<AgentTemplate> findByScopeAndScopeIdIsNullAndId(String scope, UUID id);
 
     Optional<AgentTemplate> findByScopeAndScopeIdAndId(String scope, UUID scopeId, UUID id);
+
+    /**
+     * task-1926: version writes lock the live row before reading max(version), so two editors of
+     * the same template cannot both publish `version + 1`. A different template name is unaffected
+     * because the lock is on the row being edited, not on the whole table.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from AgentTemplate t where t.id = :id")
+    Optional<AgentTemplate> findByIdForUpdate(@Param("id") UUID id);
 
     /** Newest active version of one template name in one scope; `save-as-template` uses this. */
     @Query("select t from AgentTemplate t where t.scope = :scope"

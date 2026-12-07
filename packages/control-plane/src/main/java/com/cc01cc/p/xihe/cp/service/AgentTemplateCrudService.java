@@ -38,6 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -152,81 +153,123 @@ public class AgentTemplateCrudService {
         row.setCreatedBy(actorId);
         requirePresetInScope(scope, row.getPresetId());
         rules.requireAtomsWithinGrants(actorId, scope, row.getDefaultGrants());
-        row.setVersion(1);
+        if (!templates.findActiveVersions(scope.name(), scope.id(), row.getName()).isEmpty()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_NAME_EXISTS",
+                    "An active template with this name already exists in the scope");
+        }
+        row.setVersion(templates.maxVersion(scope.name(), scope.id(), row.getName()) + 1);
         AgentTemplate saved = templates.saveAndFlush(row);
-        recordAudit(actorId, "agent_template_created", scope, saved);
+        AgentTemplateWriteSupport.recordAudit(audit, objectMapper, actorId,
+                "agent_template_created", scope, saved, null, null);
         return AgentTemplateView.from(saved);
     }
 
     @Transactional
     public AgentTemplateView update(String actorUserId, UUID templateId, AgentTemplateUpdateRequest request) {
+        UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         AgentTemplate row = loadWritable(actorUserId, templateId);
         AgentTemplateScope scope = new AgentTemplateScope(row.getScope(), row.getScopeId());
-        if (request.description() != null) {
-            row.setDescription(request.description());
+        AgentTemplate next = AgentTemplateWriteSupport.copy(row, actorId, "template-update");
+        boolean changed = false;
+        if (request.description() != null && !request.description().equals(row.getDescription())) {
+            next.setDescription(request.description());
+            changed = true;
         }
-        if (request.persona() != null) {
-            row.setPersona(request.persona());
+        if (request.persona() != null && !request.persona().equals(row.getPersona())) {
+            next.setPersona(request.persona());
+            changed = true;
         }
-        if (request.systemPrompt() != null) {
-            row.setSystemPrompt(request.systemPrompt());
+        if (request.systemPrompt() != null && !request.systemPrompt().equals(row.getSystemPrompt())) {
+            next.setSystemPrompt(request.systemPrompt());
+            changed = true;
         }
-        if (request.modelIntent() != null) {
-            row.setModelIntent(request.modelIntent());
+        if (request.modelIntent() != null && !Objects.equals(request.modelIntent(), row.getModelIntent())) {
+            next.setModelIntent(request.modelIntent());
+            changed = true;
         }
         if (request.toolMode() != null) {
-            row.setToolMode(AgentTemplateRules.validToolMode(request.toolMode()));
+            String toolMode = AgentTemplateRules.validToolMode(request.toolMode());
+            if (!toolMode.equals(row.getToolMode())) {
+                next.setToolMode(toolMode);
+                changed = true;
+            }
         }
-        if (request.allowedTools() != null) {
-            row.setAllowedTools(request.allowedTools());
+        if (request.allowedTools() != null && !Objects.equals(request.allowedTools(), row.getAllowedTools())) {
+            next.setAllowedTools(request.allowedTools());
+            changed = true;
         }
-        if (request.allowedSkills() != null) {
-            row.setAllowedSkills(request.allowedSkills());
+        if (request.allowedSkills() != null && !Objects.equals(request.allowedSkills(), row.getAllowedSkills())) {
+            next.setAllowedSkills(request.allowedSkills());
+            changed = true;
         }
         if (request.hooks() != null) {
-            row.setHooks(HookAdvisorRegistry.validateSubscriptions(request.hooks()));
+            JsonNode hooks = HookAdvisorRegistry.validateSubscriptions(request.hooks());
+            if (!Objects.equals(hooks, row.getHooks())) {
+                next.setHooks(hooks);
+                changed = true;
+            }
         }
-        if (request.contextPolicy() != null) {
-            row.setContextPolicy(request.contextPolicy());
+        if (request.contextPolicy() != null
+                && !Objects.equals(request.contextPolicy(), row.getContextPolicy())) {
+            next.setContextPolicy(request.contextPolicy());
+            changed = true;
         }
-        if (request.delegationPolicy() != null) {
-            row.setDelegationPolicy(request.delegationPolicy());
+        if (request.delegationPolicy() != null
+                && !Objects.equals(request.delegationPolicy(), row.getDelegationPolicy())) {
+            next.setDelegationPolicy(request.delegationPolicy());
+            changed = true;
         }
         if (request.defaultGrants() != null) {
             rules.requireGrantArray(request.defaultGrants());
-            rules.requireAtomsWithinGrants(parseUuid(actorUserId, "INVALID_ACTOR"), scope, request.defaultGrants());
-            row.setDefaultGrants(request.defaultGrants());
+            rules.requireAtomsWithinGrants(actorId, scope, request.defaultGrants());
+            if (!Objects.equals(request.defaultGrants(), row.getDefaultGrants())) {
+                next.setDefaultGrants(request.defaultGrants());
+                changed = true;
+            }
         }
-        AgentTemplate saved = templates.saveAndFlush(row);
-        recordAudit(parseUuid(actorUserId, "INVALID_ACTOR"), "agent_template_updated", scope, saved);
+        if (!changed) {
+            return AgentTemplateView.from(row);
+        }
+        next.setVersion(templates.maxVersion(row.getScope(), row.getScopeId(), row.getName()) + 1);
+        row.setStatus(AgentTemplate.STATUS_ARCHIVED);
+        templates.saveAndFlush(row);
+        AgentTemplate saved = templates.saveAndFlush(next);
+        AgentTemplateWriteSupport.recordAudit(audit, objectMapper, actorId,
+                "agent_template_versioned", scope, saved, row.getId(), null);
         return AgentTemplateView.from(saved);
     }
 
     @Transactional
     public AgentTemplateView bumpVersion(String actorUserId, UUID templateId) {
+        UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         AgentTemplate current = loadWritable(actorUserId, templateId);
         AgentTemplateScope scope = new AgentTemplateScope(current.getScope(), current.getScopeId());
-        AgentTemplate next = copyTemplate(current);
+        AgentTemplate next = AgentTemplateWriteSupport.copy(current, actorId, "version-bump");
         next.setVersion(templates.maxVersion(current.getScope(), current.getScopeId(), current.getName()) + 1);
         current.setStatus(AgentTemplate.STATUS_ARCHIVED);
         templates.saveAndFlush(current);
         AgentTemplate saved = templates.saveAndFlush(next);
-        recordAudit(parseUuid(actorUserId, "INVALID_ACTOR"), "agent_template_versioned", scope, saved);
+        AgentTemplateWriteSupport.recordAudit(audit, objectMapper, actorId,
+                "agent_template_versioned", scope, saved, current.getId(), null);
         return AgentTemplateView.from(saved);
     }
 
     @Transactional
     public AgentTemplateView archive(String actorUserId, UUID templateId) {
-        AgentTemplate row = loadWritable(actorUserId, templateId);
+        UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
+        AgentTemplate row = loadWritable(actorUserId, templateId, true);
         AgentTemplateScope scope = new AgentTemplateScope(row.getScope(), row.getScopeId());
+        if (AgentTemplate.STATUS_ARCHIVED.equals(row.getStatus())) {
+            return AgentTemplateView.from(row);
+        }
         // task-1926: archiving a template that live principals still reference is allowed — their
         // frozen snapshot keeps working — but the count goes into the audit row so "why did this
         // disappear from the picker while N agents still run it" is answerable later.
         long referencedBy = principals.findByTemplateId(templateId.toString()).size();
         row.setStatus(AgentTemplate.STATUS_ARCHIVED);
         AgentTemplate saved = templates.saveAndFlush(row);
-        recordAudit(parseUuid(actorUserId, "INVALID_ACTOR"), "agent_template_archived", scope, saved,
-                referencedBy);
+        AgentTemplateWriteSupport.recordAudit(audit, objectMapper, actorId,
+                "agent_template_archived", scope, saved, null, referencedBy);
         return AgentTemplateView.from(saved);
     }
 
@@ -288,16 +331,27 @@ public class AgentTemplateCrudService {
         row.setCreatedFrom("save-as-template");
         row.setSourcePrincipalId(principalId);
         row.setCreatedBy(actorId);
+        for (AgentTemplate active : templates.findActiveVersions(scope.name(), scope.id(), name)) {
+            active.setStatus(AgentTemplate.STATUS_ARCHIVED);
+            templates.save(active);
+        }
+        templates.flush();
         row.setVersion(templates.maxVersion(scope.name(), scope.id(), name) + 1);
+        row.setStatus(AgentTemplate.STATUS_ACTIVE);
         rules.requireAtomsWithinGrants(actorId, scope, row.getDefaultGrants());
         AgentTemplate saved = templates.saveAndFlush(row);
-        recordAudit(actorId, "agent_template_saved_from_principal", scope, saved);
+        AgentTemplateWriteSupport.recordAudit(audit, objectMapper, actorId,
+                "agent_template_saved_from_principal", scope, saved, null, null);
         return AgentTemplateView.from(saved);
     }
 
     private AgentTemplate loadWritable(String actorUserId, UUID templateId) {
+        return loadWritable(actorUserId, templateId, false);
+    }
+
+    private AgentTemplate loadWritable(String actorUserId, UUID templateId, boolean allowArchived) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
-        AgentTemplate row = templates.findById(templateId)
+        AgentTemplate row = templates.findByIdForUpdate(templateId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "AGENT_TEMPLATE_NOT_FOUND",
                         "Agent template not found"));
         AgentTemplateScope scope = new AgentTemplateScope(row.getScope(), row.getScopeId());
@@ -305,6 +359,10 @@ public class AgentTemplateCrudService {
         if (row.isSystem() && !canWriteInstanceContent(actorId)) {
             throw new ConfigService.ConfigAccessException(
                     "System templates are writable by instance administrators only");
+        }
+        if (!allowArchived && AgentTemplate.STATUS_ARCHIVED.equals(row.getStatus())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_ARCHIVED",
+                    "Archived template versions are read-only");
         }
         return row;
     }
@@ -408,57 +466,6 @@ public class AgentTemplateCrudService {
 
 
 
-
-    private AgentTemplate copyTemplate(AgentTemplate source) {
-        AgentTemplate copy = new AgentTemplate();
-        copy.setScope(source.getScope());
-        copy.setScopeId(source.getScopeId());
-        copy.setCategory(source.getCategory());
-        copy.setTemplateKind(source.getTemplateKind());
-        copy.setName(source.getName());
-        copy.setDescription(source.getDescription());
-        copy.setPersona(source.getPersona());
-        copy.setSystemPrompt(source.getSystemPrompt());
-        copy.setModelIntent(source.getModelIntent() == null ? null : source.getModelIntent().deepCopy());
-        copy.setToolMode(source.getToolMode());
-        copy.setAllowedTools(source.getAllowedTools() == null ? null : source.getAllowedTools().deepCopy());
-        copy.setAllowedSkills(source.getAllowedSkills() == null ? null : source.getAllowedSkills().deepCopy());
-        copy.setHooks(source.getHooks() == null ? null : source.getHooks().deepCopy());
-        copy.setContextPolicy(source.getContextPolicy() == null ? null : source.getContextPolicy().deepCopy());
-        copy.setDelegationPolicy(source.getDelegationPolicy() == null ? null : source.getDelegationPolicy().deepCopy());
-        copy.setDefaultGrants(source.getDefaultGrants() == null ? null : source.getDefaultGrants().deepCopy());
-        copy.setPresetId(source.getPresetId());
-        copy.setEnabled(source.isEnabled());
-        copy.setTriggerSubscriptions(source.getTriggerSubscriptions() == null
-                ? null : source.getTriggerSubscriptions().deepCopy());
-        copy.setStatus(AgentTemplate.STATUS_ACTIVE);
-        copy.setCreatedFrom("version-bump");
-        copy.setCreatedBy(source.getCreatedBy());
-        return copy;
-    }
-
-    private void recordAudit(UUID actorId, String action, AgentTemplateScope scope, AgentTemplate row) {
-        recordAudit(actorId, action, scope, row, null);
-    }
-
-    private void recordAudit(UUID actorId, String action, AgentTemplateScope scope, AgentTemplate row,
-                             Long referencedByCount) {
-        ObjectNode details = objectMapper.createObjectNode();
-        details.put("authorizationAction", ToolFaceRegistry.ACTION_CREATE_TEMPLATE);
-        details.put("scope", scope.name());
-        if (scope.id() != null) {
-            details.put("scopeId", scope.id().toString());
-        }
-        details.put("templateId", row.getId().toString());
-        details.put("presetId", row.getPresetId().toString());
-        details.put("version", row.getVersion());
-        if (referencedByCount != null) {
-            details.put("referencedByCount", referencedByCount);
-        }
-        audit.recordDurableChange(actorId.toString(),
-                AgentTemplateScope.WORKSPACE.equals(scope.name()) ? scope.id().toString() : null,
-                action, "agent_template", row.getId().toString(), details.toString());
-    }
 
     private List<AgentTemplate> findTemplates(AgentTemplateScope scope, UUID templateId) {
         return scope.id() == null
