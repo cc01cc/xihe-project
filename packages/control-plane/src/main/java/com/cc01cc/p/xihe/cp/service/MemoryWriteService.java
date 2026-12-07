@@ -1,20 +1,15 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
-import com.cc01cc.p.xihe.cp.entity.MemoryRef;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
-import com.cc01cc.p.xihe.cp.repository.MemoryRefRepository;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,7 +54,16 @@ public class MemoryWriteService {
     /** Explicit channel write: owner coordinates are chosen by the caller, content by the channel. */
     public record ExplicitWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
                                 String content, String origin, String sourceRef, boolean pinned,
-                                String actorId, List<Ref> refs) {}
+                                String actorId, List<Ref> refs, String slotKey, boolean conflict) {
+
+        /** Pre-task-1917 constructor: no slot, content-only dedupe. */
+        public ExplicitWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
+                             String content, String origin, String sourceRef, boolean pinned,
+                             String actorId, List<Ref> refs) {
+            this(owner, authzWorkspaceId, content, origin, sourceRef, pinned, actorId, refs,
+                    null, false);
+        }
+    }
 
     /** Passive producer write: always a candidate and never pinned. */
     public record PassiveWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
@@ -67,16 +71,19 @@ public class MemoryWriteService {
                                List<Ref> refs) {}
 
     private final AgentMemoryRepository memories;
-    private final MemoryRefRepository refs;
+    private final MemoryRefWriter refs;
+    private final MemorySlotWriter slots;
     private final EntityManager entityManager;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
 
-    public MemoryWriteService(AgentMemoryRepository memories, MemoryRefRepository refs,
+    public MemoryWriteService(AgentMemoryRepository memories, MemoryRefWriter refs,
+                              MemorySlotWriter slots,
                               EntityManager entityManager, AuditLogger auditLogger,
                               ObjectMapper objectMapper) {
         this.memories = memories;
         this.refs = refs;
+        this.slots = slots;
         this.entityManager = entityManager;
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
@@ -86,20 +93,26 @@ public class MemoryWriteService {
     @Transactional
     public AgentMemory remember(ExplicitWrite write) {
         Objects.requireNonNull(write, "write");
-        AgentMemoryService.MemoryOwner owner = requireOwner(write.owner());
-        requireAuthzContext(owner, write.authzWorkspaceId());
-        String origin = requireExplicitOrigin(write.origin());
-        String sourceRef = requireSourceRef(write.sourceRef());
+        AgentMemoryService.MemoryOwner owner = MemoryWriteRules.requireOwner(write.owner());
+        MemoryWriteRules.requireAuthzContext(owner, write.authzWorkspaceId());
+        String origin = MemoryWriteRules.requireExplicitOrigin(write.origin());
+        String sourceRef = MemoryWriteRules.requireSourceRef(write.sourceRef());
         boolean pinned = write.pinned();
         if (pinned && !AgentMemoryService.PIN_CHANNELS.contains(origin)) {
-            throw invalid("pinned memory can only be set by the ui or cli channel; "
+            throw MemoryWriteRules.invalid("pinned memory can only be set by the ui or cli channel; "
                     + "the agent tool must not pin its own memory");
         }
-        List<Ref> validatedRefs = validateRefs(write.refs());
-        String normalized = normalizeContent(write.content());
+        List<Ref> validatedRefs = refs.validate(write.refs());
+        String normalized = MemoryWriteRules.normalizeContent(write.content());
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
+        String slotKey = MemoryWriteRules.optionalBounded("memory slotKey", write.slotKey(),
+                AgentMemory.MAX_SLOT_KEY_LENGTH);
 
         Optional<AgentMemory> existing = findLiveByOwner(owner, hash);
+        if (slotKey != null) {
+            return rememberInSlot(write, owner, origin, sourceRef, pinned, validatedRefs,
+                    normalized, hash, slotKey, existing);
+        }
         if (existing.isPresent()) {
             AgentMemory row = existing.get();
             if (AgentMemory.STATE_CANDIDATE.equals(row.getLifecycleState())) {
@@ -108,7 +121,7 @@ public class MemoryWriteService {
             }
             // A dedupe hit keeps the assertion and its original provenance; the same ref coordinates
             // are still recorded so a provenance backfill is not lost.
-            writeRefsIfAbsent(row, validatedRefs);
+            refs.writeIfAbsent(row, validatedRefs);
             row.setUpdatedAt(Instant.now());
             AgentMemory saved = memories.saveAndFlush(row);
             audit(AgentMemoryService.AUDIT_DEDUPE_HIT, saved, write.actorId(),
@@ -129,22 +142,148 @@ public class MemoryWriteService {
             memory.setPinnedBy(origin);
         }
         AgentMemory saved = memories.saveAndFlush(memory);
-        writeRefsIfAbsent(saved, validatedRefs);
+        refs.writeIfAbsent(saved, validatedRefs);
         audit(AgentMemoryService.AUDIT_CREATED, saved, write.actorId(),
                 write.authzWorkspaceId(), origin, sourceRef);
         return saved;
+    }
+
+    /**
+     * The slot-aware explicit write.
+     *
+     * <p>Two rules meet here and must not be confused:</p>
+     * <ul>
+     *   <li>content dedupe is owner-wide ({@code content_sha256}, V269) and decides whether the
+     *       assertion already exists;</li>
+     *   <li>a slot is one semantic position inside the same owner tuple. An UPDATE supersedes every
+     *       live row in that slot; a CONFLICT keeps them active and joins one group.</li>
+     * </ul>
+     * <p>A row that leaves the conflict group rejoins the one-live-row index immediately, which is
+     * why an UPDATE clears the surviving row's group and the V281 index excludes conflict members.</p>
+     */
+    private AgentMemory rememberInSlot(ExplicitWrite write, AgentMemoryService.MemoryOwner owner,
+                                       String origin, String sourceRef, boolean pinned,
+                                       List<Ref> validatedRefs, String normalized, String hash,
+                                       String slotKey, Optional<AgentMemory> existing) {
+        List<AgentMemory> slotRows = slots.liveRows(owner, slotKey);
+        if (existing.isPresent()) {
+            AgentMemory row = existing.get();
+            if (row.getSlotKey() != null && !slotKey.equals(row.getSlotKey())) {
+                throw MemoryWriteRules.invalid("memory content already occupies another slot");
+            }
+            // Conflict rows must leave the V281 slot index (which excludes conflict members) before
+            // this row joins the group. In the UPDATE branch the survivors are superseded, so no such
+            // ordering exists. For a one-member conflict the row itself must carry a group id too.
+            boolean multiMember = slotRows.stream()
+                    .anyMatch(candidate -> !Objects.equals(candidate.getId(), row.getId()));
+            UUID groupId = write.conflict() && multiMember
+                    ? slots.joinConflictGroup(slotRows)
+                    : slots.supersedeOthers(slotRows, row);
+            boolean candidate = AgentMemory.STATE_CANDIDATE.equals(row.getLifecycleState());
+            row.setSlotKey(slotKey);
+            if (candidate) {
+                row.setContent(normalized);
+                row.setContentSha256(hash);
+                row.setOrigin(origin);
+                row.setSourceRef(sourceRef);
+                row.setLifecycleState(stateFor(origin, validatedRefs));
+                row.setMemoryKind(AgentMemory.MEMORY_KIND_GENERAL);
+                row.setInjectable(true);
+                row.setPinned(pinned);
+                row.setPinnedBy(pinned ? origin : null);
+            } else if (pinned) {
+                row.setPinned(true);
+                row.setPinnedBy(origin);
+            }
+            row.setConflictGroupId(groupId);
+            row.setUpdatedAt(Instant.now());
+            AgentMemory saved = memories.saveAndFlush(row);
+            refs.writeIfAbsent(saved, validatedRefs);
+            audit(candidate ? AgentMemoryService.AUDIT_PROMOTED
+                    : AgentMemoryService.AUDIT_DEDUPE_HIT, saved, write.actorId(),
+                    write.authzWorkspaceId(), origin, sourceRef);
+            return saved;
+        }
+
+        AgentMemory memory = newMemory(owner);
+        memory.setContent(normalized);
+        memory.setContentSha256(hash);
+        memory.setOrigin(origin);
+        memory.setSourceRef(sourceRef);
+        memory.setSlotKey(slotKey);
+        memory.setLifecycleState(stateFor(origin, validatedRefs));
+        memory.setPinned(pinned);
+        if (pinned) {
+            memory.setPinnedBy(origin);
+        }
+        if (write.conflict() && !slotRows.isEmpty()) {
+            memory.setConflictGroupId(slots.joinConflictGroup(slotRows));
+        } else if (!slotRows.isEmpty()) {
+            memory.setSupersedesMemoryId(slotRows.get(0).getId());
+            slots.supersedeOthers(slotRows, memory);
+            slots.flushSuperseded(slotRows);
+        }
+        AgentMemory saved = memories.saveAndFlush(memory);
+        refs.writeIfAbsent(saved, validatedRefs);
+        audit(AgentMemoryService.AUDIT_CREATED, saved, write.actorId(),
+                write.authzWorkspaceId(), origin, sourceRef);
+        return saved;
+    }
+
+    /**
+     * Puts every live slot member into one conflict group. The rows are flushed before the new
+     * member arrives: the V281 slot index ignores conflict members, and the order makes that
+     * predicate visible to the database before the second live row is inserted.
+     */
+    private UUID joinConflictGroup(List<AgentMemory> rows) {
+        UUID groupId = rows.stream()
+                .map(AgentMemory::getConflictGroupId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElseGet(UUID::randomUUID);
+        for (AgentMemory row : rows) {
+            if (row.getConflictGroupId() == null) {
+                row.setConflictGroupId(groupId);
+            }
+        }
+        if (!rows.isEmpty()) {
+            memories.saveAllAndFlush(rows);
+        }
+        return groupId;
+    }
+
+    /** UPDATE: every other live slot member becomes superseded; the survivor points at the newest. */
+    private UUID supersedeOthers(List<AgentMemory> others, AgentMemory survivor) {
+        if (others.isEmpty()) {
+            return null;
+        }
+        supersedeSlot(others);
+        memories.saveAllAndFlush(others);
+        survivor.setSupersedesMemoryId(others.get(0).getId());
+        return null;
+    }
+
+    /** Superseded members are not pinned: V267 keeps {@code pinned ⇒ active} mechanical. */
+    private static void supersedeSlot(List<AgentMemory> rows) {
+        for (AgentMemory row : rows) {
+            row.setLifecycleState(AgentMemory.STATE_SUPERSEDED);
+            if (row.isPinned()) {
+                row.setPinned(false);
+                row.setPinnedBy(null);
+            }
+        }
     }
 
     /** The passive path: always a candidate, never pinned, still with structured refs. */
     @Transactional
     public Optional<AgentMemory> rememberPassive(PassiveWrite write) {
         Objects.requireNonNull(write, "write");
-        AgentMemoryService.MemoryOwner owner = requireOwner(write.owner());
-        requireAuthzContext(owner, write.authzWorkspaceId());
-        String origin = requirePassiveOrigin(write.origin());
-        String sourceRef = requireSourceRef(write.sourceRef());
-        List<Ref> validatedRefs = validateRefs(write.refs());
-        String normalized = normalizeContent(write.content());
+        AgentMemoryService.MemoryOwner owner = MemoryWriteRules.requireOwner(write.owner());
+        MemoryWriteRules.requireAuthzContext(owner, write.authzWorkspaceId());
+        String origin = MemoryWriteRules.requirePassiveOrigin(write.origin());
+        String sourceRef = MemoryWriteRules.requireSourceRef(write.sourceRef());
+        List<Ref> validatedRefs = refs.validate(write.refs());
+        String normalized = MemoryWriteRules.normalizeContent(write.content());
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
 
         Optional<AgentMemory> existing = findLiveByOwner(owner, hash);
@@ -153,7 +292,7 @@ public class MemoryWriteService {
             if (AgentMemory.STATE_ACTIVE.equals(row.getLifecycleState())) {
                 return Optional.empty();
             }
-            writeRefsIfAbsent(row, validatedRefs);
+            refs.writeIfAbsent(row, validatedRefs);
             row.setUpdatedAt(Instant.now());
             AgentMemory saved = memories.saveAndFlush(row);
             audit(AgentMemoryService.AUDIT_DEDUPE_HIT, saved, write.actorId(),
@@ -169,7 +308,7 @@ public class MemoryWriteService {
         memory.setLifecycleState(AgentMemory.STATE_CANDIDATE);
         memory.setPinned(false);
         AgentMemory saved = memories.saveAndFlush(memory);
-        writeRefsIfAbsent(saved, validatedRefs);
+        refs.writeIfAbsent(saved, validatedRefs);
         audit(AgentMemoryService.AUDIT_CREATED, saved, write.actorId(),
                 write.authzWorkspaceId(), origin, sourceRef);
         return Optional.of(saved);
@@ -187,7 +326,7 @@ public class MemoryWriteService {
         row.setPinnedBy(pinned ? origin : null);
         row.setUpdatedAt(Instant.now());
         AgentMemory saved = memories.saveAndFlush(row);
-        writeRefsIfAbsent(saved, validatedRefs);
+        refs.writeIfAbsent(saved, validatedRefs);
         audit(AgentMemoryService.AUDIT_PROMOTED, saved, actorId, authzWorkspaceId, origin, sourceRef);
         return saved;
     }
@@ -221,7 +360,7 @@ public class MemoryWriteService {
      * the V269 dedupe key. Package-private: this is an internal service seam, not a new write API.
      */
     Optional<AgentMemory> findLiveOwnerRow(AgentMemoryService.MemoryOwner owner, String contentSha256) {
-        return findLiveByOwner(requireOwner(owner), contentSha256);
+        return findLiveByOwner(MemoryWriteRules.requireOwner(owner), contentSha256);
     }
 
     private Optional<AgentMemory> findLiveByOwner(AgentMemoryService.MemoryOwner owner, String hash) {
@@ -277,175 +416,21 @@ public class MemoryWriteService {
                     .setMaxResults(1)
                     .getResultStream()
                     .findFirst();
-            default -> throw invalid("unsupported memory owner kind");
+            default -> throw MemoryWriteRules.invalid("unsupported memory owner kind");
         };
     }
 
     /**
-     * Writes the refs that this memory does not have yet. The same coordinates are a no-op, so a
-     * repeated explicit write or a durable dedupe hit stays idempotent.
+     * UPDATE on one slot: every live member becomes superseded, the newest one is the pointer target,
+     * and pinned members are unpinned in the same update because V267 requires pinned ⇒ active.
      */
-    private void writeRefsIfAbsent(AgentMemory memory, List<Ref> requested) {
-        if (requested.isEmpty()) {
-            return;
-        }
-        List<MemoryRef> existing = new ArrayList<>(refs.findByMemoryIdOrderByCreatedAtAsc(memory.getId()));
-        for (Ref ref : requested) {
-            if (existing.stream().anyMatch(row -> sameRef(row, ref))) {
-                continue;
-            }
-            MemoryRef row = new MemoryRef();
-            row.setMemoryId(memory.getId());
-            row.setRefKind(ref.refKind());
-            row.setRefId(ref.refId());
-            row.setWorkspaceId(ref.workspaceId());
-            row.setSessionId(ref.sessionId());
-            row.setRunId(ref.runId());
-            row.setLocator(ref.locator());
-            row.setExcerptHash(ref.excerptHash());
-            existing.add(refs.saveAndFlush(row));
-        }
-    }
-
-    private static boolean sameRef(MemoryRef row, Ref ref) {
-        return Objects.equals(row.getRefKind(), ref.refKind())
-                && Objects.equals(row.getRefId(), ref.refId())
-                && Objects.equals(row.getWorkspaceId(), ref.workspaceId())
-                && Objects.equals(row.getSessionId(), ref.sessionId())
-                && Objects.equals(row.getRunId(), ref.runId())
-                && Objects.equals(row.getLocator(), ref.locator())
-                && Objects.equals(row.getExcerptHash(), ref.excerptHash());
-    }
-
-    /**
-     * Ref validation: the vocabulary and lengths are server-side, so a caller cannot smuggle an
-     * unbounded locator or an arbitrary {@code ref_kind}. {@code excerpt_hash} is either absent or a
-     * lowercase SHA-256 hex string.
-     */
-    static List<Ref> validateRefs(List<Ref> requested) {
-        if (requested == null) {
-            return List.of();
-        }
-        List<Ref> validated = new ArrayList<>(requested.size());
-        for (Ref ref : requested) {
-            if (ref == null) {
-                throw invalid("memory ref must not be null");
-            }
-            String kind = ref.refKind();
-            if (kind == null || !MemoryRef.REF_KINDS.contains(kind)) {
-                throw invalid("memory ref kind must be one of " + MemoryRef.REF_KINDS);
-            }
-            String refId = requireBounded("memory ref id", ref.refId(), MemoryRef.MAX_REF_ID_LENGTH);
-            String locator = optionalBounded("memory ref locator", ref.locator(),
-                    MemoryRef.MAX_LOCATOR_LENGTH);
-            String excerptHash = requireExcerptHash(ref.excerptHash());
-            if (excerptHash != null && locator == null) {
-                throw invalid("memory ref with an excerpt hash must carry its locator");
-            }
-            validated.add(new Ref(kind, refId, ref.workspaceId(), ref.sessionId(), ref.runId(),
-                    locator, excerptHash));
-        }
-        return List.copyOf(validated);
-    }
-
-    private static String requireExcerptHash(String value) {
-        if (value == null) {
-            return null;
-        }
-        if (value.length() != MemoryRef.EXCERPT_HASH_LENGTH
-                || !value.matches("^[0-9a-f]{64}$")) {
-            throw invalid("memory ref excerpt hash must be 64 lowercase hex characters");
-        }
-        return value;
-    }
-
-    static String normalizeContent(String content) {
-        String normalized = AgentMemoryNormalizer.normalize(content);
-        if (normalized.isEmpty()) {
-            throw invalid("memory content must contain at least one visible character");
-        }
-        if (normalized.length() > AgentMemory.MAX_CONTENT_LENGTH) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "MEMORY_CONTENT_TOO_LONG",
-                    "memory content must be at most " + AgentMemory.MAX_CONTENT_LENGTH
-                            + " characters after normalisation");
-        }
-        return normalized;
-    }
-
-    private static AgentMemoryService.MemoryOwner requireOwner(AgentMemoryService.MemoryOwner owner) {
-        if (owner == null) {
-            throw invalid("memory owner is required");
-        }
-        String kind = owner.ownerKind();
-        if (!AgentMemory.OWNER_KIND_USER.equals(kind)
-                && !AgentMemory.OWNER_KIND_AGENT.equals(kind)
-                && !AgentMemory.OWNER_KIND_AGENT_USER.equals(kind)) {
-            throw invalid("memory owner kind must be user, agent, or agent_user");
-        }
-        boolean userShape = AgentMemory.OWNER_KIND_USER.equals(kind)
-                ? owner.userId() != null && owner.principalId() == null && owner.subjectUserId() == null
-                : owner.userId() == null;
-        boolean principalShape = AgentMemory.OWNER_KIND_AGENT.equals(kind)
-                ? owner.principalId() != null && owner.subjectUserId() == null
-                : true;
-        boolean agentUserShape = AgentMemory.OWNER_KIND_AGENT_USER.equals(kind)
-                ? owner.principalId() != null && owner.subjectUserId() != null
-                : true;
-        if (!userShape || !principalShape || !agentUserShape) {
-            throw invalid("memory owner coordinates do not match the " + kind + " shape");
-        }
-        return owner;
-    }
-
-    private static void requireAuthzContext(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId) {
-        if (owner == null || authzWorkspaceId == null) {
-            throw invalid("memory writes require an owner and an authorization workspace");
-        }
-    }
-
-    private static String requireExplicitOrigin(String origin) {
-        if (origin == null || !AgentMemory.V1_WRITE_ORIGINS.contains(origin)) {
-            throw invalid("memory origin must be one of " + AgentMemory.V1_WRITE_ORIGINS
-                    + "; passive memory writes are not available in v1");
-        }
-        return origin;
-    }
-
-    private static String requirePassiveOrigin(String origin) {
-        if (origin == null || !AgentMemory.PASSIVE_WRITE_ORIGINS.contains(origin)) {
-            throw invalid("passive memory origin must be one of " + AgentMemory.PASSIVE_WRITE_ORIGINS);
-        }
-        return origin;
-    }
-
-    private static String requireSourceRef(String sourceRef) {
-        return requireBounded("memory sourceRef", sourceRef, AgentMemory.MAX_SOURCE_REF_LENGTH);
-    }
-
-    private static String requireBounded(String label, String value, int maxLength) {
-        if (value == null || value.isBlank() || value.length() > maxLength) {
-            throw invalid(label + " must be 1.." + maxLength + " characters");
-        }
-        return value;
-    }
-
-    private static String optionalBounded(String label, String value, int maxLength) {
-        if (value == null) {
-            return null;
-        }
-        if (value.isBlank() || value.length() > maxLength) {
-            throw invalid(label + " must be 1.." + maxLength + " characters");
-        }
-        return value;
-    }
-
     private void audit(String action, AgentMemory memory, String actorId, UUID authzWorkspaceId,
                        String origin, String sourceRef) {
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("contentSha256", memory.getContentSha256());
         detail.put("origin", origin);
         detail.put("sourceRef", sourceRef);
-        detail.put("refCount", refs.countByMemoryId(memory.getId()));
+        detail.put("refCount", refs.count(memory));
         auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), action,
                 AgentMemoryService.RESOURCE_TYPE, memory.getId().toString(), detail.toString());
     }
@@ -469,7 +454,4 @@ public class MemoryWriteService {
                 memory.getId().toString(), detail.toString());
     }
 
-    private static CpApiException invalid(String detail) {
-        return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
-    }
 }

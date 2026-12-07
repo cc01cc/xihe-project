@@ -85,6 +85,8 @@ public class AgentMemory {
     public static final int MAX_CONTENT_LENGTH = 8000;
     /** D29-19: the provenance reference (runId / userId / command digest). */
     public static final int MAX_SOURCE_REF_LENGTH = 256;
+    /** task-1917: bounded semantic slot key; NULL means "this row has no slot". */
+    public static final int MAX_SLOT_KEY_LENGTH = 128;
 
     @Id
     @Column(name = "id", columnDefinition = "uuid")
@@ -115,6 +117,10 @@ public class AgentMemory {
 
     @Column(name = "source_ref", nullable = false, length = 256)
     private String sourceRef;
+
+    /** task-1917: explicit semantic slot; NULL keeps the pre-1917 content-only dedupe. */
+    @Column(name = "slot_key", length = 128)
+    private String slotKey;
 
     @Column(name = "lifecycle_state", nullable = false, length = 16)
     private String lifecycleState = STATE_ACTIVE;
@@ -224,6 +230,9 @@ public class AgentMemory {
 
     public String getSourceRef() { return sourceRef; }
     public void setSourceRef(String sourceRef) { this.sourceRef = sourceRef; }
+
+    public String getSlotKey() { return slotKey; }
+    public void setSlotKey(String slotKey) { this.slotKey = slotKey; }
 
     public String getLifecycleState() { return lifecycleState; }
     public void setLifecycleState(String lifecycleState) { this.lifecycleState = lifecycleState; }

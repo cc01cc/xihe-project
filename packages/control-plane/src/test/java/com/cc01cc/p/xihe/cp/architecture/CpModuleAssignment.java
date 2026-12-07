@@ -18,7 +18,10 @@ final class CpModuleAssignment implements SliceAssignment {
     private static final Set<String> MEMORY_FAMILY = Set.of(
             "MemoryWriteService", "MemoryReadService", "MemoryRetrievalService",
             "MemoryDecaySweeper", "MemoryExportService", "MemoryInjectionAudit",
-            "MemoryInjectionPrivacyService", "MemoryRef", "MemoryRefRepository");
+            "MemoryInjectionPrivacyService", "MemoryRef", "MemoryRefRepository",
+            // task-1917 split the write seam into refs, rules and the explicit slot so each
+            // responsibility stays small; they cross the same package boundary as the writer.
+            "MemoryRefWriter", "MemorySlotWriter", "MemoryWriteRules");
 
     String ownerOf(JavaClass type) {
         if (type.isArray()) {

@@ -135,13 +135,22 @@ public class AgentMemoryService {
      */
     public record MemoryWrite(MemoryOwner owner, UUID authzWorkspaceId, String content,
                               String origin, String sourceRef, boolean pinned, String actorId,
-                              List<MemoryWriteService.Ref> refs) {
+                              List<MemoryWriteService.Ref> refs, String slotKey,
+                              boolean conflict) {
+
+        /** Pre-task-1917 writes keep no slot: the content-only dedupe stays exactly as before. */
+        public MemoryWrite(MemoryOwner owner, UUID authzWorkspaceId, String content, String origin,
+                           String sourceRef, boolean pinned, String actorId,
+                           List<MemoryWriteService.Ref> refs) {
+            this(owner, authzWorkspaceId, content, origin, sourceRef, pinned, actorId, refs,
+                    null, false);
+        }
 
         /** Compatibility constructor for the frozen agent-only wire. */
         public MemoryWrite(UUID principalId, UUID authzWorkspaceId, String content, String origin,
                            String sourceRef, boolean pinned, String actorId) {
             this(MemoryOwner.agent(principalId), authzWorkspaceId, content, origin, sourceRef,
-                    pinned, actorId, List.of());
+                    pinned, actorId, List.of(), null, false);
         }
     }
 
@@ -199,7 +208,7 @@ public class AgentMemoryService {
         }
         return writes.remember(new MemoryWriteService.ExplicitWrite(write.owner(),
                 write.authzWorkspaceId(), write.content(), write.origin(), write.sourceRef(),
-                write.pinned(), write.actorId(), write.refs()));
+                write.pinned(), write.actorId(), write.refs(), write.slotKey(), write.conflict()));
     }
 
     /**
