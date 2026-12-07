@@ -4,7 +4,7 @@
   "status": "current-plus-target",
   "generatedFrom": {
     "repository": "A03-xihe",
-    "head": "41123079048ed4a1f024e4ede2795f6a28c73364",
+    "head": "2c407b399ad59482ee27fe20c6cca1e2ae795806",
     "sourceDir": "packages/control-plane/src/main/resources/db/migration"
   },
   "database": {
@@ -57,8 +57,8 @@
     }
   },
   "migrationInventory": {
-    "count": 270,
-    "latest": "V287__task1862_config_matrix.sql",
+    "count": 271,
+    "latest": "V288__task2090_context_source_root.sql",
     "liveTableCount": 153,
     "retiredTableCount": 13,
     "renameCount": 8,
@@ -1157,6 +1157,10 @@
       {
         "name": "V287__task1862_config_matrix.sql",
         "sha256": "584e72a78451a3845616f77f47fafce90f2d30fc80a0d7d29028341bbd13c857"
+      },
+      {
+        "name": "V288__task2090_context_source_root.sql",
+        "sha256": "14a720a7888a09de090f4ef370f966ceac0ca7b6e0ce1b4c79c374b9bb415241"
       }
     ]
   },
@@ -3406,12 +3410,13 @@
       ],
       "uniqueConstraints": [
         {
-          "name": "uq_context_source_hashes_workspace_source",
+          "name": "uq_context_source_hashes_workspace_root_source",
           "columns": [
             "workspace_id",
+            "root_id",
             "source_key"
           ],
-          "source": "V1__init_schema.sql"
+          "source": "V288__task2090_context_source_root.sql"
         }
       ],
       "transactionBoundaries": []
