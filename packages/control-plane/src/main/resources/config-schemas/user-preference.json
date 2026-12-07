@@ -1,6 +1,10 @@
 {
   "type": "object",
   "properties": {
+    "memoryInjectionOptOut": {
+      "type": "boolean",
+      "description": "When true, the user's user/agent_user memory is excluded from Agent injection."
+    },
     "theme": {
       "type": "string",
       "enum": [

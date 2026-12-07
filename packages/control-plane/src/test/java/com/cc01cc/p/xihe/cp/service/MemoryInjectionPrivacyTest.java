@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import tools.jackson.databind.JsonNode;
@@ -17,6 +17,12 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
@@ -25,6 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -43,12 +50,14 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private AuthorizationGrantRepository grantRepository;
-    @Autowired private ConfigJpaRepository configs;
+    @Autowired private ConfigService configService;
+    @Autowired private MemoryInjectionPrivacyService privacy;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     private UUID userId;
+    private String userEmail;
     private UUID otherUserId;
     private UUID principalId;
     private UUID workspaceId;
@@ -56,6 +65,7 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
+        jdbcTemplate.update("DELETE FROM config_audit WHERE domain = 'user-preference'");
         jdbcTemplate.update("DELETE FROM config WHERE domain = 'user-preference'");
         jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
@@ -72,6 +82,7 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         }
         deleteUser(userId);
         userId = null;
+        userEmail = null;
         deleteUser(otherUserId);
         otherUserId = null;
     }
@@ -127,13 +138,30 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void optOutStopsUserAndAgentUserButKeepsAgentMemory() {
+    void configApiOptOutStopsUserAndAgentUserButKeepsAgentMemory() {
         fixture();
         saveAgentMemory("agent private");
         insertMemory(AgentMemory.OWNER_KIND_USER, userId, null, "my user row");
         insertMemory(AgentMemory.OWNER_KIND_AGENT_USER, null, userId, "my shared row");
+        assertEquals(MemoryInjectionPrivacyService.OPT_OUT_OFF,
+                configService.resolve(MemoryInjectionPrivacyService.DOMAIN,
+                        MemoryInjectionPrivacyService.KEY, userId, null));
+        assertFalse(privacy.optedOut(userId));
 
-        configs.saveAndFlush(config(userId, "true"));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(TestDataFactory.createGlobalToken(
+                userId.toString(), userEmail, "USER", 0));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<Map> write = restClient.exchange(
+                url("/api/v1/config/user/user-preference"), HttpMethod.PUT,
+                new HttpEntity<>(Map.of(MemoryInjectionPrivacyService.KEY,
+                        MemoryInjectionPrivacyService.OPT_OUT_ON), headers), Map.class);
+        assertEquals(HttpStatus.OK, write.getStatusCode(), String.valueOf(write.getBody()));
+        assertEquals(MemoryInjectionPrivacyService.OPT_OUT_ON,
+                configService.resolve(MemoryInjectionPrivacyService.DOMAIN,
+                        MemoryInjectionPrivacyService.KEY, userId, null));
+        assertTrue(privacy.optedOut(userId));
+
         Map<String, Object> view = injection.snapshot(principalId, workspaceId,
                 "run-" + UUID.randomUUID(), userId, userId, 24, 4_000);
 
@@ -261,7 +289,9 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     }
 
     private void fixture() {
-        userId = createUser("privacy-owner").getId();
+        User user = createUser("privacy-owner");
+        userId = user.getId();
+        userEmail = user.getEmail();
         otherUserId = createUser("privacy-other").getId();
         principalId = savePrincipal("Privacy principal", userId);
         workspaceId = workspaceFixture.createOwnedWorkspace(
@@ -331,17 +361,6 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
                 INSERT INTO memory_refs (memory_id, ref_kind, ref_id, locator)
                 VALUES (?, ?, ?, ?)
                 """, memoryId, refKind, refId, locator);
-    }
-
-    private static ConfigEntity config(UUID userId, String value) {
-        ConfigEntity entity = new ConfigEntity();
-        entity.setLayer("user");
-        entity.setUserId(userId);
-        entity.setDomain(MemoryInjectionPrivacyService.DOMAIN);
-        entity.setConfigKey(MemoryInjectionPrivacyService.KEY);
-        entity.setConfigValue(value);
-        entity.setUpdatedBy("privacy-test");
-        return entity;
     }
 
     private static String sha256(String content) {

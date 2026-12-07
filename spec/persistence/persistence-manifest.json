@@ -57,8 +57,8 @@
     }
   },
   "migrationInventory": {
-    "count": 264,
-    "latest": "V281__task1917_memory_slot_key.sql",
+    "count": 266,
+    "latest": "V283__task1931_memory_injection_optout.sql",
     "liveTableCount": 153,
     "retiredTableCount": 13,
     "renameCount": 8,
@@ -1133,6 +1133,14 @@
       {
         "name": "V281__task1917_memory_slot_key.sql",
         "sha256": "53ab98c3469afa1f8f9022c8178ae9bdbb514756df64d19f184fd4afb21fc2dd"
+      },
+      {
+        "name": "V282__task1926_template_version_invariants.sql",
+        "sha256": "11b2dbee8edcc6db94f2e4900d4466118a42c197b36cc220a4ba293b23eb52c2"
+      },
+      {
+        "name": "V283__task1931_memory_injection_optout.sql",
+        "sha256": "518a9b5ba8835bb22af36eb684914f4f5397f412e11d1e3ed183a3f86bcf10e4"
       }
     ]
   },
@@ -1270,7 +1278,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "264 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "266 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -1720,6 +1728,18 @@
           ],
           "predicate": null,
           "source": "V280__task1914_agent_templates.sql"
+        },
+        {
+          "name": "uq_agent_templates_one_active",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "scope",
+            "COALESCE(scope_id, '00000000-0000-0000-0000-000000000000'::uuid)",
+            "name"
+          ],
+          "predicate": "status = 'active'",
+          "source": "V282__task1926_template_version_invariants.sql"
         },
         {
           "name": "uq_agent_templates_scope_name_version",
