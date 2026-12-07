@@ -85,22 +85,10 @@
       "owner": "task-1917"
     },
     {
-      "id": "memory.ref-invalidation-chain-missing",
-      "status": "observed-gap",
-      "observed": "Deleting a memory_refs row leaves memories.lifecycle_state active and the memory remains injectable.",
-      "owner": "task-2007"
-    },
-    {
       "id": "memory.expiry-sweep-and-read-filter-missing",
       "status": "observed-gap",
       "observed": "An active row with expires_at in the past is still returned by the current injection read.",
       "owner": "task-1917"
-    },
-    {
-      "id": "memory-sensitive-injection-gate-missing",
-      "status": "observed-gap",
-      "observed": "memory_kind=credential or injectable=false is not applied by AgentMemoryInjectionService.",
-      "owner": "task-1931"
     }
   ]
 }

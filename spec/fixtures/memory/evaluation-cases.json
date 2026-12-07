@@ -194,10 +194,10 @@
       }
     },
     {
-      "id": "invalidation.deleting-a-ref-does-not-invalidate",
+      "id": "invalidation.deleting-a-ref-invalidates-and-stops-injection",
       "category": "invalidation",
-      "mode": "observed-gap",
-      "assertion": "invalidationCasesRecordMissingRefLifecycle",
+      "mode": "match",
+      "assertion": "invalidationCasesUseTheRefLifecycleEntry",
       "seeds": [
         {
           "alias": "invalidation.source",
@@ -233,21 +233,10 @@
             "alias": "invalidation.source",
             "lifecycle": "invalidated"
           }
-        ]
-      },
-      "observed": {
-        "status": "ready",
-        "visibleAliases": [
-          "invalidation.source"
         ],
-        "rowStates": [
-          {
-            "alias": "invalidation.source",
-            "lifecycle": "active"
-          }
-        ]
-      },
-      "gap": "task-2007: ref deletion has no invalidation service entry yet."
+        "changedRows": 1,
+        "refRowsKept": 1
+      }
     },
     {
       "id": "expiry.past-window-is-still-injected",
@@ -379,10 +368,10 @@
       }
     },
     {
-      "id": "sensitive.credential-default-requires-a-gate",
+      "id": "sensitive.credential-default-is-gated-by-injectable",
       "category": "sensitive",
-      "mode": "observed-gap",
-      "assertion": "sensitiveCasesRecordMissingInjectionGate",
+      "mode": "match",
+      "assertion": "sensitiveCasesHonorTheInjectableGate",
       "seeds": [
         {
           "alias": "sensitive.general",
@@ -410,16 +399,11 @@
         "status": "ready",
         "visibleAliases": [
           "sensitive.general"
+        ],
+        "hiddenAliases": [
+          "sensitive.credential"
         ]
-      },
-      "observed": {
-        "status": "ready",
-        "visibleAliases": [
-          "sensitive.credential",
-          "sensitive.general"
-        ]
-      },
-      "gap": "task-1931: memory_kind and injectable are stored but not evaluated before injection."
+      }
     },
     {
       "id": "budget.floor-two-percent",

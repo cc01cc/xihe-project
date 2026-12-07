@@ -174,9 +174,9 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                     deleteCase(testCase);
                     matched++;
                 }
-                case "invalidationCasesRecordMissingRefLifecycle" -> {
+                case "invalidationCasesUseTheRefLifecycleEntry" -> {
                     invalidationCase(testCase);
-                    gaps++;
+                    matched++;
                 }
                 case "expiryCasesRecordMissingDecaySweep" -> {
                     expiryCase(testCase);
@@ -190,9 +190,9 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                     conflictCase(testCase);
                     matched++;
                 }
-                case "sensitiveCasesRecordMissingInjectionGate" -> {
+                case "sensitiveCasesHonorTheInjectableGate" -> {
                     sensitiveCase(testCase);
-                    gaps++;
+                    matched++;
                 }
                 case "budgetCasesKeepPinnedRowsAndTruncateInOrder" -> {
                     budgetCase(testCase);
@@ -361,23 +361,28 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
 
     private void invalidationCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
+        JsonNode expect = testCase.path("expect");
         for (JsonNode action : testCase.withArray("actions")) {
+            String kind = text(action, "kind");
+            String refId = text(action, "refId");
             UUID memoryId = aliasId(seeded, action, "alias");
-            int deleted = jdbcTemplate.update(
-                    "DELETE FROM memory_refs WHERE memory_id = CAST(? AS UUID)"
-                            + " AND ref_kind = ? AND ref_id = ?",
-                    memoryId.toString(), text(action, "kind"), text(action, "refId"));
-            assertEquals(1, deleted, caseLabel(testCase) + " delete one ref");
+            int changed = memoryService.invalidateReferencedMemories(
+                    AgentMemoryService.RefInvalidation.forRef(kind, refId).withReason(
+                            "fixture:" + text(testCase, "id")),
+                    workspaceId, aliceUserId.toString());
+            assertEquals(expect.path("changedRows").asInt(), changed,
+                    caseLabel(testCase) + " invalidation entry reports the changed row");
+            assertEquals(expect.path("refRowsKept").asInt(), memoryRefs.countByMemoryId(memoryId),
+                    caseLabel(testCase) + " the ref row is evidence and is not deleted");
         }
         String evalOwner = text(testCase.path("evaluation"), "owner");
         Map<String, Object> view = injection.snapshot(principalUuid(evalOwner), workspaceId,
                 testCase.path("evaluation").path("maxEntries").asInt(),
                 testCase.path("evaluation").path("maxTokens").asInt());
-        JsonNode observed = testCase.path("observed");
-        assertEquals(text(observed, "status"), view.get("status"), caseLabel(testCase));
-        assertEquals(Set.copyOf(contentsForAliases(observed.path("visibleAliases"))),
+        assertEquals(text(expect, "status"), view.get("status"), caseLabel(testCase));
+        assertEquals(Set.copyOf(contentsForAliases(expect.path("visibleAliases"))),
                 Set.copyOf(entryContents(view)));
-        for (JsonNode state : observed.path("rowStates")) {
+        for (JsonNode state : expect.path("rowStates")) {
             assertEquals(text(state, "lifecycle"),
                     memories.findById(aliasId(seeded, state, "alias")).orElseThrow()
                             .getLifecycleState());
@@ -471,20 +476,27 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
     // ---------------------------------------------------------------------------------------
 
     private void sensitiveCase(JsonNode testCase) {
-        seedAliases(testCase.path("seeds"));
+        Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String evalOwner = text(testCase.path("evaluation"), "owner");
         Map<String, Object> view = injection.snapshot(principalUuid(evalOwner), workspaceId,
                 testCase.path("evaluation").path("maxEntries").asInt(),
                 testCase.path("evaluation").path("maxTokens").asInt());
-        JsonNode observed = testCase.path("observed");
-        assertEquals(text(observed, "status"), view.get("status"), caseLabel(testCase));
-        assertEquals(Set.copyOf(contentsForAliases(observed.path("visibleAliases"))),
+        JsonNode expect = testCase.path("expect");
+        assertEquals(text(expect, "status"), view.get("status"), caseLabel(testCase));
+        assertEquals(Set.copyOf(contentsForAliases(expect.path("visibleAliases"))),
                 Set.copyOf(entryContents(view)),
-                caseLabel(testCase) + ": current read has no memory_kind gate");
+                caseLabel(testCase) + ": injectable=false must keep the sensitive row out");
+        for (JsonNode alias : expect.path("hiddenAliases")) {
+            String content = aliasContents.get(alias.asText());
+            assertFalse(entryContents(view).contains(content),
+                    caseLabel(testCase) + ": " + alias.asText() + " must not be injected");
+            assertNotNull(seeded.get(alias.asText()),
+                    caseLabel(testCase) + ": the hidden row still exists in the store");
+        }
         assertEquals(2, memories.count());
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM memories WHERE memory_kind = 'credential' AND injectable = false",
-                Integer.class), "the sensitive row is stored but not filtered by the read");
+                Integer.class), "the sensitive row is stored and the read gate is what hides it");
     }
 
     // ---------------------------------------------------------------------------------------
