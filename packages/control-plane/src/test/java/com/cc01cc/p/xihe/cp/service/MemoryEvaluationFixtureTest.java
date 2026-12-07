@@ -178,9 +178,9 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                     invalidationCase(testCase);
                     matched++;
                 }
-                case "expiryCasesRecordMissingDecaySweep" -> {
+                case "expiryCasesKeepOutOfWindowRowsInTheStore" -> {
                     expiryCase(testCase);
-                    gaps++;
+                    matched++;
                 }
                 case "dedupeCasesMatchTheV269UniquePredicate" -> {
                     dedupeCase(testCase);
@@ -399,15 +399,17 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         Map<String, Object> view = injection.snapshot(principalUuid(evalOwner), workspaceId,
                 testCase.path("evaluation").path("maxEntries").asInt(),
                 testCase.path("evaluation").path("maxTokens").asInt());
-        JsonNode observed = testCase.path("observed");
-        assertEquals(text(observed, "status"), view.get("status"), caseLabel(testCase));
-        assertEquals(Set.copyOf(contentsForAliases(observed.path("visibleAliases"))),
+        JsonNode expect = testCase.path("expect");
+        assertEquals(text(expect, "status"), view.get("status"), caseLabel(testCase));
+        assertEquals(Set.copyOf(contentsForAliases(expect.path("visibleAliases"))),
                 Set.copyOf(entryContents(view)),
-                caseLabel(testCase) + ": current read ignores expires_at");
+                caseLabel(testCase) + ": only the row still inside its window is injected");
         AgentMemory past = memories.findById(seeded.get("expiry.past")).orElseThrow();
         AgentMemory future = memories.findById(seeded.get("expiry.future")).orElseThrow();
         assertEquals(Instant.parse("2026-01-01T00:00:00Z"), past.getExpiresAt());
         assertEquals(Instant.parse("2027-01-01T00:00:00Z"), future.getExpiresAt());
+        assertEquals(2, memories.count(),
+                "the expired row is excluded from injection, not removed from the store");
     }
 
     // ---------------------------------------------------------------------------------------

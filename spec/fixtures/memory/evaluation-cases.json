@@ -239,10 +239,10 @@
       }
     },
     {
-      "id": "expiry.past-window-is-still-injected",
+      "id": "expiry.past-window-is-not-injected",
       "category": "expiry",
-      "mode": "observed-gap",
-      "assertion": "expiryCasesRecordMissingDecaySweep",
+      "mode": "match",
+      "assertion": "expiryCasesKeepOutOfWindowRowsInTheStore",
       "seeds": [
         {
           "alias": "expiry.past",
@@ -269,15 +269,7 @@
         "visibleAliases": [
           "expiry.future"
         ]
-      },
-      "observed": {
-        "status": "ready",
-        "visibleAliases": [
-          "expiry.past",
-          "expiry.future"
-        ]
-      },
-      "gap": "task-1917: no MemoryDecaySweeper and the injection read ignores expires_at."
+      }
     },
     {
       "id": "dedupe.v269-live-key-matrix",

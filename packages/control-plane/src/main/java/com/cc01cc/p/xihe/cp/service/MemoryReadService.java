@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,6 +19,11 @@ import java.util.UUID;
  * selection rule: one agent owner, {@code lifecycle_state=active}, not soft-deleted, and explicitly
  * {@code injectable=true}. Candidates and the failure states ({@code stale}, {@code superseded},
  * {@code invalidated}) are therefore absent before any budget or ordering logic runs.</p>
+ *
+ * <p>task-1917 adds the declared validity window to the same rule: a row past {@code expiresAt}/
+ * {@code validTo}, or before its {@code validFrom}, is not injected even while its lifecycle state is
+ * still {@code active}. The predicate reads the JVM clock once per call; tests seed timestamps on
+ * either side of the current instant instead of waiting for a sweep.</p>
  *
  * <p>This is a read service on purpose: source-resource invalidation is a write and belongs to
  * {@link AgentMemoryService#invalidateReferencedMemories}. Keeping the two apart prevents a read
@@ -45,7 +51,7 @@ public class MemoryReadService {
                     "memory subject (principalId) is required");
         }
         return memories.findInjectableAgentMemories(AgentMemory.OWNER_KIND_AGENT, principalId,
-                AgentMemory.STATE_ACTIVE);
+                AgentMemory.STATE_ACTIVE, now());
     }
 
     /** task-1931: the subject's own {@code user} partition. */
@@ -55,7 +61,7 @@ public class MemoryReadService {
             return List.of();
         }
         return memories.findInjectableUserMemories(AgentMemory.OWNER_KIND_USER, userId,
-                AgentMemory.STATE_ACTIVE);
+                AgentMemory.STATE_ACTIVE, now());
     }
 
     /** task-1931: the shared partition, scoped to this Agent plus this subject user. */
@@ -65,6 +71,10 @@ public class MemoryReadService {
             return List.of();
         }
         return memories.findInjectableAgentUserMemories(AgentMemory.OWNER_KIND_AGENT_USER,
-                principalId, subjectUserId, AgentMemory.STATE_ACTIVE);
+                principalId, subjectUserId, AgentMemory.STATE_ACTIVE, now());
+    }
+
+    private Instant now() {
+        return Instant.now();
     }
 }

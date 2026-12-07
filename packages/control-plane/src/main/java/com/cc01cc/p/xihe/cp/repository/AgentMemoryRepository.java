@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -62,6 +63,12 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
      * lifecycle state; {@code stale}/{@code superseded}/{@code invalidated}/{@code candidate} are
      * deliberately absent. {@code injectable} is kept here as well so a later sensitive-class gate
      * cannot be bypassed by a direct repository call.
+     *
+     * <p>task-1917: the declared validity window is part of the same predicate. A row whose
+     * {@code expiresAt}/{@code validTo} is in the past is no longer in effect, and a row whose
+     * {@code validFrom} is still in the future has not started. The row stays in the store — the
+     * decay sweep owns its lifecycle state — and only this read excludes it. {@code now} is a query
+     * parameter rather than the database clock so the rule is testable without sleeping.</p>
      */
     @Query("""
             SELECT memory FROM AgentMemory memory
@@ -70,12 +77,16 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
               AND memory.lifecycleState = :lifecycleState
               AND memory.deletedAt IS NULL
               AND memory.injectable = true
+              AND (memory.validFrom IS NULL OR memory.validFrom <= :now)
+              AND (memory.validTo IS NULL OR memory.validTo > :now)
+              AND (memory.expiresAt IS NULL OR memory.expiresAt > :now)
             ORDER BY memory.pinned DESC, memory.updatedAt DESC
             """)
     List<AgentMemory> findInjectableAgentMemories(
             @Param("ownerKind") String ownerKind,
             @Param("principalId") UUID principalId,
-            @Param("lifecycleState") String lifecycleState);
+            @Param("lifecycleState") String lifecycleState,
+            @Param("now") Instant now);
 
     /** task-1931: the data subject's own {@code user} partition. */
     @Query("""
@@ -85,12 +96,16 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
               AND memory.lifecycleState = :lifecycleState
               AND memory.deletedAt IS NULL
               AND memory.injectable = true
+              AND (memory.validFrom IS NULL OR memory.validFrom <= :now)
+              AND (memory.validTo IS NULL OR memory.validTo > :now)
+              AND (memory.expiresAt IS NULL OR memory.expiresAt > :now)
             ORDER BY memory.pinned DESC, memory.updatedAt DESC
             """)
     List<AgentMemory> findInjectableUserMemories(
             @Param("ownerKind") String ownerKind,
             @Param("userId") UUID userId,
-            @Param("lifecycleState") String lifecycleState);
+            @Param("lifecycleState") String lifecycleState,
+            @Param("now") Instant now);
 
     /** task-1931: one Agent's rows for one verified acting user. */
     @Query("""
@@ -101,13 +116,17 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
               AND memory.lifecycleState = :lifecycleState
               AND memory.deletedAt IS NULL
               AND memory.injectable = true
+              AND (memory.validFrom IS NULL OR memory.validFrom <= :now)
+              AND (memory.validTo IS NULL OR memory.validTo > :now)
+              AND (memory.expiresAt IS NULL OR memory.expiresAt > :now)
             ORDER BY memory.pinned DESC, memory.updatedAt DESC
             """)
     List<AgentMemory> findInjectableAgentUserMemories(
             @Param("ownerKind") String ownerKind,
             @Param("principalId") UUID principalId,
             @Param("subjectUserId") UUID subjectUserId,
-            @Param("lifecycleState") String lifecycleState);
+            @Param("lifecycleState") String lifecycleState,
+            @Param("now") Instant now);
 
     /**
      * PLAN-0629 M1-5 "归档" view: the same ordering but <b>including</b> soft-deleted rows, so the API

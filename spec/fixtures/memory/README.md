@@ -66,7 +66,6 @@ runner 的断言消息包含 `case id`、`memory alias` 与 fixture 生成的稳
 ## 当前已知差集
 
 - 同槽新值还没有 supersede 写链，两个显式写入会同时保持 active。
-- `expires_at` 已存储，但没有清扫或注入过滤。
 
 这些条目在 `manifest.json` 的 `knownGaps` 与对应 case 的 `gap` 中重复登记；
 实现落地后应改为 `mode=match`，而不是删除失败证据。

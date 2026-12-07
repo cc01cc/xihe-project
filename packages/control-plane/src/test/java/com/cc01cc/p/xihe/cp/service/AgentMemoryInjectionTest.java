@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -210,6 +211,22 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
                 "the read face excludes invalidated rows and honors the injectable marker");
     }
 
+    @Test
+    void rowsOutsideTheirDeclaredWindowAreNotInjectedButStayStored() {
+        fixture();
+        Instant now = Instant.now();
+        saveMemoryWithWindow("expired assertion", now.minus(1, ChronoUnit.HOURS), null, null);
+        saveMemoryWithWindow("not yet valid assertion", null, now.plus(1, ChronoUnit.HOURS), null);
+        saveMemoryWithWindow("validity already ended assertion", null, null, now.minus(1, ChronoUnit.HOURS));
+        saveMemoryWithWindow("currently valid assertion", null, null, now.plus(1, ChronoUnit.HOURS));
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+        assertEquals(List.of("currently valid assertion"), contents(view),
+                "expiry/valid_from/valid_to are one read predicate, not three caller-side checks");
+        assertEquals(4, memories.count(),
+                "a row outside its window stays in the store; only the injection read excludes it");
+    }
+
     // ---------------------------------------------------------------------------------------
     // fixtures / helpers
     // ---------------------------------------------------------------------------------------
@@ -270,6 +287,23 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         memory.setPinnedBy(pinned ? AgentMemory.ORIGIN_UI : null);
         memory.setUpdatedAt(Instant.now().minusSeconds(60L * ageMinutes));
         memory.setDeletedAt(deletedAt);
+        memories.saveAndFlush(memory);
+    }
+
+    private void saveMemoryWithWindow(String content, Instant expiresAt, Instant validFrom,
+                                      Instant validTo) {
+        AgentMemory memory = new AgentMemory();
+        memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
+        memory.setPrincipalId(principalId);
+        memory.setContent(content);
+        memory.setContentSha256(AgentMemoryNormalizer.sha256Hex(AgentMemoryNormalizer.normalize(content)));
+        memory.setOrigin(AgentMemory.ORIGIN_UI);
+        memory.setSourceRef("test-" + UUID.randomUUID());
+        memory.setLifecycleState(AgentMemory.STATE_ACTIVE);
+        memory.setExpiresAt(expiresAt);
+        memory.setValidFrom(validFrom);
+        memory.setValidTo(validTo);
+        memory.setUpdatedAt(Instant.now());
         memories.saveAndFlush(memory);
     }
 }

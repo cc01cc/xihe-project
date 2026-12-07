@@ -83,12 +83,6 @@
       "status": "observed-gap",
       "observed": "Two explicit writes that differ only in content both stay active; supersedes_memory_id is not populated.",
       "owner": "task-1917"
-    },
-    {
-      "id": "memory.expiry-sweep-and-read-filter-missing",
-      "status": "observed-gap",
-      "observed": "An active row with expires_at in the past is still returned by the current injection read.",
-      "owner": "task-1917"
     }
   ]
 }
