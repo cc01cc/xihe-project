@@ -10,6 +10,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
  * 事件按本地墙上日历日裁切，跨日事件必须在两天各出现一段，且带延续标记。
  */
 const ANCHOR = "2026-12-02";
+const CALENDAR_ID = "cal-task1752";
 const anchorNoon = (dayOffset = 0): Date => new Date(2026, 11, 2 + dayOffset, 12, 0, 0);
 const todayNoon = (dayOffset = 0): Date => {
     const now = new Date();
@@ -30,6 +31,7 @@ interface CalendarEventSeed {
 function eventRow(seed: CalendarEventSeed): Record<string, unknown> {
     return {
         workspaceId: MOCK_WORKSPACE_ID,
+        calendarId: CALENDAR_ID,
         ownerUserId: "user-1",
         creatorType: "human",
         createdByUserId: "user-1",
@@ -42,6 +44,7 @@ function eventRow(seed: CalendarEventSeed): Record<string, unknown> {
         disturbance: "async",
         agentQuestionPolicy: "allowed",
         visibility: "private",
+        effectiveVisibility: { timeVisibility: "full_details" },
         occurrenceKey: `task1752:${seed.id}`,
         participants: [{ type: "human", id: "user-1", label: "owner" }],
         refs: [],
@@ -65,6 +68,32 @@ async function stubCalendar(
     options: { withWorkspace?: boolean; failEvents?: boolean } = {},
 ): Promise<void> {
     await setupMockAuth(page);
+    await page.route(/\/api\/v1\/calendar\/calendars(\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") {
+            await route.fulfill({ status: 405, contentType: "application/json", body: "{}" });
+            return;
+        }
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                calendars: [
+                    {
+                        id: CALENDAR_ID,
+                        name: "Task 1752",
+                        ownerPrincipalKind: "human",
+                        ownerPrincipalId: "user-1",
+                        workspaceId: options.withWorkspace ? MOCK_WORKSPACE_ID : null,
+                        accessGroup: "mine",
+                        effectiveVisibility: { timeVisibility: "full_details" },
+                        writeEvents: true,
+                        defaultCalendar: true,
+                        status: "active",
+                    },
+                ],
+            }),
+        });
+    });
     await page.route(/\/api\/v1\/calendar\/events(\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") {
             await route.fulfill({ status: 405, contentType: "application/json", body: "{}" });

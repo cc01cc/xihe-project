@@ -1900,6 +1900,29 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // D-2005 / task-2070：受保护页面挂载时，占位账户区会读取调用者的 security-access 收件箱。
+    // 空收件箱是合法状态；形状按 openapi.yaml 的 SecurityAccessNotificationList 三字段
+    // （items / unreadCount / nextCursor）。页面级桩后注册仍可覆盖本默认值。
+    await page.route(/\/api\/v1\/user-notifications\/security-access(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ items: [], unreadCount: 0, nextCursor: null }),
+        });
+    });
+    // Calendar pages read the subscription surface before events. An empty calendar list
+    // is the neutral fixture; calendar specs with their own calendars register later and
+    // win by LIFO.
+    await page.route(/\/api\/v1\/calendar\/calendars(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ calendars: [] }),
+        });
+    });
+
     // task-1867：durable layout preferences are their own resource; the shell reads both
     // scopes on every mount. The contract says a missing row returns the default view
     // (revision=0) and never 404, so answer that shape instead of falling to the
