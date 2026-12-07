@@ -382,6 +382,9 @@ public class ConfigService {
         }
 
         ConfigPolicy.applyDefaults(domain, merged);
+        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
+            merged.keySet().removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
+        }
         merged.keySet().removeIf(key -> !ConfigPolicy.isEffectiveKey(domain, key));
         return new EffectiveConfig(domain, revisionOf(rows), source, merged);
     }
@@ -417,7 +420,8 @@ public class ConfigService {
          * 上层与 code default 只把「非 explicit-only」的键带进来。
          * 旧实现的 {@code if (explicitOnly)} 分支把整个域一刀切，并域后必然二选一。
          */
-        java.util.Set<String> keys = new java.util.TreeSet<>(ownLayerKeys(layer, instance, user, workspaceDefault, workspace));
+        java.util.Set<String> keys = new java.util.TreeSet<>(
+                ownLayerKeys(layer, domain, instance, user, workspaceDefault, workspace));
         java.util.Set<String> inherited = new java.util.TreeSet<>();
         switch (layer) {
             case "instance" -> inherited.addAll(defaults.keySet());
@@ -481,18 +485,24 @@ public class ConfigService {
     }
 
     /** task-1411 批 A：某一层自己落库的键（不做任何回落）。 */
-    private static Set<String> ownLayerKeys(String layer,
+    private static Set<String> ownLayerKeys(String layer, String domain,
                                             Map<String, String> instance,
                                             Map<String, String> user,
                                             Map<String, String> workspaceDefault,
                                             Map<String, String> workspace) {
-        return switch (layer) {
-            case "instance" -> instance.keySet();
-            case "user" -> user.keySet();
-            case "workspace-default" -> workspaceDefault.keySet();
-            case "workspace" -> workspace.keySet();
-            default -> Set.of();
+        Set<String> keys = switch (layer) {
+            case "instance" -> new java.util.LinkedHashSet<>(instance.keySet());
+            case "user" -> new java.util.LinkedHashSet<>(user.keySet());
+            case "workspace-default" -> new java.util.LinkedHashSet<>(workspaceDefault.keySet());
+            case "workspace" -> new java.util.LinkedHashSet<>(workspace.keySet());
+            default -> new java.util.LinkedHashSet<>();
         };
+        // task-1923: a legacy row may still carry presets/templates after the dev library is
+        // migrated. Meta/effective reads must not advertise them as live writable keys.
+        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
+            keys.removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
+        }
+        return keys;
     }
 
     private static String explicitSource(String layer, String key,

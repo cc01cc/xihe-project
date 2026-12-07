@@ -33,7 +33,6 @@ import java.util.UUID;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
-import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 
@@ -55,7 +54,6 @@ public class ConfigController {
     private final ObjectMapper objectMapper;
     private final McpProxyCatalogService mcpProxyCatalogService;
     private final com.cc01cc.p.xihe.cp.audit.AuditLogger auditLogger;
-    private final AgentTemplateService agentTemplateService;
     private final ContextTemplateService contextTemplateService;
     private final RequesterAuthority requesterAuthority;
     private final ConfigBundleService configBundleService;
@@ -65,7 +63,6 @@ public class ConfigController {
                             ObjectMapper objectMapper,
                             McpProxyCatalogService mcpProxyCatalogService,
                             com.cc01cc.p.xihe.cp.audit.AuditLogger auditLogger,
-                            AgentTemplateService agentTemplateService,
                             ContextTemplateService contextTemplateService,
                             RequesterAuthority requesterAuthority,
                             ConfigBundleService configBundleService) {
@@ -74,7 +71,6 @@ public class ConfigController {
         this.objectMapper = objectMapper;
         this.mcpProxyCatalogService = mcpProxyCatalogService;
         this.auditLogger = auditLogger;
-        this.agentTemplateService = agentTemplateService;
         this.contextTemplateService = contextTemplateService;
         this.requesterAuthority = requesterAuthority;
         this.configBundleService = configBundleService;
@@ -323,7 +319,8 @@ public class ConfigController {
             }
         }
         UUID userId = currentUserId();
-        if ("agent-config".equals(domain) && "instance".equals(layer) && !canReadInstanceContent()) {
+        if ("agent-config".equals(domain) && layer != null && !canReadInstanceContent()
+                && !ConfigService.isLayerReadable(layer, domain)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance Agent templates are not readable by this user");
         }
@@ -355,10 +352,13 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
         }
+        raw = new LinkedHashMap<>(raw);
+        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
+            raw.keySet().removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
+        }
         if (!canReadInstanceContent()) {
             raw = filterNonAdminEntries(domain, raw);
             if (ConfigService.MODEL_CONFIG_DOMAIN.equals(domain)) {
-                raw = new LinkedHashMap<>(raw);
                 raw.keySet().retainAll(ConfigService.TEMPLATE_KEYS);
             }
         }
@@ -462,6 +462,11 @@ public class ConfigController {
         }
 
         List<ConfigService.ConfigKeyMeta> keys = configService.meta(layer, domain, userId, workspaceId);
+        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
+            keys = keys.stream()
+                    .filter(key -> !ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS.contains(key.key()))
+                    .toList();
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("domain", domain);
         body.put("layer", layer);
@@ -672,21 +677,11 @@ public class ConfigController {
         }
     }
 
-    /**
-     * task-207 / D-1587: the 200 body of a layer write. {@code status} and {@code keys} are unchanged;
-     * for the {@code agent-config} domain it also carries the whole-list removal receipt
-     * ({@code removedCount} + {@code removedIds}: ids only, never prompt text) that
-     * {@code AgentTemplateService#putConfigLayerReport} computed from the pre-write layer. Nothing
-     * here is a gate — the same write that answered 200 before still answers 200.
-     */
-    private Map<String, Object> written(AgentTemplateService.WriteReport report, int keys) {
+    /** The 200 body of a layer write: the unchanged {@code status} + {@code keys} pair. */
+    private Map<String, Object> written(int keys) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "ok");
         response.put("keys", keys);
-        if (report != null) {
-            response.put("removedCount", report.removedCount());
-            response.put("removedIds", report.removedIds());
-        }
         return response;
     }
 
@@ -694,12 +689,8 @@ public class ConfigController {
             String layer, String domain, Map<String, String> body, String changedBy,
         UUID userId, UUID workspaceId, String atomSource) {
         try {
-            // D-928 / PLAN-0766 (task-196): the layer-level domain guard must run BEFORE the
-            // template-service dispatch. Otherwise a non-writable domain reaches the template
-            // schema validator first and answers 400 INVALID_CONTEXT_TEMPLATE — same status, wrong
-            // verdict — while DELETE (no template dispatch) already answers
-            // DOMAIN_NOT_WORKSPACE_WRITABLE. One gate, one place: do not re-add this check inside
-            // the template services (two copies would drift).
+            // D-928 / PLAN-0766 (task-196): the layer-level domain guard must run BEFORE any
+            // domain-specific writer, or a non-writable layer answers a wrong verdict first.
             // task-1411 批 B：模板三键随 `model-config` 并域后仍允许在 workspace 层写
             // （D-1140：workspace 自有连接的按模型绑定写在自己那一层）。判据是 **key** 级，
             // 不是把整个 model-config 放回 workspace 可写集（那会让 profile 回退 D-1122 T2.4）。
@@ -709,30 +700,17 @@ public class ConfigController {
                         HttpStatus.BAD_REQUEST, "DOMAIN_NOT_WORKSPACE_WRITABLE",
                         "Domain is not writable at the " + layer + " layer: " + domain);
             }
-            AgentTemplateService.WriteReport templateReport = null;
-            if ("agent-config".equals(domain)) {
-                // task-1411 批 B：`agent-config` 并掉了 `agent-runtime`，但只有模板键（presets/templates）
-                // 归 AgentTemplateService；其余键（runMaxTurns/instructions/…）必须走通用配置面，
-                // 否则会被模板 schema 拒成 400。
-                Map<String, String> templatePart = new LinkedHashMap<>();
-                for (Map.Entry<String, String> entry : body.entrySet()) {
-                    if ("presets".equals(entry.getKey()) || "templates".equals(entry.getKey())) {
-                        templatePart.put(entry.getKey(), entry.getValue());
-                    }
-                }
-                if (!templatePart.isEmpty()) {
-                    UUID actorId = currentUserId();
-                    if (actorId == null) {
-                        return ProblemDetailsHandler.missingPrincipal("User context is required");
-                    }
-                    templateReport = agentTemplateService.putConfigLayerReport(
-                            actorId.toString(), layer, userId, workspaceId, templatePart);
-                }
-                Map<String, String> rest = new LinkedHashMap<>(body);
-                rest.keySet().removeAll(templatePart.keySet());
-                if (!rest.isEmpty()) {
-                    configService.putLayer(layer, domain, rest, changedBy, userId, workspaceId, atomSource);
-                }
+            boolean retiredAgentTemplateWrite = body != null && !body.isEmpty()
+                    && body.keySet().stream()
+                            .allMatch(key -> ConfigJsoncIo.isRetiredAgentTemplateKey(domain, key));
+            if (retiredAgentTemplateWrite) {
+                throw new CpApiException(HttpStatus.GONE, "AGENT_TEMPLATE_CONFIG_RETIRED",
+                        "Agent templates are no longer stored in agent-config; use /api/v1/agent-templates");
+            } else if (body != null && !body.isEmpty()
+                    && body.keySet().stream()
+                            .anyMatch(key -> ConfigJsoncIo.isRetiredAgentTemplateKey(domain, key))) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_CONFIG_KEY",
+                        "Agent-template keys retired from agent-config cannot be mixed with other keys");
             } else if ("context-templates".equals(domain)) {
                 UUID actorId = currentUserId();
                 if (actorId == null) {
@@ -743,7 +721,7 @@ public class ConfigController {
                 configService.putLayer(layer, domain, body, changedBy, userId, workspaceId, atomSource);
             }
             log.info("Config updated: layer={}, domain={}, keys={}", layer, domain, body.size());
-            return ResponseEntity.ok(written(templateReport, body.size()));
+            return ResponseEntity.ok(written(body.size()));
         } catch (ConfigService.ConfigOwnershipException e) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN,
@@ -785,8 +763,8 @@ public class ConfigController {
             if (actorId == null) {
                 return ProblemDetailsHandler.missingPrincipal("User context is required");
             }
-            ConfigService.ImportReport report = agentTemplateService.importConfig(
-                    actorId.toString(), jsoncContent);
+            ConfigService.ImportReport report = configService.importJsonc(
+                    jsoncContent, "instance", null, null, actorId.toString());
             log.info("Config imported via POST body ({} chars)", jsoncContent.length());
             return ResponseEntity.ok(Map.of(
                 "status", "ok",

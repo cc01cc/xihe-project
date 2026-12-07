@@ -22,13 +22,6 @@ public final class ConfigPolicy {
     public static final Set<String> TEMPLATE_KEYS =
         Set.of("templates", "connectionDefaultTemplates", "providerModelBindings");
 
-    /**
-     * Agent template lists are read from one explicit layer by AgentTemplateService.
-     * They have no merged value: a list from one layer must not replace or inherit
-     * another layer's list.
-     */
-    private static final Set<String> AGENT_TEMPLATE_KEYS = Set.of("presets", "templates");
-
     public static final Set<String> DOMAINS = Set.of(
         "model-config", "embedding", "rag",
         "agent-config", "agent-profile", "user-preference", "logging",
@@ -56,20 +49,11 @@ public final class ConfigPolicy {
         return ConfigKeyRegistry.current().isExplicitOnlyKey(domain, key);
     }
 
-    /**
-     * Whether one declared key participates in the merged effective view.
-     *
-     * <p>Explicit-only keys are deliberately excluded: their value is meaningful only
-     * in the layer that owns it. Agent template lists follow the same rule even though
-     * they are multi-layer data, because {@code AgentTemplateService} resolves exactly
-     * one layer and never merges template lists.</p>
-     */
+    /** Whether one declared key participates in the merged effective view. */
     static boolean isEffectiveKey(String domain, String key) {
         ConfigKeyRegistry registry = ConfigKeyRegistry.current();
-        if (!registry.topLevelKeys(domain).contains(key) || registry.isExplicitOnlyKey(domain, key)) {
-            return false;
-        }
-        return !AGENT_CONFIG_DOMAIN.equals(domain) || !AGENT_TEMPLATE_KEYS.contains(key);
+        return registry.topLevelKeys(domain).contains(key)
+                && !registry.isExplicitOnlyKey(domain, key);
     }
 
     /** task-1411 批 B：`model-config` 的模板三键可写进 workspace 层。 */

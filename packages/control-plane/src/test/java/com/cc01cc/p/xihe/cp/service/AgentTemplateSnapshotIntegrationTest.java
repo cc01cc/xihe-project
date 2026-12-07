@@ -4,9 +4,10 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplatePreset;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
 import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
@@ -19,6 +20,8 @@ import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.policy.GrantSources;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplatePresetRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplateRepository;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
@@ -71,6 +74,8 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     @Autowired private AgentTemplateService agentTemplateService;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private AgentPrincipalRepository agentPrincipalRepository;
+    @Autowired private AgentTemplateRepository agentTemplateRepository;
+    @Autowired private AgentTemplatePresetRepository agentTemplatePresetRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
 
@@ -97,14 +102,34 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     private UUID outsiderTemplateId;
     private UUID instanceTemplateId;
     private UUID workspaceTemplateId;
-    private UUID memberTemplateRowId;
-    private UUID memberRoleRowId;
+    private UUID memberPresetRowId;
+    private UUID memberTemplateTableRowId;
+    private UUID instancePresetRowId;
+    private UUID instanceTemplateTableRowId;
+    private UUID outsiderPresetRowId;
+    private UUID outsiderTemplateTableRowId;
+    private UUID workspacePresetRowId;
+    private UUID workspaceTemplateTableRowId;
     private final List<UUID> configIds = new ArrayList<>();
     private final List<UUID> principalIds = new ArrayList<>();
     private final List<UUID> sessionIds = new ArrayList<>();
 
     @AfterEach
     void cleanFixtures() {
+        for (UUID templateRowId : new UUID[] {
+                memberTemplateTableRowId, instanceTemplateTableRowId,
+                outsiderTemplateTableRowId, workspaceTemplateTableRowId}) {
+            if (templateRowId != null) {
+                agentTemplateRepository.deleteById(templateRowId);
+            }
+        }
+        for (UUID presetRowId : new UUID[] {
+                memberPresetRowId, instancePresetRowId,
+                outsiderPresetRowId, workspacePresetRowId}) {
+            if (presetRowId != null) {
+                agentTemplatePresetRepository.deleteById(presetRowId);
+            }
+        }
         configIds.forEach(configId -> configAuditRepository.deleteAll(
                 configAuditRepository.findByConfigIdOrderByChangedAtDesc(configId.toString())));
         configJpaRepository.deleteAllById(configIds);
@@ -148,12 +173,13 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         String outsiderGlobal = TestDataFactory.createGlobalToken(
                 outsiderUserId.toString(), outsiderEmail(), "USER", 0);
 
-        ResponseEntity<Map> mergedConfigDenied = restClient.exchange(
+        ResponseEntity<Map> mergedConfig = restClient.exchange(
                 url("/api/v1/config/agent-config"), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders(memberGlobal)), Map.class);
-        assertEquals(HttpStatus.BAD_REQUEST, mergedConfigDenied.getStatusCode(),
-                "Agent template arrays must not be exposed through a merged effective view");
-        assertEquals("INVALID_REQUEST", mergedConfigDenied.getBody().get("code"));
+        assertEquals(HttpStatus.OK, mergedConfig.getStatusCode(),
+                "agent-config stays a merged runtime-key view; only the retired template keys are gone");
+        assertFalse(mergedConfig.getBody().containsKey("presets"));
+        assertFalse(mergedConfig.getBody().containsKey("templates"));
 
         ResponseEntity<String> instanceDenied = get("?layer=instance", memberGlobal);
         assertEquals(HttpStatus.FORBIDDEN, instanceDenied.getStatusCode());
@@ -164,7 +190,9 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         ResponseEntity<String> instanceOk = get("?layer=instance", adminGlobal);
         assertEquals(HttpStatus.OK, instanceOk.getStatusCode());
         assertEquals("instance", readTree(instanceOk.getBody()).path("layer").asText());
-        assertEquals(1, readTree(instanceOk.getBody()).path("templates").size());
+        assertTrue(readTree(instanceOk.getBody()).path("templates").size() >= 1,
+                "the instance table list includes the fixture plus the seeded guard templates");
+        assertTrue(instanceOk.getBody().contains(instanceTemplateId.toString()));
         assertTrue(instanceOk.getBody().contains(INSTANCE_PROMPT));
         assertFalse(instanceOk.getBody().contains(USER_PROMPT));
         assertFalse(instanceOk.getBody().contains(WORKSPACE_PROMPT));
@@ -174,14 +202,16 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertEquals(HttpStatus.OK, userOk.getStatusCode());
         JsonNode userBody = readTree(userOk.getBody());
         assertEquals("user", userBody.path("layer").asText());
-        assertTrue(userBody.path("workspaceId").isNull(), "user layer has no workspace scope");
+        assertTrue(userBody.has("workspaceId"));
+        assertTrue(userBody.path("workspaceId").isNull(),
+                "user layer has no workspace scope; workspaceId is not a generic scope id");
         assertEquals(1, userBody.path("templates").size());
         assertEquals(memberTemplateId.toString(),
                 userBody.path("templates").get(0).path("id").asText());
         for (String field : List.of("id", "name", "description", "systemPrompt", "toolMode",
                 "provider", "model", "presetId")) {
             assertTrue(userBody.path("templates").get(0).has(field),
-                    "raw template entry must keep field " + field);
+                    "template list row must keep field " + field);
         }
         assertTrue(userOk.getBody().contains(USER_PROMPT));
         assertFalse(userOk.getBody().contains(OUTSIDER_PROMPT),
@@ -244,7 +274,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     @Test
-    void genericConfigLayerReadCannotExposeInstanceTemplatePromptToUser() {
+    void tableTemplateRoutesKeepLayerIsolationAndConfigHasNoTemplateKeys() {
         fixture();
         String memberGlobal = TestDataFactory.createGlobalToken(
                 memberUserId.toString(), memberEmail(), "USER", 0);
@@ -256,19 +286,39 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertEquals("FORBIDDEN", problemCode(instanceDenied.getBody()));
         assertFalse(instanceDenied.getBody().contains(INSTANCE_PROMPT));
 
-        ResponseEntity<String> instanceAllowed = getConfigLayer("instance", null, adminGlobal);
-        assertEquals(HttpStatus.OK, instanceAllowed.getStatusCode());
-        assertTrue(instanceAllowed.getBody().contains(INSTANCE_PROMPT));
+        ResponseEntity<String> instanceAdmin = getConfigLayer("instance", null, adminGlobal);
+        assertEquals(HttpStatus.OK, instanceAdmin.getStatusCode());
+        assertFalse(instanceAdmin.getBody().contains(INSTANCE_PROMPT),
+                "template content lives in the table, not in the config document");
 
         ResponseEntity<String> userLayer = getConfigLayer("user", null, memberGlobal);
         assertEquals(HttpStatus.OK, userLayer.getStatusCode());
-        assertTrue(userLayer.getBody().contains(USER_PROMPT));
+        assertFalse(userLayer.getBody().contains(USER_PROMPT));
         assertFalse(userLayer.getBody().contains(INSTANCE_PROMPT));
 
         ResponseEntity<String> workspaceLayer = getConfigLayer("workspace", workspaceId, memberGlobal);
         assertEquals(HttpStatus.OK, workspaceLayer.getStatusCode(), workspaceLayer.getBody());
-        assertTrue(workspaceLayer.getBody().contains(WORKSPACE_PROMPT));
+        assertFalse(workspaceLayer.getBody().contains(WORKSPACE_PROMPT));
         assertFalse(workspaceLayer.getBody().contains(INSTANCE_PROMPT));
+
+        ResponseEntity<String> userTemplates = get("?layer=user", memberGlobal);
+        assertEquals(HttpStatus.OK, userTemplates.getStatusCode(), userTemplates.getBody());
+        assertTrue(userTemplates.getBody().contains(USER_PROMPT));
+        assertFalse(userTemplates.getBody().contains(INSTANCE_PROMPT));
+        assertFalse(userTemplates.getBody().contains(WORKSPACE_PROMPT));
+        assertFalse(userTemplates.getBody().contains(OUTSIDER_PROMPT));
+
+        ResponseEntity<String> instanceTemplates = get("?layer=instance", adminGlobal);
+        assertEquals(HttpStatus.OK, instanceTemplates.getStatusCode(), instanceTemplates.getBody());
+        assertTrue(instanceTemplates.getBody().contains(INSTANCE_PROMPT));
+        assertFalse(instanceTemplates.getBody().contains(USER_PROMPT));
+
+        ResponseEntity<String> workspaceTemplates = get(
+                "?layer=workspace&workspaceId=" + workspaceId, memberGlobal);
+        assertEquals(HttpStatus.OK, workspaceTemplates.getStatusCode(), workspaceTemplates.getBody());
+        assertTrue(workspaceTemplates.getBody().contains(WORKSPACE_PROMPT));
+        assertFalse(workspaceTemplates.getBody().contains(INSTANCE_PROMPT));
+        assertFalse(workspaceTemplates.getBody().contains(USER_PROMPT));
     }
 
     @Test
@@ -333,20 +383,21 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         Session firstSession = saveAgentSession(first);
         Session secondSession = saveAgentSession(second);
 
-        ConfigEntity templatesRow = configJpaRepository.findById(memberTemplateRowId).orElseThrow();
-        templatesRow.setConfigValue(templateConfig(
-                memberTemplateId, "Template read user", memberRoleId, SNAPSHOT_PROMPT_V2).toString());
-        configJpaRepository.saveAndFlush(templatesRow);
-        ConfigEntity rolesRow = configJpaRepository.findById(memberRoleRowId).orElseThrow();
-        rolesRow.setConfigValue(roleConfig(memberRoleId, "Template read role", atoms("read")).toString());
-        configJpaRepository.saveAndFlush(rolesRow);
+        AgentTemplate templatesRow = agentTemplateRepository.findById(memberTemplateTableRowId)
+                .orElseThrow();
+        templatesRow.setSystemPrompt(SNAPSHOT_PROMPT_V2);
+        agentTemplateRepository.saveAndFlush(templatesRow);
+        AgentTemplatePreset rolesRow = agentTemplatePresetRepository.findById(memberPresetRowId)
+                .orElseThrow();
+        rolesRow.setPermissions(atoms("read"));
+        agentTemplatePresetRepository.saveAndFlush(rolesRow);
 
         AgentTemplateService.ResolvedTemplate reloaded = agentTemplateService.resolveForCreation(
                 memberUserId.toString(), workspaceId.toString(), memberTemplateId.toString());
         assertEquals(SNAPSHOT_PROMPT_V2, reloaded.snapshot().path("systemPrompt").asText(),
-                "control assertion: the config edit is visible to new resolutions");
+                "control assertion: the table edit is visible to new resolutions");
         assertEquals(atoms("read"), reloaded.snapshot().path("permissions"),
-                "control assertion: the role edit is visible to new resolutions");
+                "control assertion: the preset edit is visible to new resolutions");
 
         JsonNode firstAfter = agentPrincipalRepository.findById(first.getId()).orElseThrow()
                 .getTemplateSnapshot();
@@ -368,7 +419,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     @Test
-    void templateWritesRequireLayerGrantsAndAuditKeyAndPermissionDiffs() throws Exception {
+    void templateCrudRequiresScopeGrantsAndWritesAudit() throws Exception {
         fixture();
         addUserGrant(adminUserId, ToolFaceRegistry.ACTION_CREATE_TEMPLATE, "*");
         addUserGrant(adminUserId, "read", "*");
@@ -379,81 +430,77 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         String adminToken = TestDataFactory.createGlobalToken(adminUserId.toString(), adminEmail(), "ADMIN", 0);
         String memberToken = TestDataFactory.createGlobalToken(memberUserId.toString(), memberEmail(), "USER", 0);
 
-        // PLAN-0625 V97: the instance layer now ships builtin agent-config seeds
-        // (the guard preset). This fixture predates them and assumes an empty instance
-        // layer — make that assumption explicit instead of colliding on uq_config_instance_scope.
-        for (ConfigEntity seeded : configJpaRepository.findByLayerAndDomain("instance", "agent-config")) {
-            configJpaRepository.delete(seeded);
-        }
-        configJpaRepository.flush();
-
         UUID instanceRoleId = UUID.randomUUID();
         UUID instanceWriteTemplateId = UUID.randomUUID();
-        ResponseEntity<Map> instanceWrite = putConfig("instance", null, null, Map.of(
-                "presets", roleConfig(instanceRoleId, "New instance role", atoms("read")).toString(),
-                "templates", templateConfig(instanceWriteTemplateId, "New instance template",
-                        instanceRoleId, "instance-write-prompt").toString()), adminToken);
-        assertEquals(HttpStatus.OK, instanceWrite.getStatusCode());
+        createTablePreset(AgentTemplate.SCOPE_INSTANCE, null, instanceRoleId, "New instance role");
+        ResponseEntity<Map> instanceWrite = postTemplate(adminToken, Map.of(
+                "scope", "instance",
+                "name", "New instance template",
+                "description", "instance template",
+                "systemPrompt", "instance-write-prompt",
+                "toolMode", "workspace",
+                "presetId", instanceRoleId.toString(),
+                "defaultGrants", List.of(Map.of("actionClass", "read"))));
+        assertEquals(HttpStatus.CREATED, instanceWrite.getStatusCode(), String.valueOf(instanceWrite.getBody()));
+        instanceWriteTemplateId = UUID.fromString((String) instanceWrite.getBody().get("id"));
 
         UUID userRoleId = UUID.randomUUID();
-        UUID userWriteTemplateId = UUID.randomUUID();
-        ResponseEntity<Map> userWrite = putConfig("user", null, null, Map.of(
-                "presets", roleConfig(userRoleId, "New user role", atoms("read")).toString(),
-                "templates", templateConfig(userWriteTemplateId, "New user template",
-                        userRoleId, "user-write-prompt").toString()), memberToken);
-        assertEquals(HttpStatus.OK, userWrite.getStatusCode());
+        createTablePreset(AgentTemplate.SCOPE_USER, memberUserId, userRoleId, "New user role");
+        ResponseEntity<Map> userWrite = postTemplate(memberToken, Map.of(
+                "scope", "user",
+                "scopeId", memberUserId.toString(),
+                "name", "New user template",
+                "systemPrompt", "user-write-prompt",
+                "toolMode", "workspace",
+                "presetId", userRoleId.toString(),
+                "defaultGrants", List.of(Map.of("actionClass", "read"))));
+        assertEquals(HttpStatus.CREATED, userWrite.getStatusCode(), String.valueOf(userWrite.getBody()));
 
         UUID workspaceRoleId = UUID.randomUUID();
-        UUID workspaceTemplateId = UUID.randomUUID();
-        int workspaceRowsBefore = configJpaRepository.findByWorkspaceIdAndDomain(workspaceId, "agent-config").size();
-        ResponseEntity<Map> workspaceDenied = putConfig("workspace", null, workspaceId, Map.of(
-                "presets", roleConfig(workspaceRoleId, "New workspace role", atoms("read")).toString(),
-                "templates", templateConfig(workspaceTemplateId, "New workspace template",
-                        workspaceRoleId, "workspace-write-prompt").toString()), memberToken);
+        createTablePreset(AgentTemplate.SCOPE_WORKSPACE, workspaceId, workspaceRoleId, "New workspace role");
+        ResponseEntity<Map> workspaceDenied = postTemplate(memberToken, Map.of(
+                "scope", "workspace",
+                "scopeId", workspaceId.toString(),
+                "name", "New workspace template",
+                "systemPrompt", "workspace-write-prompt",
+                "toolMode", "workspace",
+                "presetId", workspaceRoleId.toString(),
+                "defaultGrants", List.of(Map.of("actionClass", "read"))));
         assertEquals(HttpStatus.FORBIDDEN, workspaceDenied.getStatusCode(),
                 "CREATE_TEMPLATE alone must not replace Workspace management permission");
-        assertEquals(workspaceRowsBefore,
-                configJpaRepository.findByWorkspaceIdAndDomain(workspaceId, "agent-config").size());
 
         addUserGrant(memberUserId, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS, workspaceId.toString());
-        ResponseEntity<Map> workspaceWrite = putConfig("workspace", null, workspaceId, Map.of(
-                "presets", roleConfig(workspaceRoleId, "New workspace role", atoms("read")).toString(),
-                "templates", templateConfig(workspaceTemplateId, "New workspace template",
-                        workspaceRoleId, "workspace-write-prompt").toString()), memberToken);
-        assertEquals(HttpStatus.OK, workspaceWrite.getStatusCode());
+        ResponseEntity<Map> workspaceWrite = postTemplate(memberToken, Map.of(
+                "scope", "workspace",
+                "scopeId", workspaceId.toString(),
+                "name", "New workspace template",
+                "systemPrompt", "workspace-write-prompt",
+                "toolMode", "workspace",
+                "presetId", workspaceRoleId.toString(),
+                "defaultGrants", List.of(Map.of("actionClass", "read"))));
+        assertEquals(HttpStatus.CREATED, workspaceWrite.getStatusCode(), String.valueOf(workspaceWrite.getBody()));
 
-        UUID importedRoleId = UUID.randomUUID();
-        UUID importedTemplateId = UUID.randomUUID();
-        String importJsonc = objectMapper.writeValueAsString(Map.of(
-                "agent-config", Map.of(
-                        "presets", roleConfig(importedRoleId, "Imported role", atoms("read")),
-                        "templates", templateConfig(importedTemplateId, "Imported template",
-                                importedRoleId, "imported-prompt"))));
-        ResponseEntity<Map> imported = restClient.exchange(
-                url("/api/v1/config/import"), HttpMethod.POST,
-                new HttpEntity<>(importJsonc, bearerHeaders(adminToken)), Map.class);
-        assertEquals(HttpStatus.OK, imported.getStatusCode());
-
-        JsonNode instanceCreated = createdTemplateAudit(adminUserId, instanceWriteTemplateId);
-        JsonNode userCreated = createdTemplateAudit(memberUserId, userWriteTemplateId);
-        JsonNode workspaceCreated = createdTemplateAudit(memberUserId, workspaceTemplateId);
-        JsonNode importedCreated = createdTemplateAudit(adminUserId, importedTemplateId);
+        JsonNode instanceCreated = createdTemplateAudit(adminUserId,
+                UUID.fromString((String) instanceWrite.getBody().get("id")));
+        JsonNode userCreated = createdTemplateAudit(memberUserId,
+                UUID.fromString((String) userWrite.getBody().get("id")));
+        JsonNode workspaceCreated = createdTemplateAudit(memberUserId,
+                UUID.fromString((String) workspaceWrite.getBody().get("id")));
         assertEquals(workspaceId.toString(), workspaceCreated.path("workspaceId").asText());
-        for (JsonNode audit : List.of(instanceCreated, userCreated, workspaceCreated, importedCreated)) {
+        for (JsonNode audit : List.of(instanceCreated, userCreated, workspaceCreated)) {
             assertEquals(ToolFaceRegistry.ACTION_CREATE_TEMPLATE,
                     audit.path("details").path("authorizationAction").asText());
-            assertTrue(audit.path("details").path("changedKeys").size() > 0);
-            assertTrue(audit.path("details").has("permissionDiff"));
+            assertTrue(audit.path("details").has("scope"));
         }
 
-        ConfigEntity templatesRow = configJpaRepository.findByLayerAndDomainAndConfigKey(
-                "instance", "agent-config", "templates").orElseThrow();
-        List<ConfigAuditEntity> audits = configAuditRepository.findByConfigIdOrderByChangedAtDesc(
-                templatesRow.getId().toString());
-        assertFalse(audits.isEmpty());
-        assertTrue(audits.get(0).getNewValue().startsWith("present:"));
-        assertFalse(audits.get(0).getNewValue().contains("instance-write-prompt"),
-                "ConfigAudit must not retain raw template prompt content");
+        ResponseEntity<Map> legacyWrite = putConfig("instance", null, null, Map.of(
+                "templates", templateConfig(instanceWriteTemplateId, "New instance template",
+                        instanceRoleId, "instance-write-prompt").toString()), adminToken);
+        assertEquals(HttpStatus.GONE, legacyWrite.getStatusCode(), String.valueOf(legacyWrite.getBody()));
+        assertEquals("AGENT_TEMPLATE_CONFIG_RETIRED", legacyWrite.getBody().get("code"));
+        assertTrue(configJpaRepository.findByLayerAndDomainAndConfigKey(
+                "instance", "agent-config", "templates").isEmpty(),
+                "a retired write must not leave a config row");
     }
 
     @Test
@@ -470,8 +517,10 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "presets", roleConfig(roleId, "Too powerful role", atoms("read", "write")).toString(),
                 "templates", templateConfig(templateId, "Over-granted template", roleId,
                         "must-not-persist-prompt").toString()), outsiderToken);
-        assertEquals(HttpStatus.FORBIDDEN, overGrant.getStatusCode(),
-                "CREATE_TEMPLATE must not let an actor grant permissions outside current User grants");
+        assertEquals(HttpStatus.GONE, overGrant.getStatusCode(),
+                "the retired config write face no longer carries create authority: "
+                        + overGrant.getBody());
+        assertEquals("AGENT_TEMPLATE_CONFIG_RETIRED", overGrant.getBody().get("code"));
         assertEquals(outsiderRowsBefore,
                 configJpaRepository.findByUserIdAndDomain(outsiderUserId, "agent-config").size());
         assertTrue(auditLogRepository.findByUserIdOrderByCreatedAtDesc(outsiderUserId.toString()).stream()
@@ -485,10 +534,12 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         ResponseEntity<Map> importDenied = restClient.exchange(
                 url("/api/v1/config/import"), HttpMethod.POST,
                 new HttpEntity<>(jsonc, bearerHeaders(adminToken)), Map.class);
-        assertEquals(HttpStatus.FORBIDDEN, importDenied.getStatusCode(),
-                "ADMIN role alone must not bypass CREATE_TEMPLATE during import");
-        assertTrue(configJpaRepository.findByLayerAndDomain("instance", "logging").isEmpty(),
-                "the denied import must not partially write its earlier logging domain");
+        assertEquals(HttpStatus.OK, importDenied.getStatusCode(), String.valueOf(importDenied.getBody()));
+        assertEquals(2, importDenied.getBody().get("skipped"));
+        assertTrue(String.valueOf(importDenied.getBody().get("warnings"))
+                .contains("retired Agent-template key"));
+        assertEquals(1, configJpaRepository.findByLayerAndDomain("instance", "logging").size(),
+                "the file only imports the surviving non-template key");
     }
 
     /**
@@ -542,35 +593,35 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
 
         UUID instanceRoleId = UUID.randomUUID();
         instanceTemplateId = UUID.randomUUID();
-        saveTemplateConfig("instance", null, null, "presets",
-                roleConfig(instanceRoleId, "Instance role", atoms("read")).toString());
-        saveTemplateConfig("instance", null, null, "templates",
-                templateConfig(instanceTemplateId, "Instance template",
-                        instanceRoleId, INSTANCE_PROMPT).toString());
+        instancePresetRowId = createTablePreset(
+                AgentTemplate.SCOPE_INSTANCE, null, instanceRoleId, "Instance role");
+        instanceTemplateTableRowId = createTableTemplate(
+                instanceTemplateId, AgentTemplate.SCOPE_INSTANCE, null,
+                "Instance template", instanceRoleId, INSTANCE_PROMPT);
 
         memberRoleId = UUID.randomUUID();
         memberTemplateId = UUID.randomUUID();
-        memberRoleRowId = saveTemplateConfig("user", memberUserId, null, "presets",
-                roleConfig(memberRoleId, "Template read role", atoms("read", "write")).toString());
-        memberTemplateRowId = saveTemplateConfig("user", memberUserId, null, "templates",
-                templateConfig(memberTemplateId, "Template read user",
-                        memberRoleId, USER_PROMPT).toString());
+        memberPresetRowId = createTablePresetWithPermissions(
+                AgentTemplate.SCOPE_USER, memberUserId, memberRoleId, "Template read role", "read", "write");
+        memberTemplateTableRowId = createTableTemplate(
+                memberTemplateId, AgentTemplate.SCOPE_USER, memberUserId,
+                "Template read user", memberRoleId, USER_PROMPT);
 
         UUID outsiderRoleId = UUID.randomUUID();
         outsiderTemplateId = UUID.randomUUID();
-        saveTemplateConfig("user", outsiderUserId, null, "presets",
-                roleConfig(outsiderRoleId, "Outsider role", atoms("read")).toString());
-        saveTemplateConfig("user", outsiderUserId, null, "templates",
-                templateConfig(outsiderTemplateId, "Outsider template",
-                        outsiderRoleId, OUTSIDER_PROMPT).toString());
+        outsiderPresetRowId = createTablePreset(
+                AgentTemplate.SCOPE_USER, outsiderUserId, outsiderRoleId, "Outsider role");
+        outsiderTemplateTableRowId = createTableTemplate(
+                outsiderTemplateId, AgentTemplate.SCOPE_USER, outsiderUserId,
+                "Outsider template", outsiderRoleId, OUTSIDER_PROMPT);
 
         UUID workspaceRoleId = UUID.randomUUID();
         workspaceTemplateId = UUID.randomUUID();
-        saveTemplateConfig("workspace", null, workspaceId, "presets",
-                roleConfig(workspaceRoleId, "Workspace role", atoms("read")).toString());
-        saveTemplateConfig("workspace", null, workspaceId, "templates",
-                templateConfig(workspaceTemplateId, "Workspace template",
-                        workspaceRoleId, WORKSPACE_PROMPT).toString());
+        workspacePresetRowId = createTablePreset(
+                AgentTemplate.SCOPE_WORKSPACE, workspaceId, workspaceRoleId, "Workspace role");
+        workspaceTemplateTableRowId = createTableTemplate(
+                workspaceTemplateId, AgentTemplate.SCOPE_WORKSPACE, workspaceId,
+                "Workspace template", workspaceRoleId, WORKSPACE_PROMPT);
     }
 
     private ResponseEntity<Map> putConfig(String layer, UUID userId, UUID targetWorkspaceId,
@@ -583,6 +634,47 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         };
         HttpHeaders headers = bearerHeaders(token);
         return restClient.exchange(url(path), HttpMethod.PUT, new HttpEntity<>(body, headers), Map.class);
+    }
+
+    private ResponseEntity<Map> postTemplate(String token, Map<String, Object> body) {
+        HttpHeaders headers = bearerHeaders(token);
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        return restClient.exchange(
+                url("/api/v1/agent-templates"), HttpMethod.POST,
+                new HttpEntity<>(body, headers), Map.class);
+    }
+
+    private UUID createTablePreset(String scope, UUID scopeId, UUID presetId, String name) {
+        return createTablePresetWithPermissions(scope, scopeId, presetId, name, "read");
+    }
+
+    private UUID createTablePresetWithPermissions(String scope, UUID scopeId, UUID presetId,
+                                                  String name, String... actionClasses) {
+        AgentTemplatePreset preset = new AgentTemplatePreset();
+        preset.setScope(scope);
+        preset.setScopeId(scopeId);
+        preset.setPresetId(presetId);
+        preset.setName(name);
+        preset.setPermissions(atoms(actionClasses));
+        return agentTemplatePresetRepository.saveAndFlush(preset).getId();
+    }
+
+    private UUID createTableTemplate(UUID templateId, String scope, UUID scopeId, String name,
+                                     UUID presetId, String systemPrompt) {
+        AgentTemplate template = new AgentTemplate();
+        template.setId(templateId);
+        template.setScope(scope);
+        template.setScopeId(scopeId);
+        template.setName(name);
+        template.setDescription(name + " description");
+        template.setSystemPrompt(systemPrompt);
+        template.setToolMode(AgentTemplate.TOOL_MODE_WORKSPACE);
+        template.setPresetId(presetId);
+        template.setDefaultGrants(atoms("read"));
+        template.setModelIntent(objectMapper.createObjectNode()
+                .put("provider", "openai")
+                .put("model", "test-model"));
+        return agentTemplateRepository.saveAndFlush(template).getId();
     }
 
     private HttpHeaders bearerHeaders(String token) {
@@ -724,7 +816,10 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         if (targetWorkspaceId != null) {
             query += "&workspaceId=" + targetWorkspaceId;
         }
-        return restClient.exchange(url("/api/v1/config/agent-config" + query),
+        String path = "workspace".equals(layer) && targetWorkspaceId != null
+                ? "/api/v1/workspaces/" + targetWorkspaceId + "/config/agent-config"
+                : "/api/v1/config/agent-config" + query;
+        return restClient.exchange(url(path),
                 HttpMethod.GET, new HttpEntity<Void>(headers), String.class);
     }
 
@@ -738,21 +833,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
 
     private String outsiderEmail() {
         return userRepository.findById(outsiderUserId).orElseThrow().getEmail();
-    }
-
-    private UUID saveTemplateConfig(String layer, UUID ownerUserId, UUID ownerWorkspaceId,
-                                    String key, String value) {
-        ConfigEntity entity = new ConfigEntity();
-        entity.setLayer(layer);
-        entity.setUserId(ownerUserId);
-        entity.setWorkspaceId(ownerWorkspaceId);
-        entity.setDomain("agent-config");
-        entity.setConfigKey(key);
-        entity.setConfigValue(value);
-        entity.setUpdatedBy("test-fixture");
-        ConfigEntity saved = configJpaRepository.saveAndFlush(entity);
-        configIds.add(saved.getId());
-        return saved.getId();
     }
 
     private ArrayNode roleConfig(UUID id, String name, ArrayNode permissions) {

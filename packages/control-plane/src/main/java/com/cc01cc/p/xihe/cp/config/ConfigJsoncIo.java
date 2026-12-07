@@ -37,6 +37,18 @@ public class ConfigJsoncIo {
 
     private static final Logger log =
             LoggerFactory.getLogger("com.cc01cc.p.xihe.cp.config.ConfigService");
+    /**
+     * task-1923: the retired Agent-template document keys. The independent
+     * {@code agent_templates}/{@code agent_template_presets} tables are the only
+     * template store; imports must never resurrect the old JSON write face.
+     */
+    static final Set<String> RETIRED_AGENT_TEMPLATE_KEYS = Set.of("presets", "templates");
+
+    /** task-1923: callers that need to explain a skipped key use the same names. */
+    public static boolean isRetiredAgentTemplateKey(String domain, String key) {
+        return ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)
+                && RETIRED_AGENT_TEMPLATE_KEYS.contains(key);
+    }
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -139,11 +151,23 @@ public class ConfigJsoncIo {
             if (domainNode.isObject()) {
                 Map<String, String> entries = configEntries(domainNode);
                 int before = entries.size();
+                int afterRetired = before;
+                if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
+                    int beforeRetired = entries.size();
+                    entries.keySet().removeAll(RETIRED_AGENT_TEMPLATE_KEYS);
+                    int dropped = beforeRetired - entries.size();
+                    if (dropped > 0) {
+                        skipped += dropped;
+                        warnings.add(domain + ": " + dropped
+                                + " retired Agent-template key(s) skipped; use /api/v1/agent-templates");
+                    }
+                    afterRetired = entries.size();
+                }
                 Set<String> envLocked = envOverlay.activeOverrides(domain).keySet();
                 if (!envLocked.isEmpty()) {
                     entries.keySet().removeIf(envLocked::contains);
                 }
-                int removed = before - entries.size();
+                int removed = afterRetired - entries.size();
                 if (removed > 0) {
                     skipped += removed;
                     warnings.add(domain + ": " + removed + " env-locked key(s) skipped");
@@ -209,6 +233,10 @@ public class ConfigJsoncIo {
         }
         Map<String, Map<String, String>> byDomain = new LinkedHashMap<>();
         for (ConfigEntity c : configs) {
+            if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(c.getDomain())
+                    && RETIRED_AGENT_TEMPLATE_KEYS.contains(c.getConfigKey())) {
+                continue;
+            }
             byDomain.computeIfAbsent(c.getDomain(), k -> new LinkedHashMap<>())
                 .put(c.getConfigKey(), c.getConfigValue());
         }

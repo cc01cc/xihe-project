@@ -63,7 +63,9 @@ public class AgentCloneService {
         UUID cloneRoot = source.getCloneRootPrincipalId() == null
                 ? source.getId() : source.getCloneRootPrincipalId();
         String name = request.name() == null || request.name().isBlank() ? source.getName() : request.name();
-        return principalService.createClone(actorUserId, name, source.getTemplateId(), snapshot.deepCopy(),
+        String templateId = snapshot.path("templateId").isTextual()
+                ? snapshot.path("templateId").asText() : source.getTemplateId();
+        return principalService.createClone(actorUserId, name, templateId, snapshot.deepCopy(),
                 source.getDefaultModelProvider(), source.getDefaultModelName(), source.getAllowedModels(),
                 source.getHooks(), source.getOrigin(), source.getPresetId(), request.presetIds(),
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS, source.getId(), cloneRoot);
