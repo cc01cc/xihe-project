@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import AgentDelegatedSessionsTable from "../../components/settings/AgentDelegatedSessionsTable.vue";
+import AgentPrincipalGovernanceSummary from "../../components/settings/AgentPrincipalGovernanceSummary.vue";
 import AgentPrincipalSessionsTable from "../../components/settings/AgentPrincipalSessionsTable.vue";
 import AgentWorkspaceBindingsPanel from "../../components/settings/AgentWorkspaceBindingsPanel.vue";
 import { useSettingsTrail } from "../../components/settings/settingsTrail";
@@ -160,6 +161,10 @@ onMounted(async () => {
             <AgentDelegatedSessionsTable
                 :principal-id="principalId"
                 :workspaces="boundWorkspaces"
+            />
+            <AgentPrincipalGovernanceSummary
+                :principal-id="principalId"
+                :workspace-id="sessionsWorkspaceId"
             />
             <section
                 class="flex min-h-0 flex-col gap-3"

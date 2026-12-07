@@ -38,6 +38,7 @@ import { Switch } from "../ui/switch";
 import AgentModelBindingFields, {
     type AgentModelBindingDraft,
 } from "./AgentModelBindingFields.vue";
+import AgentPrincipalGovernanceSummary from "./AgentPrincipalGovernanceSummary.vue";
 import { useConfigStore } from "../../stores/config";
 import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
@@ -938,6 +939,14 @@ function discardAndClose() {
                         @changed="onPersonaChanged"
                     />
                 </section>
+
+                <!-- task-1986: governance summary needs a workspace context; ordinary members see no 403 block. -->
+                <AgentPrincipalGovernanceSummary
+                    v-if="workspaceId"
+                    :principal-id="principal.principalId"
+                    :workspace-id="workspaceId"
+                    hide-when-forbidden
+                />
 
                 <!-- 模型意图（可写；instance 层只读） -->
                 <section data-testid="apd-model" class="space-y-2" :data-dirty="modelDirty">

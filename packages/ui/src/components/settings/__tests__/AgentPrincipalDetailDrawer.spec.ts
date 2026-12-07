@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
+import type * as apiModule from "../../../composables/api";
 
 import { api, ApiError } from "../../../composables/api";
 import { i18n } from "../../../i18n";
@@ -35,6 +36,25 @@ vi.mock("../../../services/providerConnectionService", async (importOriginal) =>
         listProviderCatalog: vi.fn<() => Promise<{ providers: unknown[] }>>(async () => ({
             providers: [],
         })),
+    };
+});
+
+/**
+ * task-1986: the governance block only mounts with a workspaceId and reads through the shared
+ * `request`. Stub it to the same 404 the drawer already tolerates, so the drawer suite never issues
+ * an unhandled governance read (msw rejects unhandled frames by design).
+ */
+vi.mock("../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<typeof apiModule>();
+    return {
+        ...actual,
+        request: vi.fn<typeof actual.request>().mockRejectedValue(
+            new actual.ApiError({
+                status: 404,
+                code: "AGENT_PRINCIPAL_NOT_FOUND",
+                detail: "not found",
+            }),
+        ),
     };
 });
 
@@ -157,6 +177,13 @@ beforeEach(() => {
     document.body.innerHTML = "";
     vi.restoreAllMocks();
     vi.spyOn(api, "getAgentRoles").mockResolvedValue([]);
+    vi.spyOn(api, "getSelfPermissions").mockResolvedValue({
+        userId: "u-1",
+        instanceCapabilities: [],
+        instancePermissions: [],
+        workspaces: [],
+    });
+    vi.spyOn(api, "listWorkspaceMembers").mockResolvedValue([]);
     configState.providerConnections = [
         {
             id: "conn-anthropic",
