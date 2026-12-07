@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
+import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /** `task-187` 探针 4（只读分诊）：实例管理员落退役 `/settings/policy` 后**到底渲染了什么**。 */
 test("探针 4：policy-management:406 实例管理员落退役 URL —— 渲染了什么", async ({ page }) => {
@@ -15,7 +16,7 @@ test("探针 4：policy-management:406 实例管理员落退役 URL —— 渲�
     });
     await setupMockAuth(page, {});
     await page.goto("/settings/policy");
-    await page.waitForTimeout(1500);
+    await page.waitForURL(/\/settings\/instance\//, { timeout: EXPECT_TIMEOUT_MS });
     const dom = await page.evaluate(() => {
         const q = (id: string) => document.querySelectorAll(`[data-testid="${id}"]`).length;
         const main = document.querySelector("main");

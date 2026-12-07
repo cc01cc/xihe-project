@@ -37,7 +37,17 @@ page.on("console", (m) => {
     if (m.type() === "error") errs.push(m.text());
 });
 await page.goto(BASE + "/preview-mock.html", { waitUntil: "networkidle" });
-await page.waitForTimeout(500);
+await page.waitForFunction(
+    (expected) => {
+        const text = document.body.innerText;
+        return (
+            Boolean(document.querySelector("[data-mock-window]")) &&
+            expected.every((word) => text.includes(word))
+        );
+    },
+    EXPECT,
+    { timeout: 5_000 },
+);
 
 const text = await page.evaluate(() => document.body.innerText);
 const missing = EXPECT.filter((w) => !text.includes(w));

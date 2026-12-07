@@ -153,6 +153,23 @@ export async function readFrameSamples(page: Page): Promise<FrameSample[]> {
 }
 
 /**
+ * 等真实的渲染帧推进，不用墙钟毫秒。
+ *
+ * <p>用于轮询循环的迭代间隔：调用方仍每次读取自己的业务观察面，这里只负责把下一轮
+ * 放到浏览器合成之后。后台标签页不会推进 rAF，因此不会用固定 sleep 假装已经看到新帧。</p>
+ */
+export async function waitForAnimationFrames(page: Page, frames = 2): Promise<void> {
+    if (!Number.isInteger(frames) || frames < 1) {
+        throw new Error(`frames must be a positive integer, got ${frames}`);
+    }
+    await page.evaluate(async (count) => {
+        for (let index = 0; index < count; index += 1) {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+    }, frames);
+}
+
+/**
  * 等 UI 在连续两帧内不再变化（指针/键盘/异步写入之后的截图前置）。
  *
  * <p>为什么不是墙钟 sleep：固定毫秒要么掩盖竞态、要么在慢机上假红。这里用

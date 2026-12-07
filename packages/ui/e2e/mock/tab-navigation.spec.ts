@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 test.describe("Keyboard accessibility", () => {
     test.beforeEach(async ({ page }) => {
@@ -28,7 +29,7 @@ test.describe("Keyboard accessibility", () => {
 
     test("focused button captured in snapshot", async ({ page }) => {
         await page.keyboard.press("Tab");
-        await page.waitForTimeout(200);
+        await waitForStableFrames(page);
         await expectPlatformScreenshot(page, "tab-focus-new-chat.png");
     });
 });

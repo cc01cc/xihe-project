@@ -32,6 +32,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { TREE_COLLAPSED_WIDTH, TREE_WIDTH_DEFAULT } from "../../src/composables/useWorkspaceLayout";
+import { waitForAnimationFrames } from "../helpers/frame-gate";
 
 const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111";
 /** 图落 gitignored 的 `.tmp`（A03 仓库根上一级 = one 根），不进产品仓库。 */
@@ -88,7 +89,7 @@ async function measureStable(page: Page): Promise<CenterGeometry> {
             return current;
         }
         previous = current;
-        await page.waitForTimeout(50);
+        await waitForAnimationFrames(page);
     }
     throw new Error(
         `中栏几何在 ${EXPECT_TIMEOUT_MS} ms 内未稳定；最后一次测量 = ${JSON.stringify(previous)}`,

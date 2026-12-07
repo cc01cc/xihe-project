@@ -59,7 +59,6 @@ test.describe.fixme("Knowledge Base（task-209：挂载点已撤，等重接）"
             }),
         );
         await page.goto(KNOWLEDGE_PAGE, { waitUntil: "load" });
-        await page.waitForTimeout(1500);
         await expect(page.locator("text=暂无文档")).toBeVisible();
         await expectPlatformScreenshot(page, "knowledge-empty.png");
     });
@@ -86,7 +85,6 @@ test.describe.fixme("Knowledge Base（task-209：挂载点已撤，等重接）"
             route.fulfill({ status: 500, body: "Server error" }),
         );
         await page.goto(KNOWLEDGE_PAGE, { waitUntil: "load" });
-        await page.waitForTimeout(1000);
         await expect(page.locator("text=Retry")).toBeVisible();
         await expectPlatformScreenshot(page, "knowledge-error.png");
     });
@@ -148,7 +146,6 @@ test.describe.fixme("Knowledge Base（task-209：挂载点已撤，等重接）"
             }),
         );
         await page.goto(KNOWLEDGE_PAGE, { waitUntil: "load" });
-        await page.waitForTimeout(1500);
         await expect(page.locator("text=requirements.pdf")).toBeVisible();
         await expect(page.locator("text=architecture.md")).toBeVisible();
         await expect(page.locator("text=notes.txt")).toBeVisible();

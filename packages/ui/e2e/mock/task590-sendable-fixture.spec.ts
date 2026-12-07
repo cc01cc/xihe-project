@@ -67,9 +67,13 @@ test.describe("task-590 mock 发送路径夹具", () => {
         // 这里不放松任何断言，只是把「要靠超时证明的否定」重新钉回它原本的前提。
         await setupMockAuth(page, { sse: false });
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "未绑定会话" }] });
+        const connectionWarning = page.waitForEvent("console", {
+            predicate: (message) => message.text().includes("SSE connection not established"),
+            timeout: LONG_TIMEOUT_MS,
+        });
         await openAndSend(page);
 
-        await page.waitForTimeout(ACTION_TIMEOUT_MS * 2);
+        await connectionWarning;
         expect(reads.chat, "未装夹具时不得发出 /chat").toBe(0);
         await expect(page.getByText(TEXT), "no user bubble").toHaveCount(0);
         await expect(page.getByTestId("chat-input"), "draft kept").toHaveValue(TEXT);

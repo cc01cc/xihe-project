@@ -7,6 +7,7 @@ import { expect, test } from "./helpers/mock-test";
 import { join, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mkdirSync } from "node:fs";
+import { waitForAnimationFrames, waitForStableFrames } from "../helpers/frame-gate";
 
 const DEMO = process.env.XIHE_E2E_DEMO === "1" || process.env.XIHE_E2E_DEMO_REAL === "1";
 const VARIANT_RAW = process.env.DEMO_VARIANT ?? "mock";
@@ -100,13 +101,19 @@ test.describe("X 图文自测", () => {
         await page.screenshot({ path: join(SHOT_DIR, "html-01-top.png"), scale: "css" });
         // 屏 2：截图区（第一张大图）
         await page.locator("figure img").first().scrollIntoViewIfNeeded();
-        await page.waitForTimeout(200);
+        await page
+            .locator("figure img")
+            .first()
+            .evaluate(async (image) => {
+                await (image as HTMLImageElement).decode();
+            });
+        await waitForStableFrames(page);
         await page.screenshot({ path: join(SHOT_DIR, "html-02-figure.png"), scale: "css" });
         // 屏 3：限制段
         await page
             .getByText(LANG === "en" ? "Boundaries and known limits" : "边界与已知限制")
             .scrollIntoViewIfNeeded();
-        await page.waitForTimeout(200);
+        await waitForStableFrames(page);
         await page.screenshot({ path: join(SHOT_DIR, "html-03-limits.png"), scale: "css" });
 
         // 打印媒体：不是塌成空白（全文高度 + 图片仍可见、不被裁断）
@@ -148,11 +155,16 @@ test.describe("X 图文自测", () => {
         for (const width of [1440, 1100, 780]) {
             await page.setViewportSize({ width, height: 900 });
             await page.evaluate(() => window.scrollTo(0, 0));
-            await page.waitForTimeout(200);
-            const overflow = await page.evaluate(
-                () => document.documentElement.scrollWidth > window.innerWidth + 1,
-            );
-            expect(overflow, `${width}px 宽度横向溢出`).toBe(false);
+            await waitForAnimationFrames(page);
+            await expect
+                .poll(
+                    () =>
+                        page.evaluate(
+                            () => document.documentElement.scrollWidth > window.innerWidth + 1,
+                        ),
+                    { message: `${width}px 宽度横向溢出` },
+                )
+                .toBe(false);
             await page.screenshot({
                 path: join(SHOT_DIR, `html-responsive-${width}.png`),
                 scale: "css",

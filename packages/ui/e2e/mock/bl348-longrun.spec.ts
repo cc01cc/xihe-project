@@ -18,6 +18,7 @@ import { stubSessionProjections } from "./helpers/session-projections";
 import type { CDPSession, Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 const SESSION_ID = "bl348-longrun";
 const MESSAGE_COUNT = 2_000;
@@ -84,7 +85,7 @@ test.describe("BL-348 长跑探针", () => {
         await expect(page.locator('[data-testid="message-item"]').first()).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await page.waitForTimeout(1000);
+        await waitForStableFrames(page, { read: "scroll" });
 
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("HeapProfiler.enable");
@@ -117,6 +118,7 @@ test.describe("BL-348 长跑探针", () => {
                     },
                     step * 10 + Math.floor((Date.now() % 1000) / 100),
                 );
+                // 100ms 是“连续滚动负载”的协议节拍，不是等待页面就绪；退出条件是 90s 观测结束。
                 await page.waitForTimeout(100);
             }
             series.push({ tSec: step * 15, ...(await sampleHeap(page, cdp)) });

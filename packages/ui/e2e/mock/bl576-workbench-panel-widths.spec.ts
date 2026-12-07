@@ -29,9 +29,9 @@ import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { DOCK_WIDTH_MAX, DOCK_WIDTH_MIN } from "../../src/composables/useWorkspaceLayout";
 import { openDockPanel } from "../helpers/dock";
+import { waitForAnimationFrames } from "../helpers/frame-gate";
 
-const WORKSPACE_PATH =
-    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 
 interface PanelGeometry {
     /** 工作台这一行的可用宽（= 中栏列 + 右栏，不含导航）。 */
@@ -80,7 +80,7 @@ async function measureStable(page: Page): Promise<PanelGeometry> {
             return current;
         }
         previous = current;
-        await page.waitForTimeout(50);
+        await waitForAnimationFrames(page);
     }
     throw new Error(
         "两栏几何在 " +

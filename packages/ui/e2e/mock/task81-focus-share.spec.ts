@@ -36,9 +36,9 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import type { Page } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
+import { waitForAnimationFrames } from "../helpers/frame-gate";
 
-const WORKSPACE_PATH =
-    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 
 /** 判据常量 —— 改这里 = 改判据，别在断言里散写数字。 */
 const MIN_SHARE = 0.999;
@@ -117,7 +117,7 @@ async function measureStable(page: Page): Promise<Frame> {
         const key = JSON.stringify(frame);
         if (key === previous) return frame;
         previous = key;
-        await page.waitForTimeout(120);
+        await waitForAnimationFrames(page);
     }
     throw new Error("几何在 EXPECT_TIMEOUT_MS 内没有稳定下来（读数抖动或过渡动画未结束）");
 }

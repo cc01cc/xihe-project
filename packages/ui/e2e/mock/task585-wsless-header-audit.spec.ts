@@ -20,6 +20,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { isLeakRow } from "./helpers/headerAuditVerdict";
 import { formatWarmUp, warmUpViteDeps } from "./helpers/vite-deps";
+import { waitForStableFrames } from "../helpers/frame-gate";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const WS_ID = "11111111-1111-4111-8111-111111111111";
@@ -120,8 +121,14 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
     await expect(page.getByTestId("standalone-chat-title")).toHaveText("独立会话甲", {
         timeout: EXPECT_TIMEOUT_MS,
     });
-    // 让页面把会话相关读面走完（分支/参与者/消息/monitor 等）。
-    await page.waitForTimeout(1500);
+    // 等独立会话详情这一条权威读面落地，再让帧稳定；不以墙钟猜读面已走完。
+    await expect
+        .poll(
+            () => rows.slice(boundary).some((row) => row.path === `/api/v1/sessions/${STANDALONE}`),
+            { timeout: EXPECT_TIMEOUT_MS },
+        )
+        .toBe(true);
+    await waitForStableFrames(page);
 
     const onStandalone = rows.slice(boundary);
     const workspaceEventStreamsOnStandalone = onStandalone.filter((row) =>

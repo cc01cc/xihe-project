@@ -45,7 +45,6 @@ test.describe("Chat Scroller", () => {
             { timeout: ACTION_TIMEOUT_MS },
         );
         await chat.scrollToTop();
-        await page.waitForTimeout(500);
 
         const scrollableAttr = await chat.scrollerViewport.getAttribute("data-scrollable");
         expect(scrollableAttr).toContain("end");
@@ -54,7 +53,6 @@ test.describe("Chat Scroller", () => {
 
         // Clicking the button scrolls back to the bottom and hides it
         await chat.clickScrollerButton();
-        await page.waitForTimeout(300);
 
         await chat.expectScrollerButtonInactive();
     });
@@ -102,16 +100,15 @@ test.describe("Chat Scroller", () => {
 
         // Scroll to top first
         await chat.scrollToTop();
-        await page.waitForTimeout(200);
         await chat.expectScrollerButtonActive();
 
         // Send a new message; auto-scroll should jump to bottom
         await chat.sendMessage("Keep going");
-        await page.waitForTimeout(1000);
 
         await expect(chat.messageLocator("Keep going")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(chat.messageLocator("This is a streamed reply.")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
+        await chat.expectScrollerButtonInactive();
     });
 });

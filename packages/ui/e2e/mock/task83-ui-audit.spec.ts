@@ -922,7 +922,11 @@ test.describe("task-83 ⑤ 点击验证", () => {
         // 先清空剪贴板，再点，再读 —— 读到的必须非空且与页面显示值一致
         await page.evaluate(() => navigator.clipboard.writeText("__CLEAR__"));
         await copyButtons.first().click();
-        await page.waitForTimeout(300);
+        await expect
+            .poll(() => page.evaluate(() => navigator.clipboard.readText()), {
+                timeout: EXPECT_TIMEOUT_MS,
+            })
+            .not.toBe("__CLEAR__");
         const clip = await page.evaluate(() => navigator.clipboard.readText());
         console.log("[click] 剪贴板内容 = " + JSON.stringify(clip.slice(0, 80)));
         expect(clip, "点「复制」后剪贴板必须有真实内容（不是 __CLEAR__）").not.toBe("__CLEAR__");

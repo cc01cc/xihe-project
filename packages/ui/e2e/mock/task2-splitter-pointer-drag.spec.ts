@@ -36,6 +36,7 @@ import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { waitForAnimationFrames } from "../helpers/frame-gate";
 import {
     NAV_WIDTH_DEFAULT,
     NAV_WIDTH_KEYBOARD_STEP,
@@ -112,7 +113,7 @@ async function waitForStored(page: Page, expected: number | null): Promise<numbe
         ) {
             return current.stored;
         }
-        await page.waitForTimeout(50);
+        await waitForAnimationFrames(page);
     }
     const last = await read(page);
     throw new Error(

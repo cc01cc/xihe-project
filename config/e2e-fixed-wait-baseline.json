@@ -7,232 +7,70 @@
   "scan": "packages/ui/e2e/**/*.{ts,mjs}（注释/字符串先掩码）",
   "entries": [
     {
-      "file": "packages/ui/e2e/mock/bl316-scroll-follow.spec.ts",
-      "line": 116,
-      "signature": "await page.waitForTimeout(50);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/bl316-scroll-follow.spec.ts",
-      "line": 280,
-      "signature": "await page.waitForTimeout(300);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
       "file": "packages/ui/e2e/mock/bl340-anchor-invariant.spec.ts",
       "line": 409,
       "signature": "await page.waitForTimeout(STABLE_POLL_MS);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "测量协议：§18.1 固定 50ms 轮询 scrollTop，连续两点相同才采稳定点；改协议必须先重跑 §15/§17 对拍并更新证据，不得临时改间隔，协议替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl348-heap-sample.spec.ts",
       "line": 120,
       "signature": "await page.waitForTimeout(PROTOCOL.settleBeforeSampleMs);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存采样协议：首屏可见后静置 1000ms，避免滚动/输入临时对象进入样本；协议变更并重采基准后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl348-heap-sample.spec.ts",
       "line": 129,
       "signature": "await page.waitForTimeout(PROTOCOL.sampleIntervalMs);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存采样协议：GC×2 后每 100ms 连采 5 次取中位；改间隔必须同步采样探针与基准，采样器替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl348-longrun.spec.ts",
-      "line": 87,
-      "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/bl348-longrun.spec.ts",
-      "line": 120,
+      "line": 122,
       "signature": "await page.waitForTimeout(100);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "90s 长跑负载协议：每 100ms 驱动一次往复滚动，这是负载节拍而非就绪等待；长跑探针退役或协议重定义后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 116,
       "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存对照协议：首屏可见后静置 1000ms 再 GC 采样，排除挂载临时对象；协议变更并重采对照基准后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 126,
       "signature": "await page.waitForTimeout(100);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步 BL-348 采样探针与基准，采样器替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 137,
       "signature": "await page.waitForTimeout(300);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存对照协议：每次 prepend 点击后留 300ms 让分页与渲染稳定；改由明确响应/行数条件替代并复验对照后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 139,
       "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存对照协议：连点 prepend 完成后静置 1000ms 再采样，排除分页尾流；协议变更并重采对照基准后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 145,
       "signature": "await page.waitForTimeout(100);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/bl576-workbench-panel-widths.spec.ts",
-      "line": 83,
-      "signature": "await page.waitForTimeout(50);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/chat-scroll.spec.ts",
-      "line": 48,
-      "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/chat-scroll.spec.ts",
-      "line": 57,
-      "signature": "await page.waitForTimeout(300);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/chat-scroll.spec.ts",
-      "line": 105,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/chat-scroll.spec.ts",
-      "line": 110,
-      "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/data-controls.spec.ts",
-      "line": 49,
-      "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/knowledge-base.spec.ts",
-      "line": 62,
-      "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/knowledge-base.spec.ts",
-      "line": 89,
-      "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/knowledge-base.spec.ts",
-      "line": 151,
-      "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步 BL-348 采样探针与基准，采样器替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/measure-sse-connects.spec.ts",
       "line": 85,
       "signature": "await page.waitForTimeout(WINDOW_MS);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "量测口径：固定 30s 观测窗统计连接/关闭次数，不是等待就绪；量具改用事件窗口或退役后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/plan-0750-principal-refusal.spec.ts",
       "line": 219,
       "signature": "await page.waitForTimeout(600);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/preview-screenshots.mjs",
-      "line": 32,
-      "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/preview-screenshots.mjs",
-      "line": 63,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/preview-sheets-check.mjs",
-      "line": 40,
-      "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/probe-task187-admin.spec.ts",
-      "line": 18,
-      "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/tab-navigation.spec.ts",
-      "line": 31,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task2-splitter-pointer-drag.spec.ts",
-      "line": 115,
-      "signature": "await page.waitForTimeout(50);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task353-center-container.spec.ts",
-      "line": 91,
-      "signature": "await page.waitForTimeout(50);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task585-wsless-header-audit.spec.ts",
-      "line": 124,
-      "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task590-sendable-fixture.spec.ts",
-      "line": 72,
-      "signature": "await page.waitForTimeout(ACTION_TIMEOUT_MS * 2);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task81-focus-share.spec.ts",
-      "line": 120,
-      "signature": "await page.waitForTimeout(120);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/task83-ui-audit.spec.ts",
-      "line": 925,
-      "signature": "await page.waitForTimeout(300);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/three-width-overflow.spec.ts",
-      "line": 60,
-      "signature": "await page.waitForTimeout(100);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/x-demo-html-selfcheck.spec.ts",
-      "line": 103,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/x-demo-html-selfcheck.spec.ts",
-      "line": 109,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
-      "file": "packages/ui/e2e/mock/x-demo-html-selfcheck.spec.ts",
-      "line": 151,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "否定性窗口：403 toast 已外显后观察 600ms，证明无重发/自动 rebind；产品提供可观察“无后续请求”事件或该路径退役后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/agent-config-shots.spec.ts",

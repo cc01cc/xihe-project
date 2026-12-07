@@ -22,6 +22,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubSessionProjections } from "./helpers/session-projections";
 import type { Page } from "@playwright/test";
 import { ChatPage } from "../page-objects/ChatPage";
+import { waitForAnimationFrames, waitForStableFrames } from "../helpers/frame-gate";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const SESSION_ID = "bl340-follow-session";
@@ -113,7 +114,7 @@ async function readStableScroll(page: Page, timeoutMs = 5_000): Promise<ScrollSa
             );
         }
         previous = metrics.scrollTop;
-        await page.waitForTimeout(50);
+        await waitForAnimationFrames(page);
     }
 }
 
@@ -277,7 +278,7 @@ test.describe("BL-340 判 2：滚动跟随语义", () => {
                     (window as unknown as { __pushToken: (t: string) => void }).__pushToken(text),
                 PUSHED_TEXT,
             );
-            await page.waitForTimeout(300);
+            await waitForStableFrames(page, { read: "scroll" });
             const after = await readStableScroll(page);
             console.log(
                 `[BL-340 判 2#4 ${key}] S=${Math.round(before.scrollTop)} ` +

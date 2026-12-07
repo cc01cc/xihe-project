@@ -46,7 +46,6 @@ test.describe("Data Controls", () => {
             }),
         );
         await page.goto("/settings/data", { waitUntil: "load" });
-        await page.waitForTimeout(1000);
         await expect(page.locator('button:has-text("导出设置")')).toBeVisible();
         // task-76：该按钮已**停用**（CP 无批量会话导出能力），文案与说明仍常显。
         const chatsButton = page.getByTestId("settings-data-export-chats");

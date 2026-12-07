@@ -29,7 +29,12 @@ page.on("pageerror", (e) => errs.push("pageerror: " + e.message));
 
 async function settle() {
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(400);
+    await page.evaluate(
+        () =>
+            new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+    );
 }
 
 // 整窗视口（默认取景）
@@ -60,7 +65,7 @@ await settle();
 for (const crop of CROPS) {
     const el = page.locator(crop.sel).nth(crop.nth ?? 0);
     await el.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(200);
+    await settle();
     await el.screenshot({ path: join(OUT, crop.file), animations: "disabled" });
 }
 console.log("shots written, console errors: " + errs.length);

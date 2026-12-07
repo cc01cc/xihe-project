@@ -55,12 +55,17 @@ async function expectNoHorizontalOverflow(
     if (!metrics) return;
     // dock/成员面板挂载有一两帧过渡态（W-20 的 1920 偶发）；先给 3s 收敛窗口再判定，
     // 永久溢出仍会在超时后失败（不是放宽阈值，只去掉瞬态采样）。
-    const deadline = Date.now() + 3_000;
-    while (metrics.scrollWidth > metrics.clientWidth + 1 && Date.now() < deadline) {
-        await page.waitForTimeout(100);
-        const next = await readMetrics();
-        if (next) metrics = next;
-    }
+    await expect
+        .poll(
+            async () => {
+                const next = await readMetrics();
+                return next ? next.scrollWidth - next.clientWidth : 0;
+            },
+            { timeout: 3_000, intervals: [100] },
+        )
+        .toBeLessThanOrEqual(1);
+    const settled = await readMetrics();
+    if (settled) metrics = settled;
     // 报告用：三宽 × 三处的实测数字（scrollWidth/clientWidth）。
     console.log(`[BL-341] ${label}: ${metrics.scrollWidth}/${metrics.clientWidth}`);
     expect
@@ -157,9 +162,7 @@ for (const size of WIDTHS) {
             // 成员面板：成员已随 task-236 提升为工作区一级页；右栏 dock 不再提供
             // `members` 页签（单测明确断言其不存在）。本用例仍验证同一块
             // `SessionParticipantsPanel`，但走它现在的宿主：成员页。
-            await page.goto(
-                "/workbench/11111111-1111-4111-8111-111111111111/members",
-            );
+            await page.goto("/workbench/11111111-1111-4111-8111-111111111111/members");
             const panel = page.locator('[data-testid="workspace-members-page"]');
             await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
             await expectNoHorizontalOverflow(
