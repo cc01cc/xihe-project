@@ -171,7 +171,8 @@ class CalendarVisibilityContractTest {
         when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
         CalendarIdentitySupport identity = new CalendarIdentitySupport(
                 repository, agents, access, workspaces, audit,
-                new tools.jackson.databind.ObjectMapper());
+                new tools.jackson.databind.ObjectMapper(),
+                noDisclosure());
 
         CalendarEvent.EventView view = identity.project(MEMBER, row, null);
         assertEquals("Visible title", view.title());
@@ -197,7 +198,8 @@ class CalendarVisibilityContractTest {
         when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
         CalendarIdentitySupport identity = new CalendarIdentitySupport(
                 repository, agents, access, workspaces, audit,
-                new tools.jackson.databind.ObjectMapper());
+                new tools.jackson.databind.ObjectMapper(),
+                noDisclosure());
 
         // busy_only is a busy block, not an event row: the list read must return no row, so
         // the event id, title, participants and refs never reach a workspace member.
@@ -238,7 +240,8 @@ class CalendarVisibilityContractTest {
         when(repository.findById(calendar.getId())).thenReturn(Optional.of(calendar));
         CalendarIdentitySupport identity = new CalendarIdentitySupport(
                 repository, agents, access, workspaces, audit,
-                new tools.jackson.databind.ObjectMapper());
+                new tools.jackson.databind.ObjectMapper(),
+                noDisclosure());
 
         CalendarEvent.EventView titleView = identity.project(MEMBER, row, null);
         assertEquals("Visible title", titleView.title());
@@ -329,5 +332,21 @@ class CalendarVisibilityContractTest {
         row.setAgentQuestionPolicy(CalendarEvent.AGENT_QUESTIONS_BLOCKED);
         row.setOccurrenceKey("contract:" + row.getId());
         return row;
+    }
+
+    private static CalendarOwnerDisclosure noDisclosure() {
+        return new CalendarOwnerDisclosure() {
+            @Override
+            public boolean mayReadOwnerContent(UUID owner, UUID agent, UUID subject,
+                                               String eventId, String reason, String policy) {
+                return false;
+            }
+
+            @Override
+            public boolean mayListOwnerMetadata(UUID owner, UUID agent, UUID subject,
+                                                String eventId) {
+                return true;
+            }
+        };
     }
 }

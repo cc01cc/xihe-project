@@ -8,6 +8,10 @@ public interface CalendarAgentLookup {
 
     Optional<AgentRef> find(UUID principalId);
 
-    record AgentRef(UUID id, UUID ownerUserId, boolean disabled) {
+    record AgentRef(UUID id, UUID ownerUserId, boolean disabled, String contentVisibilityPolicy) {
+
+        public AgentRef(UUID id, UUID ownerUserId, boolean disabled) {
+            this(id, ownerUserId, disabled, null);
+        }
     }
 }

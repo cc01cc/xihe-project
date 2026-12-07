@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.calendar;
 
-import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -18,10 +17,10 @@ import java.util.UUID;
 @Component
 public class CalendarSubjectContextResolver {
 
-    private final AgentActingUserContextResolver actingUsers;
+    private final CalendarActingUserLookup actingUsers;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public CalendarSubjectContextResolver(AgentActingUserContextResolver actingUsers,
+    public CalendarSubjectContextResolver(CalendarActingUserLookup actingUsers,
                                           org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.actingUsers = actingUsers;
         this.jdbc = jdbc;
@@ -34,8 +33,7 @@ public class CalendarSubjectContextResolver {
         if (!isActingUserPartition(agentPrincipalId)) {
             return Optional.empty();
         }
-        return actingUsers.resolveForPrincipal(agentPrincipalId)
-                .map(AgentActingUserContextResolver.ActingUserContext::actingForUserId)
+        return actingUsers.resolveActingUser(agentPrincipalId)
                 .or(() -> {
                     throw forbidden();
                 });

@@ -33,7 +33,7 @@ public class CalendarAgentLookupAdapter implements CalendarAgentLookup {
         boolean ownerUsable = owner != null
                 && users.findById(owner).filter(com.cc01cc.p.xihe.cp.entity.User::isUsable).isPresent();
         return new AgentRef(principal.getId(), ownerUsable ? owner : null,
-                principal.getDisabledAt() != null);
+                principal.getDisabledAt() != null, principal.getContentVisibilityPolicy());
     }
 
     private static UUID uuid(String value) {

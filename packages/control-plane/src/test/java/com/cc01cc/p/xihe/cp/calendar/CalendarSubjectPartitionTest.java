@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +41,7 @@ class CalendarSubjectPartitionTest {
     private static final UUID AGENT = UUID.fromString("44444444-4444-4444-8444-444444444444");
     private static final UUID WORKSPACE =
             UUID.fromString("55555555-5555-4555-8555-555555555555");
+    private static final String CONTENT_VISIBILITY_POLICY = "owner_content_always";
 
     private CalendarEventRepository events;
     private CalendarRepository calendars;
@@ -182,7 +184,8 @@ class CalendarSubjectPartitionTest {
                 new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
                         CalendarVisibility.fullForOwner(), false));
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
-                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper());
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                noDisclosure());
         CalendarEvent row = subjectRow(USER_A);
 
         EventView view = visible.project(AGENT_OWNER, row, null);
@@ -208,7 +211,8 @@ class CalendarSubjectPartitionTest {
                 new CalendarAccess.Decision(CalendarAccess.Group.MEMBER, false, true,
                         CalendarVisibility.ownerSettings(), false));
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
-                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper());
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                noDisclosure());
 
         EventView view = visible.project(USER_A, subjectRow(USER_A), null);
 
@@ -223,9 +227,110 @@ class CalendarSubjectPartitionTest {
                 new CalendarAccess.Decision(CalendarAccess.Group.MEMBER, false, true,
                         CalendarVisibility.ownerSettings(), false));
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
-                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper());
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                noDisclosure());
 
         assertNull(visible.project(USER_B, subjectRow(USER_A), null));
+    }
+
+    /**
+     * task-1920 hard criterion: the Agent Owner is not a shortcut. When the Agent policy grants a
+     * body read (consent / always / audited break-glass), the projector asks the disclosure port
+     * with facts derived from the row, and only then emits the real title/body.
+     */
+    @Test
+    void ownerSeesAnotherSubjectsBodyOnlyThroughTheDisclosureDecision() {
+        CalendarAccess access = Mockito.mock(CalendarAccess.class);
+        when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any())).thenReturn(
+                new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
+                        CalendarVisibility.fullForOwner(), false));
+        when(principals.find(AGENT)).thenReturn(Optional.of(
+                new CalendarAgentLookup.AgentRef(AGENT, AGENT_OWNER, false,
+                        CONTENT_VISIBILITY_POLICY)));
+        CalendarOwnerDisclosure granted = Mockito.mock(CalendarOwnerDisclosure.class);
+        CalendarEvent row = subjectRow(USER_A);
+        String eventId = row.getId().toString();
+        when(granted.mayListOwnerMetadata(AGENT_OWNER, AGENT, USER_A, eventId)).thenReturn(true);
+        when(granted.mayReadOwnerContent(AGENT_OWNER, AGENT, USER_A, eventId, null,
+                CONTENT_VISIBILITY_POLICY)).thenReturn(true);
+        CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                granted);
+
+        EventView view = visible.project(AGENT_OWNER, row, null);
+
+        assertEquals("A private plan", view.title());
+        assertEquals("Private body", view.description());
+        verify(granted).mayReadOwnerContent(AGENT_OWNER, AGENT, USER_A, eventId, null,
+                CONTENT_VISIBILITY_POLICY);
+    }
+
+    /**
+     * Break-glass is its own audited door: it is not the Agent Owner, so it must not be routed
+     * through the Owner consent guard; the access row is written by CalendarAccess instead.
+     */
+    @Test
+    void breakGlassReadsTheBodyWithoutTheOwnerDisclosureDecision() {
+        CalendarAccess access = Mockito.mock(CalendarAccess.class);
+        when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any())).thenReturn(
+                new CalendarAccess.Decision(CalendarAccess.Group.AGENT, false, false,
+                        CalendarVisibility.fullForOwner(), true));
+        CalendarOwnerDisclosure disclosure = Mockito.mock(CalendarOwnerDisclosure.class);
+        CalendarEvent row = subjectRow(USER_A);
+        CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                disclosure);
+
+        EventView view = visible.project(AGENT_OWNER, row, "incident-42");
+
+        assertEquals("A private plan", view.title());
+        verify(disclosure, never()).mayReadOwnerContent(any(), any(), any(), any(), any(),
+                any());
+    }
+
+    /** A row whose Agent author is unknown cannot be granted: metadata only, never a body. */
+    @Test
+    void ownerGetsMetadataWhenTheRowHasNoAgentAuthor() {
+        CalendarAccess access = Mockito.mock(CalendarAccess.class);
+        when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any())).thenReturn(
+                new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
+                        CalendarVisibility.fullForOwner(), false));
+        CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                Mockito.mock(CalendarOwnerDisclosure.class));
+        CalendarEvent row = subjectRow(USER_A);
+        row.setCreatedByAgentPrincipalId(null);
+
+        EventView view = visible.project(AGENT_OWNER, row, null);
+
+        assertNull(view.title());
+        assertTrue(view.masked());
+        assertEquals("subject_partition_masked", view.maskedReason());
+    }
+
+    /**
+     * A row must never silently disappear just because the body policy refuses it. If the Owner
+     * may not even know the row exists, the projector drops it; that is the failure mode this
+     * test pins so the earlier "no disclosure -> hidden" bug cannot come back unnoticed.
+     */
+    @Test
+    void ownerLosesTheRowOnlyWhenTheMetadataQuestionIsAlsoRefused() {
+        CalendarAccess access = Mockito.mock(CalendarAccess.class);
+        when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any())).thenReturn(
+                new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
+                        CalendarVisibility.fullForOwner(), false));
+        when(principals.find(AGENT)).thenReturn(Optional.of(
+                new CalendarAgentLookup.AgentRef(AGENT, AGENT_OWNER, false,
+                        CONTENT_VISIBILITY_POLICY)));
+        CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                noDisclosure());
+        CalendarEvent row = subjectRow(USER_A);
+
+        EventView view = visible.project(AGENT_OWNER, row, null);
+
+        assertNotNull(view, "metadata-only refusal must keep the row, not drop it");
+        assertTrue(view.masked());
     }
 
     @Test
@@ -251,7 +356,8 @@ class CalendarSubjectPartitionTest {
                 new CalendarAccess.Decision(CalendarAccess.Group.MEMBER, false, true,
                         CalendarVisibility.ownerSettings(), false));
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
-                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper());
+                access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
+                noDisclosure());
 
         assertNull(visible.project(USER_B, subjectRow(USER_A), null));
         when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any()))
@@ -343,5 +449,21 @@ class CalendarSubjectPartitionTest {
         return new EventInput(CalendarEvent.VIEW_SCHEDULE, "subject proposal", null, startsAt,
                 startsAt.plusSeconds(1800), "UTC", "busy", "async", "blocked", "workspace",
                 key, null, null, List.of(), List.of(), null, false, null, null);
+    }
+
+    private static CalendarOwnerDisclosure noDisclosure() {
+        return new CalendarOwnerDisclosure() {
+            @Override
+            public boolean mayReadOwnerContent(UUID owner, UUID agent, UUID subject,
+                                               String eventId, String reason, String policy) {
+                return false;
+            }
+
+            @Override
+            public boolean mayListOwnerMetadata(UUID owner, UUID agent, UUID subject,
+                                                String eventId) {
+                return true;
+            }
+        };
     }
 }
