@@ -242,7 +242,9 @@ canonicalization、执行边界和 checkpoint；Agent 只消费 root-scoped 上�
 
 ## 8. 兼容与迁移
 
-当前迁移最大号为 `V285`；下一号从 `V286` 开始。建议：
+初始设计时迁移最大号为 `V285`；`V286` 已由 task-2088 落地。
+`V287` 已分配给 task-1862 的配置矩阵；`V288` 由 task-2090 用于
+`context_source_hashes.root_id`；工作根的旧列删除顺延到 `V289`。
 
 - `V286`：增加 `workspaces.default_working_root_id`、`sessions.working_root_id`、
   `chat_runs.working_root_id/host_path/source/resolved_at`；为每个 direct_attach Workspace 补齐
@@ -251,7 +253,7 @@ canonicalization、执行边界和 checkpoint；Agent 只消费 root-scoped 上�
   清空可重建的 `context_source_hashes` 后增加 `root_id`，唯一键扩展为
   `(workspace_id, root_id, source_key)`；为 `workspace_roots(id, workspace_id)` 增加复合唯一约束，
   供默认根/Session/Run 的复合外键使用。
-- `V287`：代码不再读取 `workspaces.host_path/access` 后删除这两列；保留 `storage_ref` 和
+- `V289`：代码不再读取 `workspaces.host_path/access` 后删除这两列；保留 `storage_ref` 和
   `storage_mode`。`Workspace.hostPath` 改为默认根路径的只读投影。
 
 回填规则：
@@ -283,7 +285,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - `.../service/workspace/WorkspaceRootSupport.java:218-255`：注册时主根先写入并显式跳过同 id 根；改为完整实体列表。
 - `.../service/WorkspacePermissionRootsService.java:118-150`：从 `workspaces.host_path` 合成主根并跳过同 id 行；改为只读实体 + 派生根。
 - `.../policy/FsResourceKeys.java:112-145`：`fs:` 资源键只按 workspace 主根解析，二级根返回 null；
-  V286/V287 必须把 grant 求值锚点改成 rootId，否则逐根权限无法表达。
+  V286 与后续 V289 必须把 grant 求值锚点改成 rootId，否则逐根权限无法表达。
 - `.../service/WorkspacePermissionRootsService.java:175-205`：freeze 只产出权限根；增加工作根解析与集合成员校验。
 - `.../service/WorkspacePermissionRootsService.java:325-352`：执行 spec 和权限快照无工作根；增加 Run 快照字段。
 - `.../service/WorkspaceExecutionSpecService.java:74-76,118-121`：roots JSON 由权限服务生成；
@@ -381,7 +383,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - Context/Agent：工作根 AGENTS.md L1、嵌套边界、跨根拒绝、root-scoped hash/cache、env/Git facts
   不得单值冒充、continuation 不重读。
 - UI：默认根、Session 覆盖、Run 快照三态、显示顺序与 rootId 选择分离、默认根缺失阻断。
-- Migration：V286/V287 在空库、单根存量、V103 主根行、嵌套根、删除根历史和旧 Run 上可重复执行；
+- Migration：V286/V288/V289 在空库、单根存量、V103 主根行、嵌套根、删除根历史和旧 Run 上可重复执行；
   迁移后不存在 `workspaces.host_path/access` 读取。
 
 实现顺序：先 CP 根实体/默认值/API/冻结（无需 root[0] 即可开工），再并行 Runtime 执行/checkpoint
