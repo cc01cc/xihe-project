@@ -244,7 +244,11 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),
                 "a non-creator without management authority is refused (" + operation + "): "
                         + response.getBody());
-        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"));
+        // LEAD 2026-12-07: disable is the lifecycle door (AgentLifecycleService), while PATCH
+        // goes through the principal settings door (PrincipalLifecycleSupport). Both refuse the
+        // same caller; the code strings differ by gate, not by authority.
+        assertEquals(operation.equals("disable") ? "AGENT_LIFECYCLE_FORBIDDEN"
+                : "AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"));
     }
 
     /** A caller with no workspace membership at all — no interceptor fallback can invent a context. */
