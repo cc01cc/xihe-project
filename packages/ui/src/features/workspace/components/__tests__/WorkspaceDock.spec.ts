@@ -108,8 +108,12 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     it("closes a tab from its own close affordance and from a middle click", async () => {
         const wrapper = mountDock();
 
-        // Visible close affordance only on the active tab.
-        expect(wrapper.find('[data-testid="dock-tab-close-changes"]').exists()).toBe(false);
+        // task-1491: every tab reserves the close slot; inactive tabs keep it visually
+        // hidden until hover/focus so the strip does not shift when selection changes.
+        expect(wrapper.find('[data-testid="dock-tab-close-changes"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="dock-tab-close-changes"]').classes()).toEqual(
+            expect.arrayContaining(["opacity-0", "group-hover:opacity-100"]),
+        );
         await wrapper.get('[data-testid="dock-tab-close-code"]').trigger("click");
         expect(wrapper.emitted("close-tab")?.at(-1)).toEqual(["code"]);
 
@@ -201,7 +205,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     it("resizes with the pointer and clamps into the 320-480 range", async () => {
-        const wrapper = mountDock({ width: 360 });
+        const wrapper = mountDock({ width: 360, maxWidth: 480 });
         const resizer = wrapper.get('[data-testid="dock-resizer"]');
 
         expect(resizer.attributes("role")).toBe("separator");
@@ -241,7 +245,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     it("resizes with the keyboard on the separator", async () => {
-        const wrapper = mountDock({ width: 360 });
+        const wrapper = mountDock({ width: 360, maxWidth: 480 });
         const resizer = wrapper.get('[data-testid="dock-resizer"]');
 
         await resizer.trigger("keydown", { key: "ArrowLeft" });
@@ -538,58 +542,25 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
         expect(plus.attributes("aria-label")).toBe("New tab: choose a panel type");
     });
 
-    it("菜单是 role=menu、项是 menuitemcheckbox（已开项 aria-checked）；点击恒 emit（聚焦/新建归 workbench 判定）", async () => {
+    it("「+」只发新建空白页签意图：旧的重开菜单已退场", async () => {
         const wrapper = mountDock();
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
 
-        // task-6（DSD-1453）+ task-1409：静态面板 6 个（context / agents 均退役）+ 无会话 ⇒ 不列会话配置。
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(6);
-        // task-140：手写 div 换成 reka 原语后，角色与键盘（Esc / 上下键 / roving focus）
-        // 都由原语给；这里钉住契约，防止有人为了「少一层组件」再退回裸 div。
-        expect(wrapper.get('[data-testid="dock-reopen-menu"]').attributes("role")).toBe("menu");
-        const openItem = wrapper.get('[data-testid="dock-reopen-item-code"]');
-        expect(openItem.attributes("role")).toBe("menuitemcheckbox");
-        expect(openItem.attributes("aria-checked")).toBe("true");
-        expect(openItem.text()).toContain("Open");
-        expect(
-            wrapper.get('[data-testid="dock-reopen-item-files"]').attributes("aria-checked"),
-        ).toBe("false");
-
-        await wrapper.get('[data-testid="dock-reopen-item-files"]').trigger("click");
-        expect(wrapper.emitted("reopen-tab")).toEqual([["files"]]);
-
-        // 已打开的项走同一条 emit：**组件不复制「已开则聚焦」的判定**（唯一判定在 openDockTab）。
-        await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
-        await wrapper.get('[data-testid="dock-reopen-item-code"]').trigger("click");
-        expect(wrapper.emitted("reopen-tab")).toEqual([["files"], ["code"]]);
+        // task-1719: the right "+" creates a blank tab; the panel picker lives inside
+        // that tab (DockPanelPicker), so WorkspaceDock no longer owns a reopen menu.
+        expect(wrapper.emitted("create-blank-tab")).toEqual([[]]);
+        expect(wrapper.find('[data-testid="dock-reopen-menu"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(0);
     });
 
-    /**
-     * task-129（D-1907 rev10）：会话配置是**容器组件**，与静态面板同列在一张选择器里（task-1409 后 6 个）；
-     * id 走 138 的三元组（容器 + 会话），**testid 不能拼 id**（里面带 `:sid`，会变成每次会话
-     * 都不同的选择器），故用稳定的 `dock-reopen-item-session-config`。
-     */
-    it("lists 会话配置 when a session is present; the item id carries the session (task-129)", async () => {
-        const wrapper = mountDock({ sessionId: "sess-a" });
-        await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
-
-        // 6 个静态面板 + 会话配置 = 7。
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(7);
-        const item = wrapper.get('[data-testid="dock-reopen-item-session-config"]');
-        expect(item.text()).toContain("Session config");
-        expect(item.attributes("aria-checked")).toBe("false");
-
-        await item.trigger("click");
-        expect(wrapper.emitted("reopen-tab")).toEqual([["pane:right:session-config:sess-a"]]);
-    });
-
-    it("hides 会话配置 without a session (no sid ⇒ no legal pane id) (task-129)", async () => {
-        const wrapper = mountDock({ sessionId: null });
-        await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
-
-        expect(wrapper.findAll('[data-testid^="dock-reopen-item-"]')).toHaveLength(6);
-        expect(wrapper.find('[data-testid="dock-reopen-item-session-config"]').exists()).toBe(
-            false,
-        );
+    it("会话存在与否都不改变「+」的空白页签契约（会话配置由 DockPanelPicker 提供）", async () => {
+        for (const sessionId of ["sess-a", null] as const) {
+            const wrapper = mountDock({ sessionId });
+            await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
+            expect(wrapper.emitted("create-blank-tab"), `sessionId=${String(sessionId)}`).toEqual([
+                [],
+            ]);
+            expect(wrapper.find('[data-testid^="dock-reopen-item-"]').exists()).toBe(false);
+        }
     });
 });

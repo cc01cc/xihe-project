@@ -295,7 +295,9 @@ describe("SessionList delegation tree (PLAN-0655 T1.5)", () => {
         expect(rows).toHaveLength(1);
         expect(rows[0].text()).toContain("翻译校对");
         expect(rows[0].get('[data-testid="session-delegated-badge"]').exists()).toBe(true);
-        expect(rows[0].attributes("style") ?? "").not.toContain("padding-left");
+        // The orphan row is a top-level group row, not an indented child: it keeps the
+        // ordinary group padding instead of the 2rem child indent.
+        expect(rows[0].attributes("style") ?? "").toContain("padding-left: 1rem");
         wrapper.unmount();
     });
 
@@ -524,15 +526,53 @@ describe("SessionList 独立会话排序（task-152）", () => {
 
         await innerA.trigger("keydown", { key: "ArrowDown", altKey: true });
         expect(wrapper.emitted("reorder")?.at(-1)).toEqual([["b", "a", "c"]]);
+        await wrapper.vm.$nextTick();
+        expect(renderedTitles(wrapper)).toEqual(["B", "A", "C"]);
+
+        await innerA.trigger("keydown", { key: "Home", altKey: true });
+        expect(wrapper.emitted("reorder")?.at(-1)).toEqual([["a", "b", "c"]]);
+        await wrapper.vm.$nextTick();
+        expect(renderedTitles(wrapper)).toEqual(["A", "B", "C"]);
 
         await innerA.trigger("keydown", { key: "Home", altKey: true });
         // 已经在首位：不发新顺序（也不 preventDefault）
-        expect(wrapper.emitted("reorder")).toHaveLength(1);
+        expect(wrapper.emitted("reorder")).toHaveLength(2);
 
         await wrapper
             .get('[data-session-id="c"] [data-testid="session-item"]')
             .trigger("keydown", { key: "Home", altKey: true });
         expect(wrapper.emitted("reorder")?.at(-1)).toEqual([["c", "a", "b"]]);
+    });
+
+    it("Alt+↓ 立即把渲染顺序换过来，不等父层下一次渲染", async () => {
+        const wrapper = mountList({
+            sessions: [session("a", "A"), session("b", "B"), session("c", "C")],
+            sortable: true,
+            order: [],
+        });
+
+        await wrapper
+            .get('[data-session-id="a"] [data-testid="session-item"]')
+            .trigger("keydown", { key: "ArrowDown", altKey: true });
+        await wrapper.vm.$nextTick();
+
+        expect(renderedTitles(wrapper)).toEqual(["B", "A", "C"]);
+    });
+
+    it("晚到的空父顺序不抹掉键盘乐观换序", async () => {
+        const wrapper = mountList({
+            sessions: [session("a", "A"), session("b", "B"), session("c", "C")],
+            sortable: true,
+            order: ["a", "b", "c"],
+        });
+
+        await wrapper
+            .get('[data-session-id="a"] [data-testid="session-item"]')
+            .trigger("keydown", { key: "ArrowDown", altKey: true });
+        await wrapper.setProps({ order: [] });
+        await wrapper.vm.$nextTick();
+
+        expect(renderedTitles(wrapper)).toEqual(["B", "A", "C"]);
     });
 
     it("不带 Alt 的方向键不接管（行内导航语义不变）", async () => {

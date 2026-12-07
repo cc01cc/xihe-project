@@ -13,9 +13,25 @@ import { openDockPanel } from "../helpers/dock";
  * 本 spec 钉「窄档让位可观测 + 破线有提示 + 两栏不被拆散」，并给 1440 档一条不得变差的对照。</p>
  */
 
-const WORKSPACE_PATH =
-    "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
+const WORKSPACE_PATH = "/workbench/11111111-1111-4111-8111-111111111111/session/session-1";
 const MAIN_MIN_WIDTH = 640;
+const GLOBAL_LAYOUT_PATH = "/api/v1/user-layouts/global";
+
+function globalLayoutView(mainFloorHintShown: boolean, revision: number) {
+    return {
+        scope: "global",
+        workspaceId: null,
+        navWidth: null,
+        treeWidth: null,
+        dockWidth: null,
+        orgTreeWidth: null,
+        sessionOrder: [],
+        pinnedPanelViews: [],
+        mainFloorHintShown,
+        schemaVersion: 1,
+        revision,
+    };
+}
 
 async function settle(page: Page): Promise<void> {
     await page.waitForFunction(
@@ -61,7 +77,6 @@ async function geometry(page: Page) {
             main: w('[data-testid="workspace-main"]'),
             dock: w('[data-testid="workspace-aux-panel"]'),
             navCollapsed: document.querySelector('[data-testid="sidebar-panel"]') === null,
-            floorHintShown: localStorage.getItem("xihe-main-floor-hint-shown") === "1",
         };
     });
 }
@@ -69,6 +84,56 @@ async function geometry(page: Page) {
 test.describe("task-504 窄档让位（实测行宽）", () => {
     test.beforeEach(async ({ page }) => {
         await setupMockAuth(page);
+        // The floor hint is durable now. The shared auth fixture only implements the
+        // default GET, so this spec supplies the matching PATCH instead of falling
+        // through to the real backend/404.
+        let mainFloorHintShown = false;
+        let revision = 0;
+        await page.route(
+            (url) => url.pathname === GLOBAL_LAYOUT_PATH,
+            async (route) => {
+                const request = route.request();
+                if (request.method() === "GET") {
+                    await route.fulfill({
+                        status: 200,
+                        contentType: "application/json",
+                        body: JSON.stringify(globalLayoutView(mainFloorHintShown, revision)),
+                    });
+                    return;
+                }
+                if (request.method() === "PATCH") {
+                    const patch = request.postDataJSON() as {
+                        expectedRevision?: number;
+                        mainFloorHintShown?: boolean;
+                    };
+                    if (patch.expectedRevision !== revision) {
+                        await route.fulfill({
+                            status: 409,
+                            contentType: "application/problem+json",
+                            body: JSON.stringify({
+                                type: "about:blank",
+                                title: "Layout revision conflict",
+                                status: 409,
+                                code: "LAYOUT_REVISION_CONFLICT",
+                                currentRevision: revision,
+                            }),
+                        });
+                        return;
+                    }
+                    if (typeof patch.mainFloorHintShown === "boolean") {
+                        mainFloorHintShown = patch.mainFloorHintShown;
+                    }
+                    revision += 1;
+                    await route.fulfill({
+                        status: 200,
+                        contentType: "application/json",
+                        body: JSON.stringify(globalLayoutView(mainFloorHintShown, revision)),
+                    });
+                    return;
+                }
+                await route.fallback();
+            },
+        );
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
     });
 
@@ -91,10 +156,12 @@ test.describe("task-504 窄档让位（实测行宽）", () => {
             "两栏必须继续吃掉工作台整行",
         ).toBeLessThanOrEqual(2);
         if (g.main < MAIN_MIN_WIDTH) {
-            expect(
-                g.floorHintShown,
-                "主列低于 640 时必须记录一次性提示，而不是静默破线",
-            ).toBe(true);
+            await expect(
+                page
+                    .locator("[data-sonner-toast]")
+                    .filter({ hasText: "窗口较窄：主列已压缩到 640px 以下" }),
+                "主列低于 640 时必须给一次性提示，而不是静默破线",
+            ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         }
     });
 

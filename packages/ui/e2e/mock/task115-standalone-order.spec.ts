@@ -22,7 +22,23 @@ const WS_SESSION = "22222222-2222-4222-8222-222222222222";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const GLOBAL_KEY = "xihe-layout-global";
+const GLOBAL_LAYOUT_PATH = "/api/v1/user-layouts/global";
+
+function globalLayoutView(sessionOrder: string[], revision: number) {
+    return {
+        scope: "global",
+        workspaceId: null,
+        navWidth: null,
+        treeWidth: null,
+        dockWidth: null,
+        orgTreeWidth: null,
+        sessionOrder,
+        pinnedPanelViews: [],
+        mainFloorHintShown: false,
+        schemaVersion: 1,
+        revision,
+    };
+}
 
 async function stubWorkspaces(page: Page) {
     await page.route(
@@ -43,6 +59,56 @@ async function stubWorkspaces(page: Page) {
 async function seed(page: Page) {
     await setupMockAuth(page);
     await stubWorkspaces(page);
+    // setupMockAuth only answers GET; this spec exercises the durable write and a reload.
+    // Keep the state page-local so the test covers the real contract instead of asserting
+    // a request that the default fixture would answer with 404.
+    let sessionOrder: string[] = [];
+    let revision = 0;
+    await page.route(
+        (url) => url.pathname === GLOBAL_LAYOUT_PATH,
+        async (route) => {
+            const request = route.request();
+            if (request.method() === "GET") {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify(globalLayoutView(sessionOrder, revision)),
+                });
+                return;
+            }
+            if (request.method() === "PATCH") {
+                const patch = request.postDataJSON() as {
+                    expectedRevision?: number;
+                    sessionOrder?: string[];
+                };
+                if (patch.expectedRevision !== revision) {
+                    await route.fulfill({
+                        status: 409,
+                        contentType: "application/problem+json",
+                        body: JSON.stringify({
+                            type: "about:blank",
+                            title: "Layout revision conflict",
+                            status: 409,
+                            code: "LAYOUT_REVISION_CONFLICT",
+                            currentRevision: revision,
+                        }),
+                    });
+                    return;
+                }
+                if (Array.isArray(patch.sessionOrder)) {
+                    sessionOrder = [...patch.sessionOrder];
+                }
+                revision += 1;
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify(globalLayoutView(sessionOrder, revision)),
+                });
+                return;
+            }
+            await route.fallback();
+        },
+    );
     await setupMockSessions(page, {
         sessions: [{ id: WS_SESSION, title: "工作区会话" }],
         workspacelessSessions: [
@@ -62,6 +128,13 @@ async function standaloneIds(page: Page): Promise<string[]> {
     return page
         .locator('[data-testid="sidebar-standalone-group"] [data-session-id]')
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-session-id") ?? ""));
+}
+
+function waitForGlobalLayoutPatch(page: Page) {
+    return page.waitForRequest(
+        (request) =>
+            request.method() === "PATCH" && new URL(request.url()).pathname === GLOBAL_LAYOUT_PATH,
+    );
 }
 
 /**
@@ -89,6 +162,7 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         await seed(page);
         expect(await standaloneIds(page)).toEqual([A, B, C]);
 
+        const patchPromise = waitForGlobalLayoutPatch(page);
         await dragRowOnto(page, A, C);
         // 判据是「顺序真的变了 + 变了之后能被持久化」，不是「恰好落到第 N 位」——
         // 后者取决于落点插值（Sortable 在目标行上半/下半的判定），是拖拽机制的细节，
@@ -100,13 +174,11 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         expect(afterDrag).toHaveLength(3);
         expect(new Set(afterDrag)).toEqual(new Set([A, B, C]));
 
-        // 落盘在既有的全局布局键里（不建第二把键），且存的就是刚才渲染的那个顺序。
-        const stored = await page.evaluate((key) => localStorage.getItem(key), GLOBAL_KEY);
-        expect(stored, "全局布局键必须被写出").toBeTruthy();
-        expect(
-            (JSON.parse(stored ?? "{}") as { standaloneSessionOrder?: string[] })
-                .standaloneSessionOrder,
-        ).toEqual(afterDrag);
+        // task-1867：顺序落 CP 的 global user-layout，不再写浏览器本地布局键。
+        const patch = (await patchPromise).postDataJSON() as {
+            sessionOrder?: string[];
+        };
+        expect(patch.sessionOrder).toEqual(afterDrag);
 
         // 判据 3 的核心：刷新后**仍是**那个顺序（顺序存组件里就会在这里丢）。
         await page.reload();
@@ -122,6 +194,7 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         await seed(page);
         const rowA = page.locator(`[data-session-id="${A}"] [data-testid="session-item"]`);
         await rowA.focus();
+        const patchPromise = waitForGlobalLayoutPatch(page);
         await page.keyboard.press("Alt+ArrowDown", { delay: 20 });
 
         await expect
@@ -136,6 +209,13 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         ).toBeFocused({
             timeout: EXPECT_TIMEOUT_MS,
         });
+        expect(
+            (
+                (await patchPromise).postDataJSON() as {
+                    sessionOrder?: string[];
+                }
+            ).sessionOrder,
+        ).toEqual([B, A, C]);
 
         await page.reload();
         await expect(page.getByTestId("sidebar-standalone-group")).toBeVisible({

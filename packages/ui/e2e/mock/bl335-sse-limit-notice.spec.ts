@@ -9,9 +9,9 @@
  * 页面没有任何可见提示 ⇒ 用户只看到"页面不刷新了"。
  *
  * 本 spec 断言（修复前必红）：
- *  1. 工作区事件流 429 `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT` ⇒ 出现 `[data-testid="sse-subscriber-limit-notice"]`，
- *     文案含"停止刷新"指引；
- *  2. 用户通道 429 `USER_CHANNEL_FULL` ⇒ 同样出现该提示（两个上限共用一条用户可见指引）；
+ *  1. 工作区事件流 429 `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT` ⇒ 出现
+ *     `[data-channel="workspace"]` 的常驻提示，文案点名文件事件未连接；
+ *  2. 用户通道 429 `USER_CHANNEL_FULL` ⇒ `data-channel="user"` 的提示点名用户通知未连接；
  *  3. 提示是 `role="status"`（可被读屏播报），且**不是** toast（不做成 4 秒后消失的临时提示）。
  */
 import type { Page } from "@playwright/test";
@@ -34,7 +34,7 @@ async function openWorkspace(page: Page) {
 }
 
 test.describe("BL-335 SSE 订阅上限提示", () => {
-    test("工作区事件流 429 WORKSPACE_EVENT_SUBSCRIBERS_LIMIT ⇒ 页面出现停止刷新指引", async ({
+    test("工作区事件流 429 WORKSPACE_EVENT_SUBSCRIBERS_LIMIT ⇒ 页面点名文件事件未连接", async ({
         page,
     }) => {
         await openWorkspace(page);
@@ -54,21 +54,23 @@ test.describe("BL-335 SSE 订阅上限提示", () => {
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/bl335-session");
 
-        // PLAN-0712：limit 只由壳级横幅（AppLayout）渲染；页面级只在 disconnected/
-        // reconnecting 时挂载。严格模式断言「有且仅有一个」，重复横幅会直接让用例红。
-        const notice = page.locator('[data-testid="sse-subscriber-limit-notice"]');
+        // 1eea98664：横幅按 channel 拆分；工作区通道的文案已改为「文件事件未连接」。
+        const notice = page.locator(
+            '[data-testid="sse-subscriber-limit-notice"][data-channel="workspace"]',
+        );
         await expect(notice).toHaveCount(1);
         await expect(notice).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(notice).toHaveAttribute("role", "status");
-        await expect(notice).toContainText("停止刷新");
+        await expect(notice).toContainText("工作区文件事件连接数已达上限");
+        await expect(notice).toContainText("文件事件未连接");
         await expect(notice).toContainText("标签页");
         // 不是 toast：sonner 容器里不该出现这条提示
         await expect(
-            page.locator("[data-sonner-toast]").filter({ hasText: "停止刷新" }),
+            page.locator("[data-sonner-toast]").filter({ hasText: "文件事件未连接" }),
         ).toHaveCount(0);
     });
 
-    test("用户通道 429 USER_CHANNEL_FULL ⇒ 同样出现停止刷新指引", async ({ page }) => {
+    test("用户通道 429 USER_CHANNEL_FULL ⇒ 页面点名用户通知未连接", async ({ page }) => {
         await openWorkspace(page);
         await page.route("**/api/v1/user-events", async (route) => {
             await route.fulfill({
@@ -86,9 +88,15 @@ test.describe("BL-335 SSE 订阅上限提示", () => {
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/bl335-session");
 
-        const notice = page.locator('[data-testid="sse-subscriber-limit-notice"]');
+        // workspace 模拟流也可能报 disconnected；按 channel 取用户通知横幅，避免把两条
+        // 合法的分通道提示误判成重复渲染。
+        const notice = page.locator(
+            '[data-testid="sse-subscriber-limit-notice"][data-channel="user"]',
+        );
         await expect(notice).toHaveCount(1);
         await expect(notice).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await expect(notice).toContainText("停止刷新");
+        await expect(notice).toContainText("用户通知连接数已达上限");
+        await expect(notice).toContainText("用户通知未连接");
+        await expect(notice).toContainText("标签页");
     });
 });

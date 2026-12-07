@@ -6,7 +6,8 @@
  *
  * 断言口径（如实）：`resetModules` 会重建整棵组件树，**跨模块重载的 DOM identity 不可比**，
  * 所以这里做**结构级断言**——两种断点下都只存在**一个**路由出口（`[data-testid="route-view"]`
- * 计数 = 1），且容器只在"有页签栏/无页签栏"之间切换 `contents` 类。
+ * 计数 = 1），且外层容器始终是真实 flex 盒子（task-1890），不靠 `display:contents`
+ * 让 `flex-1` / `min-h-0` 在移动端失效。
  * 修前是 `v-if` 一个 `<router-view>` + `v-else` 一个，断点翻转必然换 outlet ⇒ 页面重挂。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -76,13 +77,16 @@ describe("AppLayout 路由出口（BL-344 残留）", () => {
         wrapper.unmount();
     });
 
-    it("移动断点：同样是这一个出口（容器退化为 contents，而不是换成另一个 outlet）", async () => {
+    it("移动断点：同样是这一个出口，且容器仍是参与布局的 flex 盒子", async () => {
         const wrapper = await mountLayout(true);
         // 结构级判据：出口数量仍是 1 —— 修前这里会落到另一个 `<router-view>` 实例上。
         expect(wrapper.findAll('[data-testid="route-view"]')).toHaveLength(1);
         const viewport = wrapper.get('[data-testid="workspace-route-viewport"]');
         expect(viewport.exists(), "容器常驻，仅切换布局参与方式").toBe(true);
-        expect(viewport.classes()).toContain("contents");
+        expect(viewport.classes()).not.toContain("contents");
+        expect(viewport.classes()).toEqual(
+            expect.arrayContaining(["flex", "min-h-0", "min-w-0", "flex-1", "flex-col"]),
+        );
         wrapper.unmount();
     });
 });

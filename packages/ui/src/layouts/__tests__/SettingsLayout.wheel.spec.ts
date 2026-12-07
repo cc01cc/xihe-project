@@ -1,9 +1,8 @@
 /**
- * task-1405 C5：滚轮只在右侧内容列生效 ⇒ 鼠标停在左侧导航/页头时整页滚不动。
+ * task-1451：设置页的滚动所有权属于文档，左栏与内容列都不再各自截获滚轮。
  *
- * <p>判据是**行为**：把滚轮事件派发到内容列之外的区域，内容列的 `scrollTop` 必须跟着变；
- * 派发到内容列内部则不能重复处理（否则一次滚两倍）。jsdom 没有布局引擎，
- * 所以显式给 `scrollHeight/clientHeight` 赋可滚动读数 —— 这不是掩盖，是让判据可被执行。</p>
+ * <p>task-1405 C5 的「左栏转发给内容列」已随内容列滚动容器一起退场。本文件保留在
+ * 同一路径，防止有人用 `overflow-y-auto` + wheel handler 把第二套滚动模型装回来。</p>
  */
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
@@ -57,16 +56,24 @@ function makeScrollable(main: HTMLElement) {
 }
 
 describe("SettingsLayout · 滚轮作用域（task-1405 C5）", () => {
-    it("滚轮在左侧导航上时转发给内容列", () => {
+    it("滚轮在左侧导航上时不被布局截获，也不会改写内容列 scrollTop", () => {
         const wrapper = mountLayout();
         const main = wrapper.get<HTMLElement>("main#main-content").element;
         makeScrollable(main);
         const sidebar = wrapper.get('[data-testid="settings-sidebar-scope"]').element;
-        sidebar.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true }));
-        expect(main.scrollTop).toBe(120);
+        const event = new WheelEvent("wheel", {
+            deltaY: 120,
+            bubbles: true,
+            cancelable: true,
+        });
+        sidebar.dispatchEvent(event);
+
+        expect(event.bubbles).toBe(true);
+        expect(event.defaultPrevented).toBe(false);
+        expect(main.scrollTop).toBe(0);
     });
 
-    it("滚轮已在内容列内时不重复处理（避免一次滚两倍）", () => {
+    it("内容列不再是独立滚动容器：布局不改写它的 scrollTop", () => {
         const wrapper = mountLayout();
         const main = wrapper.get<HTMLElement>("main#main-content").element;
         makeScrollable(main);
@@ -74,13 +81,10 @@ describe("SettingsLayout · 滚轮作用域（task-1405 C5）", () => {
         expect(main.scrollTop).toBe(0);
     });
 
-    it("内容列本来就不需要滚动时保持不动", () => {
+    it("内容列不声明 overflow-y-auto，滚动交给文档", () => {
         const wrapper = mountLayout();
         const main = wrapper.get<HTMLElement>("main#main-content").element;
-        Object.defineProperty(main, "scrollHeight", { value: 100, configurable: true });
-        Object.defineProperty(main, "clientHeight", { value: 100, configurable: true });
-        const header = wrapper.get('[data-testid="settings-layer-header-stub"]').element;
-        header.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true }));
-        expect(main.scrollTop).toBe(0);
+        expect(main.classList.contains("overflow-y-auto")).toBe(false);
+        expect(main.classList.contains("overflow-auto")).toBe(false);
     });
 });

@@ -106,18 +106,36 @@ const orderedSessions = computed<Session[]>(() => {
  * ------------------------------------------------------------------------- */
 /** `aria-live` 的播报文本；先清空再写，重复按同一个键也要重播。 */
 const orderAnnouncement = ref("");
+/**
+ * VueDraggable 自己接管 DOM 排序；它不会因为外层 order prop 变化自动 `sort()`。
+ * 键盘路径需要一个本地乐观顺序 + 一次重挂，才能让同一个受控页签列表真的换序。
+ */
+const keyboardOrder = ref<string[] | null>(null);
+const keyboardSortRevision = ref(0);
 
 /** 当前顺序投影：`sortable` 关或 order 为空时**原样返回**（零开销、零行为差）。 */
 function applyOrder(sessions: Session[]): Session[] {
-    if (!props.sortable || props.order.length === 0) return sessions;
+    const order = keyboardOrder.value ?? props.order;
+    if (!props.sortable || order.length === 0) return sessions;
     const byId = new Map(sessions.map((item) => [item.id, item]));
     return orderIds(
         sessions.map((item) => item.id),
-        props.order,
+        order,
     )
         .map((id) => byId.get(id))
         .filter((item): item is Session => Boolean(item));
 }
+
+watch(
+    () => props.order,
+    (next) => {
+        // A late GET can still deliver the pre-write empty order after the keyboard
+        // already moved the row. Only a non-empty parent order supersedes the optimistic
+        // order; an empty default must not roll the visible order back.
+        if (keyboardOrder.value && next.length > 0) keyboardOrder.value = null;
+    },
+    { deep: true },
+);
 
 /**
  * 「父行 + 子行」的拖拽单元。与 `rowsFor()` 同源判据：父行在本组的子会话才收进来，
@@ -159,7 +177,11 @@ function rowProps(session: Session, child: boolean) {
     };
 }
 
-function persistOrder(next: string[]): void {
+function persistOrder(next: string[], optimistic = false): void {
+    if (optimistic) {
+        keyboardOrder.value = [...next];
+        keyboardSortRevision.value += 1;
+    }
     emit("reorder", next);
 }
 
@@ -195,10 +217,15 @@ function onUnitKeydown(event: KeyboardEvent, sessions: Session[]): void {
     const unit = (event.target as HTMLElement | null)?.closest?.("[data-session-id]");
     const id = unit?.getAttribute("data-session-id");
     if (!id) return;
-    const next = moveInList({ order: props.order, rendered: topLevelIds(sessions), id, action });
+    const next = moveInList({
+        order: keyboardOrder.value ?? props.order,
+        rendered: topLevelIds(sessions),
+        id,
+        action,
+    });
     if (!next) return; // 已在边界：什么都不做，也不拦默认行为
     event.preventDefault();
-    persistOrder(next);
+    persistOrder(next, true);
     announcePosition(next, id);
     void nextTick(() => {
         document
@@ -426,6 +453,7 @@ async function confirmDelete() {
         <!-- task-152 / D-1221：仅独立会话可排序；task-1432 B：列表作为单个拖拽单元序列。 -->
         <VueDraggable
             v-if="sortable"
+            :key="keyboardSortRevision"
             :model-value="topLevelIds(orderedSessions)"
             :animation="150"
             tag="div"

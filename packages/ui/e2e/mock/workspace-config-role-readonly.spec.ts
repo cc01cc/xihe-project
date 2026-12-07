@@ -149,6 +149,35 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
         });
     });
 
+    // task-361 之后产品改走 per-workspace config path；记录器必须跟契约走，
+    // 否则「工作区层读」这条断言会被旧路径的桩绕过去。
+    await page.route(
+        /\/api\/v1\/workspaces\/[^/]+\/config\/[^/]+(?:\/meta)?(?:\?.*)?$/,
+        (route) => {
+            const url = new URL(route.request().url()),
+                match = url.pathname.match(/\/config\/([^/]+)(\/meta)?$/),
+                domain = match?.[1] ?? "";
+            calls.push({
+                method: route.request().method(),
+                url: url.pathname + url.search,
+                layer: url.searchParams.get("layer"),
+                domain,
+            });
+            if (url.pathname.endsWith("/meta")) {
+                return route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({ domain, layer: EXPECTED_LAYER, keys: [] }),
+                });
+            }
+            return route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ domain, entries: {}, envOverridden: {} }),
+            });
+        },
+    );
+
     return { calls };
 }
 
