@@ -25,7 +25,7 @@ import {
     installWorkspaceEventStream,
     type WorkspaceStreamScenario,
 } from "./context-events";
-import { fulfillWorkspaceDetail } from "./workspace-fixture";
+import { defaultWorkingRoot, fulfillWorkspaceDetail } from "./workspace-fixture";
 import {
     mockWorkspaceEnvironment,
     mockWorkspaceJobs,
@@ -689,6 +689,95 @@ async function installMockUserLayouts(page: Page) {
 }
 
 export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
+    /**
+     * task-2091 compatibility for legacy one-off workspace stubs: some specs still answer
+     * `GET /workspaces/{id}` with `roots` but without `defaultWorkingRootId`. The product
+     * deliberately has no `roots[0]` fallback, and the CP always sends the explicit id. Fill
+     * only the absent field (never overwrite an explicit `null`) so a stub that models a
+     * blocked workspace keeps doing so.
+     */
+    await page.addInitScript(() => {
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+            const response = await originalFetch(input, init);
+            try {
+                const method = (
+                    init?.method ?? (input instanceof Request ? input.method : "GET")
+                ).toUpperCase();
+                if (method !== "GET" || !response.ok) return response;
+                const url = new URL(
+                    input instanceof Request ? input.url : String(input),
+                    location.href,
+                );
+                if (/^\/api\/v1\/workspaces\/[^/]+\/?$/.test(url.pathname)) {
+                    const payload = (await response.clone().json()) as {
+                        workspace?: {
+                            roots?: Array<{ id?: unknown }>;
+                            defaultWorkingRootId?: unknown;
+                        };
+                    };
+                    const workspace = payload?.workspace;
+                    const firstRoot = workspace?.roots?.[0];
+                    if (
+                        workspace &&
+                        workspace.defaultWorkingRootId === undefined &&
+                        typeof firstRoot?.id === "string" &&
+                        firstRoot.id.length > 0
+                    ) {
+                        const headers = new Headers(response.headers);
+                        headers.delete("content-length");
+                        return new Response(
+                            JSON.stringify({
+                                ...payload,
+                                workspace: {
+                                    ...workspace,
+                                    defaultWorkingRootId: firstRoot.id,
+                                },
+                            }),
+                            {
+                                status: response.status,
+                                statusText: response.statusText,
+                                headers,
+                            },
+                        );
+                    }
+                    return response;
+                }
+                /**
+                 * Legacy config stubs predate the validated `GetConfigWithMeta` schema
+                 * (`domain` + `entries` + `envOverridden`). The CP always sends the third
+                 * map; fill only the absent field so template binding specs exercise the
+                 * real component instead of a validation-failure branch.
+                 */
+                if (/^\/api\/v1\/config\/[^/]+\/?$/.test(url.pathname)) {
+                    const payload = (await response.clone().json()) as {
+                        domain?: unknown;
+                        entries?: unknown;
+                        envOverridden?: unknown;
+                    };
+                    if (
+                        payload &&
+                        typeof payload.domain === "string" &&
+                        payload.entries &&
+                        typeof payload.entries === "object" &&
+                        payload.envOverridden === undefined
+                    ) {
+                        const headers = new Headers(response.headers);
+                        headers.delete("content-length");
+                        return new Response(JSON.stringify({ ...payload, envOverridden: {} }), {
+                            status: response.status,
+                            statusText: response.statusText,
+                            headers,
+                        });
+                    }
+                    return response;
+                }
+            } catch {
+                // Not a JSON workspace projection; fall through to the original response.
+            }
+            return response;
+        };
+    });
     // task-1719: the global rail is collapsed by default (`globalRailState`), and collapsing it
     // also hides the workspace nav panel. Almost every mock spec drives the session list / rail
     // header, so seed the expanded state unless a spec explicitly measures the collapsed rail.
@@ -704,9 +793,37 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     const preset = options.capabilitiesPreset
         ? CAPABILITY_PRESETS[options.capabilitiesPreset]
         : undefined;
-    const permissionAtoms = options.permissionAtoms ?? preset?.permissionAtoms ?? PERMISSION_ATOMS;
-    const workspaceRole = options.workspaceRole ?? preset?.workspaceRole ?? "WS_OWNER";
-    const workspaceAdmin = options.workspaceAdmin ?? preset?.workspaceAdmin ?? true;
+    /**
+     * BL-317 / task-2094: a caller that only sets `workspace.workspaceRole` on the seeded
+     * workspace still gets the default full atom set, so a VIEWER can read a projection that
+     * says "read only" while `canWriteWorkspace` remains true (the projection-known branch
+     * checks `WRITE_WORKSPACE_CONTENT`, never the role name). Derive the same coherent
+     * role/permission bundle as the named presets unless the caller overrides any of the
+     * three fields explicitly.
+     */
+    const seededRole = options.workspace?.workspaceRole;
+    const derivedPreset =
+        !options.capabilitiesPreset && !options.workspaceRole
+            ? seededRole === "OWNER"
+                ? CAPABILITY_PRESETS.owner
+                : seededRole === "EDITOR"
+                  ? CAPABILITY_PRESETS.editor
+                  : seededRole === "VIEWER"
+                    ? CAPABILITY_PRESETS.viewer
+                    : undefined
+            : undefined;
+    const permissionAtoms =
+        options.permissionAtoms ??
+        preset?.permissionAtoms ??
+        derivedPreset?.permissionAtoms ??
+        PERMISSION_ATOMS;
+    const workspaceRole =
+        options.workspaceRole ??
+        preset?.workspaceRole ??
+        derivedPreset?.workspaceRole ??
+        "WS_OWNER";
+    const workspaceAdmin =
+        options.workspaceAdmin ?? preset?.workspaceAdmin ?? derivedPreset?.workspaceAdmin ?? true;
     // 能力位**必须成套**给：`workspaceAdminOf` 缺失会让 `src/stores/auth.ts:237` 抛
     // `Cannot read properties of undefined (reading 'includes')`（产品对投影缺字段不健壮，`D-1536` 缺陷候选）。
     // **替换语义，不是合并**：`options.capabilities` 显式给出时**整份替换**默认三件套
@@ -715,7 +832,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // 实测让 `policy-management:363`（「无管理员能力」用例）从绿回落成红。
     const resolvedCapabilities = {
         workspaceAdminOf: workspaceAdmin ? [MOCK_WORKSPACE_ID] : [],
-        ...(options.capabilities ?? preset?.capabilities ?? DEFAULT_CAPABILITIES),
+        ...(options.capabilities ??
+            preset?.capabilities ??
+            derivedPreset?.capabilities ??
+            DEFAULT_CAPABILITIES),
     };
     // task-100：工作区事件流必须是**长连接**。旧桩用 `route.fulfill` 给有限体，响应立刻结束 ⇒
     // 客户端 clean_close + 恒速重连（task-98 实测 101 次 / 30 s）。Playwright 没有流式 fulfill，
@@ -758,12 +878,18 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // 改夹具而不是松守卫：假 id 才是保真度缺陷，把守卫改松等于让产品迁就夹具。
     // 固定值而非随机：spec 里的 URL / route 匹配 / 断言都直接写这个常量，随机值会让它们不可复算。
     const workspaceOverrides = options.rootsFromWire ? {} : (options.workspace ?? {});
+    const seededRoot = defaultWorkingRoot(
+        "11111111-1111-4111-8111-111111111111",
+        typeof workspaceOverrides.hostPath === "string" ? workspaceOverrides.hostPath : null,
+    );
     const seedWorkspace = options.rootsFromWire
         ? { id: "11111111-1111-4111-8111-111111111111" }
         : {
               id: "11111111-1111-4111-8111-111111111111",
               name: "Mock Workspace",
               ownerId: "user-1",
+              defaultWorkingRootId: seededRoot.id,
+              roots: [seededRoot],
               ...workspaceOverrides,
           };
     const seedTabWorkspace = options.rootsFromWire
@@ -773,6 +899,8 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
               name: "Mock Workspace",
               workspaceRole: "OWNER",
               ownerId: "user-1",
+              defaultWorkingRootId: seededRoot.id,
+              roots: [seededRoot],
               ...workspaceOverrides,
           };
     // task-180：SSE 发出终态事件时，页面侧要把「这条 run 已终结」告诉 Node 侧的 run 注册表
@@ -1723,6 +1851,141 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
         });
     }
+    /**
+     * task-1858 / task-1995: the Session config shell now reads the workspace's MCP
+     * effective list on mount, and the merged members table reads one principal plus its
+     * governance summary when a row expands. These are valid empty/single-row projections,
+     * not "unknown route" fallbacks: return the CP's real wire shapes so the page-failure
+     * gate distinguishes a missing fixture from a product failure.
+     */
+    await page.route(/\/api\/v1\/workspaces\/[^/]+\/mcp-effective(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ servers: [], count: 0 }),
+        });
+    });
+    await page.route(/\/api\/v1\/instance\/mcp\/budget-caps\/snapshot(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const url = new URL(route.request().url());
+        const scopeKind = url.searchParams.get("scopeKind") ?? "workspace";
+        const scopeId = url.searchParams.get("scopeId") ?? "";
+        const serverName = url.searchParams.get("serverName") ?? "mock-mcp";
+        const windowStart = "2026-01-01T00:00:00Z";
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                serverName,
+                period: "day",
+                windowStart,
+                depthLimit: 3,
+                runFanoutLimit: 4,
+                layers: [
+                    {
+                        kind: scopeKind,
+                        scopeId,
+                        serverName,
+                        calls: {
+                            used: 0,
+                            configured: null,
+                            effective: null,
+                            remaining: null,
+                            sourceLayer: scopeKind,
+                        },
+                        bytes: {
+                            used: 0,
+                            configured: null,
+                            effective: null,
+                            remaining: null,
+                            sourceLayer: scopeKind,
+                        },
+                        softPct: null,
+                        softThresholdTriggered: false,
+                        period: "day",
+                        windowStart,
+                    },
+                ],
+            }),
+        });
+    });
+    await page.route(/\/api\/v1\/agent-principals\/[^/]+\/governance(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const url = new URL(route.request().url());
+        const principalId = url.pathname.split("/")[4] ?? "agent-1";
+        const workspaceId = url.searchParams.get("workspaceId") ?? MOCK_WORKSPACE_ID;
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                principalId,
+                name: "Mock Agent",
+                ownerUserId: "user-1",
+                disabled: false,
+                disabledAt: null,
+                origin: "USER",
+                defaultModelProvider: null,
+                defaultModelName: null,
+                acceptsDelegation: true,
+                binding: { workspaceId, bound: true, capSource: "workspace" },
+                participationCounts: { all: 0, primary: 0, member: 0, guard: 0 },
+                sessions: [],
+                delegatedSessionCounts: { all: 0, direct: 0 },
+                runs: [],
+                decisions: [],
+            }),
+        });
+    });
+    await page.route(/\/api\/v1\/agent-principals\/[^/]+(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const principalId = new URL(route.request().url()).pathname.split("/")[4] ?? "agent-1";
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                principalId,
+                name: "Mock Agent",
+                templateId: null,
+                templateName: null,
+                createdAt: "2026-11-01T09:00:00Z",
+                origin: "USER",
+                defaultModelProvider: null,
+                defaultModelName: null,
+                allowedModels: [],
+                disabledAt: null,
+                hooks: null,
+                contextPolicy: null,
+                systemPrompt: null,
+                acceptsDelegation: true,
+                dataPartition: "principal",
+                contentVisibilityPolicy: "owner_metadata_only",
+            }),
+        });
+    });
+    /**
+     * task-1864: the expanded agent row reads subject-scoped memories from the principal
+     * route. One canonical read-only row is the mock lane's non-empty fixture; a spec that
+     * needs empty/archived variants registers its own later route.
+     */
+    await page.route(/\/api\/v1\/agent-principals\/[^/]+\/memories(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                memories: [
+                    {
+                        id: "memory-1",
+                        type: "profile",
+                        pinned: true,
+                        updatedAt: "2026-11-02T10:00:00Z",
+                        content: "偏好中文回答",
+                    },
+                ],
+            }),
+        });
+    });
     // The merged members table lazily expands each agent row and reads its principal-level
     // skills / preset bindings. Both are valid empty sets on this lane; without stubs the
     // expansion turns every members-page spec into a 404 (task-1719).
@@ -2065,10 +2328,16 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // ⑤ MCP 工具网关 `POST /api/v1/mcp`（JSON-RPC，api.ts callRuntimeTool）。外壳照 preview
     //    api-server.ts:542：非 2.0/非 tools-call 回 JSON-RPC error，tools/call 回 `result.isError`
     //    （= preview 的 UNKNOWN_TOOL 语义）。**不假装工具可用**：静默成功会让「工具其实没实现」
-    //    在 UI 上表现成一切正常。
+    //    在 UI 上表现成一切正常。唯一例外是 `list_directory`：默认工作区现在显式声明了根，
+    //    文件树必然探测一次；空目录是真实的成功结果，不是「工具可用」的假证据。
     await page.route("**/api/v1/mcp", async (route) => {
         if (route.request().method() !== "POST") return route.fallback();
-        let envelope: { id?: unknown; jsonrpc?: unknown; method?: unknown } = {};
+        let envelope: {
+            id?: unknown;
+            jsonrpc?: unknown;
+            method?: unknown;
+            params?: { name?: unknown };
+        } = {};
         try {
             envelope = JSON.parse(route.request().postData() ?? "{}") as typeof envelope;
         } catch {
@@ -2106,6 +2375,20 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                     error: {
                         code: -32601,
                         message: "Method not supported by mock: " + envelope.method,
+                    },
+                }),
+            });
+            return;
+        }
+        if (envelope.params?.name === "list_directory") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    jsonrpc: "2.0",
+                    id,
+                    result: {
+                        content: [{ type: "text", text: JSON.stringify({ entries: [] }) }],
                     },
                 }),
             });
@@ -2573,6 +2856,20 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
     // D-1582：隐式归属是**有代价的** —— 见 diagnoseUndeclaredSessionWorkspaces 的注释。
     const defaultWorkspaceId = options.workspaceId ?? MOCK_DEFAULT_WORKSPACE_ID;
     diagnoseUndeclaredSessionWorkspaces(options);
+    /**
+     * task-373: "no workspace sessions fixture" is how the ws-less account cases declare
+     * themselves. `setupMockAuth` seeds a tab workspace; without clearing it, `/workbench`
+     * redirects into that workspace and the standalone group can never render (task-38
+     * works around the same seed explicitly). Clear only when the caller omitted `sessions`
+     * entirely; an explicit `sessions: []` keeps the workspace context (overview/picker
+     * cases). The init script is registered after setupMockAuth's seed, so it wins.
+     */
+    if (options.sessions === undefined && (options.workspacelessSessions?.length ?? 0) > 0) {
+        await page.addInitScript(() => {
+            localStorage.removeItem("xihe-workspace");
+            sessionStorage.removeItem("xihe-workspace");
+        });
+    }
     const sessions = (options.sessions ?? []).map((session) =>
         mockSessionWire(session, session.workspaceId ?? defaultWorkspaceId),
     );

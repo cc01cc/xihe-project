@@ -52,6 +52,7 @@ export interface WorkspaceWire {
     storageRef: string | null;
     storageMode: "managed_import" | "direct_attach";
     hostPath: string | null;
+    defaultWorkingRootId: string | null;
     roots: Array<{
         id: string;
         alias: string | null;
@@ -66,12 +67,30 @@ export interface WorkspaceWire {
 }
 
 /**
- * 默认工作区（单根、无 roots 投影 ⇒ 文件树保持扁平，与改造前的画面一致）。
- * `roots` 默认空数组而不是 `undefined`：前者是"CP 明确给了个空投影"，
- * 后者是"CP 没给这个字段"—— 两者对 `isMultiRoot` 等价，但语义不同，这里选"给了"。
+ * task-2091: every workspace now carries an explicit default working root. The mock lane
+ * already seeds one tree (`xihe-mock-filetree`), so the default workspace must declare the
+ * matching root instead of relying on a positional `roots[0]` fallback (which product code
+ * deliberately removed). Tests that need multiple roots override `roots` through
+ * `fulfillWorkspaceDetail` / their own stub.
+ */
+export function defaultWorkingRoot(id: string, hostPath: string | null = null) {
+    return { id, alias: null, position: 0, path: hostPath };
+}
+
+/**
+ * 默认工作区（单根 ⇒ 文件树保持扁平，与改造前的画面一致）。
+ * The default root id equals the workspace id, matching the CP's legacy single-root
+ * projection (and plan0639's primary root fixture). Callers that pass `roots` still get
+ * `defaultWorkingRootId = roots[0].id` unless they override it explicitly.
  */
 export function workspaceWire(overrides: Partial<WorkspaceWire> = {}): WorkspaceWire {
     const id = overrides.id ?? "11111111-1111-4111-8111-111111111111";
+    const hostPath = overrides.hostPath ?? null;
+    const roots = overrides.roots ?? [defaultWorkingRoot(id, hostPath)];
+    const defaultWorkingRootId =
+        overrides.defaultWorkingRootId !== undefined
+            ? overrides.defaultWorkingRootId
+            : (roots[0]?.id ?? null);
     return {
         id,
         name: "Mock Workspace",
@@ -80,8 +99,9 @@ export function workspaceWire(overrides: Partial<WorkspaceWire> = {}): Workspace
         storageBackend: "direct",
         storageRef: null,
         storageMode: "direct_attach",
-        hostPath: null,
-        roots: [],
+        hostPath,
+        defaultWorkingRootId,
+        roots,
         executionMode: "windows-host",
         workspaceRole: "OWNER",
         canWrite: true,
