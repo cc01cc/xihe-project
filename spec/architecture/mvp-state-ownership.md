@@ -65,7 +65,7 @@
 | S09 | secrets | launcher | `<instanceRoot>/secrets`；`launcher.properties`、`FIRST-RUN.txt`、启动凭据 | 无格式版本；不得入 manifest | `mvp-instance-lifecycle.md` §1.1 |
 | S10 | Logs | 各服务/launcher | `<instanceRoot>/logs` | 无版本；按大小/实例保留 | `runtime-topology.md` §3 |
 | S11 | PID / 锁 | launcher/Runtime | `<instanceRoot>/run/launcher.lock`、`instance-manifest.lock`；manager 命令锁 | 无版本；进程确认后清理 | `Launcher.java`、`ManagerState.java` |
-| S12 | Node/MXC/MCP/plugins 实例物化 | launcher/CP | `<dataRoot>/data/node`、`data/mxc`、`mcp-packages`、`plugins` | 按 kind/version 或包版本；普通复制，不硬链接 | `RuntimeCache.java` |
+| S12 | Node/MXC/MCP/plugins 实例物化 | launcher/CP | `<dataRoot>/data/node`、`data/mxc`、`data/mcp-packages`、`data/plugins` | 按 kind/version 或包版本；普通复制，不硬链接 | `RuntimeCache.java` |
 | S13 | backup-v1 | manager | `%LOCALAPPDATA%\Xihe\backups\<instanceSlug>-<timestamp>` | `backupVersion=backup-v1`；`schemaVersion=1` | `mvp-instance-lifecycle.md` §3 |
 | S14 | Direct-attach 用户目录 | 用户；Runtime 校验 | 用户显式授权路径；`workspace_roots` 记录 | `rootId` 稳定；`access` 受限 | `working-root-model.md` |
 | S15 | Runtime cache | installer/manager | `%LOCALAPPDATA%\Xihe\runtimes\{app,pgsql,node,mxc}\<version>` | `.xh-runtime.json` `schemaVersion=1` | `RuntimeCache.java` |
