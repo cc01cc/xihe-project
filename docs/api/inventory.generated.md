@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**521** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 418 · 服务间 103
+- 规模：**522** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 419 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（511 / 521 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（512 / 522 个操作带 tag）。
 
-## public（388 operations · 公开 · 17 tags）
+## public（389 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -75,7 +75,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（74）
+### workspace（75）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -85,6 +85,7 @@
 | `PUT /api/v1/announcements/subscriptions/{channel}` | `updateAnnouncementSubscription` | `bearerAuth` | Set one channel subscription for the caller | 公开 |
 | `GET /api/v1/announcements/{announcementId}` | `getAnnouncement` | `bearerAuth` | Read one visible announcement | 公开 |
 | `POST /api/v1/announcements/{announcementId}/read` | `markAnnouncementRead` | `bearerAuth` | Mark one visible announcement read | 公开 |
+| `GET /api/v1/members/{userId}/subject-summary` | `readMemberSubjectSummary` | `bearerAuth` | Read one human member's workspace-scoped subject summary | 公开 |
 | `GET /api/v1/sessions/{sessionId}/workspace-tasks` | `` | — | List tasks whose active execution links include this session | 公开 |
 | `POST /api/v1/webhooks/{endpointId}` | `receiveWebhook` | `public` | Receive an authenticated external webhook fact | 公开 |
 | `GET /api/v1/workspace-imports/{importId}` | `getWorkspaceImport` | `bearerAuth` | Get one workspace import by id | 公开 |

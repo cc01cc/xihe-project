@@ -557,10 +557,11 @@ paths:
         remain readable (diff/preview) but execute-revert → 409 ROOT_DELETED.
         Re-adding the same path creates a new rootId unconnected to old
         history. If any non-terminal run has slices attributed to this root,
-        → 409 ROOT_IN_USE with reason (run ids). The primary root
-        (rootId == workspaceId, position 0) cannot be deleted → 409
-        PRIMARY_ROOT_IMMUTABLE: it equals the workspace itself, and every
-        capture keeps it first (task-17 ruling).
+        → 409 ROOT_IN_USE with reason (run ids). The Workspace default root
+        cannot be deleted until the default is rebound →
+        409 DEFAULT_WORKING_ROOT_IN_USE. A root explicitly selected by an
+        unarchived Session → 409 SESSION_WORKING_ROOT_IN_USE. A non-terminal
+        Run whose frozen working root is this root → 409 ROOT_IN_USE.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
@@ -801,6 +802,11 @@ paths:
       tags: [agent]
       operationId: listWorkspaceAgentMemories
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/agent-principals/{principalId}/memories
+        reason: Workspace-nested memory aliases have no clients; the subject-level route is canonical.
       summary: "[DEPRECATED] List one agent's memory (subject-level route preferred)"
       description: |
         PLAN-0629 M1-4 (C) + M1-5: the memory tab of the workspace agent dialog. Returns the subject's
@@ -828,6 +834,11 @@ paths:
       tags: [agent]
       operationId: createWorkspaceAgentMemory
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/agent-principals/{principalId}/memories
+        reason: Workspace-nested memory aliases have no clients; the subject-level route is canonical.
       summary: "[DEPRECATED] Write one agent memory assertion (subject-level route preferred)"
       description: |
         PLAN-0629 M1-5: the write face of agent memory. `origin` and `source_ref` are injected by CP
@@ -859,6 +870,11 @@ paths:
       tags: [agent]
       operationId: updateWorkspaceAgentMemory
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/agent-principals/{principalId}/memories/{memoryId}
+        reason: Workspace-nested memory aliases have no clients; the subject-level route is canonical.
       summary: "[DEPRECATED] Edit one agent memory assertion (subject-level route preferred)"
       description: |
         PATCH semantics: send `content`, `pinned`, or both. Omitted fields are left alone, so pinning
@@ -886,6 +902,11 @@ paths:
       tags: [agent]
       operationId: deleteWorkspaceAgentMemory
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/agent-principals/{principalId}/memories/{memoryId}
+        reason: Workspace-nested memory aliases have no clients; the subject-level route is canonical.
       summary: "[DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred)"
       description: |
         Archive, not erase (Lead ruling 2026-11-03): the row keeps its identity, its audit trail
@@ -1100,6 +1121,33 @@ paths:
         '400': { description: 'INVALID_REQUEST (bad principalId or memoryId)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '404': { description: 'MEMORY_NOT_FOUND (also for a foreign or Agent-private row)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/members/{userId}/subject-summary:
+    get:
+      tags: [workspace]
+      operationId: readMemberSubjectSummary
+      summary: Read one human member's workspace-scoped subject summary
+      description: |
+        task-1888: privacy-safe aggregate for one HUMAN subject in one Workspace. The response
+        shape is the CP wire exactly: `sessions` is a nested object carrying `counts`,
+        `sessions`, `truncated` and `limit`; it is not flattened at the top level.
+
+        Authorization is the member-roster read gate: OWNER/EDITOR, or the instance
+        MANAGE_WORKSPACE_MEMBERS atom. Every session row reuses the per-Session content guard:
+        an unreadable row is still counted and listed with `readable=false` and `title=null`,
+        never with conversation content. Approval, task and delegated-decision projections are
+        counts only. Each successful read writes one `human_subject_summary_read` audit row.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: userId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: workspaceId, required: true, schema: { type: string, format: uuid }, description: 'Every row and count is scoped to this one Workspace; cross-workspace fan-out is not provided.' }
+      responses:
+        '200':
+          description: Workspace-scoped human subject summary
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemberSubjectSummaryView' } } }
+        '400': { description: 'INVALID_REQUEST (userId or workspaceId is not a UUID)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'WORKSPACE_FORBIDDEN (not a member, or a VIEWER)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'WORKSPACE_NOT_FOUND (instance-admin path only)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/workspaces/{workspaceId}/members:
     get:
       tags: [workspace]
@@ -5088,19 +5136,18 @@ paths:
         `max` is the ITEM COUNT limit (maxItems), not a value range.
 
         layer=instance is ADMIN only; user/workspace/workspace-default are layer-filtered and
-        exclude instance-only keys. workspace-default (PLAN-0766 / task-183; narrowed by D-1122
-        49A) is writable on its WORKSPACE_WRITABLE ∩ UI_DOMAINS behavior domains —
-        job-policy, approval-policy, agent-config — via the
-        MANAGE_WORKSPACE_DEFAULT_CONFIG action atom; context-templates is a service-only domain
-        with no generic config API face and is excluded (400 DOMAIN_NOT_WORKSPACE_WRITABLE).
-        task-1408 adds one key-level exception: model-config accepts exactly `templates` at this
-        layer, so that meta row reports writable=true while every other model-config key keeps
-        LAYER_NOT_WRITABLE. embedding and rag stay non-writable at every workspace-scoped layer.
+        exclude instance-only keys. task-1862 extends the declaration matrix so workspace-default
+        and workspace are writable for agent-config, approval-policy, job-policy and
+        context-templates; context-templates remains service-backed by ContextTemplateService
+        and has no generic metadata row here. task-1408 adds one key-level exception: model-config
+        accepts exactly `templates` at this layer, so that meta row reports writable=true while
+        every other model-config key keeps LAYER_NOT_WRITABLE. embedding and rag stay
+        non-writable at every workspace-scoped layer.
         Raw-layer reads for workspace-default/model-config are allowed (non-admin callers see the
         template keys only). This generic meta face answers 400 INVALID_LAYER for layer=workspace;
         the per-workspace layer is read through
         GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta?layer=workspace.
-        Only the 12 UI domains are accepted; service-only context-templates/pricing return
+        Only the UI metadata domains are accepted; service-only context-templates/pricing return
         INVALID_DOMAIN.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -5168,19 +5215,18 @@ paths:
       operationId: putWorkspaceDefaultConfig
       summary: Write the shared workspace-default layer of one domain
       description: >-
-        PLAN-0766 (D-928 / D-931, narrowed by task-183): one deployment-wide row set per key that
+        PLAN-0766 (D-928 / D-931, extended by task-1862): one deployment-wide row set per key that
         applies to every workspace without an explicit value; database precedence is workspace >
         workspace-default > user > instance, with env overlays and administrator lock pins still
-        above every database layer and code defaults last. Writable on the WORKSPACE_WRITABLE ∩
-        UI_DOMAINS behavior domains job-policy, approval-policy and agent-config (D-1122 49A
-        removed the four model domains from the workspace-scoped layers), plus one key-level
+        above every database layer and code defaults last. Writable on the behavior domains
+        job-policy, approval-policy, agent-config and context-templates, plus one key-level
         exception from task-1408: model-config accepts exactly `templates` — deployment-level
-        custom request templates — and nothing else. `connectionDefaultTemplates` and
-        `providerModelBindings` stay out of this layer because they need a Connection owner;
-        every other model-config key, embedding and rag answer 400
-        DOMAIN_NOT_WORKSPACE_WRITABLE. context-templates is a service-only domain with no generic
-        config API face (its own dedicated template API owns it) and is therefore NOT writable
-        here. All writes go through the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability
+        custom request templates — and nothing else. context-templates writes are delegated to
+        ContextTemplateService (whole-unit, immutable-revision semantics); its generic metadata
+        row remains unavailable. `connectionDefaultTemplates` and `providerModelBindings` stay out
+        of this layer because they need a Connection owner; every other model-config key, embedding
+        and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. All writes go through the
+        MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability
         evaluation, no role-name check; default grant set is the instance admin role and can be
         extended by explicit grants). The `templates` read returns only rows stored at this layer;
         built-in request templates stay projected from the instance layer (task-1408 ruling), so
@@ -5200,7 +5246,7 @@ paths:
           description: Written
           content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } }
         '400':
-          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE (domain outside the writable behavior domains job-policy, approval-policy and agent-config; embedding, rag and context-templates are excluded; model-config accepts only the `templates` key, so connectionDefaultTemplates, providerModelBindings or any mixed/other model-config key set answer 400), INVALID_REQUEST (unknown domain, malformed unit JSON, schema validation failure, or an imageProfile write outside the instance layer), or CONFIG_OWNERSHIP_VIOLATION (provider credentials belong to provider_connections).'
+          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE (domain outside the writable behavior domains job-policy, approval-policy, agent-config and context-templates; embedding and rag are excluded; model-config accepts only the `templates` key, so connectionDefaultTemplates, providerModelBindings or any mixed/other model-config key set answer 400), INVALID_REQUEST (unknown domain, malformed unit JSON, schema validation failure, or an imageProfile write outside the instance layer), or CONFIG_OWNERSHIP_VIOLATION (provider credentials belong to provider_connections).'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '403':
           description: 'FORBIDDEN - the caller does not hold the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom.'
@@ -5213,7 +5259,7 @@ paths:
       tags: [config]
       operationId: deleteWorkspaceDefaultConfig
       summary: Clear one workspace-default-layer row so the chain inherits again
-      description: 'Deletes the workspace-default row of one key and falls back to the next layer (user, then instance, then code default). Idempotent when the row does not exist. Holds the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom. A domain outside the writable behavior domains (job-policy, approval-policy, agent-config) answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE — embedding/rag included since D-1122 49A, plus context-templates (task-183). DELETE is not part of the task-1408 template exception: workspace-default/model-config still answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE because published template revisions are immutable; an instance-layer template clear answers 409 API_REQUEST_TEMPLATE_REVISION_IMMUTABLE. Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED (unlock with clearValue instead, PLAN-0556).'
+      description: 'Deletes the workspace-default row of one key and falls back to the next layer (user, then instance, then code default). Idempotent when the row does not exist. Holds the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom. task-1862 makes the writable behavior domains job-policy, approval-policy, agent-config and context-templates; context-templates keeps its dedicated immutable-revision service semantics. A domain outside that set answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE — embedding/rag included since D-1122 49A. DELETE is not part of the task-1408 template exception: workspace-default/model-config still answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE because published request-template revisions are immutable; an instance-layer request-template clear answers 409 API_REQUEST_TEMPLATE_REVISION_IMMUTABLE. Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED (unlock with clearValue instead, PLAN-0556).'
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: domain, required: true, schema: { type: string } }
@@ -6805,7 +6851,19 @@ paths:
   /internal/v1/runtime/workspaces/delete:
     post: { tags: [service-runtime], operationId: deleteRuntimeWorkspace, security: [{ bearerAuth: [] }], responses: { '200': { description: Deleted } } }
   /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn:
-    post: { tags: [service-runtime], operationId: spawnMcpSessionRetired, deprecated: true, description: 'PLAN-0347 T1.3: retired (410). Stdio MCP sessions are managed by the 30s config poll and created lazily on first call.', security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '410': { description: 'MCP_SESSION_ENDPOINT_RETIRED' } } }
+    post:
+      tags: [service-runtime]
+      operationId: spawnMcpSessionRetired
+      deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers and /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}
+        reason: The 410 tombstone has no clients; stdio MCP sessions are config-polled and created lazily.
+      description: 'PLAN-0347 T1.3: retired (410). Stdio MCP sessions are managed by the 30s config poll and created lazily on first call.'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
+      responses: { '410': { description: 'MCP_SESSION_ENDPOINT_RETIRED' } }
   /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers:
     get: { tags: [service-runtime], operationId: listMcpSessions, description: 'PLAN-0347 T1.3: stdio session snapshots per (workspace, server) — state/attempt/lastError/since/epoch (host registry only).', security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: 'Session snapshots', content: { application/json: { schema: { type: object, properties: { servers: { type: array, items: { type: object } }, count: { type: integer } } } } } }, '401': { $ref: '#/components/responses/Problem' } } }
   /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId}:
@@ -8153,6 +8211,11 @@ paths:
       tags: [admin]
       operationId: readPrincipalGrants
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/presets and /api/v1/bindings
+        reason: Direct grants are retired; capability comes from access-role bindings.
       summary: "'[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的只读入口'"
       description: |
         **BL-320 批 2（2026-11-05 Lead 批准）：保留为 410 tombstone，不是可用接口。**
@@ -8173,6 +8236,11 @@ paths:
       tags: [admin]
       operationId: patchPrincipalGrants
       deprecated: true
+      x-deprecation:
+        owner: task-1864
+        removeBy: MVP release
+        replacement: /api/v1/presets and /api/v1/bindings
+        reason: Direct grants are retired; capability comes from access-role bindings.
       summary: "'[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的写入入口'"
       description: '同 GET：恒 `410 PRINCIPAL_GRANTS_RETIRED`。请求体形状仅为历史记录（`{add:[{actionClass,resource}], remove:[...]}`），不再解析。'
       security: [{ bearerAuth: [] }]
@@ -12150,10 +12218,131 @@ components:
     MemberAddRequest: { type: object, required: [username, role], properties: { username: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).' }, role: { type: string, enum: [EDITOR, VIEWER] } } }
     MemberPresetUpdateRequest: { type: object, required: [role], properties: { role: { type: string, enum: [EDITOR, VIEWER] } } }
     MemberCandidateView: { type: object, additionalProperties: false, required: [userId, username], properties: { userId: { type: string, format: uuid }, username: { type: string }, email: { type: [string, 'null'], description: 'Optional account email (task-1413).' }, name: { type: [string, 'null'] } } }
+    MemberSubjectSummaryView:
+      type: object
+      additionalProperties: false
+      required: [workspaceId, subjectUserId, sessions, approvals, tasks, decisions]
+      description: 'task-1888: the exact CP response for one human member in one Workspace. Counts cover the full cohort; the nested sessions list is capped at limit and each row is independently redacted.'
+      properties:
+        workspaceId: { type: string, format: uuid }
+        subjectUserId: { type: string, format: uuid }
+        sessions:
+          type: object
+          additionalProperties: false
+          required: [counts, sessions, truncated, limit]
+          properties:
+            counts:
+              type: object
+              additionalProperties: false
+              required: [all, owned, participant]
+              properties:
+                all: { type: integer, minimum: 0 }
+                owned: { type: integer, minimum: 0 }
+                participant: { type: integer, minimum: 0 }
+            sessions:
+              type: array
+              maxItems: 500
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, title, readable, archived, role, kind, spawnedFromSessionId, spawnedAt, createdAt, updatedAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  title: { type: [string, 'null'], description: 'Null whenever readable=false; also null for a readable Session without a title.' }
+                  readable: { type: boolean }
+                  archived: { type: boolean }
+                  role: { type: string, enum: [OWNER, PRIMARY, MEMBER, GUARD] }
+                  kind: { type: [string, 'null'] }
+                  spawnedFromSessionId: { type: [string, 'null'], format: uuid }
+                  spawnedAt: { type: [string, 'null'], format: date-time }
+                  createdAt: { type: [string, 'null'], format: date-time }
+                  updatedAt: { type: [string, 'null'], format: date-time }
+            truncated: { type: boolean }
+            limit: { type: integer, minimum: 1, maximum: 500 }
+        approvals:
+          type: object
+          additionalProperties: false
+          required: [all, pending, approved, rejected, expired]
+          properties:
+            all: { type: integer, format: int64, minimum: 0 }
+            pending: { type: integer, format: int64, minimum: 0 }
+            approved: { type: integer, format: int64, minimum: 0 }
+            rejected: { type: integer, format: int64, minimum: 0 }
+            expired: { type: integer, format: int64, minimum: 0 }
+        tasks:
+          type: object
+          additionalProperties: false
+          required: [all, pending, inProgress, completed]
+          properties:
+            all: { type: integer, format: int64, minimum: 0 }
+            pending: { type: integer, format: int64, minimum: 0 }
+            inProgress: { type: integer, format: int64, minimum: 0 }
+            completed: { type: integer, format: int64, minimum: 0 }
+        decisions:
+          type: object
+          additionalProperties: false
+          required: [all, allow, deny, defer]
+          properties:
+            all: { type: integer, format: int64, minimum: 0 }
+            allow: { type: integer, format: int64, minimum: 0 }
+            deny: { type: integer, format: int64, minimum: 0 }
+            defer: { type: integer, format: int64, minimum: 0 }
     AuthResponse: { type: object, properties: { accessToken: { type: string }, refreshToken: { type: string }, user: { type: object }, workspaceId: { type: [string, 'null'], description: 'The account first active workspace, or null when it has none yet (PLAN-0614 blank start: register/login/refresh never create a workspace; the user creates the first one explicitly).' } } }
-    Workspace: { type: object, required: [id, name, ownerId, storageBackend, storageRef, storageMode, executionMode, generation, runtimeEnv], properties: { id: { type: string }, name: { type: string }, description: { type: [string, 'null'] }, ownerId: { type: string, description: 'PLAN-0610 W4b: derived from the workspace''s earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'], description: 'Canonical host path only for the owner/admin; null for ordinary members. Never a display or authorization substitute.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, workspaceRole: { type: [string, 'null'], enum: [OWNER, EDITOR, VIEWER, null], description: 'PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.' }, canWrite: { type: boolean, description: 'PLAN-0559 UI hint; CP remains authoritative.' }, generation: { type: integer }, roots: { type: array, description: 'PLAN-0639: ordered root projection [{id, alias, position}]. Root[0].id == workspace.id (primary root invariant).' }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvView' } } }
-    WorkspaceCreateRequest: { type: object, required: [name, storageMode], properties: { name: { type: string }, description: { type: [string, 'null'] }, profile: { type: string, enum: [strict, coding, isolated], default: coding, description: 'Docker-only sandbox profile (requires the frozen docker backend).' }, image: { type: string, description: 'Docker-only allowlisted image (requires the frozen docker backend).' }, storageMode: { type: string, enum: [managed_import, direct_attach], description: 'Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.' }, hostPath: { type: string, description: 'Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates the absolute directory. This request field is never echoed to ordinary members.' }, roots: { type: array, minItems: 1, description: 'PLAN-0639 multi-root: ordered root list. Mutually exclusive with hostPath. Each root.path is an absolute host directory (direct_attach). Root[0] is the primary root. Nested roots (fully-contained) are allowed; partial overlap is rejected 400 INVALID_ROOT_OVERLAP.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' } } }
-    WorkspaceUpdateRequest: { type: object, properties: { name: { type: string }, description: { type: [string, 'null'] }, runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' } } }
+    Workspace:
+      type: object
+      required: [id, name, ownerId, storageBackend, storageRef, storageMode, executionMode, generation, runtimeEnv, defaultWorkingRootId]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        ownerId: { type: string, description: 'PLAN-0610 W4b: derived from the workspace''s earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.' }
+        storageBackend: { type: string }
+        storageRef: { type: string }
+        storageMode: { type: string, enum: [managed_import, direct_attach] }
+        hostPath: { type: [string, 'null'], description: 'Canonical host path of the current default working root, only for the owner/admin; null for ordinary members. Never a display or authorization substitute.' }
+        defaultWorkingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the Workspace default working root. It is an explicit root identity, never root[0], workspaceId or a positional fallback; null means Runs fail closed with WORKING_ROOT_REQUIRED.' }
+        roots:
+          type: array
+          description: 'task-2088: declared roots in display order. position is display order only; id is the stable key; default marks the Workspace default.'
+          items: { $ref: '#/components/schemas/WorkspaceRoot' }
+        executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }
+        workspaceRole: { type: [string, 'null'], enum: [OWNER, EDITOR, VIEWER, null], description: 'PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.' }
+        canWrite: { type: boolean, description: 'PLAN-0559 UI hint; CP remains authoritative.' }
+        generation: { type: integer }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvView' }
+    WorkspaceCreateRequest:
+      type: object
+      required: [name, storageMode]
+      properties:
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        profile: { type: string, enum: [strict, coding, isolated], default: coding, description: 'Docker-only sandbox profile (requires the frozen docker backend).' }
+        image: { type: string, description: 'Docker-only allowlisted image (requires the frozen docker backend).' }
+        storageMode: { type: string, enum: [managed_import, direct_attach], description: 'Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.' }
+        hostPath: { type: string, description: 'Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates the absolute directory. This request field is never echoed to ordinary members.' }
+        roots:
+          type: array
+          minItems: 1
+          description: 'task-2088: ordered declarations, mutually exclusive with hostPath. Every path is an absolute host directory. Nested roots are allowed; partial overlap is rejected with 400 INVALID_ROOT_OVERLAP. A single root is selected automatically; a multi-root request must also send defaultRootPath.'
+          items:
+            type: object
+            required: [path]
+            properties:
+              path: { type: string }
+              alias: { type: [string, 'null'], maxLength: 128 }
+              access: { type: string, enum: [read, write], default: write }
+        defaultRootPath: { type: string, description: 'task-2088 creation-time selector for the Workspace default root. Required for multiple roots; may be omitted for one root. It is not stored as a second identity: the selected declared root id becomes defaultWorkingRootId. Errors: DEFAULT_WORKING_ROOT_REQUIRED / DEFAULT_WORKING_ROOT_INVALID.' }
+        executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }
+        runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' }
+    WorkspaceUpdateRequest:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        defaultWorkingRootId: { type: string, format: uuid, description: 'task-2088: rebind the Workspace default root. The root must be an active root of this Workspace. The change affects only future Run admissions; Session overrides and existing Run snapshots are unchanged.' }
+        runtimeEnv: { $ref: '#/components/schemas/WorkspaceRuntimeEnvDeclaration' }
 
     WorkspaceRuntimeEnvDeclaration:
       type: object
@@ -12931,7 +13120,7 @@ components:
       type: object
       additionalProperties: true
       description: 'BL-270 (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.'
-      required: [id, title, kind, spawnedFromSessionId, spawnedAt, workspaceId, agentPrincipalId, isolation, contextTemplateLayer, contextTemplateId, contextTemplateVersion, providerConnectionId, modelProvider, modelName]
+      required: [id, title, kind, spawnedFromSessionId, spawnedAt, workspaceId, workingRootId, agentPrincipalId, isolation, contextTemplateLayer, contextTemplateId, contextTemplateVersion, providerConnectionId, modelProvider, modelName]
       properties:
         id: { type: string }
         title: { type: [string, 'null'] }
@@ -12939,6 +13128,7 @@ components:
         spawnedFromSessionId: { type: [string, 'null'], format: uuid }
         spawnedAt: { type: [string, 'null'], format: date-time }
         workspaceId: { type: string }
+        workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the Session explicit working-root override; null means the next Run inherits the Workspace current default. The list does not project the effective root.' }
         agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }
         isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }
         contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null] }
@@ -12947,7 +13137,7 @@ components:
         providerConnectionId: { type: [string, 'null'], format: uuid }
         modelProvider: { type: [string, 'null'] }
         modelName: { type: [string, 'null'] }
-    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId, isolation], properties: { id: { type: string }, workspaceId: { type: string }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
+    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId, isolation, workingRootId, effectiveWorkingRootId, workingRootSource], properties: { id: { type: string }, workspaceId: { type: string }, workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the explicit Session override; null means inherit the Workspace current default.' }, effectiveWorkingRootId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'task-2088: the current effective root for the next Run: the explicit override if present, otherwise the Workspace current default. This is a read projection, not a frozen Run value.' }, workingRootSource: { type: [string, 'null'], enum: [workspace_default, session_override, null], readOnly: true }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
     SessionIsolation: { type: object, additionalProperties: false, required: [sessionId, isolation], properties: { sessionId: { type: string, format: uuid }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root''s declared read/write access.' } } }
     SessionIsolationUpdate: { type: object, additionalProperties: false, required: [isolation], properties: { isolation: { type: string, enum: [scoped, workspace], description: 'Only the next run freezes this value; an admitted run keeps permission_snapshot.' } } }
     SessionForkResponse:
@@ -12960,7 +13150,20 @@ components:
             spawnedFromSessionId: { type: string, format: uuid, description: Lineage only; not an authorization root. }
             spawnedFromRunId: { type: string, format: uuid, description: Lineage only; not an authorization root. }
             spawnedAt: { type: string, format: date-time }
-    SessionCreateRequest: { type: object, required: [agentPrincipalId], properties: { workspaceId: { type: [string, 'null'], format: uuid, description: 'PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.' }, modelName: { type: [string, 'null'], description: 'Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.' }, providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.' }, agentPrincipalId: { type: string, format: uuid, description: Required at creation; CP writes this principal as the Session PRIMARY participant. }, contextTemplateLayer: { type: string, enum: [instance, user, workspace], description: 'Optional explicit Context Template selection; all three fields must be supplied together, otherwise the server applies its default resolution.' }, contextTemplateId: { type: string, format: uuid }, contextTemplateVersion: { type: integer, minimum: 1 } } }
+    SessionCreateRequest:
+      type: object
+      required: [agentPrincipalId]
+      properties:
+        workspaceId: { type: [string, 'null'], format: uuid, description: 'PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.' }
+        title: { type: [string, 'null'] }
+        modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.' }
+        modelName: { type: [string, 'null'], description: 'Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.' }
+        providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.' }
+        agentPrincipalId: { type: string, format: uuid, description: 'Required at creation; CP writes this principal as the Session PRIMARY participant.' }
+        contextTemplateLayer: { type: string, enum: [instance, user, workspace], description: 'Optional explicit Context Template selection; all three fields must be supplied together, otherwise the server applies its default resolution.' }
+        contextTemplateId: { type: string, format: uuid }
+        contextTemplateVersion: { type: integer, minimum: 1 }
+        workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: optional explicit working-root override. It must name an active root of the Workspace. Omit it to inherit the Workspace current default at each Run admission. A workspace-less Session cannot set it.' }
     SessionForkRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchCreateRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid, description: Selected branch path used to validate anchor visibility. }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchListResponse: { type: object, additionalProperties: false, required: [sessionId, items], properties: { sessionId: { type: string, format: uuid }, items: { type: array, items: { $ref: '#/components/schemas/SessionBranch' } } } }
@@ -13054,7 +13257,22 @@ components:
           type: string
           maxLength: 200
           description: 'Display hint only. Never authorization or routing truth.'
-    SessionUpdateRequest: { type: object, description: "Metadata-only edits retain the pin. Binding edits require modelProvider/modelName/providerConnectionId/connectionRevision together; omitted template triple resolves the target default once; partial bindings fail. Cross-Type changes require confirmedTypeChange. clearModelBinding=true clears all four binding fields and the three template fields; combining it with any binding or template value returns 400 INVALID_REQUEST. Title may be updated in the same request.", properties: { title: { type: [string, 'null'] }, modelProvider: { type: string }, modelName: { type: string }, providerConnectionId: { type: string, format: uuid }, connectionRevision: { type: integer, minimum: 1 }, clearModelBinding: { type: boolean, description: 'Omitted means false.' }, confirmedTypeChange: { type: boolean }, contextTemplateLayer: { type: string, enum: [instance, user, workspace] }, contextTemplateId: { type: string, format: uuid }, contextTemplateVersion: { type: integer, minimum: 1 } } }
+    SessionUpdateRequest:
+      type: object
+      description: "Metadata-only edits retain the pin. Binding edits require modelProvider/modelName/providerConnectionId/connectionRevision together; omitted template triple resolves the target default once; partial bindings fail. Cross-Type changes require confirmedTypeChange. clearModelBinding=true clears all four binding fields and the three template fields; combining it with any binding or template value returns 400 INVALID_REQUEST. Title may be updated in the same request."
+      properties:
+        title: { type: [string, 'null'] }
+        modelProvider: { type: string }
+        modelName: { type: string }
+        providerConnectionId: { type: string, format: uuid }
+        connectionRevision: { type: integer, minimum: 1 }
+        clearModelBinding: { type: boolean, description: 'Omitted means false.' }
+        confirmedTypeChange: { type: boolean }
+        contextTemplateLayer: { type: string, enum: [instance, user, workspace] }
+        contextTemplateId: { type: string, format: uuid }
+        contextTemplateVersion: { type: integer, minimum: 1 }
+        workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: set this Session override; omitted or null keeps the current override. It must name an active root of the Session Workspace.' }
+        clearWorkingRoot: { type: boolean, description: 'task-2088: clear the explicit override so future Runs inherit the Workspace current default. Takes precedence over workingRootId. Omitted means false.' }
     ApiRequestTemplateBindingRequest: { type: object, additionalProperties: false, required: [layer, templateId, version, connectionRevision], properties: { connectionRevision: { type: integer, minimum: 1 }, layer: { type: string, enum: [instance, user, workspace, workspace-default] }, templateId: { type: string, format: uuid }, version: { type: integer, minimum: 1, description: 'Must address an existing immutable revision in the given layer, otherwise 404 API_REQUEST_TEMPLATE_NOT_FOUND.' } } }
     ChatRunWaitingQuestionView:
       type: object
@@ -15053,7 +15271,29 @@ components:
         model: { type: string }
         dimension: { type: integer }
         requestId: { type: string }
-    WorkspaceExecutionSpec: { type: object, required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode], properties: { workspaceId: { type: string }, generation: { type: integer }, sandboxSpecHash: { type: string }, sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }, storageBackend: { type: string }, storageRef: { type: string }, storageMode: { type: string, enum: [managed_import, direct_attach] }, hostPath: { type: [string, 'null'] }, roots: { type: array, description: 'PLAN-0639: ordered root list [{rootId, hostPath, access}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat). task-1723: access is read|write for every root; legacy rows without access default to read in Runtime (fail-closed), while CP writes explicit access.' }, executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } }
+    WorkspaceExecutionSpec:
+      type: object
+      required: [workspaceId, generation, sandboxSpecHash, sandboxSpec, storageBackend, storageRef, storageMode, executionMode]
+      properties:
+        workspaceId: { type: string }
+        generation: { type: integer }
+        sandboxSpecHash: { type: string }
+        sandboxSpec: { type: object, additionalProperties: true, description: 'task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.' }
+        storageBackend: { type: string }
+        storageRef: { type: string }
+        storageMode: { type: string, enum: [managed_import, direct_attach] }
+        hostPath: { type: [string, 'null'], description: 'task-2088: the canonical host path of the Workspace default working root. It is not a positional alias for roots[0]; the default root may appear at any position.' }
+        roots:
+          type: array
+          description: 'task-2088: declared roots in display order; each root keeps its stable id and declared read/write access.'
+          items:
+            type: object
+            required: [rootId, hostPath]
+            properties:
+              rootId: { type: string }
+              hostPath: { type: string }
+              access: { type: string, enum: [read, write], description: 'task-1723: legacy rows without access default to read in Runtime; CP writes explicit access.' }
+        executionMode: { type: string, enum: [docker, windows-mxc, windows-host] }
     WorkspaceRootCreateRequest:
       type: object
       additionalProperties: false
@@ -15068,17 +15308,18 @@ components:
       minProperties: 1
       properties:
         alias: { type: [string, 'null'], maxLength: 128 }
-        position: { type: integer, minimum: 0, description: 'New position in the ordered root list; triggers sequential shift of siblings.' }
+        position: { type: integer, minimum: 0, description: 'New display position in the ordered root list; triggers a sequential sibling shift. Position does not select the Workspace default root.' }
         access: { type: string, enum: [read, write], description: 'task-1723: change this root''s read|write axis.' }
     WorkspaceRoot:
       type: object
-      required: [id, position]
+      required: [id, position, default]
       properties:
-        id: { type: string, format: uuid, description: 'Root key. root[0].id == workspace.id (primary root invariant).' }
+        id: { type: string, format: uuid, description: 'Stable declared-root identity. It is independent of Workspace id and array position.' }
         alias: { type: [string, 'null'], maxLength: 128 }
-        position: { type: integer, minimum: 0 }
+        position: { type: integer, minimum: 0, description: 'Display order only. It has no authorization or default-root meaning.' }
+        default: { type: boolean, description: 'task-2088: true for the Workspace default working root; at most one declared root is default.' }
         access: { type: string, enum: [read, write] }
-        path: { type: [string, 'null'], description: 'PLAN-0641 B12: workspace-relative POSIX path (nullable). Null for the primary root, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.' }
+        path: { type: [string, 'null'], description: 'PLAN-0641 B12: workspace-relative POSIX path (nullable). Null for the default root itself, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.' }
     WorkspaceNestedRepos:
       type: object
       required: [workspaceId, cachedAt, items]
