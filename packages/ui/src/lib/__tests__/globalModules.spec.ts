@@ -116,12 +116,13 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         expect(resources.items).toEqual(expected);
     });
 
-    it("资源模块包含内置工具 descriptor，且 tool-faces 保留为次级分类页", () => {
+    it("资源模块包含工具页与配置承载的模型请求模板页", () => {
         const items = globalModule("resources").items;
         const ids = items.map((item) => item.id);
 
         expect(ids.filter((id) => id === "tool-descriptors")).toHaveLength(1);
         expect(ids.filter((id) => id === "tool-faces")).toHaveLength(1);
+        expect(ids.filter((id) => id === "model-templates")).toHaveLength(1);
         expect(new Set(ids).size).toBe(ids.length);
         expect(new Set(items.map((item) => item.path)).size).toBe(items.length);
 
@@ -134,6 +135,11 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
             id: "tool-faces",
             labelKey: "settings.builtInToolsClassification",
             path: "/resources/tool-faces",
+        });
+        expect(items.find((item) => item.id === "model-templates")).toEqual({
+            id: "model-templates",
+            labelKey: "resources.modelTemplates.navLabel",
+            path: "/resources/model-templates",
         });
     });
 

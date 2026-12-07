@@ -255,7 +255,8 @@ export type ResourceId =
     | "scratchpad"
     | "knowledge"
     | "tool-descriptors"
-    | "tool-faces";
+    | "tool-faces"
+    | "model-templates";
 
 /**
  * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
@@ -412,11 +413,24 @@ const TOOL_FACES_RESOURCE_DEF = {
     defaultLayer: "INSTANCE",
 } satisfies ResourceDef;
 
+/**
+ * task-2085: model request templates are config-backed, not a new entity table.
+ * The page is a resource-area host for discovery and projection only.
+ */
+const MODEL_TEMPLATES_RESOURCE_DEF = {
+    id: "model-templates",
+    labelKey: "resources.modelTemplates.navLabel",
+    navGroup: "resources",
+    layerRules: [{ layer: "USER" }],
+    defaultLayer: "USER",
+} satisfies ResourceDef;
+
 /** 资源面导航与页面宿主可解析的全部 id（实体资源 + 资源区工具面）。 */
 const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [
     ...RESOURCE_DEFS,
     BUILTIN_TOOLS_RESOURCE_DEF,
     TOOL_FACES_RESOURCE_DEF,
+    MODEL_TEMPLATES_RESOURCE_DEF,
 ];
 
 export function isResourceId(value: unknown): value is ResourceId {

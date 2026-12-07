@@ -39,4 +39,7 @@ export const RESOURCE_VIEWS = {
     "tool-descriptors": () => import("../views/resources/ToolDescriptorsView.vue"),
     // Classification/approval shape remains a separate secondary surface.
     "tool-faces": () => import("../views/settings/ToolFacesView.vue"),
+    // task-2085: config-backed request-template discovery; no entity detail route.
+    "model-templates": () =>
+        import("../features/resources/model-templates/ModelRequestTemplatesView.vue"),
 } satisfies Record<ResourceId, ResourceViewLoader>;
