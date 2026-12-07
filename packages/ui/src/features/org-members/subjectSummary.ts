@@ -18,13 +18,17 @@ export interface HumanSubjectSessionRow {
     updatedAt: string | null;
 }
 
-export interface HumanSubjectSummary {
-    workspaceId: string;
-    subjectUserId: string;
-    sessionCounts: { all: number; owned: number; participant: number };
+export interface HumanSubjectSessionPage {
+    counts: { all: number; owned: number; participant: number };
     sessions: HumanSubjectSessionRow[];
     truncated: boolean;
     limit: number;
+}
+
+export interface HumanSubjectSummary {
+    workspaceId: string;
+    subjectUserId: string;
+    sessions: HumanSubjectSessionPage;
     approvals: {
         all: number;
         pending: number;
@@ -61,7 +65,8 @@ function requiredCounts(raw: unknown, fields: readonly string[]): Record<string,
 
 export function parseHumanSubjectSummary(raw: unknown): HumanSubjectSummary {
     if (!isRecord(raw)) throw new Error("subject summary is not an object");
-    const sessionCounts = requiredCounts(raw.sessionCounts, ["all", "owned", "participant"]);
+    const sessionPage = isRecord(raw.sessions) ? raw.sessions : null;
+    const sessionCounts = requiredCounts(sessionPage?.counts, ["all", "owned", "participant"]);
     const approvals = requiredCounts(raw.approvals, [
         "all",
         "pending",
@@ -71,13 +76,14 @@ export function parseHumanSubjectSummary(raw: unknown): HumanSubjectSummary {
     ]);
     const tasks = requiredCounts(raw.tasks, ["all", "pending", "inProgress", "completed"]);
     const decisions = requiredCounts(raw.decisions, ["all", "allow", "deny", "defer"]);
-    const limit = count(raw.limit);
+    const limit = count(sessionPage?.limit);
     if (
         typeof raw.workspaceId !== "string" ||
         typeof raw.subjectUserId !== "string" ||
-        typeof raw.truncated !== "boolean" ||
+        !sessionPage ||
+        typeof sessionPage.truncated !== "boolean" ||
         limit === null ||
-        !Array.isArray(raw.sessions) ||
+        !Array.isArray(sessionPage.sessions) ||
         sessionCounts === null ||
         approvals === null ||
         tasks === null ||
@@ -86,7 +92,7 @@ export function parseHumanSubjectSummary(raw: unknown): HumanSubjectSummary {
         throw new Error("subject summary is malformed");
     }
 
-    const sessions = raw.sessions.flatMap((row): HumanSubjectSessionRow[] => {
+    const sessions = sessionPage.sessions.flatMap((row): HumanSubjectSessionRow[] => {
         if (!isRecord(row)) return [];
         if (
             typeof row.id !== "string" ||
@@ -122,10 +128,12 @@ export function parseHumanSubjectSummary(raw: unknown): HumanSubjectSummary {
     return {
         workspaceId: raw.workspaceId,
         subjectUserId: raw.subjectUserId,
-        sessionCounts: sessionCounts as unknown as HumanSubjectSummary["sessionCounts"],
-        sessions,
-        truncated: raw.truncated,
-        limit,
+        sessions: {
+            counts: sessionCounts as unknown as HumanSubjectSessionPage["counts"],
+            sessions,
+            truncated: sessionPage.truncated,
+            limit,
+        },
         approvals: approvals as unknown as HumanSubjectSummary["approvals"],
         tasks: tasks as unknown as HumanSubjectSummary["tasks"],
         decisions: decisions as unknown as HumanSubjectSummary["decisions"],

@@ -47,7 +47,7 @@ const workspaceKey = computed(() =>
 );
 const preferredKey = computed(() => props.preferredWorkspaceIds.join("|"));
 const redactedCount = computed(
-    () => (summary.value?.sessions ?? []).filter((row) => !row.readable).length,
+    () => (summary.value?.sessions.sessions ?? []).filter((row) => !row.readable).length,
 );
 
 async function load(): Promise<void> {
@@ -202,7 +202,7 @@ function onWorkspaceChange(value: unknown): void {
                     <p class="mt-1 font-medium" data-testid="org-member-activity-sessions-count">
                         {{
                             t("agentBindings.principalSessionsCountAll", {
-                                count: summary.sessionCounts.all,
+                                count: summary.sessions.counts.all,
                             })
                         }}
                     </p>
@@ -243,11 +243,15 @@ function onWorkspaceChange(value: unknown): void {
             </div>
 
             <p
-                v-if="summary.truncated"
+                v-if="summary.sessions.truncated"
                 class="mt-2 text-xs text-muted-foreground"
                 data-testid="org-member-activity-truncated"
             >
-                {{ t("agentBindings.principalSessionsTruncated", { limit: summary.limit }) }}
+                {{
+                    t("agentBindings.principalSessionsTruncated", {
+                        limit: summary.sessions.limit,
+                    })
+                }}
             </p>
             <p
                 v-if="redactedCount > 0"
@@ -258,7 +262,7 @@ function onWorkspaceChange(value: unknown): void {
             </p>
 
             <p
-                v-if="summary.sessionCounts.all === 0"
+                v-if="summary.sessions.counts.all === 0"
                 class="mt-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground"
                 data-testid="org-member-activity-empty"
             >
@@ -266,7 +270,7 @@ function onWorkspaceChange(value: unknown): void {
             </p>
             <ul v-else class="mt-2 space-y-1.5" data-testid="org-member-activity-sessions">
                 <li
-                    v-for="row in summary.sessions"
+                    v-for="row in summary.sessions.sessions"
                     :key="row.id"
                     class="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs"
                     :data-testid="`org-member-activity-session-${row.id}`"
