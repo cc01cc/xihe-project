@@ -109,14 +109,27 @@ test.describe("task-57: 技能导入三个面的文案受众判据", () => {
     });
 
     test("个人层 ⇒ 新建技能弹窗上屏，说明正文过 9 形态", async ({ page }) => {
-        await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         // 两个原子都给：MANAGE_SKILL_LIBRARY 门实例层导入，个人层新建门的是另一个原子
         //（settingsIa.ts:445「该原子只门面板里的『导入技能』按钮」）—— 本用例只关心弹窗正文。
-        await stubPermissions(page, ["MANAGE_SKILL_LIBRARY", "MANAGE_PERSONAL_SKILLS"]);
+        // 走 setupMockAuth 的原子投影（含 workspaces 数组），不要用手写的最小 /me/permissions
+        // 响应；后者缺少工作区投影，个人层面板会 fail-closed。
+        await setupMockAuth(page, {
+            capabilities: { isInstanceAdmin: true },
+            permissionAtoms: [
+                { actionClass: "MANAGE_SKILL_LIBRARY", resource: "*" },
+                { actionClass: "MANAGE_PERSONAL_SKILLS", resource: "*" },
+            ],
+        });
         await stubSkillsList(page);
         await page.goto("/resources/skills?layer=USER");
 
-        const create = page.getByTestId("personal-skills-create");
+        // 个人库为空时，头部按钮不渲染（避免与空态 CTA 重复），主入口是
+        // `personal-skills-empty-create`；它能出现本身就证明 `MANAGE_PERSONAL_SKILLS` 已生效
+        //（无权时整块 CTA 不渲染，只留说明）。
+        await expect(page.getByTestId("personal-skills-empty")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        const create = page.getByTestId("personal-skills-empty-create");
         await expect(create).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });
         await create.click({ timeout: ACTION_TIMEOUT_MS });
 

@@ -87,15 +87,12 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         //  − 2 个智能体域（`agent-templates` / `agent-runtime`）折 1 个「智能体配置」组（task-485 新组）
         //  ⇒ 8 − 3 − 2 + 2 = **5 个入口**。域一个都没合并（锁定/继承/env 覆盖仍按域求值）。
         await expect(page.getByTestId("settings-nav-count-user")).toHaveText("5 个入口");
-        // 实例层同理，**14 个入口**（task-8 加第 5 个安全项之后；此前是 13）。可复算，且与
-        // `navReconciliation.spec.ts` 的 `NAV_COUNTS.instance = 18` 是**同一条算术的两处投影**，
-        // 两处必须能互证：
-        //    IA 未折叠：11 个配置域（`agent-profile` 已迁出，12 → 11）+ 2 运维 + 5 安全 = 18
-        //  − 3：域折叠成 2 个组入口（3 模型域折 1 组 = −2；2 智能体域折 1 组 = −1）⇒ 11 → 8
-        //  − 1：按权限过滤（`roles` 要 `MANAGE_ROLES` 原子，本用例只给了 `isInstanceAdmin` 能力位）
-        //  ⇒ 18 − 3 − 1 = **14**。用户层是同一条算术（域数 − 组折叠 + 组入口），两处互证。
-        // 不再写成 `1[34]` 这种「两值之一」—— 那等于把判据放宽到不会红（`spec-assertion-strength`）。
-        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("14 个入口");
+        // 实例层现在是 **15 个入口**（全权限为 16，本用例按 MANAGE_ROLES 去掉 presets）：
+        //    8 个实例配置域折成 7 个入口（3 模型域 −2；2 智能体域 −1）
+        //  + 2 运维 + 7 安全 = 16
+        //  − 1：`presets` 要 `MANAGE_ROLES` 原子，本用例只给了 `isInstanceAdmin` 能力位
+        //  ⇒ **15**。a11y 面 ⑤ 的全权限读数是 16，两者是同一条算术。
+        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("15 个入口");
     });
 
     test("凭据：按「归属」合并三层，无层 tab，筛选项来自行数据", async ({ page }) => {

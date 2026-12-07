@@ -192,7 +192,10 @@ async function serveApprovalDeps(page: Page): Promise<void> {
 const FACES: Face[] = [
     {
         id: "01-session-list",
-        label: "① 会话列表 / 工作区外壳",
+        // task-1870: the session list/search only render on session routes now. Face ② keeps
+        // that coverage; this face samples the workspace overview shell that `/workbench/:id`
+        // actually renders today.
+        label: "① 工作区概览 / 工作区外壳",
         url: `/workbench/${WORKSPACE_ID}`,
         prepare: bootWorkspaceShell,
         ready: async (page) => {
@@ -292,6 +295,290 @@ const FACES: Face[] = [
         },
     },
 ];
+
+interface ExpectedNameDelta {
+    /** Exact baseline entry that the current product no longer renders. */
+    from?: NameEntry;
+    /** Exact current entry that replaces it (or is genuinely new). */
+    to?: NameEntry;
+}
+
+type ExpectedFaceDeltas = Partial<
+    Record<(typeof SNAPSHOT_LOCALE_KEY)[Locale], ExpectedNameDelta[]>
+>;
+
+/**
+ * 2026-12-08 (task-1900): the 2026-11-22 baseline is immutable evidence, so route-scope and
+ * accessible-name evolution is accounted for here instead of being papered over with a baseline
+ * rewrite. Every entry is exact (role + full name) and counted; a stale `from` throws, and a stale
+ * `to` makes the normal diff fail. Anything not listed still fails as drift.
+ *
+ * Causes:
+ * - ①/④/⑦: task-1870 moved the session list/search to session routes. Face ② still samples the
+ *   sidebar session list, so this face-scoped removal does not drop that coverage.
+ * - ②/③/⑥: chat tab/dock consolidation and the composer shortcut hint (task-1868 era), plus the
+ *   second file-panel toolbar entry.
+ * - ⑤: Settings instance IA grew from 15 to 16 entries.
+ */
+const EXPECTED_BASELINE_DELTAS: Record<string, ExpectedFaceDeltas> = {
+    "01-session-list": {
+        "zh-CN": [
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "在工作区「Mock Workspace」新建会话" } },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "搜索会话" } },
+        ],
+        "en-US": [
+            { from: { role: "button", name: "More actions" } },
+            { from: { role: "button", name: "More actions" } },
+            {
+                from: {
+                    role: "button",
+                    name: "New session in workspace “Mock Workspace”",
+                },
+            },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "Search sessions" } },
+        ],
+    },
+    "02-chat-composer": {
+        "zh-CN": [
+            { from: { role: "button", name: "发送" }, to: { role: "button", name: "发送消息" } },
+            {
+                from: { role: "button", name: "关闭 a11y names" },
+                to: { role: "button", name: "关闭 对话" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
+                },
+                to: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复 · 输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                },
+            },
+            { from: { role: "button", name: "重试" } },
+            { from: { role: "combobox", name: "发送" }, to: { role: "combobox", name: "发送给" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "对话" } },
+            { to: { role: "button", name: "新建文件" } },
+            { to: { role: "button", name: "上传文件" } },
+            { to: { role: "button", name: "Enter 发送 · Shift+Enter 换行" } },
+        ],
+        "en-US": [
+            {
+                from: { role: "button", name: "Close a11y names" },
+                to: { role: "button", name: "Close Chat" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
+                },
+                to: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply · Type to search · ↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
+                },
+            },
+            {
+                from: { role: "button", name: "Send" },
+                to: { role: "button", name: "Send message" },
+            },
+            { from: { role: "button", name: "Retry" } },
+            { from: { role: "combobox", name: "Send" }, to: { role: "combobox", name: "To" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "Chat" } },
+            { to: { role: "button", name: "New file" } },
+            { to: { role: "button", name: "Upload file" } },
+            { to: { role: "button", name: "Enter to send · Shift+Enter for a newline" } },
+        ],
+    },
+    "03-to-assignment": {
+        "zh-CN": [
+            { from: { role: "button", name: "发送" }, to: { role: "button", name: "发送消息" } },
+            {
+                from: { role: "button", name: "关闭 a11y names" },
+                to: { role: "button", name: "关闭 对话" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
+                },
+                to: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复 · 输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                },
+            },
+            { from: { role: "button", name: "重试" } },
+            { from: { role: "combobox", name: "发送" }, to: { role: "combobox", name: "发送给" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "对话" } },
+            { to: { role: "button", name: "新建文件" } },
+            { to: { role: "button", name: "上传文件" } },
+            { to: { role: "button", name: "Enter 发送 · Shift+Enter 换行" } },
+        ],
+        "en-US": [
+            {
+                from: { role: "button", name: "Close a11y names" },
+                to: { role: "button", name: "Close Chat" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
+                },
+                to: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply · Type to search · ↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
+                },
+            },
+            {
+                from: { role: "button", name: "Send" },
+                to: { role: "button", name: "Send message" },
+            },
+            { from: { role: "button", name: "Retry" } },
+            { from: { role: "combobox", name: "Send" }, to: { role: "combobox", name: "To" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "Chat" } },
+            { to: { role: "button", name: "New file" } },
+            { to: { role: "button", name: "Upload file" } },
+            { to: { role: "button", name: "Enter to send · Shift+Enter for a newline" } },
+        ],
+    },
+    "04-members": {
+        "zh-CN": [
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "在工作区「Mock Workspace」新建会话" } },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "搜索会话" } },
+            { to: { role: "button", name: "添加第一个成员" } },
+        ],
+        "en-US": [
+            { from: { role: "button", name: "More actions" } },
+            { from: { role: "button", name: "More actions" } },
+            {
+                from: {
+                    role: "button",
+                    name: "New session in workspace “Mock Workspace”",
+                },
+            },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "Search sessions" } },
+            { to: { role: "button", name: "Add the first member" } },
+        ],
+    },
+    "05-settings-provider": {
+        "zh-CN": [
+            {
+                from: { role: "button", name: "实例配置 15 个入口" },
+                to: { role: "button", name: "实例配置 16 个入口" },
+            },
+        ],
+        "en-US": [
+            {
+                from: { role: "button", name: "Instance settings 15 entries" },
+                to: { role: "button", name: "Instance settings 16 entries" },
+            },
+        ],
+    },
+    "06-approval": {
+        "zh-CN": [
+            {
+                from: { role: "button", name: "关闭 a11y names" },
+                to: { role: "button", name: "关闭 对话" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
+                },
+                to: {
+                    role: "button",
+                    name: "仅通知所选参与者（相当于 @，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复 · 输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                },
+            },
+            { from: { role: "combobox", name: "发送" }, to: { role: "combobox", name: "发送给" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "对话" } },
+            { from: { role: "button", name: "重试" } },
+            { to: { role: "button", name: "新建文件" } },
+            { to: { role: "button", name: "上传文件" } },
+            { to: { role: "button", name: "Enter 发送 · Shift+Enter 换行" } },
+        ],
+        "en-US": [
+            {
+                from: { role: "button", name: "Close a11y names" },
+                to: { role: "button", name: "Close Chat" },
+            },
+            {
+                from: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
+                },
+                to: {
+                    role: "button",
+                    name: "Notifies the selected participants only (like @, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply · Type to search · ↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
+                },
+            },
+            { from: { role: "combobox", name: "Send" }, to: { role: "combobox", name: "To" } },
+            { from: { role: "tab", name: "a11y names" }, to: { role: "tab", name: "Chat" } },
+            { from: { role: "button", name: "Retry" } },
+            { to: { role: "button", name: "New file" } },
+            { to: { role: "button", name: "Upload file" } },
+            { to: { role: "button", name: "Enter to send · Shift+Enter for a newline" } },
+        ],
+    },
+    "07-runtime-environment": {
+        "zh-CN": [
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "更多操作" } },
+            { from: { role: "button", name: "在工作区「Mock Workspace」新建会话" } },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "搜索会话" } },
+        ],
+        "en-US": [
+            { from: { role: "button", name: "More actions" } },
+            { from: { role: "button", name: "More actions" } },
+            {
+                from: {
+                    role: "button",
+                    name: "New session in workspace “Mock Workspace”",
+                },
+            },
+            { from: { role: "button", name: "Mock Workspace" } },
+            { from: { role: "textbox", name: "Search sessions" } },
+        ],
+    },
+};
+
+function entryKey(entry: NameEntry): string {
+    return `${entry.role}\u0000${entry.name}`;
+}
+
+/**
+ * Applies the exact, reviewed baseline evolution before diffing. This keeps the baseline file
+ * untouched while still failing on any unlisted addition, removal or rename.
+ */
+function applyExpectedBaselineDeltas(
+    faceId: string,
+    localeKey: "zh-CN" | "en-US",
+    baseline: NameEntry[],
+): NameEntry[] {
+    const adjusted = baseline.map((entry) => ({ ...entry }));
+    for (const delta of EXPECTED_BASELINE_DELTAS[faceId]?.[localeKey] ?? []) {
+        if (delta.from) {
+            const index = adjusted.findIndex((entry) => entryKey(entry) === entryKey(delta.from!));
+            if (index < 0) {
+                throw new Error(
+                    `${faceId}/${localeKey}: expected baseline entry is missing: ` +
+                        `[${delta.from.role}] "${delta.from.name}"`,
+                );
+            }
+            adjusted.splice(index, 1);
+        }
+        if (delta.to) adjusted.push({ ...delta.to });
+    }
+    return adjusted;
+}
 
 /** Playwright 的 ariaSnapshot 首行形如 `- button "Save"` / `- textbox "Name": value`。 */
 function parseFirstAriaLine(snapshot: string): NameEntry | null {
@@ -569,10 +856,12 @@ for (const face of FACES) {
         const baseline = JSON.parse(readFileSync(baselineFile, "utf8")) as FaceSnapshot;
         const driftLines: string[] = [];
         for (const locale of LOCALES) {
-            const drift = diffEntries(
+            const expectedBaseline = applyExpectedBaselineDeltas(
+                face.id,
+                SNAPSHOT_LOCALE_KEY[locale],
                 baseline.locales[SNAPSHOT_LOCALE_KEY[locale]] ?? [],
-                captured[locale],
             );
+            const drift = diffEntries(expectedBaseline, captured[locale]);
             const text = formatDrift(drift);
             if (text) driftLines.push(`${locale}:\n${text}`);
         }

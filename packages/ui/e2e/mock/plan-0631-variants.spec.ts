@@ -820,11 +820,12 @@ test.describe("PLAN-0631 M2 visual variants", () => {
 
             const shot = await shoot(page, `${variant.id}-settings.png`);
             // 正文档取域名行标题（`text-sm font-medium`，没有 `leading-*` 覆盖，行高来自阶梯）；
-            // 圆角取域容器（`rounded-lg` → `--radius`）；行高取域名行本身。
+            // 圆角取真实控件（SelectTrigger 的 `rounded-lg` → `--radius`）。域容器
+            // `config-domain-*` 现在是卡片档 `rounded-xl`（12/12/14），不再代表控件圆角。
             const result = await measure(
                 page,
                 '[data-testid="config-domain-title-logging"]',
-                '[data-testid="config-domain-logging"]',
+                '[data-testid="config-select-logging-logLevel"]',
                 '[data-testid="config-domain-toggle-logging"]',
                 false,
             );
@@ -917,7 +918,8 @@ test.describe("PLAN-0631 M2 visual variants", () => {
         );
         expectCircularControl(result.control, "default B 发送按钮");
         expect(result.tokens.spacing, "B 间距 4px 步进（上游默认）").toBe(DEFAULT_B.spacing);
-        // `--radius` 本身仍是 rounded-lg 控件（表单/域名卡）的圆角来源，token 判据保留在 settings 用例。
+        // `--radius` 本身仍是 rounded-lg 控件（表单/SelectTrigger）的圆角来源；
+        // 域名卡已改卡片档 `rounded-xl`，settings 用例量的是控件而不是卡片。
         expect(result.tokens.radius, "B --radius = 10px（A″ 固化）").toBe(DEFAULT_B.radius);
         expect(result.tokens.textSm, "B 正文阶梯 14px").toBe(DEFAULT_B.textSm);
         expect(result.tokens.brand, "B 唯一强调色 = 官方 --primary").toBe(DEFAULT_B.primary);
@@ -997,7 +999,7 @@ test.describe("PLAN-0631 M2 visual variants", () => {
         const result = await measure(
             page,
             '[data-testid="config-domain-title-logging"]',
-            '[data-testid="config-domain-logging"]',
+            '[data-testid="config-select-logging-logLevel"]',
             '[data-testid="config-domain-toggle-logging"]',
             false,
         );

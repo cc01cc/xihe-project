@@ -258,7 +258,8 @@ test.describe("Session switch between chat and workspace", () => {
         await firstHistory;
         const input = page.locator('[data-testid="chat-input"]');
         await input.fill("start a long run");
-        await page.locator('button[aria-label="chat.send"], button[aria-label="发送"]').click();
+        // task-1870 之后的发送按钮可访问名是「发送消息」；稳定锚点是 testid，不再绑 aria-label。
+        await page.getByTestId("chat-send-button").click();
         await expect(page.getByText("start a long run")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

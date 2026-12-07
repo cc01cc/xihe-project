@@ -39,9 +39,7 @@ test.describe("task-174 定向读数", () => {
             reads[target.name] = {
                 statusBarInstances: await bar.count(),
                 statusBarAriaCurrent: await bar.locator("[aria-current]").count(),
-                statusBarAriaCurrentPage: await bar
-                    .locator('[aria-current="page"]')
-                    .count(),
+                statusBarAriaCurrentPage: await bar.locator('[aria-current="page"]').count(),
                 statusBarAriaCurrentNodes: await bar
                     .locator("[aria-current]")
                     .evaluateAll((nodes) =>
@@ -84,7 +82,7 @@ test.describe("task-174 定向读数", () => {
                 { id: "targeted-b", title: "B" },
             ],
         });
-        // 先钉两个会话页签（openTabs 有内容 ⇒ TabBar 的 v-if 为真）。
+        // 先钉两个会话页签（mainTabs 有内容 ⇒ TabBar 的 v-if 为真）。
         await page.goto(`/workbench/${WORKSPACE_ID}/session/targeted-a`);
         await page
             .locator('[data-testid="workspace-main"]')
@@ -100,12 +98,22 @@ test.describe("task-174 定向读数", () => {
             .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
 
         const state = await page.evaluate(() => {
-            const key = Object.keys(localStorage).find((k) => k.startsWith("xihe-layout-ws:"));
-            const raw = key ? localStorage.getItem(key) : null;
-            const parsed = raw ? (JSON.parse(raw) as { openTabs?: string[] }) : null;
+            // task-1868：页签视图已从 `localStorage["xihe-layout-ws:<id>"]` 迁到
+            // `sessionStorage["xihe:tab-view:v1:<userId>:<workspaceId>"]` 的
+            // `sessions[sessionId].mainTabs`。这里扫描前缀而不是猜 userId，避免测试复制仓储键。
+            const key = Object.keys(sessionStorage).find((k) => k.startsWith("xihe:tab-view:v1:"));
+            const raw = key ? sessionStorage.getItem(key) : null;
+            const parsed = raw
+                ? (JSON.parse(raw) as {
+                      sessions?: Record<string, { mainTabs?: string[] }>;
+                  })
+                : null;
+            const mainTabs = Object.values(parsed?.sessions ?? {}).flatMap(
+                (session) => session.mainTabs ?? [],
+            );
             return {
                 layoutKey: key ?? null,
-                openTabs: parsed?.openTabs ?? [],
+                mainTabs,
                 globalTabBarRows: document.querySelectorAll('[data-testid="workspace-tab-bar"]')
                     .length,
                 containerRowTabs: Array.from(
@@ -119,7 +127,8 @@ test.describe("task-174 定向读数", () => {
 
         console.log("[task174-targeted] " + JSON.stringify({ judge2: state }));
         // 「有 tab 打开」这个前提必须先成立，否则「全局行 = 0」可能只是因为 v-if 为假。
-        expect((state.openTabs ?? []).length, "前提：至少一个钉住的页签").toBeGreaterThan(0);
+        expect(state.layoutKey, "前提：使用新的 tab-view 存储键").toContain("xihe:tab-view:v1:");
+        expect((state.mainTabs ?? []).length, "前提：至少一个钉住的页签").toBeGreaterThan(0);
         expect(state.globalTabBarRows, "全局行实例数（前提已成立）").toBe(0);
     });
 });

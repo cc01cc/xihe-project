@@ -86,9 +86,13 @@ const ROSTER = [
  *    事件都盖 `runId` + `participantId`（= 本次发送主体，模拟 CP 语义）；
  *  - workspace 事件流常开（避免「文件事件重连中」）。
  */
-async function installDemoRuntime(page: Page, workspaceId: string): Promise<void> {
+async function installDemoRuntime(
+    page: Page,
+    workspaceId: string,
+    sessionId: string,
+): Promise<void> {
     await page.addInitScript(
-        ({ workspaceId, runIds, participants }) => {
+        ({ workspaceId: seedWorkspaceId, sessionId: seedSessionId, runIds, participants }) => {
             localStorage.setItem("xihe-theme", "light");
             // 导航面板 240 + 文件树收起 40 + 主列 640 + dock 480 = 1400 < 1440：
             // pinned dock 不挤压主列，也不会出现页面级横向滚动条。
@@ -96,18 +100,28 @@ async function installDemoRuntime(page: Page, workspaceId: string): Promise<void
                 "xihe-layout-global",
                 JSON.stringify({ navOpen: true, navWidth: 240 }),
             );
-            localStorage.setItem(
-                `xihe-layout-ws:${workspaceId}`,
+            // task-1868：页签/折叠是浏览器标签页私有状态，产品读 sessionStorage 的
+            // `xihe:tab-view:v1:<encoded user>:<encoded workspace>`；旧的
+            // `localStorage["xihe-layout-ws:<id>"]` 已退役，写了也不会被消费。
+            sessionStorage.setItem(
+                `xihe:tab-view:v1:${encodeURIComponent("user-1")}:${encodeURIComponent(seedWorkspaceId)}`,
                 JSON.stringify({
-                    treeCollapsed: true,
-                    treeWidth: 240,
-                    dockCollapsed: true,
-                    // 派单图/成员面板在 360 宽下会横向裁切长名字（如「接口契约梳理」），
-                    // 演示图统一用产品允许的 dock 上限 480（DAG 画布 448 + p-2 才放得下）。
-                    dockWidth: 480,
-                    dockTabs: [],
-                    activeDockTab: null,
-                    dockMode: "pinned",
+                    version: 1,
+                    sessions: {
+                        [seedSessionId]: {
+                            mainTabs: [`session:${seedSessionId}:chat`],
+                            activeMainTab: null,
+                            // D-1777/1778：文件树现在是右栏 files 面板的一栏，不再是独立常挂列。
+                            // 先以 files 打开右栏，才能观察到 `treeCollapsed` 的收起态。
+                            rightTabs: ["files"],
+                            activeRightTab: "files",
+                            treeCollapsed: true,
+                            dockCollapsed: false,
+                            dockFocus: false,
+                            activeColumn: "main",
+                            openTarget: "right",
+                        },
+                    },
                 }),
             );
             const enc = (s: string) => new TextEncoder().encode(s);
@@ -172,9 +186,14 @@ async function installDemoRuntime(page: Page, workspaceId: string): Promise<void
                     const body = JSON.parse(String(init?.body ?? "{}")) as {
                         sessionId: string;
                         asParticipantId?: string;
+                        toParticipantIds?: string[];
                     };
                     const runId = runIds[Math.min(roundIndex, runIds.length - 1)];
-                    const participantId = body.asParticipantId ?? participants.owner;
+                    // task-55：composer 的「代发身份」已退役，`asParticipantId` 恒省略。
+                    // 真实 CP 的 run 归属由 TO 派生（第一个可作答智能体）；演示夹具按同一语义，
+                    // 用第一个 TO 目标作为 SSE 事件的 participantId，才能出现多主体 actor 徽标。
+                    const participantId =
+                        body.toParticipantIds?.[0] ?? body.asParticipantId ?? participants.owner;
                     const round = rounds[Math.min(roundIndex, rounds.length - 1)];
                     roundIndex += 1;
                     setTimeout(() => {
@@ -218,6 +237,7 @@ async function installDemoRuntime(page: Page, workspaceId: string): Promise<void
         },
         {
             workspaceId,
+            sessionId,
             runIds: [RUN_A, RUN_B],
             participants: {
                 owner: OWNER.id,
@@ -412,7 +432,9 @@ async function stubDelegation(page: Page): Promise<void> {
             }),
         });
     });
-    await page.route(`**/api/v1/sessions/${SESSION_ID}/delegation-usage`, async (route) => {
+    // DAG 面板会按当前会话的祖先链根取预算；子会话页（CHILD_A/CHILD_B）同样会请求。
+    // 旧桩只匹配 SESSION_ID，子会话页 4 次 404 会触发 page-failure 门。
+    await page.route(/\/api\/v1\/sessions\/[^/]+\/delegation-usage(?:\?.*)?$/, async (route) => {
         await route.fulfill({
             status: 200,
             contentType: "application/json",
@@ -426,6 +448,36 @@ async function stubDelegation(page: Page): Promise<void> {
                 principalName: REVIEWER.name,
                 policySource: "subject",
                 disabled: false,
+            }),
+        });
+    });
+}
+
+/**
+ * 演示图固定 dock 480：宽度现在是 CP 侧 durable 布局投影（`user-layouts`），
+ * 不再来自 workspace-local 布局键。GET 之后的 PATCH 仍交回 `setupMockAuth` 的桩。
+ */
+async function installDemoLayout(page: Page): Promise<void> {
+    await page.route(/\/api\/v1\/user-layouts\/workspaces\/[^/]+(?:\?.*)?$/, (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const workspaceId = decodeURIComponent(
+            new URL(route.request().url()).pathname.split("/").at(-1) ?? "",
+        );
+        return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: "workspace",
+                workspaceId,
+                navWidth: null,
+                treeWidth: 240,
+                dockWidth: 480,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+                revision: 0,
             }),
         });
     });
@@ -484,10 +536,26 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function pickTo(page: Page, name: string): Promise<void> {
+    // PLAN-0665 M2：TO 是多选（1..N 个收件人）。演示稿按“单发送主体”叙事，
+    // 所以每次 pickTo 先清掉已有 chip，再选新目标；不能假设产品会自动替换。
+    const remove = page.getByTestId("to-targets-chip-remove");
+    while ((await remove.count()) > 0) {
+        const before = await remove.count();
+        // 右栏成员面板/CC 栏在小视口会覆盖 chip 的 ×，用键盘触发按钮的默认动作；
+        // 这是夹具清理，不是用户路径断言。
+        await remove.first().focus();
+        await page.keyboard.press("Enter");
+        await expect(remove, "TO chip 应被移除").toHaveCount(before - 1, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+    }
     const field = page.getByTestId("to-targets-input");
     await field.fill(name);
     await expect(page.getByTestId("to-targets-menu")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await field.press("Enter");
+    await expect(page.getByTestId("to-targets-chip")).toHaveCount(1, {
+        timeout: EXPECT_TIMEOUT_MS,
+    });
     await expect(page.getByTestId("to-targets-chip").first()).toContainText(name);
 }
 
@@ -530,12 +598,13 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
             sessions: [{ id: SESSION_ID, title: "接口评审与排期" }],
         });
         await stubBoundSession(page);
-        await installDemoRuntime(page, "11111111-1111-4111-8111-111111111111");
+        await installDemoLayout(page);
+        await installDemoRuntime(page, "11111111-1111-4111-8111-111111111111", SESSION_ID);
     });
 
     test("①②③④ 投递 + 成员面板 + run 分组", async ({ page }) => {
         await openSession(page);
-        // 等布局种子生效：文件树收起、右栏关闭。
+        // 等布局种子生效：右栏以 files 打开，文件树处于收起态（tree-expand 可见）。
         await expect(page.getByTestId("workspace-tree-expand")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -559,7 +628,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         await expect(page.getByTestId("message-delivery")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("message-delivery-to")).toContainText("发送→Reviewer");
+        await expect(page.getByTestId("message-delivery-to")).toContainText("接收人 → Reviewer");
         await expect(page.getByTestId("message-delivery-mention")).toContainText("@Planner");
         // 等 run 1 终态：完整回复 + 工具卡完成 + toast 消失 + 右栏关闭。
         await expect(page.getByText("这两处需与 Planner 确认。", { exact: false })).toBeVisible({
@@ -567,7 +636,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         });
         await settle(page);
 
-        // ② 消息头投递徽标（发送→Reviewer · @Planner · 抄送→3 人）：dock 关闭，聚焦消息本体。
+        // ② 消息头投递徽标（接收人 → Reviewer · @Planner · 抄送 → 3 人）：dock 关闭，聚焦消息本体。
         await page.getByTestId("message-delivery").first().scrollIntoViewIfNeeded();
         await waitForStableFrames(page);
         await shot(page, "02-delivery-header.png");

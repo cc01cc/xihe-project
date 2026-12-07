@@ -235,7 +235,7 @@ test.describe("PLAN-0659 T1.1 — run 分组渲染", () => {
         await captureEvidence(page, "t1.1-run-grouping-expanded");
     });
 
-    test("单 run 会话不分组：无 run 头、无缩进", async ({ page }) => {
+    test("单 run 会话也保留一个 run 头与分组容器", async ({ page }) => {
         await setupRunsRoute(page, SINGLE_RUN_SESSION_ID, [
             runSummary(
                 RUN_C,
@@ -250,8 +250,13 @@ test.describe("PLAN-0659 T1.1 — run 分组渲染", () => {
         await closeMonitorDockTab(page);
 
         await expect(page.getByTestId("message-item")).toHaveCount(2, { timeout: LONG_TIMEOUT_MS });
-        await expect(page.getByTestId("run-header"), "单 run 不增噪音").toHaveCount(0);
-        await expect(page.getByTestId("run-group-body").first()).not.toHaveClass(/border-l/);
+        // task-1893 起单 run 也是「一个 run 容器 + 一个 run 头」，不再走无头特例。
+        // 与 `RunGrouping.spec.ts` 的 `uses one run container...` 单测同口径。
+        const header = page.getByTestId("run-header");
+        await expect(header, "单 run 仍有一个 run 头").toHaveCount(1);
+        await expect(header).toHaveAttribute("data-run-id", RUN_C);
+        await expect(header).toHaveAttribute("data-run-status", "succeeded");
+        await expect(page.getByTestId("run-group-body").first()).toHaveClass(/border-l/);
 
         await captureEvidence(page, "t1.1-run-grouping-single");
     });

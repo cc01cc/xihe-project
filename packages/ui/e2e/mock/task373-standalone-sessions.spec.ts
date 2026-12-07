@@ -126,8 +126,7 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         const standaloneReadPromise = page.waitForRequest(
             (request) =>
                 request.method() === "GET" &&
-                new URL(request.url()).pathname ===
-                    `/api/v1/sessions/${STANDALONE_A}/messages`,
+                new URL(request.url()).pathname === `/api/v1/sessions/${STANDALONE_A}/messages`,
             { timeout: EXPECT_TIMEOUT_MS },
         );
         await page.getByTestId("sidebar-standalone-group").getByText("独立会话甲").click({
@@ -209,7 +208,7 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         });
     });
 
-    test("a user with no workspace but with standalone sessions is not told to create one", async ({
+    test("a user with no workspace can still open a standalone session from the picker", async ({
         page,
     }) => {
         await stubWorkspaces(page, []);
@@ -218,13 +217,19 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         });
         await page.goto("/workbench");
 
-        await expect(page.getByTestId("sidebar-standalone-group")).toBeVisible({
+        // task-1870 之后没有工作区的账号落在工作区选择器索引页；独立会话在
+        // `workspace-picker-standalone` 里继续可达，不再渲染无工作区侧栏分组。
+        // 工作区列表自身的空态（`workspace-picker-empty`）仍会出现，但它是 section 级
+        // 引导，不是页面级死路 —— 独立会话块在它上方且可点击，这就是本用例的判据。
+        await expect(page.getByTestId("workspace-picker-standalone")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("sidebar-empty-no-workspace")).toHaveCount(0);
-        await page.getByTestId("sidebar-standalone-group").getByText("只有独立会话").click({
-            timeout: ACTION_TIMEOUT_MS,
+        await expect(page.getByTestId("workspace-picker-empty")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
         });
+        await page
+            .getByTestId(`workspace-picker-standalone-item-${STANDALONE_A}`)
+            .click({ timeout: ACTION_TIMEOUT_MS });
         await expect(page).toHaveURL(new RegExp("/chat/" + STANDALONE_A), {
             timeout: EXPECT_TIMEOUT_MS,
         });

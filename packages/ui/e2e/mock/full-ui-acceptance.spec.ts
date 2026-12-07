@@ -298,11 +298,13 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await expect(result).toBeVisible();
         await result.scrollIntoViewIfNeeded();
         await expect(result).toBeInViewport();
-        // `pt-12` 从 `--spacing` 派生：D-1842 起栅格回到 Tailwind 默认 4px 步进，
-        // 12 × 4 = **48px**（3.5px 栅格时代是 42px，已随 `--spacing` 覆盖删除而消失）。
+        // task-2094 / 260f350bb：搜索入口已有独立的 `message-search-toolbar`（`h-9`），
+        // scroller 不再用 `pt-12` 给浮层让位 ⇒ 当前口径是 padding-top 0。判据保留
+        // 「搜索条在、结果在视口内」，只把过期的 48px 锚点改成真实结构。
+        await expect(page.getByTestId("message-search-toolbar")).toBeVisible();
         await expect(page.locator('[data-slot="message-scroller-content"]')).toHaveCSS(
             "padding-top",
-            "48px",
+            "0px",
         );
         await result
             .locator("..")

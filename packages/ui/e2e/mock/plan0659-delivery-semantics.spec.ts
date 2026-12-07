@@ -144,7 +144,9 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         expect(mentionClass).toContain("text-foreground");
         expect(mentionClass).toContain("border-border");
 
-        await expect(page.getByTestId("message-delivery-cc")).toContainText("抄送→");
+        // task-2094：投递行现在按 `抄送 → Viewer Three` 排版（箭头两侧留空格）。
+        // 只放宽空白，不弱化「抄送」与名单本身。
+        await expect(page.getByTestId("message-delivery-cc")).toContainText(/抄送\s*→/);
         await expect(page.getByTestId("message-delivery-cc")).toContainText("Viewer Three");
         // 三态去重：被 @ 的人不再出现在抄送名单里。
         await expect(page.getByTestId("message-delivery-cc")).not.toContainText("Member Two");
