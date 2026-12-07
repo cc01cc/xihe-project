@@ -98,6 +98,8 @@ export type {
     AgentPrincipalUpdateView,
     AgentTemplateSummary,
     AgentTemplateLayerResponse,
+    AgentTemplateVersionSummary,
+    AgentTemplateReferences,
 } from "./api/agentPrincipal";
 export type {
     WorkspaceAgentBinding,

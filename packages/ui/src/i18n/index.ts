@@ -43,6 +43,7 @@ import { messages as onboardingMessages } from "./messages/onboarding";
 import { messages as agentBindingsMessages } from "./messages/agentBindings";
 import { messages as agentPrincipalsMessages } from "./messages/agentPrincipals";
 import { messages as agentPrincipalDetailMessages } from "./messages/agentPrincipalDetail";
+import { messages as agentTemplatesMessages } from "./messages/agentTemplates";
 import { messages as credentialsMessages } from "./messages/credentials";
 import { messages as sessionSettingsMessages } from "./messages/sessionSettings";
 
@@ -141,6 +142,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: agentBindingsMessages },
     { bundle: agentPrincipalsMessages },
     { bundle: agentPrincipalDetailMessages },
+    { bundle: agentTemplatesMessages },
     { bundle: credentialsMessages },
     { bundle: sessionSettingsMessages },
 ];

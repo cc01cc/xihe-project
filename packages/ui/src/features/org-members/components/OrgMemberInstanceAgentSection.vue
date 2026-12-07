@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
 import {
     api,
     ApiError,
@@ -8,12 +9,23 @@ import {
     type ApiOrgUnitMember,
 } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { withErrorCode } from "../../../lib/errorMessages";
 import { useInstanceWriteGate } from "../../../composables/useInstanceWriteGate";
 import InstanceAgentSkillsDialog from "../../../components/resources/InstanceAgentSkillsDialog.vue";
 import AgentPrincipalDetailDrawer, {
     type AgentPrincipalDetail,
 } from "../../../components/settings/AgentPrincipalDetailDrawer.vue";
 import { Button } from "../../../components/ui/button";
+import { Input } from "../../../components/ui/input";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../../../components/ui/dialog";
+import { Label } from "../../../components/ui/label";
 
 /**
  * One Agent principal inside the organization-member detail.
@@ -24,18 +36,25 @@ import { Button } from "../../../components/ui/button";
  * endpoint.</p>
  */
 const props = defineProps<{ member: ApiOrgUnitMember }>();
+const emit = defineEmits<{ changed: [] }>();
 
 const { t } = useI18n();
-const { state: skillsGateState, retry: retrySkillsGate } =
-    useInstanceWriteGate("MANAGE_AGENT_PRINCIPALS");
+const { state: skillsGateState, retry: retrySkillsGate } = useInstanceWriteGate(
+    "MANAGE_AGENT_PRINCIPALS",
+);
 
-type SectionState = "loading" | "ready" | "missing" | "failed";
+type SectionState = "loading" | "ready" | "missing" | "failed" | "gate-denied" | "gate-error";
 
 const principalRow = ref<AgentPrincipalSummary | null>(null);
 const sectionState = ref<SectionState>("loading");
 const loadError = ref("");
 const detailOpen = ref(false);
 const skillsOpen = ref(false);
+const actionOpen = ref<"clone" | "save-as-template" | null>(null);
+const actionName = ref("");
+const actionDescription = ref("");
+const actionBusy = ref(false);
+const actionError = ref("");
 
 function isPrincipalNotFound(cause: unknown): boolean {
     return cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_NOT_FOUND";
@@ -58,6 +77,17 @@ async function loadAgent(): Promise<void> {
         logger.warn("Failed to load the Agent principal for the member detail", cause);
         loadError.value = t("orgMembers.agentAbilityError");
         sectionState.value = "failed";
+    }
+}
+
+function applyGateState(): void {
+    if (principalRow.value) return;
+    if (skillsGateState.value === "denied") {
+        sectionState.value = "gate-denied";
+    } else if (skillsGateState.value === "error") {
+        sectionState.value = "gate-error";
+    } else if (sectionState.value === "gate-denied" || sectionState.value === "gate-error") {
+        sectionState.value = "loading";
     }
 }
 
@@ -124,10 +154,74 @@ watch(
     },
     { immediate: true },
 );
+watch(skillsGateState, () => applyGateState(), { immediate: true });
+
+function openAction(kind: "clone" | "save-as-template"): void {
+    const row = principalRow.value;
+    if (!row || skillsGateState.value !== "allowed") return;
+    actionOpen.value = kind;
+    actionError.value = "";
+    actionName.value =
+        kind === "clone"
+            ? t("agentTemplates.cloneTitle")
+            : t("agentTemplates.saveAsTitle");
+    actionDescription.value = "";
+}
+
+onMounted(() => {
+    // The instance detail section may mount before the projection; the three-state gate owns retry.
+    void retrySkillsGate();
+});
+
+async function confirmAction(): Promise<void> {
+    const row = principalRow.value;
+    const kind = actionOpen.value;
+    if (!row || !kind || actionBusy.value) return;
+    if (skillsGateState.value !== "allowed") {
+        actionError.value = t("agentTemplates.actionForbidden");
+        return;
+    }
+    if (!actionName.value.trim()) {
+        actionError.value = t("agentTemplates.pickerRequired");
+        return;
+    }
+    actionBusy.value = true;
+    actionError.value = "";
+    try {
+        if (kind === "clone") {
+            const created = await api.cloneAgentPrincipal(row.principalId, {
+                mode: "runtime",
+                name: actionName.value.trim(),
+            });
+            toast.success(t("agentTemplates.cloneDone", { name: actionName.value }));
+            emit("changed");
+        } else {
+            const saved = await api.saveAgentPrincipalAsTemplate(row.principalId, {
+                name: actionName.value.trim(),
+                description: actionDescription.value.trim() || undefined,
+                scope: "user",
+            });
+            toast.success(
+                t("agentTemplates.saveAsDone", { name: saved.name ?? actionName.value }),
+            );
+        }
+        actionOpen.value = null;
+    } catch (cause) {
+        logger.warn("Agent template action failed", cause);
+        const code = cause instanceof ApiError ? cause.problem.code : "";
+        actionError.value = withErrorCode(t("agentTemplates.actionFailed"), code);
+    } finally {
+        actionBusy.value = false;
+    }
+}
 </script>
 
 <template>
-    <section class="border-t pt-4" data-testid="org-member-detail-instance-agent">
+<section
+        v-if="skillsGateState !== 'denied'"
+        class="border-t pt-4"
+        data-testid="org-member-detail-instance-agent"
+    >
         <h3 class="text-sm font-semibold">{{ t("orgMembers.agentAbilityTitle") }}</h3>
         <p class="mt-1 text-xs text-muted-foreground">
             {{ t("orgMembers.agentAbilityDesc") }}
@@ -155,6 +249,30 @@ watch(
             <p class="text-sm text-destructive">{{ loadError }}</p>
             <Button variant="outline" size="sm" @click="loadAgent">
                 {{ t("orgMembers.agentAbilityRetry") }}
+            </Button>
+        </div>
+        <p
+            v-else-if="sectionState === 'gate-denied'"
+            class="mt-2 text-sm text-muted-foreground"
+            data-testid="org-member-detail-instance-agent-gate-denied"
+        >
+            {{ t("agentTemplates.actionForbidden") }}
+        </p>
+        <div
+            v-else-if="sectionState === 'gate-error'"
+            class="mt-2 space-y-2"
+            data-testid="org-member-detail-instance-agent-gate-error"
+        >
+            <p class="text-sm text-muted-foreground">
+                {{ t("orgMembers.agentSkillsGateError") }}
+            </p>
+            <Button
+                variant="link"
+                size="sm"
+                class="h-auto p-0 text-xs"
+                @click="void retrySkillsGate()"
+            >
+                {{ t("orgMembers.agentWriteGateRetry") }}
             </Button>
         </div>
 
@@ -198,6 +316,26 @@ watch(
                     @click="detailOpen = true"
                 >
                     {{ t("orgMembers.agentAbilityDetail") }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="org-member-detail-agent-clone"
+                    :disabled="skillsGateState !== 'allowed'"
+                    @click="openAction('clone')"
+                >
+                    {{ t("agentTemplates.actionClone") }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="org-member-detail-agent-save-as-template"
+                    :disabled="skillsGateState !== 'allowed'"
+                    @click="openAction('save-as-template')"
+                >
+                    {{ t("agentTemplates.actionSaveAsTemplate") }}
                 </Button>
             </div>
             <p
@@ -250,4 +388,96 @@ watch(
         @update:open="detailOpen = $event"
         @changed="onDetailChanged"
     />
+    <Dialog
+        :open="actionOpen !== null"
+        @update:open="(open: boolean) => !open && (actionOpen = null)"
+    >
+        <DialogContent width="form" data-testid="agent-template-action-dialog">
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        actionOpen === "clone"
+                            ? t("agentTemplates.cloneTitle")
+                            : t("agentTemplates.saveAsTitle")
+                    }}
+                </DialogTitle>
+                <DialogDescription>
+                    {{
+                        actionOpen === "clone"
+                            ? t("agentTemplates.cloneDesc")
+                            : t("agentTemplates.saveAsDesc")
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <div class="space-y-3">
+                <div class="space-y-1">
+                    <Label for="agent-template-action-name">
+                        {{
+                            actionOpen === "clone"
+                                ? t("agentTemplates.cloneName")
+                                : t("agentTemplates.saveAsName")
+                        }}
+                    </Label>
+                    <Input
+                        id="agent-template-action-name"
+                        v-model="actionName"
+                        data-testid="agent-template-action-name"
+                        :disabled="actionBusy"
+                    />
+                </div>
+                <div v-if="actionOpen === 'save-as-template'" class="space-y-3">
+                    <div class="space-y-1">
+                        <Label for="agent-template-action-description">
+                            {{ t("agentTemplates.saveAsDescription") }}
+                        </Label>
+                        <Input
+                            id="agent-template-action-description"
+                            v-model="actionDescription"
+                            data-testid="agent-template-action-description"
+                            :disabled="actionBusy"
+                        />
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        {{ t("agentTemplates.saveAsScopeHint") }}
+                    </p>
+                </div>
+                <p
+                    class="rounded-md border border-amber-500/40 px-2 py-1 text-xs text-amber-700"
+                    data-testid="agent-template-action-no-copy"
+                >
+                    {{ t("agentTemplates.noCopyNotice") }}
+                </p>
+                <p
+                    v-if="actionError"
+                    class="font-mono text-xs break-words text-destructive"
+                    data-testid="agent-template-action-error"
+                >
+                    {{ actionError }}
+                </p>
+            </div>
+            <DialogFooter>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="actionBusy"
+                    data-testid="agent-template-action-cancel"
+                    @click="actionOpen = null"
+                >
+                    {{ t("agentTemplates.confirmCancel") }}
+                </Button>
+                <Button
+                    type="button"
+                    :disabled="actionBusy || !actionName.trim()"
+                    data-testid="agent-template-action-confirm"
+                    @click="void confirmAction()"
+                >
+                    {{
+                        actionOpen === "clone"
+                            ? t("agentTemplates.cloneConfirm")
+                            : t("agentTemplates.saveAsConfirm")
+                    }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

@@ -160,9 +160,22 @@ export interface AgentTemplateSummary {
     status?: string;
 }
 export interface AgentTemplateLayerResponse {
-    layer: "instance" | "user" | "workspace";
+    layer: "instance" | "user" | "workspace-default" | "workspace";
     workspaceId: string | null;
     templates: AgentTemplateSummary[];
+}
+/** task-1915: the template detail/history/reference read faces already live in CP. */
+export interface AgentTemplateVersionSummary {
+    id: string;
+    name: string;
+    version: number;
+    status: string;
+    updatedAt?: string;
+}
+export interface AgentTemplateReferences {
+    templateId: string;
+    count: number;
+    principalIds: string[];
 }
 export function normalizeWorkspaceAgentMemory(value: unknown): WorkspaceAgentMemory | null {
     const record = asRecord(value);
@@ -349,6 +362,21 @@ export const agentPrincipalApi = {
         if (layer === "workspace" && workspaceId) query.set("workspaceId", workspaceId);
         return request<AgentTemplateLayerResponse>(`/agent-templates?${query.toString()}`);
     },
+    getAgentTemplate(templateId: string): Promise<AgentTemplateSummary> {
+        return request<AgentTemplateSummary>(
+            `/agent-templates/${encodeURIComponent(templateId)}`,
+        );
+    },
+    getAgentTemplateVersions(templateId: string): Promise<AgentTemplateVersionSummary[]> {
+        return request<AgentTemplateVersionSummary[]>(
+            `/agent-templates/${encodeURIComponent(templateId)}/versions`,
+        );
+    },
+    getAgentTemplateReferences(templateId: string): Promise<AgentTemplateReferences> {
+        return request<AgentTemplateReferences>(
+            `/agent-templates/${encodeURIComponent(templateId)}/references`,
+        );
+    },
     createAgentPrincipal(input: AgentPrincipalCreateInput): Promise<AgentPrincipalCreateResponse> {
         const body: Record<string, unknown> = { name: input.name };
         if (input.templateId) body.templateId = input.templateId;
@@ -368,7 +396,7 @@ export const agentPrincipalApi = {
      */
     cloneAgentPrincipal(
         principalId: string,
-        input: { mode: "runtime" | "template"; name: string },
+        input: { mode: "runtime" | "template"; name: string; presetIds?: string[] },
     ): Promise<AgentPrincipalCreateResponse> {
         return request<AgentPrincipalCreateResponse>(
             `/agent-principals/${encodeURIComponent(principalId)}/clone`,
@@ -382,8 +410,8 @@ export const agentPrincipalApi = {
     saveAgentPrincipalAsTemplate(
         principalId: string,
         input: { name?: string; description?: string; scope?: string; scopeId?: string },
-    ): Promise<void> {
-        return request<void>(
+    ): Promise<AgentTemplateSummary> {
+        return request<AgentTemplateSummary>(
             `/agent-principals/${encodeURIComponent(principalId)}/save-as-template`,
             {
                 method: "POST",
