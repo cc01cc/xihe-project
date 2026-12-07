@@ -189,7 +189,7 @@ async function confirmAction(): Promise<void> {
     actionError.value = "";
     try {
         if (kind === "clone") {
-            const created = await api.cloneAgentPrincipal(row.principalId, {
+            await api.cloneAgentPrincipal(row.principalId, {
                 mode: "runtime",
                 name: actionName.value.trim(),
             });
@@ -361,14 +361,6 @@ async function confirmAction(): Promise<void> {
                 >
                     {{ t("orgMembers.agentWriteGateRetry") }}
                 </Button>
-            </p>
-            <p
-                v-else-if="skillsGateState === 'denied'"
-                class="mt-2 text-xs text-muted-foreground"
-                data-testid="org-member-detail-agent-skills-gate"
-                data-gate-state="denied"
-            >
-                {{ t("orgMembers.agentSkillsForbidden") }}
             </p>
         </template>
     </section>
