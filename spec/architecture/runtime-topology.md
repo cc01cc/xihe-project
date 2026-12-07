@@ -7,6 +7,7 @@
 > Profile：`architecture`；Owner：Runtime owner；
 > 消费者：CP Workspace/Job owner、Agent tool path、UI Workspace、Security capability owner、审查者；
 > 来源：PLAN-0389（用户指示补充）；更新：2026-12-01。
+> 跨域持久状态、所有权与生命周期矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
 
 ## 1. 范围
 

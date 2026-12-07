@@ -2,8 +2,9 @@
 
 > 契约状态：`active`；实现状态：`partial`。
 > Owner：launcher/manager；消费者：CP、installer、UI、support bundle。
-> 来源：D-2000/D-2001；基线：A03 `b8a6e792`；更新：2026-12-04。
+> 来源：D-2000/D-2001；基线：A03 `b08af07ec`；更新：2026-12-08。
 > 本文只冻结实例身份、cache、backup-v1、升级失败和边界；实现细节由各实施卡承担。
+> 跨域持久状态、所有权、失败与兼容性矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
 
 ## 1. 实例身份
 
@@ -37,7 +38,9 @@
 
 - 共享 cache 根为 `%LOCALAPPDATA%\Xihe\runtimes`。
 - 物理目录按 `{app,pgsql,node,mxc}/<version>` 并列保存多个版本。
-- 实例 manifest 固定 `appVersion`、`pgVersion`、`nodeVersion`、`mxcVersion` 和 `dbSchemaVersion`。
+- 实例 manifest 固定 `appVersion`、`pgVersion`、`nodeVersion`、`mxcVersion`。
+- `dbSchemaVersion` 当前由 manager 状态与 backup-v1 manifest 记录，不在 `instance.json`；
+  是否把它加入 manifest 仍待 D-2000/D-2001 口径收口（见 `mvp-state-ownership.md` OPEN-01）。
 - 活跃实例只能使用 manifest 指向的当前 app/PG 版本。
 - 不同 app/PG 版本的实例不得同时运行；启动探测发现版本混跑必须拒绝。
 - 旧版本目录可以保留；删除必须扫描实例引用，不能被实例内进程直接删除。
