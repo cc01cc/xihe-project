@@ -1900,6 +1900,51 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
+    // task-1867：durable layout preferences are their own resource; the shell reads both
+    // scopes on every mount. The contract says a missing row returns the default view
+    // (revision=0) and never 404, so answer that shape instead of falling to the
+    // "no mock route claimed this URL" 404 gate.
+    await page.route(/\/api\/v1\/user-layouts\/global(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: "global",
+                workspaceId: null,
+                navWidth: null,
+                treeWidth: null,
+                dockWidth: null,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+                revision: 0,
+            }),
+        });
+    });
+    await page.route(/\/api\/v1\/user-layouts\/workspaces\/[^/]+(?:\?.*)?$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const workspaceId = new URL(route.request().url()).pathname.split("/").at(-1);
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                scope: "workspace",
+                workspaceId,
+                navWidth: null,
+                treeWidth: null,
+                dockWidth: null,
+                orgTreeWidth: null,
+                sessionOrder: [],
+                pinnedPanelViews: [],
+                mainFloorHintShown: false,
+                schemaVersion: 1,
+                revision: 0,
+            }),
+        });
+    });
     // task-1429：原来用 glob，`…/agents?includeBindable=true` 匹配不上（glob 要匹配整条 URL），
     // 于是残差里这条被记 47 次未桩。改用带可选查询串的 regex。
     // 形状：`WorkspaceAgentListResponse.agents`（openapi.yaml:8545 / controller listWorkspaceAgents）；
@@ -2434,6 +2479,14 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({ tasks: [] }),
+            });
+            return;
+        }
+        if (parts.at(-1) === "tools" && route.request().method() === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify([]),
             });
             return;
         }

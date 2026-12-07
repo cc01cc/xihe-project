@@ -3,6 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { BaseModalPage } from "../page-objects/BaseModalPage";
 import { expectPlatformScreenshot } from "../helpers/visual";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 test.describe("BaseModal", () => {
     // task-174：截图必须是用例**最后一步**，否则 `expectPlatformScreenshot` 在非 linux 平台
@@ -13,7 +14,6 @@ test.describe("BaseModal", () => {
         // `/auth/me`、`/user-events` 等真实请求并吃 401（门禁接上后才暴露）。
         await setupMockAuth(page);
         await page.goto("/workspace");
-        await page.waitForLoadState("load");
 
         // Open modal by injecting markup that mimics BaseModal.vue behavior
         await page.evaluate(() => {
@@ -36,6 +36,7 @@ test.describe("BaseModal", () => {
 
     test("renders the open modal (visual baseline)", async ({ page }) => {
         await openInjectedModal(page);
+        await waitForStableFrames(page);
         // 视觉基线 `base-modal-open.png`：本条在 linux 上比对，其他平台记 skipped（task-174）。
         await expectPlatformScreenshot(page, "base-modal-open.png");
     });

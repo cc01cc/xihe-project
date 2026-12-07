@@ -214,9 +214,10 @@ async function walk(
 
 test.describe("task-1751 newcomer walkthrough", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
-    test.setTimeout(180_000);
 
     test("entry surfaces", async ({ page }) => {
+        // timeout-exempt: three entry routes plus full-page screenshots in a headed browser
+        test.setTimeout(60_000);
         mkdirSync(SHOTS_DIR, { recursive: true });
         const results: SurfaceResult[] = [];
         for (const [name, route, expected] of [
@@ -270,6 +271,8 @@ test.describe("task-1751 newcomer walkthrough", () => {
     });
 
     test("authenticated surfaces", async ({ page }) => {
+        // timeout-exempt: 20+ authenticated surfaces captured serially in one headed run
+        test.setTimeout(60_000);
         mkdirSync(SHOTS_DIR, { recursive: true });
         await installWalkthroughFixtures(page);
         const results: SurfaceResult[] = [];
@@ -312,6 +315,8 @@ test.describe("task-1751 newcomer walkthrough", () => {
     });
 
     test("key controls and navigation", async ({ page }) => {
+        // timeout-exempt: keyboard and pointer control sweep plus screenshots in a headed run
+        test.setTimeout(60_000);
         mkdirSync(SHOTS_DIR, { recursive: true });
         await installWalkthroughFixtures(page);
         const log: ClickRecorder = { clicks: [] };
@@ -370,7 +375,7 @@ test.describe("task-1751 newcomer walkthrough", () => {
                 .first();
             if (await saveButton.isVisible().catch(() => false)) {
                 await saveButton.click();
-                await page.waitForTimeout(250);
+                await expect(page.getByTestId("settings-domain-view")).toBeVisible();
             }
             await expect(page.getByTestId("settings-domain-view")).toBeVisible();
         });

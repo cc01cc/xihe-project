@@ -49,6 +49,16 @@ test.describe("Chat", () => {
                 });
             },
         );
+        await page.addInitScript((workspaceId) => {
+            localStorage.setItem(
+                "xihe-workspace",
+                JSON.stringify({
+                    id: workspaceId,
+                    name: "Workspace 1",
+                    workspaceRole: "WS_OWNER",
+                }),
+            );
+        }, "11111111-1111-4111-8111-111111111111");
     });
 
     test("empty chat page renders correctly", async ({ page }) => {
@@ -107,14 +117,35 @@ test.describe("Chat", () => {
     test("shows session in sidebar after creating new chat", async ({ page }) => {
         await setupMockSessions(page, { createSession: true });
         await page.goto("/workspace");
+        await page
+            .getByTestId("workspace-picker-item-11111111-1111-4111-8111-111111111111")
+            .click();
+        await expect(page).toHaveURL(
+            (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
+        );
+
+        const groupToggle = page.getByTestId(
+            "sidebar-workspace-group-toggle-11111111-1111-4111-8111-111111111111",
+        );
+        await expect(groupToggle).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await groupToggle.click();
 
         // task-1441：工作区行「＋新建会话」是常显、一步直达的入口；搜索行旧菜单已退场。
         await page
             .getByTestId("sidebar-workspace-group-new-11111111-1111-4111-8111-111111111111")
             .click();
 
-        const sessionItem = page.locator('[class*="group"]').first();
-        await expect(sessionItem).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(page).toHaveURL(
+            (url) =>
+                url.pathname === "/workbench/11111111-1111-4111-8111-111111111111" ||
+                /\/(workbench\/11111111-1111-4111-8111-111111111111\/session\/|chat\/)/.test(
+                    url.pathname,
+                ),
+            { timeout: EXPECT_TIMEOUT_MS },
+        );
+        await expect(
+            page.getByTestId("sidebar-session-list").getByTestId("session-item"),
+        ).toHaveCount(1, { timeout: EXPECT_TIMEOUT_MS });
     });
 
     test("shows sidebar with server sessions", async ({ page }) => {
@@ -140,6 +171,17 @@ test.describe("Chat", () => {
         await setupMockSessions(page);
 
         await page.goto("/workspace");
+        await page
+            .getByTestId("workspace-picker-item-11111111-1111-4111-8111-111111111111")
+            .click();
+        await expect(page).toHaveURL(
+            (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
+        );
+        const groupToggle = page.getByTestId(
+            "sidebar-workspace-group-toggle-11111111-1111-4111-8111-111111111111",
+        );
+        await expect(groupToggle).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await groupToggle.click();
         // task-352：空态文案已从「暂无会话」改成「这个工作区暂无会话」，且判据应钉 testid
         // （`sidebar-empty-no-session` = 分组展开但该组无会话），不再钉文案 —— 文案改一次就红一次。
         await expect(page.getByTestId("sidebar-empty-no-session")).toBeVisible({

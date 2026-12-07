@@ -1,12 +1,12 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 test.describe("Toast notifications", () => {
     test.beforeEach(async ({ page }) => {
         await setupMockAuth(page);
         await page.goto("/workspace");
-        await page.waitForLoadState("load");
     });
 
     test("renders toast container on page", async ({ page }) => {
@@ -17,7 +17,9 @@ test.describe("Toast notifications", () => {
     test("displays success toast and captures snapshot", async ({ page }) => {
         // Inject toast elements directly to simulate display
         await page.evaluate(() => {
+            document.getElementById("injected-toast-container")?.remove();
             const container = document.createElement("div");
+            container.id = "injected-toast-container";
             container.setAttribute("aria-live", "polite");
             container.className = "fixed bottom-4 right-4 z-[9999] flex flex-col-reverse gap-2";
             const toast = document.createElement("div");
@@ -27,13 +29,18 @@ test.describe("Toast notifications", () => {
             container.appendChild(toast);
             document.body.appendChild(container);
         });
-        await page.waitForTimeout(300);
+        await expect(page.locator("#injected-toast-container")).toContainText(
+            "File saved successfully",
+        );
+        await waitForStableFrames(page);
         await expectPlatformScreenshot(page, "toast-success.png");
     });
 
     test("displays error toast and captures snapshot", async ({ page }) => {
         await page.evaluate(() => {
+            document.getElementById("injected-toast-container")?.remove();
             const container = document.createElement("div");
+            container.id = "injected-toast-container";
             container.setAttribute("aria-live", "polite");
             container.className = "fixed bottom-4 right-4 z-[9999] flex flex-col-reverse gap-2";
             const toast = document.createElement("div");
@@ -43,13 +50,18 @@ test.describe("Toast notifications", () => {
             container.appendChild(toast);
             document.body.appendChild(container);
         });
-        await page.waitForTimeout(300);
+        await expect(page.locator("#injected-toast-container")).toContainText(
+            "Connection failed. Please try again.",
+        );
+        await waitForStableFrames(page);
         await expectPlatformScreenshot(page, "toast-error.png");
     });
 
     test("displays warning toast and captures snapshot", async ({ page }) => {
         await page.evaluate(() => {
+            document.getElementById("injected-toast-container")?.remove();
             const container = document.createElement("div");
+            container.id = "injected-toast-container";
             container.setAttribute("aria-live", "polite");
             container.className = "fixed bottom-4 right-4 z-[9999] flex flex-col-reverse gap-2";
             const toast = document.createElement("div");
@@ -59,7 +71,10 @@ test.describe("Toast notifications", () => {
             container.appendChild(toast);
             document.body.appendChild(container);
         });
-        await page.waitForTimeout(300);
+        await expect(page.locator("#injected-toast-container")).toContainText(
+            "Storage space is running low",
+        );
+        await waitForStableFrames(page);
         await expectPlatformScreenshot(page, "toast-warning.png");
     });
 });

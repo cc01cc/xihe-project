@@ -26,6 +26,7 @@ import {
     TEST_TIMEOUT_MS,
 } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 const DEMO = process.env.XIHE_E2E_DEMO === "1";
 const SHOT_DIR = process.env.XIHE_E2E_DEMO_DIR ?? "";
@@ -459,7 +460,7 @@ async function settle(page: Page): Promise<void> {
     if (overflow.scrollWidth > overflow.innerWidth) {
         console.log(`[demo] HORIZONTAL_OVERFLOW ${JSON.stringify(overflow)}`);
     }
-    await page.waitForTimeout(300);
+    await waitForStableFrames(page);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -551,7 +552,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
 
         // ① 输入区 TO/CC chips（同框：成员面板 + 3 个 CC + TO 单选）。
         await page.getByTestId("chat-input").scrollIntoViewIfNeeded();
-        await page.waitForTimeout(300);
+        await waitForStableFrames(page);
         await shot(page, "01-to-cc-chips.png");
 
         await page.getByTestId("chat-send-button").click();
@@ -568,7 +569,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
 
         // ② 消息头投递徽标（发送→Reviewer · @Planner · 抄送→3 人）：dock 关闭，聚焦消息本体。
         await page.getByTestId("message-delivery").first().scrollIntoViewIfNeeded();
-        await page.waitForTimeout(300);
+        await waitForStableFrames(page);
         await shot(page, "02-delivery-header.png");
 
         // ③ 成员面板（A 方案：2 人类 + 4 agent 同框）
@@ -585,7 +586,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await page.waitForTimeout(400);
+        await waitForStableFrames(page);
         await shot(page, "03-members-panel.png");
 
         // 卡主视觉（v4）：收起会话列表侧栏（用户裁定"左栏不是核心"）+ 成员面板 + 底部
@@ -596,7 +597,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         await pickCc(page, "林小满");
         await page.getByTestId("chat-input").fill("@Planner 排期也一起看一眼。");
         await page.getByTestId("dock-tab-close-members").click();
-        await page.waitForTimeout(300);
+        await waitForStableFrames(page);
 
         // ④ run 分组 + actor 徽标：再以 Planner 身份发言，形成两个 run / 两个主体。
         await pickTo(page, "Planner");
@@ -619,7 +620,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         // ④ 构图：贴底（run2 完整 + run1 的 actor 工具行在顶部，两个 actor 徽标同屏）。
         await page.mouse.move(720, 420);
         await page.mouse.wheel(0, 1600);
-        await page.waitForTimeout(400);
+        await waitForStableFrames(page);
         await shot(page, "04-run-grouping-actor.png");
 
         // 卡主视觉（v4）：两个 run 都已生成 ⇒ 聊天区有内容；成员面板 + 底部「发送/抄送」chips 同框。
@@ -636,7 +637,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
         await page.addStyleTag({
             content: '[data-testid="sidebar"],[data-testid="global-rail"]{display:none!important}',
         });
-        await page.waitForTimeout(400);
+        await waitForStableFrames(page);
         await page.screenshot({ path: join(SHOT_DIR, "06-card-visual.png"), scale: "device" });
     });
 
@@ -671,7 +672,7 @@ test.describe("X 演示截图（mock 数据 + 12630 develop 真组件）", () =>
             dagScroll.scrollWidth,
             `DAG 横向滚动: ${JSON.stringify(dagScroll)}`,
         ).toBeLessThanOrEqual(dagScroll.clientWidth);
-        await page.waitForTimeout(400);
+        await waitForStableFrames(page);
         await shot(page, "05-delegation-dag.png");
     });
 });

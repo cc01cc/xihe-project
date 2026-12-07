@@ -25,7 +25,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubSessionProjections } from "./helpers/session-projections";
 import type { Page } from "@playwright/test";
-import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
+import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 const SESSION_ID = "bl329-long-session";
 const MESSAGE_COUNT = 2_000;
@@ -118,6 +118,47 @@ async function settleAtEnd(page: Page): Promise<void> {
     });
 }
 
+async function settleScrollPosition(page: Page, target: "middle" | "top"): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate((position) => {
+                    const scroller =
+                        document.querySelector('[data-testid="message-scroller-viewport"]') ??
+                        document.querySelector('[data-testid="message-list"]');
+                    if (!scroller) return false;
+                    return position === "top" ? scroller.scrollTop <= 1 : scroller.scrollTop > 0;
+                }, target),
+            { timeout: ACTION_TIMEOUT_MS },
+        )
+        .toBe(true);
+    await page.evaluate(async () => {
+        const scroller =
+            document.querySelector('[data-testid="message-scroller-viewport"]') ??
+            document.querySelector('[data-testid="message-list"]');
+        if (!scroller) throw new Error("message scroller not found");
+        let stableFrames = 0;
+        const deadline = performance.now() + 10_000;
+        while (performance.now() < deadline) {
+            const before = {
+                top: scroller.scrollTop,
+                rows: document.querySelectorAll('[data-testid="message-item"]').length,
+            };
+            await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            );
+            const after = {
+                top: scroller.scrollTop,
+                rows: document.querySelectorAll('[data-testid="message-item"]').length,
+            };
+            stableFrames =
+                before.top === after.top && before.rows === after.rows ? stableFrames + 1 : 0;
+            if (stableFrames >= 2) return;
+        }
+        throw new Error("message viewport did not settle after scrolling");
+    });
+}
+
 /** 失败时给实测值 + 阈值两个数。 */
 function expectWithinBudget(label: string, actual: number, threshold: number) {
     expect(actual, `${label}：实测 ${actual}，阈值 ≤${threshold}`).toBeLessThanOrEqual(threshold);
@@ -168,9 +209,13 @@ test.describe("BL-329 长会话窗口化预算", () => {
             const scroller =
                 document.querySelector('[data-testid="message-scroller-viewport"]') ??
                 document.querySelector('[data-testid="message-list"]');
-            if (scroller) scroller.scrollTop = Math.floor(scroller.scrollHeight / 2);
+            if (!scroller) return;
+            // 本用例注释已写明：必须先用真实 wheel 事件打断「跟随到底部」语义，再定位；
+            // 否则程序化 scrollTop 会被跟随逻辑立刻拽回底部，中部窗口永远采不到。
+            scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+            scroller.scrollTop = Math.floor(scroller.scrollHeight / 2);
         });
-        await page.waitForTimeout(500);
+        await settleScrollPosition(page, "middle");
         const atMiddle = await measure(page);
         expectWithinBudget("渲染行数（滚到中部）", atMiddle.renderedRows, BUDGET.renderedRows);
 
@@ -212,7 +257,7 @@ test.describe("BL-329 长会话窗口化预算", () => {
                 document.querySelector('[data-testid="message-list"]');
             if (scroller) scroller.scrollTop = 0;
         });
-        await page.waitForTimeout(500);
+        await settleScrollPosition(page, "top");
         // 首屏使用 last-anchor，冷测量窗口只有 7 行；滚到中部完成行高热测量后才稳定为
         // 12 行左右。拿冷窗口和热窗口比会制造假回归，所以先完成一次热到底取样。
         await settleAtEnd(page);
@@ -227,7 +272,7 @@ test.describe("BL-329 长会话窗口化预算", () => {
                 document.querySelector('[data-testid="message-list"]');
             if (scroller) scroller.scrollTop = 0;
         });
-        await page.waitForTimeout(500);
+        await settleScrollPosition(page, "top");
         await settleAtEnd(page);
         const secondEnd = await measure(page);
 

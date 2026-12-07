@@ -42,11 +42,11 @@ export interface FrameSample {
 /** 等一帧被真正合成 + 所有动画收敛。 */
 export async function waitForSettledLayout(
     page: Page,
-    { timeoutMs = 8000, pollMs = 50 }: { timeoutMs?: number; pollMs?: number } = {},
+    { timeoutMs = 8000 }: { timeoutMs?: number } = {},
 ): Promise<FrameGateResult> {
-    const deadline = Date.now() + timeoutMs;
     let forcedShots = 0;
-    while (Date.now() < deadline) {
+    const deadline = performance.now() + timeoutMs;
+    while (performance.now() < deadline) {
         const running = await page.evaluate(
             () => document.getAnimations().filter((a) => a.playState === "running").length,
         );
@@ -56,7 +56,12 @@ export async function waitForSettledLayout(
             await page.screenshot();
             forcedShots += 1;
         }
-        await page.waitForTimeout(pollMs);
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+                ),
+        );
     }
     const finishedByForce = await page.evaluate(() => {
         const anims = document.getAnimations().filter((a) => a.playState === "running");
@@ -145,4 +150,54 @@ export async function readFrameSamples(page: Page): Promise<FrameSample[]> {
         const raw = store[key];
         return Array.isArray(raw) ? (raw as unknown[]) : [];
     }, FRAME_SAMPLES_KEY)) as FrameSample[];
+}
+
+/**
+ * 等 UI 在连续两帧内不再变化（指针/键盘/异步写入之后的截图前置）。
+ *
+ * <p>为什么不是墙钟 sleep：固定毫秒要么掩盖竞态、要么在慢机上假红。这里用
+ * `requestAnimationFrame` 双帧 + 可选的 DOM 快照比较，超时才失败。调用方必须给出
+ * 一个**有语义的观察面**（例如 DOM 节点数、`innerText` 或滚动位置），不能用空探针。</p>
+ */
+export async function waitForStableFrames(
+    page: Page,
+    {
+        timeoutMs = 5000,
+        stableFrames = 2,
+        read = "text",
+    }: {
+        timeoutMs?: number;
+        stableFrames?: number;
+        read?: "text" | "scroll";
+    } = {},
+): Promise<void> {
+    await page.evaluate(
+        async ({ timeoutMs: limit, stableFrames: required, read: mode }) => {
+            const snapshot = (): string => {
+                if (mode === "scroll") {
+                    const scroller =
+                        document.querySelector('[data-testid="message-scroller-viewport"]') ??
+                        document.querySelector('[data-testid="message-list"]');
+                    return scroller
+                        ? `${scroller.scrollTop}:${scroller.scrollHeight}:${scroller.clientHeight}`
+                        : "no-scroller";
+                }
+                return document.body.textContent ?? "";
+            };
+            let stable = 0;
+            let previous = snapshot();
+            const deadline = performance.now() + limit;
+            while (performance.now() < deadline) {
+                await new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+                );
+                const current = snapshot();
+                stable = current === previous ? stable + 1 : 0;
+                previous = current;
+                if (stable >= required) return;
+            }
+            throw new Error("UI did not stabilize within the frame budget");
+        },
+        { timeoutMs, stableFrames, read },
+    );
 }

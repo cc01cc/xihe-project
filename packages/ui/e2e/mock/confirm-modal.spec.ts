@@ -1,6 +1,7 @@
-import { test } from "./helpers/mock-test";
+import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
+import { waitForStableFrames } from "../helpers/frame-gate";
 
 test.describe("ConfirmModal", () => {
     test.beforeEach(async ({ page }) => {
@@ -10,7 +11,6 @@ test.describe("ConfirmModal", () => {
 
     test("renders confirm dialog and captures snapshot", async ({ page }) => {
         await page.goto("/workspace");
-        await page.waitForLoadState("load");
 
         await page.evaluate(() => {
             const div = document.createElement("div");
@@ -29,7 +29,8 @@ test.describe("ConfirmModal", () => {
       `;
             document.body.appendChild(div);
         });
-        await page.waitForTimeout(300);
+        await expect(page.getByText('Delete "main.ts"? This cannot be undone.')).toBeVisible();
+        await waitForStableFrames(page);
         await expectPlatformScreenshot(page, "confirm-modal-delete.png");
     });
 });

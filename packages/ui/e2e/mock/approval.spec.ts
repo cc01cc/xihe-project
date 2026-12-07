@@ -559,10 +559,14 @@ test.describe("Chat approval flow", () => {
 
     test("busy guard prevents duplicate submissions", async ({ page }) => {
         const calls: Array<Record<string, unknown>> = [];
+        let releaseDecision: () => void = () => undefined;
+        const decisionHeld = new Promise<void>((release) => {
+            releaseDecision = release;
+        });
         await page.route("**/api/v1/chat/approvals/**", async (route) => {
             const payload = route.request().postDataJSON() as Record<string, unknown> | null;
             calls.push(payload ?? {});
-            await page.waitForTimeout(400);
+            await decisionHeld;
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
@@ -578,6 +582,7 @@ test.describe("Chat approval flow", () => {
         const approveButton = dialog.locator('[data-testid="approval-approve"]');
         await approveButton.click();
         await expect(approveButton).toBeDisabled();
+        releaseDecision();
         await expect(dialog).toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
         expect(calls).toEqual([{ decision: "once" }]);
     });
