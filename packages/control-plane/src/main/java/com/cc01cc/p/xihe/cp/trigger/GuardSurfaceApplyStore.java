@@ -116,6 +116,33 @@ public class GuardSurfaceApplyStore {
                 """, ROW, runId, size);
     }
 
+    /** One apply row by id, applied or reverted. */
+    public Optional<GuardSurfaceApplyRecord> find(UUID id) {
+        return jdbc.query("""
+                SELECT id, workspace_id, run_id, session_id, delivery_id, guard_principal_id,
+                       advisor_kind, surface, event_type, grant_refs::text AS grant_refs,
+                       before_doc::text AS before_doc, after_doc::text AS after_doc,
+                       status, reason, applied_at, reverted_at
+                FROM guard_surface_applications
+                WHERE id = ?
+                """, ROW, id).stream().findFirst();
+    }
+
+    /** The still-effective applies of one workspace, newest first, bounded. */
+    public List<GuardSurfaceApplyRecord> appliedForWorkspace(UUID workspaceId, int limit) {
+        int size = limit <= 0 ? 20 : Math.min(limit, 200);
+        return jdbc.query("""
+                SELECT id, workspace_id, run_id, session_id, delivery_id, guard_principal_id,
+                       advisor_kind, surface, event_type, grant_refs::text AS grant_refs,
+                       before_doc::text AS before_doc, after_doc::text AS after_doc,
+                       status, reason, applied_at, reverted_at
+                FROM guard_surface_applications
+                WHERE workspace_id = ? AND status = 'applied'
+                ORDER BY applied_at DESC, id DESC
+                LIMIT ?
+                """, ROW, workspaceId, size);
+    }
+
     /**
      * Marks one apply reverted. Returns {@code true} only when this call flipped the row; a second
      * revert or an unknown id answers {@code false}, so the caller can tell "reverted now" from
