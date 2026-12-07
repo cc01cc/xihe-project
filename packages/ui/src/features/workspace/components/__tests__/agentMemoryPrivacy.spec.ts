@@ -175,7 +175,7 @@ describe("task-1918 agent memory privacy partitions", () => {
         expect(others.attributes("aria-disabled")).toBe("true");
         expect(wrapper.find('[data-testid="agent-memory-item-other"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="agent-memory-others-disabled-reason"]').text()).toContain(
-            "没有正文读接口",
+            "不提供正文内容",
         );
 
         await others.trigger("click");
@@ -192,7 +192,7 @@ describe("task-1918 agent memory privacy partitions", () => {
         expect(disclosure).toContain("Owner");
         expect(disclosure).toContain("代当前用户操作");
         expect(disclosure).toContain("Owner 仅治理元数据");
-        expect(disclosure).toContain("契约未声明");
+        expect(disclosure).toContain("保留期限尚未确定");
         expect(disclosure).not.toContain(ownShared.content);
     });
 

@@ -172,7 +172,8 @@ describe("task-1814 附件条可读性", () => {
         const name = wrapper.get('[data-testid="attachment-name"]');
         expect(name.text()).toBe(longName);
         expect(name.attributes("title")).toBe(longName);
-        expect(name.classes()).toContain("truncate");
+        expect(name.classes()).toContain("whitespace-normal");
+        expect(name.classes()).toContain("break-words");
 
         const meta = wrapper.get('[data-testid="attachment-meta"]').text();
         expect(meta).toContain("TSV");

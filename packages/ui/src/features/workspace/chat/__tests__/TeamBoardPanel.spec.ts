@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { i18n } from "../../../../i18n";
+import { shortId } from "../../../../lib/shortId";
 import type { ApiTeamTask } from "../../../../composables/api";
 import { normalizeTeamTaskProjection } from "../teamTasks";
 import TeamBoardPanel from "../components/TeamBoardPanel.vue";
@@ -264,6 +265,6 @@ describe("TeamBoardPanel", () => {
                     '[data-testid="team-board-blocked-by-item-ffffffff-ffff-4fff-8fff-ffffffffffff"]',
                 )
                 .text(),
-        ).toContain("ffffffff");
+        ).toContain(shortId("ffffffff-ffff-4fff-8fff-ffffffffffff"));
     });
 });

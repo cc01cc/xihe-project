@@ -100,7 +100,7 @@ describe("task-81 P1-1 未订阅态", () => {
         const w = await mountBar();
         expect(stateOf(w)).toBe("unsubscribed");
         const text = w.find('[data-testid="workspace-status-connection"]').text();
-        expect(text, "要读出「本页没订阅」这个中性事实").toBe("本页未订阅文件事件");
+        expect(text, "要读出「本页没订阅」这个中性事实").toBe("本页未订阅工作区文件事件");
         expect(text).not.toContain("未连接");
         const dot = dotOf(w);
         expect(dot, "不得用琥珀（那是进行中）").not.toContain("amber");

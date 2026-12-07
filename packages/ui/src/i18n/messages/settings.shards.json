@@ -2,7 +2,7 @@
     "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填。禁止手改键清单。",
     "domain": "settings",
     "root": "settings",
-    "expectedLeaves": 1511,
+    "expectedLeaves": 1513,
     "source": "settings.ts",
     "groups": [
         {
@@ -56,7 +56,6 @@
                 "llmInstanceSaved",
                 "llmInstanceCleared",
                 "llmInstanceSaveFailed",
-                "mcpCatalog",
                 "providerHub"
             ]
         },
@@ -530,8 +529,8 @@
         },
         {
             "file": "settings-mcp-proxy",
-            "family": "实例 MCP 运行时下载代理设置",
-            "keys": ["downloadProxy"]
+            "family": "实例 MCP 推荐目录与运行时下载代理设置",
+            "keys": ["downloadProxy", "mcpCatalog"]
         },
         {
             "file": "settings-observability",

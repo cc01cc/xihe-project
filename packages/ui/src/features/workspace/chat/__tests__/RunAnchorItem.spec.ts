@@ -127,7 +127,7 @@ describe("RunAnchorItem (task-1 derived anchor)", () => {
 
     it("previews the child session through the shared popover without nesting links", () => {
         const wrapper = mountItem(anchor());
-        expect(wrapper.find('[data-slot="hover-card-trigger"]').exists()).toBe(true);
+        expect(wrapper.find('[data-slot="popover-trigger"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="run-anchor-open"] a').exists()).toBe(false);
         expect(wrapper.findAll("a")).toHaveLength(1);
     });

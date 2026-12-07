@@ -103,7 +103,7 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
         );
     });
 
-    it("falls back to the generic wording when several layers feed the domain", () => {
+    it("names every contributing layer when several layers feed the domain", () => {
         const wrapper = mountSummary({
             layer: "workspace",
             meta: {
@@ -112,7 +112,7 @@ describe("ConfigDomainSummary (PLAN-0752 T3.5)", () => {
             },
         });
         expect(wrapper.find('[data-testid="config-domain-summary-text-agent-config"]').text()).toBe(
-            "2 项由上层设定",
+            "2 项由实例层 / 环境变量设定",
         );
     });
 

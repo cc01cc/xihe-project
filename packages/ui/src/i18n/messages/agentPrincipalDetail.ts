@@ -158,13 +158,13 @@ export const messages = {
             policyBreakGlassDesc:
                 "每次读取都必须填写原因并通过 AGENT_OWNER_BREAK_GLASS；审计与通知不可关闭。",
             policyUnknown: "策略未知",
-            policyUnknownDesc: "当前主体读面没有携带内容可见性策略，因此不能判断正文可见范围。",
+            policyUnknownDesc: "当前主体没有提供内容可见性设置，因此无法判断正文可见范围。",
             proxyLabel: "代决 / 代读",
             proxyActive: "当前有代操作",
             proxyInactive: "当前无代读",
             proxyReadActive: "代读：该主体按被授权用户分区运行。",
             proxyDecisionUnknown:
-                "代决状态无法从治理摘要读取：决策守卫画像在 HEAD 没有 HTTP 读面，因此这里不宣称「没有代决」。",
+                "无法从治理摘要读取代决状态：当前版本没有决策守卫画像的查询接口，因此这里不显示「没有代决」。",
             bindingLabel: "工作区绑定",
             bindingBound: "已绑定到当前工作区",
             bindingUnbound: "未绑定到当前工作区",
@@ -391,7 +391,7 @@ export const messages = {
             proxyInactive: "No proxy read",
             proxyReadActive: "Proxy read: this Agent runs in an authorized user's partition.",
             proxyDecisionUnknown:
-                "Proxy-decision state is not readable from the governance summary: the decision-guard profile store has no HTTP read face on HEAD, so this page never claims there is no proxy decision.",
+                "Proxy-decision state cannot be read from the governance summary: the current build has no query endpoint for decision-guard profiles, so this page does not claim that no proxy decision exists.",
             bindingLabel: "Workspace binding",
             bindingBound: "Bound to this workspace",
             bindingUnbound: "Not bound to this workspace",
@@ -403,7 +403,7 @@ export const messages = {
             delegatedCount: "{count} in total, {direct} delegated directly",
             redactedHint:
                 "{count} session(s) are unreadable to you: they stay counted but expose no title or run summary.",
-            runsTitle: "Run summaries",
+            runsTitle: "Execution summaries",
             runsEmpty: "No run summary is available for the sessions you can read.",
             runColumnStatus: "Status",
             runColumnTrigger: "Trigger",

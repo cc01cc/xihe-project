@@ -40,7 +40,10 @@ vi.mock("vue-sonner", () => ({
         error: vi.fn<(message: string) => void>(),
     },
 }));
-vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("vue-i18n", async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useI18n: () => ({ t: (key: string) => key }),
+}));
 const builtin = {
     id: "builtin",
     version: 1,

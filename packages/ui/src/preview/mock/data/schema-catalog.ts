@@ -167,14 +167,6 @@ const CATALOG_JSON = `{
         {
             "key": "defaultParticipants",
             "type": "json"
-        },
-        {
-            "key": "presets",
-            "type": "json"
-        },
-        {
-            "key": "templates",
-            "type": "json"
         }
     ],
     "agent-profile": [
@@ -488,6 +480,11 @@ const CATALOG_JSON = `{
         }
     ],
     "user-preference": [
+        {
+            "key": "memoryInjectionOptOut",
+            "type": "boolean",
+            "description": "When true, the user's user/agent_user memory is excluded from Agent injection."
+        },
         {
             "key": "theme",
             "type": "enum",

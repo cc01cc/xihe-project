@@ -49,7 +49,7 @@ describe("ConfigSourceSummary（F-07 审计明细默认收起）", () => {
         const wrapper = mountSummary();
         const toggle = wrapper.get('[data-testid="config-source-summary-toggle-embedding"]');
         expect(toggle.attributes("aria-expanded")).toBe("false");
-        expect(wrapper.text()).toContain("2 项由上层设定");
+        expect(wrapper.text()).toContain("2 项由实例层设定");
         expect(wrapper.text()).not.toContain("embedding.dimensions");
         expect(wrapper.find('[data-testid^="config-source-row-"]').exists()).toBe(false);
     });

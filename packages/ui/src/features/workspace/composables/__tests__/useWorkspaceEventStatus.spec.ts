@@ -37,7 +37,7 @@ describe("useWorkspaceEventStatus", () => {
     it("未订阅 ⇒ 本页未订阅文件事件（不是「断了」，也不是「重连中」）", () => {
         const s = probe(() => {});
         expect(s.state).toBe("unsubscribed");
-        expect(s.label).toBe("本页未订阅文件事件");
+        expect(s.label).toBe("本页未订阅工作区文件事件");
     });
 
     it("订阅中正在连接 ⇒ 文件事件连接中", () => {
@@ -46,7 +46,7 @@ describe("useWorkspaceEventStatus", () => {
             store.connecting = true;
         });
         expect(s.state).toBe("connecting");
-        expect(s.label).toBe("文件事件连接中");
+        expect(s.label).toBe("工作区文件事件连接中");
     });
 
     it("订阅且已连接 ⇒ 文件事件已连接", () => {
@@ -55,7 +55,7 @@ describe("useWorkspaceEventStatus", () => {
             store.connected = true;
         });
         expect(s.state).toBe("connected");
-        expect(s.label).toBe("文件事件已连接");
+        expect(s.label).toBe("工作区文件事件已连接");
     });
 
     it("订阅了但没连上 ⇒ 文件事件未连接", () => {
@@ -63,7 +63,7 @@ describe("useWorkspaceEventStatus", () => {
             store.subscribed = true;
         });
         expect(s.state).toBe("disconnected");
-        expect(s.label).toBe("文件事件未连接");
+        expect(s.label).toBe("工作区文件事件未连接");
     });
 
     it("顺序有语义：重连瞬间 connected 仍为 true，必须读成 connecting 而不是 connected", () => {

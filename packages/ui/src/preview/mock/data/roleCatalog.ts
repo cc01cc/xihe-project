@@ -25,15 +25,16 @@ import { resolve } from "node:path";
  *       `builtinActionClasses()` 方法体（词汇表）。后者是 GrantIntersectionEvaluator 校验 grant 的集合
  *       （该方法体内注释原文：「a constant without this line is invisible」）。</li>
  *   <li>policy/PermissionAtomCatalog.java —— 原子**顺序**（`ACTION_ATOM_NAMES` /
- *       `CAPABILITY_ATOM_NAMES`）、scope_class（`INSTANCE_ONLY_ATOMS`）、
- *       agentPrincipalForbidden（`AGENT_FORBIDDEN_ATOMS`）、resource 规则
+ *       `CAPABILITY_ATOM_NAMES`）、resource 规则
  *       （`actionResource()` —— task-830 起它只是委派给 `ResourceNamespaces.canonicalResourceFor()`：
  *       credential 族用 `credential:*`，其余 `*`）。</li>
+ *   <li>policy/PermissionCatalogData.java —— scope_class（`INSTANCE_ONLY_ATOMS`）、
+ *       agentPrincipalForbidden（`AGENT_FORBIDDEN_ATOMS`）、defaultGrants（`presetSeeds()`，含
+ *       BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS / CREDENTIAL_ATOMS / superAdminAtoms()）。
+ *       这些集合已从 catalog façade 迁到数据类，派生必须读真源。</li>
  *   <li>policy/PermissionAtomLabels.java —— displayName（`build()` 里的 `put(labels, REF, 中文, 英文)` 逐条）。
  *       **两语都可派生** ⇒ 这里没有 e2e 夹具那条「en-US 也回 zh-CN」的妥协（e2e 夹具承认自己在猜）。</li>
- *   <li>policy/SystemGrantPresetCatalog.java —— defaultGrants（presetSeeds()，含
- *       BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS / CREDENTIAL_ATOMS /
- *       superAdminAtoms() 的展开规则）。</li>
+ *   <li>policy/SystemGrantPresetCatalog.java —— presetSeeds() / mcpCeilingAtoms() façade。</li>
  * </ul>
  *
  * <p><b>边界（必须知道）</b>：① 这是**源码文本解析**，不是编译期契约 —— CP 改了声明形态
@@ -53,6 +54,7 @@ const CP_POLICY_RELATIVE = "control-plane/src/main/java/com/cc01cc/p/xihe/cp/pol
 const CP_POLICY_FILE = {
     toolFace: "ToolFaceRegistry.java",
     atomCatalog: "PermissionAtomCatalog.java",
+    permissionCatalogData: "PermissionCatalogData.java",
     atomLabels: "PermissionAtomLabels.java",
     systemPresets: "SystemGrantPresetCatalog.java",
     accessScope: "AccessScope.java",
@@ -200,6 +202,8 @@ interface CpSources {
     toolFace: string;
     /** 去注释后的 PermissionAtomCatalog 源码（原子顺序 / scope_class / 禁用集）。 */
     atomCatalog: string;
+    /** 去注释后的 PermissionCatalogData 源码（scope、禁用集与默认授权种子真源）。 */
+    permissionCatalogData: string;
     /** 去注释后的 SystemGrantPresetCatalog 源码（defaultGrants 的来源）。 */
     systemPresets: string;
     labels: Map<string, { zh: string; en: string }>;
@@ -219,12 +223,16 @@ function loadCpSources(dir = cpPolicyDir()): CpSources {
     const systemPresets = withoutBlockComments(
         withoutLineComments(readCpFile(dir, CP_POLICY_FILE.systemPresets)),
     );
+    const permissionCatalogData = withoutBlockComments(
+        withoutLineComments(readCpFile(dir, CP_POLICY_FILE.permissionCatalogData)),
+    );
     const scopesSource = withoutBlockComments(
         withoutLineComments(readCpFile(dir, CP_POLICY_FILE.accessScope)),
     );
     const constants = new Map<string, string>([
         ...declaredConstants(toolFace),
         ...declaredConstants(atomCatalog),
+        ...declaredConstants(permissionCatalogData),
         ...declaredConstants(systemPresets),
         // AccessScope 的 `INSTANCE` / `WORKSPACE` 常量是 scopes 的来源（值是小写枚举原值）。
         ...declaredConstants(scopesSource),
@@ -243,6 +251,7 @@ function loadCpSources(dir = cpPolicyDir()): CpSources {
     return {
         toolFace,
         atomCatalog,
+        permissionCatalogData,
         systemPresets,
         labels: atomLabels(labelsSource),
         scopes,
@@ -257,27 +266,26 @@ interface CpVocabulary {
     agentForbidden: Set<string>;
 }
 
-/** CP 的原子顺序与分类（PermissionAtomCatalog 的 `ACTION_ATOM_NAMES` / `CAPABILITY_ATOM_NAMES` /
- *  `INSTANCE_ONLY_ATOMS` / `AGENT_FORBIDDEN_ATOMS` 四个常量）。 */
+/** CP 的原子顺序与分类（顺序读 catalog，scope/禁用集读 data 真源）。 */
 function atomVocabulary(sources: CpSources): CpVocabulary {
     return {
         actionAtoms: constantValues(
-            parenBodyAfter(sources.atomCatalog, "ACTION_ATOM_NAMES = List.of"),
+            parenBodyAfter(sources.permissionCatalogData, "ACTION_ATOM_NAMES = List.of"),
             sources.constants,
         ),
         capabilityAtoms: constantValues(
-            parenBodyAfter(sources.atomCatalog, "CAPABILITY_ATOM_NAMES = List.of"),
+            parenBodyAfter(sources.permissionCatalogData, "CAPABILITY_ATOM_NAMES = List.of"),
             sources.constants,
         ),
         instanceOnly: new Set(
             constantValues(
-                parenBodyAfter(sources.atomCatalog, "INSTANCE_ONLY_ATOMS = Set.of"),
+                parenBodyAfter(sources.permissionCatalogData, "INSTANCE_ONLY_ATOMS = Set.of"),
                 sources.constants,
             ),
         ),
         agentForbidden: new Set(
             constantValues(
-                parenBodyAfter(sources.atomCatalog, "AGENT_FORBIDDEN_ATOMS = Set.of"),
+                parenBodyAfter(sources.permissionCatalogData, "AGENT_FORBIDDEN_ATOMS = Set.of"),
                 sources.constants,
             ),
         ),
@@ -324,7 +332,7 @@ function expandSeedAtoms(opts: {
     }
     const names: string[] = [];
     const pattern =
-        /superAdminAtoms\(\)|AtomRef\.wildcard\(\s*(?:ToolFaceRegistry\.|PermissionAtomCatalog\.)?([A-Za-z0-9_]+)\s*\)/g;
+        /superAdminAtoms\(\)|(?:AtomRef\.)?wildcard\(\s*(?:ToolFaceRegistry\.|PermissionAtomCatalog\.)?([A-Za-z0-9_]+)\s*\)/g;
     for (const hit of text.matchAll(pattern)) {
         if (hit[0] === "superAdminAtoms()") {
             names.push(...vocabulary.actionAtoms, ...vocabulary.capabilityAtoms);
@@ -388,7 +396,7 @@ function stringLiteralValue(expression: string): string {
         .join("");
 }
 
-/** SystemGrantPresetCatalog 的三个种子常量（defaultGrants 的展开表）。 */
+/** PermissionCatalogData 的种子常量（defaultGrants 的展开表）。 */
 function seedBodies(sources: CpSources): Map<string, string> {
     const table = new Map<string, string>();
     for (const marker of [
@@ -397,31 +405,9 @@ function seedBodies(sources: CpSources): Map<string, string> {
         "AGENT_BASE_ATOMS = ",
         "USER_DEFAULT_ATOMS = ",
     ]) {
-        table.set(marker.split(" = ")[0], parenBodyAfter(sources.systemPresets, marker));
+        table.set(marker.split(" = ")[0], parenBodyAfter(sources.permissionCatalogData, marker));
     }
     return table;
-}
-
-/** 配平某个方法的方法体（presetSeeds 里逐条 new PresetSeed(...)）。 */
-function methodBody(source: string, signature: string): string {
-    const at = source.indexOf(signature);
-    if (at < 0) {
-        throw new Error(
-            "task-84 派生失败：CP 源码里找不到 [" +
-                signature +
-                "]（defaultGrants 的来源，需同批改）。",
-        );
-    }
-    const open = source.indexOf("{", at);
-    let depth = 0;
-    for (let index = open; index < source.length; index += 1) {
-        if (source[index] === "{") depth += 1;
-        else if (source[index] === "}") {
-            depth -= 1;
-            if (depth === 0) return source.slice(open, index + 1);
-        }
-    }
-    throw new Error("task-84 派生失败：[" + signature + "] 的花括号不配平。");
 }
 
 /** 括号配平取值（与 parenBodyAfter 同形，但按位置起算）。 */
@@ -439,12 +425,13 @@ function parenBodyAt(source: string, from: number): { text: string; end: number 
 }
 
 function defaultGrants(sources: CpSources, vocabulary: CpVocabulary): MockRoleDefaultGrantView[] {
-    const body = methodBody(sources.systemPresets, "public static List<PresetSeed> presetSeeds()");
+    const body = parenBodyAfter(sources.permissionCatalogData, "SEEDS = List.of");
     const bodies = seedBodies(sources);
     const grants: MockRoleDefaultGrantView[] = [];
-    for (const hit of body.matchAll(/new PresetSeed\(/g)) {
+    for (const hit of body.matchAll(/new (?:SystemGrantPresetCatalog\.)?PresetSeed\(/g)) {
         const args = splitTopLevelArguments(parenBodyAt(body, (hit.index ?? 0) + 1).text);
-        const roleName = sources.constants.get(args[1] ?? "");
+        const nameParts = (args[1] ?? "").split(".");
+        const roleName = sources.constants.get(nameParts[nameParts.length - 1] ?? "") ?? undefined;
         if (roleName === undefined) {
             throw new Error(
                 "task-84 派生失败：PresetSeed 的 name 实参 [" +
@@ -497,10 +484,10 @@ export function deriveRoleCatalog(locale = "zh-CN", dir = cpPolicyDir()): MockRo
 // ③ 冒号后一律写**符号名**（常量/方法名），不写 CP 行号 —— 行号会随 CP 演进过期，符号名不会。
 export const ROLE_CATALOG_SOURCES = [
     "ToolFaceRegistry.java: public static final String ACTION_* 常量声明 / builtinActionClasses() 词汇表",
-    "PermissionAtomCatalog.java: ACTION_ATOM_NAMES 顺序 / CAPABILITY_ATOM_NAMES 能力原子",
-    "PermissionAtomCatalog.java: INSTANCE_ONLY_ATOMS scope_class / AGENT_FORBIDDEN_ATOMS agent 禁授集",
+    "PermissionAtomCatalog.java: actionResource() 资源命名空间规则",
     "PermissionAtomLabels.java: build() 内 put(labels, 常量引用, zh, en) 双语 displayName",
-    "SystemGrantPresetCatalog.java:presetSeeds()（defaultGrants），展开 CREDENTIAL_ATOMS / BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS 四个种子常量",
+    "PermissionCatalogData.java: ACTION_ATOM_NAMES / CAPABILITY_ATOM_NAMES / INSTANCE_ONLY_ATOMS / AGENT_FORBIDDEN_ATOMS / presetSeeds()，展开 CREDENTIAL_ATOMS / BASE_ATOMS / AGENT_BASE_ATOMS / USER_DEFAULT_ATOMS",
+    "SystemGrantPresetCatalog.java:presetSeeds() façade",
     "AccessScope.java: INSTANCE / WORKSPACE 常量 ⇒ scopes = instance / workspace",
 ] as const;
 

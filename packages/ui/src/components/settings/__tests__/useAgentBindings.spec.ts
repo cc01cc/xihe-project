@@ -121,6 +121,7 @@ describe("useAgentBindings（task-153 S1）", () => {
                         agents: [
                             {
                                 principalId: "p-1",
+                                origin: "USER",
                                 name: "ResearchAgent",
                                 bound: true,
                                 isDefault: true,
@@ -212,6 +213,7 @@ describe("useAgentBindings（task-153 S1）", () => {
                         ? [
                               {
                                   principalId: "p-1",
+                                  origin: "USER",
                                   name: "ResearchAgent",
                                   bound: true,
                                   isDefault: false,
@@ -307,6 +309,7 @@ describe("useAgentBindings（task-153 S2 角色读面 + 默认开关）", () => 
                         agents: [
                             {
                                 principalId: "p-1",
+                                origin: "USER",
                                 name: "ResearchAgent",
                                 bound: true,
                                 isDefault: false,
@@ -391,6 +394,7 @@ describe("useAgentBindings（task-153 S2 角色读面 + 默认开关）", () => 
                     agents: [
                         {
                             principalId: "p-1",
+                            origin: "USER",
                             name: "ResearchAgent",
                             bound: true,
                             isDefault: false,

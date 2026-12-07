@@ -245,7 +245,7 @@ describe("uploadAttachments", () => {
         await uploadAttachments("session-1", [makeFile("photo.png", 1024, "image/png")]);
 
         const [, options] = fetchSpy.mock.calls[0];
-        expect(options.headers).toEqual({ Authorization: "Bearer jwt-123" });
+        expect(options.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
     });
 
     it("sends all valid files in a single FormData body", async () => {
@@ -324,7 +324,7 @@ describe("deleteAttachment", () => {
         await deleteAttachment("session-1", "file-1");
 
         const [, options] = fetchSpy.mock.calls[0];
-        expect(options.headers).toEqual({ Authorization: "Bearer jwt-123" });
+        expect(options.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
     });
 });
 

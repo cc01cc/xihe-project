@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shortId } from "../../../../lib/shortId";
 import { SESSION_CONFIG_LABEL_KEY, dockTabLabel } from "../workspaceDockTabs";
 
 /** 逐字回显 key 的翻译桩：只判「取到哪个 key」，不测 i18n 本身。 */
@@ -17,7 +18,7 @@ describe("dockTabLabel (task-138)", () => {
 
     it("labels session-config with the session id suffix so two tabs stay distinguishable", () => {
         const label = dockTabLabel("pane:right:session-config:sess-1234567890", echo);
-        expect(label).toBe(SESSION_CONFIG_LABEL_KEY + " · sess-123");
+        expect(label).toBe(SESSION_CONFIG_LABEL_KEY + " · " + shortId("sess-1234567890"));
         // 同一容器两份不同会话 ⇒ 标签不同（否则用户无法分辨）。
         expect(label).not.toBe(dockTabLabel("pane:right:session-config:other-999", echo));
     });

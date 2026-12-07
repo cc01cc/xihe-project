@@ -644,6 +644,22 @@ describe("AppLayout route-owned side effects", () => {
         const router = createTestRouter();
         const wrapper = await mountLayout(router, "/workbench/workspace-1");
         const workspace = useWorkspaceStore();
+        useAuthStore().$patch({
+            workspace: {
+                id: "workspace-1",
+                name: "Workspace",
+                defaultWorkingRootId: "root-1",
+                roots: [
+                    {
+                        id: "root-1",
+                        alias: "main",
+                        position: 0,
+                        access: "write",
+                        default: true,
+                    },
+                ],
+            },
+        });
 
         await workspace.loadTree();
         expect(api.listDirectory).not.toHaveBeenCalled();

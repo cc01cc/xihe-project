@@ -217,6 +217,7 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
         },
     },
     "user-preference": {
+        memoryInjectionOptOut: false,
         theme: "dark",
         language: "zh-CN",
     },

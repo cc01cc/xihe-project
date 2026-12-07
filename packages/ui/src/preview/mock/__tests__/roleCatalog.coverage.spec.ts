@@ -47,13 +47,19 @@ const CP_POLICY_DIR = resolve(
 );
 const TOOL_FACE_REGISTRY = resolve(CP_POLICY_DIR, "ToolFaceRegistry.java");
 const ATOM_CATALOG = resolve(CP_POLICY_DIR, "PermissionAtomCatalog.java");
+const PERMISSION_CATALOG_DATA = resolve(CP_POLICY_DIR, "PermissionCatalogData.java");
 const SYSTEM_PRESETS = resolve(CP_POLICY_DIR, "SystemGrantPresetCatalog.java");
 const SIGNATURE = "public static Set<String> builtinActionClasses()";
 
-if (!existsSync(TOOL_FACE_REGISTRY) || !existsSync(ATOM_CATALOG) || !existsSync(SYSTEM_PRESETS)) {
+if (
+    !existsSync(TOOL_FACE_REGISTRY) ||
+    !existsSync(ATOM_CATALOG) ||
+    !existsSync(PERMISSION_CATALOG_DATA) ||
+    !existsSync(SYSTEM_PRESETS)
+) {
     throw new Error(
         "task-84 判据需要 CP 源码：" +
-            [TOOL_FACE_REGISTRY, ATOM_CATALOG, SYSTEM_PRESETS].join(", ") +
+            [TOOL_FACE_REGISTRY, ATOM_CATALOG, PERMISSION_CATALOG_DATA, SYSTEM_PRESETS].join(", ") +
             " 有文件不存在。本包单测假定 UI 与 control-plane 在同一检出（同 packages/）；" +
             "只用 ui 单体检出时这道门无法判定，请按仓库拓扑跑（不要改成 skip）。",
     );
@@ -66,6 +72,7 @@ function code(source: string): string {
 
 const TFR = code(readFileSync(TOOL_FACE_REGISTRY, "utf8"));
 const PAC = code(readFileSync(ATOM_CATALOG, "utf8"));
+const PCD = code(readFileSync(PERMISSION_CATALOG_DATA, "utf8"));
 const SARC = code(readFileSync(SYSTEM_PRESETS, "utf8"));
 
 /** \`public static final String X = "V";\` ⇒ X → V（只认这一种声明形态）。 */
@@ -80,6 +87,7 @@ function declarations(source: string): Map<string, string> {
 const CONSTANTS = new Map<string, string>([
     ...declarations(TFR),
     ...declarations(PAC),
+    ...declarations(PCD),
     ...declarations(SARC),
 ]);
 
@@ -128,9 +136,9 @@ const VOCABULARY = new Set(
 );
 
 /** 独立读的 \`INSTANCE_ONLY_ATOMS\` / \`AGENT_FORBIDDEN_ATOMS\`（用于与派生结果比集合相等）。 */
-const INSTANCE_ONLY = new Set(values(parenBody(PAC, "INSTANCE_ONLY_ATOMS = Set.of")));
-const AGENT_FORBIDDEN = new Set(values(parenBody(PAC, "AGENT_FORBIDDEN_ATOMS = Set.of")));
-const CAPABILITY_CONSTANTS = values(parenBody(PAC, "CAPABILITY_ATOM_NAMES = List.of"));
+const INSTANCE_ONLY = new Set(values(parenBody(PCD, "INSTANCE_ONLY_ATOMS = Set.of")));
+const AGENT_FORBIDDEN = new Set(values(parenBody(PCD, "AGENT_FORBIDDEN_ATOMS = Set.of")));
+const CAPABILITY_CONSTANTS = values(parenBody(PCD, "CAPABILITY_ATOM_NAMES = List.of"));
 
 /**
  * 独立读的系统预设名（数量随 CP `presetSeeds()` 变，不在这里写死）：
@@ -176,26 +184,10 @@ function topLevelArguments(text: string): string[] {
 }
 
 const SYSTEM_PRESET_NAMES = (() => {
-    const at = SARC.indexOf("public static List<PresetSeed> presetSeeds()");
-    if (at < 0) throw new Error("task-84 判据：presetSeeds() 不在了");
-    const open = SARC.indexOf("{", at);
-    let depth = 0;
-    let close = open;
-    for (let index = open; index < SARC.length; index += 1) {
-        if (SARC[index] === "{") depth += 1;
-        else if (SARC[index] === "}") {
-            depth -= 1;
-            if (depth === 0) {
-                close = index;
-                break;
-            }
-        }
-    }
-    const body = SARC.slice(open, close);
+    const body = parenBody(PCD, "SEEDS = List.of");
     const names: string[] = [];
-    for (const hit of body.matchAll(/new PresetSeed\(/g)) {
-        const from = (hit.index ?? 0) + "new PresetSeed".length;
-        const openParen = body.indexOf("(", from);
+    for (const hit of body.matchAll(/new (?:SystemGrantPresetCatalog\.)?PresetSeed\(/g)) {
+        const openParen = body.indexOf("(", hit.index ?? 0);
         let parenDepth = 0;
         let endParen = openParen;
         for (let index = openParen; index < body.length; index += 1) {
@@ -208,7 +200,8 @@ const SYSTEM_PRESET_NAMES = (() => {
                 }
             }
         }
-        const name = CONSTANTS.get(topLevelArguments(body.slice(openParen + 1, endParen))[1] ?? "");
+        const nameRef = topLevelArguments(body.slice(openParen + 1, endParen))[1] ?? "";
+        const name = CONSTANTS.get(nameRef.split(".").at(-1) ?? "");
         if (name === undefined) throw new Error("presetSeeds 的预设常量解析不到");
         names.push(name);
     }

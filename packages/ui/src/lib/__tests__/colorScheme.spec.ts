@@ -31,7 +31,7 @@ describe("常量与默认值", () => {
     });
 
     it("默认方案是单一常量，且与 components.json 的 baseColor 一致", () => {
-        expect(DEFAULT_COLOR_SCHEME).toBe("neutral");
+        expect(DEFAULT_COLOR_SCHEME).toBe("gray");
         expect(componentsJson.tailwind?.baseColor).toBe(DEFAULT_COLOR_SCHEME);
     });
 

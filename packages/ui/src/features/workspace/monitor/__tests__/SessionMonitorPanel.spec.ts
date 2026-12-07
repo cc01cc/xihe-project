@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { i18n } from "../../../../i18n";
 import { api } from "../../../../composables/api";
+import { shortId } from "../../../../lib/shortId";
 import {
     applyTransportAttempt,
     applyTransportProgress,
@@ -603,7 +604,9 @@ describe("SessionMonitorPanel", () => {
         expect(aggregate).not.toContain("{");
 
         expect(getRunAttempts).toHaveBeenCalledWith(RUN_ID);
-        expect(panel.get('[data-testid="monitor-transport-run"]').text()).toContain("33333333");
+        expect(panel.get('[data-testid="monitor-transport-run"]').text()).toContain(
+            shortId(RUN_ID),
+        );
         expect(panel.findAll('[data-testid="monitor-transport-stage"]')).toHaveLength(4);
 
         const rows = panel.findAll('[data-testid="monitor-transport-attempt"]');

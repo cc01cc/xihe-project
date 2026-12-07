@@ -15,6 +15,7 @@ import SettingsLayerHeader from "../SettingsLayerHeader.vue";
 const messages = {
     "zh-CN": {
         settings: {
+            domainLogging: "日志设置",
             ia: {
                 breadcrumbRoot: "设置",
                 breadcrumbLabel: "面包屑",
@@ -40,132 +41,55 @@ function mountHeader(props: Record<string, unknown>, slot = "") {
     });
 }
 
-describe("SettingsLayerHeader (PLAN-0752 T1.1b)", () => {
-    it("renders layer title + two-segment breadcrumb; the layer segment is current without a domain", () => {
+describe("SettingsLayerHeader (task-1435)", () => {
+    it("renders only the layer h1 when no domain is supplied", () => {
         const wrapper = mountHeader({ layer: "instance" });
-        expect(wrapper.find('[data-testid="settings-layer-title"]').text()).toBe("实例配置");
-        const nav = wrapper.find('[data-testid="settings-breadcrumb"]');
-        // 段序与文字不变；分隔符由组件渲染成图标（无文本）。
-        expect(nav.text()).toMatch(/设置\s*实例层$/);
-        expect(nav.attributes("aria-label")).toBe("面包屑");
-        const currents = wrapper.findAll('[aria-current="page"]');
-        expect(currents).toHaveLength(1);
-        expect(currents[0]!.text()).toBe("实例层");
-        expect(wrapper.find("router-link").attributes("to")).toBe("/settings");
+        expect(wrapper.get('[data-testid="settings-layer-title"]').text()).toBe("实例配置");
+        expect(wrapper.find('[data-testid="settings-domain-title"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="settings-breadcrumb"]').exists()).toBe(false);
     });
 
-    it("appends the domain as the final aria-current segment", () => {
+    it("shows a non-config domain as plain header text, not a breadcrumb", () => {
         const wrapper = mountHeader({ layer: "user", domain: "智能体绑定" });
-        const nav = wrapper.find('[data-testid="settings-breadcrumb"]');
-        expect(nav.text()).toMatch(/^设置\s*用户层\s*智能体绑定$/);
-        const currents = wrapper.findAll('[aria-current="page"]');
-        expect(currents).toHaveLength(1);
-        expect(currents[0]!.text()).toBe("智能体绑定");
-        expect(wrapper.find('[data-testid="settings-layer-title"]').text()).toBe("用户配置");
+        expect(wrapper.get('[data-testid="settings-domain-title"]').text()).toBe("智能体绑定");
+        expect(wrapper.find('[data-testid="settings-breadcrumb"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-current="page"]').exists()).toBe(false);
     });
 
-    it("covers the user layer, stays sticky with a border and renders summary + slot", () => {
+    it("does not duplicate config domains already titled by the page body", () => {
+        const wrapper = mountHeader({ layer: "user", domain: "日志设置" });
+        expect(wrapper.find('[data-testid="settings-domain-title"]').exists()).toBe(false);
+    });
+
+    it("stays non-sticky, keeps the border and renders summary + slot", () => {
         const wrapper = mountHeader({ layer: "user", summary: "3 个域" }, "<p>slot 内容</p>");
-        expect(wrapper.find("header").classes()).toContain("sticky");
+        expect(wrapper.find("header").classes()).not.toContain("sticky");
         expect(wrapper.find("header").classes()).toContain("border-b");
-        expect(wrapper.find('[data-testid="settings-layer-title"]').text()).toBe("用户配置");
-        expect(navText(wrapper)).toMatch(/设置\s*用户层$/);
+        expect(wrapper.get('[data-testid="settings-layer-title"]').text()).toBe("用户配置");
         expect(wrapper.text()).toContain("3 个域");
         expect(wrapper.text()).toContain("slot 内容");
     });
 
-    // PLAN-0762 T3.3：三层都要能在面包屑里成段（workspace-default 是 PLAN-0766 引入的第三层，
-    // 上一版三元链漏过它 ⇒ 本次用映射表 + 这条断言把它钉住）。
     it.each([
-        ["instance", "实例层"],
-        ["user", "用户层"],
+        ["instance", "实例配置"],
+        ["user", "用户配置"],
         ["workspace-default", "工作区默认配置"],
-    ] as const)("T3.3: layer %s appears as its own crumb segment", (layer, crumb) => {
+    ] as const)("layer %s uses its own title", (layer, title) => {
         const wrapper = mountHeader({ layer, domain: "日志与追踪" });
-        expect(wrapper.find('[data-testid="settings-breadcrumb"]').text()).toMatch(
-            new RegExp(`^设置\\s*${crumb}\\s*日志与追踪$`),
-        );
+        expect(wrapper.get('[data-testid="settings-layer-title"]').text()).toBe(title);
     });
 
-    // PLAN-0762 T1.2：分隔符来自 `BreadcrumbSeparator`（vendor 组件族），不再是手写字符串；
-    // 有域 2 段分隔、无域 1 段。这条断言同时防止「组件族 + 文本分隔」两套并存。
-    it("T1.2: separators come from BreadcrumbSeparator, never from a text glyph", () => {
-        const layerOnly = mountHeader({ layer: "instance" });
-        expect(layerOnly.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(1);
-        expect(layerOnly.text()).not.toContain("›");
-
-        const withDomain = mountHeader({ layer: "instance", domain: "RAG" });
-        expect(withDomain.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(2);
-        expect(withDomain.text()).not.toContain("›");
-    });
-
-    // task-29（L-1 / 旧 G-02）：vendor 件对了但颜色仍是 text-border ⇒ 浅色下实测 1.17:1，
-    // 分隔符肉眼不可见。判据钉 class 而不是像素（对比度读数走 mock 车道 computed 探针，
-    // 见 evidence/2026-11-17-ui-light-fixes-p1/）：每个分隔符必须带 text-muted-foreground、
-    // 不得回退 text-border —— 两个方向都咬，改回旧 class 即红。
-    it("L-1: every separator uses text-muted-foreground, never text-border", () => {
-        for (const props of [{ layer: "instance" }, { layer: "user", domain: "RAG" }]) {
-            const wrapper = mountHeader(props);
-            const seps = wrapper.findAll('[data-slot="breadcrumb-separator"]');
-            expect(seps.length).toBeGreaterThan(0);
-            for (const sep of seps) {
-                expect(sep.classes()).toContain("text-muted-foreground");
-                expect(sep.classes()).not.toContain("text-border");
-            }
-        }
-    });
-});
-
-/**
- * task-153：`trail` 是「层段之后的运行时尾段」（主体名这类动态段不能进 route.meta）。
- *
- * <p>判据是**两头都要咬**：传了 trail ⇒ 四段（含 3 个分隔符、aria-current 只在末段、
- * 中间有 `to` 的段渲染成链接）；**不传 ⇒ DOM 与加这个 prop 之前逐字相同**（仍是
- * 「根 → 层 →（可选）域」，段数/分隔符数/current 段一个都不变）。只测"传了能渲染"会漏掉
- * 回归：把零变化分支写坏时，既有设置页会集体多一段。</p>
- */
-describe("SettingsLayerHeader trail（task-153）", () => {
-    it("不传 trail ⇒ 与现状一致：两段、一个分隔符、current 在层段", () => {
-        const wrapper = mountHeader({ layer: "instance" });
-        expect(navText(wrapper)).toMatch(/^设置\s*实例层$/);
-        expect(wrapper.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(1);
-        expect(wrapper.findAll('[aria-current="page"]')).toHaveLength(1);
-        expect(wrapper.find('[aria-current="page"]').text()).toBe("实例层");
-        expect(wrapper.text()).not.toContain("智能体主体");
-    });
-
-    it("传 trail ⇒ 四段，末段 current，第二段是链回上级的链接", () => {
+    it("retires breadcrumb separators and the dynamic trail prop", () => {
         const wrapper = mountHeader({
             layer: "instance",
             trail: [
                 { label: "智能体主体", to: "/settings/instance/agent-principals" },
                 { label: "Coder" },
-                { label: "绑定" },
             ],
         });
-        expect(navText(wrapper)).toMatch(/^设置\s*智能体主体\s*Coder\s*绑定$/);
-        expect(wrapper.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(3);
-        const currents = wrapper.findAll('[aria-current="page"]');
-        expect(currents).toHaveLength(1);
-        expect(currents[0]!.text()).toBe("绑定");
-
-        const links = wrapper.findAll("router-link");
-        // 根 + 第二段；中间段（主体名）与末段都不是链接。
-        expect(links.map((link) => link.attributes("to"))).toEqual([
-            "/settings",
-            "/settings/instance/agent-principals",
-        ]);
-        // trail 生效时层段文案让位（否则会出现两套「当前页」）。
-        expect(wrapper.text()).not.toContain("实例层");
-    });
-
-    it("空 trail 数组按「没传」处理（零变化）", () => {
-        const wrapper = mountHeader({ layer: "user", trail: [] });
-        expect(navText(wrapper)).toMatch(/^设置\s*用户层$/);
-        expect(wrapper.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(1);
+        expect(wrapper.find('[data-testid="settings-breadcrumb"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-slot="breadcrumb-separator"]')).toHaveLength(0);
+        expect(wrapper.find("router-link").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("智能体主体");
     });
 });
-
-function navText(wrapper: ReturnType<typeof mount>): string {
-    return wrapper.find('[data-testid="settings-breadcrumb"]').text();
-}
