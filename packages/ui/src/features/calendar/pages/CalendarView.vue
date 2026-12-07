@@ -396,6 +396,7 @@ function toggleSubscription(calendarId: string): void {
 function toggleMember(principalId: string): void {
     subscriptionState.toggleMember(principalId);
 }
+
 function commitStatus(next: CalendarStatus[]): void {
     statusFilter.value = next;
     const query = { ...route.query };
