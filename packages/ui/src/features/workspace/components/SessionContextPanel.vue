@@ -26,6 +26,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../compo
 import ToolDescriptorsView from "@/views/resources/ToolDescriptorsView.vue";
 import SessionConfigEditor from "./SessionConfigEditor.vue";
 import type { SessionConfigSnapshotView } from "@/lib/sessionConfigEditor";
+import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
 
 /**
  * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
@@ -954,6 +955,16 @@ async function reloadParticipants(): Promise<void> {
                 data-testid="session-settings-section-tool-parameters"
             >
                 <ToolDescriptorsView :session-id="sessionId" :workspace-id="workspaceId" embedded />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                v-if="sessionId && workspaceId"
+                :title="t('settings.instanceResources.mcpBudget.title')"
+                :description="t('settings.instanceResources.mcpBudget.subtitle')"
+                variant="nested"
+                data-testid="session-settings-section-mcp-budget"
+            >
+                <SessionMcpBudgetSection :session-id="sessionId" :workspace-id="workspaceId" />
             </SettingsSectionCard>
         </div>
         <SessionMemberDetailDrawer

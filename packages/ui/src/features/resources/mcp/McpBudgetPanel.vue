@@ -21,10 +21,9 @@ import { logger } from "../../../lib/logger";
 /**
  * task-1858 / D-2003: one budget surface, mounted at three layers.
  *
- * <p>The layer is an explicit prop instead of a second local state. The existing cap API is
- * `workspace|session|run`, but D-2003 forbids run as a user-editable layer, so `run` is shown as
- * derived-only and never gets a write control. Instance hard bounds stay read-only until CP
- * publishes an instance-limits read/write face.</p>
+ * <p>The layer is an explicit prop instead of a second local state. Instance, workspace and
+ * session are writable through their layer-specific guards; D-2003 forbids run as a user-editable
+ * layer, so run is shown as derived-only and never gets a write control.</p>
  *
  * <p>`maxTokens` is deliberately absent from the form. The contract refuses it because MCP
  * responses carry no token usage; hiding the field while explaining why is the honest UI.</p>
@@ -38,7 +37,7 @@ const props = withDefaults(
         serverName?: string;
         /** Caller-supplied server list; avoids instantiating the MCP server CRUD view. */
         serverNames?: string[];
-        /** The API is instance-admin only; workspace/session callers stay read-only here. */
+        /** Whether the caller may write this layer according to the layer's CP guard. */
         canManage?: boolean;
         /** The workspace's own MCP budget view needs the workspace admin capability. */
         workspaceAdmin?: boolean;
@@ -350,7 +349,9 @@ function goToInstanceBudget(): void {
     });
 }
 
-watch(() => [scopeKind.value, scopeId.value, canWrite.value], load);
+const serverNamesKey = computed(() => props.serverNames.join("\u0000"));
+
+watch(() => [scopeKind.value, scopeId.value, canWrite.value, serverNamesKey.value], load);
 onMounted(load);
 </script>
 
@@ -433,7 +434,7 @@ onMounted(load);
                     }}
                 </p>
                 <div
-                    v-else-if="caps.length === 0"
+                    v-else-if="visibleCaps.length === 0"
                     class="mt-3 text-xs text-muted-foreground"
                     data-testid="mcp-budget-empty"
                 >

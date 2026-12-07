@@ -7,6 +7,7 @@ import type * as apiModule from "../../../../composables/api";
 import { fetchWorkspaceMcpEffective } from "../../../../services/workspaceMcp";
 import type * as workspaceMcpModule from "../../../../services/workspaceMcp";
 import type * as mcpBudgetModule from "../../../resources/mcp/McpBudgetApi";
+import { getMcpBudgetSnapshot } from "../../../resources/mcp/McpBudgetApi";
 
 const { getMcpServerStatus } = vi.hoisted(() => ({
     getMcpServerStatus: vi.fn<typeof apiModule.api.getMcpServerStatus>(),
@@ -104,6 +105,8 @@ const i18n = createI18n({
                 mcpWorkspaceSubtitle: "实例注册的服务默认继承；这里只维护开关。",
                 mcpWorkspaceEnabled: "启用",
                 mcpWorkspaceDisabled: "已关闭",
+                mcpWorkspaceEnable: "启用 {name}",
+                mcpWorkspaceDisable: "关闭 {name}",
                 mcpWorkspaceOwnerOnly: "只有工作区所有者可以开关 MCP 工具",
                 mcpWorkspaceEmptyTitle: "实例尚未提供 MCP 工具",
                 mcpWorkspaceEmptyHint: "MCP 由实例管理员统一注册；工作区只维护开关。",
@@ -221,6 +224,55 @@ describe("WorkspaceMcpPanel MCP capability declaration (task-1793)", () => {
         expect(budget.text()).toContain("本工作区");
         expect(wrapper.find('[data-testid="workspace-mcp-row"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="mcp-budget-editor"]').exists()).toBe(true);
+    });
+
+    it("shows inherited effective budget rows when this layer has no caps yet", async () => {
+        getMcpServerStatus.mockResolvedValue(mcpStatus("host", "windows-host"));
+        vi.mocked(fetchWorkspaceMcpEffective).mockResolvedValue([
+            { name: "playwright", transport: "stdio", providerLabel: "", enabled: true },
+        ]);
+        vi.mocked(getMcpBudgetSnapshot).mockResolvedValue({
+            serverName: "playwright",
+            period: "month",
+            windowStart: "2026-12-01T00:00:00Z",
+            depthLimit: 8,
+            runFanoutLimit: 8,
+            layers: [
+                {
+                    kind: "workspace",
+                    scopeId: "ws-1",
+                    serverName: "playwright",
+                    calls: {
+                        used: 2,
+                        configured: null,
+                        effective: 100,
+                        remaining: 98,
+                        sourceLayer: "instance",
+                    },
+                    bytes: {
+                        used: 512,
+                        configured: null,
+                        effective: 4096,
+                        remaining: 3584,
+                        sourceLayer: "instance",
+                    },
+                    softPct: 80,
+                    softThresholdTriggered: false,
+                    period: "month",
+                    windowStart: "2026-12-01T00:00:00Z",
+                },
+            ],
+        });
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="mcp-budget-empty"]').exists()).toBe(false);
+        const row = wrapper.get('[data-testid="mcp-budget-cap-row"]');
+        expect(row.text()).toContain("playwright");
+        expect(wrapper.get('[data-testid="mcp-budget-usage-calls"]').text()).toContain(
+            "有效上限 100",
+        );
+        expect(wrapper.get('[data-testid="mcp-budget-cap-source"]').text()).toContain("instance");
     });
 
     it("does not hide the workspace budget when the MCP tool list fails", async () => {

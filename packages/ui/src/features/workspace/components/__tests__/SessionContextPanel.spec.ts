@@ -114,6 +114,18 @@ const ToolDescriptorsStub = defineComponent({
             "data-embedded": props.embedded,
         }),
 });
+const McpBudgetSectionStub = defineComponent({
+    props: {
+        sessionId: { type: String, default: "" },
+        workspaceId: { type: String, default: "" },
+    },
+    setup: (props) => () =>
+        h("div", {
+            "data-testid": "stub-session-mcp-budget",
+            "data-session": props.sessionId,
+            "data-workspace": props.workspaceId,
+        }),
+});
 
 function mountPanel(sessionId: string | null = SESSION_ID) {
     return mount(SessionContextPanel, {
@@ -125,6 +137,7 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
                 SessionContextTemplate: TemplateStub,
                 ContextSourcesU1: ContextSourcesStub,
                 ToolDescriptorsView: ToolDescriptorsStub,
+                SessionMcpBudgetSection: McpBudgetSectionStub,
             },
         },
     });
@@ -204,6 +217,12 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         expect(tools.attributes("data-session")).toBe(SESSION_ID);
         expect(tools.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
         expect(tools.attributes("data-embedded")).toBe("true");
+        const budget = wrapper.get('[data-testid="stub-session-mcp-budget"]');
+        expect(wrapper.find('[data-testid="session-settings-section-mcp-budget"]').exists()).toBe(
+            true,
+        );
+        expect(budget.attributes("data-session")).toBe(SESSION_ID);
+        expect(budget.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
         expect(wrapper.get('[data-testid="session-branch-select"]').element).toBeTruthy();
         // Every child control receives the panel's session, not a stale one.
         for (const stub of ["context-template", "context-sources"]) {
