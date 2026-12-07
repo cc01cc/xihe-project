@@ -61,6 +61,10 @@ final class RuntimeCache {
         String safeKind = normalizeKind(kind);
         String safeVersion = normalizeVersion(version);
         List<String> requiredPaths = normalizeRequired(required);
+        if (requiredPaths.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "cache import requires at least one --required path");
+        }
         Path target = versionDir(safeKind, safeVersion);
         if (verifyVersion(safeKind, safeVersion, requiredPaths)) {
             return new Result(target, true, hardenVersion(target));
@@ -116,6 +120,9 @@ final class RuntimeCache {
             Map<String, Object> document = InstanceJson.parse(text);
             Object stored = InstanceJson.get(document, "required");
             if (!(stored instanceof Map<?, ?> entries)) {
+                return false;
+            }
+            if (entries.isEmpty()) {
                 return false;
             }
             for (Map.Entry<?, ?> entry : entries.entrySet()) {

@@ -1337,11 +1337,16 @@ public final class Launcher {
         String previousNode = instance.nodeVersion;
         String previousMxc = instance.mxcVersion;
         String previousSchema = instance.dbSchemaVersion;
-        instance.appVersion = firstNonBlank(args.appVersion, instance.appVersion);
-        instance.pgVersion = firstNonBlank(args.pgVersion, instance.pgVersion);
-        instance.nodeVersion = firstNonBlank(args.nodeVersion, instance.nodeVersion);
-        instance.mxcVersion = firstNonBlank(args.mxcVersion, instance.mxcVersion);
-        instance.dbSchemaVersion = firstNonBlank(args.dbSchemaVersion, instance.dbSchemaVersion);
+        String nextApp = firstNonBlank(args.appVersion, previousApp);
+        String nextPg = firstNonBlank(args.pgVersion, previousPg);
+        String nextNode = firstNonBlank(args.nodeVersion, previousNode);
+        String nextMxc = firstNonBlank(args.mxcVersion, previousMxc);
+        String nextSchema = firstNonBlank(args.dbSchemaVersion, previousSchema);
+        instance.appVersion = nextApp;
+        instance.pgVersion = nextPg;
+        instance.nodeVersion = nextNode;
+        instance.mxcVersion = nextMxc;
+        instance.dbSchemaVersion = nextSchema;
         try {
             enforceVersionPolicy(instance);
         } catch (RuntimeException error) {
@@ -1352,6 +1357,13 @@ public final class Launcher {
             instance.dbSchemaVersion = previousSchema;
             throw error;
         }
+        // The backup must describe the manifest that is still active on disk. Keep the proposed
+        // versions only in memory until the old manifest has been backed up and the instance stops.
+        instance.appVersion = previousApp;
+        instance.pgVersion = previousPg;
+        instance.nodeVersion = previousNode;
+        instance.mxcVersion = previousMxc;
+        instance.dbSchemaVersion = previousSchema;
         String oldManifest = Files.readString(dataRoot.resolve(INSTANCE_FILE), StandardCharsets.UTF_8);
         int backupCode = backup();
         if (backupCode != 0) {
@@ -1361,9 +1373,21 @@ public final class Launcher {
         if (stopCode != 0) {
             return stopCode;
         }
+        instance.appVersion = nextApp;
+        instance.pgVersion = nextPg;
+        instance.nodeVersion = nextNode;
+        instance.mxcVersion = nextMxc;
+        instance.dbSchemaVersion = nextSchema;
         refreshRuntimeCachePaths(instance);
         writeInstanceManifest(instance);
-        prepareRuntimeCache();
+        try {
+            prepareRuntimeCache();
+        } catch (RuntimeException error) {
+            restoreManifestAsStopped(oldManifest);
+            log("upgrade failed; manifest rolled back after cache preparation failed: "
+                    + error.getMessage());
+            throw error;
+        }
         int startCode;
         try {
             startCode = start();

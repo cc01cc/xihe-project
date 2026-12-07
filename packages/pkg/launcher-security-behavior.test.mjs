@@ -1047,6 +1047,63 @@ test('task-1829: a known corrupt cache version fails closed on start', () => {
   assert.match(started.stderr, /runtime cache app=app-corrupt 已损坏/);
 });
 
+test('task-1829: cache import and verify require at least one checksummed file', () => {
+  const box = sandbox('cache-empty-manifest');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-source-empty-manifest');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'node\n');
+
+  const emptyImport = launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source]);
+  assert.equal(emptyImport.code, 2,
+    `an import without --required must fail closed, got ${emptyImport.code}`);
+  assert.match(emptyImport.stderr, /at least one --required/);
+  assert.ok(!existsSync(join(cacheRoot, 'node', '1.0.0')),
+    'a failed import must not publish an unverifiable cache version');
+
+  const imported = launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe']);
+  assert.equal(imported.code, 0, imported.stderr);
+  const marker = join(cacheRoot, 'node', '1.0.0', '.xh-runtime.json');
+  chmodSync(marker, 0o666);
+  const document = JSON.parse(readFileSync(marker, 'utf8'));
+  document.required = {};
+  writeFileSync(marker, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
+  const verify = launcher(box, ['cache', 'verify', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0']);
+  assert.equal(verify.code, 1, 'an empty checksum manifest must never verify as valid');
+});
+
+test('task-1829: a failed cache preparation rolls the upgrade manifest back', () => {
+  const box = sandbox('upgrade-cache-rollback');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'upgrade-cache',
+    '--runtime-cache-root', cacheRoot, '--app-version', 'app-1', '--pg-version', 'pg-1',
+    '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'upgrade-cache');
+  const manifestBefore = manifestAt(root);
+  const corrupt = join(cacheRoot, 'app', 'app-2');
+  mkdirSync(corrupt, { recursive: true });
+  writeFileSync(join(corrupt, 'unexpected.txt'), 'not a verified cache\n', 'utf8');
+
+  const backup = join(box.root, 'upgrade-cache-backup');
+  const upgraded = launcher(box, ['upgrade', '--install', box.install,
+    '--instance', 'upgrade-cache', '--backup', backup, '--files-only',
+    '--app-version', 'app-2', '--no-browser', '--quiet']);
+  assert.equal(upgraded.code, 2,
+    `a corrupt replacement cache must fail the upgrade, got ${upgraded.code}`);
+  assert.match(upgraded.stderr, /runtime cache app=app-2 已损坏/);
+  const backupManifest = JSON.parse(readFileSync(join(backup, 'manifest.json'), 'utf8'));
+  assert.equal(backupManifest.appVersion, 'app-1',
+    'the upgrade backup must describe the manifest that was active before the switch');
+  assert.equal(manifestAt(root).versions.app, manifestBefore.versions.app,
+    'a failed upgrade must restore the previous manifest version');
+  assert.equal(managerRow(box, 'upgrade-cache').desired_state, 'stopped');
+});
+
 test('task-1829: cache delete refuses versions referenced by an instance manifest', () => {
   const box = sandbox('cache-refs');
   const cacheRoot = join(box.root, 'runtime-cache');
@@ -1196,6 +1253,35 @@ test('task-1829: a cached Node version materializes into the instance view, not 
   assert.equal(readFileSync(join(root, 'data', 'node', '1.0.0', 'node.exe'), 'utf8'), 'cached-node\n');
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')),
     'materializing a view must not move or delete the shared cache');
+});
+
+test('task-1829: two instances keep independent Node views over one shared cache version', () => {
+  const box = sandbox('cache-view-ab');
+  const cacheRoot = join(box.root, 'runtime-cache');
+  const source = join(box.root, 'node-view-source-ab');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'node.exe'), 'shared-node\n');
+  writeFileSync(join(source, 'install.json'), '{"version":"1.0.0"}\n');
+  assert.equal(launcher(box, ['cache', 'import', '--install', box.install,
+    '--runtime-cache-root', cacheRoot, '--kind', 'node', '--version', '1.0.0',
+    '--source', source, '--required', 'node.exe', '--required', 'install.json']).code, 0);
+
+  for (const instanceId of ['view-a', 'view-b']) {
+    assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
+      '--runtime-cache-root', cacheRoot, '--node-version', '1.0.0', '--no-browser',
+      '--quiet']).code, 1);
+    assert.equal(launcher(box, ['start', '--install', box.install, '--instance', instanceId,
+      '--no-browser', '--quiet']).code, 2);
+  }
+
+  const viewA = join(box.localAppData, 'Xihe', 'instances', 'view-a', 'data', 'node',
+    '1.0.0', 'node.exe');
+  const viewB = join(box.localAppData, 'Xihe', 'instances', 'view-b', 'data', 'node',
+    '1.0.0', 'node.exe');
+  writeFileSync(viewA, 'instance-a-mutation\n');
+  assert.equal(readFileSync(viewB, 'utf8'), 'shared-node\n');
+  assert.equal(readFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'utf8'),
+    'shared-node\n');
 });
 
 test('task-1829/P1: instance views are writable copies and can never write through to the shared cache', () => {
