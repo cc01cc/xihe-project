@@ -248,6 +248,34 @@ class TriggerAdviceServiceTest {
     }
 
     @Test
+    void aDisabledAdviceSubscriptionProducesNoDeliveryAndRunsNoAdvisor() throws Exception {
+        Fixture fixture = fixture();
+        subscribe(fixture, "context-guard");
+        UUID subscriptionId = jdbc.queryForObject("""
+                SELECT id FROM trigger_subscriptions
+                WHERE owner_principal_id = ? AND event_type = 'approval.requested'
+                """, UUID.class, fixture.principalId());
+        jdbc.update("""
+                UPDATE trigger_subscriptions
+                SET enabled = FALSE, enabled_since = CURRENT_TIMESTAMP - INTERVAL '1 second'
+                WHERE id = ?
+                """, subscriptionId);
+        publish(fixture);
+
+        assertEquals(1, fanout.fanOutOnce(), "the event itself is still durable");
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM trigger_deliveries
+                WHERE subscription_id = ?
+                """, Integer.class, subscriptionId),
+                "a disabled subscription must not produce an advice delivery");
+        int[] evaluations = {0};
+        TriggerAdviceService service = service(List.of(new CountingAdvisor(
+                "context-guard", evaluations)), 500L);
+        assertEquals(0, service.runOnce(), "there is no delivery to lease");
+        assertEquals(0, evaluations[0], "the advisor must not be invoked for a disabled subscription");
+    }
+
+    @Test
     void migrationRewritesTheSeededGuardTemplateWire() {
         // V271 removes the retired entry from the surviving instance document. A database that
         // migrated only through V267 has no instance template document at all (absence and removal
@@ -427,6 +455,14 @@ class TriggerAdviceServiceTest {
         @Override
         public HookVerdict advise(HookInvocation invocation) {
             return verdict;
+        }
+    }
+
+    private record CountingAdvisor(String kind, int[] calls) implements HookAdvisor {
+        @Override
+        public HookVerdict advise(HookInvocation invocation) {
+            calls[0]++;
+            return HookVerdict.allow("should never run");
         }
     }
 

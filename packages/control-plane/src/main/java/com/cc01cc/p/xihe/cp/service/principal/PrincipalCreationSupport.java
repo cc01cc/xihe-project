@@ -4,9 +4,11 @@ import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.policy.GrantSources;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver;
 import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
@@ -15,6 +17,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -177,6 +180,7 @@ class PrincipalCreationSupport {
         }
         AgentPrincipal savedPrincipal = s.agentPrincipalRepository.saveAndFlush(principal);
         calendars.ensurePrincipalDefault("agent", savedPrincipal.getId());
+        materializeTemplateDefaultGrants(savedPrincipal, actorId);
         s.requestAdviceProjection(savedPrincipal.getId());
 
         // PLAN-0629 (user ruling 2026-11-04, option A): the frozen ceiling is retired. Permissions of
@@ -216,6 +220,113 @@ class PrincipalCreationSupport {
         s.lifecycle.requireUserAction(actorId, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS,
                 workspaceContext.toString(), workspaceContext);
         return ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS;
+    }
+
+    /**
+     * task-1924: a system guard template declares its capability in {@code default_grants}. The
+     * declaration must reach the one evaluation store, or the field is dead metadata. It is
+     * materialized as ordinary {@code source='template'} rows — an existing evaluation source, so
+     * no second policy path is introduced.
+     *
+     * <p>Scope is instance-level: {@code findScopedGrants} always reads instance rows for any
+     * workspace request, so one row is visible to every workspace this guard is later bound to
+     * without a second write. The write is idempotent per atom and replaces only rows this path
+     * owns ({@code source='template'}); assigned/credential/spawn rows are never touched.</p>
+     *
+     * <p>Fail closed on an invalid atom: a malformed seed must refuse the create, never silently
+     * produce a guard without its declared capability.</p>
+     */
+    private void materializeTemplateDefaultGrants(AgentPrincipal principal, UUID actorId) {
+        JsonNode snapshot = principal.getTemplateSnapshot();
+        JsonNode declared = snapshot == null ? null : snapshot.get("default_grants");
+        if (declared == null || !declared.isArray() || declared.isEmpty()) {
+            return;
+        }
+        Set<GrantIntersectionEvaluator.PermissionAtom> atoms = s.cap.parsePermissions(declared);
+        if (atoms.isEmpty()) {
+            return;
+        }
+        UUID principalId = principal.getId();
+        String templateId = s.lifecycle.optionalText(snapshot, "templateId");
+
+        List<AuthorizationGrant> existing = s.grantRepository
+                .findBySubjectTypeAndSubjectIdAndSource(
+                        GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId, GrantSources.TEMPLATE);
+        Set<String> current = new LinkedHashSet<>();
+        Set<AuthorizationGrant> stale = new LinkedHashSet<>();
+        for (AuthorizationGrant row : existing) {
+            String key = scopeKey(row) + "\u0000" + atomKey(row);
+            if (!current.add(key)) {
+                // duplicate rows of the same atom are not a state the writer produced; keep the
+                // first, refuse to silently delete a row another writer owns.
+                continue;
+            }
+            if (!"instance".equals(row.getScopeType()) || row.getScopeId() != null) {
+                stale.add(row);
+            }
+        }
+        Set<String> desired = new LinkedHashSet<>();
+        for (GrantIntersectionEvaluator.PermissionAtom atom : atoms) {
+            desired.add("instance\u0000\u0000" + atom.actionClass() + "\u0000" + atom.resource());
+        }
+        for (AuthorizationGrant row : existing) {
+            String key = scopeKey(row) + "\u0000" + atomKey(row);
+            if (!desired.contains(key)) {
+                stale.add(row);
+            }
+        }
+        int deleted = stale.size();
+        if (deleted > 0) {
+            s.grantRepository.deleteAll(stale);
+            s.grantRepository.flush();
+        }
+
+        int created = 0;
+        for (GrantIntersectionEvaluator.PermissionAtom atom : atoms) {
+            String key = "instance\u0000\u0000" + atom.actionClass() + "\u0000" + atom.resource();
+            if (current.contains(key)) {
+                continue;
+            }
+            AuthorizationGrant grant = new AuthorizationGrant();
+            grant.setId(UUID.randomUUID());
+            grant.setSubjectType(GrantPrincipalPathResolver.AGENT_PRINCIPAL);
+            grant.setSubjectId(principalId);
+            grant.setGranterType(GrantPrincipalPathResolver.USER);
+            grant.setGranterId(actorId);
+            grant.setSource(GrantSources.TEMPLATE);
+            grant.setRoleName(templateId);
+            grant.setTemplateName(templateId);
+            grant.setScopeType("instance");
+            grant.setScopeId(null);
+            grant.setReadState("read");
+            grant.setPermissions(s.cap.toJson(java.util.Set.of(atom)));
+            s.grantRepository.save(grant);
+            created++;
+        }
+        if (created > 0 || deleted > 0) {
+            ObjectNode detail = s.objectMapper.createObjectNode();
+            detail.put("templateId", templateId);
+            detail.put("source", GrantSources.TEMPLATE);
+            detail.put("created", created);
+            detail.put("deleted", deleted);
+            s.auditLogger.recordDurableChange(actorId.toString(), null,
+                    "agent_template_default_grants_materialized", "agent_principal",
+                    principalId.toString(), detail.toString());
+        }
+    }
+
+    private static String scopeKey(AuthorizationGrant row) {
+        return row.getScopeType() + "\u0000" + (row.getScopeId() == null ? "" : row.getScopeId());
+    }
+
+    private static String atomKey(AuthorizationGrant row) {
+        JsonNode permissions = row.getPermissions();
+        if (permissions == null || !permissions.isArray() || permissions.isEmpty()) {
+            return "";
+        }
+        JsonNode atom = permissions.get(0);
+        String resource = atom.path("resource").isTextual() ? atom.path("resource").asText() : "*";
+        return atom.path("actionClass").asText("") + "\u0000" + resource;
     }
 
     UUID currentWorkspaceContext() {
