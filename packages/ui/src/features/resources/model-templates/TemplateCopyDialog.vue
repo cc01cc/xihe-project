@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import Dialog from "@/components/ui/dialog/Dialog.vue";
+import DialogContent from "@/components/ui/dialog/DialogContent.vue";
+import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
+import DialogFooter from "@/components/ui/dialog/DialogFooter.vue";
+import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
+import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { formatApiType } from "@/lib/apiTypeLabels";
+import type { TemplateDiagnostic } from "@/services/apiRequestTemplates";
+import { prettyBody, type TemplateRow } from "./templateLibrary";
+
+const props = defineProps<{
+    open: boolean;
+    source: TemplateRow | null;
+    saving: boolean;
+    error: string;
+    diagnostics: TemplateDiagnostic[];
+}>();
+
+const emit = defineEmits<{
+    close: [];
+    submit: [
+        payload: {
+            name: string;
+            description: string;
+            bodySource: string;
+            publish: boolean;
+        },
+    ];
+}>();
+
+const { t } = useI18n();
+const name = ref("");
+const description = ref("");
+const bodySource = ref("");
+const localError = ref("");
+
+watch(
+    () => [props.open, props.source] as const,
+    ([open, source]) => {
+        if (!open || !source) return;
+        name.value = `${source.name} ${t("resources.modelTemplates.copySuffix")}`.trim();
+        description.value = source.description ?? "";
+        bodySource.value = prettyBody(source.bodySource);
+        localError.value = "";
+    },
+    { immediate: true },
+);
+
+function submit(publish: boolean): void {
+    if (props.saving) return;
+    localError.value = "";
+    if (!name.value.trim()) {
+        localError.value = t("resources.modelTemplates.copyNameRequired");
+        return;
+    }
+    if (!bodySource.value.trim()) {
+        localError.value = t("resources.modelTemplates.copyBodyRequired");
+        return;
+    }
+    emit("submit", {
+        name: name.value.trim(),
+        description: description.value.trim(),
+        bodySource: bodySource.value,
+        publish,
+    });
+}
+</script>
+
+<template>
+    <Dialog :open="open" @update:open="(value: boolean) => !value && emit('close')">
+        <DialogContent width="config" data-testid="model-template-copy-dialog">
+            <DialogHeader>
+                <DialogTitle>{{ t("resources.modelTemplates.copyTitle") }}</DialogTitle>
+                <DialogDescription>
+                    {{ t("resources.modelTemplates.copyDescription") }}
+                </DialogDescription>
+            </DialogHeader>
+
+            <div v-if="source" class="space-y-4">
+                <div class="rounded-md border bg-muted/20 px-3 py-2 text-xs">
+                    <p class="font-medium">
+                        {{
+                            t("resources.modelTemplates.copySource", {
+                                name: source.name,
+                                version: source.version,
+                            })
+                        }}
+                    </p>
+                    <p class="mt-0.5 text-muted-foreground">
+                        {{ formatApiType(source.apiTypeId, source.apiTypeVersion, t) }}
+                    </p>
+                </div>
+
+                <label class="grid gap-1 text-sm">
+                    <span>{{ t("resources.modelTemplates.copyName") }}</span>
+                    <Input
+                        v-model="name"
+                        data-testid="model-template-copy-name"
+                        :placeholder="t('resources.modelTemplates.copyNamePlaceholder')"
+                    />
+                </label>
+
+                <label class="grid gap-1 text-sm">
+                    <span>{{ t("resources.modelTemplates.copyDescriptionLabel") }}</span>
+                    <Input v-model="description" data-testid="model-template-copy-description" />
+                </label>
+
+                <details
+                    data-testid="model-template-copy-advanced"
+                    class="rounded-md border px-3 py-2 text-xs"
+                >
+                    <summary class="cursor-pointer select-none font-medium">
+                        {{ t("resources.modelTemplates.copyAdvanced") }}
+                    </summary>
+                    <p class="mt-1 text-muted-foreground">
+                        {{ t("resources.modelTemplates.copyAdvancedHint") }}
+                    </p>
+                    <Textarea
+                        v-model="bodySource"
+                        data-testid="model-template-copy-body"
+                        class="mt-2 min-h-64 font-mono text-[11px]"
+                        spellcheck="false"
+                    />
+                </details>
+
+                <div
+                    v-if="diagnostics.length > 0"
+                    data-testid="model-template-copy-diagnostics"
+                    role="alert"
+                    class="space-y-1 rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                >
+                    <p class="font-medium">
+                        {{ t("resources.modelTemplates.copyDiagnostics") }}
+                    </p>
+                    <p v-for="(item, index) in diagnostics" :key="index">
+                        {{ item.code }} · {{ item.path }} · {{ item.message }}
+                    </p>
+                </div>
+
+                <p
+                    v-if="localError || error"
+                    data-testid="model-template-copy-error"
+                    role="alert"
+                    class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                >
+                    {{ localError || error }}
+                </p>
+            </div>
+
+            <DialogFooter>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="saving"
+                    data-testid="model-template-copy-cancel"
+                    @click="emit('close')"
+                >
+                    {{ t("resources.modelTemplates.copyCancel") }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="saving"
+                    data-testid="model-template-copy-draft"
+                    @click="submit(false)"
+                >
+                    {{ t("resources.modelTemplates.copySaveDraft") }}
+                </Button>
+                <Button
+                    type="button"
+                    :disabled="saving"
+                    data-testid="model-template-copy-publish"
+                    @click="submit(true)"
+                >
+                    {{
+                        saving
+                            ? t("resources.modelTemplates.copySaving")
+                            : t("resources.modelTemplates.copySavePublish")
+                    }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>
