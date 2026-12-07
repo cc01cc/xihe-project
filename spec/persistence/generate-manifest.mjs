@@ -212,6 +212,8 @@ assignDomain('security', [
   'policy_rules',
   'tool_faces',
   'agent_principals',
+  'agent_template_presets',
+  'agent_templates',
   'agent_user_data_consents',
   'memories',
   'memory_refs',
@@ -287,6 +289,10 @@ assignScope(direct(), [
 ]);
 assignScope({ kind: 'mixed', keys: ['layer', 'user_id', 'workspace_id'] }, ['config']);
 assignScope({ kind: 'mixed', keys: ['layer', 'scope_id'] }, ['config_layer_bounds']);
+assignScope({ kind: 'mixed', keys: ['scope', 'scope_id'] }, [
+  'agent_template_presets',
+  'agent_templates',
+]);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['calendar_events']);
 assignScope({ kind: 'mixed', keys: ['owner_user_id', 'workspace_id'] }, ['files']);
 assignScope({ kind: 'mixed', keys: ['user_id', 'workspace_id'] }, ['audit_logs']);

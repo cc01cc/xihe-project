@@ -57,9 +57,9 @@
     }
   },
   "migrationInventory": {
-    "count": 261,
-    "latest": "V278__task1912_guard_surface_applications.sql",
-    "liveTableCount": 151,
+    "count": 264,
+    "latest": "V281__task1917_memory_slot_key.sql",
+    "liveTableCount": 153,
     "retiredTableCount": 13,
     "renameCount": 8,
     "retiredTables": [
@@ -1121,6 +1121,18 @@
       {
         "name": "V278__task1912_guard_surface_applications.sql",
         "sha256": "e08afbfe478d361ed6cea20b9843bf59fcde9bc51ff305071a3b829f287c0105"
+      },
+      {
+        "name": "V279__task2007_memory_ref_delete_invalidate.sql",
+        "sha256": "280882fd14d5e9d52dccab19bbafa3a537dcead2e7a1698006334291c3bc804e"
+      },
+      {
+        "name": "V280__task1914_agent_templates.sql",
+        "sha256": "c13eed0997b37be15c287785bfdeb3eda1f44d1a54fc91a46428473195036586"
+      },
+      {
+        "name": "V281__task1917_memory_slot_key.sql",
+        "sha256": "53ab98c3469afa1f8f9022c8178ae9bdbb514756df64d19f184fd4afb21fc2dd"
       }
     ]
   },
@@ -1258,7 +1270,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "261 Flyway files produce 151 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "264 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
@@ -1613,6 +1625,117 @@
           "source": "V190__agent_run_tokens.sql"
         }
       ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "agent_template_presets",
+      "domain": "security",
+      "createdIn": "V280__task1914_agent_templates.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "scope",
+          "scope_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [],
+      "uniqueConstraints": [
+        {
+          "name": "uq_agent_template_presets_scope_preset",
+          "columns": [
+            "scope",
+            "scope_id",
+            "preset_id"
+          ],
+          "source": "V280__task1914_agent_templates.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "agent_templates",
+      "domain": "security",
+      "createdIn": "V280__task1914_agent_templates.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "mixed",
+        "keys": [
+          "scope",
+          "scope_id"
+        ]
+      },
+      "rls": {
+        "current": {
+          "enabled": false,
+          "forced": false,
+          "policies": []
+        },
+        "target": "not-applicable"
+      },
+      "indexes": [
+        {
+          "name": "idx_agent_templates_preset",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "preset_id"
+          ],
+          "predicate": null,
+          "source": "V280__task1914_agent_templates.sql"
+        },
+        {
+          "name": "idx_agent_templates_scope",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "scope",
+            "scope_id"
+          ],
+          "predicate": null,
+          "source": "V280__task1914_agent_templates.sql"
+        },
+        {
+          "name": "idx_agent_templates_source_principal",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "source_principal_id"
+          ],
+          "predicate": null,
+          "source": "V280__task1914_agent_templates.sql"
+        },
+        {
+          "name": "uq_agent_templates_scope_name_version",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "scope",
+            "COALESCE(scope_id, '00000000-0000-0000-0000-000000000000'::uuid)",
+            "name",
+            "version"
+          ],
+          "predicate": null,
+          "source": "V280__task1914_agent_templates.sql"
+        }
+      ],
+      "uniqueConstraints": [],
       "transactionBoundaries": []
     },
     {
@@ -5876,6 +5999,17 @@
           "source": "V269__task2050_memory_lifecycle_reconcile.sql"
         },
         {
+          "name": "uq_memories_agent_slot",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "slot_key"
+          ],
+          "predicate": "owner_kind = 'agent' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded') AND slot_key IS NOT NULL AND conflict_group_id IS NULL",
+          "source": "V281__task1917_memory_slot_key.sql"
+        },
+        {
           "name": "uq_memories_agent_user_dedupe",
           "unique": true,
           "method": "btree",
@@ -5888,6 +6022,18 @@
           "source": "V269__task2050_memory_lifecycle_reconcile.sql"
         },
         {
+          "name": "uq_memories_agent_user_slot",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "principal_id",
+            "subject_user_id",
+            "slot_key"
+          ],
+          "predicate": "owner_kind = 'agent_user' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded') AND slot_key IS NOT NULL AND conflict_group_id IS NULL",
+          "source": "V281__task1917_memory_slot_key.sql"
+        },
+        {
           "name": "uq_memories_user_dedupe",
           "unique": true,
           "method": "btree",
@@ -5897,6 +6043,17 @@
           ],
           "predicate": "owner_kind = 'user' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded')",
           "source": "V269__task2050_memory_lifecycle_reconcile.sql"
+        },
+        {
+          "name": "uq_memories_user_slot",
+          "unique": true,
+          "method": "btree",
+          "columns": [
+            "user_id",
+            "slot_key"
+          ],
+          "predicate": "owner_kind = 'user' AND deleted_at IS NULL AND lifecycle_state NOT IN ('invalidated', 'superseded') AND slot_key IS NOT NULL AND conflict_group_id IS NULL",
+          "source": "V281__task1917_memory_slot_key.sql"
         }
       ],
       "uniqueConstraints": [],

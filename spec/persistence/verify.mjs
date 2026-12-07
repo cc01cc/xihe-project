@@ -146,8 +146,9 @@ for (const table of manifest.tables) {
     const keys = table.workspaceScope.keys;
     check(new Set(keys).size === keys.length, `${table.name}: duplicate mixed scope key`);
     check(
-      keys.includes('workspace_id') || (keys.includes('layer') && keys.includes('scope_id')),
-      `${table.name}: mixed scope must branch on workspace_id or layer+scope_id`,
+      keys.includes('workspace_id')
+        || ((keys.includes('layer') || keys.includes('scope')) && keys.includes('scope_id')),
+      `${table.name}: mixed scope must branch on workspace_id or layer/scope + scope_id`,
     );
   }
   if (table.versioning) {
