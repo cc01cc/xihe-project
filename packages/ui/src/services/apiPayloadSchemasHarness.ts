@@ -1,4 +1,5 @@
-import * as v from "valibot";
+import { array, boolean, nullable, number, object, picklist, string } from "valibot";
+import type { GenericSchema } from "valibot";
 import type {
     HarnessCatalogView,
     HarnessImportIssue,
@@ -7,53 +8,53 @@ import type {
     HarnessSessionDetailView,
 } from "../features/harness/lib/harnessHistoryWire";
 
-const nullableString = v.nullable(v.string());
-const nullableNumber = v.nullable(v.number());
+const nullableString = nullable(string());
+const nullableNumber = nullable(number());
 
-const harnessSourceSchema: v.GenericSchema<HarnessCatalogView["sources"][number]> = v.object({
-    id: v.string(),
-    sourceKind: v.string(),
-    sourceId: v.string(),
-    label: v.string(),
+const harnessSourceSchema: GenericSchema<HarnessCatalogView["sources"][number]> = object({
+    id: string(),
+    sourceKind: string(),
+    sourceId: string(),
+    label: string(),
     formatFamily: nullableString,
     formatVersion: nullableNumber,
     adapterVersion: nullableString,
     detectionConfidence: nullableString,
     detectionEvidence: nullableString,
-    unverified: v.boolean(),
+    unverified: boolean(),
     createdAt: nullableString,
     lastImportAt: nullableString,
 });
 
-const harnessSessionSchema: v.GenericSchema<HarnessCatalogView["sessions"][number]> = v.object({
-    sessionId: v.string(),
-    sourceKind: v.string(),
+const harnessSessionSchema: GenericSchema<HarnessCatalogView["sessions"][number]> = object({
+    sessionId: string(),
+    sourceKind: string(),
     sourceId: nullableString,
     sourceLabel: nullableString,
-    sourceSessionId: v.string(),
+    sourceSessionId: string(),
     title: nullableString,
     cwdLabel: nullableString,
     startedAt: nullableString,
     endedAt: nullableString,
-    visibility: v.picklist(["private", "workspace_shared"] as const),
-    ownerPrincipalId: v.string(),
+    visibility: picklist(["private", "workspace_shared"] as const),
+    ownerPrincipalId: string(),
     lastImportedAt: nullableString,
     formatFamily: nullableString,
     formatVersion: nullableNumber,
     adapterVersion: nullableString,
     normalizedSchemaVersion: nullableString,
-    completeness: v.nullable(v.picklist(["full", "partial", "metadata_only", "unknown"] as const)),
+    completeness: nullable(picklist(["full", "partial", "metadata_only", "unknown"] as const)),
     projectionDomain: nullableString,
     detectionConfidence: nullableString,
     detectionEvidence: nullableString,
-    metadataOnly: v.boolean(),
-    unverified: v.boolean(),
+    metadataOnly: boolean(),
+    unverified: boolean(),
 });
 
-const harnessDetectionSchema: v.GenericSchema<HarnessCatalogView["detections"][number]> = v.object({
-    sourceSessionId: v.string(),
-    sourceKind: v.string(),
-    status: v.string(),
+const harnessDetectionSchema: GenericSchema<HarnessCatalogView["detections"][number]> = object({
+    sourceSessionId: string(),
+    sourceKind: string(),
+    status: string(),
     completeness: nullableString,
     formatFamily: nullableString,
     formatVersion: nullableNumber,
@@ -64,164 +65,164 @@ const harnessDetectionSchema: v.GenericSchema<HarnessCatalogView["detections"][n
     detectionEvidence: nullableString,
     errorCode: nullableString,
     errorDetail: nullableString,
-    eventCount: v.number(),
-    chunkCount: v.number(),
-    attachmentCount: v.number(),
-    metadataOnly: v.boolean(),
-    unverified: v.boolean(),
+    eventCount: number(),
+    chunkCount: number(),
+    attachmentCount: number(),
+    metadataOnly: boolean(),
+    unverified: boolean(),
     startedAt: nullableString,
     finishedAt: nullableString,
 });
 
-const harnessStatsSchema = v.object({
-    sourceCount: v.number(),
-    sessionCount: v.number(),
-    detectionCount: v.number(),
-    metadataOnlyCount: v.number(),
-    unverifiedCount: v.number(),
+const harnessStatsSchema = object({
+    sourceCount: number(),
+    sessionCount: number(),
+    detectionCount: number(),
+    metadataOnlyCount: number(),
+    unverifiedCount: number(),
 });
 
-export const harnessCatalogSchema: v.GenericSchema<HarnessCatalogView> = v.object({
-    generatedAt: v.string(),
-    sources: v.array(harnessSourceSchema),
-    sessions: v.array(harnessSessionSchema),
-    detections: v.array(harnessDetectionSchema),
+export const harnessCatalogSchema: GenericSchema<HarnessCatalogView> = object({
+    generatedAt: string(),
+    sources: array(harnessSourceSchema),
+    sessions: array(harnessSessionSchema),
+    detections: array(harnessDetectionSchema),
     stats: harnessStatsSchema,
 });
 
-const harnessAttachmentSchema = v.object({
-    linkId: v.string(),
+const harnessAttachmentSchema = object({
+    linkId: string(),
     fileId: nullableString,
-    status: v.string(),
-    sourceKind: v.string(),
-    sourceRef: v.string(),
+    status: string(),
+    sourceKind: string(),
+    sourceRef: string(),
     originalName: nullableString,
     mimeType: nullableString,
-    sizeBytes: v.number(),
+    sizeBytes: number(),
     href: nullableString,
 });
 
-const harnessEventSchema = v.object({
-    eventId: v.string(),
-    sequence: v.number(),
+const harnessEventSchema = object({
+    eventId: string(),
+    sequence: number(),
     role: nullableString,
     eventType: nullableString,
     toolName: nullableString,
     occurredAt: nullableString,
-    contentText: v.string(),
-    contentHash: v.string(),
+    contentText: string(),
+    contentHash: string(),
     rawFileId: nullableString,
-    chunkCount: v.number(),
-    attachments: v.array(harnessAttachmentSchema),
+    chunkCount: number(),
+    attachments: array(harnessAttachmentSchema),
 });
 
-const harnessDshEventRefSchema = v.object({
-    sourceSeq: v.number(),
-    eventType: v.string(),
+const harnessDshEventRefSchema = object({
+    sourceSeq: number(),
+    eventType: string(),
     toolName: nullableString,
     occurredAt: nullableString,
-    summary: v.string(),
-    dataJson: v.string(),
-    payloadTruncated: v.boolean(),
+    summary: string(),
+    dataJson: string(),
+    payloadTruncated: boolean(),
 });
 
-const harnessDshEdgeSchema = v.object({
-    parentSessionId: v.string(),
-    childSessionId: v.string(),
-    relationType: v.string(),
-    depth: v.number(),
-    sourceSeq: v.number(),
+const harnessDshEdgeSchema = object({
+    parentSessionId: string(),
+    childSessionId: string(),
+    relationType: string(),
+    depth: number(),
+    sourceSeq: number(),
 });
 
-const harnessDshTaskSchema = v.object({
-    teamId: v.string(),
-    taskId: v.string(),
-    revision: v.number(),
-    subject: v.string(),
-    description: v.string(),
-    status: v.string(),
+const harnessDshTaskSchema = object({
+    teamId: string(),
+    taskId: string(),
+    revision: number(),
+    subject: string(),
+    description: string(),
+    status: string(),
     ownerId: nullableString,
     ownerName: nullableString,
-    blockedBy: v.string(),
-    writeScopes: v.string(),
-    sourceSeqFirst: v.number(),
-    sourceSeqLast: v.number(),
-    deleted: v.boolean(),
+    blockedBy: string(),
+    writeScopes: string(),
+    sourceSeqFirst: number(),
+    sourceSeqLast: number(),
+    deleted: boolean(),
 });
 
-const harnessDshTodoSchema = v.object({
-    snapshotSeq: v.number(),
-    position: v.number(),
-    content: v.string(),
-    status: v.string(),
+const harnessDshTodoSchema = object({
+    snapshotSeq: number(),
+    position: number(),
+    content: string(),
+    status: string(),
 });
 
-const harnessDshSubagentSchema = v.object({
+const harnessDshSubagentSchema = object({
     childSessionId: nullableString,
-    kind: v.picklist(["catalog", "descriptor"] as const),
+    kind: picklist(["catalog", "descriptor"] as const),
     label: nullableString,
     mode: nullableString,
-    edgeMatched: v.boolean(),
-    sourceSeq: v.number(),
+    edgeMatched: boolean(),
+    sourceSeq: number(),
 });
 
-const harnessDshApprovalSchema = v.object({
+const harnessDshApprovalSchema = object({
     approvalId: nullableString,
-    asked: v.nullable(harnessDshEventRefSchema),
-    decided: v.nullable(harnessDshEventRefSchema),
-    paired: v.boolean(),
+    asked: nullable(harnessDshEventRefSchema),
+    decided: nullable(harnessDshEventRefSchema),
+    paired: boolean(),
 });
 
-const harnessDshJobSchema = v.object({
+const harnessDshJobSchema = object({
     jobId: nullableString,
-    registered: v.nullable(harnessDshEventRefSchema),
-    settled: v.nullable(harnessDshEventRefSchema),
-    paired: v.boolean(),
+    registered: nullable(harnessDshEventRefSchema),
+    settled: nullable(harnessDshEventRefSchema),
+    paired: boolean(),
 });
 
-const harnessDshDiffSchema = v.object({
-    ref: v.string(),
-    sourceSeq: v.number(),
-    eventType: v.string(),
+const harnessDshDiffSchema = object({
+    ref: string(),
+    sourceSeq: number(),
+    eventType: string(),
     toolName: nullableString,
     occurredAt: nullableString,
-    summary: v.string(),
-    payloadTruncated: v.boolean(),
+    summary: string(),
+    payloadTruncated: boolean(),
 });
 
-const harnessDshDetailSchema = v.object({
-    sourceSessionId: v.string(),
+const harnessDshDetailSchema = object({
+    sourceSessionId: string(),
     parentSessionId: nullableString,
     origin: nullableString,
-    delegationDepth: v.number(),
-    formatVersion: v.number(),
-    adapterVersion: v.string(),
-    normalizedSchemaVersion: v.string(),
+    delegationDepth: number(),
+    formatVersion: number(),
+    adapterVersion: string(),
+    normalizedSchemaVersion: string(),
     title: nullableString,
     cwdLabel: nullableString,
     startedAt: nullableString,
     endedAt: nullableString,
     agentPreset: nullableString,
-    completeness: v.picklist(["full", "partial", "metadata_only"] as const),
-    edges: v.array(harnessDshEdgeSchema),
-    tasks: v.array(harnessDshTaskSchema),
-    todos: v.array(harnessDshTodoSchema),
-    subagents: v.array(harnessDshSubagentSchema),
-    approvals: v.array(harnessDshApprovalSchema),
-    jobs: v.array(harnessDshJobSchema),
-    diffs: v.array(harnessDshDiffSchema),
+    completeness: picklist(["full", "partial", "metadata_only"] as const),
+    edges: array(harnessDshEdgeSchema),
+    tasks: array(harnessDshTaskSchema),
+    todos: array(harnessDshTodoSchema),
+    subagents: array(harnessDshSubagentSchema),
+    approvals: array(harnessDshApprovalSchema),
+    jobs: array(harnessDshJobSchema),
+    diffs: array(harnessDshDiffSchema),
 });
 
-export const harnessSessionDetailSchema: v.GenericSchema<HarnessSessionDetailView> = v.object({
+export const harnessSessionDetailSchema: GenericSchema<HarnessSessionDetailView> = object({
     session: harnessSessionSchema,
-    events: v.array(harnessEventSchema),
-    dsh: v.nullable(harnessDshDetailSchema),
-    dshUnavailableReason: v.nullable(v.picklist(["DSH_PROJECTION_MISSING"] as const)),
+    events: array(harnessEventSchema),
+    dsh: nullable(harnessDshDetailSchema),
+    dshUnavailableReason: nullable(picklist(["DSH_PROJECTION_MISSING"] as const)),
 });
 
-const harnessImportOutcomeSchema: v.GenericSchema<HarnessImportOutcome> = v.object({
-    sourceSessionId: v.string(),
-    status: v.picklist([
+const harnessImportOutcomeSchema: GenericSchema<HarnessImportOutcome> = object({
+    sourceSessionId: string(),
+    status: picklist([
         "IMPORTED",
         "WOULD_IMPORT",
         "SKIPPED",
@@ -229,30 +230,30 @@ const harnessImportOutcomeSchema: v.GenericSchema<HarnessImportOutcome> = v.obje
         "METADATA_ONLY",
         "FAILED",
     ] as const),
-    eventCount: v.number(),
-    chunkCount: v.number(),
-    attachmentCount: v.number(),
+    eventCount: number(),
+    chunkCount: number(),
+    attachmentCount: number(),
     errorCode: nullableString,
     errorDetail: nullableString,
 });
 
-const harnessImportIssueSchema: v.GenericSchema<HarnessImportIssue> = v.object({
-    sourceSessionId: v.string(),
-    sourceEventId: v.string(),
-    code: v.string(),
-    detail: v.string(),
+const harnessImportIssueSchema: GenericSchema<HarnessImportIssue> = object({
+    sourceSessionId: string(),
+    sourceEventId: string(),
+    code: string(),
+    detail: string(),
 });
 
-export const harnessImportReportSchema: v.GenericSchema<HarnessImportReport> = v.object({
-    dryRun: v.boolean(),
-    sourceKind: v.string(),
-    listed: v.number(),
-    imported: v.number(),
-    skipped: v.number(),
-    failed: v.number(),
-    eventCount: v.number(),
-    chunkCount: v.number(),
-    attachmentCount: v.number(),
-    outcomes: v.array(harnessImportOutcomeSchema),
-    issues: v.array(harnessImportIssueSchema),
+export const harnessImportReportSchema: GenericSchema<HarnessImportReport> = object({
+    dryRun: boolean(),
+    sourceKind: string(),
+    listed: number(),
+    imported: number(),
+    skipped: number(),
+    failed: number(),
+    eventCount: number(),
+    chunkCount: number(),
+    attachmentCount: number(),
+    outcomes: array(harnessImportOutcomeSchema),
+    issues: array(harnessImportIssueSchema),
 });

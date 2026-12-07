@@ -1,34 +1,35 @@
-import * as v from "valibot";
+import { array, nullable, number, object, optional, picklist, string } from "valibot";
+import type { GenericSchema } from "valibot";
 import type { components } from "../types/generated/openapi";
 
 type Wire = components["schemas"];
 
-const agentTemplateScopeSchema = v.picklist([
+const agentTemplateScopeSchema = picklist([
     "instance",
     "workspace-default",
     "user",
     "workspace",
 ] as const);
 
-const agentTemplateListRowSchema = v.object({
-    id: v.string(),
-    name: v.string(),
-    description: v.string(),
-    systemPrompt: v.string(),
-    toolMode: v.picklist(["none", "workspace"] as const),
-    presetId: v.string(),
+const agentTemplateListRowSchema = object({
+    id: string(),
+    name: string(),
+    description: string(),
+    systemPrompt: string(),
+    toolMode: picklist(["none", "workspace"] as const),
+    presetId: string(),
     scope: agentTemplateScopeSchema,
-    version: v.number(),
-    status: v.picklist(["active", "archived"] as const),
-    category: v.optional(v.string()),
-    template_kind: v.optional(v.string()),
-    provider: v.optional(v.string()),
-    model: v.optional(v.string()),
+    version: number(),
+    status: picklist(["active", "archived"] as const),
+    category: optional(string()),
+    template_kind: optional(string()),
+    provider: optional(string()),
+    model: optional(string()),
 });
 
-export const agentTemplateLayerResponseSchema: v.GenericSchema<Wire["AgentTemplateListView"]> =
-    v.object({
-        layer: v.picklist(["instance", "user", "workspace", "workspace-default"] as const),
-        workspaceId: v.nullable(v.string()),
-        templates: v.array(agentTemplateListRowSchema),
+export const agentTemplateLayerResponseSchema: GenericSchema<Wire["AgentTemplateListView"]> =
+    object({
+        layer: picklist(["instance", "user", "workspace", "workspace-default"] as const),
+        workspaceId: nullable(string()),
+        templates: array(agentTemplateListRowSchema),
     });
