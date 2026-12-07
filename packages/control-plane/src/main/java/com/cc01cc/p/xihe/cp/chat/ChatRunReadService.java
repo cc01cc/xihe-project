@@ -125,8 +125,28 @@ public class ChatRunReadService {
         // document is a Jackson-2 node, so it leaves through a typed projection (C1); `null` means
         // "this Run captured no snapshot" ({}) and never "this Run had no skills" (D28-40).
         body.put("skillsSnapshot", com.cc01cc.p.xihe.cp.skill.SkillSnapshotView.of(run.getSkillsSnapshot()));
+        body.put("workingRoot", workingRootView(run));
         putBudgetFace(body, run);
         return body;
+    }
+
+    /**
+     * task-2088: the public Run snapshot projection. The frozen host path is
+     * CP-private audit state and must never cross this read boundary. A pre-V286 Run has
+     * no snapshot at all, so the key is present with a null value; UI treats that as
+     * "unavailable" rather than inventing a root.
+     */
+    private static Map<String, Object> workingRootView(ChatRun run) {
+        com.cc01cc.p.xihe.cp.entity.RunWorkingRootSnapshot workingRoot = run.getWorkingRoot();
+        if (workingRoot == null || workingRoot.getRootId() == null) {
+            return null;
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("rootId", workingRoot.getRootId().toString());
+        view.put("source", workingRoot.getSource());
+        view.put("resolvedAt", workingRoot.getResolvedAt() == null
+                ? null : workingRoot.getResolvedAt().toString());
+        return view;
     }
 
     /**
