@@ -232,8 +232,12 @@ async def test_concurrent_report_is_identical_to_the_serial_semantics(monkeypatc
     """Per-domain statuses, order, degraded list and ok/revision must match the serial result."""
     client = ConfigClient("http://127.0.0.1:1", "test-service-token")
     outcomes = {
-        "model-config": ("ok", {"provider": "openai", "model": "gpt-x"}, "r-llm", "cp"),
-        "model-config": ("ok", {"maxTokens": "100"}, "r-policy", "cp"),
+        "model-config": (
+            "ok",
+            {"provider": "openai", "model": "gpt-x", "maxTokens": "100"},
+            "r-llm",
+            "cp",
+        ),
         "embedding": ("missing", None, "", ""),
         "logging": ("unreachable", None, "", ""),
         "agent-config": ("ok", {"useRegistry": "false"}, "r-runtime", "cp"),

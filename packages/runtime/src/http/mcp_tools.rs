@@ -368,12 +368,11 @@ fn terminal_run_id_with(
     if let Some(body_run_id) = body_run_id
         .map(str::trim)
         .filter(|run_id| !run_id.is_empty())
+        && body_run_id != header_run_id
     {
-        if body_run_id != header_run_id {
-            return Err(format!(
-                "TERMINAL_RUN_ID_MISMATCH: body runId={body_run_id} does not match x-chat-run-id={header_run_id}"
-            ));
-        }
+        return Err(format!(
+            "TERMINAL_RUN_ID_MISMATCH: body runId={body_run_id} does not match x-chat-run-id={header_run_id}"
+        ));
     }
     Ok(header_run_id.to_string())
 }

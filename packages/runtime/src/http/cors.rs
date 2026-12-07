@@ -37,11 +37,11 @@ pub(crate) fn cors_layer_from_env() -> CorsLayer {
 
 #[cfg(test)]
 mod tests {
-    use super::{cors_layer_from_raw, ALLOWED_ORIGINS_ENV};
+    use super::{ALLOWED_ORIGINS_ENV, cors_layer_from_raw};
+    use axum::Router;
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use axum::Router;
     use tower::ServiceExt;
 
     fn app(raw: &str) -> Router {
@@ -80,10 +80,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert!(response
-            .headers()
-            .get("access-control-allow-origin")
-            .is_none());
+        assert!(
+            response
+                .headers()
+                .get("access-control-allow-origin")
+                .is_none()
+        );
     }
 
     #[test]

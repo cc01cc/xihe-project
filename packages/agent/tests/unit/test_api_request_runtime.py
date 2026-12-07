@@ -674,6 +674,7 @@ def snapshot_request(type_id):
         "toolMode": "none",
         # PLAN-0416 T3.1: instructions are CP-owned; the Agent has no fallback.
         "instructions": "Use the CP-selected instructions only.",
+        "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         "contextTemplateSnapshot": {
             "layer": "instance",
             "templateId": template_id,

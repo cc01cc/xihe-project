@@ -149,6 +149,7 @@ def _post_chat(run_id: str) -> Any:
             "sessionId": "s-guidance-lifecycle",
             "toolMode": "none",
             "instructions": "guidance lifecycle baseline",
+            "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
             "Authorization": "Bearer dev-token-not-secure",

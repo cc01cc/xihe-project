@@ -132,6 +132,7 @@ def test_budget_error_sse_carries_the_exhausted_dimension(stub_budget_runner: No
             # T3.1: instructions are CP-owned and required; the Agent has no
             # process-level fallback, so a chat without them fails closed.
             "instructions": "budget lane baseline",
+            "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
             "Authorization": "Bearer dev-token-not-secure",

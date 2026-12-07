@@ -94,7 +94,6 @@ pub fn build_mxc_job_with_roots(
         ),
         "task-1745: MXC job root scope"
     );
-    let roots = roots;
     let workspace = PathBuf::from(&request.workspace_path);
     let cwd = request
         .cwd

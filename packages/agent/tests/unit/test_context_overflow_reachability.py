@@ -16,10 +16,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import pytest
+from cp_sender import CpChatModel as ApiChatModel
 from langchain_core.messages import HumanMessage
 
 import xihe_agent.agent_runner.langgraph_runner as langgraph_runner_module
-from xihe_agent.adapters.api_chat_model import ApiChatModel
 from xihe_agent.agent_runner import LangGraphRunner
 from xihe_agent.interfaces.agent_runner import RunnerConfig
 from xihe_agent.interfaces.context import AgentContext

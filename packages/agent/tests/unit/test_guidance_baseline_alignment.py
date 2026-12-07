@@ -18,9 +18,10 @@ import json
 from typing import Any
 from unittest.mock import AsyncMock
 
+from cp_sender import CpChatModel as ApiChatModel
 from test_api_request_runtime import TYPES, VALUES, body, grant, recorder, response
 
-from xihe_agent.adapters.api_chat_model import ApiChatModel, native_tools
+from xihe_agent.adapters.api_chat_model import native_tools
 from xihe_agent.agent_runner import LangGraphRunner
 from xihe_agent.agent_runner.guidance import ENVELOPE_PREFIX, GuidanceInjectionModel, injected_baseline_kwargs
 from xihe_agent.interfaces.agent_runner import RunnerConfig

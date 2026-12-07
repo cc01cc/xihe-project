@@ -157,13 +157,13 @@ impl WorkspaceEventSpool {
     async fn remove(&self, source_event_id: &str) {
         let _guard = self.file_gate.lock().await;
         let path = self.path_for(source_event_id);
-        if let Err(error) = tokio::fs::remove_file(&path).await {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                warn!(
-                    "workspace event spool remove failed sourceEventId={} errorCode=SPOOL_REMOVE_FAILED",
-                    source_event_id
-                );
-            }
+        if let Err(error) = tokio::fs::remove_file(&path).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            warn!(
+                "workspace event spool remove failed sourceEventId={} errorCode=SPOOL_REMOVE_FAILED",
+                source_event_id
+            );
         }
         drop(_guard);
         self.retries.lock().await.remove(source_event_id);

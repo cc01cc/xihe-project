@@ -682,6 +682,7 @@ pub(crate) async fn start_direct_attach_job(
 /// Resolve the root declarations before building the policy. A fetch failure
 /// is a policy denial: falling back to the legacy whole-workspace grant would
 /// turn an unavailable `scoped` declaration into a writable workspace.
+#[allow(clippy::too_many_arguments)]
 async fn build_direct_attach_mxc_plan(
     app: &Arc<AppState>,
     ws_id: &str,

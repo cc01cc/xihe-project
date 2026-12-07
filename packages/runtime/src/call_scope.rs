@@ -332,10 +332,10 @@ fn target_paths_for<'a>(
 ) -> Vec<(RootAccess, &'a str)> {
     let mut out = Vec::new();
     let mut push = |access: RootAccess, key: &str| {
-        if let Some(value) = arguments.get(key).and_then(serde_json::Value::as_str) {
-            if !value.trim().is_empty() {
-                out.push((access, value));
-            }
+        if let Some(value) = arguments.get(key).and_then(serde_json::Value::as_str)
+            && !value.trim().is_empty()
+        {
+            out.push((access, value));
         }
     };
     match tool {
@@ -353,10 +353,10 @@ fn target_paths_for<'a>(
         "apply_patch" => {
             if let Some(patches) = arguments.get("patches").and_then(|v| v.as_array()) {
                 for patch in patches {
-                    if let Some(path) = patch.get("path").and_then(|v| v.as_str()) {
-                        if !path.trim().is_empty() {
-                            out.push((RootAccess::Write, path));
-                        }
+                    if let Some(path) = patch.get("path").and_then(|v| v.as_str())
+                        && !path.trim().is_empty()
+                    {
+                        out.push((RootAccess::Write, path));
                     }
                 }
             }

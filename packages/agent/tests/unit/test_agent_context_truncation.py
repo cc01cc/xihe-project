@@ -196,6 +196,7 @@ def _chat_done_event() -> dict[str, Any]:
             "sessionId": "s-truncation",
             "toolMode": "none",
             "instructions": "truncation baseline",
+            "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
             "Authorization": "Bearer dev-token-not-secure",

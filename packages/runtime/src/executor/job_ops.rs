@@ -27,6 +27,7 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn execute_command_in_root(
         &self,
         workspace_id: &str,

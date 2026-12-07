@@ -7,10 +7,12 @@ cross-module conflicts.
 
 from dataclasses import dataclass
 
+from xihe_agent.interfaces.event import EventType
+
 
 @dataclass(frozen=True, slots=True)
-class EventKey:
-    key: str
+class EventKey[KeyT: str]:
+    key: KeyT
     owner: str
     kind: str
 
@@ -27,11 +29,11 @@ LLM_USAGE = EventKey("llm_usage", "chat", "agent_event")
 APPROVAL_REQUEST = EventKey("approval_request", "approval", "agent_event")
 SESSION_QUESTION_ASKED = EventKey("session_question_asked", "notifications", "agent_event")
 
-PROMPT_ADMITTED = EventKey("prompt.admitted", "context", "agent_event")
-CONTEXT_PRUNE = EventKey("context.prune", "context", "agent_event")
-ASSISTANT_RESPONDED = EventKey("assistant.responded", "chat", "agent_event")
-TOOL_CALLED = EventKey("tool.called", "tool", "agent_event")
-TOOL_RESULT_RECORDED = EventKey("tool.result", "tool", "agent_event")
+PROMPT_ADMITTED: EventKey[EventType] = EventKey("prompt.admitted", "context", "agent_event")
+CONTEXT_PRUNE: EventKey[EventType] = EventKey("context.prune", "context", "agent_event")
+ASSISTANT_RESPONDED: EventKey[EventType] = EventKey("assistant.responded", "chat", "agent_event")
+TOOL_CALLED: EventKey[EventType] = EventKey("tool.called", "tool", "agent_event")
+TOOL_RESULT_RECORDED: EventKey[EventType] = EventKey("tool.result", "tool", "agent_event")
 
 # task-1660: canonical log key retiring the BL-303 alias `agent_context_truncated`
 # (alias window closed 2026-11-19).

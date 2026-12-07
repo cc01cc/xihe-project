@@ -145,6 +145,7 @@ def test_transport_events_reach_sse_with_correlation(stub_transport_runner: None
             "sessionId": "s1",
             "toolMode": "none",
             "instructions": "telemetry baseline",
+            "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
             "Authorization": "Bearer dev-token-not-secure",
