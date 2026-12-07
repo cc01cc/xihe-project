@@ -8,7 +8,9 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -41,7 +43,19 @@ public class MemoryInjectionAudit {
         }
         detail.put("principalId", principalId == null ? null : principalId.toString());
         detail.put("status", status);
-        detail.put("ownerKind", AgentMemory.OWNER_KIND_AGENT);
+        Set<String> ownerKinds = new LinkedHashSet<>();
+        if (admitted != null) {
+            for (AgentMemory memory : admitted) {
+                if (memory != null && memory.getOwnerKind() != null) {
+                    ownerKinds.add(memory.getOwnerKind());
+                }
+            }
+        }
+        detail.put("ownerKind", ownerKinds.size() == 1
+                ? ownerKinds.iterator().next()
+                : ownerKinds.isEmpty() ? null : "mixed");
+        ArrayNode kindNodes = detail.putArray("ownerKinds");
+        ownerKinds.forEach(kindNodes::add);
         detail.put("count", admitted == null ? 0 : admitted.size());
         detail.put("filteredCount", filteredCount);
         detail.put("maxEntries", maxEntries);

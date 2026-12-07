@@ -228,6 +228,70 @@ class ContextTemplateSourceServiceTest {
     }
 
     @Test
+    void actingUserContextFromAnotherRunNeverReachesThisRunsMemorySnapshot() throws Exception {
+        Map<String, Object> snapshot = Map.of(
+                "status", "ready",
+                "entries", List.of(Map.of("content", "agent-only")),
+                "truncated", false,
+                "diagnostics", List.of());
+        when(memoryInjection.snapshot(any(), any(), anyString(), any(), isNull(), anyInt(), anyInt()))
+                .thenReturn(snapshot);
+        when(principals.findById(UUID.fromString(USER)))
+                .thenReturn(Optional.of(principalWithPartition(AgentPrincipal.DATA_PARTITION_ACTING_USER)));
+        when(actingUsers.resolveForPrincipal(UUID.fromString(USER)))
+                .thenReturn(Optional.of(new AgentActingUserContextResolver.ActingUserContext(
+                        UUID.fromString(USER), UUID.fromString(USER), UUID.fromString(SESSION_ID),
+                        UUID.randomUUID(), UUID.fromString(WORKSPACE))));
+
+        String componentSnapshot = "{\"template\":{\"components\":[{\"instanceId\":\"memory-1\","
+                + "\"type\":\"agent_memory\",\"enabled\":true,\"config\":{\"maxEntries\":24,"
+                + "\"maxTokens\":4000}}]}}";
+        ContextTemplateSourceService.RunContext run = new ContextTemplateSourceService.RunContext(
+                RUN_ID, SESSION_ID, WORKSPACE, USER, mapper.readTree(componentSnapshot), null, USER);
+        Session session = new Session(WORKSPACE, USER, "memory privacy test");
+        session.setId(UUID.fromString(SESSION_ID));
+
+        Map<String, Object> sources = new ContextTemplateSourceService(runtime, policy, mapper,
+                memoryInjection, skillCatalog, actingUsers, principals).resolve(run, session);
+
+        assertEquals(snapshot, sources.get("memory-1"));
+        verify(memoryInjection).snapshot(UUID.fromString(USER), UUID.fromString(WORKSPACE),
+                RUN_ID, UUID.fromString(USER), null, 24, 4000);
+    }
+
+    @Test
+    void matchingActingUserContextIsPassedIntoTheMemorySnapshot() throws Exception {
+        Map<String, Object> snapshot = Map.of(
+                "status", "ready",
+                "entries", List.of(Map.of("content", "agent and user memory")),
+                "truncated", false,
+                "diagnostics", List.of());
+        when(memoryInjection.snapshot(any(), any(), anyString(), any(), eq(UUID.fromString(USER)),
+                anyInt(), anyInt())).thenReturn(snapshot);
+        when(principals.findById(UUID.fromString(USER)))
+                .thenReturn(Optional.of(principalWithPartition(AgentPrincipal.DATA_PARTITION_ACTING_USER)));
+        when(actingUsers.resolveForPrincipal(UUID.fromString(USER)))
+                .thenReturn(Optional.of(new AgentActingUserContextResolver.ActingUserContext(
+                        UUID.fromString(USER), UUID.fromString(USER), UUID.fromString(SESSION_ID),
+                        UUID.fromString(RUN_ID), UUID.fromString(WORKSPACE))));
+
+        String componentSnapshot = "{\"template\":{\"components\":[{\"instanceId\":\"memory-1\","
+                + "\"type\":\"agent_memory\",\"enabled\":true,\"config\":{\"maxEntries\":24,"
+                + "\"maxTokens\":4000}}]}}";
+        ContextTemplateSourceService.RunContext run = new ContextTemplateSourceService.RunContext(
+                RUN_ID, SESSION_ID, WORKSPACE, USER, mapper.readTree(componentSnapshot), null, USER);
+        Session session = new Session(WORKSPACE, USER, "memory acting-user test");
+        session.setId(UUID.fromString(SESSION_ID));
+
+        Map<String, Object> sources = new ContextTemplateSourceService(runtime, policy, mapper,
+                memoryInjection, skillCatalog, actingUsers, principals).resolve(run, session);
+
+        assertEquals(snapshot, sources.get("memory-1"));
+        verify(memoryInjection).snapshot(UUID.fromString(USER), UUID.fromString(WORKSPACE),
+                RUN_ID, UUID.fromString(USER), UUID.fromString(USER), 24, 4000);
+    }
+
+    @Test
     void skillCatalogComponentDelegatesWithACountBoundAndEchoesTheView() throws Exception {
         SkillCatalogSourceService.ComponentView view = new SkillCatalogSourceService.ComponentView(
                 SkillCatalogSourceService.STATUS_READY, SkillCatalogSourceService.SOURCE,

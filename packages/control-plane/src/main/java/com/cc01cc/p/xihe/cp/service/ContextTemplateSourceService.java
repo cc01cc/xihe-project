@@ -171,7 +171,7 @@ public class ContextTemplateSourceService {
         }
         UUID actingForUserId;
         try {
-            actingForUserId = resolveActingUser(principalId);
+            actingForUserId = resolveActingUser(run, principalId, workspaceId);
         } catch (RuntimeException unavailable) {
             return AgentMemoryInjectionService.unavailable(maxEntries, maxTokens,
                     "acting_user_context_unavailable");
@@ -181,21 +181,22 @@ public class ContextTemplateSourceService {
                 actorUserId, actingForUserId, maxEntries, maxTokens);
     }
 
-    /**
-     * task-1931: a {@code user}/{@code agent_user} partition may enter the snapshot only when a
-     * verified run token resolves a subject, and the resolved Session owner is the Run's own user.
-     * The resolver already joins {@code sessions.user_id}; the second equality check here keeps the
-     * audit actor and the injected subject from describing two different people.
-     */
-    private UUID resolveActingUser(UUID principalId) {
+    /** task-1931: the acting-user context must describe this exact run, session, workspace, and user. */
+    private UUID resolveActingUser(RunContext run, UUID principalId, UUID workspaceId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId).orElse(null);
-        if (principal == null
-                || !AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
+        if (principal == null || !AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
             return null;
         }
-        AgentActingUserContextResolver.ActingUserContext context =
-                actingUserContextResolver.resolveForPrincipal(principalId).orElse(null);
+        AgentActingUserContextResolver.ActingUserContext context = actingUserContextResolver.resolveForPrincipal(principalId).orElse(null);
         if (context == null) {
+            return null;
+        }
+        if (!context.agentPrincipalId().equals(principalId)
+                || !context.runId().toString().equalsIgnoreCase(run.runId())
+                || !context.sessionId().toString().equalsIgnoreCase(run.sessionId())
+                || !context.workspaceId().equals(workspaceId)
+                || !context.actingForUserId().toString().equalsIgnoreCase(run.userId())) {
+            logger.warn("[INJECTION] service=cp event=acting_user_context_mismatch runId={} principalId={}", run.runId(), principalId);
             return null;
         }
         return context.actingForUserId();

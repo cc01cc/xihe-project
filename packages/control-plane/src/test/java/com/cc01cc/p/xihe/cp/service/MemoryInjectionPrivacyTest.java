@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -143,26 +144,47 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void sensitiveKindRequiresExplicitInjectable() {
+    void sensitiveKindRequiresExplicitInjectableAndARef() {
         fixture();
-        AgentMemory sensitive = saveAgentMemory("credential-looking assertion");
-        sensitive.setMemoryKind(AgentMemory.MEMORY_KIND_CREDENTIAL);
-        sensitive.setInjectable(false);
-        memories.saveAndFlush(sensitive);
-        AgentMemory admitted = saveAgentMemory("explicitly injectable identity");
+        AgentMemory nonInjectable = saveAgentMemory("non-injectable credential");
+        nonInjectable.setMemoryKind(AgentMemory.MEMORY_KIND_CREDENTIAL);
+        nonInjectable.setInjectable(false);
+        memories.saveAndFlush(nonInjectable);
+        AgentMemory withoutRef = saveAgentMemory("identity without provenance");
+        withoutRef.setMemoryKind(AgentMemory.MEMORY_KIND_IDENTITY);
+        memories.saveAndFlush(withoutRef);
+        AgentMemory admitted = saveAgentMemory("explicitly injectable identity with provenance");
         admitted.setMemoryKind(AgentMemory.MEMORY_KIND_IDENTITY);
-        admitted.setInjectable(true);
         memories.saveAndFlush(admitted);
+        insertRef(admitted.getId(), "session", UUID.randomUUID().toString(), null);
 
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
 
-        assertEquals(List.of("explicitly injectable identity"), contents(view),
-                "a sensitive kind defaults out; the explicit per-row marker admits it");
-        assertEquals(0, diagnostics(view).stream()
-                .filter(AgentMemoryInjectionService.DIAGNOSTIC_SENSITIVE_FILTERED::equals)
-                .count(),
-                "a non-injectable sensitive row is outside the repository candidate set");
-        assertEquals(0, view.get("filteredCount"));
+        assertEquals(List.of("explicitly injectable identity with provenance"), contents(view),
+                "a sensitive kind needs both the explicit marker and a provenance ref");
+        assertTrue(diagnostics(view).contains(
+                AgentMemoryInjectionService.DIAGNOSTIC_SENSITIVE_FILTERED));
+        assertEquals(1, view.get("filteredCount"),
+                "the injectable sensitive row without a ref is filtered");
+    }
+
+    @Test
+    void sensitiveRowsWithoutRefsAreFilteredBeforeTheBudget() {
+        fixture();
+        AgentMemory sensitive = saveAgentMemory("sensitive but unpinned");
+        sensitive.setMemoryKind(AgentMemory.MEMORY_KIND_CREDENTIAL);
+        sensitive.setPinned(true);
+        sensitive.setPinnedBy(AgentMemory.ORIGIN_UI);
+        memories.saveAndFlush(sensitive);
+        saveAgentMemory("general assertion");
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 1, 4_000);
+
+        assertEquals(List.of("general assertion"), contents(view),
+                "an unref'd sensitive row must not occupy the one entry slot");
+        assertEquals(1, view.get("filteredCount"));
+        assertTrue(diagnostics(view).contains(
+                AgentMemoryInjectionService.DIAGNOSTIC_SENSITIVE_FILTERED));
     }
 
     @Test
@@ -172,6 +194,8 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         AgentMemory memory = saveAgentMemory(marker);
         insertRef(memory.getId(), "file", "docs/private.md",
                 "file:///srv/private/" + marker);
+        insertMemory(AgentMemory.OWNER_KIND_USER, userId, null, "user audit row");
+        insertMemory(AgentMemory.OWNER_KIND_AGENT_USER, null, userId, "shared audit row");
 
         injection.snapshot(principalId, workspaceId, "run-" + UUID.randomUUID(), userId,
                 userId, 24, 4_000);
@@ -187,6 +211,12 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
                 "audit must not carry the memory body");
         assertTrue(details.stream().noneMatch(detail -> detail.contains("file:///srv/private/")),
                 "audit must not carry a raw ref locator");
+        JsonNode detail = objectMapper.readTree(details.getFirst());
+        assertEquals("mixed", detail.path("ownerKind").asText(),
+                "one audit row must not claim every admitted memory is agent-owned");
+        assertTrue(hasOwnerKind(detail, AgentMemory.OWNER_KIND_AGENT));
+        assertTrue(hasOwnerKind(detail, AgentMemory.OWNER_KIND_USER));
+        assertTrue(hasOwnerKind(detail, AgentMemory.OWNER_KIND_AGENT_USER));
     }
 
     @Test
@@ -214,6 +244,15 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
 
     private static List<String> contents(Map<String, Object> view) {
         return entries(view).stream().map(entry -> (String) entry.get("content")).toList();
+    }
+
+    private static boolean hasOwnerKind(JsonNode detail, String ownerKind) {
+        for (JsonNode kind : detail.path("ownerKinds")) {
+            if (ownerKind.equals(kind.asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")

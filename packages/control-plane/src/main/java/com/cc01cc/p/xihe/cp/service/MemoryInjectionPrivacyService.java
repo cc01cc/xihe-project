@@ -2,6 +2,9 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
+import com.cc01cc.p.xihe.cp.repository.MemoryRefRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
@@ -21,6 +24,8 @@ import java.util.UUID;
 @Service
 public class MemoryInjectionPrivacyService {
 
+    private static final Logger logger = LoggerFactory.getLogger(MemoryInjectionPrivacyService.class);
+
     public static final String DOMAIN = "user-preference";
     public static final String KEY = "memoryInjectionOptOut";
 
@@ -29,9 +34,11 @@ public class MemoryInjectionPrivacyService {
     public static final String OPT_OUT_OFF = "false";
 
     private final ConfigService configService;
+    private final MemoryRefRepository refs;
 
-    public MemoryInjectionPrivacyService(ConfigService configService) {
+    public MemoryInjectionPrivacyService(ConfigService configService, MemoryRefRepository refs) {
         this.configService = configService;
+        this.refs = refs;
     }
 
     /**
@@ -50,6 +57,8 @@ public class MemoryInjectionPrivacyService {
             String value = configService.resolve(DOMAIN, KEY, userId, null);
             return value != null && OPT_OUT_ON.equals(value.trim().toLowerCase(Locale.ROOT));
         } catch (RuntimeException unreadable) {
+            logger.warn("memory injection opt-out is unreadable; failing closed for user partitions",
+                    unreadable);
             return true;
         }
     }
@@ -72,15 +81,18 @@ public class MemoryInjectionPrivacyService {
     }
 
     /**
-     * Sensitive rows are admitted only when the row itself says {@code injectable=true}. The
-     * repository predicate already applies that flag, so a sensitive row that reached here is
-     * explicitly injectable; this method keeps the rule in one place for callers that read rows
-     * through another path.
+     * Rows are admitted only when the row itself says {@code injectable=true}. A sensitive row
+     * additionally needs at least one provenance ref: the kind alone is not consent to inject it.
+     * The repository predicate already applies {@code injectable=true}; keeping the check here as
+     * well makes the rule visible to callers that read rows through another path.
      */
-    public static boolean mayInjectKind(AgentMemory memory) {
-        if (memory == null) {
+    public boolean mayInject(AgentMemory memory) {
+        if (memory == null || !memory.isInjectable()) {
             return false;
         }
-        return !isSensitiveKind(memory) || memory.isInjectable();
+        if (!isSensitiveKind(memory)) {
+            return true;
+        }
+        return memory.getId() != null && refs.countByMemoryId(memory.getId()) > 0;
     }
 }

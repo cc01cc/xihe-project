@@ -122,7 +122,7 @@ public class AgentMemoryInjectionService {
         int filtered = 0;
         List<AgentMemory> safeRows = new ArrayList<>();
         for (AgentMemory row : rows) {
-            if (MemoryInjectionPrivacyService.mayInjectKind(row)) {
+            if (privacy.mayInject(row)) {
                 safeRows.add(row);
             } else {
                 filtered++;
@@ -135,14 +135,14 @@ public class AgentMemoryInjectionService {
                 && privacy.optedOut(actingForUserId);
         if (actingForUserId != null && !userPartitionOptedOut) {
             for (AgentMemory row : reads.injectableUserMemories(actingForUserId)) {
-                if (MemoryInjectionPrivacyService.mayInjectKind(row)) {
+                if (privacy.mayInject(row)) {
                     safeRows.add(row);
                 } else {
                     filtered++;
                 }
             }
             for (AgentMemory row : reads.injectableAgentUserMemories(principalId, actingForUserId)) {
-                if (MemoryInjectionPrivacyService.mayInjectKind(row)) {
+                if (privacy.mayInject(row)) {
                     safeRows.add(row);
                 } else {
                     filtered++;
