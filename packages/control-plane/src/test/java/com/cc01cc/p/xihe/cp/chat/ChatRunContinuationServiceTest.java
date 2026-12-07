@@ -10,6 +10,7 @@ import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkingRootService;
 import tools.jackson.databind.ObjectMapper;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -19,11 +20,14 @@ import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,12 +72,19 @@ class ChatRunContinuationServiceTest {
     private Session session;
     private ChatRunContinuationService service;
 
+    @TempDir
+    Path workingRoot;
+
     @BeforeEach
     void setUp() {
         source = new ChatRun(SOURCE_RUN_ID, SESSION_ID, USER_ID, WORKSPACE_ID,
                 "source-key", "source-hash", "provider", "model", "workspace", "ambiguous");
         source.setBranchId(BRANCH_ID);
         source.setErrorCode("CP_RESTARTED");
+        source.getWorkingRoot().setRootId(UUID.randomUUID());
+        source.getWorkingRoot().setHostPath(workingRoot.toString());
+        source.getWorkingRoot().setSource(WorkingRootService.SOURCE_WORKSPACE_DEFAULT);
+        source.getWorkingRoot().setResolvedAt(Instant.now());
 
         session = new Session(WORKSPACE_ID, USER_ID, "continuation test");
         session.setId(UUID.fromString(SESSION_ID));

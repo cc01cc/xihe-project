@@ -87,6 +87,9 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private WorkspaceRepository workspaceRepository;
 
     @Autowired
+    private com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository workspaceRootRepository;
+
+    @Autowired
     private WorkspaceFixture workspaceFixture;
 
     @Autowired
@@ -146,6 +149,12 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         userId = jwtTokenProvider.getUserIdFromToken(token);
         Workspace ws = TestDataFactory.directAttachWorkspace("Agent Test");
         ws = workspaceRepository.save(ws);
+        com.cc01cc.p.xihe.cp.entity.WorkspaceRoot defaultRoot =
+                workspaceRootRepository.saveAndFlush(
+                        new com.cc01cc.p.xihe.cp.entity.WorkspaceRoot(
+                                UUID.randomUUID(), ws.getId(), 0, ws.getHostPath(), "system:test"));
+        ws.setDefaultWorkingRootId(defaultRoot.getId());
+        ws = workspaceRepository.saveAndFlush(ws);
         workspaceId = ws.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
         token = jwtTokenProvider.createAccessToken(userId, jwtTokenProvider.getEmailFromToken(token), "USER", workspaceId, 0);
