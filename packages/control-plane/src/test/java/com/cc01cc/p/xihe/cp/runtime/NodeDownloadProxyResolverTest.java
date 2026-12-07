@@ -154,7 +154,7 @@ class NodeDownloadProxyResolverTest {
         when(credentials.findByIdAndDeletedAtIsNull(credentialId))
                 .thenReturn(Optional.of(credential));
         when(envelope.decrypt(credential)).thenReturn(
-                "{\"username\":\"proxy-user\",\"password\":\"proxy-secret\"}");
+                "{\"accessKey\":\"proxy-user\",\"secretKey\":\"proxy-secret\"}");
 
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
         NodeDownloadProxyResolver.View view = resolver.view();
@@ -164,5 +164,26 @@ class NodeDownloadProxyResolverTest {
         assertEquals(credentialId.toString(), view.credentialId());
         assertEquals("proxy.corp.test", view.host());
         assertEquals("proxy:corp-out", view.selection());
+    }
+
+    @Test
+    void aTokenCredentialCannotBeSmuggledInAsAnonymousProxyAuthentication() {
+        UUID credentialId = UUID.randomUUID();
+        ProxyRegistryEntry row = entry("corp-out", "http", "proxy.corp.test", 8080);
+        row.setCredentialId(credentialId);
+        Credential credential = new Credential();
+        credential.setStatus(Credential.STATUS_ACTIVE);
+        credential.setKind(Credential.KIND_TOKEN);
+        when(instancePolicies.findAll()).thenReturn(
+                List.of(policy("proxy:corp-out", false, List.of("corp-out"))));
+        when(registry.findByProxyKey("corp-out")).thenReturn(Optional.of(row));
+        when(credentials.findByIdAndDeletedAtIsNull(credentialId))
+                .thenReturn(Optional.of(credential));
+        when(envelope.decrypt(credential)).thenReturn("{\"token\":\"bearer-style\"}");
+
+        NodeDownloadProxyResolver.Decision decision = resolver.resolve();
+
+        assertNull(decision.username());
+        assertNull(decision.password());
     }
 }

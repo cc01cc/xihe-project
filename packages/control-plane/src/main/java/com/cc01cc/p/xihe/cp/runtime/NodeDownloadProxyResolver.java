@@ -221,6 +221,7 @@ public class NodeDownloadProxyResolver {
      * policy that selects it. One call keeps the entry and the selection consistent, and still
      * uses task-1989's registry as the only store.
      */
+    @Transactional
     public View saveEntryAndDefault(String actorId, String proxyKey, String label,
                                     String protocol, String host, Integer port,
                                     String credentialId, java.util.List<String> noProxy) {
@@ -364,8 +365,12 @@ public class NodeDownloadProxyResolver {
         String plaintext = envelope.decrypt(row);
         try {
             var node = json.readTree(plaintext);
-            String username = node.path("username").asText(null);
-            String password = node.path("password").asText(null);
+            // Proxy authentication uses the existing key_pair credential shape: accessKey is the
+            // username and secretKey is the password. A token credential is a bearer-style secret
+            // with no Basic-proxy interpretation, so it stays anonymous instead of guessing a
+            // field mapping. No credential kind or second secret store is introduced.
+            String username = node.path("accessKey").asText(null);
+            String password = node.path("secretKey").asText(null);
             if (username == null || username.isBlank()) {
                 return null;
             }
