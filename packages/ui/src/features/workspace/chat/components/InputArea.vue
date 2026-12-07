@@ -693,7 +693,10 @@ defineExpose({
              四处差 ≤1px；内容净宽仍是列宽减 32。
             task-9：行间距 6 → 2（space-y-1.5 → space-y-0.5）+ 根上下内距 8 → 6：composer 是
             常驻占位块，每 1px 都直接从消息视口里扣，而列间距只承担「两栏不要粘成一块」这一件事。 -->
-        <div class="mx-auto w-full max-w-(--chat-column-max) space-y-0.5 px-4">
+        <div
+            class="mx-auto max-h-[min(18rem,50vh)] w-full max-w-(--chat-column-max) space-y-0.5 overflow-y-auto overscroll-contain px-4"
+            data-testid="chat-composer-controls"
+        >
             <!--
                 task-55（D-1882③）：这里原本渲染「代发身份」RecipientField（testid="speak-as" /
                 data-testid="speak-as-bar"；PLAN-0623 D23-27 → PLAN-0630 M5b D30-14 → 2026-11-04 改为

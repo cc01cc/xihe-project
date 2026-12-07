@@ -13,16 +13,14 @@ import { describe, expect, it } from "vitest";
  * ④ 输入框 `max-h-[240px]` 保留（不是靠缩小输入区换高度）。
  */
 
-const read = (relative: string): string =>
-    readFileSync(new URL(relative, import.meta.url), "utf8");
+const read = (relative: string): string => readFileSync(new URL(relative, import.meta.url), "utf8");
 
 describe("task-1890 mobile composer layout contract", () => {
     it("keeps the composer unshrinkable with a safe-area fallback", () => {
         const source = read("../chat/components/InputArea.vue");
-        const composer = source.slice(
-            source.indexOf('data-testid="chat-composer"') - 600,
-            source.indexOf('data-testid="chat-composer"') + 100,
-        );
+        const templateStart = source.lastIndexOf("<template>");
+        const marker = source.lastIndexOf('data-testid="chat-composer"');
+        const composer = source.slice(Math.max(templateStart, marker - 600), marker + 100);
         expect(composer).toContain("shrink-0");
         expect(composer).toContain("calc(var(--mobile-safe-area-inset-bottom,0px)");
         expect(source).toContain("max-h-[240px]");
@@ -41,7 +39,7 @@ describe("task-1890 mobile composer layout contract", () => {
     it("gives the routed session page a bounded flex root", () => {
         const source = read("../pages/SessionWorkspaceView.vue");
         expect(source).toContain("h-full min-h-0");
-        expect(source).toContain("data-testid=\"session-workspace-page\"");
+        expect(source).toContain('data-testid="session-workspace-page"');
     });
 
     it("restores the safe-area var when the surface unmounts", () => {
