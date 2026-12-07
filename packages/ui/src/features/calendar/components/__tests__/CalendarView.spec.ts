@@ -1067,6 +1067,53 @@ describe("CalendarView", () => {
         ).toBe("full_details");
     });
 
+    it("renders all four effective visibility labels in both locales", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) return { events: [] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({
+                        id: "cal-none",
+                        name: "不可见日历",
+                        effectiveVisibility: { timeVisibility: "none" },
+                    }),
+                    calendar({
+                        id: "cal-busy",
+                        name: "忙闲日历",
+                        effectiveVisibility: { timeVisibility: "busy_only" },
+                    }),
+                    calendar({
+                        id: "cal-title",
+                        name: "标题日历",
+                        effectiveVisibility: { timeVisibility: "time_title" },
+                    }),
+                    calendar({
+                        id: "cal-full",
+                        name: "完整日历",
+                        effectiveVisibility: { timeVisibility: "full_details" },
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const labels = () =>
+            ["cal-none", "cal-busy", "cal-title", "cal-full"].map((id) =>
+                view.get(`[data-testid="calendar-source-visibility-${id}"]`).text(),
+            );
+
+        expect(labels()).toEqual(["不可见", "仅忙闲", "时间与标题", "完整详情"]);
+        i18n.global.locale.value = "en";
+        await nextTick();
+        expect(labels()).toEqual([
+            "Not visible",
+            "Availability only",
+            "Time and title",
+            "Full details",
+        ]);
+    });
+
     it("shows a calendars load error and does not fall back to events", async () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path === "/calendar/calendars") throw new Error("calendar list offline");
