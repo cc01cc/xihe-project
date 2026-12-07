@@ -256,7 +256,8 @@ export type ResourceId =
     | "knowledge"
     | "tool-descriptors"
     | "tool-faces"
-    | "model-templates";
+    | "model-templates"
+    | "context-templates";
 
 /**
  * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
@@ -425,12 +426,25 @@ const MODEL_TEMPLATES_RESOURCE_DEF = {
     defaultLayer: "USER",
 } satisfies ResourceDef;
 
+/**
+ * task-2086: context templates are a separate config-backed resource page.
+ * They keep ContextTemplateService as the only cross-layer resolver.
+ */
+const CONTEXT_TEMPLATES_RESOURCE_DEF = {
+    id: "context-templates",
+    labelKey: "resources.contextTemplates.navLabel",
+    navGroup: "resources",
+    layerRules: [{ layer: "USER" }],
+    defaultLayer: "USER",
+} satisfies ResourceDef;
+
 /** 资源面导航与页面宿主可解析的全部 id（实体资源 + 资源区工具面）。 */
 const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [
     ...RESOURCE_DEFS,
     BUILTIN_TOOLS_RESOURCE_DEF,
     TOOL_FACES_RESOURCE_DEF,
     MODEL_TEMPLATES_RESOURCE_DEF,
+    CONTEXT_TEMPLATES_RESOURCE_DEF,
 ];
 
 export function isResourceId(value: unknown): value is ResourceId {

@@ -478,11 +478,18 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(isResourceId("tool-descriptors")).toBe(true);
         expect(isResourceId("tool-faces")).toBe(true);
         expect(isResourceId("model-templates")).toBe(true);
+        expect(isResourceId("context-templates")).toBe(true);
         expect(entityIds).not.toContain("tool-descriptors");
         expect(entityIds).not.toContain("tool-faces");
         expect(entityIds).not.toContain("model-templates");
+        expect(entityIds).not.toContain("context-templates");
         expect(pageIds).toEqual(
-            expect.arrayContaining(["tool-descriptors", "tool-faces", "model-templates"]),
+            expect.arrayContaining([
+                "tool-descriptors",
+                "tool-faces",
+                "model-templates",
+                "context-templates",
+            ]),
         );
 
         expect(layersForResource("tool-descriptors")).toEqual(["INSTANCE", "WORKSPACE"]);
@@ -491,6 +498,8 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(resourceDef("tool-faces").defaultLayer).toBe("INSTANCE");
         expect(layersForResource("model-templates")).toEqual(["USER"]);
         expect(resourceDef("model-templates").defaultLayer).toBe("USER");
+        expect(layersForResource("context-templates")).toEqual(["USER"]);
+        expect(resourceDef("context-templates").defaultLayer).toBe("USER");
     });
 
     it("`?layer` 解析：大小写都收、非法回落默认层、不存在的层回落默认层", () => {

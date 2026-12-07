@@ -42,4 +42,7 @@ export const RESOURCE_VIEWS = {
     // task-2085: config-backed request-template discovery; no entity detail route.
     "model-templates": () =>
         import("../features/resources/model-templates/ModelRequestTemplatesView.vue"),
+    // task-2086: context-template discovery; the service remains the resolver.
+    "context-templates": () =>
+        import("../features/resources/context-templates/ContextTemplatesView.vue"),
 } satisfies Record<ResourceId, ResourceViewLoader>;
