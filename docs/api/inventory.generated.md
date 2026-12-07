@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**522** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 419 · 服务间 103
+- 规模：**518** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 415 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（512 / 522 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（508 / 518 个操作带 tag）。
 
-## public（389 operations · 公开 · 17 tags）
+## public（385 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -155,7 +155,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（52）
+### agent（48）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -204,10 +204,6 @@
 | `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default` | `setWorkspaceAgentDefault` | `bearerAuth` | Make one bound Workspace Agent the default for new sessions | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/default` | `clearWorkspaceAgentDefault` | `bearerAuth` | Clear the Workspace default Agent | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/effective-cap` | `getWorkspaceAgentEffectiveCap` | `bearerAuth` | Read the live effective cap of one Workspace Agent | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories` | `listWorkspaceAgentMemories` | `bearerAuth` | [DEPRECATED] List one agent's memory (subject-level route preferred) | 公开 |
-| `POST /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories` | `createWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Write one agent memory assertion (subject-level route preferred) | 公开 |
-| `PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `updateWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Edit one agent memory assertion (subject-level route preferred) | 公开 |
-| `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List sessions delegated to this Workspace Agent | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/guards/applications` | `listGuardSurfaceApplications` | `bearerAuth` | List applied guard-surface narrowings for a workspace | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert` | `revertGuardSurfaceApplication` | `bearerAuth` | Mark one applied guard-surface narrowing reverted | 公开 |
