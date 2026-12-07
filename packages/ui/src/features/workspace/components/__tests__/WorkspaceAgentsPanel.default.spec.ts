@@ -3,20 +3,16 @@ import { flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { i18n } from "../../../../i18n";
-import WorkspaceAgentsPanel from "../WorkspaceAgentsPanel.vue";
+import WorkspaceMembersView from "../../pages/WorkspaceMembersView.vue";
 
 /**
  * task-116 · 方案 A UI 侧：工作区「默认智能体」。
  *
- * 卡面写域与验收见 team task task-116。CP 侧（task-106）**尚未**落
- * `workspace_agents.is_default` 与 `PUT/DELETE /workspaces/{ws}/agents/{pid}/default`
- * ⇒ 本 spec 先把 UI 契约钉死（先红），实现按此跟进；404 必须降级成可读文案，不许崩、不许谎报成功。
+ * task-1561 后成员页与设置页分权：
+ * - `WorkspaceMembersView` 只展示服务端返回的默认徽标与「尚无默认」提示；
+ * - 默认 mutation 的 owner 是 `AgentWorkspaceBindingsPanel`（其 spec 已覆盖 PUT / DELETE / 失败态）。
  *
- * 契约（与 lead 对齐的假定面）：
- * - `WorkspaceAgentBinding.isDefault?: boolean`（列表读面透出；刷新后仍在 ⇒ 读服务端不是本地缓存）；
- * - `api.setWorkspaceAgentDefault(workspaceId, principalId)` = PUT .../default；
- * - `api.clearWorkspaceAgentDefault(workspaceId, principalId)` = DELETE .../default；
- * - testid 家族 `workspace-agent-default-*`（badge / set / clear / hint / error / disabled）。
+ * 本 spec 钉成员页这一侧：徽标只认列表读面、刷新后跟随服务端；页面不再复制 set / clear 控件。
  */
 
 /**
@@ -36,6 +32,27 @@ vi.mock("../../../../services/providerConnectionService", async (importOriginal)
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
 const DEFAULT_AGENT_ID = "77777777-7777-4777-8777-777777777777";
 const OTHER_AGENT_ID = "88888888-8888-4888-8888-888888888888";
+
+const routeState = vi.hoisted(() => ({
+    query: {} as Record<string, string>,
+}));
+
+vi.mock("vue-router", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+        ...actual,
+        useRoute: () => ({
+            name: "workspace-members",
+            path: `/workbench/${WORKSPACE_ID}/members`,
+            params: { workspaceId: WORKSPACE_ID },
+            query: routeState.query,
+        }),
+        useRouter: () => ({
+            push: vi.fn<() => Promise<void>>(),
+            replace: vi.fn<() => Promise<void>>(),
+        }),
+    };
+});
 
 const apiMock = vi.hoisted(() => ({
     getWorkspaceAgents: vi.fn<() => Promise<unknown[]>>(),
@@ -63,6 +80,8 @@ const apiMock = vi.hoisted(() => ({
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     // task-959 / R38：本工作区 MCP 可见集。
     getMcpConfig: vi.fn<() => Promise<unknown>>(),
+    request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
+    listWorkspaceMembers: vi.fn<() => Promise<unknown[]>>(),
     // task-116：默认智能体写面（CP 端点尚未落地）。
     setWorkspaceAgentDefault: vi.fn<(workspaceId: string, principalId: string) => Promise<void>>(),
     clearWorkspaceAgentDefault:
@@ -74,6 +93,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
     return {
         ...actual,
         api: apiMock,
+        request: apiMock.request,
         ApiError: class MockApiError extends Error {
             problem: { code: string; detail?: string; status?: number };
             constructor(
@@ -90,7 +110,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 });
 
 vi.mock("../../../../stores/auth", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../../stores/auth")>();
+    const actual = await importOriginal<Record<string, unknown>>();
     return {
         ...actual,
         useAuthStore: () => ({
@@ -98,7 +118,10 @@ vi.mock("../../../../stores/auth", async (importOriginal) => {
             canReadInstanceContent: true,
             canManageWorkspacePolicy: true,
             canManageWorkspace: true,
+            canViewMembers: true,
+            workspace: { id: WORKSPACE_ID, name: "Workspace", workspaceRole: "OWNER" },
             user: { id: "99999999-9999-4999-8999-999999999999" },
+            ensureSelfPermissions: vi.fn<() => Promise<void>>(async () => undefined),
         }),
     };
 });
@@ -141,9 +164,8 @@ function agent(id: string, name: string, isDefault = false) {
 const mountedWrappers: VueWrapper[] = [];
 
 function mountPanel() {
-    const wrapper = mount(WorkspaceAgentsPanel, {
+    const wrapper = mount(WorkspaceMembersView, {
         attachTo: document.body,
-        props: { workspaceId: WORKSPACE_ID },
         global: {
             plugins: [i18n, createPinia()],
             stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
@@ -160,9 +182,12 @@ async function mountLoaded() {
 }
 
 beforeEach(() => {
+    routeState.query = {};
     localStorage.removeItem("xihe-pending-agent-principals");
     for (const fn of Object.values(apiMock)) fn.mockReset();
     apiMock.getWorkspaceAgents.mockResolvedValue([]);
+    apiMock.request.mockResolvedValue({ agents: [], bindableCandidates: [] });
+    apiMock.listWorkspaceMembers.mockResolvedValue([]);
     apiMock.getMcpConfig.mockResolvedValue({ mcpServers: {} });
     apiMock.getAgentTemplates.mockResolvedValue({
         layer: "instance",
@@ -187,7 +212,7 @@ afterEach(() => {
 });
 
 describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () => {
-    it("marks the default agent and offers the action only on the rows that can take it", async () => {
+    it("marks only the server-declared default row and leaves mutation to the bindings owner", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
             agent(DEFAULT_AGENT_ID, "Default agent", true),
             agent(OTHER_AGENT_ID, "Other agent"),
@@ -204,28 +229,14 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
                 .find(`[data-testid="workspace-agent-default-badge-${OTHER_AGENT_ID}"]`)
                 .exists(),
         ).toBe(false);
-        // 已经是默认 ⇒ 只给「取消默认」；不是默认 ⇒ 只给「设为默认」。
-        expect(
-            wrapper
-                .find(`[data-testid="workspace-agent-default-clear-${DEFAULT_AGENT_ID}"]`)
-                .exists(),
-        ).toBe(true);
-        expect(
-            wrapper
-                .find(`[data-testid="workspace-agent-default-set-${DEFAULT_AGENT_ID}"]`)
-                .exists(),
-        ).toBe(false);
-        expect(
-            wrapper.find(`[data-testid="workspace-agent-default-set-${OTHER_AGENT_ID}"]`).exists(),
-        ).toBe(true);
-        expect(
-            wrapper
-                .find(`[data-testid="workspace-agent-default-clear-${OTHER_AGENT_ID}"]`)
-                .exists(),
-        ).toBe(false);
+        // task-1561：成员表只读展示；默认开关 owner 是 AgentWorkspaceBindingsPanel。
+        expect(wrapper.find('[data-testid^="workspace-agent-default-set-"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid^="workspace-agent-default-clear-"]').exists()).toBe(
+            false,
+        );
     });
 
-    it("PUTs the default and re-reads the list so the badge comes from the server, not a local cache", async () => {
+    it("moves the badge only after the shared panel re-reads the server list", async () => {
         apiMock.getWorkspaceAgents
             .mockResolvedValueOnce([
                 agent(DEFAULT_AGENT_ID, "Default agent", true),
@@ -236,14 +247,15 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
                 agent(OTHER_AGENT_ID, "Other agent", true),
             ]);
         const wrapper = await mountLoaded();
-        await wrapper
-            .get(`[data-testid="workspace-agent-default-set-${OTHER_AGENT_ID}"]`)
-            .trigger("click");
+        expect(
+            wrapper
+                .find(`[data-testid="workspace-agent-default-badge-${DEFAULT_AGENT_ID}"]`)
+                .exists(),
+        ).toBe(true);
+        await wrapper.get('[data-testid="workspace-agent-refresh"]').trigger("click");
         await flushPromises();
 
-        expect(apiMock.setWorkspaceAgentDefault).toHaveBeenCalledTimes(1);
-        expect(apiMock.setWorkspaceAgentDefault).toHaveBeenCalledWith(WORKSPACE_ID, OTHER_AGENT_ID);
-        // 标记必须来自重新读取的列表（验收③：刷新后仍在 = 读 API 不是本地缓存）。
+        // 标记来自重新读取的列表，不是成员页本地缓存。
         expect(apiMock.getWorkspaceAgents).toHaveBeenCalledTimes(2);
         expect(
             wrapper
@@ -257,71 +269,38 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
         ).toBe(false);
     });
 
-    it("clears the default through DELETE and the badge goes away after the re-read", async () => {
-        apiMock.getWorkspaceAgents
-            .mockResolvedValueOnce([agent(DEFAULT_AGENT_ID, "Default agent", true)])
-            .mockResolvedValueOnce([agent(DEFAULT_AGENT_ID, "Default agent")]);
+    it("does not expose clear-default on the members table", async () => {
+        apiMock.getWorkspaceAgents.mockResolvedValue([
+            agent(DEFAULT_AGENT_ID, "Default agent", true),
+        ]);
         const wrapper = await mountLoaded();
-        await wrapper
-            .get(`[data-testid="workspace-agent-default-clear-${DEFAULT_AGENT_ID}"]`)
-            .trigger("click");
-        await flushPromises();
 
-        expect(apiMock.clearWorkspaceAgentDefault).toHaveBeenCalledTimes(1);
-        expect(apiMock.clearWorkspaceAgentDefault).toHaveBeenCalledWith(
-            WORKSPACE_ID,
-            DEFAULT_AGENT_ID,
-        );
         expect(
             wrapper
                 .find(`[data-testid="workspace-agent-default-badge-${DEFAULT_AGENT_ID}"]`)
                 .exists(),
-        ).toBe(false);
+        ).toBe(true);
         expect(
             wrapper
-                .find(`[data-testid="workspace-agent-default-set-${DEFAULT_AGENT_ID}"]`)
+                .find(`[data-testid="workspace-agent-default-clear-${DEFAULT_AGENT_ID}"]`)
                 .exists(),
-        ).toBe(true);
+        ).toBe(false);
+        expect(apiMock.clearWorkspaceAgentDefault).not.toHaveBeenCalled();
+        expect(apiMock.setWorkspaceAgentDefault).not.toHaveBeenCalled();
     });
 
-    it("turns a missing CP endpoint (404) into readable copy and keeps the previous state", async () => {
-        const { ApiError } = await import("../../../../composables/api");
+    it("no longer turns a missing mutation endpoint into a members-row error surface", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
             agent(DEFAULT_AGENT_ID, "Default agent", true),
             agent(OTHER_AGENT_ID, "Other agent"),
         ]);
-        apiMock.setWorkspaceAgentDefault.mockRejectedValue(
-            new (ApiError as unknown as new (
-                code: string,
-                detail: string,
-                status: number,
-            ) => Error)(
-                "NOT_FOUND",
-                "No static resource workspaces/66666666-6666-4666-8666-666666666666/agents/88888888-8888-4888-8888-888888888888/default.",
-                404,
-            ),
-        );
         const wrapper = await mountLoaded();
-        await wrapper
-            .get(`[data-testid="workspace-agent-default-set-${OTHER_AGENT_ID}"]`)
-            .trigger("click");
-        await flushPromises();
 
-        const error = wrapper.get('[data-testid="workspace-agent-default-error"]');
-        expect(error.text().trim().length).toBeGreaterThan(0);
-        // 瞬时面只显示可读文案：错误码 / 英文 detail / 「API error 404」都不许漏到界面。
-        expect(error.text()).not.toContain("NOT_FOUND");
-        expect(error.text()).not.toContain("No static resource");
-        expect(error.text()).not.toMatch(/API error \d+/);
-        // 失败不改状态：默认标记仍在原行，列表没有被本地乐观改写。
-        expect(
-            wrapper
-                .find(`[data-testid="workspace-agent-default-badge-${DEFAULT_AGENT_ID}"]`)
-                .exists(),
-        ).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-agent-default-error"]').exists()).toBe(false);
+        expect(apiMock.setWorkspaceAgentDefault).not.toHaveBeenCalled();
     });
 
-    it("keeps the badge visible but disables the action without MANAGE_WORKSPACE_AGENTS", async () => {
+    it("keeps the badge visible and offers no mutation without MANAGE_WORKSPACE_AGENTS", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(READ_ONLY);
         apiMock.getWorkspaceAgents.mockResolvedValue([
             agent(DEFAULT_AGENT_ID, "Default agent", true),
@@ -334,17 +313,13 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
                 .find(`[data-testid="workspace-agent-default-badge-${DEFAULT_AGENT_ID}"]`)
                 .exists(),
         ).toBe(true);
-        const setButton = wrapper.get(
-            `[data-testid="workspace-agent-default-set-${OTHER_AGENT_ID}"]`,
+        expect(wrapper.find('[data-testid^="workspace-agent-default-set-"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid^="workspace-agent-default-clear-"]').exists()).toBe(
+            false,
         );
-        expect(setButton.attributes("disabled")).toBeDefined();
-        const reason = wrapper.get(
-            `[data-testid="workspace-agent-default-disabled-${OTHER_AGENT_ID}"]`,
+        expect(wrapper.find('[data-testid^="workspace-agent-default-disabled-"]').exists()).toBe(
+            false,
         );
-        expect(reason.text().trim().length).toBeGreaterThan(0);
-
-        await setButton.trigger("click");
-        await flushPromises();
         expect(apiMock.setWorkspaceAgentDefault).not.toHaveBeenCalled();
     });
 

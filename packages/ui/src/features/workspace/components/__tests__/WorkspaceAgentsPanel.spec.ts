@@ -6,14 +6,34 @@ import { createPinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { i18n } from "../../../../i18n";
-import { shortId } from "../../../../lib/shortId";
-import { openSelect, selectItemValuesFor, setSelectValue } from "../../../../test-utils/select";
 import { ApiError } from "../../../../composables/api";
-import WorkspaceAgentsPanel from "../WorkspaceAgentsPanel.vue";
 import WorkspaceAgentManagementDialog from "../WorkspaceAgentManagementDialog.vue";
 import { expectNoInternalFacts } from "../../../../test-utils/copyAsserts";
+import WorkspaceMembersView from "../../pages/WorkspaceMembersView.vue";
 
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
+
+const routeState = vi.hoisted(() => ({
+    workspaceId: "66666666-6666-4666-8666-666666666666",
+    query: {} as Record<string, string>,
+}));
+
+vi.mock("vue-router", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+        ...actual,
+        useRoute: () => ({
+            name: "workspace-members",
+            path: `/workbench/${routeState.workspaceId}/members`,
+            params: { workspaceId: routeState.workspaceId },
+            query: routeState.query,
+        }),
+        useRouter: () => ({
+            push: vi.fn<() => Promise<void>>(),
+            replace: vi.fn<() => Promise<void>>(),
+        }),
+    };
+});
 
 const apiMock = vi.hoisted(() => ({
     getWorkspaceAgents: vi.fn<() => Promise<unknown[]>>(),
@@ -52,7 +72,24 @@ const apiMock = vi.hoisted(() => ({
     getMcpConfig: vi.fn<() => Promise<unknown>>(),
     // 所有 Agent 主体共用同一主体写门；origin 只表示普通成员或系统预置。
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
+    // 成员页壳：人类行与智能体行共用同一张 DataTable。
+    listWorkspaceMembers: vi.fn<() => Promise<unknown[]>>(),
+    // task-1918：记忆披露条读主体治理元数据。
+    getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
 }));
+
+const configMock = vi.hoisted(() => ({
+    fetchDomain: vi.fn<(domain: string) => Promise<Record<string, string>>>(),
+    putLayerConfig: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock("../../../../stores/config", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+        ...actual,
+        useConfigStore: () => configMock,
+    };
+});
 
 const CREATE_ACCOUNT_MISSING = {
     userId: "99999999-9999-4999-8999-999999999999",
@@ -105,7 +142,7 @@ const admin = { value: true };
  * 判据轴本身由 authStore 单测与 18 处对照表（evidence/2026-11-13-a1-isadmin-cp-guard-matrix）负责。
  */
 vi.mock("../../../../stores/auth", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../../stores/auth")>();
+    const actual = await importOriginal<Record<string, unknown>>();
     return {
         ...actual,
         useAuthStore: () => ({
@@ -113,7 +150,10 @@ vi.mock("../../../../stores/auth", async (importOriginal) => {
             canReadInstanceContent: admin.value,
             canManageWorkspacePolicy: admin.value,
             canManageWorkspace: true,
+            canViewMembers: true,
+            workspace: { id: WORKSPACE_ID, name: "Workspace", workspaceRole: "OWNER" },
             user: { id: "99999999-9999-4999-8999-999999999999" },
+            ensureSelfPermissions: vi.fn<() => Promise<void>>(async () => undefined),
         }),
     };
 });
@@ -125,22 +165,31 @@ vi.mock("../../../../stores/auth", async (importOriginal) => {
 async function mountOpenedPanel() {
     const wrapper = mountTracked({
         attachTo: document.body,
-        props: { workspaceId: WORKSPACE_ID },
         global: {
             plugins: [i18n, createPinia()],
             stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
         },
     });
     await flushPromises();
+    // task-1561：智能体行由 WorkspaceMembersView 的 DataTable 渲染，行内工作区维度
+    // （cap / memory / delegated / roles / skills）只在行展开后存在。旧 spec 的观测起点
+    // 是"挂载即可见"，这里统一展开到同一层；各用例仍只断言自己的域。
+    const expanders = wrapper.findAll(
+        'button[data-testid^="workspace-agent-expand-"][aria-expanded="false"]',
+    );
+    for (const expander of expanders) {
+        await expander.trigger("click");
+    }
+    await flushPromises();
     return wrapper;
 }
 
-/** task-1026 F24：hooks/标识已收进卡片内的「技术详情」，断言前先展开。 */
-async function expandTechnicalDetails(wrapper: VueWrapper, principalId: string): Promise<void> {
-    await wrapper
-        .get(`[data-testid="workspace-agent-tech-details-${principalId}"]`)
-        .trigger("click");
-    await nextTick();
+function mainRow(wrapper: VueWrapper, principalId: string) {
+    return wrapper.get(`[data-testid="workspace-agent-${principalId}"]`);
+}
+
+function expandedAgentRow(wrapper: VueWrapper, principalId: string) {
+    return wrapper.get(`[data-testid="workspace-agent-expanded-${principalId}"]`);
 }
 
 /**
@@ -156,6 +205,8 @@ async function expandFrozenCap(wrapper: VueWrapper, principalId: string): Promis
 
 beforeEach(() => {
     admin.value = true;
+    routeState.workspaceId = WORKSPACE_ID;
+    routeState.query = {};
     localStorage.removeItem("xihe-pending-agent-principals");
     // BL-359：`clearAllMocks` 只清调用记录，**不清 `mockResolvedValueOnce`/`mockRejectedValueOnce`
     // 的未消费队列**；一旦上一条用例留下的 once 值排到本用例，行为就随顺序变化
@@ -165,12 +216,30 @@ beforeEach(() => {
     // 于是「新建记忆」按钮 `:disabled` 为 true、点击无效、`v-if` 永不渲染。
     apiMock.getWorkspaceAgents.mockReset();
     apiMock.request.mockReset();
-    apiMock.request.mockResolvedValue({ agents: [], bindableCandidates: [] });
+    apiMock.request.mockImplementation(async (path) =>
+        path.includes("/governance")
+            ? { ownerUserId: "88888888-8888-4888-8888-888888888888" }
+            : { agents: [], bindableCandidates: [] },
+    );
     apiMock.getWorkspaceAgentMemories.mockReset();
     apiMock.createAgentMemory.mockReset();
     apiMock.deleteAgentMemory.mockReset();
     apiMock.listWorkspaceAgentSpawnSessions.mockReset();
     apiMock.getWorkspaceAgents.mockResolvedValue([]);
+    apiMock.listWorkspaceMembers.mockReset();
+    apiMock.listWorkspaceMembers.mockResolvedValue([]);
+    apiMock.getAgentPrincipal.mockReset();
+    apiMock.getAgentPrincipal.mockResolvedValue({
+        principalId: "77777777-7777-4777-8777-777777777777",
+        dataPartition: "principal",
+        contentVisibilityPolicy: "owner_metadata_only",
+    });
+    apiMock.getAgentSkills.mockReset();
+    apiMock.getAgentSkills.mockResolvedValue([]);
+    apiMock.getSkills.mockReset();
+    apiMock.getSkills.mockResolvedValue([]);
+    apiMock.getWorkspaceSkills.mockReset();
+    apiMock.getWorkspaceSkills.mockResolvedValue([]);
     apiMock.listPresets.mockResolvedValue([]);
     apiMock.getMcpConfig.mockReset();
     apiMock.getMcpConfig.mockResolvedValue({ mcpServers: {} });
@@ -192,6 +261,10 @@ beforeEach(() => {
     });
     apiMock.getAgentRoles.mockReset();
     apiMock.getAgentRoles.mockResolvedValue([]);
+    configMock.fetchDomain.mockReset();
+    configMock.fetchDomain.mockResolvedValue({ memoryInjectionOptOut: "false" });
+    configMock.putLayerConfig.mockReset();
+    configMock.putLayerConfig.mockResolvedValue(undefined);
     // task-469：默认给一个合法 live 视图（各用例按需覆盖）；reset 清掉未消费的 once 队列（BL-359）。
     apiMock.getWorkspaceAgentEffectiveCap.mockReset();
     apiMock.getWorkspaceAgentEffectiveCap.mockResolvedValue({
@@ -218,7 +291,7 @@ afterEach(() => {
 const mountedWrappers: VueWrapper[] = [];
 
 function mountTracked(options: Parameters<typeof mount>[1]): VueWrapper {
-    const wrapper = mount(WorkspaceAgentsPanel, options) as VueWrapper;
+    const wrapper = mount(WorkspaceMembersView, options) as VueWrapper;
     mountedWrappers.push(wrapper);
     return wrapper;
 }
@@ -251,13 +324,6 @@ const WORKSPACE_ONLY = {
         },
     ],
 };
-const NOTHING = {
-    userId: "99999999-9999-4999-8999-999999999999",
-    instanceCapabilities: [],
-    instancePermissions: [{ actionClass: "READ", resource: "*" }],
-    workspaces: [],
-};
-
 // ── PLAN-0651 M5 T5.1：作用域写面退出（UI 不再提供 scope 选择）────────────────────────
 describe("WorkspaceAgentsPanel T5.1 scope write exit", () => {
     it("does not render a scope write control", async () => {
@@ -273,7 +339,7 @@ describe("WorkspaceAgentsPanel PLAN-0622 list rows", () => {
         principalId: "77777777-7777-4777-8777-777777777777",
         name: "helper",
         templateId: null,
-        templateName: null,
+        templateName: "Starter",
         createdAt: "2026-11-02T00:00:00Z",
         permissionsSnapshot: [],
         bound: true,
@@ -283,144 +349,81 @@ describe("WorkspaceAgentsPanel PLAN-0622 list rows", () => {
         allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
     };
 
-    it("renders the default model without a tier/scope badge for each row", async () => {
+    it("renders the merged-table row without a retired tier/scope/model control", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([boundAgent]);
         const wrapper = await mountOpenedPanel();
+        const row = mainRow(wrapper, boundAgent.principalId);
+        expect(row.text()).toContain(boundAgent.name);
+        expect(row.text()).toContain(boundAgent.templateName);
         expect(
             wrapper
                 .find('[data-testid="agent-scope-badge-77777777-7777-4777-8777-777777777777"]')
                 .exists(),
         ).toBe(false);
-        expect(wrapper.html()).not.toContain("data-agent-scope");
         expect(
             wrapper
                 .find('[data-testid="agent-default-model-77777777-7777-4777-8777-777777777777"]')
+                .exists(),
+        ).toBe(false);
+        expect(wrapper.html()).not.toContain("data-agent-scope");
+    });
+
+    it("keeps subject disable read-only on the members table", async () => {
+        apiMock.getWorkspaceAgents.mockResolvedValue([{ ...boundAgent, disabled: true }]);
+        const wrapper = await mountOpenedPanel();
+        expect(
+            wrapper
+                .find('[data-testid="agent-disabled-badge-77777777-7777-4777-8777-777777777777"]')
+                .exists(),
+        ).toBe(true);
+        expect(
+            wrapper
+                .find(
+                    '[data-testid="workspace-agent-disable-77777777-7777-4777-8777-777777777777"]',
+                )
+                .exists(),
+        ).toBe(false);
+        expect(
+            wrapper
+                .find('[data-testid="agent-skills-edit-link-77777777-7777-4777-8777-777777777777"]')
                 .text(),
-        ).toContain("openai / gpt-4o-mini");
-    });
-
-    it("disables an agent only after the second click and spells out the consequence", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([boundAgent]);
-        apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.disableAgentPrincipal.mockResolvedValue(undefined);
-        const wrapper = await mountOpenedPanel();
-        const button = wrapper.find(
-            '[data-testid="workspace-agent-disable-77777777-7777-4777-8777-777777777777"]',
-        );
-        expect(wrapper.text()).toContain("禁用后新会话不能再选择该智能体");
-
-        await button.trigger("click");
+        ).toBe(i18n.global.t("workspace.agentCandidatesCreateLink"));
         expect(apiMock.disableAgentPrincipal).not.toHaveBeenCalled();
-        expect(button.text()).toBe("再次点击确认禁用");
-
-        await button.trigger("click");
-        await flushPromises();
-        expect(apiMock.disableAgentPrincipal).toHaveBeenCalledWith(boundAgent.principalId);
-    });
-
-    it("keeps the disable button disabled when the projection grants nothing", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([boundAgent]);
-        admin.value = false;
-        apiMock.getSelfPermissions.mockResolvedValue(NOTHING);
-        const wrapper = await mountOpenedPanel();
-        const button = wrapper.find(
-            '[data-testid="workspace-agent-disable-77777777-7777-4777-8777-777777777777"]',
-        );
-        expect(button.attributes("disabled")).toBeDefined();
+        expect(apiMock.updateAgentPrincipal).not.toHaveBeenCalled();
     });
 });
 
-// ── 真栈 bug（Lead 2026-11-02）：创建成功后列表不刷新，用户要关掉重开面板才看到新 agent ──────
-// ── 真栈 S2 bug（Lead 2026-11-02）：已存在的（未绑定）agent 在面板里没有绑定入口 ────────────────
-// CP 的 GET /workspaces/{ws}/agents 现在会返回调用者自己的 PERSONAL/INSTANCE 主体（V4），
-// 但它们**未绑定**时无法建会话（403 not bound）；而 UI 只在"刚创建"的区块里给 bind 按钮，
-// 关掉重开后就没有入口了 —— 用户视角是死路。
-describe("WorkspaceAgentsPanel bind an existing agent row (task-949 R77)", () => {
-    const existing = {
-        principalId: "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
-        name: "Existing personal",
-        templateId: null,
-        templateName: null,
-        createdAt: "2026-11-02T00:00:00Z",
-        permissionsSnapshot: [],
-        bound: true,
-        disabled: false,
-    };
-    /** 读面明确给出 `bound: false` 的行——唯一允许出现「绑定到此工作区」的状态。 */
-    const unbound = {
-        ...existing,
-        principalId: "bbbbbbbb-3333-4333-8333-bbbbbbbbbbbb",
-        bound: false,
-    };
-
-    it("never offers bind on a bound row; row state and action set are exclusive", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([existing, unbound]);
+// task-1561（裁定丁）：主体级绑定 / 停用动作已收口到组织成员详情；本页仅保留
+// 「候选主体 → 绑定到本工作区」这一条工作区写路径。原 row-level bind 用例不再是现行合同。
+describe("WorkspaceAgentsPanel row-level subject mutations retired (task-1561)", () => {
+    it("does not render a duplicate bind or disable control on a table row", async () => {
+        const agent = {
+            principalId: "bbbbbbbb-3333-4333-8333-bbbbbbbbbbbb",
+            name: "Unbound personal",
+            templateId: null,
+            templateName: null,
+            createdAt: "2026-11-02T00:00:00Z",
+            permissionsSnapshot: [],
+            bound: false,
+            disabled: false,
+        };
+        apiMock.getWorkspaceAgents.mockResolvedValue([agent]);
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
         const wrapper = await mountOpenedPanel();
+        const row = mainRow(wrapper, agent.principalId);
 
-        for (const row of [existing, unbound]) {
-            const article = wrapper.get(`[data-testid="workspace-agent-${row.principalId}"]`);
-            const hasBind = article
-                .find(`[data-testid="agent-bind-row-${row.principalId}"]`)
-                .exists();
-            const hasUnbind = article
-                .find(`[data-testid="workspace-agent-unbind-${row.principalId}"]`)
-                .exists();
-            expect(
-                hasBind && hasUnbind,
-                `row ${row.principalId} must never offer bind and unbind at the same time`,
-            ).toBe(false);
-            if (row.bound === false) {
-                expect(hasBind, "an unbound row is the only place the bind action belongs").toBe(
-                    true,
-                );
-                expect(hasUnbind, "an unbound row has nothing to unbind").toBe(false);
-            } else {
-                expect(hasBind, "a bound row must not show the bind action again").toBe(false);
-                expect(hasUnbind, "a bound row keeps the unbind action").toBe(true);
-            }
-        }
-        wrapper.unmount();
-    });
-
-    it("binds an unbound row by PUTting the workspace cap and refreshing the list", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([unbound]);
-        apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.updateWorkspaceAgentCap.mockResolvedValue({});
-        const wrapper = await mountOpenedPanel();
-
-        const bindRow = wrapper.find(`[data-testid="agent-bind-row-${unbound.principalId}"]`);
+        expect(row.find(`[data-testid="agent-bind-row-${agent.principalId}"]`).exists()).toBe(
+            false,
+        );
         expect(
-            bindRow.exists(),
-            "an unbound agent row must offer a way to bind it to this workspace",
+            row.find(`[data-testid="workspace-agent-disable-${agent.principalId}"]`).exists(),
+        ).toBe(false);
+        expect(
+            row.find(`[data-testid="workspace-agent-unbind-${agent.principalId}"]`).exists(),
+        ).toBe(false);
+        expect(
+            wrapper.get('[data-testid="agent-unbound-badge-' + agent.principalId + '"]').exists(),
         ).toBe(true);
-
-        await bindRow.trigger("click");
-        await flushPromises();
-
-        // 47A（D-1109）：**绑定 = 默认继承角色基线** ⇒ 第三个参数必须是 `undefined`（省略该字段），
-        // 不能退化成 `[]` —— 后者在 wire 上是**显式零权限**，一绑定就把上限冻成 0。
-        const [wsArg, principalArg, permissionsArg] =
-            apiMock.updateWorkspaceAgentCap.mock.calls[0] ?? [];
-        expect(wsArg).toBe(WORKSPACE_ID);
-        expect(principalArg).toBe(unbound.principalId);
-        expect(
-            permissionsArg,
-            "绑定只继承基线；显式零权限只能由用户在「编辑工作区角色」里主动选",
-        ).toBeUndefined();
-        // 绑定后必须重新读取列表（与创建后的刷新同一口径）。
-        expect(apiMock.getWorkspaceAgents).toHaveBeenCalledTimes(2);
-        wrapper.unmount();
-    });
-
-    it("keeps the row-level bind disabled without MANAGE_WORKSPACE_AGENTS (fail-closed)", async () => {
-        admin.value = false;
-        apiMock.getWorkspaceAgents.mockResolvedValue([unbound]);
-        apiMock.getSelfPermissions.mockResolvedValue(USER_TIER_ONLY);
-        const wrapper = await mountOpenedPanel();
-        const bindRow = wrapper.find(`[data-testid="agent-bind-row-${unbound.principalId}"]`);
-        expect(bindRow.attributes("disabled")).toBeDefined();
-        wrapper.unmount();
     });
 });
 
@@ -443,9 +446,17 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
         return { agents, bindableCandidates };
     }
 
+    function mockCandidateRequest(candidates: unknown[], agents: unknown[] = []): void {
+        apiMock.request.mockImplementation(async (path) =>
+            path.includes("/governance")
+                ? { ownerUserId: "88888888-8888-4888-8888-888888888888" }
+                : candidatesEnvelope(candidates, agents),
+        );
+    }
+
     it("reads the flagged read face and offers a bind for each candidate", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.request.mockResolvedValue(candidatesEnvelope([CANDIDATE]));
+        mockCandidateRequest([CANDIDATE]);
         const wrapper = await mountOpenedPanel();
 
         expect(apiMock.request).toHaveBeenCalledWith(
@@ -464,17 +475,15 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
 
     it("drops candidates without a valid origin instead of defaulting them to USER", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.request.mockResolvedValue(
-            candidatesEnvelope([
-                {
-                    ...CANDIDATE,
-                    principalId: "ffffffff-6666-4666-8666-ffffffffffff",
-                    name: "缺来源",
-                    origin: undefined,
-                },
-                CANDIDATE,
-            ]),
-        );
+        mockCandidateRequest([
+            {
+                ...CANDIDATE,
+                principalId: "ffffffff-6666-4666-8666-ffffffffffff",
+                name: "缺来源",
+                origin: undefined,
+            },
+            CANDIDATE,
+        ]);
         const wrapper = await mountOpenedPanel();
 
         expect(
@@ -490,7 +499,7 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
 
     it("binds a candidate through the idempotent baseline PUT and refreshes both reads", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.request.mockResolvedValue(candidatesEnvelope([CANDIDATE]));
+        mockCandidateRequest([CANDIDATE]);
         apiMock.updateWorkspaceAgentCap.mockResolvedValue({});
         const wrapper = await mountOpenedPanel();
 
@@ -526,7 +535,7 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
                 disabled: false,
             },
         ]);
-        apiMock.request.mockResolvedValue(candidatesEnvelope([boundRow, CANDIDATE]));
+        mockCandidateRequest([boundRow, CANDIDATE]);
         const wrapper = await mountOpenedPanel();
 
         expect(
@@ -541,16 +550,14 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
 
     it("keeps a disabled candidate unselectable and states the reason", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.request.mockResolvedValue(
-            candidatesEnvelope([
-                {
-                    ...CANDIDATE,
-                    disabled: true,
-                    bindable: false,
-                    unbindableReason: "AGENT_PRINCIPAL_DISABLED",
-                },
-            ]),
-        );
+        mockCandidateRequest([
+            {
+                ...CANDIDATE,
+                disabled: true,
+                bindable: false,
+                unbindableReason: "AGENT_PRINCIPAL_DISABLED",
+            },
+        ]);
         const wrapper = await mountOpenedPanel();
 
         const bind = wrapper.get(`[data-testid="agent-candidate-bind-${CANDIDATE.principalId}"]`);
@@ -578,7 +585,7 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
 
     it("shows an explicit empty state (not a dead end) when nothing is bindable", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        apiMock.request.mockResolvedValue(candidatesEnvelope([]));
+        mockCandidateRequest([]);
         const wrapper = await mountOpenedPanel();
 
         expect(wrapper.get('[data-testid="agent-candidates-empty"]').text()).toContain(
@@ -706,7 +713,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
 
     it("renders the localized action label, not the canonical action:read string (task-904)", async () => {
         const mounted = await mountPrefixedCapAgent();
-        const row = mounted.get(`[data-testid="workspace-agent-${prefixedCapAgent.principalId}"]`);
+        const row = expandedAgentRow(mounted, prefixedCapAgent.principalId);
 
         // 折叠态（task-1133）：只给摘要与展开入口，单条原子不上首屏。
         const collapsed = row.get('[data-testid="workspace-agent-cap"]');
@@ -987,7 +994,7 @@ describe("WorkspaceAgentsPanel atom display localization (task-949 R78)", () => 
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
         const wrapper = await mountOpenedPanel();
 
-        const row = wrapper.get(`[data-testid="workspace-agent-${localizedRow.principalId}"]`);
+        const row = expandedAgentRow(wrapper, localizedRow.principalId);
         const collapsed = row.get('[data-testid="workspace-agent-cap"]');
         // 折叠态：五条原子都不上首屏，只留摘要；raw 拼写同样不可见。
         expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
@@ -1013,128 +1020,6 @@ describe("WorkspaceAgentsPanel atom display localization (task-949 R78)", () => 
         }
         expect(cap).not.toContain("UNREGISTERED_ATOM_X");
         wrapper.unmount();
-    });
-
-    it("localizes the hook subscription action classes instead of joining raw atoms", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([
-            {
-                ...localizedRow,
-                hooks: { advisors: [{ kind: "review", on: ["action:write", "action:exec"] }] },
-            },
-        ]);
-        apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        const wrapper = await mountOpenedPanel();
-
-        await expandTechnicalDetails(wrapper, localizedRow.principalId);
-        const hooks = wrapper.get(`[data-testid="agent-hooks-${localizedRow.principalId}"]`).text();
-        expect(hooks).toContain(i18n.global.t("workspace.agentActionWrite"));
-        expect(hooks).toContain(i18n.global.t("workspace.agentActionExec"));
-        expect(hooks).not.toContain("action:");
-        wrapper.unmount();
-    });
-});
-
-// PLAN-0622 D27：`disabled` 现在有真实数据（CP 投影），确认「已禁用」徽标与禁用按钮同时生效。
-describe("WorkspaceAgentsPanel disabled row", () => {
-    it("shows the disabled badge and disables the disable button for a disabled agent", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([
-            {
-                principalId: "eeeeeeee-5555-4555-8555-eeeeeeeeeeee",
-                name: "Already disabled",
-                templateId: null,
-                templateName: null,
-                createdAt: "2026-11-02T00:00:00Z",
-                permissionsSnapshot: [],
-                bound: true,
-                disabled: true,
-            },
-        ]);
-        apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        const wrapper = await mountOpenedPanel();
-
-        expect(
-            wrapper
-                .find('[data-testid="agent-disabled-badge-eeeeeeee-5555-4555-8555-eeeeeeeeeeee"]')
-                .exists(),
-            "a disabled agent must carry the disabled badge",
-        ).toBe(true);
-        expect(
-            wrapper
-                .find(
-                    '[data-testid="workspace-agent-disable-eeeeeeee-5555-4555-8555-eeeeeeeeeeee"]',
-                )
-                .attributes("disabled"),
-            "an already disabled agent must not offer the disable action again",
-        ).toBeDefined();
-        wrapper.unmount();
-    });
-});
-
-describe("WorkspaceAgentsPanel hook subscriptions (PLAN-0625 M3, read-only)", () => {
-    // The document below is the wire shape (`advisors[].on`), i.e. exactly what
-    // `api.getWorkspaceAgents` hands the component — no second shape is invented here.
-    const guardAgent = {
-        principalId: "88888888-8888-4888-8888-888888888888",
-        name: "guardian",
-        templateId: null,
-        templateName: null,
-        createdAt: "2026-11-02T00:00:00Z",
-        permissionsSnapshot: [],
-        bound: true,
-        disabled: false,
-        hooks: { advisors: [{ kind: "guard", on: ["approval.ask"] }] },
-    };
-
-    it("renders the advisor kinds and the action classes from advisors[].on", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([guardAgent]);
-        const wrapper = await mountOpenedPanel();
-
-        await expandTechnicalDetails(wrapper, guardAgent.principalId);
-        const line = wrapper.get(
-            '[data-testid="agent-hooks-88888888-8888-4888-8888-888888888888"]',
-        );
-        expect(line.text()).toContain("guard");
-        expect(line.text()).toContain("approval.ask");
-        // 只读：该行没有任何可编辑控件。
-        expect(line.find("input, select, button").exists()).toBe(false);
-    });
-
-    it("merges the action classes of several advisors without repeating them", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([
-            {
-                ...guardAgent,
-                hooks: {
-                    advisors: [
-                        { kind: "guard", on: ["approval.ask"] },
-                        { kind: "lint", on: ["approval.ask"] },
-                    ],
-                },
-            },
-        ]);
-        const wrapper = await mountOpenedPanel();
-
-        await expandTechnicalDetails(wrapper, guardAgent.principalId);
-        const line = wrapper.get(
-            '[data-testid="agent-hooks-88888888-8888-4888-8888-888888888888"]',
-        );
-        expect(line.text()).toContain("guard、lint");
-        expect(line.text().match(/approval\.ask/g)?.length).toBe(1);
-    });
-
-    it("renders no hooks line when the principal carries null subscriptions", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([{ ...guardAgent, hooks: null }]);
-        const wrapper = await mountOpenedPanel();
-
-        await expandTechnicalDetails(wrapper, guardAgent.principalId);
-        expect(wrapper.find('[data-testid^="agent-hooks-"]').exists()).toBe(false);
-    });
-
-    it("renders no hooks line when the ancestors carry no advisors", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([{ ...guardAgent, hooks: { advisors: [] } }]);
-        const wrapper = await mountOpenedPanel();
-
-        await expandTechnicalDetails(wrapper, guardAgent.principalId);
-        expect(wrapper.find('[data-testid^="agent-hooks-"]').exists()).toBe(false);
     });
 });
 
@@ -1174,6 +1059,17 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
         await wrapper.get(toggle).trigger("click");
         await flushPromises();
 
+        expect(wrapper.get('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
+        expect(
+            wrapper
+                .get('[data-testid="agent-memory-partition-agent_private"]')
+                .attributes("aria-selected"),
+        ).toBe("true");
+        expect(
+            wrapper
+                .get('[data-testid="agent-memory-partition-other_users"]')
+                .attributes("disabled"),
+        ).toBeDefined();
         expect(apiMock.getWorkspaceAgentMemories).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
         const items = wrapper.findAll('[data-testid^="agent-memory-item-"]');
         expect(items).toHaveLength(2);
@@ -1213,10 +1109,10 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
 
     it("shows the loading state while the request is in flight", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([agentWithMemory]);
-        let resolve!: (rows: unknown[]) => void;
+        let finishLoading!: (rows: unknown[]) => void;
         apiMock.getWorkspaceAgentMemories.mockReturnValue(
             new Promise((done) => {
-                resolve = done;
+                finishLoading = done;
             }),
         );
         const wrapper = await mountOpenedPanel();
@@ -1227,7 +1123,7 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
         expect(wrapper.find('[data-testid="agent-memory-loading"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-memory-empty"]').exists()).toBe(false);
 
-        resolve([]);
+        finishLoading([]);
         await flushPromises();
         expect(wrapper.find('[data-testid="agent-memory-loading"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="agent-memory-empty"]').exists()).toBe(true);
@@ -1396,6 +1292,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         const wrapper = await mountOpenedPanel();
         await wrapper.get(toggle).trigger("click");
         await flushPromises();
+        expect(wrapper.get("[data-testid='agent-memory-partitions']").exists()).toBe(true);
         return wrapper;
     }
 
@@ -1527,8 +1424,6 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
             },
         ],
     };
-    const rolesToggle = `[data-testid="agent-roles-toggle-${PRINCIPAL_ID}"]`;
-
     beforeEach(() => {
         apiMock.getWorkspaceAgents.mockResolvedValue([rbacAgent]);
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_MANAGE);
@@ -1537,28 +1432,12 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
                 bindingId: "binding-system",
                 roleId: "role-seed",
                 name: "AGENT_SPAWNER",
-                displayName: null,
-                scopeType: "instance",
-                scopeId: null,
-                scopeName: null,
-                isSystem: true,
-                grantedBy: "99999999-9999-4999-8999-999999999999",
-                atomSummary: ["读取", "执行"],
-                atomCount: 2,
-                atomsTruncated: false,
+                atomSummary: ["instance_admin"],
             },
             {
                 bindingId: "binding-editor",
                 roleId: "role-editor",
                 name: "WS_EDITOR",
-                displayName: null,
-                scopeType: "workspace",
-                scopeId: WORKSPACE_ID,
-                scopeName: null,
-                isSystem: false,
-                atomSummary: ["读取", "写入", "执行"],
-                atomCount: 6,
-                atomsTruncated: true,
             },
         ]);
         apiMock.getAgentSkills.mockResolvedValue([
@@ -1566,316 +1445,113 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
                 bindingId: "skill-binding-1",
                 skillId: "skill-1",
                 name: "contract-review",
-                sourceType: "workspace",
-                sourceName: "工作区技能库",
-                scopeType: "workspace",
-                scopeId: WORKSPACE_ID,
-                scopeName: "Workspace one",
                 tokenEstimate: 1200,
             },
             {
                 bindingId: "skill-binding-instance",
                 skillId: "skill-instance",
                 name: "instance-review",
-                sourceType: "instance",
-                sourceName: null,
-                scopeType: "instance",
-                scopeId: null,
-                scopeName: null,
-                tokenEstimate: null,
             },
         ]);
-        // task-471: 两个角色是**判别力的前提** —— 只给一个干净角色时，
-        // 「选项列表等于 [role-editor]」在过滤被删掉后依然成立（空断言）。第二个角色带
-        // agentPrincipalForbidden 原子，过滤失效即会出现在选项里。
-        apiMock.listPresets.mockResolvedValue([
-            {
-                id: "role-editor",
-                name: "WS_EDITOR",
-                displayName: "Workspace editor",
-                description: null,
-                system: false,
-                bindingCount: 0,
-                atoms: [
-                    {
-                        name: "file_write",
-                        scopeClass: "both",
-                        capability: false,
-                        resource: "workspace",
-                    },
-                ],
-            },
-            {
-                id: "role-ws-admin",
-                name: "WS_ADMIN",
-                displayName: "Workspace admin",
-                description: null,
-                system: true,
-                bindingCount: 0,
-                atoms: [
-                    {
-                        name: "instance_admin",
-                        scopeClass: "instance",
-                        capability: true,
-                        resource: "*",
-                        agentPrincipalForbidden: true,
-                    },
-                ],
-            },
-        ]);
-        apiMock.getSkills.mockResolvedValue([
-            {
-                skillId: "skill-2",
-                name: "test-case-writing",
-                definitionScope: { type: "instance", workspaceId: null },
-            },
-        ]);
-        apiMock.getWorkspaceSkills.mockResolvedValue([]);
     });
 
-    it("lists name / scope / system badge / derived-atom summary and never unbinds a system binding", async () => {
+    it("lists bound roles read-only in the expanded members row", async () => {
         const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+        const roles = row.get(`[data-testid="agent-roles-readonly-${PRINCIPAL_ID}"]`);
 
-        const system = wrapper.get('[data-testid="agent-role-item-binding-system"]');
-        expect(system.text()).toContain("AGENT_SPAWNER");
-        expect(system.text()).toContain(
-            i18n.global.t("workspace.agentRoleGrantedBy", {
-                // task-1533：grantedBy 的展示口径改走 `shortId()`，断言跟着口径走。
-                id: shortId("99999999-9999-4999-8999-999999999999"),
-            }),
+        expect(roles.text()).toContain("AGENT_SPAWNER");
+        expect(roles.text()).toContain("WS_EDITOR");
+        expect(apiMock.getAgentRoles).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
+        expect(row.find(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(row.find(`[data-testid="agent-role-unbind-binding-system"]`).exists()).toBe(false);
+        expect(apiMock.unbindAgentRole).not.toHaveBeenCalled();
+    });
+
+    it("does not expose role selection or binding mutations on the members table", async () => {
+        const wrapper = await mountOpenedPanel();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+
+        expect(row.find(`[data-testid="agent-role-select-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(row.find(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(row.find('[data-testid="agent-rbac-action-error"]').exists()).toBe(false);
+        expect(apiMock.bindAgentRole).not.toHaveBeenCalled();
+        expect(apiMock.listPresets).not.toHaveBeenCalled();
+    });
+
+    it("keeps subject role mutation behind the /members link", async () => {
+        const wrapper = await mountOpenedPanel();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+        const link = row.get(`[data-testid="agent-skills-edit-link-${PRINCIPAL_ID}"]`);
+
+        expect(link.text()).toBe(i18n.global.t("workspace.agentCandidatesCreateLink"));
+        expect(link.find("a").attributes("href")).toBe("/members");
+        expect(row.find(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(apiMock.bindAgentRole).not.toHaveBeenCalled();
+    });
+
+    it("keeps the expanded row role text free of raw atom and binding metadata", async () => {
+        const wrapper = await mountOpenedPanel();
+        const roles = expandedAgentRow(wrapper, PRINCIPAL_ID).get(
+            `[data-testid="agent-roles-readonly-${PRINCIPAL_ID}"]`,
         );
-        expect(system.text()).toContain("instance");
-        expect(system.text()).toContain(i18n.global.t("workspace.agentRoleSystemBadge"));
-        // D5(b)：只渲染摘要（前 3 个）+ 总数，不展开全集。
-        expect(system.text()).toContain(
-            i18n.global.t("workspace.agentRoleAtomsSummary", { atoms: "读取 · 执行", count: 2 }),
-        );
-        expect(wrapper.find('[data-testid="agent-role-unbind-binding-system"]').exists()).toBe(
+
+        expect(roles.text()).not.toContain("instance_admin");
+        expect(roles.text()).not.toContain("binding-system");
+        expect(roles.text()).not.toContain("role-seed");
+    });
+
+    it("shows a skill read failure without falling back to an empty write surface", async () => {
+        apiMock.getAgentSkills.mockRejectedValue(new ApiError("WORKSPACE_FORBIDDEN"));
+        const wrapper = await mountOpenedPanel();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+
+        expect(row.get(`[data-testid="agent-skills-failed-${PRINCIPAL_ID}"]`).exists()).toBe(true);
+        expect(row.find(`[data-testid="agent-skill-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(row.find(`[data-testid="agent-skills-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
             false,
         );
-
-        const editor = wrapper.get('[data-testid="agent-role-item-binding-editor"]');
-        expect(editor.text()).toContain("WS_EDITOR");
-        await wrapper.get('[data-testid="agent-role-unbind-binding-editor"]').trigger("click");
-        await flushPromises();
-        expect(apiMock.unbindAgentRole).toHaveBeenCalledWith(
-            WORKSPACE_ID,
-            PRINCIPAL_ID,
-            "binding-editor",
-        );
     });
 
-    it("offers only roles whose atoms are bindable to an agent principal", async () => {
-        // task-471（436 切片 A）：服务端只对**工作区层**调用方剔除含禁用原子的角色，
-        // 持 MANAGE_ROLES 的**管理员视图**会返回全量（openapi listPresets 契约原文
-        // "Ignored by the MANAGE_ROLES admin view"）⇒ 过滤必须在消费侧做，
-        // 与 AgentRoleBindingsSection 的 task-416 判据同源（api.ts:293-300 注释）。
+    it("lists bound skills read-only in the expanded members row", async () => {
         const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+        const skills = row.get(`[data-testid="agent-skills-readonly-${PRINCIPAL_ID}"]`);
 
-        const selector = `[data-testid="agent-role-select-${PRINCIPAL_ID}"]`;
-        await openSelect(wrapper, selector);
-        // 全等而不是 toContain：同时钉「禁用角色被剔除」与「干净角色没被误藏」两个方向。
-        expect(selectItemValuesFor(wrapper, selector)).toEqual(["role-editor"]);
+        expect(skills.text()).toContain("contract-review");
+        expect(skills.text()).toContain("instance-review");
+        expect(row.find(`[data-testid="agent-skill-unbind-skill-binding-1"]`).exists()).toBe(false);
+        expect(row.find(`[data-testid="agent-skill-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(apiMock.unbindAgentSkill).not.toHaveBeenCalled();
     });
 
-    it("binds the selected role and maps 409 AGENT_PRINCIPAL_FORBIDDEN_ATOMS to localized copy", async () => {
-        apiMock.bindAgentRole.mockRejectedValue(
-            new ApiError(
-                "AGENT_PRINCIPAL_FORBIDDEN_ATOMS",
-                "role carries atoms an agent principal may never hold: INSTANCE_ADMIN",
-            ),
-        );
+    it("reads each subject role and skill face once when the row expands", async () => {
         const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
 
-        await setSelectValue(
-            wrapper,
-            `[data-testid="agent-role-select-${PRINCIPAL_ID}"]`,
-            "role-editor",
-        );
-        await wrapper.get(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).trigger("click");
-        await flushPromises();
-
-        expect(apiMock.bindAgentRole).toHaveBeenCalledWith(
-            WORKSPACE_ID,
-            PRINCIPAL_ID,
-            "role-editor",
-        );
-        const text = wrapper.get('[data-testid="agent-rbac-action-error"]').text();
-        expect(text).toBe(
-            `${i18n.global.t("workspace.agentRoleForbiddenAtoms")}（AGENT_PRINCIPAL_FORBIDDEN_ATOMS）`,
-        );
-        expect(text).not.toContain("INSTANCE_ADMIN");
-    });
-
-    it("maps 409 ROLE_BINDING_EXCEEDS_CAP to localized copy and shows the cap hint", async () => {
-        apiMock.bindAgentRole.mockRejectedValue(
-            new ApiError(
-                "ROLE_BINDING_EXCEEDS_CAP",
-                "role atoms exceed the agent's workspace cap: CREATE_ACCOUNT,MANAGE_WORKSPACE_AGENTS",
-            ),
-        );
-        const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
-
-        expect(wrapper.get(`[data-testid="agent-role-cap-hint-${PRINCIPAL_ID}"]`).text()).toBe(
-            i18n.global.t("workspace.agentRoleCapHint"),
-        );
-        await setSelectValue(
-            wrapper,
-            `[data-testid="agent-role-select-${PRINCIPAL_ID}"]`,
-            "role-editor",
-        );
-        await wrapper.get(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).trigger("click");
-        await flushPromises();
-
-        const text = wrapper.get('[data-testid="agent-rbac-action-error"]').text();
-        expect(text).toBe(
-            `${i18n.global.t("workspace.agentRoleExceedsCap")}（ROLE_BINDING_EXCEEDS_CAP）`,
-        );
-        expect(text).not.toContain("CREATE_ACCOUNT,MANAGE_WORKSPACE_AGENTS");
-    });
-
-    it("falls back to localized copy when the role binding Problem has no detail", async () => {
-        apiMock.bindAgentRole.mockRejectedValue(new ApiError("ROLE_BINDING_EXCEEDS_CAP", ""));
-        const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
-        await setSelectValue(
-            wrapper,
-            `[data-testid="agent-role-select-${PRINCIPAL_ID}"]`,
-            "role-editor",
-        );
-        await wrapper.get(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).trigger("click");
-        await flushPromises();
-        expect(wrapper.get('[data-testid="agent-rbac-action-error"]').text()).toBe(
-            `${i18n.global.t("workspace.agentRoleExceedsCap")}（ROLE_BINDING_EXCEEDS_CAP）`,
-        );
-    });
-
-    it("lists skills and unbinds one through the skill endpoint", async () => {
-        const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
-
-        expect(wrapper.get('[data-testid="agent-skills-list"]').text()).toContain(
-            "contract-review",
-        );
-        // 三列：来源类型 / 来源名 / token 估算（M2 契约字段）。
-        expect(wrapper.get('[data-testid="agent-skill-source-skill-binding-1"]').text()).toBe(
-            i18n.global.t("workspace.agentSkillSourceWorkspace"),
-        );
-        // 2026-11-12（task-234）：实例库定义的来源 chip 曾经显示成「个人技能」（同名异义），
-        // 值域改 workspace|instance 后必须显示「实例技能」——这条断言就是防"契约改了、UI 没改"。
+        expect(apiMock.getAgentRoles).toHaveBeenCalledTimes(1);
+        expect(apiMock.getAgentSkills).toHaveBeenCalledTimes(1);
+        expect(apiMock.getAgentRoles).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
+        expect(apiMock.getAgentSkills).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
         expect(
-            wrapper.get('[data-testid="agent-skill-source-skill-binding-instance"]').text(),
-        ).toBe(i18n.global.t("workspace.agentSkillSourceInstance"));
-        // PLAN-0680 M2: binding scope is a separate axis from the definition source.
-        expect(
-            wrapper
-                .get(
-                    '[data-testid="agent-skill-item-skill-binding-1"] [data-testid="agent-skill-scope-workspace"]',
-                )
-                .text(),
-        ).toBe(i18n.global.t("workspace.agentSkillScopeWorkspace"));
-        expect(
-            wrapper
-                .get(
-                    '[data-testid="agent-skill-item-skill-binding-instance"] [data-testid="agent-skill-scope-instance"]',
-                )
-                .text(),
-        ).toBe(i18n.global.t("workspace.agentSkillScopeInstance"));
-        expect(wrapper.get('[data-testid="agent-skill-item-skill-binding-1"]').text()).toContain(
-            "工作区技能库",
-        );
-        expect(wrapper.get('[data-testid="agent-skill-item-skill-binding-1"]').text()).toContain(
-            i18n.global.t("workspace.agentSkillTokens", { tokens: 1200 }),
-        );
-        await wrapper.get('[data-testid="agent-skill-unbind-skill-binding-1"]').trigger("click");
-        await flushPromises();
-        expect(apiMock.unbindAgentSkill).toHaveBeenCalledWith(
-            WORKSPACE_ID,
-            PRINCIPAL_ID,
-            "skill-binding-1",
-        );
+            expandedAgentRow(wrapper, PRINCIPAL_ID)
+                .find('[data-testid="agent-skills-label-' + PRINCIPAL_ID + '"]')
+                .exists(),
+        ).toBe(true);
     });
 
-    it("offers instance and current-workspace definitions once, then binds on the workspace axis", async () => {
-        apiMock.getSkills.mockResolvedValue([
-            {
-                skillId: "skill-instance",
-                name: "instance-skill",
-                definitionScope: { type: "instance", workspaceId: null },
-            },
-            {
-                skillId: "skill-dupe",
-                name: "deduped-skill",
-                definitionScope: { type: "instance", workspaceId: null },
-            },
-            {
-                skillId: "skill-dupe",
-                name: "deduped-skill",
-                definitionScope: { type: "instance", workspaceId: null },
-            },
-        ]);
-        apiMock.getWorkspaceSkills.mockResolvedValue([
-            {
-                skillId: "skill-workspace",
-                name: "workspace-skill",
-                definitionScope: { type: "workspace", workspaceId: WORKSPACE_ID },
-            },
-            {
-                skillId: "skill-foreign",
-                name: "foreign-workspace-skill",
-                definitionScope: {
-                    type: "workspace",
-                    workspaceId: "77777777-7777-4777-8777-777777777777",
-                },
-            },
-        ]);
-
-        const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
-
-        expect(apiMock.getWorkspaceSkills).toHaveBeenCalledWith(WORKSPACE_ID);
-        await openSelect(wrapper, `[data-testid="agent-skill-select-${PRINCIPAL_ID}"]`);
-        expect(
-            selectItemValuesFor(wrapper, `[data-testid="agent-skill-select-${PRINCIPAL_ID}"]`),
-        ).toEqual(["skill-instance", "skill-dupe", "skill-workspace"]);
-
-        await setSelectValue(
-            wrapper,
-            `[data-testid="agent-skill-select-${PRINCIPAL_ID}"]`,
-            "skill-workspace",
-        );
-        await wrapper.get(`[data-testid="agent-skill-bind-${PRINCIPAL_ID}"]`).trigger("click");
-        await flushPromises();
-
-        // Binding scope is server-derived from this context; the client only sends the skill id.
-        expect(apiMock.bindAgentSkill).toHaveBeenCalledWith(
-            WORKSPACE_ID,
-            PRINCIPAL_ID,
-            "skill-workspace",
-        );
-    });
-
-    it("keeps the section read-only (with explanation) when the projection lacks MANAGE_WORKSPACE_AGENTS", async () => {
+    it("keeps the read-only subject lists visible without MANAGE_WORKSPACE_AGENTS", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(CREATE_ACCOUNT_MISSING);
         const wrapper = await mountOpenedPanel();
-        await wrapper.get(rolesToggle).trigger("click");
-        await flushPromises();
+        const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
 
-        expect(wrapper.find(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).exists()).toBe(
-            false,
+        expect(row.find(`[data-testid="agent-roles-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
+            true,
         );
-        expect(wrapper.find('[data-testid="agent-rbac-readonly-hint"]').exists()).toBe(true);
+        expect(row.find(`[data-testid="agent-skills-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
+            true,
+        );
+        expect(row.find(`[data-testid="agent-role-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
+        expect(row.find(`[data-testid="agent-skill-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
     });
 
     it("has no hardcoded CJK copy outside comments (i18n is the single source)", () => {
@@ -1926,9 +1602,6 @@ describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
         });
         expect(wrapper.get('[data-testid="workspace-agent-cap-label"]').text()).toBe(
             tt("workspace.agentCapSnapshotLabel"),
-        );
-        expect(wrapper.get('[data-testid="workspace-agent-cap-snapshot-hint"]').text()).toBe(
-            tt("workspace.agentCapSnapshotHint"),
         );
         expect(sourceBadge(wrapper).text()).toBe(tt("workspace.agentCapExplicit"));
 
@@ -2093,25 +1766,19 @@ describe("WorkspaceAgentsPanel live effective cap (task-469 / 417 P1-6)", () => 
         // ⇒ live 没有覆盖快照（两者语义不同）。
         const otherSnapshot = wrapper.get(`[data-testid="workspace-agent-cap-source-${PID_B}"]`);
         expect(otherSnapshot.text()).toBe(tt("workspace.agentCapExplicit"));
-        const capB = wrapper
-            .get(`[data-testid="workspace-agent-${PID_B}"]`)
-            .get('[data-testid="workspace-agent-cap"]');
+        const capB = expandedAgentRow(wrapper, PID_B).get('[data-testid="workspace-agent-cap"]');
         expect(capB.text()).not.toContain("·");
         expect(capB.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
             i18n.global.t("workspaceAgents.frozenCapSummary", { count: snapshotAtoms.length }),
         );
         await expandFrozenCap(wrapper, PID_B);
         expect(
-            wrapper
-                .get(`[data-testid="workspace-agent-${PID_B}"]`)
+            expandedAgentRow(wrapper, PID_B)
                 .get('[data-testid="workspace-agent-cap"]')
                 .findAll("span.rounded.border"),
         ).toHaveLength(snapshotAtoms.length + 2);
         expect(
-            wrapper
-                .get(`[data-testid="workspace-agent-${PID_B}"]`)
-                .get('[data-testid="workspace-agent-cap"]')
-                .text(),
+            expandedAgentRow(wrapper, PID_B).get('[data-testid="workspace-agent-cap"]').text(),
         ).toContain(CREDENTIAL_RESOURCE);
     });
 
@@ -2300,9 +1967,9 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
     };
 
     async function mountWithDeepLink(target: string | null) {
+        routeState.query = target ? { agent: target } : {};
         const wrapper = mountTracked({
             attachTo: document.body,
-            props: { workspaceId: WORKSPACE_ID, expandPrincipalId: target },
             global: {
                 plugins: [i18n, createPinia()],
                 stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
@@ -2338,12 +2005,18 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
                 WORKSPACE_ID,
                 PRINCIPAL_ID,
             );
-            // 角色 / 技能段：同一主体，且两条列表都读过
-            expect(
-                wrapper
-                    .get(`[data-testid="agent-roles-toggle-${PRINCIPAL_ID}"]`)
-                    .attributes("aria-expanded"),
-            ).toBe("true");
+            expect(wrapper.get('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').exists()).toBe(
+                true,
+            );
+            // 角色 / 技能段：同一主体，且两条只读列表都读过
+            const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
+            expect(row.find(`[data-testid="agent-roles-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
+                true,
+            );
+            expect(row.find(`[data-testid="agent-skills-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
+                true,
+            );
             expect(apiMock.getAgentRoles).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
             expect(apiMock.getAgentSkills).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
             // 权限段（管理者）：live 生效权限读一次
@@ -2378,9 +2051,15 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
 
         expect(
             wrapper
-                .get(`[data-testid="agent-memory-toggle-${PRINCIPAL_ID}"]`)
+                .get(`[data-testid="workspace-agent-expand-${PRINCIPAL_ID}"]`)
                 .attributes("aria-expanded"),
         ).toBe("false");
+        expect(
+            wrapper.find(`[data-testid="workspace-agent-expanded-${PRINCIPAL_ID}"]`).exists(),
+        ).toBe(false);
+        expect(wrapper.find(`[data-testid="agent-memory-toggle-${PRINCIPAL_ID}"]`).exists()).toBe(
+            false,
+        );
         expect(apiMock.getWorkspaceAgentMemories).not.toHaveBeenCalled();
         expect(apiMock.getAgentRoles).not.toHaveBeenCalled();
         expect(apiMock.getWorkspaceAgentEffectiveCap).not.toHaveBeenCalled();
@@ -2679,24 +2358,35 @@ describe("WorkspaceAgentsPanel card copy (task-1026 F24)", () => {
     // 32 位无连字符形态也要覆盖：只测 8-4-4-4-12 会漏掉另一种 UUID 投影。
     const BARE_UUID = /[0-9a-f]{32}/i;
 
-    it("首屏卡片不含裸 UUID / 模板 ID / 工作区 ID，展开技术详情后才出现 principalId", async () => {
+    it("首屏行与展开区都不把裸 UUID / 模板 ID / 工作区 ID 当技术详情", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([row]);
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
-        const wrapper = await mountOpenedPanel();
+        const wrapper = mountTracked({
+            attachTo: document.body,
+            global: {
+                plugins: [i18n, createPinia()],
+                stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
+            },
+        });
+        await flushPromises();
 
-        const card = wrapper.get(`[data-testid="workspace-agent-${row.principalId}"]`);
-        expect(card.text(), "首屏卡片不得出现任何 36 位 UUID 形态").not.toMatch(UUID);
-        expect(card.text(), "首屏卡片不得出现任何 32 位裸 hex 形态").not.toMatch(BARE_UUID);
-        expect(card.text(), "首屏卡片不得重复工作区 ID").not.toContain(WORKSPACE_ID);
-        expect(card.text(), "首屏卡片不得出现模板 ID").not.toContain(row.templateId);
+        const card = mainRow(wrapper, row.principalId);
+        expect(card.text(), "首屏行不得出现任何 36 位 UUID 形态").not.toMatch(UUID);
+        expect(card.text(), "首屏行不得出现任何 32 位裸 hex 形态").not.toMatch(BARE_UUID);
+        expect(card.text(), "首屏行不得重复工作区 ID").not.toContain(WORKSPACE_ID);
+        expect(card.text(), "首屏行不得出现模板 ID").not.toContain(row.templateId);
 
-        await card
-            .get(`[data-testid="workspace-agent-tech-details-${row.principalId}"]`)
+        await wrapper
+            .get(`[data-testid="workspace-agent-expand-toggle-${row.principalId}"]`)
             .trigger("click");
         await nextTick();
-        const details = card.get(`[data-testid="workspace-agent-tech-content-${row.principalId}"]`);
-        expect(details.text()).toContain(row.principalId);
-        expect(details.text()).toContain(row.templateId);
-        expect(details.text()).toContain(WORKSPACE_ID);
+        await flushPromises();
+        const details = expandedAgentRow(wrapper, row.principalId);
+        expect(details.text()).not.toMatch(UUID);
+        expect(details.text()).not.toMatch(BARE_UUID);
+        expect(details.text()).not.toContain(row.templateId);
+        expect(details.text()).not.toContain(WORKSPACE_ID);
+        expect(details.find('[data-testid="workspace-agent-cap"]').exists()).toBe(true);
+        expect(details.find('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
     });
 });
