@@ -149,6 +149,15 @@ export interface AgentTemplateSummary {
     model?: string;
     /** task-901：CP 模板下发只写 `presetId`（`roleId` 是已退役键），UI 不得再读旧键。 */
     presetId?: string;
+    /**
+     * task-1915: the list face is the same wire for every layer; these fields are optional because
+     * the older `agent-config` JSON documents never carried them. A system guard template is
+     * `category === "system"` and must not appear in an ordinary picker.
+     */
+    category?: string;
+    templateKind?: string;
+    version?: number;
+    status?: string;
 }
 export interface AgentTemplateLayerResponse {
     layer: "instance" | "user" | "workspace";
@@ -352,6 +361,36 @@ export const agentPrincipalApi = {
             method: "POST",
             body: JSON.stringify(body),
         });
+    },
+    /**
+     * task-1915: the clone/save-as-template endpoints exist in CP (`AgentCloneController`) but had
+     * no UI consumer. The paths and bodies are copied from the controller, not invented here.
+     */
+    cloneAgentPrincipal(
+        principalId: string,
+        input: { mode: "runtime" | "template"; name: string },
+    ): Promise<AgentPrincipalCreateResponse> {
+        return request<AgentPrincipalCreateResponse>(
+            `/agent-principals/${encodeURIComponent(principalId)}/clone`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(input),
+            },
+        );
+    },
+    saveAgentPrincipalAsTemplate(
+        principalId: string,
+        input: { name?: string; description?: string; scope?: string; scopeId?: string },
+    ): Promise<void> {
+        return request<void>(
+            `/agent-principals/${encodeURIComponent(principalId)}/save-as-template`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(input),
+            },
+        );
     },
     disableAgentPrincipal(principalId: string): Promise<void> {
         return request<void>(`/agent-principals/${encodeURIComponent(principalId)}/disable`, {
