@@ -401,7 +401,7 @@ Go/MoonBit 研究实现使用各自 manifest，不进入主线 release version�
 1. 选模块与 semver，只改该 manifest。
 2. 需要时让工具刷新锁文件。
 3. 在根 `CHANGELOG.md` 的 Unreleased 增条目。
-4. 跑 `node scripts/check-versions.mjs`。
+4. 跑 `node packages/xhkit/src/gates/check-versions.mts`。
 5. 重启该模块，核对 `/version` 与系统状态显示一致。
 
 `GET /api/v1/version` 返回 `stackId`、`releaseChannel`、`startedAt`、`commit` 与各模块版本；不含 `modules.ui`。没有构建期注入时显示“未注入”，不伪造 commit。
@@ -412,7 +412,7 @@ Go/MoonBit 研究实现使用各自 manifest，不进入主线 release version�
 
 首行不带 emoji，不以句号结尾，也不要用“更新”“修改”“调整”“优化”“处理”“完善”“整理”开头。body 用裸段名 `改动:`、`判据:`、`引用:`，只写为什么与怎么验，不重复 diff。
 
-合并分支前先跑 `node scripts/check-commit-msg.mjs --range develop..<branch> --enforce`。白名单只接受已进 develop、不可改写的既成事实，每条必须带 reason。
+合并分支前先跑 `node packages/xhkit/src/gates/check-commit-msg.mts --range develop..<branch> --enforce`。白名单只接受已进 develop、不可改写的既成事实，每条必须带 reason。
 
 ### 8.2 worktree
 

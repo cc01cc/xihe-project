@@ -375,7 +375,7 @@ Read priority (`scripts/lib/cp-jar-sidecar.mjs`, step 0 of the preflight artifac
 
 ### 3.6.2 Mock count-baseline maintenance semantics (task-250, model "C")
 
-`counts.expected` / `counts.skipped` in `packages/ui/e2e/mock-baseline.json` **follow the actual collected counts automatically** via `scripts/check-mock-baseline.mjs`; both numbers and that run's `sourceRun` come from the **same** `summarizeReport` result, so judging and writing can never cross runs.
+`counts.expected` / `counts.skipped` in `packages/ui/e2e/mock-baseline.json` **follow the actual collected counts automatically** via `packages/xhkit/src/gates/check-mock-baseline.mts`; both numbers and that run's `sourceRun` come from the **same** `summarizeReport` result, so judging and writing can never cross runs.
 
 - **Written by default**: with `failed=0`, one `mise run check:mock-baseline` (or a direct script run) rewrites the two counts to the report's actual values and records provenance in `sourceRun` (command + collection time + HEAD + `specs sha256` + the four counts). The collection time comes from the report's own `stats.startTime`, **not** from the moment the gate runs ⇒ running twice on the same run is byte-identical (idempotent).
 - **Guard: with `failed≠0` nothing is written.** The default mode prints "count auto-follow **skipped**" and still fails on drift; `--write-baseline` exits **2** and lists every failed case (`file :: title`).

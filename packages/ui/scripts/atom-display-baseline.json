@@ -2,9 +2,10 @@
     "schema": "xh-baseline/v1",
     "generatedAt": "2026-11-24",
     "entries": {
-        "src/components/settings/AgentTemplatesPanel.vue|preset.permissions .map((item) => `${item.actionClass}:${item.resource ?? \"*\"}`) .join(\", \") || t(\"settings.agentRoleNoPermissions\")": 1,
-        "src/features/workspace/chat/components/ApprovalModal.vue|approval.policy.actionClass": 1,
-        "src/features/workspace/chat/components/ApprovalModal.vue|approval.policy?.actionClass ?? t(\"chat.approvalRuleActionClassDerived\")": 1,
+        "src/features/workspace/chat/components/approval-modal/ApprovalSaveRuleForm.vue|approval.policy?.actionClass ?? t(\"chat.approvalRuleActionClassDerived\")": 1,
+        "src/features/workspace/chat/components/approval-modal/ApprovalSummary.vue|approval.policy.actionClass": 1,
+        "src/features/workspace/components/MemberPermissionDefaultsDialog.vue|atom.actionClass": 1,
+        "src/features/workspace/components/SessionMemberDetailDrawer.vue|atom.actionClass": 1,
         "src/preview/sections/AgentPanelSection.vue|atom.actionClass": 1,
         "src/views/settings/AuditView.vue|entry.policy.actionClass": 1,
         "src/views/settings/AuthorizationOverviewView.vue|row.atom.actionClass": 1,

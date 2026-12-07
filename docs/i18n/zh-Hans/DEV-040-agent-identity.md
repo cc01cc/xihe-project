@@ -221,7 +221,7 @@ B1 与 B2 属架构取舍，这里只给选项与代价。
 怎么验：
 
 ```text
-cd A03-xihe && node scripts/check-api-types-drift.mjs
+cd A03-xihe && node packages/xhkit/src/gates/check-api-types-drift.mts
 ```
 
 输出首行即 `判不了（exit 2）: E_NO_ARTIFACT`。

@@ -232,7 +232,7 @@ One adjacent known distortion:
 How to verify:
 
 ```text
-cd A03-xihe && node scripts/check-api-types-drift.mjs
+cd A03-xihe && node packages/xhkit/src/gates/check-api-types-drift.mts
 ```
 
 The first output line is `judged impossible (exit 2): E_NO_ARTIFACT`.

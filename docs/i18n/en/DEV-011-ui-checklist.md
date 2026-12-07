@@ -276,7 +276,7 @@ When capturing an acceptance shot of a focus ring, **use only the keyboard path 
     it **must not share a shot with `expand`/`hover`** (the script hard-blocks this). **A fake focus image is the worst class of evidence: `:focus=true`, an activeElement present, a PNG
     written — it looks entirely normal.**
 
-### Danger red: two orthogonal axes, judged separately (2026-11-17, judgement + `check-danger-entry.mjs`)
+### Danger red: two orthogonal axes, judged separately (2026-11-17, judgement + historical `check-danger-entry` probe)
 > 依据：task-109
 
 The ladder's "red only at the confirmation step" (axis B) and "only mistakes deserve colour" (axis A) are **independent**.
@@ -311,9 +311,10 @@ are two separate judgements with different verdicts.
 3. **A conditional branch must be reachable both ways.** An object-literal `:class` key whose value is the **literal `true`** (`{ 'text-destructive': true }`) is not a branch ⇒
     `ENTRY_STATIC`; only a ternary or a variable-keyed object with **both branches reachable** counts as `STATE_GATED`.
 
-#### Executable criterion (`internal/A03-xihe/scripts/check-danger-entry.mjs`)
+#### Executable criterion (`check-danger-entry`, historical probe)
 
 The criterion text is the script's exported `CRITERION` constant, kept word-for-word identical to this section (this ruling: only document what a machine can check). <!-- D-1767 -->
+> This probe was removed in the `xhkit`/`mise` migration and has no current executor. The criterion and readings below are kept as a dated record, not as a runnable command.
 **Verbatim source (do not reword the punctuation or arrows — these lines *are* the machine criterion)**:
 
 ```js
@@ -330,12 +331,13 @@ CRITERION = {
 > and the zh-Hans document quotes it verbatim. Translating them here would create a second wording that no tool compares against.
 
 ```bash
-node internal/A03-xihe/scripts/check-danger-entry.mjs --selftest   # fixtures + bidirectional mutation; exit 0 means the criterion itself is trustworthy
-node internal/A03-xihe/scripts/check-danger-entry.mjs              # full-repo scan, compares against baseline; exit 1 = new violations
-node internal/A03-xihe/scripts/check-danger-entry.mjs --raw        # full table of every reading as state × rawState (= --readings)
-node internal/A03-xihe/scripts/check-danger-entry.mjs --json       # baseline document + a raw-shape section (raw never enters the baseline file)
-node internal/A03-xihe/scripts/check-danger-entry.mjs --write-baseline    # accept current state (idempotent: two writes on one tree share a sha)
-node internal/A03-xihe/scripts/check-danger-entry.mjs --migrate-baseline  # rekey a baseline (boundary-checked, see below)
+# historical probe (removed in xhkit/mise migration; no current executor)
+check-danger-entry --selftest   # fixtures + bidirectional mutation; exit 0 means the criterion itself is trustworthy
+check-danger-entry              # full-repo scan, compares against baseline; exit 1 = new violations
+check-danger-entry --raw        # full table of every reading as state × rawState (= --readings)
+check-danger-entry --json       # baseline document + a raw-shape section (raw never enters the baseline file)
+check-danger-entry --write-baseline    # accept current state (idempotent: two writes on one tree share a sha)
+check-danger-entry --migrate-baseline  # rekey a baseline (boundary-checked, see below)
 ```
 
 **The criterion must be able to go red**: `--selftest` runs a **bidirectional mutation** — moving the confirm-surface red onto the entry must flip to `RED`;
@@ -453,11 +455,11 @@ All three viewports have this shape: page-level overflow **false everywhere**, w
 | inside `PRE.shiki` (`code` / `span.line`) | an ancestor with `overflow-x: auto` exists and that ancestor has `scrollWidth > clientWidth` | code-block horizontal scrolling is standard interaction (same shape as GitHub / IDEs); `white-space: pre` is a code-semantics requirement — **never** switch it to `pre-wrap` just to silence "overflow" (line numbers and wrapping would misalign = broken semantics) |
 | children of any `overflow-x: auto / hidden / scroll` container | same | tables, long paths and timelines all follow the same shape |
 
-**Probe (the criterion's executor, not an optional extra)**: `internal/A03-xihe/scripts/check-ui-overflow.mjs`
+**Probe (the criterion's executor, not an optional extra)**: `check-ui-overflow` (historical probe; removed in the `xhkit`/`mise` migration, no current executor)
 
 ```bash
-# one command that proves the criterion reads both ways; starts no server
-node internal/A03-xihe/scripts/check-ui-overflow.mjs --fixtures
+# historical probe: one command that proved the criterion reads both ways; starts no server
+check-ui-overflow --fixtures
 ```
 
 It must report three things — **reporting only the element count turns designed behaviour into a defect**:
@@ -596,7 +598,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l   # base
 Unit: **occurrences, not lines** — `grep -o` puts every match on its own line, so `wc -l` counts occurrences.
 The previous `grep -rn … | wc -l` counted **lines**, which reads two arbitrary values on one line as 1 and
 contradicted "2 instances" in the prose above and in audit report §7 (corrected by this task after measuring). <!-- task-25 -->
-Executor: `node internal/A03-xihe/scripts/check-motion-arbitrary-values.mjs` (ONE repo, read-only, ~0.2 s) —
+Executor: `check-motion-arbitrary-values` (historical probe; removed in the `xhkit`/`mise` migration, no current executor; ONE repo, read-only, ~0.2 s) —
 exits 1 on any hit and names `file:line`; its face additionally covers `.ts` and ignores comments; an exemption
 must be **registered per token** and its family must be listed in the `VENDOR.md` family table (E1–E3, see the
 script header). Blanket directory exemptions are not supported by design.
@@ -1316,9 +1318,9 @@ P-9 in this task was corrected exactly this way: the 404s first read as "there i
 
 ### 17.10 Criteria status and executors
 
-| Item | Machine-checkable today | Smallest executable shape | Proposed owner | Executor and measured reading (`check-form-contract.mjs`, 2026-11-21) |
+| Item | Machine-checkable today | Smallest executable shape | Proposed owner | Executor and measured reading (historical `check-form-contract` probe, 2026-11-21) |
 | --- | --- | --- | --- | --- |
-| 17.1 | yes (static) | `check-form-contract.mjs` rule A: an editable section matching a two-column grid | new gate draft | **landed** = `F1` 2 violations / 2 debt, `F2` 2 / 0 |
+| 17.1 | yes (static) | `check-form-contract` rule A: an editable section matching a two-column grid | new gate draft | **landed** = `F1` 2 violations / 2 debt, `F2` 2 / 0 |
 | 17.2 | yes (component test) | assert label[for] resolves and placeholder differs from label | component spec | static face = `F11` 11 / 0 (write controls without an associated label); component cases for a placeholder restating its label still missing |
 | 17.3 | yes (static) | rule B: a Switch / Checkbox and a save testid inside one section | new gate draft | this family is `F7` and measured 0 (0 / 0): the rule needs the switch and the save button in one section without a form root, and real call sites are not shaped like that, so **the criterion is dead** — rule-1 must redo the shape test; never cite it as machine-checked |
 | 17.4 | no, needs the real stack | Playwright: edit a field, dirty indicator, intercept on close | real-stack spec | **executor wired (2026-11-21)**: `mise run e2e:ui-baseline` runs the six `@host` cases in this file. Adding the `⑥E1'` anchor cleared the old decision-to-test check. The six have now run twice on a real stack (2026-11-21, both `exit 1`): in-window `3 failed / 3 passed` (2152/2163 were invalid reds from the landing-path drift), then `2 failed / 4 passed (22.8s)` after the landing fix plus this task's commit-point alignment — 2136 ✗ (this task J7, `beforeunload` count 0), 2152 ✗ (this task J1 product gap: the route guard does not intercept, url lands on `/login`), 2145/2163/2171/2190 ✓. The visible dirty indicator is still **UNCOVERED (not PASS)**, pending the testid from this task  <!-- task-190 task-151 task-34 --> |
@@ -1330,10 +1332,11 @@ P-9 in this task was corrected exactly this way: the 404s first read as "there i
 > Rule bodies, positive and negative self-tests and false-positive boundaries are in `internal/A03-xihe/evidence/2026-11-21-form-contract-gate/README.md`; this section only records who owns
     which item and what runs it today. Until a rule is landed, the reviewer runs the unlanded items by hand and writes the rule number into the review record.
 
-> Reading convention for the executor column (measured 2026-11-21 04:1x): the gate is `internal/A03-xihe/scripts/check-form-contract.mjs`, report-only, wired as `check:form-contract` in
+> Reading convention for the executor column (measured 2026-11-21 04:1x): the gate was `check-form-contract`, report-only, wired as `check:form-contract` in
     `one/mise.toml`, not in the commit path; `--selftest` passes 42/42; the whole tree of 602 files reports 26 violations / 36 debt / 2 `NOT_STATIC`. The `F6` count moves with whatever
     files concurrent batches touch (rule-1 handed over at 27 violations and `F6` 24, this card re-measured 26 and `F6` 23; the difference sits in the length family, not in a changed
-    criterion). **A zero from `F7` does not mean the repository is clean** — the shape never matched, which is how this table is worded.
+    criterion). The probe itself was removed in the `xhkit`/`mise` migration and has no current executor.
+    **A zero from `F7` does not mean the repository is clean** — the shape never matched, which is how this table is worded.
 
 ## 18. P-3 four-dimension criteria (information density / layout / discoverability / focus consistency; registered by , 2026-11-22）
 > 依据：task-736
@@ -1387,7 +1390,7 @@ P-9 in this task was corrected exactly this way: the 404s first read as "there i
 
 **Reading method**
 
-- Fixture self-check: `node internal/A03-xihe/scripts/check-ui-overflow.mjs --fixtures`. Measured 2026-11-22: 4 fixtures, **RED 2 / GREEN 2** (a and d red; b and c green); the probe prints
+- Fixture self-check: `node check-ui-overflow --fixtures`. Measured 2026-11-22: 4 fixtures, **RED 2 / GREEN 2** (a and d red; b and c green); the probe prints
   `docW`/`winW`/`clientW`, the nearest clipping-ancestor groups and the unclipped count per fixture.
 - Per-face real-stack counting: point the same probe at the real page and treat only "unclipped out-of-viewport elements" as defect candidates; keep `docW`/`winW` in the reading so page
   overflow cannot be confused with intentional clipping.

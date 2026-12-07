@@ -33,6 +33,12 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const TSCONFIG = path.join(PACKAGE_ROOT, "tsconfig.spec.json");
 const BASELINE = path.join(PACKAGE_ROOT, "scripts", "typecheck-spec-baseline.json");
 const VUE_TSC = path.join(PACKAGE_ROOT, "node_modules", "vue-tsc", "bin", "vue-tsc.js");
+/**
+ * The spec surface has grown past the default V8 heap (~4 GB): vue-tsc aborts
+ * with exit 134 before emitting diagnostics, which previously looked like
+ * "files=0". Keep an explicit, reviewable ceiling for the child compiler.
+ */
+const COMPILER_HEAP_MB = 6144;
 
 const LISTED_SPEC = /^\s*(?:[A-Za-z]:[\\/]|\/).*\.spec\.ts\s*$/;
 const COMPILER_ERROR = /^(?<file>.+?)\((?<line>\d+),(?<col>\d+)\): error (?<code>TS\d+)/;
@@ -212,7 +218,14 @@ function runCompiler() {
     }
     const result = spawnSync(
         process.execPath,
-        [VUE_TSC, "-p", "tsconfig.spec.json", "--noEmit", "--listFiles"],
+        [
+            `--max-old-space-size=${COMPILER_HEAP_MB}`,
+            VUE_TSC,
+            "-p",
+            "tsconfig.spec.json",
+            "--noEmit",
+            "--listFiles",
+        ],
         {
             cwd: PACKAGE_ROOT,
             encoding: "utf8",
