@@ -292,7 +292,6 @@ function openPeekEvent(eventId: string): void {
     scheduleLayout.value = "week";
     actualLayout.value = "week";
 }
-
 const calendarFocus = useCalendarFocus({
     compactViewport: compactCalendarViewport,
     focusedId: focusedCalendarId,
@@ -396,7 +395,6 @@ function toggleSubscription(calendarId: string): void {
 function toggleMember(principalId: string): void {
     subscriptionState.toggleMember(principalId);
 }
-
 function commitStatus(next: CalendarStatus[]): void {
     statusFilter.value = next;
     const query = { ...route.query };
@@ -414,7 +412,6 @@ function toggleStatus(status: string): void {
             : [...statusFilter.value, typed],
     );
 }
-
 function toggleProposedOnly(): void {
     commitStatus(statusFilter.value.includes("proposed") ? [] : ["proposed"]);
 }
