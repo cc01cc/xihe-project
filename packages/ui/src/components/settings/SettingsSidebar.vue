@@ -373,9 +373,11 @@ const layerHeaderClass =
                     @click="emit('open-command-palette')"
                 >
                     <Search class="size-3.5" aria-hidden="true" />
-                    <span class="min-w-0 flex-1 truncate text-left">{{
-                        t("settings.commandk.trigger")
-                    }}</span>
+                    <span
+                        class="min-w-0 flex-1 truncate text-left"
+                        :title="t('settings.commandk.trigger')"
+                        >{{ t("settings.commandk.trigger") }}</span
+                    >
                     <kbd
                         class="shrink-0 rounded border px-1 font-mono text-xs text-foreground/60"
                         aria-hidden="true"

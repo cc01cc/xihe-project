@@ -14,6 +14,8 @@
  * <p>根节点透传 `data-testid` / 锚点属性；`toggleTestId` / `titleTestId` 保住既有可寻址性。</p>
  */
 import { computed } from "vue";
+import { Button } from "../ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { DisclosureChevron } from "../ui/disclosure";
 
 const props = withDefaults(
@@ -55,28 +57,28 @@ const nested = computed(() => props.variant === "nested");
 </script>
 
 <template>
-    <section
+    <Card
         :class="[
-            'overflow-hidden border border-border',
-            nested ? 'rounded-md' : 'mb-2 rounded-lg bg-card shadow-[var(--shadow-card)]',
+            'gap-0 py-0',
+            nested ? 'rounded-md shadow-none ring-1 ring-border' : 'mb-2',
         ]"
     >
-        <div
+        <CardHeader
             :class="[
                 'flex items-start gap-2',
                 nested ? 'px-3 py-2' : 'border-b border-border/60 bg-muted/40 px-4 py-3',
             ]"
         >
-            <component
-                :is="collapsible ? 'button' : 'div'"
-                :type="collapsible ? 'button' : undefined"
-                :data-testid="collapsible ? toggleTestId : undefined"
-                :aria-expanded="collapsible ? open : undefined"
-                class="flex min-w-0 flex-1 items-start gap-2 text-left"
-                :class="collapsible ? 'cursor-pointer' : ''"
-                @click="collapsible && (open = !open)"
+            <Button
+                v-if="collapsible"
+                type="button"
+                variant="ghost"
+                :data-testid="toggleTestId"
+                :aria-expanded="open"
+                class="h-auto w-full items-start justify-start whitespace-normal px-0 py-0 text-left hover:bg-transparent"
+                @click="open = !open"
             >
-                <DisclosureChevron v-if="collapsible" :expanded="open" class="mt-0.5" />
+                <DisclosureChevron :expanded="open" class="mt-0.5" />
                 <span class="min-w-0 flex-1">
                     <span
                         v-if="kicker"
@@ -85,13 +87,15 @@ const nested = computed(() => props.variant === "nested");
                         {{ kicker }}
                     </span>
                     <span class="flex items-center gap-2">
-                        <component
-                            :is="`h${headingLevel}`"
-                            :data-testid="titleTestId"
-                            class="truncate text-sm font-semibold text-card-foreground"
-                        >
-                            {{ title }}
-                        </component>
+                        <CardTitle class="truncate text-sm font-semibold text-card-foreground">
+                            <component
+                                :is="`h${headingLevel}`"
+                                :data-testid="titleTestId"
+                                class="truncate"
+                            >
+                                {{ title }}
+                            </component>
+                        </CardTitle>
                         <slot name="title-extra" />
                     </span>
                     <span v-if="description" class="mt-0.5 block text-xs text-muted-foreground">
@@ -99,22 +103,51 @@ const nested = computed(() => props.variant === "nested");
                     </span>
                     <slot name="subtitle" />
                 </span>
-            </component>
+            </Button>
+            <div
+                v-else
+                class="flex min-w-0 flex-1 items-start gap-2 text-left"
+            >
+                <span class="min-w-0 flex-1">
+                    <span
+                        v-if="kicker"
+                        class="block text-xs font-medium tracking-wide text-muted-foreground"
+                    >
+                        {{ kicker }}
+                    </span>
+                    <span class="flex items-center gap-2">
+                        <CardTitle class="truncate text-sm font-semibold text-card-foreground">
+                            <component
+                                :is="`h${headingLevel}`"
+                                :data-testid="titleTestId"
+                                class="truncate"
+                            >
+                                {{ title }}
+                            </component>
+                        </CardTitle>
+                        <slot name="title-extra" />
+                    </span>
+                    <span v-if="description" class="mt-0.5 block text-xs text-muted-foreground">
+                        {{ description }}
+                    </span>
+                    <slot name="subtitle" />
+                </span>
+            </div>
             <div v-if="$slots.actions" class="shrink-0">
                 <slot name="actions" />
             </div>
-        </div>
-        <div
+        </CardHeader>
+        <CardContent
             v-if="!collapsible || open"
             :class="[padded ? (nested ? 'px-3 py-2' : 'px-4 py-3') : '', bodyClass]"
         >
             <slot />
-        </div>
+        </CardContent>
         <div
             v-if="$slots.footer"
             :class="['border-t border-border/60', nested ? 'px-3 py-2' : 'px-4 py-2']"
         >
             <slot name="footer" />
         </div>
-    </section>
+    </Card>
 </template>

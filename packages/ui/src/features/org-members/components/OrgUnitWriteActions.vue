@@ -30,6 +30,7 @@ const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: Org
         mode: "remove-member",
     },
     { testid: "org-write-change-role", labelKey: "orgMembers.writeChangeRole", mode: "roles" },
+    { testid: "org-write-move", labelKey: "orgMembers.writeMove", mode: "move" },
 ];
 </script>
 
