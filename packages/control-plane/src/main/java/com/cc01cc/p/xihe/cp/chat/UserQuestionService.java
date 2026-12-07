@@ -6,6 +6,8 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.UserQuestion;
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
+import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
@@ -126,6 +128,17 @@ public class UserQuestionService {
     private final AuditLogger audit;
     private final TransactionTemplate transactionTemplate;
     private final ChatRunDispatchQueueService dispatchQueueService;
+    /**
+     * task-1913: the question is the second subject the decision guard may answer on behalf. The
+     * durable event is published in the same transaction that inserts the question row, exactly
+     * as approvals do; a missing publisher (mocked unit lane) is fail-closed for triggers only,
+     * never for the question itself.
+     */
+    private TriggerEventPublisher triggerEvents;
+    @Autowired(required = false)
+    public void setTriggerEvents(TriggerEventPublisher triggerEvents) {
+        this.triggerEvents = triggerEvents;
+    }
     /**
      * task-1880: the caller-provenance half of the ask gate. Null in the mocked unit lanes, where
      * the addressee/session checks alone apply (fail closed, never widen) — the same seam pattern the
@@ -273,11 +286,60 @@ public class UserQuestionService {
         UserQuestion row = new UserQuestion(UUID.fromString(run.getSessionId()), runId,
                 askedByParticipantId, UUID.fromString(run.getUserId()), body, expiresAt);
         UserQuestion saved = questions.save(row);
+        publishUserQuestionAsked(saved, run);
         // Body excluded on purpose: only the id and the length may leave CP (spec §5.2).
         logger.info("[LIFECYCLE] service=cp event=run_question_asked questionId={} sessionId={}"
                         + " runId={} promptLength={}", saved.getId(), run.getSessionId(),
                 expectedRunId, body.length());
         return saved;
+    }
+
+    /**
+     * task-1913: the durable "the Agent is waiting for an answer" fact is also the trigger fact.
+     * The payload names only server-derived identities (question, run, session, addressee) and
+     * the action class; the prompt never enters the trigger table, matching the approval payload
+     * shape and the user-channel minimisation rule.
+     */
+    private void publishUserQuestionAsked(UserQuestion question, ChatRun run) {
+        if (triggerEvents == null) {
+            return;
+        }
+        UUID workspaceId;
+        try {
+            workspaceId = UUID.fromString(run.getWorkspaceId());
+        } catch (RuntimeException invalid) {
+            return;
+        }
+        TriggerTypes.ActorKind actorKind = run.getAgentPrincipalId() == null
+                ? TriggerTypes.ActorKind.USER : TriggerTypes.ActorKind.AGENT;
+        String actorId = run.getAgentPrincipalId() == null
+                ? run.getUserId() : run.getAgentPrincipalId().toString();
+        var payload = com.cc01cc.p.xihe.cp.event.TriggerJson.objectNode(null);
+        payload.put("questionId", question.getId().toString());
+        payload.put("runId", run.getId().toString());
+        payload.put("sessionId", run.getSessionId());
+        payload.put("onBehalfOfUserId", question.getAddresseeUserId().toString());
+        payload.put("subjectUserId", question.getAddresseeUserId().toString());
+        payload.put("actionClass", "write");
+        payload.put("tool", "user_question");
+        triggerEvents.publish(new TriggerRecords.EventDraft(
+                "user.question.asked:" + question.getId(),
+                TriggerTypes.EventType.USER_QUESTION_ASKED,
+                workspaceId,
+                TriggerTypes.SourceKind.USER_QUESTION,
+                question.getId().toString(),
+                actorKind,
+                actorId,
+                "user_question",
+                question.getId().toString(),
+                null,
+                TriggerTypes.Visibility.OWNER,
+                now(),
+                payload,
+                run.getId().toString(),
+                null,
+                null,
+                0));
     }
 
     /**

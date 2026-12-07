@@ -120,7 +120,8 @@ public class AgentGovernanceService {
                 principal.getDefaultModelName(), principal.isAcceptsDelegation(),
                 new AgentGovernanceWireView.Binding(workspaceId, binding != null,
                         binding == null ? null : binding.getCapSource()),
-                participation.counts(), participation.sessions(), delegatedCounts, runs);
+                participation.counts(), participation.sessions(), delegatedCounts, runs,
+                readDecisions(principalId));
     }
 
     /**
@@ -247,6 +248,48 @@ public class AgentGovernanceService {
                 row.getString("origin"),
                 row.getString("parent_run_id"),
                 row.getString("error_code")));
+    }
+
+    /**
+     * task-1913: the delegated-decision ledger for this Agent, newest first. This is a governance
+     * read: every caller who reached {@link #read} already passed the same owner/atom gate, and
+     * the ledger stores audit-level identifiers only (no ask body, no prompt, no tool payload).
+     */
+    private List<AgentGovernanceWireView.DecisionSummary> readDecisions(UUID principalId) {
+        MapSqlParameterSource parameters = new MapSqlParameterSource()
+                .addValue("principalId", principalId);
+        return jdbc.query("""
+                SELECT id, principal_id, on_behalf_of_user_id, subject_kind, subject_id,
+                       outcome, confidence, reversible, basis_refs::text AS basis_refs_json,
+                       reason, created_at
+                FROM decision_ledger
+                WHERE principal_id = :principalId
+                ORDER BY created_at DESC, id DESC
+                LIMIT 100
+                """, parameters, (row, index) -> new AgentGovernanceWireView.DecisionSummary(
+                row.getObject("id", UUID.class),
+                row.getObject("principal_id", UUID.class),
+                row.getObject("on_behalf_of_user_id", UUID.class),
+                row.getString("subject_kind"),
+                row.getString("subject_id"),
+                row.getString("outcome"),
+                row.getBigDecimal("confidence") == null
+                        ? 0.0 : row.getBigDecimal("confidence").doubleValue(),
+                row.getBoolean("reversible"),
+                basisRefs(row.getString("basis_refs_json")),
+                row.getString("reason"),
+                row.getTimestamp("created_at").toInstant()));
+    }
+
+    /** The ledger stores a JSON string array; a malformed value is an outage, not an empty page. */
+    private static List<String> basisRefs(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        var node = com.cc01cc.p.xihe.cp.event.TriggerJson.readArray(json);
+        List<String> refs = new java.util.ArrayList<>(node.size());
+        node.forEach(item -> refs.add(item.asText()));
+        return List.copyOf(refs);
     }
 
     private static void requireAuthenticated(UUID actorId) {

@@ -44,6 +44,8 @@ public final class TriggerEventValidation {
         switch (type) {
             case APPROVAL_REQUESTED -> requireFields(payload, "requestId", "runId", "sessionId",
                     "tool", "actionClass", "expiresAt");
+            case USER_QUESTION_ASKED -> requireFields(payload, "questionId", "runId",
+                    "sessionId", "onBehalfOfUserId", "subjectUserId");
             case CHAT_RUN_TERMINAL -> requireFields(payload, "runId", "sessionId", "status",
                     "terminalOutcome", "terminalAt");
             case JOB_TERMINAL -> requireFields(payload, "jobId", "status", "scope", "endedAt");

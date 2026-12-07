@@ -150,11 +150,27 @@ public class TriggerDeliveryStore {
      */
     public List<TriggerRecords.DeliveryClaim> claimDue(
             String leaseOwner, long leaseMillis, int limit) {
+        return claimDue(leaseOwner, leaseMillis, limit, "automation");
+    }
+
+    /**
+     * task-1913: the decision channel shares the same lease/CAS mechanics as automation, but the
+     * worker is a different bean graph ({@code decision} vs {@code automation}). Without a
+     * decision-aware claim the {@code decide_on_behalf} rows were never consumed: they stayed
+     * {@code pending} forever while the executor was only covered by hand-built tests.
+     */
+    public List<TriggerRecords.DeliveryClaim> claimDecisionDue(
+            String leaseOwner, long leaseMillis, int limit) {
+        return claimDue(leaseOwner, leaseMillis, limit, "decision");
+    }
+
+    private List<TriggerRecords.DeliveryClaim> claimDue(
+            String leaseOwner, long leaseMillis, int limit, String handlerKind) {
         return jdbc.query("""
                 WITH picked AS (
                     SELECT id
                     FROM trigger_deliveries
-                    WHERE handler_kind = 'automation'
+                    WHERE handler_kind = ?
                       AND attempts < ?
                       AND (
                         (status = 'pending' AND next_attempt_at <= CURRENT_TIMESTAMP)
@@ -181,7 +197,7 @@ public class TriggerDeliveryStore {
                 rs.getObject("subscription_id", UUID.class),
                 rs.getInt("attempts"),
                 rs.getString("lease_owner")),
-                MAX_ATTEMPTS, limit, leaseOwner, leaseMillis);
+                handlerKind, MAX_ATTEMPTS, limit, leaseOwner, leaseMillis);
     }
 
     public Optional<TriggerRecords.DeliveryContext> loadContext(UUID deliveryId) {

@@ -50,6 +50,7 @@ public class TriggerDeliveryWorker {
     public void poll() {
         try {
             runOnce();
+            runDecisionOnce();
         } catch (RuntimeException failure) {
             logger.error("[TRIGGER] event=worker_poll_failed failureType={}",
                     failure.getClass().getSimpleName(), failure);
@@ -68,6 +69,30 @@ public class TriggerDeliveryWorker {
                     actionService.recordFailure(claim, failure);
                 } catch (RuntimeException settleFailure) {
                     logger.error("[TRIGGER] event=delivery_settle_failed deliveryId={} "
+                                    + "failureType={}", claim.id(),
+                            settleFailure.getClass().getSimpleName(), settleFailure);
+                }
+            }
+        }
+        return claimed.size();
+    }
+
+    /**
+     * task-1913: the decision channel has its own claim predicate. The two worker methods
+     * deliberately stay separate: a decision must not be executed by the automation round
+     * (different handler/action matrix) and the union query would blur that boundary.
+     */
+    public int runDecisionOnce() {
+        List<TriggerRecords.DeliveryClaim> claimed =
+                deliveries.claimDecisionDue(leaseOwner, leaseMillis, batchSize);
+        for (TriggerRecords.DeliveryClaim claim : claimed) {
+            try {
+                actionService.executeClaimed(claim);
+            } catch (RuntimeException failure) {
+                try {
+                    actionService.recordFailure(claim, failure);
+                } catch (RuntimeException settleFailure) {
+                    logger.error("[TRIGGER] event=decision_settle_failed deliveryId={} "
                                     + "failureType={}", claim.id(),
                             settleFailure.getClass().getSimpleName(), settleFailure);
                 }

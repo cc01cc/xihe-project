@@ -600,6 +600,14 @@ public class ApprovalService {
         if (decided == 0) {
             logger.error("[LIFECYCLE] service=cp event=chat_approval_decide_transition_lost requestId={} expected dispatching state", requestId);
         }
+        // task-1913: keep the managed entity coherent with the bulk transition. Without this
+        // write-back the entity still carries state='pending' (from the caller's read) and the
+        // flush after markDecided restores the old state, so a later read sees pending while
+        // history says approved. The bulk update is the durable truth; mirror it on the entity.
+        approval.setState(approved ? "approved" : "rejected");
+        approval.setApproved(approved);
+        approval.setDecisionKind(decision.kind().wireName());
+        approval.setDecidedAt(Instant.now());
         // Approval history is now owned by the Approval domain.
         appendApprovalHistory(approval, ApprovalHistory.EVENT_DECIDED, "dispatching",
                 approved ? "approved" : "rejected", approved, decision.kind().wireName(), "user", null);
