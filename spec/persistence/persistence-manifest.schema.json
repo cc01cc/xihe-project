@@ -27,7 +27,7 @@
       "required": ["repository", "head", "sourceDir"],
       "properties": {
         "repository": { "const": "A03-xihe" },
-        "head": { "type": "string", "minLength": 1 },
+        "head": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
         "sourceDir": { "const": "packages/control-plane/src/main/resources/db/migration" }
       }
     },

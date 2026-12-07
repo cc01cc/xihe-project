@@ -3,7 +3,7 @@
 > Contract status: `active`; implementation status: `partial`.
 > Canonical owner: CP persistence owner.
 > Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
-> Source: task-1758/task-1892; generated against A03 `291e8e7c1`.
+> Source: task-1758/task-1892; generated head 绑定最新迁移文件的引入提交。
 
 本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界、
 RLS 目标态、事务边界和 RAG seed 样例。
@@ -136,14 +136,14 @@ node spec/persistence/verify.mjs
 ```
 
 生成器只读 `V*.sql` 与 fixture 文件，不连接 PostgreSQL，不执行迁移。
+生成器用 `git log -1 --format=%H -- <latest-migration>` 写入 `generatedFrom.head`；
+它不读取运行时的 live HEAD，因此提交 manifest 本身不会改变该读数。
 `verify.mjs` 会重算迁移哈希、fixture 哈希、表集合、索引、RLS 与枚举。
 
 ## 8. 已知差集
 
 `persistence-manifest.json#knownGaps` 是机器可读的差集清单。
 
-- `DEV-019` 仍写 53 张表、Agent 自建 `document_chunks` 与 1536 维；当前事实以
-  `persistence-manifest.json` 与 `verify.mjs` 的迁移集读数、CP 建表与 768 维为准。
 - `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
   但本轮 fixture 固定使用 user 层，不把未落地层写成事实。
 - 除 `document_chunks` 与 V243/V255/V256/V258 的 harness 表外，其他 workspace 表的

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildManifest } from './generate-manifest.mjs';
+import { buildManifest, latestMigrationCommit } from './generate-manifest.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
@@ -62,6 +62,8 @@ const seedSql = fs.readFileSync(ragSeedPath, 'utf8');
 check(manifest.contract === 'persistence', 'manifest.contract');
 check(manifest.version === 1, 'manifest.version');
 check(manifest.status === 'current-plus-target', 'manifest.status');
+check(/^[0-9a-f]{40}$/.test(manifest.generatedFrom.head),
+  'manifest.generatedFrom.head must be a full 40-character git SHA');
 check(manifestSchema.$schema === 'https://json-schema.org/draft/2020-12/schema',
   'manifest schema $schema');
 check(ragSchema.$schema === 'https://json-schema.org/draft/2020-12/schema',
@@ -80,6 +82,8 @@ check(manifest.migrationInventory.liveTableCount === manifest.tables.length,
   'migrationInventory.liveTableCount must equal tables.length');
 check(manifest.migrationInventory.latest === migrationNames.at(-1),
   'migrationInventory.latest must be the last V*.sql file');
+check(manifest.generatedFrom.head === latestMigrationCommit(migrationNames.at(-1)),
+  'generatedFrom.head must be the commit that introduced the latest migration');
 check(JSON.stringify(manifestNames) === JSON.stringify(migrationNames),
   'manifest migration file list must match the V*.sql inventory');
 for (const file of manifest.migrationInventory.files) {

@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 19
 status: active
 created: 2026-09-07
-updated: 2026-11-30
+updated: 2026-12-08
 doc_type: architecture
 ---
 
@@ -24,8 +24,8 @@ CP 的所有持久事实都落在 PostgreSQL。表很多，但读法只有一条
 | 主键 | PostgreSQL 原生 `UUID`；Java 侧外键用 `String` 加转换器 |
 | 时间 | 一律 `TIMESTAMPTZ`；不存在裸 `TIMESTAMP` |
 | 删除 | workspace 软删；session 级联删 message 和 context；file 的 message 引用置空 |
-| 扩展 | V1 内执行 `CREATE EXTENSION IF NOT EXISTS vector`；Agent 自建 `document_chunks` |
-| 表数 | 53 张 Flyway 业务表，加 `flyway_schema_history` 和 1 个 audit view |
+| 扩展 | V1 启用 `vector`；V163 启用 `ltree`；CP 在 V235 创建 `document_chunks` |
+| 表数 | 153 张 Flyway 契约表，加 `flyway_schema_history` 和 1 个 audit view |
 
 关键入口是：
 
@@ -39,7 +39,7 @@ CP 的所有持久事实都落在 PostgreSQL。表很多，但读法只有一条
 
 ## 2. 按域理解关系
 
-五十多张表不能一张总图塞完。先按域建立心智模型，再进入该域的表细节：
+一百五十多张表不能一张总图塞完。先按域建立心智模型，再进入该域的表细节：
 
 | 域 | 关键表 | 关系 |
 |---|---|---|
@@ -47,7 +47,7 @@ CP 的所有持久事实都落在 PostgreSQL。表很多，但读法只有一条
 | 协作 | `workspaces`、`role_bindings`、`sessions`、`messages`、`chat_runs` | workspace 归属由成员绑定派生；session 下挂 message 与 run |
 | 执行 | `workspace_execution_specs`、`workspace_lifecycle_operations`、`run_checkpoints` | workspace 的当前执行代数与生命周期操作 |
 | 工具与 Provider | `mcp_remote_servers`、`mcp_stdio_servers`、`provider_connections`、`credentials` | 外部工具与模型连接分域存储 |
-| 上下文与 RAG | `config`、`context_events`、`context_projections`、`document_chunks` | 配置三层化；事件与投影按 session/branch 分键 |
+| 上下文与 RAG | `config`、`context_events`、`context_projections`、`document_chunks` | 配置分层；事件与投影按 session/branch 分键；RAG 表由 CP 持有 |
 | 审计与文件 | `files`、`audit_logs`、`v_audit_entries` | 文件与审计事实分离；view 只读 |
 | 任务 | `task_plans`、`task_items`、`workspace_jobs`、`scheduled_tasks` | 长任务、定时唤醒与 Job 历史 |
 | 账本 | `mcp_invocations`、`mcp_attempts`、`mcp_dispatch_history`、`chat_run_history` | append-only 执行事实 |
@@ -143,7 +143,11 @@ mise run test:cp:migration
 
 ### 4.4 当前链的阅读方式
 
-V1 是 rebaseline 基线；V2 到 V75 用于既有库升级。V56 退役 Ledger；V57 到 V75 的增量包含 Provider API Type、定时任务、credential 域、transport attempts 和 LangGraph checkpoint。V70、V71 未使用；V133、V134 是近期增量。
+V1 是 rebaseline 基线；当前迁移链到 V287。V56 退役 Ledger；V70、V71 未使用；
+V235 建立 CP 持有的 `document_chunks`，V286 引入工作根四轴模型，
+V287 补齐 `context-templates` 的 `workspace-default` 层声明。
+迁移数、最大版本与逐文件哈希以 `spec/persistence/persistence-manifest.json` 和
+`node spec/persistence/verify.mjs` 输出为准。
 
 schema 变更允许直接清 dev 库重建，见 DEV-002 §8.3；不写回填脚本。逐版本说明不重复抄在正文；需要时看迁移 SQL 与证据目录。
 
@@ -155,7 +159,7 @@ schema 变更允许直接清 dev 库重建，见 DEV-002 §8.3；不写回填脚
 | 直连 | `psql postgresql://xihe@localhost:12634/xihe` |
 | 迁移水位 | `SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank;` |
 | 向量扩展 | `SELECT * FROM pg_extension WHERE extname='vector';` |
-| RAG 维度 | 查 `document_chunks.embedding` 的 `atttypmod`，预期 1536 |
+| RAG 维度 | 查 `document_chunks.embedding` 的 `atttypmod`，预期 768 |
 | 当前执行代数 | `SELECT id, generation, storage_ref, sandbox_spec_hash FROM workspaces;` |
 | 最近轮次 | `SELECT id, session_id, status, terminal_outcome, error_code FROM chat_runs ORDER BY created_at DESC LIMIT 20;` |
 | 重置 admin | `mise run reset-admin` |

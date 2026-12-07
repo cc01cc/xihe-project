@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -741,6 +742,21 @@ function fileSha256(filePath) {
   return sha256(fs.readFileSync(filePath));
 }
 
+export function latestMigrationCommit(fileName) {
+  const migrationPath = path.relative(repoRoot, path.join(migrationsDir, fileName))
+    .split(path.sep)
+    .join('/');
+  const head = execFileSync(
+    'git',
+    ['-C', repoRoot, 'log', '-1', '--format=%H', '--', migrationPath],
+    { encoding: 'utf8' },
+  ).trim();
+  if (!/^[0-9a-f]{40}$/.test(head)) {
+    throw new Error(`latest migration is not committed: ${fileName}`);
+  }
+  return head;
+}
+
 function migrationFiles() {
   return fs
     .readdirSync(migrationsDir)
@@ -1116,6 +1132,10 @@ export function buildManifest() {
     name,
     sha256: fileSha256(path.join(migrationsDir, name)),
   }));
+  const latestMigration = files.at(-1)?.name;
+  if (!latestMigration) {
+    throw new Error('no Flyway migrations found');
+  }
 
   return {
     contract: 'persistence',
@@ -1123,7 +1143,7 @@ export function buildManifest() {
     status: 'current-plus-target',
     generatedFrom: {
       repository: 'A03-xihe',
-      head: '291e8e7c1',
+      head: latestMigrationCommit(latestMigration),
       sourceDir: 'packages/control-plane/src/main/resources/db/migration',
     },
     database: {
@@ -1226,16 +1246,6 @@ export function buildManifest() {
       },
     },
     knownGaps: [
-      {
-        id: 'dev-019-stale-table-count',
-        status: 'observed-gap',
-        observed:
-          'DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.',
-        exactPath: 'docs/i18n/zh-Hans/DEV-019-database-schema.md',
-        currentFact:
-          `${files.length} Flyway files produce ${tables.length} contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.`,
-        followUp: 'Docs owner must refresh DEV-019; this contract does not edit it.',
-      },
       {
         id: 'embedding-profile-workspace-layer',
         status: 'observed-gap',

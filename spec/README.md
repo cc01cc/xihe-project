@@ -75,7 +75,7 @@ spec/
 | configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
 | telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
 | event contract | active | partial | CP 事件契约 owner | CP、Runtime、Agent、UI、Go/MoonBit conformance lanes | A03-xihe | `events/README.md`；固定 catalog、两通道投递、AsyncAPI 与 JSON Schema |
-| persistence contract | active | partial | CP persistence owner | CP、Java/Go/MoonBit runners | A03-xihe | task-1758；manifest、118 表、224 迁移哈希、RLS 与 RAG fixtures |
+| persistence contract | active | partial | CP persistence owner | CP、Java/Go/MoonBit runners | A03-xihe | task-1758；当前 manifest/verify、RLS 与 RAG fixtures |
 | files / blob storage | active | partial | CP files owner | CP、harness、generated | A03-xihe | FILE-001 |
 | protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
 | protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |

@@ -4,7 +4,7 @@
   "status": "current-plus-target",
   "generatedFrom": {
     "repository": "A03-xihe",
-    "head": "291e8e7c1",
+    "head": "41123079048ed4a1f024e4ede2795f6a28c73364",
     "sourceDir": "packages/control-plane/src/main/resources/db/migration"
   },
   "database": {
@@ -57,8 +57,8 @@
     }
   },
   "migrationInventory": {
-    "count": 268,
-    "latest": "V285__task1840_harness_history_atoms.sql",
+    "count": 270,
+    "latest": "V287__task1862_config_matrix.sql",
     "liveTableCount": 153,
     "retiredTableCount": 13,
     "renameCount": 8,
@@ -1149,6 +1149,14 @@
       {
         "name": "V285__task1840_harness_history_atoms.sql",
         "sha256": "19ac67b8edfe85690994ff63db8ff2173ac9158c45414ef865c4530d5b13577d"
+      },
+      {
+        "name": "V286__task2088_working_root.sql",
+        "sha256": "c4dafbd457b522cd2ca3b117daba6b7b968e5d0d86259b19deb4d504adf72da6"
+      },
+      {
+        "name": "V287__task1862_config_matrix.sql",
+        "sha256": "584e72a78451a3845616f77f47fafce90f2d30fc80a0d7d29028341bbd13c857"
       }
     ]
   },
@@ -1281,14 +1289,6 @@
     }
   },
   "knownGaps": [
-    {
-      "id": "dev-019-stale-table-count",
-      "status": "observed-gap",
-      "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
-      "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "268 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
-      "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
-    },
     {
       "id": "embedding-profile-workspace-layer",
       "status": "observed-gap",
@@ -2885,6 +2885,18 @@
           ],
           "predicate": null,
           "source": "V31__ledger_fk_child_indexes.sql"
+        },
+        {
+          "name": "idx_chat_runs_workspace_working_root_status",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "working_root_id",
+            "status"
+          ],
+          "predicate": "working_root_id IS NOT NULL",
+          "source": "V286__task2088_working_root.sql"
         },
         {
           "name": "uq_chat_runs_spawn_event_idempotency",
@@ -7946,6 +7958,17 @@
           ],
           "predicate": null,
           "source": "V1__init_schema.sql"
+        },
+        {
+          "name": "idx_sessions_workspace_working_root",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "workspace_id",
+            "working_root_id"
+          ],
+          "predicate": "working_root_id IS NOT NULL",
+          "source": "V286__task2088_working_root.sql"
         }
       ],
       "uniqueConstraints": [],
@@ -9517,7 +9540,16 @@
           "source": "V103__workspace_roots.sql"
         }
       ],
-      "uniqueConstraints": [],
+      "uniqueConstraints": [
+        {
+          "name": "uq_workspace_roots_id_workspace",
+          "columns": [
+            "id",
+            "workspace_id"
+          ],
+          "source": "V286__task2088_working_root.sql"
+        }
+      ],
       "transactionBoundaries": []
     },
     {
@@ -9606,6 +9638,16 @@
         "target": "force"
       },
       "indexes": [
+        {
+          "name": "idx_workspaces_default_working_root",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "default_working_root_id"
+          ],
+          "predicate": "default_working_root_id IS NOT NULL",
+          "source": "V286__task2088_working_root.sql"
+        },
         {
           "name": "uq_workspaces_create_idempotency",
           "unique": true,
