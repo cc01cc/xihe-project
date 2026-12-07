@@ -898,7 +898,11 @@ async function confirmDelete(): Promise<void> {
                                             :key="credential.id"
                                             :value="credential.id"
                                         >
-                                            {{ credential.label }}
+                                            {{
+                                                credential.kind === "key_pair"
+                                                    ? `${credential.label} · ${t("settings.downloadProxy.credentialKeyPair")}`
+                                                    : `${credential.label} · ${t("settings.downloadProxy.credentialTokenUnsupported")}`
+                                            }}
                                         </option>
                                     </select>
                                 </label>
