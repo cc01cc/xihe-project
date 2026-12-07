@@ -116,6 +116,20 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
         expect(wrapper.find('[data-testid="agent-config-editor"]').exists()).toBe(false);
     });
 
+    it("fails closed when the list payload omits the templates array", async () => {
+        mockedApi.getAgentTemplates.mockResolvedValue({
+            layer: "user",
+            workspaceId: null,
+        } as apiModule.AgentTemplateLayerResponse);
+        const wrapper = await mountPanel();
+
+        expect(wrapper.get('[data-testid="agent-template-list-error"]').text()).toContain(
+            "模板列表读取失败",
+        );
+        expect(wrapper.find('[data-testid="agent-template-table"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-config-empty"]').exists()).toBe(false);
+    });
+
     it("does not emit presets/templates JSON and never calls the retired config PUT", async () => {
         const fetchMock = vi
             .spyOn(globalThis, "fetch")
