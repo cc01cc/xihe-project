@@ -21,6 +21,16 @@ const DomainPanelStub = defineComponent({
     template: '<div data-testid="domain-panel-stub">{{ domain }}</div>',
 });
 
+const AgentTemplatesPanelStub = defineComponent({
+    name: "AgentTemplatesPanel",
+    props: {
+        layer: { type: String, required: true },
+        workspaceId: { type: String, default: null },
+        readonly: { type: Boolean, default: false },
+    },
+    template: '<div data-testid="agent-templates-panel-stub">{{ layer }}</div>',
+});
+
 vi.mock("vue-sonner", () => ({
     toast: {
         success: vi.fn<(message?: unknown) => string | number>(),
@@ -43,23 +53,31 @@ async function mountAgentConfig() {
         props: { layer: "user", domain: "agent-config" },
         global: {
             plugins: [pinia, i18n],
-            stubs: { ConfigDomainPanel: DomainPanelStub, ConfigSourceSummary: true },
+            stubs: {
+                AgentTemplatesPanel: AgentTemplatesPanelStub,
+                ConfigDomainPanel: DomainPanelStub,
+                ConfigSourceSummary: true,
+            },
         },
     });
     await flushPromises();
     return wrapper;
 }
 
-describe("ConfigLayerPanels agent-config template retirement (task-2073)", () => {
+describe("ConfigLayerPanels agent-config panel wiring (task-2074)", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });
 
-    it("keeps the non-template config panel and renders no legacy template editor", async () => {
+    it("mounts the new template panel with layer context and no legacy editor", async () => {
         const wrapper = await mountAgentConfig();
 
         expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("agent-config");
+        const templates = wrapper.findComponent(AgentTemplatesPanelStub);
+        expect(templates.exists()).toBe(true);
+        expect(templates.props("layer")).toBe("user");
+        expect(templates.props("workspaceId")).toBe(null);
+        expect(templates.props("readonly")).toBe(false);
         expect(wrapper.find('[data-testid="agent-template-form"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="agent-config-panel"]').exists()).toBe(false);
     });
 });

@@ -67,9 +67,9 @@ function version(id: string, number: number, status = "active") {
     };
 }
 
-function mountDrawer(templateId: string | null = TEMPLATE_ID) {
+function mountDrawer(templateId: string | null = TEMPLATE_ID, readonly = false) {
     return mount(AgentTemplateDetailDrawer, {
-        props: { open: true, templateId },
+        props: { open: true, templateId, readonly },
         global: { plugins: [i18n] },
         attachTo: document.body,
     });
@@ -242,6 +242,15 @@ describe("AgentTemplateDetailDrawer — error states", () => {
 });
 
 describe("AgentTemplateDetailDrawer — explicit actions", () => {
+    it("keeps a read-only layer to read and diff without the create action", async () => {
+        const wrapper = mountDrawer(TEMPLATE_ID, true);
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="agent-template-detail-create"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-template-detail-sync"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
     it("creates from the loaded template through createAgentPrincipal with templateId", async () => {
         mockedApi.createAgentPrincipal.mockResolvedValue({
             principalId: "created-1",

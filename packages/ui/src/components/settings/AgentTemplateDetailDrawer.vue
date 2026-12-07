@@ -43,10 +43,12 @@ const props = withDefaults(
         /** Kept for the caller's layer context; the server resolves read scope itself. */
         layer?: "instance" | "user" | "workspace-default" | "workspace";
         workspaceId?: string | null;
+        readonly?: boolean;
     }>(),
     {
         layer: "user",
         workspaceId: null,
+        readonly: false,
     },
 );
 
@@ -276,7 +278,7 @@ function openCreate() {
 }
 
 async function submitCreate() {
-    if (creating.value) return;
+    if (creating.value || props.readonly) return;
     const name = createName.value.trim();
     if (!name || !template.value) return;
     creating.value = true;
@@ -465,7 +467,8 @@ watch(
                 class="rounded-md border border-destructive/30 bg-background p-3 text-sm text-destructive"
                 role="alert"
             >
-                {{ detail.error.copy }}
+                {{ detail.error.copy
+                }}<template v-if="detail.error.code">（{{ detail.error.code }}）</template>
             </div>
 
             <div
@@ -605,7 +608,10 @@ watch(
                         role="alert"
                         data-testid="agent-template-detail-versions-error"
                     >
-                        {{ versions.error.copy }}
+                        {{ versions.error.copy
+                        }}<template v-if="versions.error.code"
+                            >（{{ versions.error.code }}）</template
+                        >
                     </div>
                     <div
                         v-else-if="versionRows.length === 0"
@@ -669,7 +675,10 @@ watch(
                         role="alert"
                         data-testid="agent-template-detail-references-error"
                     >
-                        {{ references.error.copy }}
+                        {{ references.error.copy
+                        }}<template v-if="references.error.code"
+                            >（{{ references.error.code }}）</template
+                        >
                     </div>
                     <div
                         v-else-if="referenceIds.length === 0"
@@ -700,6 +709,7 @@ watch(
                 >
                     <div class="flex flex-wrap gap-2">
                         <Button
+                            v-if="!readonly"
                             type="button"
                             size="sm"
                             data-testid="agent-template-detail-create"

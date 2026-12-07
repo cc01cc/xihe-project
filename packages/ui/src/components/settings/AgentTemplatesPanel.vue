@@ -1,19 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-    api,
-    ApiError,
-    type AgentTemplateReferences,
-    type AgentTemplateSummary,
-    type AgentTemplateVersionSummary,
-    request,
-} from "../../composables/api";
-import { formatDate } from "../../lib/dateFormat";
+import { api, ApiError, type AgentTemplateSummary, request } from "../../composables/api";
 import { presentCauseError } from "../../lib/errorMessages";
 import { logger } from "../../lib/logger";
 import { LayoutTemplate } from "@lucide/vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
+import AgentTemplateDetailDrawer from "./AgentTemplateDetailDrawer.vue";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "../ui/empty";
 import {
     Select,
@@ -53,15 +46,8 @@ const templates = ref<TemplateRow[]>([]);
 const listState = ref<LoadState>("loading");
 const listError = ref("");
 const selectedId = ref("");
-const detail = ref<AgentTemplateSummary | null>(null);
-const detailState = ref<LoadState>("loading");
-const detailError = ref("");
-const versions = ref<AgentTemplateVersionSummary[]>([]);
-const versionsState = ref<LoadState>("loading");
-const versionsError = ref("");
-const references = ref<AgentTemplateReferences | null>(null);
-const referencesState = ref<LoadState>("loading");
-const referencesError = ref("");
+const detailId = ref("");
+const detailOpen = ref(false);
 const editing = ref(false);
 const editDescription = ref("");
 const editSystemPrompt = ref("");
@@ -129,7 +115,10 @@ async function loadList(): Promise<void> {
         templates.value = response.templates as TemplateRow[];
         listState.value = "ready";
         if (selectedId.value && !templates.value.some((row) => row.id === selectedId.value)) {
-            closeDetail();
+            closeManagement();
+        }
+        if (detailId.value && !templates.value.some((row) => row.id === detailId.value)) {
+            setDetailOpen(false);
         }
     } catch (cause) {
         logger.warn("Load Agent templates failed", cause);
@@ -139,72 +128,34 @@ async function loadList(): Promise<void> {
     }
 }
 
-async function loadDetail(templateId: string): Promise<void> {
-    detailState.value = "loading";
-    detailError.value = "";
-    try {
-        detail.value = await api.getAgentTemplate(templateId);
-        detailState.value = "ready";
-    } catch (cause) {
-        logger.warn("Load Agent template detail failed", cause);
-        detail.value = null;
-        detailState.value = "failed";
-        detailError.value = errorCopy(cause, t("agentTemplates.actionFailed"));
-    }
-}
-
-async function loadVersions(templateId: string): Promise<void> {
-    versionsState.value = "loading";
-    versionsError.value = "";
-    try {
-        versions.value = await api.getAgentTemplateVersions(templateId);
-        versionsState.value = "ready";
-    } catch (cause) {
-        logger.warn("Load Agent template versions failed", cause);
-        versions.value = [];
-        versionsState.value = "failed";
-        versionsError.value = errorCopy(cause, t("agentTemplates.versionsFailed"));
-    }
-}
-
-async function loadReferences(templateId: string): Promise<void> {
-    referencesState.value = "loading";
-    referencesError.value = "";
-    try {
-        references.value = await api.getAgentTemplateReferences(templateId);
-        referencesState.value = "ready";
-    } catch (cause) {
-        logger.warn("Load Agent template references failed", cause);
-        references.value = null;
-        referencesState.value = "failed";
-        referencesError.value = errorCopy(cause, t("agentTemplates.referencesFailed"));
-    }
-}
-
-async function openDetail(template: TemplateRow): Promise<void> {
-    selectedId.value = template.id;
-    editing.value = false;
-    saveError.value = "";
-    saveStatus.value = "";
-    pendingDeleteId.value = "";
-    pendingBumpId.value = "";
-    await Promise.all([
-        loadDetail(template.id),
-        loadVersions(template.id),
-        loadReferences(template.id),
-    ]);
-}
-
-function closeDetail(): void {
+function resetManagement(): void {
     selectedId.value = "";
-    detail.value = null;
-    versions.value = [];
-    references.value = null;
     editing.value = false;
     saveError.value = "";
     saveStatus.value = "";
     pendingDeleteId.value = "";
     pendingBumpId.value = "";
+}
+
+function openDetail(template: TemplateRow): void {
+    resetManagement();
+    detailId.value = template.id;
+    detailOpen.value = true;
+}
+
+function setDetailOpen(value: boolean): void {
+    detailOpen.value = value;
+    if (!value) detailId.value = "";
+}
+
+function closeManagement(): void {
+    resetManagement();
+}
+
+function openManage(template: TemplateRow): void {
+    setDetailOpen(false);
+    selectedId.value = template.id;
+    startEdit(template);
 }
 
 function startEdit(template: TemplateRow): void {
@@ -240,7 +191,7 @@ async function saveEdit(): Promise<void> {
         );
         saveStatus.value = t("settings.agentTemplateSaved");
         editing.value = false;
-        await Promise.all([loadList(), loadDetail(selectedId.value)]);
+        await loadList();
     } catch (cause) {
         logger.warn("Update Agent template failed", cause);
         saveError.value = errorCopy(cause, t("settings.agentTemplateSaveFailed"));
@@ -267,7 +218,7 @@ async function confirmArchive(template: TemplateRow): Promise<void> {
         saveStatus.value = t("settings.agentTemplateDeleted");
         pendingDeleteId.value = "";
         await loadList();
-        closeDetail();
+        closeManagement();
     } catch (cause) {
         logger.warn("Archive Agent template failed", cause);
         saveError.value = errorCopy(cause, t("settings.agentTemplateSaveFailed"));
@@ -294,7 +245,7 @@ async function confirmBumpVersion(template: TemplateRow): Promise<void> {
         saveStatus.value = t("settings.agentTemplateSaved");
         pendingBumpId.value = "";
         await loadList();
-        closeDetail();
+        closeManagement();
     } catch (cause) {
         logger.warn("Bump Agent template version failed", cause);
         saveError.value = errorCopy(cause, t("settings.agentTemplateSaveFailed"));
@@ -310,7 +261,8 @@ function canArchive(template: TemplateRow): boolean {
 watch(
     () => [props.layer, props.workspaceId] as const,
     () => {
-        closeDetail();
+        closeManagement();
+        setDetailOpen(false);
         void loadList();
     },
 );
@@ -414,14 +366,25 @@ onMounted(() => {
                             {{ statusLabel(template.status) }}
                         </td>
                         <td class="px-3 py-2 text-right">
-                            <button
-                                type="button"
-                                class="rounded border px-2 py-1 text-xs"
-                                :data-testid="`agent-template-open-${template.id}`"
-                                @click="openDetail(template)"
-                            >
-                                {{ t("agentTemplates.detailTitle") }}
-                            </button>
+                            <div class="flex justify-end gap-1">
+                                <button
+                                    type="button"
+                                    class="rounded border px-2 py-1 text-xs"
+                                    :data-testid="`agent-template-open-${template.id}`"
+                                    @click="openDetail(template)"
+                                >
+                                    {{ t("agentTemplates.detailTitle") }}
+                                </button>
+                                <button
+                                    v-if="editable"
+                                    type="button"
+                                    class="rounded border px-2 py-1 text-xs"
+                                    :data-testid="`agent-template-manage-${template.id}`"
+                                    @click="openManage(template)"
+                                >
+                                    {{ t("settings.agentTemplateEdit") }}
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -436,153 +399,33 @@ onMounted(() => {
             </EmptyHeader>
         </Empty>
 
+        <AgentTemplateDetailDrawer
+            :open="detailOpen"
+            :template-id="detailId || null"
+            :layer="layer"
+            :workspace-id="workspaceId"
+            :readonly="readonly"
+            @update:open="setDetailOpen"
+        />
+
         <section
-            v-if="selectedId"
-            data-testid="agent-template-detail"
+            v-if="editable && selectedTemplate"
+            data-testid="agent-template-manage"
             class="space-y-4 rounded-md border p-3"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-sm font-medium">{{ t("agentTemplates.detailTitle") }}</h4>
+                <h4 class="text-sm font-medium">{{ t("settings.agentTemplateEdit") }}</h4>
                 <button
                     type="button"
                     class="text-xs underline"
-                    data-testid="agent-template-detail-close"
-                    @click="closeDetail"
+                    data-testid="agent-template-manage-close"
+                    @click="closeManagement"
                 >
                     {{ t("common.close") }}
                 </button>
             </div>
 
-            <p v-if="detailState === 'loading'" class="text-sm text-muted-foreground">
-                {{ t("common.loading") }}
-            </p>
-            <p
-                v-else-if="detailState === 'failed'"
-                role="alert"
-                data-testid="agent-template-detail-error"
-                class="text-sm text-destructive"
-            >
-                {{ detailError }}
-            </p>
-            <p v-else-if="!detail" class="text-sm text-muted-foreground">
-                {{ t("agentTemplates.templatesLoadFailed") }}
-            </p>
-            <template v-else>
-                <dl
-                    class="grid gap-2 text-sm sm:grid-cols-2"
-                    data-testid="agent-template-detail-fields"
-                >
-                    <div>
-                        <dt class="text-xs text-muted-foreground">
-                            {{ t("settings.agentTemplateName") }}
-                        </dt>
-                        <dd>{{ detail.name }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">
-                            {{ t("settings.agentTemplateDescription") }}
-                        </dt>
-                        <dd>{{ detail.description || t("settings.notSet") }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">
-                            {{ t("settings.agentTemplateToolMode") }}
-                        </dt>
-                        <dd>{{ toolModeLabel(detail.toolMode) }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">
-                            {{ t("agentTemplates.saveAsScope") }}
-                        </dt>
-                        <dd>
-                            {{
-                                selectedTemplate ? scopeOf(selectedTemplate) : t("settings.notSet")
-                            }}
-                        </dd>
-                    </div>
-                </dl>
-                <div>
-                    <h5 class="text-xs font-medium text-muted-foreground">
-                        {{ t("settings.agentTemplatePrompt") }}
-                    </h5>
-                    <pre
-                        class="mt-1 max-h-48 overflow-auto rounded border bg-muted/30 p-2 text-xs whitespace-pre-wrap break-words"
-                        data-testid="agent-template-detail-prompt"
-                        >{{ detail.systemPrompt }}</pre>
-                </div>
-            </template>
-
-            <div class="space-y-2" data-testid="agent-template-versions">
-                <h5 class="text-sm font-medium">{{ t("agentTemplates.versionsTitle") }}</h5>
-                <p v-if="versionsState === 'loading'" class="text-sm text-muted-foreground">
-                    {{ t("agentTemplates.versionsLoading") }}
-                </p>
-                <p
-                    v-else-if="versionsState === 'failed'"
-                    role="alert"
-                    data-testid="agent-template-versions-error"
-                    class="text-sm text-destructive"
-                >
-                    {{ versionsError }}
-                </p>
-                <p
-                    v-else-if="versions.length === 0"
-                    data-testid="agent-template-versions-empty"
-                    class="rounded border border-dashed p-2 text-sm text-muted-foreground"
-                >
-                    {{ t("agentTemplates.versionsEmpty") }}
-                </p>
-                <ol v-else class="space-y-1" data-testid="agent-template-versions-list">
-                    <li
-                        v-for="version in versions"
-                        :key="version.id"
-                        :data-testid="`agent-template-version-${version.id}`"
-                        class="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1 text-xs"
-                    >
-                        <span>
-                            {{ t("agentTemplates.versionLabel", { version: version.version }) }}
-                            · {{ version.name }}
-                        </span>
-                        <span class="text-muted-foreground">
-                            {{ formatDate(version.updatedAt) }} · {{ statusLabel(version.status) }}
-                        </span>
-                    </li>
-                </ol>
-            </div>
-
-            <div class="space-y-2" data-testid="agent-template-references">
-                <h5 class="text-sm font-medium">{{ t("agentTemplates.referencesTitle") }}</h5>
-                <p v-if="referencesState === 'loading'" class="text-sm text-muted-foreground">
-                    {{ t("agentTemplates.referencesLoading") }}
-                </p>
-                <p
-                    v-else-if="referencesState === 'failed'"
-                    role="alert"
-                    data-testid="agent-template-references-error"
-                    class="text-sm text-destructive"
-                >
-                    {{ referencesError }}
-                </p>
-                <p
-                    v-else-if="!references || references.principalIds.length === 0"
-                    data-testid="agent-template-references-empty"
-                    class="rounded border border-dashed p-2 text-sm text-muted-foreground"
-                >
-                    {{ t("agentTemplates.referencesEmpty") }}
-                </p>
-                <ul v-else class="space-y-1" data-testid="agent-template-references-list">
-                    <li
-                        v-for="principalId in references.principalIds"
-                        :key="principalId"
-                        :data-testid="`agent-template-reference-${principalId}`"
-                        class="rounded border px-2 py-1 font-mono text-xs break-all"
-                    >
-                        {{ principalId }}
-                    </li>
-                </ul>
-            </div>
-
-            <div v-if="editable && selectedTemplate" class="space-y-2 border-t pt-3">
+            <div class="space-y-2">
                 <div class="flex flex-wrap gap-2">
                     <button
                         type="button"

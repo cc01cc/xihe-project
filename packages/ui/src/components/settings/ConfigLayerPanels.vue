@@ -13,6 +13,7 @@ import { useSettingsStore } from "../../stores/settings";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locale";
 import type { Language } from "../../types";
 import ContextTemplatesPanel from "./ContextTemplatesPanel.vue";
+import AgentTemplatesPanel from "./AgentTemplatesPanel.vue";
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
 import { isEmbeddingWriteLayer } from "../../services/embeddingProfile";
 import ModelProviderPartition from "./ModelProviderPartition.vue";
@@ -1029,6 +1030,13 @@ async function handleReset(domain: string, key: string) {
             />
         </template>
         <template v-else-if="domain === 'agent-config'">
+            <AgentTemplatesPanel
+                :key="layer + '-agent-templates'"
+                class="mb-3"
+                :layer="layer"
+                :workspace-id="workspaceId"
+                :readonly="readonly"
+            />
             <ConfigDomainPanel
                 :domain="domain"
                 :server-errors="serverErrorsByDomain[domain] || {}"
