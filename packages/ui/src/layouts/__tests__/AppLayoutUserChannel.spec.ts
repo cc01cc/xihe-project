@@ -23,6 +23,7 @@ import type {
 import type { UserQuestionListResponse } from "../../types/userQuestion";
 import AppLayout from "../AppLayout.vue";
 import ChatRunStatusBanners from "../../features/workspace/chat/components/ChatRunStatusBanners.vue";
+import { useSecurityNotices } from "../../features/notifications/useSecurityNotices";
 
 /**
  * PLAN-0660 T5.6 —— user-channel 的**生产接线点**（`AppLayout.vue`）行为证据。
@@ -221,6 +222,40 @@ function installSseFetchFirstLimitThenOpen(): SseFetchHarness {
     };
 }
 
+/** 每次握手都返回一条独立流，并在 `connected` 帧后立即结束 —— 用来驱动真实重连路径。 */
+function installSseFetchHandshakeThenClose(): SseFetchHarness {
+    const encoder = new TextEncoder();
+    const requests: SseFetchHarness["requests"] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(async (input, init) => {
+            if (String(input) !== "/api/v1/user-events") {
+                return new Response("{}", {
+                    status: 200,
+                    headers: { "content-type": "application/json" },
+                });
+            }
+            requests.push({
+                url: String(input),
+                headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}) },
+                signal: init?.signal ?? null,
+            });
+            return new Response(
+                new ReadableStream<Uint8Array>({
+                    start(controller) {
+                        controller.enqueue(
+                            encoder.encode('event: connected\ndata: {"serverTime":"t"}\n\n'),
+                        );
+                        controller.close();
+                    },
+                }),
+                { status: 200, headers: { "Content-Type": "text/event-stream" } },
+            );
+        }),
+    );
+    return { requests, push: () => undefined };
+}
+
 let pinia: Pinia;
 
 async function mountLayout(options: { withRouteProbes?: boolean } = {}) {
@@ -326,6 +361,70 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         // T5.19：hint 只标脏，投影在 300ms 合并窗后**整体重拉**（不是本地追加条目）。
         await vi.waitFor(() => expect(listQuestions).toHaveBeenCalledTimes(2));
         expect(listQuestions).toHaveBeenLastCalledWith({ state: "pending" });
+
+        wrapper.unmount();
+    });
+
+    it("feeds a security_notice_created frame into the security notices read model", async () => {
+        const harness = installSseFetch();
+        const { wrapper } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        harness.push('event: connected\ndata: {"serverTime":"t"}\n\n');
+        await flushPromises();
+
+        harness.push('event: security_notice_created\ndata: {"notificationId":"n-1"}\n\n');
+
+        // 读模型在 300ms 合并窗后整体重拉收件箱；hint 不带正文，也不本地追加行。
+        await vi.waitFor(() =>
+            expect(
+                vi
+                    .mocked(fetch)
+                    .mock.calls.some(([input]) =>
+                        String(input).includes("/user-notifications/security-access"),
+                    ),
+            ).toBe(true),
+        );
+        expect(useSecurityNotices().items.value).toBeNull();
+
+        wrapper.unmount();
+    });
+
+    it("reloads the security inbox on reconnect even after the first handshake loaded it", async () => {
+        const harness = installSseFetchHandshakeThenClose();
+        const security = useSecurityNotices();
+        const { wrapper } = await mountLayout();
+        await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+        // 首连：inbox 已经拿到一份空列表；`ensureLoaded` 在此时会短路，而通道不 replay，
+        // 断线期间新建的通知只能靠重连后的 reload 补上。
+        await vi.waitFor(() =>
+            expect(
+                vi
+                    .mocked(fetch)
+                    .mock.calls.filter(([input]) =>
+                        String(input).includes("/user-notifications/security-access"),
+                    ).length,
+            ).toBe(1),
+        );
+        // 测试替身对收件箱返回的是 `{}`（不是合法信封），读模型按严格信封保持未加载；
+        // 这里只关心「首连确实拉过一次」，重连后必须再拉一次。
+        expect(security.items.value).toBeNull();
+
+        await vi.waitFor(() => expect(harness.requests.length).toBeGreaterThanOrEqual(2), {
+            timeout: 5_000,
+        });
+        await vi.waitFor(
+            () =>
+                expect(
+                    vi
+                        .mocked(fetch)
+                        .mock.calls.filter(([input]) =>
+                            String(input).includes("/user-notifications/security-access"),
+                        ).length,
+                ).toBe(2),
+            { timeout: 5_000 },
+        );
 
         wrapper.unmount();
     });

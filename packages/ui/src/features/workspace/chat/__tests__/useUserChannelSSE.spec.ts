@@ -43,11 +43,13 @@ describe("useUserChannelSSE", () => {
         const onQuestion = vi.fn<(questionId: string, sessionId: string, state: string) => void>();
         const onAnnouncement =
             vi.fn<(announcementId: string, channelId: string, state: string) => void>();
+        const onSecurityNotice = vi.fn<(notificationId: string) => void>();
         const client = createUserChannelSse({
             getToken: () => "token-1",
             onNotified,
             onQuestion,
             onAnnouncement,
+            onSecurityNotice,
             fetchImpl: async () =>
                 new Response(
                     streamOf([
@@ -56,6 +58,7 @@ describe("useUserChannelSSE", () => {
                         'event: participant_notified\ndata: {"sessionId":"s-1","participantId":"p-1"}\n\n',
                         'event: user_question\ndata: {"questionId":"q-1","sessionId":"s-1","state":"pending"}\n\n',
                         'event: announcement_changed\ndata: {"announcementId":"a-1","channelId":"broadcast","state":"published"}\n\n',
+                        'event: security_notice_created\ndata: {"notificationId":"n-1"}\n\n',
                     ]),
                     { status: 200 },
                 ),
@@ -67,6 +70,7 @@ describe("useUserChannelSSE", () => {
         expect(onNotified).toHaveBeenCalledWith("s-1", "p-1");
         expect(onQuestion).toHaveBeenCalledWith("q-1", "s-1", "pending");
         expect(onAnnouncement).toHaveBeenCalledWith("a-1", "broadcast", "published");
+        expect(onSecurityNotice).toHaveBeenCalledWith("n-1");
         client.dispose();
     });
 

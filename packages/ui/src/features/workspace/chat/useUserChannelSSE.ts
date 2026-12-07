@@ -6,8 +6,9 @@
  * is read with `fetch` + incremental `text/event-stream` parsing.
  *
  * Deliberate properties (frozen by the spec):
- * - the four public wire names are the ONLY ones we act on (`connected` / `participant_notified` /
- *   `user_question` / `announcement_changed`); anything else is ignored, never guessed;
+ * - the five public wire names are the ONLY ones we act on (`connected` / `participant_notified` /
+ *   `user_question` / `announcement_changed` / `security_notice_created`); anything else is ignored,
+ *   never guessed;
  * - **no replay**: the server does not replay, so the client must not "catch up" either (no
  *   `Last-Event-ID`, no backfill request);
  * - reconnect uses exponential backoff 1s → 2s → 4s … capped at 30s;
@@ -82,6 +83,11 @@ export interface UserChannelSseOptions {
     onQuestion?: (questionId: string, sessionId: string, state: string) => void;
     /** `announcement_changed` — message-center invalidation hint; identifiers only. */
     onAnnouncement?: (announcementId: string, channelId: string, state: string) => void;
+    /**
+     * `security_notice_created` — durable security notice 的新建刷新提示（`{notificationId}` only）。
+     * 它只说明「收件箱里多了一行」，正文与已读状态仍走 `GET /user-notifications/security-access`。
+     */
+    onSecurityNotice?: (notificationId: string) => void;
     /**
      * PLAN-0660 T5.18：`connected` —— 每次（含每次重连后）握手成功回调一次。
      *
@@ -193,6 +199,14 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             const state = stringField(payload, "state");
             if (announcementId && channelId && state) {
                 options.onAnnouncement(announcementId, channelId, state);
+            }
+            return;
+        }
+        if (frame.event === EventKeys.SECURITY_NOTICE_CREATED.key && options.onSecurityNotice) {
+            const payload = safeJson(frame.data);
+            const notificationId = stringField(payload, "notificationId");
+            if (notificationId) {
+                options.onSecurityNotice(notificationId);
             }
             return;
         }
@@ -331,6 +345,7 @@ type SharedUserChannelEvent =
           channelId: string;
           state: string;
       }
+    | { type: "security_notice_created"; notificationId: string }
     | { type: "connected" }
     | { type: "subscriber_limit"; code: string; detail: string | null };
 
@@ -378,6 +393,9 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
             case "announcement_changed":
                 options.onAnnouncement?.(event.announcementId, event.channelId, event.state);
                 return;
+            case "security_notice_created":
+                options.onSecurityNotice?.(event.notificationId);
+                return;
             case "connected":
                 options.onConnected?.();
                 return;
@@ -409,6 +427,9 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
                 },
                 onAnnouncement: (announcementId, channelId, state) => {
                     publish({ type: "announcement_changed", announcementId, channelId, state });
+                },
+                onSecurityNotice: (notificationId) => {
+                    publish({ type: "security_notice_created", notificationId });
                 },
                 onConnected: () => {
                     publish({ type: "connected" });

@@ -68,6 +68,8 @@ interface SecurityNoticesState {
 }
 
 const DEFAULT_LIMIT = 20;
+/** Hint 合并窗：同窗内的多个 `security_notice_created` 帧只换一次收件箱请求。 */
+const HINT_COALESCE_MS = 300;
 
 function initial(): SecurityNoticesState {
     return {
@@ -85,6 +87,12 @@ const state = ref<SecurityNoticesState>(initial());
 let inflight: Promise<void> | null = null;
 let generation = 0;
 let ownerKey = "";
+let hintTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * 在途期间又有 hint 到达：`reload()` 复用 `inflight` 时只能拿到请求开始前的快照，
+ * 不记脏就会永久丢掉这次失效。结算后最多补拉一次（不做 while 循环，避免事件流下请求风暴）。
+ */
+let dirty = false;
 
 /**
  * 认证主体切换时丢弃旧投影：模块级单例会在「登出 → 换账号 → 再登录」间复用，
@@ -175,9 +183,21 @@ async function loadFirstPage(): Promise<void> {
 function reload(): Promise<void> {
     adoptOwner();
     if (inflight) return inflight;
-    const shared = loadFirstPage().finally(() => {
-        inflight = null;
-    });
+    const issuedAt = generation;
+    const shared = (async () => {
+        try {
+            await loadFirstPage();
+            if (dirty && issuedAt === generation) {
+                dirty = false;
+                await loadFirstPage();
+            }
+        } finally {
+            if (issuedAt === generation) {
+                dirty = false;
+                inflight = null;
+            }
+        }
+    })();
     inflight = shared;
     return shared;
 }
@@ -214,7 +234,13 @@ async function loadMore(): Promise<void> {
             error: cause instanceof ApiError ? cause.message : String(cause),
         };
     } finally {
-        if (issuedAt === generation) state.value = { ...state.value, loadingMore: false };
+        if (issuedAt === generation) {
+            state.value = { ...state.value, loadingMore: false };
+            if (dirty) {
+                dirty = false;
+                void reload();
+            }
+        }
     }
 }
 
@@ -254,7 +280,31 @@ async function markRead(id: string): Promise<void> {
 function dispose(): void {
     generation += 1;
     inflight = null;
+    dirty = false;
+    if (hintTimer !== null) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+    }
     state.value = initial();
+}
+
+/**
+ * 一个 `security_notice_created` hint 到达（`{notificationId}` only）。
+ *
+ * <p>hint 只标记收件箱投影失效，不追加本地行、不猜正文；同一 notificationId 或同窗重复帧
+ * 只合并成一次重拉。`notificationId` 由调用方校验非空，本函数不把它写进任何本地状态。</p>
+ */
+function onUserChannelHint(_notificationId: string): boolean {
+    if (hintTimer !== null) return true;
+    hintTimer = setTimeout(() => {
+        hintTimer = null;
+        if (inflight || state.value.loadingMore) {
+            dirty = true;
+        } else {
+            void reload();
+        }
+    }, HINT_COALESCE_MS);
+    return true;
 }
 
 export function useSecurityNotices() {
@@ -277,6 +327,7 @@ export function useSecurityNotices() {
         ensureLoaded,
         loadMore,
         markRead,
+        onUserChannelHint,
         dispose,
     };
 }

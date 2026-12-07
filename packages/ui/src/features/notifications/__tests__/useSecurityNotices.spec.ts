@@ -153,4 +153,47 @@ describe("useSecurityNotices（task-2070 读模型）", () => {
 
         expect(store.items.value?.map((row) => row.id)).toEqual(["user-b-notice"]);
     });
+
+    it("security_notice_created hint 合并成一个重拉，重复帧不追加本地行", async () => {
+        requestMock.mockResolvedValueOnce(page([notice({ id: "n-1" })], 1));
+        requestMock.mockResolvedValueOnce(page([notice({ id: "n-1" })], 1));
+        const store = useSecurityNotices();
+        await store.reload();
+        expect(store.items.value?.map((row) => row.id)).toEqual(["n-1"]);
+
+        store.onUserChannelHint("n-1");
+        store.onUserChannelHint("n-1");
+        store.onUserChannelHint("n-2");
+
+        await vi.waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));
+        expect(requestMock.mock.calls[1]?.[0]).toBe("/user-notifications/security-access?limit=20");
+        expect(store.items.value?.map((row) => row.id)).toEqual(["n-1"]);
+    });
+
+    it("hint 在途到达时结算后补拉一次，不丢失这次失效", async () => {
+        let settleFirst: ((value: SecurityAccessNoticePage) => void) | null = null;
+        requestMock.mockImplementationOnce(
+            () =>
+                new Promise<SecurityAccessNoticePage>((resolve) => {
+                    settleFirst = resolve;
+                }),
+        );
+        requestMock.mockResolvedValueOnce(page([notice({ id: "n-late" })], 1));
+        const store = useSecurityNotices();
+
+        const first = store.reload();
+        store.onUserChannelHint("n-late");
+        await vi.waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1));
+        settleFirst?.(page([notice({ id: "n-old" })], 1));
+        await first;
+
+        await vi.waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));
+        expect(store.items.value?.map((row) => row.id)).toEqual(["n-late"]);
+    });
+
+    it("未知/非法 hint 不崩，读模型保持原样", () => {
+        const store = useSecurityNotices();
+        expect(() => store.onUserChannelHint("")).not.toThrow();
+        expect(store.items.value).toBeNull();
+    });
 });

@@ -10,6 +10,7 @@ import SashGrip from "../components/shared/SashGrip.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
 import SseSubscriberLimitNotice from "../features/workspace/components/SseSubscriberLimitNotice.vue";
 import { useUserChannelSse } from "../features/workspace/chat/useUserChannelSSE";
+import { useSecurityNotices } from "../features/notifications/useSecurityNotices";
 import {
     clearInactiveWorkspaceSseLimits,
     clearSseSubscriberLimit,
@@ -133,6 +134,7 @@ const sseNoticeState = computed<"limit" | "reconnecting" | "disconnected" | unde
 });
 const participantsStore = useSessionParticipantsStore();
 const userQuestionsStore = useUserQuestionsStore();
+const securityNotices = useSecurityNotices();
 const pendingPollIntervalMs = 10_000;
 let pendingPollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -431,11 +433,19 @@ const userChannel = useUserChannelSse({
     onQuestion: (questionId, sessionId, state) => {
         userQuestionsStore.onUserChannelHint(questionId, sessionId, state);
     },
+    // D-2005：`security_notice_created` 只带 notificationId，表示 durable security notice 新建了
+    // 一行。正文与已读状态仍以认证主体收件箱为唯一事实源，这里只标脏、由读模型合并重拉。
+    onSecurityNotice: (notificationId) => {
+        securityNotices.onUserChannelHint(notificationId);
+    },
     // T5.18 的另一半：通道**不 replay**，断线期间的事件不补发，所以每次握手成功（含重连）都要重拉
     // 投影。首连也走这里，因此挂载时不必再单独拉一次（通道连不上时徽标本就不该谎报旧状态）。
     onConnected: () => {
         clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
         void userQuestionsStore.reload();
+        // 通道不 replay：重连后必须**重拉**收件箱；`ensureLoaded` 在已加载时会跳过，
+        // 正好漏掉断线期间新建的通知。首连同走这条路径，所以挂载时不必再单独拉一次。
+        void securityNotices.reload();
     },
     // BL-335：撞上 `429 USER_CHANNEL_FULL` 时通道自己停掉重连（上限是持续态），这里只负责
     // 把"该页数据已停止刷新"的指引交给壳级横幅。
@@ -497,6 +507,8 @@ onUnmounted(() => {
     // PLAN-0660 T5.19：成对作废投影 —— 清合并窗 + 让在途响应失效 + 复位成「未加载」。
     // 只清 timer 不够：store 是进程级单例，快速换账号时旧请求回来会写进新账号的列表。
     userQuestionsStore.dispose();
+    // 同一个用户级读模型：安全通知的合并窗与在途响应也必须随壳一起作废。
+    securityNotices.dispose();
     // BL-335：壳卸载（登出/切账号）时清掉订阅上限状态，避免下一个人看到上一个会话的横幅。
     clearSseSubscriberLimit(undefined, "user-channel");
     if (pendingPollTimer) {
