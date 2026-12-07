@@ -136,6 +136,47 @@ describe("FileStorageSettingsView", () => {
         expect(wrapper.get('[data-testid="file-storage-result"]').text()).toContain("已保存");
     });
 
+    it("removes a non-default root with the observed revision and ETag", async () => {
+        manifestApi.getInstanceManifest.mockResolvedValue({
+            view: manifest({ storageRoots: [ROOT, EXTRA] }),
+            etag: `"${SHA}"`,
+        });
+        manifestApi.patchInstanceManifest.mockResolvedValue({
+            view: manifest({ revision: 5, sha256: "b".repeat(64), storageRoots: [ROOT] }),
+            etag: `"${"b".repeat(64)}"`,
+        });
+        const wrapper = await mountView();
+        await wrapper.get('[data-testid="file-storage-remove-1"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[data-testid="file-storage-root-1"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="file-storage-save"]').trigger("click");
+        await flushPromises();
+
+        expect(manifestApi.patchInstanceManifest).toHaveBeenCalledWith(
+            {
+                expectedRevision: 4,
+                expectedSha256: SHA,
+                removeStorageRootIds: ["extra"],
+            },
+            `"${SHA}"`,
+        );
+        expect(wrapper.get('[data-testid="file-storage-revision"]').text()).toContain("revision 5");
+    });
+
+    it("keeps the add form reachable when the manifest has no roots", async () => {
+        manifestApi.getInstanceManifest.mockResolvedValue({
+            view: manifest({ storageRoots: [] }),
+            etag: `"${SHA}"`,
+        });
+        const wrapper = await mountView();
+        expect(wrapper.find('[data-testid="file-storage-empty"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="file-storage-add"]').exists()).toBe(true);
+        expect(
+            (wrapper.get('[data-testid="file-storage-new-root-id"]').element as HTMLInputElement)
+                .value,
+        ).toBe("default");
+    });
+
     it("renders a stable conflict message and reloads after a 409", async () => {
         manifestApi.patchInstanceManifest.mockRejectedValue({
             problem: {
@@ -156,6 +197,29 @@ describe("FileStorageSettingsView", () => {
             i18n.global.t("files.storage.conflict"),
         );
         expect(manifestApi.getInstanceManifest).toHaveBeenCalledTimes(2);
+    });
+
+    it("surfaces a server-side path rejection without claiming it is saved", async () => {
+        manifestApi.patchInstanceManifest.mockRejectedValue({
+            problem: {
+                status: 400,
+                code: "INVALID_REQUEST",
+                detail: "storageRoot 路径重叠或 junction 逃逸",
+                requestId: "req-2",
+            },
+        });
+        const wrapper = await mountView();
+        addRoot(wrapper, EXTRA);
+        await flushPromises();
+        await wrapper.get('[data-testid="file-storage-save"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="file-storage-error"]').text()).toContain(
+            i18n.global.t("errors.unknownCode"),
+        );
+        expect(wrapper.text()).toContain("INVALID_REQUEST");
+        expect(wrapper.text()).toContain("junction 逃逸");
+        expect(wrapper.find('[data-testid="file-storage-result"]').exists()).toBe(false);
     });
 
     it("renders forbidden without loading when READ_INSTANCE_CONTENT is absent", async () => {

@@ -12,6 +12,7 @@ import {
     getInstanceManifest,
     normalizeManifestPath,
     patchInstanceManifest,
+    type InstanceManifestPatch,
     type ManifestStorageRoot,
 } from "../../services/instanceManifest";
 import { useAuthStore } from "../../stores/auth";
@@ -97,35 +98,46 @@ async function save() {
     result.value = null;
     conflict.value = false;
     try {
+        const initialById = new Map(initial.value.map((root) => [root.rootId, root]));
+        const currentIds = new Set(roots.value.map((root) => root.rootId));
+        const addedRoots = roots.value.filter((root) => !initialById.has(root.rootId));
+        const removedRootIds = initial.value
+            .filter((root) => root.rootId !== "default" && !currentIds.has(root.rootId))
+            .map((root) => root.rootId);
+        const editedRoot = roots.value.find((root) => {
+            const before = initialById.get(root.rootId);
+            return before !== undefined && JSON.stringify(before) !== JSON.stringify(root);
+        });
         // The launcher's `instance edit --storage-root` replaces the whole row by rootId and
         // normalizes unchecked fields (kind/quota/priority/enabled) to its defaults. Re-sending
-        // observed rows would therefore overwrite them. Only send roots that were added here.
-        const seen = new Set(initial.value.map((root) => root.rootId));
-        const addedRoots = roots.value.filter((root) => !seen.has(root.rootId));
-        if (addedRoots.length === 0) {
-            // `dirty` can only change through the add action today; guard anyway so a future
-            // edit surface cannot send a body with `storageRoots: []` and get a 400.
+        // observed rows would therefore overwrite them; edits stay blocked until a field-level
+        // launcher command exists.
+        if (editedRoot) {
+            error.value = presentCauseError(t, null, t("files.storage.editGap"));
+            return;
+        }
+        if (addedRoots.length === 0 && removedRootIds.length === 0) {
             error.value = presentCauseError(t, null, t("files.storage.saveFailed"));
             return;
         }
-        adopt(
-            await patchInstanceManifest(
-                {
-                    expectedRevision: revision.value ?? 0,
-                    expectedSha256: sha256.value,
-                    storageRoots: addedRoots.map((root) => ({
-                        rootId: root.rootId.trim(),
-                        kind: "local",
-                        path: normalizeManifestPath(root.path),
-                        // Display-only until the launcher has a full-row edit command.
-                        quotaBytes: root.quotaBytes,
-                        priority: root.priority,
-                        enabled: root.enabled,
-                    })),
-                },
-                etag.value,
-            ),
-        );
+        const patch: InstanceManifestPatch = {
+            expectedRevision: revision.value ?? 0,
+            expectedSha256: sha256.value,
+            ...(addedRoots.length > 0
+                ? {
+                      storageRoots: addedRoots.map((root) => ({
+                          rootId: root.rootId.trim(),
+                          kind: "local",
+                          path: normalizeManifestPath(root.path),
+                          quotaBytes: root.quotaBytes,
+                          priority: root.priority,
+                          enabled: root.enabled,
+                      })),
+                  }
+                : {}),
+            ...(removedRootIds.length > 0 ? { removeStorageRootIds: removedRootIds } : {}),
+        };
+        adopt(await patchInstanceManifest(patch, etag.value));
         result.value = t("files.storage.saved");
     } catch (cause) {
         error.value = errorPresentation(cause, t("files.storage.saveFailed"));
@@ -144,6 +156,13 @@ function discard() {
 
 function addRoot(root: ManifestStorageRoot) {
     roots.value = [...roots.value, root];
+    error.value = null;
+    result.value = null;
+}
+
+function removeRoot(rootId: string) {
+    if (rootId === "default") return;
+    roots.value = roots.value.filter((root) => root.rootId !== rootId);
     error.value = null;
     result.value = null;
 }
@@ -224,18 +243,23 @@ onMounted(async () => {
             >
                 {{ t("files.storage.loading") }}
             </p>
-            <Empty
-                v-else-if="roots.length === 0"
-                data-testid="file-storage-empty"
-                class="border-border"
-            >
-                <EmptyHeader>
-                    <EmptyTitle>{{ t("files.storage.emptyTitle") }}</EmptyTitle>
-                    <EmptyDescription>{{ t("files.storage.emptyBody") }}</EmptyDescription>
-                </EmptyHeader>
-            </Empty>
             <div v-else class="space-y-3">
-                <FileStorageRootsPanel :roots="roots" :readonly="!canWrite" @add="addRoot" />
+                <Empty
+                    v-if="roots.length === 0"
+                    data-testid="file-storage-empty"
+                    class="border-border"
+                >
+                    <EmptyHeader>
+                        <EmptyTitle>{{ t("files.storage.emptyTitle") }}</EmptyTitle>
+                        <EmptyDescription>{{ t("files.storage.emptyBody") }}</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+                <FileStorageRootsPanel
+                    :roots="roots"
+                    :readonly="!canWrite"
+                    @add="addRoot"
+                    @remove="removeRoot"
+                />
                 <div class="flex flex-wrap items-center gap-2 border-t pt-3">
                     <Button
                         v-if="canWrite"

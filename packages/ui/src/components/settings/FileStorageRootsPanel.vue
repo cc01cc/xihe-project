@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Plus } from "@lucide/vue";
+import { Plus, Trash2 } from "@lucide/vue";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatFileSize } from "../../lib/fileSize";
-import { normalizeManifestPath, type ManifestStorageRoot } from "../../services/instanceManifest";
+import {
+    manifestPathKey,
+    normalizeManifestPath,
+    type ManifestStorageRoot,
+} from "../../services/instanceManifest";
 
 const { t } = useI18n();
 
@@ -13,9 +17,12 @@ const props = defineProps<{
     roots: ManifestStorageRoot[];
     readonly: boolean;
 }>();
-const emit = defineEmits<{ add: [root: ManifestStorageRoot] }>();
+const emit = defineEmits<{
+    add: [root: ManifestStorageRoot];
+    remove: [rootId: string];
+}>();
 
-const newRootId = ref("extra");
+const newRootId = ref(props.roots.length === 0 ? "default" : "extra");
 const newPath = ref("");
 
 /** The launcher's `parseStorageRoot` always writes these, so the form must not imply otherwise. */
@@ -28,6 +35,19 @@ const localError = ref<string | null>(null);
 const newRootAvailable = computed(() =>
     props.roots.every((root) => root.rootId.trim() !== newRootId.value.trim()),
 );
+
+function overlapsExistingRoot(path: string): boolean {
+    const candidate = manifestPathKey(path);
+    return props.roots.some((root) => {
+        const existing = manifestPathKey(root.path);
+        return (
+            existing.length > 0 &&
+            (candidate === existing ||
+                candidate.startsWith(`${existing}/`) ||
+                existing.startsWith(`${candidate}/`))
+        );
+    });
+}
 
 function addRoot() {
     if (props.readonly) return;
@@ -51,6 +71,10 @@ function addRoot() {
         localError.value = t("files.storage.issuePath", { index: props.roots.length + 1 });
         return;
     }
+    if (overlapsExistingRoot(path)) {
+        localError.value = t("files.storage.issuePath", { index: props.roots.length + 1 });
+        return;
+    }
     localError.value = null;
     emit("add", {
         rootId,
@@ -62,6 +86,12 @@ function addRoot() {
     });
     newRootId.value = "extra";
     newPath.value = "";
+}
+
+function removeRoot(root: ManifestStorageRoot) {
+    if (props.readonly || root.rootId === "default") return;
+    localError.value = null;
+    emit("remove", root.rootId);
 }
 </script>
 
@@ -91,6 +121,18 @@ function addRoot() {
                 <span :class="root.enabled ? '' : 'text-muted-foreground'">
                     {{ root.enabled ? t("files.storage.on") : t("files.storage.off") }}
                 </span>
+                <Button
+                    v-if="!readonly && root.rootId !== 'default'"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="`${t('files.storage.remove')} ${root.rootId}`"
+                    :data-testid="`file-storage-remove-${index}`"
+                    @click="removeRoot(root)"
+                >
+                    <Trash2 class="size-3.5" aria-hidden="true" />
+                    {{ t("files.storage.remove") }}
+                </Button>
             </li>
         </ul>
 

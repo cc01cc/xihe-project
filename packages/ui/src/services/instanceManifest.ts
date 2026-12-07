@@ -41,6 +41,7 @@ export interface InstanceManifestPatch {
     expectedRevision: number;
     expectedSha256: string;
     storageRoots?: ManifestStorageRoot[];
+    removeStorageRootIds?: string[];
 }
 
 export interface ManifestRead {

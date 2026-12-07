@@ -79,7 +79,7 @@ export const messages = {
                 refresh: "刷新",
                 save: "保存存储根",
                 discard: "放弃改动",
-                saved: "已保存；新 root 在下次 CP 启动后生效。",
+                saved: "已保存；新增或删除的 root 在下次 CP 启动后生效。",
                 loading: "正在读取实例清单…",
                 loadFailed: "读取文件存储配置失败。",
                 saveFailed: "保存文件存储配置失败。",
@@ -90,11 +90,12 @@ export const messages = {
                 sha: "sha256 {sha}…",
                 priorityShort: "优先级 {priority}",
                 editGap:
-                    "当前只支持新增 root：现有 rootId/路径/配额的原地修改与删除还没有 launcher 命令。新增行按 launcher 默认写入 kind=local、配额 50 GiB、优先级 0、启用。",
+                    "支持新增 root 与删除非 default root；现有 rootId/路径/配额的原地修改仍缺 launcher 字段级命令。新增行按 launcher 默认写入 kind=local、配额 50 GiB、优先级 0、启用。",
                 issueRootIdFormat:
                     "第 {index} 个 rootId 不合规：只允许字母、数字、点、下划线和短横线。",
                 issueRootIdDuplicate: "第 {index} 个 rootId 与前面重复。",
-                issuePath: "第 {index} 个路径必须是绝对路径（盘符或根斜杠开头），且不能包含 ..。",
+                issuePath:
+                    "第 {index} 个路径必须是绝对路径（盘符或根斜杠开头）、不能包含 ..，也不能与其他 root 重叠。",
             },
         },
     },
@@ -180,7 +181,7 @@ export const messages = {
                 refresh: "Refresh",
                 save: "Save storage roots",
                 discard: "Discard changes",
-                saved: "Saved; the new root applies after the next control-plane start.",
+                saved: "Saved; added or removed roots apply after the next control-plane start.",
                 loading: "Loading the instance manifest…",
                 loadFailed: "Could not load file-storage settings.",
                 saveFailed: "Could not save file-storage settings.",
@@ -193,12 +194,12 @@ export const messages = {
                 sha: "sha256 {sha}…",
                 priorityShort: "priority {priority}",
                 editGap:
-                    "Only adding a root is supported today: in-place edits and deletes of existing rootId/path/quota have no launcher command yet. New rows use the launcher defaults: kind=local, 50 GiB quota, priority 0, enabled.",
+                    "Adding a root and removing a non-default root are supported; in-place edits of an existing rootId/path/quota still need a field-level launcher command. New rows use the launcher defaults: kind=local, 50 GiB quota, priority 0, enabled.",
                 issueRootIdFormat:
                     "Root {index}: rootId may only use letters, digits, dots, underscores and hyphens.",
                 issueRootIdDuplicate: "Root {index}: rootId duplicates an earlier entry.",
                 issuePath:
-                    "Root {index}: path must be absolute (drive letter or leading slash) and must not contain ..",
+                    "Root {index}: path must be absolute (drive letter or leading slash), must not contain .., and must not overlap another root.",
             },
         },
     },
