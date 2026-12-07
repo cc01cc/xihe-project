@@ -17,8 +17,8 @@ import java.util.UUID;
  *
  * <p>{@code registryRevision} records which registry revision the choice was resolved against, so
  * an audit can distinguish "same selection, proxy redefined" from "selection unchanged and target
- * unchanged". The row is written in the admission transaction before the Run insert and is never
- * re-resolved afterwards.</p>
+ * unchanged". The row is written in the admission transaction immediately after the Run insert
+ * (the FK requires it) and is never re-resolved afterwards.</p>
  */
 @Entity
 @Table(name = "proxy_run_freeze")

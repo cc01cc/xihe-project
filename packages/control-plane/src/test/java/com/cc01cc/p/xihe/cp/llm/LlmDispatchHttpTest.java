@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.llm;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
+import com.cc01cc.p.xihe.cp.chat.RunConfigFreeze;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Credential;
@@ -13,6 +14,10 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
+import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
+import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
+import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
+import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -40,6 +45,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -72,6 +78,9 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
     @Autowired private CredentialService credentialService;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private BranchPathService branchPathService;
+    @Autowired private ProxyPolicyService proxyPolicies;
+    @Autowired private RunConfigFreeze runConfigFreeze;
+    @Autowired private ProxyRegistryRepository proxyRegistry;
     @Autowired private JdbcTemplate jdbc;
 
     @Value("${cp.agent-api-token:dev-token-not-secure}")
@@ -178,7 +187,16 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         run.setModel("wire-model");
         run.setProviderConnectionId(saved.getId().toString());
         run.setConnectionRevision(saved.getRevision());
-        runId = chatRuns.saveAndFlush(run).getId().toString();
+        ChatRun persistedRun = chatRuns.saveAndFlush(run);
+        runId = persistedRun.getId().toString();
+        runConfigFreeze.freezeProxy(persistedRun, persistedRun.getProviderConnectionId());
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreProviderPolicy() {
+        jdbc.update("UPDATE proxy_instance_policy SET default_selection = 'direct',"
+                + " approved_proxy_keys = '{}', allow_direct = TRUE, revision = revision + 1"
+                + " WHERE exit_kind = 'provider_connection'");
     }
 
     @Test
@@ -265,6 +283,82 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 "select count(*) from chat_run_provider_requests where run_id = ?",
                 Integer.class, UUID.fromString(runId));
         assertEquals(0, rows, "a rejected dispatch must not write an audit row");
+    }
+
+    @Test
+    void dispatchUsesTheAdmissionFrozenSelectionAfterTheDefaultChanges() throws Exception {
+        String key = "frozen-" + UUID.randomUUID();
+        ProxyRegistryEntry entry = new ProxyRegistryEntry();
+        entry.setId(UUID.randomUUID());
+        entry.setProxyKey(key);
+        entry.setLabel(key);
+        entry.setProtocol("http");
+        entry.setHost("127.0.0.1");
+        entry.setPort(9);
+        entry.setExitKind(ProxyExitKind.PROVIDER_CONNECTION.wireName());
+        proxyRegistry.saveAndFlush(entry);
+
+        proxyPolicies.writeInstancePolicy(userId, ProxyExitKind.PROVIDER_CONNECTION,
+                new ProxyPolicyService.InstancePolicyWrite(
+                        "proxy:" + key, List.of(key), true));
+        String frozen = jdbc.queryForObject(
+                "SELECT selection FROM proxy_run_freeze WHERE run_id = ?"
+                        + " AND exit_kind = 'provider_connection'",
+                String.class, UUID.fromString(runId));
+        assertEquals("direct", frozen);
+
+        byte[] payload = ("{\"model\":\"wire-model\",\"stream\":true,"
+                + "\"messages\":[{\"role\":\"user\",\"content\":\"frozen\"}]}")
+                .getBytes(StandardCharsets.UTF_8);
+        HttpResponse<InputStream> response = http.send(dispatchRequest(payload, 1L),
+                HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals(200, response.statusCode());
+        try (InputStream body = response.body()) {
+            body.transferTo(OutputStream.nullOutputStream());
+        }
+    }
+
+    @Test
+    void continuationFreezeCopiesTheParentAfterRegistryAndDefaultChange() {
+        ChatRun parent = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
+        ChatRun child = new ChatRun(UUID.randomUUID().toString(), parent.getSessionId(),
+                parent.getUserId(), parent.getWorkspaceId(), UUID.randomUUID().toString(),
+                "continuation-hash", parent.getProvider(), parent.getModel(),
+                parent.getToolMode(), "accepted");
+        child.setBranchId(parent.getBranchId());
+        child.setProviderConnectionId(parent.getProviderConnectionId());
+        child.setConnectionRevision(parent.getConnectionRevision());
+        ChatRun savedChild = chatRuns.saveAndFlush(child);
+
+        String key = "continuation-" + UUID.randomUUID();
+        ProxyRegistryEntry entry = new ProxyRegistryEntry();
+        entry.setId(UUID.randomUUID());
+        entry.setProxyKey(key);
+        entry.setLabel(key);
+        entry.setProtocol("http");
+        entry.setHost("127.0.0.1");
+        entry.setPort(9);
+        entry.setExitKind(ProxyExitKind.PROVIDER_CONNECTION.wireName());
+        entry.setRevision(9L);
+        proxyRegistry.saveAndFlush(entry);
+        proxyPolicies.writeInstancePolicy(userId, ProxyExitKind.PROVIDER_CONNECTION,
+                new ProxyPolicyService.InstancePolicyWrite(
+                        "proxy:" + key, List.of(key), true));
+
+        proxyPolicies.inheritRunFreeze(userId, savedChild.getId(), parent.getId(),
+                UUID.fromString(workspaceId), ProxyExitKind.PROVIDER_CONNECTION);
+
+        Map<String, Object> parentFreeze = jdbc.queryForMap(
+                "select selection, registry_revision from proxy_run_freeze"
+                        + " where run_id = ? and exit_kind = 'provider_connection'",
+                parent.getId());
+        Map<String, Object> childFreeze = jdbc.queryForMap(
+                "select selection, registry_revision from proxy_run_freeze"
+                        + " where run_id = ? and exit_kind = 'provider_connection'",
+                savedChild.getId());
+        assertEquals("direct", parentFreeze.get("selection"));
+        assertEquals(parentFreeze.get("selection"), childFreeze.get("selection"));
+        assertEquals(parentFreeze.get("registry_revision"), childFreeze.get("registry_revision"));
     }
 
     private HttpRequest dispatchRequest(byte[] payload, long revision) throws Exception {

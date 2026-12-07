@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
+import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -147,7 +148,7 @@ public class LlmDispatchResolver {
                 request.apiTypeVersion(), shape, readString(payload, "model"),
                 readBoolean(payload, "stream"), payload, target,
                 scheme.headers(binding.apiKey()), scheme.token(),
-                binding.transportHeaders());
+                binding.transportHeaders(), binding.proxySelection());
     }
 
     private static String endpointPath(String path, String requiredSuffix) {
@@ -193,7 +194,8 @@ public class LlmDispatchResolver {
             OutboundTarget target,
             Map<String, String> authHeaders,
             String schemeToken,
-            Map<String, String> transportHeaders) {}
+            Map<String, String> transportHeaders,
+            ProxySelection proxySelection) {}
 
     public record LeaseIdentity(String userId, String workspaceId, String sessionId) {}
 }

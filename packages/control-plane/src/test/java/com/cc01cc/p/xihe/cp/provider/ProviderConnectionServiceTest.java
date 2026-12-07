@@ -507,7 +507,7 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 repository, auditRepository, leaseRepository, realCatalog, apiTypes, credentialService,
                 credentialAccess, mapper, requestTemplates, configService, modelLimitRepository,
                 requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor,
-                connectionProfiles);
+                connectionProfiles, proxyPolicies);
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 

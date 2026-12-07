@@ -32,6 +32,18 @@ class ProviderTransportHeadersTest {
     }
 
     @Test
+    void proxyAuthorizationRemainsReservedInEveryCase() {
+        assertThrows(IllegalArgumentException.class,
+                () -> ProviderTransportHeaders.withCustom(
+                        ProviderTransportHeaders.acceptJson(),
+                        Map.of("Proxy-Authorization", "Basic attacker")));
+        assertThrows(IllegalArgumentException.class,
+                () -> ProviderTransportHeaders.withCustom(
+                        ProviderTransportHeaders.acceptJson(),
+                        Map.of("proxy-authorization", "Basic attacker")));
+    }
+
+    @Test
     void nonSensitiveStaticHeadersAreAllowed() {
         Map<String, String> headers = ProviderTransportHeaders.withCustom(
                 ProviderTransportHeaders.acceptJson(),

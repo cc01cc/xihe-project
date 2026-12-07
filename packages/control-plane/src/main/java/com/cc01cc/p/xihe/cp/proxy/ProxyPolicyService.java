@@ -257,21 +257,42 @@ public class ProxyPolicyService {
         ProxyLayerPolicy instance = new ProxyLayerPolicy(instanceRow.isAllowDirect(),
                 new LinkedHashSet<>(instanceRow.getApprovedProxyKeys()),
                 ProxySelection.parse(instanceRow.getDefaultSelection()));
-        ProxyLayerPolicy workspace = workspacePolicies.findById(
-                        new ProxyWorkspacePolicy.ProxyWorkspacePolicyId(
-                                workspaceId, exitKind.wireName()))
-                .filter(row -> row.getSelection() != null)
-                .map(row -> ProxyLayerPolicy.narrowing(instance, ProxySelection.parse(row.getSelection())))
-                .orElse(null);
-        ProxyLayerPolicy session = sessionSelections.findById(
-                        new ProxySessionSelection.ProxySessionSelectionId(
-                                sessionId, exitKind.wireName()))
-                .map(row -> ProxyLayerPolicy.narrowing(instance, ProxySelection.parse(row.getSelection())))
-                .orElse(null);
+        ProxyLayerPolicy workspace = workspaceId == null ? null
+                : workspacePolicies.findById(new ProxyWorkspacePolicy.ProxyWorkspacePolicyId(
+                        workspaceId, exitKind.wireName()))
+                        .filter(row -> row.getSelection() != null)
+                        .map(row -> ProxyLayerPolicy.narrowing(
+                                instance, ProxySelection.parse(row.getSelection())))
+                        .orElse(null);
+        ProxyLayerPolicy session = sessionId == null ? null
+                : sessionSelections.findById(new ProxySessionSelection.ProxySessionSelectionId(
+                        sessionId, exitKind.wireName()))
+                        .map(row -> ProxyLayerPolicy.narrowing(
+                                instance, ProxySelection.parse(row.getSelection())))
+                        .orElse(null);
         ProxyPolicyResolver.Resolution resolution = ProxyPolicyResolver.resolve(
                 instance, workspace, session, true);
         return new ResolvedView(exitKind.wireName(), resolution.selection().wireValue(),
                 sourceName(resolution.source()), resolution.direct());
+    }
+
+    /**
+     * D-2019: validate a Provider connection's stored choice against the current instance
+     * boundary. A null/blank value means inherit and is not resolved here.
+     */
+    @Transactional(readOnly = true)
+    public ProxySelection validateProviderConnectionSelection(String rawSelection) {
+        if (rawSelection == null || rawSelection.isBlank()) {
+            return null;
+        }
+        ProxySelection selection;
+        try {
+            selection = ProxySelection.parse(rawSelection);
+        } catch (IllegalArgumentException invalid) {
+            throw ProxyProblem.invalid(invalid.getMessage());
+        }
+        requireConnectionSelectionWithinBoundary(selection, ProxyExitKind.PROVIDER_CONNECTION);
+        return selection;
     }
 
     // --------------------------------------------------------------------- freeze
@@ -283,17 +304,72 @@ public class ProxyPolicyService {
     @Transactional
     public FreezeView freezeRun(String actorId, UUID runId, UUID workspaceId, UUID sessionId,
                                 ProxyExitKind exitKind) {
+        return writeFreeze(actorId, runId, workspaceId, sessionId, exitKind, null);
+    }
+
+    /**
+     * D-2019: freeze the Provider connection choice in the same admission transaction that
+     * writes {@code chat_runs}. A connection-level selection wins after boundary validation;
+     * a null connection choice resolves the existing three-layer policy.
+     */
+    @Transactional
+    public FreezeView freezeProviderConnectionRun(
+            String actorId, UUID runId, UUID workspaceId, UUID sessionId,
+            ProxySelection connectionSelection) {
+        return writeFreeze(actorId, runId, workspaceId, sessionId,
+                ProxyExitKind.PROVIDER_CONNECTION, connectionSelection);
+    }
+
+    /**
+     * D-2019: a continuation child continues the parent Run, so its proxy freeze is copied from
+     * the parent rather than re-resolved against the current connection registry or defaults.
+     * The parent row is authoritative; a missing parent row is a conflict, never a direct
+     * fallback.
+     */
+    @Transactional
+    public FreezeView inheritRunFreeze(String actorId, UUID runId, UUID sourceRunId,
+                                       UUID workspaceId, ProxyExitKind exitKind) {
         if (runFreezes.existsById(new ProxyRunFreeze.ProxyRunFreezeId(runId, exitKind.wireName()))) {
             throw ProxyProblem.runFreezeImmutable(runId.toString(), exitKind.wireName());
         }
-        ResolvedView resolved = resolve(workspaceId, sessionId, exitKind);
-        ProxyRunFreeze row = new ProxyRunFreeze(runId, exitKind, resolved.selection(),
+        ProxyRunFreeze source = runFreezes.findById(
+                        new ProxyRunFreeze.ProxyRunFreezeId(sourceRunId, exitKind.wireName()))
+                .orElseThrow(() -> ProxyProblem.runFreezeMissing(
+                        sourceRunId.toString(), exitKind.wireName()));
+        ProxyRunFreeze row = new ProxyRunFreeze(runId, exitKind, source.getSelection(),
+                source.getRegistryRevision());
+        runFreezes.save(row);
+        audit.recordDurableChange(actorId, workspaceId == null ? null : workspaceId.toString(),
+                "proxy_run_freeze_inherited", "proxy_run_freeze", exitKind.wireName(),
+                "run=" + runId + " sourceRun=" + sourceRunId + " selection="
+                        + source.getSelection() + " registryRevision="
+                        + source.getRegistryRevision());
+        return freezeView(row);
+    }
+
+    private FreezeView writeFreeze(String actorId, UUID runId, UUID workspaceId, UUID sessionId,
+                                   ProxyExitKind exitKind, ProxySelection connectionSelection) {
+        if (runFreezes.existsById(new ProxyRunFreeze.ProxyRunFreezeId(runId, exitKind.wireName()))) {
+            throw ProxyProblem.runFreezeImmutable(runId.toString(), exitKind.wireName());
+        }
+        String selection;
+        String source;
+        if (connectionSelection == null) {
+            ResolvedView resolved = resolve(workspaceId, sessionId, exitKind);
+            selection = resolved.selection();
+            source = resolved.source();
+        } else {
+            requireConnectionSelectionWithinBoundary(connectionSelection, exitKind);
+            selection = connectionSelection.wireValue();
+            source = "provider_connection";
+        }
+        ProxyRunFreeze row = new ProxyRunFreeze(runId, exitKind, selection,
                 registryRevision(exitKind));
         runFreezes.save(row);
-        audit.recordDurableChange(actorId, workspaceId.toString(), "proxy_run_freeze",
+        audit.recordDurableChange(actorId, workspaceId == null ? null : workspaceId.toString(),
+                "proxy_run_freeze",
                 "proxy_run_freeze", exitKind.wireName(),
-                "run=" + runId + " selection=" + resolved.selection()
-                        + " source=" + resolved.source());
+                "run=" + runId + " selection=" + selection + " source=" + source);
         return freezeView(row);
     }
 
@@ -330,6 +406,24 @@ public class ProxyPolicyService {
         if (!boundary.approvedKeys().contains(selection.proxyKey())) {
             throw ProxyProblem.sessionOutsideBoundary(
                     "session selected a proxy outside the instance boundary: " + selection.proxyKey());
+        }
+    }
+
+    private void requireConnectionSelectionWithinBoundary(
+            ProxySelection selection, ProxyExitKind exitKind) {
+        ProxyLayerPolicy boundary = instanceBoundary(exitKind);
+        if (selection.direct()) {
+            if (!boundary.directAllowed()) {
+                throw ProxyProblem.outsideInstanceBoundary(
+                        "the provider connection boundary disallows direct");
+            }
+            return;
+        }
+        requireApprovedKey(selection.proxyKey(), exitKind);
+        if (!boundary.approvedKeys().contains(selection.proxyKey())) {
+            throw ProxyProblem.outsideInstanceBoundary(
+                    "provider connection selected a proxy outside the instance boundary: "
+                            + selection.proxyKey());
         }
     }
 

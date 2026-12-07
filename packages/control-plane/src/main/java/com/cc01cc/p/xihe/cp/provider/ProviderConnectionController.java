@@ -274,13 +274,14 @@ public class ProviderConnectionController {
             JsonNode modelLimits,
             String modelDiscoveryUrl,
             Map<String, String> transportHeaders,
-            CapabilityOverrideRequest capabilityOverride) {
+            CapabilityOverrideRequest capabilityOverride,
+            JsonNode proxySelection) {
         public ConnectionRequest(String providerId, String label, String scope, String apiKey, String baseUrl,
                                   String modelDiscovery, List<String> manualModels, Boolean enabled,
                                   JsonNode connectionKey, JsonNode apiTypeId, JsonNode apiTypeVersion, JsonNode operation) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
                     connectionKey, apiTypeId, apiTypeVersion, operation, null, null, null, null,
-                    null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null);
         }
 
         String typeId() {
@@ -361,7 +362,26 @@ public class ProviderConnectionController {
                     providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels,
                     enabled, key, credentialId, maxInflight, maxQueue, windowTokenBudget, windowSeconds,
                     parsedModelLimits(), modelDiscoveryUrl, transportHeaders,
-                    capabilityOverride == null ? null : capabilityOverride.toInput());
+                    capabilityOverride == null ? null : capabilityOverride.toInput(),
+                    proxySelectionValue());
+        }
+
+        /**
+         * Absent keeps the stored choice; JSON null clears back to inherit; a string is the
+         * persisted {@code direct|proxy:<key>} form. The empty string is the service-level clear
+         * sentinel, so "absent" and "explicit null" stay distinguishable across PATCH.
+         */
+        private String proxySelectionValue() {
+            if (proxySelection == null || proxySelection.isMissingNode()) {
+                return null;
+            }
+            if (proxySelection.isNull()) {
+                return "";
+            }
+            if (!proxySelection.isTextual()) {
+                throw new IllegalArgumentException("proxySelection must be a string or null");
+            }
+            return proxySelection.asText();
         }
     }
 

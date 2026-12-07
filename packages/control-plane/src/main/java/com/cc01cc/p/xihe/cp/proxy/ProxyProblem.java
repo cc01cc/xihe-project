@@ -33,6 +33,8 @@ public final class ProxyProblem {
     public static final String PROXY_DISABLED = "PROXY_DISABLED";
     /** A frozen Run already exists for this (run, exit kind); freezing is write-once. */
     public static final String PROXY_RUN_FREEZE_IMMUTABLE = "PROXY_RUN_FREEZE_IMMUTABLE";
+    /** A continuation child cannot inherit from a source Run that has no freeze row. */
+    public static final String PROXY_RUN_FREEZE_MISSING = "PROXY_RUN_FREEZE_MISSING";
     /** A registry entry may only be deleted when no policy or freeze row references its key. */
     public static final String PROXY_IN_USE = "PROXY_IN_USE";
 
@@ -88,6 +90,11 @@ public final class ProxyProblem {
     public static CpApiException runFreezeImmutable(String runId, String exitKind) {
         return new CpApiException(HttpStatus.CONFLICT, PROXY_RUN_FREEZE_IMMUTABLE,
                 "Proxy selection is already frozen for run " + runId + " (" + exitKind + ")");
+    }
+
+    public static CpApiException runFreezeMissing(String runId, String exitKind) {
+        return new CpApiException(HttpStatus.CONFLICT, PROXY_RUN_FREEZE_MISSING,
+                "Proxy selection is not frozen for run " + runId + " (" + exitKind + ")");
     }
 
     public static CpApiException inUse(String proxyKey) {

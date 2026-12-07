@@ -5,6 +5,10 @@ import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
+import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
+import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
+import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
+import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -39,18 +44,22 @@ import static org.mockito.Mockito.verify;
 /** Real HTTP, Boot request mapper, advice and isolated pg17 from AbstractIntegrationTest. */
 @TestPropertySource(properties = {
         "cp.oauth.encryption-key=",
-        "cp.oauth.allow-dev-key=true"
+        "cp.oauth.allow-dev-key=true",
+        "cp.egress.allow-loopback=true"
 })
 class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private ObjectMapper mapper;
     @Autowired private ProviderConnectionRepository repository;
+    @Autowired private ProxyPolicyService proxyPolicies;
+    @Autowired private ProxyRegistryRepository proxyRegistry;
     @MockitoSpyBean private ProviderCatalogService catalog;
     @MockitoSpyBean private ProblemDetailsHandler advice;
 
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5)).build();
     private String token;
+    private String actorId;
 
     @BeforeEach
     void register() {
@@ -60,6 +69,16 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals(201, response.getStatusCode().value());
         assertNotNull(response.getBody());
         token = response.getBody().getAccessToken();
+        actorId = response.getBody().getUser().getId();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreProviderProxyPolicy() {
+        if (actorId != null) {
+            proxyPolicies.writeInstancePolicy(actorId, ProxyExitKind.PROVIDER_CONNECTION,
+                    new ProxyPolicyService.InstancePolicyWrite(
+                            "direct", List.of(), true));
+        }
     }
 
     @Test
@@ -282,6 +301,72 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals("label", response.getBody().get("field"));
     }
 
+    @Test
+    void createPatchAndViewCarryTheProviderProxySelection() throws Exception {
+        String key = seedProxy("selected-" + UUID.randomUUID().toString().substring(0, 8), true);
+        approveOnly(key, true);
+
+        var created = send("POST", "", createBody("proxy-create", "",
+                "HTTP connection", ",\"proxySelection\":\"proxy:" + key + "\"",
+                "http://127.0.0.1:9/v1"));
+        assertEquals(201, created.statusCode());
+        JsonNode body = mapper.readTree(created.body());
+        String id = body.path("id").asText();
+        assertEquals("proxy:" + key, body.path("proxySelection").asText());
+        assertEquals("proxy:" + key, repository.findById(UUID.fromString(id))
+                .orElseThrow().getProxySelection());
+
+        var listed = send("GET", "", "");
+        assertEquals(200, listed.statusCode());
+        JsonNode listedRow = findById(mapper.readTree(listed.body()).path("connections"), id);
+        assertEquals("proxy:" + key, listedRow.path("proxySelection").asText());
+
+        var direct = send("PATCH", "/" + id, "{\"proxySelection\":\"direct\"}");
+        assertEquals(200, direct.statusCode());
+        assertEquals("direct", mapper.readTree(direct.body()).path("proxySelection").asText());
+
+        var cleared = send("PATCH", "/" + id, "{\"proxySelection\":null}");
+        assertEquals(200, cleared.statusCode());
+        assertTrue(mapper.readTree(cleared.body()).path("proxySelection").isNull());
+        assertNull(repository.findById(UUID.fromString(id)).orElseThrow().getProxySelection());
+    }
+
+    @Test
+    void providerProxySelectionRejectsUnknownUnapprovedDisabledAndDirectOutsideBoundary()
+            throws Exception {
+        String approved = seedProxy("approved-" + UUID.randomUUID().toString().substring(0, 8), true);
+        String unapproved = seedProxy(
+                "unapproved-" + UUID.randomUUID().toString().substring(0, 8), true);
+        approveOnly(approved, true);
+
+        var created = send("POST", "",
+                createBody("proxy-boundary", "", "HTTP connection", "",
+                        "http://127.0.0.1:9/v1"));
+        assertEquals(201, created.statusCode());
+        String path = "/" + mapper.readTree(created.body()).path("id").asText();
+
+        assertProblem(send("PATCH", path,
+                "{\"proxySelection\":\"proxy:missing-" + UUID.randomUUID() + "\"}"),
+                409, "PROXY_OUTSIDE_INSTANCE_BOUNDARY");
+        assertProblem(send("PATCH", path,
+                "{\"proxySelection\":\"proxy:" + unapproved + "\"}"),
+                409, "PROXY_OUTSIDE_INSTANCE_BOUNDARY");
+        assertEquals(null, repository.findById(UUID.fromString(path.substring(1)))
+                .orElseThrow().getProxySelection());
+
+        proxyPolicies.writeInstancePolicy(actorId, ProxyExitKind.PROVIDER_CONNECTION,
+                new ProxyPolicyService.InstancePolicyWrite(
+                        "proxy:" + approved, List.of(approved), false));
+        assertProblem(send("PATCH", path, "{\"proxySelection\":\"direct\"}"),
+                409, "PROXY_OUTSIDE_INSTANCE_BOUNDARY");
+
+        ProxyRegistryEntry disabled = proxyRegistry.findByProxyKey(approved).orElseThrow();
+        disabled.setEnabled(false);
+        proxyRegistry.saveAndFlush(disabled);
+        assertProblem(send("PATCH", path, "{\"proxySelection\":\"proxy:" + approved + "\"}"),
+                409, "PROXY_OUTSIDE_INSTANCE_BOUNDARY");
+    }
+
     private com.cc01cc.p.xihe.cp.entity.ProviderConnection scopedConnection(
             String ownerId, String key, String label) {
         var connection = new com.cc01cc.p.xihe.cp.entity.ProviderConnection();
@@ -330,10 +415,48 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String createBody(String key, String extra, String label) {
+        return createBody(key, extra, label, "");
+    }
+
+    private String createBody(String key, String extra, String label, String proxyField) {
+        return createBody(key, extra, label, proxyField, "https://provider.invalid/v1");
+    }
+
+    private String createBody(String key, String extra, String label, String proxyField,
+                              String baseUrl) {
         return """
                 {"providerId":"custom-openai-compatible","label":"%s",
-                 "scope":"USER","apiKey":"isolated-test-only","baseUrl":"https://provider.invalid/v1",
-                 "modelDiscovery":"manual","manualModels":["manual-model"],"connectionKey":"%s"%s}
-                """.formatted(label, key, extra);
+                 "scope":"USER","apiKey":"isolated-test-only","baseUrl":"%s",
+                 "modelDiscovery":"manual","manualModels":["manual-model"],"connectionKey":"%s"%s%s}
+                """.formatted(label, baseUrl, key, extra, proxyField);
+    }
+
+    private String seedProxy(String key, boolean enabled) {
+        ProxyRegistryEntry entry = new ProxyRegistryEntry();
+        entry.setId(UUID.randomUUID());
+        entry.setProxyKey(key);
+        entry.setLabel(key);
+        entry.setProtocol("http");
+        entry.setHost("127.0.0.1");
+        entry.setPort(9);
+        entry.setExitKind(ProxyExitKind.PROVIDER_CONNECTION.wireName());
+        entry.setEnabled(enabled);
+        proxyRegistry.saveAndFlush(entry);
+        return key;
+    }
+
+    private void approveOnly(String key, boolean allowDirect) {
+        proxyPolicies.writeInstancePolicy(actorId, ProxyExitKind.PROVIDER_CONNECTION,
+                new ProxyPolicyService.InstancePolicyWrite(
+                        "direct", List.of(key), allowDirect));
+    }
+
+    private static JsonNode findById(JsonNode rows, String id) {
+        for (JsonNode row : rows) {
+            if (id.equals(row.path("id").asText())) {
+                return row;
+            }
+        }
+        throw new AssertionError("connection not found in list: " + id);
     }
 }

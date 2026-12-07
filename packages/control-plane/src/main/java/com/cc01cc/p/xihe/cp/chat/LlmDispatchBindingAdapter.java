@@ -12,7 +12,11 @@ import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionProfileService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
+import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
+import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
+import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -36,19 +40,32 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
     private final ProviderCredentialLeaseService leases;
     private final ProviderCredentialLeaseRepository leaseRepository;
     private final ApiInputTypeService apiTypes;
+    private final ProxyPolicyService proxyPolicies;
     @org.springframework.beans.factory.annotation.Autowired
     private ProviderConnectionProfileService connectionProfiles;
 
+    @Autowired
     public LlmDispatchBindingAdapter(ProviderConnectionService connections,
                                      ProviderCredentialAccess credentials,
                                      ProviderCredentialLeaseService leases,
                                      ProviderCredentialLeaseRepository leaseRepository,
-                                     ApiInputTypeService apiTypes) {
+                                     ApiInputTypeService apiTypes,
+                                     ProxyPolicyService proxyPolicies) {
         this.connections = connections;
         this.credentials = credentials;
         this.leases = leases;
         this.leaseRepository = leaseRepository;
         this.apiTypes = apiTypes;
+        this.proxyPolicies = proxyPolicies;
+    }
+
+    /** Test seam for transport-only fixtures that do not wire the proxy policy service. */
+    public LlmDispatchBindingAdapter(ProviderConnectionService connections,
+                                     ProviderCredentialAccess credentials,
+                                     ProviderCredentialLeaseService leases,
+                                     ProviderCredentialLeaseRepository leaseRepository,
+                                     ApiInputTypeService apiTypes) {
+        this(connections, credentials, leases, leaseRepository, apiTypes, null);
     }
 
     @Override
@@ -88,7 +105,8 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 run.userId(),
                 run.workspaceId(),
                 run.sessionId(),
-                headers(connection));
+                headers(connection),
+                frozenProxy(run.id()));
     }
 
     @Override
@@ -142,8 +160,36 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 lease.getUserId(),
                 lease.getWorkspaceId(),
                 lease.getSessionId(),
-                headers(connection));
+                headers(connection),
+                run == null ? storedProxy(connection) : frozenProxy(run.id()));
         return new LeaseBinding(binding, grant.apiTypeId(), grant.apiTypeVersion());
+    }
+
+    /**
+     * Run dispatch consumes only the admission-time row. A missing row is fail-closed: resolving
+     * the live connection or policy here would make a later edit change an already admitted Run.
+     */
+    private ProxySelection frozenProxy(java.util.UUID runId) {
+        if (proxyPolicies == null) {
+            return ProxySelection.directValue();
+        }
+        return proxyPolicies.frozenRun(runId, ProxyExitKind.PROVIDER_CONNECTION)
+                .map(ProxyPolicyService.FreezeView::selection)
+                .map(ProxySelection::parse)
+                .orElseThrow(() -> new LlmDispatchException(
+                        HttpStatus.CONFLICT, "PROVIDER_PROXY_NOT_FROZEN",
+                        "provider proxy selection is not frozen for this Run"));
+    }
+
+    /**
+     * A connection-scoped lease has no Run to freeze. Honor only the connection's already stored
+     * explicit choice; never resolve the instance/workspace/session default here.
+     */
+    private static ProxySelection storedProxy(ProviderConnection connection) {
+        String stored = connection.getProxySelection();
+        return stored == null || stored.isBlank()
+                ? ProxySelection.directValue()
+                : ProxySelection.parse(stored);
     }
 
     private java.util.Map<String, String> headers(ProviderConnection connection) {

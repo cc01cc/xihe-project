@@ -153,7 +153,7 @@ public class LlmDispatcher {
             headers.put("Accept", ctx.stream() ? "text/event-stream" : "application/json");
             headers.putAll(ctx.transportHeaders());
             headers.putAll(ctx.authHeaders());
-            response = httpExecutor.execute(ctx.target(), "POST", headers, payload,
+            response = httpExecutor.execute(ctx.target(), ctx.proxySelection(), "POST", headers, payload,
                     Duration.ofSeconds(10), Duration.ofSeconds(timeoutSeconds));
         } catch (IOException transportFailure) {
             long totalMs = elapsedMs(start);

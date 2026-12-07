@@ -6,10 +6,15 @@ import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
+import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
+import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
+import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import com.cc01cc.p.xihe.cp.config.ConfigLayerBoundsService;
 import com.cc01cc.p.xihe.cp.config.ConfigEffectiveBounds;
 import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
 import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
+import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
@@ -58,6 +63,12 @@ public class RunConfigFreeze {
     private ConfigLayerBoundsService boundsService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ConfigKeyRegistry registry;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProxyPolicyService proxyPolicies;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProviderConnectionService providerConnections;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ChatRunRepository chatRuns;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
@@ -85,6 +96,69 @@ public class RunConfigFreeze {
                 fingerprint(provider, model, providerConnectionId, connectionRevision));
         run.setPermissionSnapshot(permissionPath(run, session, !bound, responder));
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
+    }
+
+    /**
+     * D-2019: copy the Provider connection choice and resolve the three-layer policy into the
+     * Run's immutable {@code provider_connection} freeze row. This must run after the ChatRun
+     * insert (the freeze row has a FK to {@code chat_runs}) but still inside the admission
+     * transaction, so a failed freeze rolls the Run back instead of admitting an unfrozen Run.
+     */
+    public void freezeProxy(ChatRun run, String providerConnectionId) {
+        if (providerConnectionId == null || providerConnectionId.isBlank()) {
+            return;
+        }
+        if (proxyPolicies == null || providerConnections == null) {
+            throw new IllegalStateException("provider proxy freeze services are unavailable");
+        }
+        UUID runId = run == null ? null : run.getId();
+        UUID sessionId = run == null ? null : uuidOrNull(run.getSessionId());
+        if (runId == null || sessionId == null) {
+            throw new IllegalStateException("provider proxy freeze requires a persisted Run and Session");
+        }
+        ProxySelection connectionSelection =
+                providerConnections.proxySelectionForRun(providerConnectionId);
+        proxyPolicies.freezeProviderConnectionRun(
+                run.getUserId(), runId, uuidOrNull(run.getWorkspaceId()), sessionId,
+                connectionSelection);
+    }
+
+    /**
+     * Continuation children are admitted directly by their own service rather than through
+     * SubmissionPersistence. That service publishes this event before commit, after the child row
+     * is durable in the same transaction, so the Run gets its own freeze before AFTER_COMMIT
+     * dispatch can observe it.
+     */
+    @org.springframework.transaction.event.TransactionalEventListener(
+            phase = org.springframework.transaction.event.TransactionPhase.BEFORE_COMMIT)
+    public void freezeContinuationProxy(ContinuationRunDispatchRequestedEvent event) {
+        if (event == null || event.continuationRunId() == null || chatRuns == null) {
+            return;
+        }
+        UUID runId;
+        try {
+            runId = UUID.fromString(event.continuationRunId());
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalStateException("continuation Run id is invalid", invalid);
+        }
+        if (proxyPolicies == null
+                || proxyPolicies.frozenRun(runId, ProxyExitKind.PROVIDER_CONNECTION).isPresent()) {
+            return;
+        }
+        ChatRun child = chatRuns.findById(runId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "continuation Run is missing before proxy freeze"));
+        if (child.getProviderConnectionId() == null || child.getProviderConnectionId().isBlank()) {
+            return;
+        }
+        UUID sourceRunId;
+        try {
+            sourceRunId = UUID.fromString(event.sourceRunId());
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalStateException("continuation source Run id is invalid", invalid);
+        }
+        proxyPolicies.inheritRunFreeze(child.getUserId(), runId, sourceRunId,
+                uuidOrNull(child.getWorkspaceId()), ProxyExitKind.PROVIDER_CONNECTION);
     }
 
     /**

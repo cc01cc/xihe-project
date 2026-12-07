@@ -214,6 +214,10 @@ public class SubmissionPersistence {
         } catch (DataIntegrityViolationException e) {
             throw admissionConflict(e);
         }
+        // D-2019: the freeze row has a FK to chat_runs, so it lands immediately after the Run
+        // insert in the same transaction. ProviderConnection null means the Run has no provider
+        // egress to freeze; a connection with no explicit choice resolves the three-layer policy.
+        runConfigFreeze.freezeProxy(chatRun, providerConnectionId);
         // BL-354's derived-NULL-principal warn stays in the caller (ChatSubmissionService): it is
         // package-private to com.cc01cc.p.xihe.cp.chat and a visibility widening was not in this
         // cut's write scope. Same logger call, same transaction, just one frame up.

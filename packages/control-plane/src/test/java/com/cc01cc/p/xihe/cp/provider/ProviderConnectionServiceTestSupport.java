@@ -48,11 +48,13 @@ abstract class ProviderConnectionServiceTestSupport {
             new com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor();
     final ProviderConnectionProfileService connectionProfiles =
             mock(ProviderConnectionProfileService.class);
+    final com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService proxyPolicies =
+            mock(com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService.class);
     final ProviderConnectionService service = new ProviderConnectionService(
             repository, auditRepository, leaseRepository, catalog, apiTypes, credentialService,
             credentialAccess, new ObjectMapper(), requestTemplates, configService, modelLimitRepository,
             requesterAuthority, TestInstanceIdentity.mock(), outboundUrlPolicy, httpExecutor,
-            connectionProfiles);
+            connectionProfiles, proxyPolicies);
 
     @BeforeEach
     void wireLockedConnectionDelegation() {

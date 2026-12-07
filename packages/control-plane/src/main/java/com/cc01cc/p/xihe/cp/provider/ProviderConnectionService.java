@@ -7,6 +7,8 @@ import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
+import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
+import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
@@ -73,6 +75,7 @@ public class ProviderConnectionService {
     private final OutboundUrlPolicy outboundUrlPolicy;
     private final OutboundHttpExecutor httpExecutor;
     private final ProviderConnectionProfileService connectionProfiles;
+    private final ProxyPolicyService proxyPolicies;
 
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
@@ -90,7 +93,8 @@ public class ProviderConnectionService {
             InstanceIdentityService instanceIdentity,
             OutboundUrlPolicy outboundUrlPolicy,
             OutboundHttpExecutor httpExecutor,
-            ProviderConnectionProfileService connectionProfiles) {
+            ProviderConnectionProfileService connectionProfiles,
+            ProxyPolicyService proxyPolicies) {
         this.repository = repository;
         this.auditRepository = auditRepository;
         this.leaseRepository = leaseRepository;
@@ -107,6 +111,7 @@ public class ProviderConnectionService {
         this.outboundUrlPolicy = outboundUrlPolicy;
         this.httpExecutor = httpExecutor;
         this.connectionProfiles = connectionProfiles;
+        this.proxyPolicies = proxyPolicies;
     }
 
     @Transactional(readOnly = true)
@@ -259,6 +264,8 @@ public class ProviderConnectionService {
         requireUniqueLabel(scope, ownerId, input.providerId(), label, null);
         UUID linkedCredentialId = resolveCredentialLink(apiKey, credentialId, scope, userId,
                 TenantContext.getWorkspaceId(), label);
+        ProxySelection proxySelection =
+                proxyPolicies.validateProviderConnectionSelection(input.proxySelection());
 
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
@@ -271,6 +278,7 @@ public class ProviderConnectionService {
         connection.setLabel(label);
         connection.setBaseUrl(baseUrl);
         connection.setCredentialId(linkedCredentialId);
+        connection.setProxySelection(proxySelection == null ? null : proxySelection.wireValue());
         connection.setEnabled(true);
         connection.setStatus(ProviderConnection.STATUS_VERIFYING);
         connection.setModelDiscovery(modelDiscovery);
@@ -359,6 +367,11 @@ public class ProviderConnectionService {
                             com.cc01cc.p.xihe.cp.credentials.CredentialService.SecretPayload.ofToken(apiKey)),
                     requireUserId()).getId();
             connection.setCredentialId(linked);
+        }
+        if (input.proxySelection() != null) {
+            ProxySelection selection =
+                    proxyPolicies.validateProviderConnectionSelection(input.proxySelection());
+            connection.setProxySelection(selection == null ? null : selection.wireValue());
         }
         if (input.hasChanges()) {
             connection.setRevision(connection.getRevision() + 1);
@@ -630,6 +643,22 @@ public class ProviderConnectionService {
 
     public ProviderConnectionView view(ProviderConnection connection) {
         return toView(connection);
+    }
+
+    /** D-2019: the Run admission copy of the connection-level selection; never resolves a default. */
+    @Transactional(readOnly = true)
+    public ProxySelection proxySelectionForRun(String connectionId) {
+        UUID id;
+        try {
+            id = UUID.fromString(connectionId);
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Provider connection not found");
+        }
+        ProviderConnection connection = repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Provider connection not found"));
+        String selection = connection.getProxySelection();
+        return selection == null || selection.isBlank() ? null : ProxySelection.parse(selection);
     }
 
     private void ensureCanManage(ProviderConnection connection) {
@@ -1196,7 +1225,7 @@ public class ProviderConnectionService {
                 connection.getModelDiscoveryUrlIgnoredReason(),
                 capability.id(), capability.chat(), capability.streaming(),
                 capability.tools(), capability.vision(), capability.embedding(),
-                capability.evidence(), transportHeaders);
+                capability.evidence(), transportHeaders, connection.getProxySelection());
     }
 
     private static ProviderConnectionProfileDocument.CapabilityOverrides capabilityOverrides(
@@ -1295,12 +1324,14 @@ public class ProviderConnectionService {
             List<ModelLimitInput> modelLimits,
             String modelDiscoveryUrl,
             Map<String, String> transportHeaders,
-            CapabilityOverrideInput capabilityOverride) {
+            CapabilityOverrideInput capabilityOverride,
+            String proxySelection) {
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels,
-                    enabled, connectionKey, null, null, null, null, null, null, null, null, null);
+                    enabled, connectionKey, null, null, null, null, null, null, null, null, null,
+                    null);
         }
 
         /** PLAN-0622 M1.5: {@code modelLimits == null} keeps the rows; any list replaces them. */
@@ -1311,7 +1342,7 @@ public class ProviderConnectionService {
                                Integer windowSeconds, List<ModelLimitInput> modelLimits) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
                     connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
-                    windowSeconds, modelLimits, null, null, null);
+                    windowSeconds, modelLimits, null, null, null, null);
         }
 
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
@@ -1322,14 +1353,29 @@ public class ProviderConnectionService {
                                String modelDiscoveryUrl) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
                     connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
-                    windowSeconds, modelLimits, modelDiscoveryUrl, null, null);
+                    windowSeconds, modelLimits, modelDiscoveryUrl, null, null, null);
         }
 
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId) {
             this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
-                    connectionKey, credentialId, null, null, null, null, null, null, null, null);
+                    connectionKey, credentialId, null, null, null, null, null, null, null, null,
+                    null);
+        }
+
+        /** Pre-D-2019 callers keep the exact 18-argument shape and inherit the proxy policy. */
+        public ConnectionInput(String providerId, String label, String scope, String apiKey,
+                               String baseUrl, String modelDiscovery, List<String> manualModels,
+                               Boolean enabled, String connectionKey, String credentialId,
+                               Integer maxInflight, Integer maxQueue, Long windowTokenBudget,
+                               Integer windowSeconds, List<ModelLimitInput> modelLimits,
+                               String modelDiscoveryUrl, Map<String, String> transportHeaders,
+                               CapabilityOverrideInput capabilityOverride) {
+            this(providerId, label, scope, apiKey, baseUrl, modelDiscovery, manualModels, enabled,
+                    connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
+                    windowSeconds, modelLimits, modelDiscoveryUrl, transportHeaders,
+                    capabilityOverride, null);
         }
 
         /**
@@ -1340,7 +1386,8 @@ public class ProviderConnectionService {
             return label != null || apiKey != null || credentialId != null || baseUrl != null
                     || modelDiscovery != null || modelDiscoveryUrl != null
                     || manualModels != null || enabled != null
-                    || transportHeaders != null || capabilityOverride != null;
+                    || transportHeaders != null || capabilityOverride != null
+                    || proxySelection != null;
         }
 
         /** Any limit dimension supplied (scalar or model list) means the caller wants them written. */
@@ -1386,7 +1433,8 @@ public class ProviderConnectionService {
             boolean capabilityVision,
             boolean capabilityEmbedding,
             String capabilityEvidence,
-            Map<String, String> transportHeaders) {}
+            Map<String, String> transportHeaders,
+            String proxySelection) {}
 
     /** Explicit, evidence-bearing capability override for one connection. */
     public record CapabilityOverrideInput(

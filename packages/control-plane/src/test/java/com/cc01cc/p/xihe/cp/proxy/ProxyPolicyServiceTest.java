@@ -245,6 +245,44 @@ class ProxyPolicyServiceTest {
     }
 
     @Test
+    void continuationFreezeCopiesTheParentInsteadOfResolvingLivePolicy() {
+        UUID parentRunId = UUID.randomUUID();
+        UUID childRunId = UUID.randomUUID();
+        ProxyRunFreeze parent = new ProxyRunFreeze(parentRunId,
+                ProxyExitKind.PROVIDER_CONNECTION, "proxy:corp-https", 42L);
+        when(runFreezes.existsById(new ProxyRunFreeze.ProxyRunFreezeId(
+                childRunId, "provider_connection"))).thenReturn(false);
+        when(runFreezes.findById(new ProxyRunFreeze.ProxyRunFreezeId(
+                parentRunId, "provider_connection"))).thenReturn(Optional.of(parent));
+        when(runFreezes.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProxyPolicyService.FreezeView inherited = service.inheritRunFreeze("actor", childRunId,
+                parentRunId, UUID.randomUUID(), ProxyExitKind.PROVIDER_CONNECTION);
+
+        assertEquals("proxy:corp-https", inherited.selection());
+        assertEquals(42L, inherited.registryRevision());
+        verify(instancePolicies, never()).findById(anyString());
+        verify(registry, never()).findByExitKindOrderByProxyKeyAsc(anyString());
+    }
+
+    @Test
+    void continuationFreezeFailsWhenTheParentHasNoFrozenSelection() {
+        UUID parentRunId = UUID.randomUUID();
+        UUID childRunId = UUID.randomUUID();
+        when(runFreezes.existsById(new ProxyRunFreeze.ProxyRunFreezeId(
+                childRunId, "provider_connection"))).thenReturn(false);
+        when(runFreezes.findById(new ProxyRunFreeze.ProxyRunFreezeId(
+                parentRunId, "provider_connection"))).thenReturn(Optional.empty());
+
+        CpApiException failure = assertThrows(CpApiException.class,
+                () -> service.inheritRunFreeze("actor", childRunId, parentRunId,
+                        UUID.randomUUID(), ProxyExitKind.PROVIDER_CONNECTION));
+
+        assertEquals(ProxyProblem.PROXY_RUN_FREEZE_MISSING, failure.getCode());
+        verify(runFreezes, never()).save(any());
+    }
+
+    @Test
     void aMissingInstanceRowIsAConfiguredBoundaryProblemNotADirectFallback() {
         when(instancePolicies.findById(anyString())).thenReturn(Optional.empty());
 

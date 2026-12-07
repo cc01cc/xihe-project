@@ -62,6 +62,10 @@ public class ProviderConnection {
     @Column(name = "credential_id", columnDefinition = "uuid")
     private UUID credentialId;
 
+    /** D-2019: null inherits the three-layer policy; otherwise {@code direct|proxy:<key>}. */
+    @Column(name = "proxy_selection", length = 80)
+    private String proxySelection;
+
     @Column(nullable = false)
     private boolean enabled = true;
 
@@ -157,6 +161,8 @@ public class ProviderConnection {
     public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
     public UUID getCredentialId() { return credentialId; }
     public void setCredentialId(UUID credentialId) { this.credentialId = credentialId; }
+    public String getProxySelection() { return proxySelection; }
+    public void setProxySelection(String proxySelection) { this.proxySelection = proxySelection; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public String getStatus() { return status; }
