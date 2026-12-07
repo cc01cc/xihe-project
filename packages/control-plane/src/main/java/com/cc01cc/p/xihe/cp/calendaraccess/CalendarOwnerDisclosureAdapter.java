@@ -1,11 +1,11 @@
 package com.cc01cc.p.xihe.cp.calendaraccess;
 
-import com.cc01cc.p.xihe.cp.agent.AgentUserDataReadGuard;
+import com.cc01cc.p.xihe.cp.agent.OwnerContentDisclosure;
 import com.cc01cc.p.xihe.cp.calendar.CalendarOwnerDisclosure;
 import org.springframework.stereotype.Component;
 
-import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Composition adapter: the calendar slice states the question, the Agent slice evaluates it.
@@ -18,35 +18,23 @@ import java.util.UUID;
 @Component
 public class CalendarOwnerDisclosureAdapter implements CalendarOwnerDisclosure {
 
-    private final AgentPrincipalReader principals;
-    private final AgentUserDataReadGuard guard;
+    private final OwnerContentDisclosure disclosure;
 
-    public CalendarOwnerDisclosureAdapter(AgentPrincipalReader principals,
-                                         AgentUserDataReadGuard guard) {
-        this.principals = principals;
-        this.guard = guard;
+    public CalendarOwnerDisclosureAdapter(OwnerContentDisclosure disclosure) {
+        this.disclosure = disclosure;
     }
 
     @Override
     public boolean mayReadOwnerContent(UUID ownerActorUserId, UUID agentPrincipalId,
                                        UUID subjectUserId, String eventId, String reason,
                                        String contentPolicy) {
-        if (ownerActorUserId == null || agentPrincipalId == null || subjectUserId == null
-                || eventId == null || eventId.isBlank() || contentPolicy == null) {
-            return false;
-        }
-        Optional<AgentPrincipalReader.Policy> policy = principals.find(agentPrincipalId);
-        if (policy.isEmpty()
-                || "principal".equals(policy.get().dataPartition())
-                || "workspace".equals(policy.get().dataPartition())
-                || !contentPolicy.equals(policy.get().contentVisibilityPolicy())) {
+        OwnerContentDisclosure.ResourceFact fact = fact(ownerActorUserId, agentPrincipalId,
+                subjectUserId, eventId, reason);
+        if (fact == null || contentPolicy == null) {
             return false;
         }
         try {
-            guard.authorize(new AgentUserDataReadGuard.ReadRequest(
-                    subjectUserId, agentPrincipalId, "calendar_event", eventId,
-                    ownerActorUserId, contentPolicy, reason));
-            return true;
+            return disclosure.mayReadBody(fact, ownerActorUserId);
         } catch (RuntimeException denied) {
             return false;
         }
@@ -55,23 +43,41 @@ public class CalendarOwnerDisclosureAdapter implements CalendarOwnerDisclosure {
     @Override
     public boolean mayListOwnerMetadata(UUID ownerActorUserId, UUID agentPrincipalId,
                                         UUID subjectUserId, String eventId) {
-        if (ownerActorUserId == null || agentPrincipalId == null || subjectUserId == null
-                || eventId == null || eventId.isBlank()) {
-            return false;
-        }
-        Optional<AgentPrincipalReader.Policy> policy = principals.find(agentPrincipalId);
-        if (policy.isEmpty()
-                || "principal".equals(policy.get().dataPartition())
-                || "workspace".equals(policy.get().dataPartition())) {
+        OwnerContentDisclosure.ResourceFact fact = fact(ownerActorUserId, agentPrincipalId,
+                subjectUserId, eventId, null);
+        if (fact == null) {
             return false;
         }
         try {
-            guard.authorizeMetadata(new AgentUserDataReadGuard.ReadRequest(
-                    subjectUserId, agentPrincipalId, "calendar_event", eventId,
-                    ownerActorUserId, policy.get().contentVisibilityPolicy(), null));
-            return true;
+            return disclosure.mayListMetadata(fact, ownerActorUserId);
         } catch (RuntimeException denied) {
             return false;
         }
+    }
+
+    @Override
+    public <T> OwnerContentRead<T> readOwnerContent(
+            UUID ownerActorUserId, UUID agentPrincipalId, UUID subjectUserId, String eventId,
+            String reason, String contentPolicy, Supplier<T> contentRead) {
+        OwnerContentDisclosure.ResourceFact fact = fact(ownerActorUserId, agentPrincipalId,
+                subjectUserId, eventId, reason);
+        if (fact == null || contentPolicy == null || contentRead == null) {
+            return OwnerContentRead.masked("subject_partition_masked");
+        }
+        OwnerContentDisclosure.ReadResult<T> result =
+                disclosure.readOrMask(fact, ownerActorUserId, contentRead);
+        return new OwnerContentRead<>(result.decision().masked(),
+                result.decision().maskedReason(), result.content());
+    }
+
+    private static OwnerContentDisclosure.ResourceFact fact(
+            UUID ownerActorUserId, UUID agentPrincipalId, UUID subjectUserId, String eventId,
+            String reason) {
+        if (ownerActorUserId == null || agentPrincipalId == null || subjectUserId == null
+                || eventId == null || eventId.isBlank()) {
+            return null;
+        }
+        return new OwnerContentDisclosure.ResourceFact(
+                subjectUserId, agentPrincipalId, "calendar_event", eventId, reason);
     }
 }

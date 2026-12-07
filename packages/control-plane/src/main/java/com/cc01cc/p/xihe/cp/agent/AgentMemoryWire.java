@@ -93,6 +93,22 @@ public final class AgentMemoryWire {
     }
 
     /**
+     * task-2001 single-resource projection: the body is present only after the disclosure
+     * decision ran. A masked row keeps its identity/timestamps but carries no body and names the
+     * stable reason, so a restricted row cannot look like an empty memory or silently disappear.
+     */
+    public static Map<String, Object> toDisclosureView(
+            AgentMemory memory, OwnerContentDisclosure.Decision decision) {
+        Map<String, Object> view = toView(memory);
+        view.put("masked", decision.masked());
+        view.put("maskedReason", decision.maskedReason());
+        if (decision.masked()) {
+            view.put("content", "");
+        }
+        return view;
+    }
+
+    /**
      * UI vocabulary for "where did this memory come from" (Lead ruling 2026-11-03): the stored
      * {@code origin} stays the durable channel list ({@code tool|ui|cli|passive.*}); the wire exposes
      * the two buckets the UI can explain — {@code manual} (a person wrote it: {@code ui}/{@code cli})

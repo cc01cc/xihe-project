@@ -37,9 +37,11 @@ import java.util.UUID;
 public class CalendarController {
 
     private final CalendarService calendar;
+    private final CalendarOwnerReadService ownerRead;
 
-    public CalendarController(CalendarService calendar) {
+    public CalendarController(CalendarService calendar, CalendarOwnerReadService ownerRead) {
         this.calendar = calendar;
+        this.ownerRead = ownerRead;
     }
 
     @GetMapping("/calendar/events")
@@ -56,6 +58,20 @@ public class CalendarController {
                     from, to));
         }
         return Map.of("events", calendar.listMine(actor(), workspaceId, view, from, to));
+    }
+
+    /**
+     * task-2001: the single-event body face. A list/range request never returns another
+     * subject's body; this endpoint is where the four-tier disclosure decision and its one
+     * audit/notice are applied.
+     */
+    @GetMapping("/calendar/events/{eventId}")
+    @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:read", resource = "calendar:event")
+    public EventView readOne(
+            @PathVariable UUID eventId,
+            @RequestParam(value = "reason", required = false) String reason) {
+        return ownerRead.readOne(actor(), eventId, reason);
     }
 
     /** Explicit break-glass read: one calendar, one required reason, one audit row. */

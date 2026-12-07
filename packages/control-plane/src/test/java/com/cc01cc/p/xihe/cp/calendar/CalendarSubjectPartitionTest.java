@@ -234,12 +234,11 @@ class CalendarSubjectPartitionTest {
     }
 
     /**
-     * task-1920 hard criterion: the Agent Owner is not a shortcut. When the Agent policy grants a
-     * body read (consent / always / audited break-glass), the projector asks the disclosure port
-     * with facts derived from the row, and only then emits the real title/body.
+     * task-2001: list/range projection must stay metadata-only even when the body policy would
+     * grant a single-resource read. The body decision belongs to {@code projectSingle}.
      */
     @Test
-    void ownerSeesAnotherSubjectsBodyOnlyThroughTheDisclosureDecision() {
+    void ownerListMasksAnotherSubjectsBodyEvenWhenConsentCouldGrantIt() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
         when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any())).thenReturn(
                 new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
@@ -259,10 +258,11 @@ class CalendarSubjectPartitionTest {
 
         EventView view = visible.project(AGENT_OWNER, row, null);
 
-        assertEquals("A private plan", view.title());
-        assertEquals("Private body", view.description());
-        verify(granted).mayReadOwnerContent(AGENT_OWNER, AGENT, USER_A, eventId, null,
-                CONTENT_VISIBILITY_POLICY);
+        assertNull(view.title());
+        assertNull(view.description());
+        assertTrue(view.masked());
+        verify(granted, never()).mayReadOwnerContent(any(), any(), any(), any(), any(),
+                any());
     }
 
     /**

@@ -95,6 +95,46 @@ public class OwnerContentDisclosure {
     }
 
     /**
+     * Single-resource read for a wire caller that must answer metadata instead of a bare 403 when
+     * the four-tier policy refuses the body.
+     *
+     * <p>The metadata question is evaluated first so an unknown target or a non-Owner still gets
+     * a refusal rather than an existence oracle. The body path then delegates to
+     * {@link AgentUserDataReadGuard#read}, which writes the one durable audit row and one notice
+     * before running the supplier. A policy/consent/break-glass refusal is converted to the same
+     * masked decision used by list projection; no audit or notice is written on that branch.</p>
+     *
+     * <p>This method deliberately has no surrounding transaction. The guard opens its own
+     * transaction for the evidence + supplier and rolls it back on failure; catching an expected
+     * refusal outside that boundary cannot mark a larger request transaction rollback-only.</p>
+     */
+    public <T> ReadResult<T> readOrMask(ResourceFact fact, UUID actorUserId,
+                                        Supplier<T> contentRead) {
+        requireFact(fact, actorUserId);
+        if (fact.partitionOwnerUserId().equals(actorUserId)) {
+            return ReadResult.visible(requireContent(contentRead.get()));
+        }
+        AgentFacts agent = requireAgent(fact.agentPrincipalId());
+        if (!agent.ownerActorUserId().equals(actorUserId) || !agent.protectedPartition()) {
+            throw forbidden("OWNER_CONTENT_DISCLOSURE_FORBIDDEN",
+                    "Only the Agent Owner may read another subject's partition");
+        }
+        requireMetadataAccess(fact, actorUserId, agent);
+        try {
+            T content = readGuard.read(new AgentUserDataReadGuard.ReadRequest(
+                    fact.partitionOwnerUserId(), fact.agentPrincipalId(), fact.resourceType(),
+                    fact.resourceId(), actorUserId, agent.contentVisibilityPolicy(), fact.reason()),
+                    () -> requireContent(contentRead.get()));
+            return ReadResult.visible(content);
+        } catch (CpApiException denied) {
+            if (isMaskableContentRefusal(denied.getCode())) {
+                return ReadResult.masked(reasonFor(agent.contentVisibilityPolicy()));
+            }
+            throw denied;
+        }
+    }
+
+    /**
      * Metadata visibility for a protected row: the Owner may know the row exists, but the body
      * stays masked. Writes nothing.
      */
@@ -199,6 +239,13 @@ public class OwnerContentDisclosure {
                 || AgentPrincipal.CONTENT_VISIBILITY_BREAK_GLASS_ONLY.equals(policy);
     }
 
+    private static boolean isMaskableContentRefusal(String code) {
+        return "AGENT_OWNER_CONTENT_FORBIDDEN".equals(code)
+                || "AGENT_USER_DATA_CONSENT_REQUIRED".equals(code)
+                || "AGENT_OWNER_BREAK_GLASS_FORBIDDEN".equals(code)
+                || "AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED".equals(code);
+    }
+
     private static <T> T requireContent(T content) {
         if (content == null) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "USER_DATA_RESOURCE_NOT_FOUND",
@@ -247,6 +294,24 @@ public class OwnerContentDisclosure {
 
         public static Decision notVisible() {
             return new Decision(false, true, null);
+        }
+    }
+
+    /**
+     * Body + disclosure decision for one single-resource read.
+     *
+     * <p>When {@code masked} is true, {@code content} is null; callers must project persisted
+     * metadata and must not run a second body query. When {@code masked} is false, the content is
+     * the value returned by the supplier after the decision (and any evidence) committed.</p>
+     */
+    public record ReadResult<T>(Decision decision, T content) {
+
+        public static <T> ReadResult<T> visible(T content) {
+            return new ReadResult<>(Decision.visible(), content);
+        }
+
+        public static <T> ReadResult<T> masked(String maskedReason) {
+            return new ReadResult<>(Decision.masked(maskedReason), null);
         }
     }
 

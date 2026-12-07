@@ -219,6 +219,28 @@ public class ScratchpadService {
     }
 
     /**
+     * task-2001: resolve one notebook by its persisted id for the owner-read controller.
+     *
+     * <p>This is metadata lookup, not a disclosure decision: the controller derives the owner
+     * from the row and asks {@code OwnerContentDisclosure} before any body is returned. Expired
+     * and soft-deleted rows remain indistinguishable from a missing one.</p>
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<ScratchpadNotebook> findReadableNotebook(UUID notebookId) {
+        if (notebookId == null) {
+            return java.util.Optional.empty();
+        }
+        // RLS isolates by owner, and this lookup intentionally runs before the owner is known.
+        // The existing admin-read bypass is transaction-local and is used here only to fetch the
+        // server-derived owner metadata; the controller returns no body until
+        // OwnerContentDisclosure re-binds to that owner and grants the four-tier read.
+        jdbcTemplate.queryForList(
+                "SELECT set_config('app.scratchpad_admin_read', 'on', true)");
+        Instant now = Instant.now();
+        return repository.findById(notebookId).filter(notebook -> notebook.isReadable(now));
+    }
+
+    /**
      * D-2006 §10: break-glass read with reason, durable audit and owner notice in one transaction.
      * Only metadata leaves this method for the notice; the body goes back to the admin caller.
      */

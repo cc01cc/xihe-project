@@ -14,12 +14,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +101,15 @@ class OwnerDisclosureMergeGateTest extends AbstractReusableIntegrationTest {
         assertEquals(403, denied.getStatus().value());
         assertEquals("AGENT_OWNER_CONTENT_FORBIDDEN", denied.getCode());
         assertFalse(bodyRead.get(), "the supplier must not run for a metadata-only policy");
+        OwnerContentDisclosure.ReadResult<String> masked = disclosure.readOrMask(
+                row, owner.getId(), () -> {
+                    bodyRead.set(true);
+                    return "secret body";
+                });
+        assertTrue(masked.decision().masked());
+        assertEquals("owner_metadata_only", masked.decision().maskedReason());
+        assertNull(masked.content());
+        assertFalse(bodyRead.get(), "readOrMask must not run the body supplier when masked");
         assertEquals(0, ownerAccessAudits());
         assertEquals(0, notices());
     }
@@ -116,7 +129,10 @@ class OwnerDisclosureMergeGateTest extends AbstractReusableIntegrationTest {
         assertEquals(0, ownerAccessAudits());
         assertEquals(0, notices());
 
-        assertEquals("body", disclosure.read(row, owner.getId(), () -> "body"));
+        OwnerContentDisclosure.ReadResult<String> result =
+                disclosure.readOrMask(row, owner.getId(), () -> "body");
+        assertFalse(result.decision().masked());
+        assertEquals("body", result.content());
         assertEquals(1, ownerAccessAudits());
         assertEquals(1, notices());
 
@@ -208,6 +224,8 @@ class OwnerDisclosureMergeGateTest extends AbstractReusableIntegrationTest {
                 () -> disclosure.mayReadBody(row, owner.getId()));
         assertThrows(CpApiException.class,
                 () -> disclosure.read(row, owner.getId(), () -> "body"));
+        assertThrows(CpApiException.class,
+                () -> disclosure.readOrMask(row, owner.getId(), () -> "body"));
         assertEquals(0, ownerAccessAudits());
         assertEquals(0, notices());
     }
@@ -250,27 +268,71 @@ class OwnerDisclosureMergeGateTest extends AbstractReusableIntegrationTest {
         assertEquals(0, notices());
     }
 
-    /**
-     * Self-proving structural probe: if a protected row's body is returned without going through
-     * the disclosure service, neither of the one-read invariants holds. This mirrors the
-     * "controller returns a body field directly" red condition from the card without inventing
-     * a route: a bypass yields 0 audits/notices, which the positive case forbids.
-     */
+    /** Self-proving structural probe for the route -> projection -> disclosure chain. */
     @Test
-    void bypassingTheDisclosureCannotLookLikeAnAllowedOwnerRead() {
-        setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
-        OwnerContentDisclosure.ResourceFact row = fact(target.getId(), agent.getId(), "memory",
-                "memory-direct");
+    void ownerReadRoutesUseTheSingleDisclosureMergePoint() throws IOException {
+        assertMethodContains("agent/AgentPrincipalMemoryController.java", "read",
+                "ownerContentDisclosure.readOrMask");
+        assertMethodContains("scratchpad/ScratchpadController.java", "readOne",
+                "ownerContentDisclosure.readOrMask");
+        assertMethodContains("calendar/CalendarController.java", "readOne",
+                "ownerRead.readOne");
+        assertMethodContains("calendar/CalendarOwnerReadService.java", "readOne",
+                "identity.projectSingle");
+        assertMethodContains("calendar/CalendarIdentitySupport.java", "projectSingle",
+                "ownerDisclosure.readOwnerContent");
+        assertMethodContains("calendaraccess/CalendarOwnerDisclosureAdapter.java",
+                "readOwnerContent", "disclosure.readOrMask");
+    }
 
-        String bypass = "returned without disclosure";
-        assertEquals(0, ownerAccessAudits(),
-                "a direct body return is not evidence of an authorized read");
-        assertEquals(0, notices());
-        assertEquals("body", disclosure.read(row, owner.getId(), () -> "body"),
-                "the only allowed body path must write the evidence");
-        assertEquals(1, ownerAccessAudits());
-        assertEquals(1, notices());
-        assertFalse(bypass.contains("body"));
+    @Test
+    void aDirectBodyReturnFailsTheStructuralGate() {
+        String bypass = """
+                @GetMapping("/{memoryId}")
+                public ResponseEntity<?> read(String memoryId) {
+                    return ResponseEntity.ok(Map.of("content", row.getContent()));
+                }
+                """;
+        assertFalse(ownerReadMethodUsesDisclosure("read", bypass),
+                "a controller returning a body without the disclosure call must turn the gate red");
+    }
+
+    private static void assertMethodContains(String relativeFile, String method,
+                                             String expectedCall) throws IOException {
+        Path source = Path.of("src/main/java/com/cc01cc/p/xihe/cp")
+                .resolve(relativeFile);
+        String sourceText = Files.readString(source);
+        assertTrue(ownerReadMethodUsesDisclosure(method, sourceText),
+                relativeFile + "#" + method + " must use the disclosure merge point");
+        assertTrue(methodBody(sourceText, method).contains(expectedCall),
+                relativeFile + "#" + method + " is missing " + expectedCall);
+    }
+
+    private static boolean ownerReadMethodUsesDisclosure(String method, String source) {
+        String body = methodBody(source, method);
+        return body.contains("readOrMask") || body.contains("readOwnerContent")
+                || body.contains("projectSingle") || body.contains("ownerRead.readOne");
+    }
+
+    private static String methodBody(String source, String method) {
+        int start = source.indexOf(" " + method + "(");
+        if (start < 0) {
+            return "";
+        }
+        int open = source.indexOf('{', start);
+        if (open < 0) {
+            return "";
+        }
+        int depth = 0;
+        for (int index = open; index < source.length(); index++) {
+            char current = source.charAt(index);
+            if (current == '{') {
+                depth++;
+            } else if (current == '}' && --depth == 0) {
+                return source.substring(start, index + 1);
+            }
+        }
+        return "";
     }
 
     private OwnerContentDisclosure.ResourceFact fact(UUID userId, UUID principalId,

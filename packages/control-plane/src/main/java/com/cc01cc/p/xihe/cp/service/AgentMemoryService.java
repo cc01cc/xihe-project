@@ -611,6 +611,28 @@ public class AgentMemoryService {
     }
 
     /**
+     * task-2001: one addressable row for the Agent-owned user partition.
+     *
+     * <p>The path carries the Agent principal, not a target user. Only a live, active
+     * {@code agent_user} row authored for that principal is addressable here; the subject user is
+     * read from the stored row. User-global and Agent-private memory remain on their existing
+     * listing/export faces, so this route cannot turn a client-supplied id into a second owner
+     * tuple.</p>
+     */
+    @Transactional(readOnly = true)
+    public Optional<AgentMemory> findOwnerReadableMemory(UUID principalId, UUID memoryId) {
+        if (principalId == null || memoryId == null) {
+            return Optional.empty();
+        }
+        return memories.findById(memoryId)
+                .filter(memory -> AgentMemory.OWNER_KIND_AGENT_USER.equals(memory.getOwnerKind()))
+                .filter(memory -> principalId.equals(memory.getPrincipalId()))
+                .filter(memory -> memory.getSubjectUserId() != null)
+                .filter(memory -> memory.getDeletedAt() == null)
+                .filter(memory -> AgentMemory.STATE_ACTIVE.equals(memory.getLifecycleState()));
+    }
+
+    /**
      * The read face's status filter (Lead ruling 2026-11-03: "删除" is an archive, and a soft delete
      * without a way to read it back looks like data loss).
      *

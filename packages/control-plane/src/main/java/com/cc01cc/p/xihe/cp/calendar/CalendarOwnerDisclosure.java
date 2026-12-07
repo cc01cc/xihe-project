@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.calendar;
 
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * task-1920/task-2001 boundary: asks whether an Agent Owner may read the body of a row that
@@ -38,4 +39,26 @@ public interface CalendarOwnerDisclosure {
      */
     boolean mayListOwnerMetadata(UUID ownerActorUserId, UUID agentPrincipalId, UUID subjectUserId,
                                  String eventId);
+
+    /**
+     * Single-resource body read through the shared disclosure service. Implementations write the
+     * durable audit row and the owner notice inside the guarded read, and return a masked decision
+     * (with no body) when the four-tier policy refuses.
+     *
+     * <p>A default keeps the port testable for list-only fixtures; production composition
+     * overrides it with the Agent-slice adapter.</p>
+     */
+    default <T> OwnerContentRead<T> readOwnerContent(
+            UUID ownerActorUserId, UUID agentPrincipalId, UUID subjectUserId, String eventId,
+            String reason, String contentPolicy, Supplier<T> contentRead) {
+        return OwnerContentRead.masked("subject_partition_masked");
+    }
+
+    /** Body/decision pair returned by {@link #readOwnerContent}. */
+    record OwnerContentRead<T>(boolean masked, String maskedReason, T content) {
+
+        public static <T> OwnerContentRead<T> masked(String reason) {
+            return new OwnerContentRead<>(true, reason, null);
+        }
+    }
 }

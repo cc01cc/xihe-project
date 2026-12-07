@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
+import com.cc01cc.p.xihe.cp.agent.OwnerContentDisclosure;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
@@ -31,11 +32,14 @@ public class ScratchpadController {
 
     private final ScratchpadService scratchpadService;
     private final RequesterAuthority requesterAuthority;
+    private final OwnerContentDisclosure ownerContentDisclosure;
 
     public ScratchpadController(ScratchpadService scratchpadService,
-                                RequesterAuthority requesterAuthority) {
+                                RequesterAuthority requesterAuthority,
+                                OwnerContentDisclosure ownerContentDisclosure) {
         this.scratchpadService = scratchpadService;
         this.requesterAuthority = requesterAuthority;
+        this.ownerContentDisclosure = ownerContentDisclosure;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -64,8 +68,48 @@ public class ScratchpadController {
         }
     }
 
+    /**
+     * task-2001: one notebook body by persisted id. The target user comes from the notebook row;
+     * only the Agent principal used for the disclosure decision is supplied as authorization
+     * context. The existing self-read routes above remain unchanged.
+     */
     @PreAuthorize("isAuthenticated()")
-    @GetMapping("/read")
+    @GetMapping(value = "/read", params = "notebookId")
+    public ResponseEntity<?> readOne(
+            @RequestParam("notebookId") String notebookId,
+            @RequestParam(value = "agentPrincipalId", required = false) String agentPrincipalId,
+            @RequestParam(value = "reason", required = false) String reason) {
+        try {
+            UUID actor = requireActor();
+            UUID id = parseUuid(notebookId);
+            var notebook = scratchpadService.findReadableNotebook(id)
+                    .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                            "SCRATCHPAD_NOTEBOOK_NOT_FOUND", "Scratchpad notebook not found"));
+            if (!ScratchpadService.OWNER_USER.equals(notebook.getOwnerPrincipalType())) {
+                throw new CpApiException(HttpStatus.NOT_FOUND,
+                        "SCRATCHPAD_NOTEBOOK_NOT_FOUND", "Scratchpad notebook not found");
+            }
+            UUID owner = notebook.getOwnerPrincipalId();
+            UUID agent = owner.equals(actor)
+                    ? actor
+                    : parseRequiredAgent(agentPrincipalId);
+            OwnerContentDisclosure.ResourceFact fact = new OwnerContentDisclosure.ResourceFact(
+                    owner, agent, ScratchpadService.RESOURCE_TYPE, notebookId, reason);
+            OwnerContentDisclosure.ReadResult<Map<String, Object>> disclosure =
+                    ownerContentDisclosure.readOrMask(fact, actor,
+                            () -> scratchpadService.export(ScratchpadService.OWNER_USER, owner));
+            Map<String, Object> view = disclosure.decision().masked()
+                    ? scratchpadService.metadata(ScratchpadService.OWNER_USER, owner)
+                    : disclosure.content();
+            return ResponseEntity.ok(ScratchpadWire.disclosureView(
+                    view, disclosure.decision().masked(), disclosure.decision().maskedReason()));
+        } catch (CpApiException error) {
+            return problem(error);
+        }
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping(value = "/read", params = "!notebookId")
     public ResponseEntity<?> read(
             @RequestParam(value = "mode", required = false, defaultValue = "lines") String mode,
             @RequestParam(value = "fromLine", required = false) Integer fromLine,
@@ -186,6 +230,14 @@ public class ScratchpadController {
                     "Importing a file requires an active workspace context");
         }
         return parseUuid(workspace);
+    }
+
+    private UUID parseRequiredAgent(String value) {
+        if (value == null || value.isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "agentPrincipalId is required when the notebook belongs to another user");
+        }
+        return parseUuid(value);
     }
 
     private static void putIfPresent(Map<String, Object> target, String key, Object value) {

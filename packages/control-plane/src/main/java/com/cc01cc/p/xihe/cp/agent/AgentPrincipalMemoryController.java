@@ -64,15 +64,18 @@ public class AgentPrincipalMemoryController {
     private final AgentMemoryService agentMemoryService;
     private final AgentMemoryWriteAuthorizer memoryWriteAuthorizer;
     private final MemoryExportService memoryExportService;
+    private final OwnerContentDisclosure ownerContentDisclosure;
 
     public AgentPrincipalMemoryController(AgentPrincipalService agentPrincipalService,
                                           AgentMemoryService agentMemoryService,
                                           AgentMemoryWriteAuthorizer memoryWriteAuthorizer,
-                                          MemoryExportService memoryExportService) {
+                                          MemoryExportService memoryExportService,
+                                          OwnerContentDisclosure ownerContentDisclosure) {
         this.agentPrincipalService = agentPrincipalService;
         this.agentMemoryService = agentMemoryService;
         this.memoryWriteAuthorizer = memoryWriteAuthorizer;
         this.memoryExportService = memoryExportService;
+        this.ownerContentDisclosure = ownerContentDisclosure;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -142,6 +145,33 @@ public class AgentPrincipalMemoryController {
             AgentMemory saved = agentMemoryService.update(new AgentMemoryService.MemoryUpdate(
                     principal, workspace, memory, content, pinned, actor));
             return ResponseEntity.ok(AgentMemoryWire.envelope(saved));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-2001: the single-memory body read. The path names the Agent whose partition authored
+     * the row; the data subject is loaded from the persisted row, never from the request. The
+     * body is returned only after {@link OwnerContentDisclosure} evaluates the four-tier policy.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{memoryId}")
+    public ResponseEntity<?> read(@PathVariable("principalId") String principalId,
+                                  @PathVariable("memoryId") String memoryId,
+                                  @RequestParam(value = "reason", required = false) String reason) {
+        try {
+            UUID principal = parseUuid(principalId);
+            UUID memory = parseUuid(memoryId);
+            AgentMemory row = agentMemoryService.findOwnerReadableMemory(principal, memory)
+                    .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
+                            "MEMORY_NOT_FOUND", "Memory entry not found"));
+            OwnerContentDisclosure.ResourceFact fact = new OwnerContentDisclosure.ResourceFact(
+                    row.getSubjectUserId(), principal, "memory", memoryId, reason);
+            OwnerContentDisclosure.ReadResult<AgentMemory> disclosure =
+                    ownerContentDisclosure.readOrMask(fact, currentUserId(), () -> row);
+            return ResponseEntity.ok(Map.of("memory",
+                    AgentMemoryWire.toDisclosureView(row, disclosure.decision())));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }

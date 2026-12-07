@@ -186,6 +186,30 @@ final class ScratchpadWire {
     }
 
     /**
+     * task-2001 single-document projection. A masked notebook keeps its identity and revision
+     * but never carries Markdown; the stable reason is present so the row is visibly restricted
+     * rather than mistaken for an empty document.
+     */
+    static Map<String, Object> disclosureView(
+            Map<String, Object> view, boolean masked, String maskedReason) {
+        Map<String, Object> result = new LinkedHashMap<>(view);
+        result.put("masked", masked);
+        result.put("maskedReason", masked ? maskedReason : null);
+        if (masked) {
+            result.put("bodyMarkdown", "");
+            // The metadata view derives line/paragraph/byte counts from the Markdown. Those are
+            // still body-derived facts, so a masked row must not expose them either.
+            result.put("status", Map.of(
+                    "lines", 0,
+                    "nonEmptyLines", 0,
+                    "paragraphs", 0,
+                    "codePoints", 0,
+                    "utf8Bytes", 0));
+        }
+        return result;
+    }
+
+    /**
      * A principal that has never written has an empty notebook. The owner still comes from the
      * caller's derived identity, never from a guessed default.
      */

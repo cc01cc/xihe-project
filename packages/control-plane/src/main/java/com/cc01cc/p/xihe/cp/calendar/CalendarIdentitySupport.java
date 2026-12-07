@@ -281,15 +281,64 @@ public class CalendarIdentitySupport {
         CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
                 objectMapper, row.getVisibilityOverride());
         CalendarAccess.Decision decision = access.resolve(actor, calendar, override, reason);
-        ProjectionAccess granted = subjectProjection(actor, row, calendar, decision, reason);
+        ProjectionAccess granted = subjectMetadataProjection(actor, row, decision);
         if (granted.masked()) {
-            return row.toView(
-                    null, null, List.of(), List.of(), null, null, null, false, null, null,
-                    true, granted.reason(), decision.effective());
+            return maskedView(row, decision, granted.reason());
         }
         if (granted.hidden()) {
             return null;
         }
+        return visibleView(row, decision);
+    }
+
+    /**
+     * task-2001 single-resource read: metadata visibility is checked first, then the body goes
+     * through the disclosure port, which writes exactly one audit row and one notice before the
+     * supplier runs. This is the only calendar path that may cross another subject partition with
+     * the four-tier policy; list projection above stays metadata-only.
+     */
+    public EventView projectSingle(UUID actor, CalendarEvent row, String reason) {
+        requireStoredActualSource(row.getActualSource());
+        CalendarSubject calendar = calendars.findById(row.getCalendarId())
+                .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "CALENDAR_DATA_INVALID", "Calendar row is missing"));
+        CalendarVisibility.Override override = CalendarVisibility.fromOverrideJson(
+                objectMapper, row.getVisibilityOverride());
+        CalendarAccess.Decision decision = access.resolve(actor, calendar, override, reason);
+        UUID subject = row.getSubjectUserId();
+        if (subject == null || subject.equals(actor) || decision.breakGlass()) {
+            return visibleView(row, decision);
+        }
+        if (!decision.owner()) {
+            return null;
+        }
+        UUID agentPrincipalId = row.getCreatedByAgentPrincipalId();
+        if (agentPrincipalId == null) {
+            return maskedView(row, decision, "subject_partition_masked");
+        }
+        CalendarAgentLookup.AgentRef author = principals.find(agentPrincipalId).orElse(null);
+        if (author == null || author.ownerUserId() == null) {
+            return maskedView(row, decision, "subject_partition_masked");
+        }
+        String eventId = row.getId().toString();
+        if (!ownerDisclosure.mayListOwnerMetadata(author.ownerUserId(), agentPrincipalId,
+                subject, eventId)) {
+            return null;
+        }
+        CalendarOwnerDisclosure.OwnerContentRead<EventView> read =
+                ownerDisclosure.readOwnerContent(author.ownerUserId(), agentPrincipalId, subject,
+                        eventId, reason, author.contentVisibilityPolicy(),
+                        () -> visibleView(row, decision));
+        if (read == null || read.masked()) {
+            String maskedReason = read == null ? "subject_partition_masked" : read.maskedReason();
+            return maskedView(row, decision, maskedReason);
+        }
+        return read.content() == null
+                ? maskedView(row, decision, "subject_partition_masked")
+                : read.content();
+    }
+
+    private EventView visibleView(CalendarEvent row, CalendarAccess.Decision decision) {
         CalendarVisibility.Projection projection = CalendarVisibility.project(
                 decision.effective(), decision.owner() || decision.breakGlass());
         if (!projection.eventRowVisible()) {
@@ -314,15 +363,21 @@ public class CalendarIdentitySupport {
                 decision.effective());
     }
 
+    private EventView maskedView(CalendarEvent row, CalendarAccess.Decision decision,
+                                 String maskedReason) {
+        return row.toView(
+                null, null, List.of(), List.of(), null, null, null, false, null, null,
+                true, maskedReason, decision.effective());
+    }
+
     /**
      * D-2005/D-2007: a row parked in another human's subject partition is never "owner visible"
      * just because the viewer owns the Agent. The row stays listed (a calendar is not supposed to
      * silently shrink), but its body is metadata unless the Agent's four-tier policy lets this
      * Owner read it. The subject itself and any non-Owner/other member do not see the row at all.
      */
-    private ProjectionAccess subjectProjection(UUID actor, CalendarEvent row,
-                                               CalendarSubject calendar,
-                                               CalendarAccess.Decision decision, String reason) {
+    private ProjectionAccess subjectMetadataProjection(UUID actor, CalendarEvent row,
+                                                       CalendarAccess.Decision decision) {
         UUID subject = row.getSubjectUserId();
         if (subject == null || subject.equals(actor)) {
             return ProjectionAccess.visible();
@@ -351,10 +406,7 @@ public class CalendarIdentitySupport {
         if (!listed) {
             return ProjectionAccess.hiddenSubject();
         }
-        boolean granted = ownerDisclosure.mayReadOwnerContent(author.ownerUserId(),
-                agentPrincipalId, subject, eventId, reason, author.contentVisibilityPolicy());
-        return granted ? ProjectionAccess.visible()
-                : ProjectionAccess.masked("subject_partition_masked");
+        return ProjectionAccess.masked("subject_partition_masked");
     }
 
     private record ProjectionAccess(boolean masked, boolean hidden, String reason) {
