@@ -138,6 +138,13 @@ async function sendCompletion(response, provider, requestBody) {
         Connection: "keep-alive",
     });
 
+    if (
+        (effectiveMode === "success" || effectiveMode === "mock") &&
+        sendScratchpadPrivacyCompletion(response, requestBody)
+    ) {
+        return;
+    }
+
     if (effectiveMode === "spawn_agent") {
         sendSpawnAgentCompletion(response, requestBody);
         return;
@@ -255,6 +262,97 @@ async function sendCompletion(response, provider, requestBody) {
         await new Promise((resolve) => setTimeout(resolve, 30));
     }
     response.end("data: [DONE]\n\n");
+}
+
+function sendScratchpadPrivacyCompletion(response, requestBody) {
+    const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [];
+    const lastUser = messages.toReversed().find((message) => message.role === "user");
+    const text = typeof lastUser?.content === "string" ? lastUser.content : "";
+    const lastMessage = messages.at(-1) ?? {};
+    const write = text.match(/XIHE-E2E-SCRATCHPAD-WRITE\s+([A-Za-z0-9_-]+)/);
+    if (write) {
+        if (lastMessage.role === "tool") {
+            writeText(response, "SCRATCHPAD_WRITE_DONE");
+        } else {
+            const revision = scratchpadRevisionFrom(messages);
+            writeToolCall(response, `call-scratchpad-write-${write[1]}`, "scratchpad_append", {
+                revision,
+                operationKey: `e2e-append-${write[1]}`,
+                body: `E2E_PRIVATE_NOTE_BODY_${write[1]}`,
+            });
+        }
+        response.end("data: [DONE]\n\n");
+        return true;
+    }
+
+    const read = text.match(/XIHE-E2E-SCRATCHPAD-READ\s+([A-Za-z0-9_-]+)/);
+    if (read) {
+        if (lastMessage.role === "tool") {
+            const found = JSON.stringify(messages).includes(`E2E_PRIVATE_NOTE_BODY_${read[1]}`);
+            writeText(response, found ? "SCRATCHPAD_READ_CONFIRMED" : "SCRATCHPAD_READ_MISSING");
+        } else {
+            writeToolCall(response, `call-scratchpad-read-${read[1]}`, "scratchpad_read", {
+                mode: "lines",
+                maxLines: 50,
+            });
+        }
+        response.end("data: [DONE]\n\n");
+        return true;
+    }
+
+    const check = text.match(/XIHE-E2E-SCRATCHPAD-CHECK\s+([A-Za-z0-9_-]+)/);
+    if (check) {
+        const leaked = JSON.stringify(messages).includes(`E2E_PRIVATE_NOTE_BODY_${check[1]}`);
+        writeText(response, leaked ? "SCRATCHPAD_CONTEXT_LEAK" : "SCRATCHPAD_CONTEXT_CLEAR");
+        response.end("data: [DONE]\n\n");
+        return true;
+    }
+    return false;
+}
+
+/** Recover the latest notebook revision visible in this turn's tool output (0 on a fresh run). */
+function scratchpadRevisionFrom(messages) {
+    for (const message of messages.toReversed()) {
+        if (message.role !== "tool" || typeof message.content !== "string") continue;
+        try {
+            const parsed = JSON.parse(message.content);
+            if (typeof parsed?.revision === "number" && parsed.revision >= 0) {
+                return parsed.revision;
+            }
+        } catch {
+            // Non-JSON tool output is not a notebook envelope; keep scanning.
+        }
+    }
+    return 0;
+}
+
+function writeText(response, content) {
+    response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+}
+
+function writeToolCall(response, id, name, args) {
+    response.write(
+        `data: ${JSON.stringify({
+            choices: [
+                {
+                    delta: {
+                        tool_calls: [
+                            {
+                                index: 0,
+                                id,
+                                type: "function",
+                                function: { name, arguments: JSON.stringify(args) },
+                            },
+                        ],
+                    },
+                    finish_reason: null,
+                },
+            ],
+        })}\n\n`,
+    );
+    response.write(
+        `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "tool_calls" }] })}\n\n`,
+    );
 }
 
 /**

@@ -134,6 +134,159 @@ describe("fake-llm-server（fixture 自测）", () => {
         assert.ok(text.includes("data: [DONE]"), "SSE 必须以 [DONE] 结束");
     });
 
+    it("scratchpad privacy markers: explicit tool output is observable, fresh-session prompt is clear", async () => {
+        const token = "fixture-note-123";
+        const marker = `XIHE-E2E-SCRATCHPAD-WRITE ${token}`;
+        const body = {
+            model: "fake-openai",
+            stream: true,
+            messages: [{ role: "user", content: marker }],
+        };
+        const writeResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+        });
+        assert.equal(writeResponse.status, 200);
+        const writeEvents = parseSseEvents(await writeResponse.text());
+        const writeCall = writeEvents[0]?.choices?.[0]?.delta?.tool_calls?.[0];
+        assert.equal(writeCall?.function?.name, "scratchpad_append");
+        assert.deepEqual(JSON.parse(writeCall.function.arguments), {
+            revision: 0,
+            operationKey: `e2e-append-${token}`,
+            body: `E2E_PRIVATE_NOTE_BODY_${token}`,
+        });
+
+        const writeFollowUp = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ...body,
+                messages: [
+                    ...body.messages,
+                    { role: "assistant", tool_calls: [writeCall] },
+                    {
+                        role: "tool",
+                        tool_call_id: writeCall.id,
+                        content: JSON.stringify({
+                            revision: 1,
+                            body: `E2E_PRIVATE_NOTE_BODY_${token}`,
+                        }),
+                    },
+                ],
+            }),
+        });
+        assert.match(await writeFollowUp.text(), /SCRATCHPAD_WRITE_DONE/u);
+
+        const retryBody = {
+            ...body,
+            messages: [
+                ...body.messages,
+                { role: "assistant", tool_calls: [writeCall] },
+                {
+                    role: "tool",
+                    tool_call_id: writeCall.id,
+                    content: JSON.stringify({
+                        revision: 1,
+                        body: `E2E_PRIVATE_NOTE_BODY_${token}`,
+                    }),
+                },
+                { role: "user", content: marker },
+            ],
+        };
+        const retryAfterWriteResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(retryBody),
+        });
+        const retryCall = parseSseEvents(await retryAfterWriteResponse.text())[0]?.choices?.[0]
+            ?.delta?.tool_calls?.[0];
+        assert.equal(retryCall?.function?.name, "scratchpad_append");
+        assert.equal(JSON.parse(retryCall.function.arguments).revision, 1);
+
+        const readMarker = `XIHE-E2E-SCRATCHPAD-READ ${token}`;
+        const readResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...body, messages: [{ role: "user", content: readMarker }] }),
+        });
+        const readCall = parseSseEvents(await readResponse.text())[0]?.choices?.[0]?.delta
+            ?.tool_calls?.[0];
+        assert.equal(readCall?.function?.name, "scratchpad_read");
+        assert.deepEqual(JSON.parse(readCall.function.arguments), {
+            mode: "lines",
+            maxLines: 50,
+        });
+
+        const readFollowUp = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ...body,
+                messages: [
+                    { role: "user", content: readMarker },
+                    { role: "assistant", tool_calls: [readCall] },
+                    {
+                        role: "tool",
+                        tool_call_id: readCall.id,
+                        content: JSON.stringify({ body: `E2E_PRIVATE_NOTE_BODY_${token}` }),
+                    },
+                ],
+            }),
+        });
+        assert.match(await readFollowUp.text(), /SCRATCHPAD_READ_CONFIRMED/u);
+
+        const checkResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ...body,
+                messages: [
+                    { role: "system", content: "New session; no prior note context." },
+                    { role: "user", content: `XIHE-E2E-SCRATCHPAD-CHECK ${token}` },
+                ],
+            }),
+        });
+        assert.match(await checkResponse.text(), /SCRATCHPAD_CONTEXT_CLEAR/u);
+
+        const leakControlResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ...body,
+                messages: [
+                    {
+                        role: "system",
+                        content: `Injected E2E_PRIVATE_NOTE_BODY_${token}`,
+                    },
+                    { role: "user", content: `XIHE-E2E-SCRATCHPAD-CHECK ${token}` },
+                ],
+            }),
+        });
+        assert.match(await leakControlResponse.text(), /SCRATCHPAD_CONTEXT_LEAK/u);
+    });
+
     it("错误/边界：无 token 401、跨 provider 401、未知路径 404、坏 JSON 400", async () => {
         const unauthorized = await fetch(`${base}/models`);
         assert.equal(unauthorized.status, 401);
@@ -161,3 +314,10 @@ describe("fake-llm-server（fixture 自测）", () => {
         assert.match(JSON.stringify(await badJson.json()), /invalid JSON/);
     });
 });
+
+function parseSseEvents(text) {
+    return text
+        .split(/\r?\n/u)
+        .filter((line) => line.startsWith("data: ") && line !== "data: [DONE]")
+        .map((line) => JSON.parse(line.slice("data: ".length)));
+}
