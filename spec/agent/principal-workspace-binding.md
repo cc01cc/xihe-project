@@ -17,14 +17,16 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 
 - 授权模型 canonical（grant/路径交集/派生规则正文）归 `spec/security/principal-workspace-scope.md`（PLAN-0407）。
 - 不修改 PLAN-0387 active `spec/agent/role-scope-binding.md` 与 Session 生命周期 SPEC。
-- fork 创建/分支上下文归 PLAN-0409/0410；`agent-templates` config-layer writes、独立 `CREATE_TEMPLATE` 授权/审计和 `approval-policy.askActionClasses` Settings 字段归 PLAN-0374 T3.1b；principal 创建/管理表单归 T3.3。Agent 自助 `CREATE_ACCOUNT/CREATE_TEMPLATE` 与多层审批后置。
+- fork 创建/分支上下文归 PLAN-0409/0410；独立 `agent_templates` 表、`CREATE_TEMPLATE` 授权/审计与
+  `approval-policy.askActionClasses` Settings 字段归 PLAN-0374 T3.1b；principal 创建/管理表单归 T3.3。
+  Agent 自助 `CREATE_ACCOUNT/CREATE_TEMPLATE` 与多层审批后置。
 
 ## 静态模型
 
 | 实体 | 关键字段 | 约束 |
 |---|---|---|
 | `agent_principals` | `id, name, origin, template_id?, template_snapshot?, created_by_user_id, agent_owner_user_id, accepts_delegation, disabled_at` | 主体稳定；创建来源不等于 Owner；新建冻结配置 |
-| `agent-templates`（config 域） | `templates[].roleId` 引用同层 `roles[]` | 一个模板可建多个 principal；修改不回溯既有 snapshot；不存 provider secret |
+| `agent_templates`（独立表） | `preset_id` 引用同 scope 的 `agent_template_presets`；`scope` 取 `instance / workspace-default / user / workspace` | 一个模板可建多个 principal；修改不回溯既有 snapshot；不存 provider secret |
 | `sessions` | `agent_permissions_snapshot JSONB NULL` | 会话身份由 `session_participants` PRIMARY 承载；`agent_principal_id` 已由 V133 删除。snapshot 是 PRIMARY 绑定时刻冻结的 instance cap；Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
 | `workspace_agents` | PK `(principal_id, workspace_id)`，`permissions_snapshot JSONB NOT NULL`，双 FK RESTRICT | 该 Workspace 的 binding cap；principal grants 子集 |
 
@@ -95,7 +97,7 @@ D-2002 重新解析；模板来源或被复制 Agent 的 Owner 不自动继承�
 守卫是系统资产的**模板**，分类由 `template_kind` 承载，能力由 `default_grants`
 定义，触发由 `hooks` 的 `advisors[].on` 决定；模板本身不授予额外权限，也不创建
 principal。四类模板（`decision_guard`、`context_guard`、`tool_guard`、`skill_guard`）
-在实例层 `agent-config` 的 `templates` 文档内 seed，ID 固定，旧 `守卫 Guard`
+在实例层 `agent_templates` 表内 seed，ID 固定，旧 `守卫 Guard`
 模板 ID 已退役且不复活。
 
 每个模板附带只读投影 `trigger_subscriptions`，其事件闭集为

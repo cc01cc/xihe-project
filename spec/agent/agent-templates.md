@@ -54,4 +54,6 @@ POST   /api/v1/agent-principals/{principalId}/save-as-template
 ```
 
 `GET /agent-templates?layer=` 的返回仍为 `{layer, workspaceId, templates[]}`；
-`templates[]` 行保留旧字段并新增 `scope`、`version`、`status`。
+行字段以 `AgentTemplateView` 为准：除 `id/name/description/systemPrompt/toolMode/presetId`
+之外还携带 `scope/scopeId/category/template_kind/version/status/createdFrom/sourcePrincipalId/createdBy/createdAt/updatedAt`，
+以及可空配置文档 `modelIntent/allowedTools/allowedSkills/hooks/contextPolicy/delegationPolicy/defaultGrants`。
