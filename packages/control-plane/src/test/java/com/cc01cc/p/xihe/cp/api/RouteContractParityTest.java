@@ -185,24 +185,9 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         // silently documenting it in a parallel contract file.
         KNOWN_GAPS.put("/api/v1/harness/imports", "task-1819");
 
-        // task-2010 (D-2006): the single-notebook surface is live in CP while the contract owner
-        // (task-2009 B2) has not opened the scratchpad window yet. The retired multi-note paths are
-        // the mirrored half of the same debt: still documented, no longer served. Delete all twelve
-        // entries when task-2009 lands the notebook contract and drops the /notes paths.
-        // Keys are shapes (no METHOD): see notExempt/intersectShapes.
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/export", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/read", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/{}/admin-read", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/append", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/clear", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/import", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notebook/replace-range", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notes", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}/recover", "task-2009");
-        KNOWN_GAPS.put("/api/v1/scratchpad/notes/{}/admin-read", "task-2009");
-
+        // task-2010 (D-2006) + task-2009 B2: the single-notebook surface is now both served and
+        // documented, and the retired multi-note paths are neither. The twelve shape entries that
+        // carried this debt were deleted in f0e0663c6; do not re-add them without a served route.
         // task-2021: the calendar management/break-glass surface lands before task-2009 opens the
         // contract window for the calendar surface. Remove these four entries in that batch.
         KNOWN_GAPS.put("/api/v1/calendar/calendars", "task-2021");
