@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page, type Response } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../../timeouts";
 import { isSessionCreateRequest } from "./agent-principal";
 import {
@@ -266,6 +266,29 @@ export async function readFirstRunAdministrator(
     const acknowledged = await acknowledgeResponse;
     await ledger.record("first-run-acknowledge", acknowledged);
     expect(acknowledged.status(), ledger.describe("first-run-acknowledge")).toBe(200);
+    // task-1940: the entry guard skips its own status probe after the ACK, so the
+    // post-ACK state must be observed here. Use 127.0.0.1, not localhost: ::1 does
+    // not satisfy FirstRunLocalAccess.isLoopbackAddress's numeric-literal check.
+    const postAckStatusUrl = `http://127.0.0.1:${process.env.XIHE_CP_PORT}/api/v1/bootstrap/first-run-account/status`;
+    const postAckStatus = await request.get(postAckStatusUrl, { timeout: LONG_TIMEOUT_MS });
+    const postAckBody = await postAckStatus.text();
+    expect(postAckStatus.status(), `post-ACK first-run status: ${postAckBody}`).toBe(200);
+    const postAckJson = JSON.parse(postAckBody) as { pending?: boolean };
+    expect(postAckJson.pending, "post-ACK first-run status must report pending=false").toBe(false);
+    await test.info().attach("first-run-status-after-ack.json", {
+        body: Buffer.from(
+            JSON.stringify(
+                {
+                    url: postAckStatusUrl,
+                    status: postAckStatus.status(),
+                    body: postAckJson,
+                },
+                null,
+                2,
+            ),
+        ),
+        contentType: "application/json",
+    });
     await expect(page.locator("#identifier")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     return { identifier, password };
 }

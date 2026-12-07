@@ -7,6 +7,8 @@ import {
     type TestInfo,
 } from "@playwright/test";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../../timeouts";
+import fs from "node:fs";
+import path from "node:path";
 import { generateE2EPassword } from "./password";
 import { chooseWorkspacePrincipalById, isSessionCreateRequest } from "./agent-principal";
 
@@ -362,8 +364,17 @@ export async function expectAssistantReply(
         visibilityReadout ??= await readVisibility();
         const captureId = test.info().attachments.length + 1;
 
+        const visibilityJson = Buffer.from(JSON.stringify(visibilityReadout, null, 2));
+        const outputDir = process.env.XIHE_MOCK_OUTPUT_DIR?.trim();
+        if (outputDir) {
+            fs.mkdirSync(outputDir, { recursive: true });
+            fs.writeFileSync(
+                path.join(outputDir, `assistant-reply-visibility-${captureId}.json`),
+                visibilityJson,
+            );
+        }
         await test.info().attach(`assistant-reply-visibility-${captureId}.json`, {
-            body: Buffer.from(JSON.stringify(visibilityReadout, null, 2)),
+            body: visibilityJson,
             contentType: "application/json",
         });
         await test.info().attach(`assistant-reply-visibility-${captureId}.png`, {
