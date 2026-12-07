@@ -57,8 +57,8 @@
     }
   },
   "migrationInventory": {
-    "count": 266,
-    "latest": "V283__task1931_memory_injection_optout.sql",
+    "count": 268,
+    "latest": "V285__task1840_harness_history_atoms.sql",
     "liveTableCount": 153,
     "retiredTableCount": 13,
     "renameCount": 8,
@@ -1141,6 +1141,14 @@
       {
         "name": "V283__task1931_memory_injection_optout.sql",
         "sha256": "518a9b5ba8835bb22af36eb684914f4f5397f412e11d1e3ed183a3f86bcf10e4"
+      },
+      {
+        "name": "V284__task1991_provider_connection_proxy.sql",
+        "sha256": "bab3d1dd168d1f267a1b6d6940f1be7d0784dcca7e3e19b7a90b2719802524d7"
+      },
+      {
+        "name": "V285__task1840_harness_history_atoms.sql",
+        "sha256": "19ac67b8edfe85690994ff63db8ff2173ac9158c45414ef865c4530d5b13577d"
       }
     ]
   },
@@ -1278,7 +1286,7 @@
       "status": "observed-gap",
       "observed": "DEV-019 still says 53 business tables, Agent-created document_chunks and 1536 dimensions.",
       "exactPath": "docs/i18n/zh-Hans/DEV-019-database-schema.md",
-      "currentFact": "266 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
+      "currentFact": "268 Flyway files produce 153 contract tables plus flyway_schema_history; V235 creates document_chunks in CP with dimension 768.",
       "followUp": "Docs owner must refresh DEV-019; this contract does not edit it."
     },
     {
