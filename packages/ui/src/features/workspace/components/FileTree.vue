@@ -105,6 +105,8 @@ const displayTree = computed((): FileNode[] => {
 const selectedPath = computed<FileNode | undefined>(() => {
     const active = ws.activeFilePath ?? ws.activeDirPath;
     if (!active) return undefined;
+    const activeRootId = ws.activeFilePath ? ws.activeFileRootId : ws.activeDirRootId;
+    if (props.rootId && activeRootId && props.rootId !== activeRootId) return undefined;
     // 必须传**节点对象**而不是路径字符串：reka 的 `selectedKeys` 是
     // `props.getKey(modelValue)`（`TreeRoot.js:2936`），而这里的 `getKey` 是
     // `(node) => node.path` ⇒ 传字符串会变成 `getKey("a.ts")` = `undefined`，

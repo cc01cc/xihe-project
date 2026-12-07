@@ -34,7 +34,14 @@ import { i18n } from "../../../i18n";
  */
 
 type NestedRepo = { path: string; type: string; declared: boolean };
-type RootRow = { id: string; alias: string | null; position: number; path?: string | null };
+type RootRow = {
+    id: string;
+    alias: string | null;
+    position: number;
+    path?: string | null;
+    access: "read" | "write";
+    default: boolean;
+};
 
 const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
     wsStub: {
@@ -45,6 +52,10 @@ const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
         rootTrees: new Map<string, { loaded: boolean; nodes: unknown[] }>(),
         rootTreeState: () => ({ loading: false, loaded: true, nodes: [], error: null }),
         isRootExpanded: () => false,
+        defaultWorkingRootId: "workspace-a" as string | null,
+        defaultRootHostPath: null as string | null,
+        rootBlockReason: null as "no-roots" | "no-default" | "default-missing" | null,
+        rootSelectionBlocked: false,
         primaryRootId: null as string | null,
         primaryRootPath: null as string | null,
         activeFilePath: null as string | null,
@@ -364,6 +375,8 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
             id: `root-${i}`,
             alias: null,
             position: i,
+            access: "write" as const,
+            default: i === 0,
         }));
         const sixteen = mountPanel();
         await flushPromises();
@@ -373,6 +386,8 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
             id: `root-${i}`,
             alias: null,
             position: i,
+            access: "write" as const,
+            default: i === 0,
         }));
         const seventeen = mountPanel();
         await flushPromises();
@@ -385,15 +400,36 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
         // branch) out of the way; FileTree itself is stubbed.
         wsStub.fileTree = [{ name: "a.txt", path: "a.txt" }];
         wsStub.workspaceRoots = [
-            { id: "workspace-a", alias: null, position: 0, path: null },
-            { id: "root-1", alias: null, position: 1, path: "vendor/lib" },
-            { id: "root-2", alias: "工具", position: 2, path: "tools/lib" },
+            {
+                id: "workspace-a",
+                alias: null,
+                position: 0,
+                path: null,
+                access: "write",
+                default: true,
+            },
+            {
+                id: "root-1",
+                alias: null,
+                position: 1,
+                path: "vendor/lib",
+                access: "write",
+                default: false,
+            },
+            {
+                id: "root-2",
+                alias: "工具",
+                position: 2,
+                path: "tools/lib",
+                access: "write",
+                default: false,
+            },
         ];
         const wrapper = mountPanel();
         await flushPromises();
 
         const headers = wrapper
-            .findAll('[data-testid="workspace-tree-root-header"]')
+            .findAll('[data-testid="workspace-tree-root-label"]')
             .map((header) => header.text());
         expect(headers).toHaveLength(3);
         // Path beats alias (the two `lib` roots must stay distinguishable — B12).

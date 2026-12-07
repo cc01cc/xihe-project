@@ -8,11 +8,12 @@ const { t } = useI18n();
 defineProps<{
     openFiles: OpenFile[];
     activePath: string | null;
+    activeRootId?: string | null;
 }>();
 
 const emit = defineEmits<{
-    select: [path: string];
-    close: [path: string];
+    select: [path: string, rootId?: string];
+    close: [path: string, rootId?: string];
 }>();
 </script>
 
@@ -23,23 +24,27 @@ const emit = defineEmits<{
     >
         <div
             v-for="file in openFiles"
-            :key="file.path"
+            :key="`${file.rootId ?? ''}:${file.path}`"
             role="tab"
-            :aria-selected="file.path === activePath"
+            :aria-selected="
+                file.path === activePath && (file.rootId ?? null) === (activeRootId ?? null)
+            "
             tabindex="0"
             class="flex items-center gap-1.5 px-3 py-1.5 text-xs border-r hover:bg-accent/50 transition-colors shrink-0 cursor-pointer"
             :class="
-                file.path === activePath ? 'bg-background font-medium' : 'text-muted-foreground'
+                file.path === activePath && (file.rootId ?? null) === (activeRootId ?? null)
+                    ? 'bg-background font-medium'
+                    : 'text-muted-foreground'
             "
-            @click="emit('select', file.path)"
-            @keydown.enter="emit('select', file.path)"
+            @click="emit('select', file.path, file.rootId)"
+            @keydown.enter="emit('select', file.path, file.rootId)"
         >
             <span>{{ file.modified ? "●" : "" }}</span>
             <span class="truncate max-w-24">{{ file.name }}</span>
             <button
                 class="ml-1 p-0.5 rounded hover:bg-accent hover:text-foreground"
                 :aria-label="t('common.closeTab')"
-                @click.stop="emit('close', file.path)"
+                @click.stop="emit('close', file.path, file.rootId)"
             >
                 <X class="size-3" aria-hidden="true" />
             </button>

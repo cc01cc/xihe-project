@@ -27,6 +27,7 @@ import ToolDescriptorsView from "@/views/resources/ToolDescriptorsView.vue";
 import SessionConfigEditor from "./SessionConfigEditor.vue";
 import type { SessionConfigSnapshotView } from "@/lib/sessionConfigEditor";
 import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
+import WorkingRootSection from "./WorkingRootSection.vue";
 
 /**
  * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
@@ -488,6 +489,16 @@ async function reloadParticipants(): Promise<void> {
             data-testid="session-settings-expanded"
             class="divide-y divide-border"
         >
+            <SettingsSectionCard
+                :title="t('sessionSettings.workingRootTitle')"
+                :description="t('sessionSettings.workingRootSectionDescription')"
+                variant="nested"
+                :padded="false"
+                data-testid="session-settings-section-working-root"
+            >
+                <WorkingRootSection :session-id="sessionId" />
+            </SettingsSectionCard>
+
             <SettingsSectionCard
                 :title="t('sessionSettings.isolationTitle')"
                 variant="nested"

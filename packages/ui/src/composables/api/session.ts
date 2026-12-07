@@ -21,6 +21,10 @@ export interface SessionBindingPatch {
     contextTemplateId?: string;
     contextTemplateVersion?: number;
     confirmedTypeChange?: boolean;
+    /** task-2088: set the explicit Session working-root override. */
+    workingRootId?: string | null;
+    /** task-2088: clear the explicit override so later Runs inherit the Workspace default. */
+    clearWorkingRoot?: boolean;
 }
 export interface ApiSessionBranch {
     branchId: string;

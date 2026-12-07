@@ -46,6 +46,12 @@ export interface Session {
     contextTemplateLayer?: "instance" | "user" | "workspace" | null;
     contextTemplateId?: string | null;
     contextTemplateVersion?: number | null;
+    /** task-2088: explicit Session override; null means inherit the Workspace default. */
+    workingRootId?: string | null;
+    /** task-2088: current effective root for the next Run; detail projection only. */
+    effectiveWorkingRootId?: string | null;
+    /** task-2088: where the effective root came from; detail projection only. */
+    workingRootSource?: "workspace_default" | "session_override" | null;
     context?: SessionContext;
 }
 
@@ -1419,6 +1425,8 @@ export interface WorkspaceEvent {
 
 export interface OpenFile {
     path: string;
+    /** task-2091: owning declared root. Relative paths are only unique inside one root. */
+    rootId?: string;
     name: string;
     content: string;
     originalContent: string;

@@ -136,9 +136,8 @@ export {
 } from "../lib/fileOpError";
 
 /**
- * PLAN-0639 M2 (design §5 candidate ①): per-root lazy tree state for secondary roots
- * of a multi-root workspace. The primary root keeps living in `fileTree` with the
- * pre-M2 load/refresh machinery; secondary roots are loaded on selection only.
+ * task-2091: per-root lazy tree state. The Workspace default root keeps living in
+ * `fileTree`; every other declared root is loaded on selection only.
  */
 export interface RootTreeState {
     nodes: FileNode[];
@@ -149,6 +148,45 @@ export interface RootTreeState {
 
 function emptyRootTreeState(): RootTreeState {
     return { nodes: [], loaded: false, loading: false, error: null };
+}
+
+/** task-2091: relative paths are only unique inside one declared root. */
+export function openFileKey(
+    rootId: string | null | undefined,
+    path: string,
+    defaultRootId?: string | null,
+): string {
+    if (!rootId || rootId === defaultRootId) return path;
+    return `${rootId}\u0000${path}`;
+}
+
+/**
+ * task-2091: when the parent is the Workspace default root, the wire path of any
+ * nested declared root is workspace-relative, so that subtree must not be mounted a
+ * second time under the parent group. Other parents do not expose a derivable
+ * relative path; they are left untouched rather than guessed.
+ */
+export function pruneNestedRootNodes(
+    nodes: FileNode[],
+    parentRootId: string | null,
+    roots: readonly ApiWorkspaceRoot[],
+): FileNode[] {
+    const parent = roots.find((root) => root.id === parentRootId);
+    if (!parent || parent.path) return nodes;
+    const nested = new Set(
+        roots
+            .filter((root) => root.id !== parent.id && !!root.path)
+            .map((root) => (root.path ?? "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")),
+    );
+    if (nested.size === 0) return nodes;
+    const walk = (input: FileNode[], prefix: string): FileNode[] =>
+        input.flatMap((node) => {
+            const path = prefix ? `${prefix}/${node.name}` : node.name;
+            if (nested.has(path)) return [];
+            const children = node.children ? walk(node.children, path) : undefined;
+            return [{ ...node, ...(children ? { children } : {}) }];
+        });
+    return walk(nodes, "");
 }
 
 export const useWorkspaceStore = defineStore("workspace", () => {
@@ -224,7 +262,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
          * null = 还没加载过树。
          */
         treeLoadedAt = ref<number | null>(null),
-        loadedWorkspaceId = ref<string | null>(null);
+        loadedWorkspaceId = ref<string | null>(null),
+        loadedRootId = ref<string | null>(null);
 
     /**
      * task-498：身份代次与「被挡代次」。
@@ -240,21 +279,16 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         resumeGen: number | null = null;
 
     /**
-     * PLAN-0639 M2: multi-root grouping state. `expandedRootIds` holds root groups the
-     * user selected (selection gates expansion — design §5 候选①); `collapsedRootIds`
-     * records an explicit collapse of the auto-expanded primary group. `rootTrees`
-     * carries the lazily loaded secondary root trees keyed by rootId.
+     * task-2091: multi-root grouping state. `expandedRootIds` holds root groups the
+     * user selected (selection gates expansion); `collapsedRootIds` records an explicit
+     * collapse of the auto-expanded default group. `rootTrees` carries the lazily
+     * loaded non-default root trees keyed by rootId.
      */
     const expandedRootIds = ref<Set<string>>(new Set()),
         collapsedRootIds = ref<Set<string>>(new Set()),
         rootTrees = ref<Map<string, RootTreeState>>(new Map());
 
-    /**
-     * Ordered root projection of the current workspace (wire contract PLAN-0639 M1:
-     * [{id, alias, position}], Root[0].id == workspace.id). Empty for legacy
-     * single-root workspaces that predate the projection — those render exactly as
-     * before (no grouping).
-     */
+    /** Declared roots in display order. `position` is display-only; `id` is identity. */
     const workspaceRoots = computed<ApiWorkspaceRoot[]>(() => {
         const roots = authStore.workspace?.roots;
         if (!roots || roots.length === 0) return [];
@@ -262,9 +296,35 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     });
 
     const isMultiRoot = computed(() => workspaceRoots.value.length > 1),
-        primaryRootId = computed(() => workspaceRoots.value[0]?.id ?? null),
-        /** Owner-only disclosed host path of the primary root (group header fallback). */
-        primaryRootPath = computed(() => authStore.workspace?.hostPath ?? null);
+        /** The Workspace default is an explicit id. It is never `roots[0]`. */
+        defaultWorkingRootId = computed(() => authStore.workspace?.defaultWorkingRootId ?? null),
+        defaultRoot = computed(
+            () =>
+                workspaceRoots.value.find((root) => root.id === defaultWorkingRootId.value) ?? null,
+        ),
+        /** Blocking reasons are for the UI; CP remains the authority on Run admission. */
+        rootBlockReason = computed<"no-roots" | "no-default" | "default-missing" | null>(() => {
+            if (workspaceRoots.value.length === 0) return "no-roots";
+            if (!defaultWorkingRootId.value) return "no-default";
+            if (!defaultRoot.value) return "default-missing";
+            return null;
+        }),
+        rootSelectionBlocked = computed(() => rootBlockReason.value !== null),
+        /**
+         * Owner-only disclosed host path of the default root (legacy label fallback).
+         * CP already nulls `hostPath` for ordinary members; the client repeats the gate
+         * so a stale or misprojected payload cannot leak a host path into a label.
+         */
+        defaultRootHostPath = computed(() =>
+            authStore.workspace?.workspaceRole === "OWNER"
+                ? (authStore.workspace?.hostPath ?? null)
+                : null,
+        );
+
+    /** Default-root files keep the bare path; every other root is namespaced by rootId. */
+    function fileKey(rootId: string | null | undefined, path: string): string {
+        return openFileKey(rootId, path, defaultWorkingRootId.value);
+    }
 
     /**
      * Single writer for `treeError` so the visible category can never drift from the
@@ -330,6 +390,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         treeContextClosed = true;
         loadTreePending = 0;
         loadedWorkspaceId.value = null;
+        loadedRootId.value = null;
     }
 
     /** 回到工作区上下文时调用：重新开面（不会自动加载，仍由既有触发点发起）。 */
@@ -338,6 +399,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     const openFiles = ref<Map<string, OpenFile>>(new Map()),
+        activeFileKey = ref<string | null>(null),
+        activeFileRootId = ref<string | null>(null),
         activeFilePath = ref<string | null>(null),
         /**
          * task-76：目录的「当前定位」路径。
@@ -347,14 +410,22 @@ export const useWorkspaceStore = defineStore("workspace", () => {
          * 而目录没有内容、不参与 tab。两者互斥：开文件清目录、开目录清文件 ——
          * 否则树上会同时亮两行。</p>
          */
-        activeDirPath = ref<string | null>(null);
+        activeDirPath = ref<string | null>(null),
+        activeDirRootId = ref<string | null>(null);
 
     const showImportDialog = ref(false),
         uploadQueue = ref<UploadItem[]>([]);
 
     const activeFile = computed(() => {
+        if (activeFileKey.value) return openFiles.value.get(activeFileKey.value) ?? null;
+        // Legacy/test state may seed `activeFilePath` directly; resolve by path without
+        // inventing a second root identity.
         if (!activeFilePath.value) return null;
-        return openFiles.value.get(activeFilePath.value) ?? null;
+        return (
+            Array.from(openFiles.value.values()).find(
+                (file) => file.path === activeFilePath.value,
+            ) ?? null
+        );
     });
 
     const openFileList = computed(() => {
@@ -362,9 +433,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     });
 
     /**
-     * PLAN-0639 M2: `rootId` scopes the recursive listing to one declared root of a
-     * multi-root workspace (omitted = primary root, the pre-M2 behavior). Paths stay
-     * root-relative in both cases — the Runtime resolves the root, never the UI.
+     * task-2091: `rootId` scopes the recursive listing to one declared root. Paths stay
+     * root-relative; the Runtime resolves the root, never the UI.
      */
     async function fetchDirectoryTree(dirPath: string, rootId?: string): Promise<FileNode[]> {
         if (treeContextClosed) return [];
@@ -436,7 +506,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     async function loadTree() {
-        const currentWorkspaceId = workspaceId.value;
+        const currentWorkspaceId = workspaceId.value,
+            currentRootId = defaultWorkingRootId.value;
         if (!currentWorkspaceId) {
             // task-498：深链/刷新时组件先挂载、auth.workspace 尚未 hydrate ⇒ 这一次必然被挡。
             // 记下被挡的代次，等身份到位（见下方 watch）再重入，否则树会永久为空
@@ -448,12 +519,28 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         // flight. Queue it instead of dropping it, otherwise the new workspace keeps
         // an empty tree and nothing retries it.
         if (loading.value) {
-            if (loadedWorkspaceId.value !== currentWorkspaceId) loadTreePending += 1;
+            if (
+                loadedWorkspaceId.value !== currentWorkspaceId ||
+                loadedRootId.value !== currentRootId
+            ) {
+                loadTreePending += 1;
+            }
             return;
         }
-        if (loadedWorkspaceId.value === currentWorkspaceId) return;
+        if (loadedWorkspaceId.value === currentWorkspaceId && loadedRootId.value === currentRootId)
+            return;
         // task-602：ws-less 上下文里不发树请求（旧 id 会被显式带进 POST /mcp）。
         if (treeContextClosed) return;
+        // task-2091: no explicit default root, or a default that no longer names a
+        // declared root, means no tree and no selection. This is a blocked state,
+        // never a "pick the first root" state.
+        if (!currentRootId || !defaultRoot.value) {
+            loadedWorkspaceId.value = currentWorkspaceId;
+            loadedRootId.value = null;
+            fileTree.value = [];
+            setTreeError(null);
+            return;
+        }
 
         loading.value = true;
         setTreeError(null);
@@ -473,7 +560,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                     // fall through to the real chain
                 }
             }
-            const nodes = await fetchDirectoryTree("");
+            const nodes = pruneNestedRootNodes(
+                await fetchDirectoryTree("", currentRootId),
+                currentRootId,
+                workspaceRoots.value,
+            );
             if (treeContextClosed) return;
             // S3a audit P1-2: the workspace may have changed while awaiting; a stale
             // result must be dropped instead of painting workspace A's tree under B.
@@ -481,6 +572,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             fileTree.value = nodes;
             treeLoadedAt.value = Date.now();
             loadedWorkspaceId.value = currentWorkspaceId;
+            loadedRootId.value = currentRootId;
         } catch (e) {
             // 路由已离开文件树上下文：这次请求的失败属于已卸载的树，不得把不可见的
             // 503 写回全局 store，更不能在任务/概览页伪装成页面级故障。
@@ -511,12 +603,17 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 if (loadedWorkspaceId.value === targetId) continue;
                 loading.value = true;
                 try {
-                    const nodes = await fetchDirectoryTree("");
+                    const nodes = pruneNestedRootNodes(
+                        await fetchDirectoryTree("", currentRootId),
+                        currentRootId,
+                        workspaceRoots.value,
+                    );
                     if (treeContextClosed) continue;
                     if (workspaceId.value !== targetId) continue;
                     fileTree.value = nodes;
                     treeLoadedAt.value = Date.now();
                     loadedWorkspaceId.value = targetId;
+                    loadedRootId.value = currentRootId;
                 } catch (e) {
                     if (treeContextClosed) continue;
                     setTreeError(
@@ -553,12 +650,32 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         if (resumeForThisIdentity) void loadTree();
     });
 
+    /**
+     * task-2091: rebinding the Workspace default root invalidates the main tree only.
+     * Existing Run snapshots are not represented by this tree state and are never
+     * recalculated here.
+     */
+    watch(defaultWorkingRootId, (next, previous) => {
+        if (previous === undefined || next === previous) return;
+        // A workspace switch already reloads through the `workspaceId` watcher. Only
+        // reload here when this workspace's projection arrived after a blocked/loaded
+        // state for the same workspace.
+        if (loadedWorkspaceId.value !== workspaceId.value) return;
+        if (loadedRootId.value === next) return;
+        loadedWorkspaceId.value = null;
+        loadedRootId.value = null;
+        fileTree.value = [];
+        expandedPaths.value = new Set();
+        collapsedRootIds.value = new Set();
+        if (next) void loadTree();
+    });
+
     async function refreshTree() {
         expandedPaths.value = new Set();
         loadedWorkspaceId.value = null;
+        loadedRootId.value = null;
         await loadTree();
-        // PLAN-0639 M2: the panel-head refresh covers every loaded root group, not
-        // just the primary one (unloaded secondary groups stay lazy).
+        // The panel-head refresh covers every loaded root group; unloaded groups stay lazy.
         for (const rootId of Array.from(rootTrees.value.keys())) await refreshRootTree(rootId);
     }
 
@@ -573,14 +690,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     // PLAN-0639 M2: per-root grouping (design §5 candidate ①)
     // ------------------------------------------------------------------
 
-    /**
-     * The primary root group auto-expands in multi-root mode (its tree already loads
-     * with the panel head refresh semantics); any explicit user collapse wins.
-     */
+    /** The Workspace default root group auto-expands; an explicit user collapse wins. */
     function isRootExpanded(rootId: string): boolean {
         if (collapsedRootIds.value.has(rootId)) return false;
         if (expandedRootIds.value.has(rootId)) return true;
-        return isMultiRoot.value && rootId === primaryRootId.value;
+        return isMultiRoot.value && rootId === defaultWorkingRootId.value;
     }
 
     /** Selection gates expansion: selecting a root group loads its tree on first use. */
@@ -598,8 +712,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         expandedRootIds.value = nextExpanded;
         collapsedRootIds.value = nextCollapsed;
         if (!expanded) {
-            if (rootId === primaryRootId.value) {
-                if (loadedWorkspaceId.value !== workspaceId.value) void loadTree();
+            if (rootId === defaultWorkingRootId.value) {
+                if (loadedWorkspaceId.value !== workspaceId.value || loadedRootId.value !== rootId)
+                    void loadTree();
             } else {
                 const state = rootTrees.value.get(rootId);
                 if (!state || (!state.loaded && !state.loading)) void loadRootTree(rootId);
@@ -608,14 +723,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * Load (or reload) one root group's tree. The primary root reuses the pre-M2
-     * `loadTree`; secondary roots are listed root-scoped and cached in `rootTrees`.
-     * Depends on the Runtime honoring `rootId` on `list_directory` (design §5
-     * runtime fs row) — until that lands, real-chain secondary listings fall back
-     * to the primary root.
+     * Load (or reload) one root group's tree. The Workspace default root reuses
+     * `loadTree`; every other root is listed root-scoped and cached in `rootTrees`.
      */
     async function loadRootTree(rootId: string) {
-        if (rootId === primaryRootId.value) {
+        if (rootId === defaultWorkingRootId.value) {
             await loadTree();
             return;
         }
@@ -667,6 +779,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     /** Re-list a secondary root in place (event refresh keeps group expansion). */
     async function refreshRootTree(rootId: string) {
+        if (rootId === defaultWorkingRootId.value) {
+            loadedRootId.value = null;
+            await loadTree();
+            return;
+        }
         const current = rootTrees.value.get(rootId);
         if (!current || !current.loaded) return;
         await loadRootTree(rootId);
@@ -676,28 +793,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         return rootTrees.value.get(rootId) ?? emptyRootTreeState();
     }
 
-    /**
-     * Resolve the owning root for a tree path: primary-root paths return undefined
-     * (legacy call shape), secondary-root paths return their rootId. Walks loaded
-     * trees only — unloaded groups have no clickable nodes by construction.
-     */
-    function rootIdOf(path: string): string | undefined {
-        if (!path) return undefined;
-        const walk = (nodes: FileNode[]): boolean => {
-            for (const n of nodes) {
-                if (n.path === path) return true;
-                if (n.children && walk(n.children)) return true;
-            }
-            return false;
-        };
-        if (walk(fileTree.value)) return undefined;
-        for (const [rootId, state] of rootTrees.value.entries()) {
-            if (state.loaded && walk(state.nodes)) return rootId;
-        }
-        return undefined;
-    }
-
-    function findFileSize(path: string): number | undefined {
+    function findFileSize(path: string, rootId?: string | null): number | undefined {
         function walk(nodes: FileNode[]): number | undefined {
             for (const n of nodes) {
                 if (n.path === path) return n.size;
@@ -708,38 +804,47 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             }
             return undefined;
         }
-        return walk(fileTree.value);
+        if (!rootId || rootId === defaultWorkingRootId.value) return walk(fileTree.value);
+        return walk(rootTrees.value.get(rootId)?.nodes ?? []);
+    }
+
+    function resolveOpenFileKey(path: string, rootId?: string | null): string | null {
+        if (rootId) return fileKey(rootId, path);
+        if (activeFilePath.value === path && activeFileKey.value) return activeFileKey.value;
+        const match = Array.from(openFiles.value.values()).find((file) => file.path === path);
+        return match ? fileKey(match.rootId, match.path) : null;
     }
 
     /**
-     * PLAN-0639 M2: `rootId` scopes the read to the owning declared root of a
-     * multi-root workspace; omitted resolves via the loaded trees. Primary-root
-     * paths keep the legacy unscoped call shape — the argument is left off, not
-     * passed as undefined, so single-root traffic is byte-identical to pre-M2.
+     * task-2091: `rootId` is the stable scope. Omitted uses the Workspace default
+     * root, never a positional root or a path-derived guess.
      */
     async function openFile(path: string, rootId?: string) {
         // task-76：**用户手动开文件必须定位到树里**。
         // 此前只有 Agent 读文件（`useWorkspaceAgentSync.ts:30`）会调 `highlightFile`，
         // 用户点树 / 点 tab 走的是本函数、从不展开祖先 ⇒ 打开深层文件时看不到自己在树里的位置。
         // 放在**最前面**：连「已经打开、只切 active」这条早退路径也要定位（切 tab 同样需要）。
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined,
+            key = fileKey(owningRootId, path);
         highlightFile(path);
-        if (openFiles.value.has(path)) {
+        if (openFiles.value.has(key)) {
+            activeFileKey.value = key;
             activeFilePath.value = path;
+            activeFileRootId.value = owningRootId ?? null;
             return;
         }
         // 新的打开尝试开始 ⇒ 上一条文件级红条是陈旧的，先收掉（成功时更不该留着）。
         clearFileOpError();
         // task-78：打开尝试开始 ⇒ 该 path 上一条结论也陈旧了（旧结论会带着「读不到」标到
         // 新一次尝试上，用户会看到「没权限」而其实这次读到了）。
-        openOutcomes.value.delete(path);
-        const owningRootId = rootId ?? rootIdOf(path),
-            preview = (size: number | undefined) =>
-                owningRootId
-                    ? readFilePreview(path, size, requireWorkspaceId(), owningRootId)
-                    : readFilePreview(path, size, requireWorkspaceId());
+        openOutcomes.value.delete(key);
+        const preview = (size: number | undefined) =>
+            owningRootId
+                ? readFilePreview(path, size, requireWorkspaceId(), owningRootId)
+                : readFilePreview(path, size, requireWorkspaceId());
         // task-78：`size` 提到 try 之外 —— catch 里的三态判定（①/③ 的分叉）需要它。
         // 它只是 `findFileSize` 在树里的读数（可能 undefined），不是权威。
-        const size = findFileSize(path);
+        const size = findFileSize(path, owningRootId);
         try {
             const name = path.split("/").pop() || path,
                 ext = name.split(".").pop()?.toLowerCase() || "";
@@ -750,6 +855,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 const res = await preview(size),
                     svg: OpenFile = {
                         path,
+                        ...(owningRootId ? { rootId: owningRootId } : {}),
                         name,
                         content: `data:image/svg+xml;utf8,${encodeURIComponent(res.content)}`,
                         originalContent: res.content,
@@ -758,9 +864,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                         loading: false,
                         truncated: res.truncated,
                     };
-                openFiles.value.set(path, svg);
+                openFiles.value.set(key, svg);
+                activeFileKey.value = key;
                 activeFilePath.value = path;
-                openOutcomes.value.set(path, classifyOpenOutcome(size, null, res.truncated));
+                activeFileRootId.value = owningRootId ?? null;
+                openOutcomes.value.set(key, classifyOpenOutcome(size, null, res.truncated));
                 return;
             }
             if (IMAGE_PREVIEW_EXTENSIONS.has(ext)) {
@@ -778,6 +886,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 }
                 const image: OpenFile = {
                     path,
+                    ...(owningRootId ? { rootId: owningRootId } : {}),
                     name,
                     content: `data:${detectMimeType(name)};base64,${binary.content}`,
                     originalContent: "",
@@ -786,15 +895,18 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                     loading: false,
                     truncated: false,
                 };
-                openFiles.value.set(path, image);
+                openFiles.value.set(key, image);
+                activeFileKey.value = key;
                 activeFilePath.value = path;
+                activeFileRootId.value = owningRootId ?? null;
                 // 图片走二进制读取，永远不截断 ⇒ content（拿到了完整内容）。
-                openOutcomes.value.set(path, classifyOpenOutcome(size, null, false));
+                openOutcomes.value.set(key, classifyOpenOutcome(size, null, false));
                 return;
             }
             const res = await preview(size),
                 file: OpenFile = {
                     path,
+                    ...(owningRootId ? { rootId: owningRootId } : {}),
                     name,
                     content: res.content,
                     originalContent: res.content,
@@ -803,11 +915,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                     loading: false,
                     truncated: res.truncated,
                 };
-            openFiles.value.set(path, file);
+            openFiles.value.set(key, file);
+            activeFileKey.value = key;
             activeFilePath.value = path;
+            activeFileRootId.value = owningRootId ?? null;
             // task-78：三态判据的唯一落点。`res.truncated` 是**实际给了多少**的证据，
             // 比用 size 猜区间权威（小文件也可能被预算截住）。
-            openOutcomes.value.set(path, classifyOpenOutcome(size, null, res.truncated));
+            openOutcomes.value.set(key, classifyOpenOutcome(size, null, res.truncated));
         } catch (e) {
             // task-59：打开**单个**文件失败不是「文件树加载失败」—— 树还在，别的文件照常能开。
             // 点名对象（文件名）+ 原因，走文件级通道。
@@ -819,7 +933,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             // 这里是 ①/③ 的分叉点：`classifyFileOpReason` 已把二进制判成 `binary`，
             // 所以 ① 不是「分类缺失」而是「此前一律渲染成红条」——本卡改的是呈现。
             const outcome = classifyOpenOutcome(size, { reason, code });
-            openOutcomes.value.set(path, outcome);
+            openOutcomes.value.set(key, outcome);
             if (outcome.state === "unparsable") {
                 // ① 不可解析：**真的把它打开**，只是正文为空。
                 // 此前这里直接落到 catch 的红条（`Failed to open`）⇒ 用户读到的是「打不开」，
@@ -827,6 +941,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 // 元信息页渲染出来（这正是本卡①要改的「呈现错，不是分类缺失」）。
                 const stub: OpenFile = {
                     path,
+                    ...(owningRootId ? { rootId: owningRootId } : {}),
                     name: path.split("/").pop() || path,
                     content: "",
                     originalContent: "",
@@ -835,8 +950,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                     loading: false,
                     truncated: false,
                 };
-                openFiles.value.set(path, stub);
+                openFiles.value.set(key, stub);
+                activeFileKey.value = key;
                 activeFilePath.value = path;
+                activeFileRootId.value = owningRootId ?? null;
             } else {
                 // ③ 读不到：**没有东西可给** ⇒ 停在错误态（红条），别开空壳（那是假装有文件）。
                 // `isOpenFailure` 是唯一判据点；此处不重新推导条件。
@@ -850,19 +967,25 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    function closeFile(path: string) {
-        openFiles.value.delete(path);
-        if (activeFilePath.value === path) {
+    function closeFile(path: string, rootId?: string) {
+        const key = resolveOpenFileKey(path, rootId);
+        if (!key) return;
+        openFiles.value.delete(key);
+        openOutcomes.value.delete(key);
+        if (activeFileKey.value === key) {
             const remaining = openFileList.value;
-            activeFilePath.value =
-                remaining.length > 0 ? remaining[remaining.length - 1].path : null;
+            const last = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+            activeFileKey.value = last ? fileKey(last.rootId, last.path) : null;
+            activeFilePath.value = last?.path ?? null;
+            activeFileRootId.value = last?.rootId ?? null;
         }
     }
 
-    function updateFileContent(path: string, content: string) {
-        const file = openFiles.value.get(path);
+    function updateFileContent(path: string, content: string, rootId?: string) {
+        const key = resolveOpenFileKey(path, rootId);
+        const file = key ? openFiles.value.get(key) : undefined;
         if (file) {
-            openFiles.value.set(path, {
+            openFiles.value.set(key as string, {
                 ...file,
                 content,
                 modified: content !== file.originalContent,
@@ -870,16 +993,17 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function saveFile(path: string) {
+    async function saveFile(path: string, rootId?: string) {
         if (!ensureWritable()) return;
-        const file = openFiles.value.get(path);
+        const key = resolveOpenFileKey(path, rootId);
+        const file = key ? openFiles.value.get(key) : undefined;
         if (!file || !file.modified) return;
-        const owningRootId = rootIdOf(path);
+        const owningRootId = file.rootId;
         try {
             await (owningRootId
                 ? api.writeFile(path, file.content, requireWorkspaceId(), owningRootId)
                 : api.writeFile(path, file.content, requireWorkspaceId()));
-            openFiles.value.set(path, {
+            openFiles.value.set(key as string, {
                 ...file,
                 originalContent: file.content,
                 modified: false,
@@ -894,77 +1018,85 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function reloadOpenFile(path: string) {
-        if (!openFiles.value.has(path)) return;
+    async function reloadOpenFile(path: string, rootId?: string) {
+        const key = resolveOpenFileKey(path, rootId);
+        if (!key || !openFiles.value.has(key)) return;
+        const file = openFiles.value.get(key);
         const previousActivePath = activeFilePath.value;
-        closeFile(path);
-        await openFile(path);
+        const previousActiveRootId = activeFileRootId.value;
+        closeFile(path, rootId ?? file?.rootId);
+        await openFile(path, rootId ?? file?.rootId);
         if (
             previousActivePath &&
             previousActivePath !== path &&
-            openFiles.value.has(previousActivePath)
+            previousActiveRootId &&
+            openFiles.value.has(fileKey(previousActiveRootId, previousActivePath))
         ) {
             activeFilePath.value = previousActivePath;
+            activeFileRootId.value = previousActiveRootId;
+            activeFileKey.value = fileKey(previousActiveRootId, previousActivePath);
         }
     }
 
     async function reloadUnmodifiedOpenFiles() {
-        for (const [path, file] of Array.from(openFiles.value.entries())) {
-            if (!file.modified) await reloadOpenFile(path);
+        for (const file of Array.from(openFiles.value.values())) {
+            if (!file.modified) await reloadOpenFile(file.path, file.rootId);
         }
     }
 
     /** Apply a Workspace SSE hint without treating the event stream as file data. */
     async function applyWorkspaceEvent(event: WorkspaceEvent) {
         if (event.kind === "snapshot_required") {
-            await refreshAfterMutation();
+            await refreshAfterMutation(undefined, defaultWorkingRootId.value ?? undefined);
             await reloadUnmodifiedOpenFiles();
-            // PLAN-0639 M2: a snapshot covers every declared root — refresh the loaded
-            // secondary root groups too (unloaded groups stay lazy).
+            // A snapshot covers every declared root; unloaded groups stay lazy.
             for (const rootId of Array.from(rootTrees.value.keys())) await refreshRootTree(rootId);
             return;
         }
         if (event.kind !== "file_changed" || !event.path) return;
 
-        const file = openFiles.value.get(event.path);
-        if (file?.modified) {
-            openFiles.value.set(event.path, {
-                ...file,
-                externalChange: {
-                    sequence: event.sequence,
-                    changeType: event.changeType ?? "modified",
-                },
-            });
-        } else if (file) {
-            await reloadOpenFile(event.path);
+        const affected = Array.from(openFiles.value.entries()).filter(
+            ([, file]) =>
+                file.path === event.path && (!event.rootId || file.rootId === event.rootId),
+        );
+        for (const [key, file] of affected) {
+            if (file.modified) {
+                openFiles.value.set(key, {
+                    ...file,
+                    externalChange: {
+                        sequence: event.sequence,
+                        changeType: event.changeType ?? "modified",
+                    },
+                });
+            } else {
+                await reloadOpenFile(event.path, file.rootId);
+            }
         }
         const slash = event.path.lastIndexOf("/"),
             parentDir = slash >= 0 ? event.path.substring(0, slash) : "";
-        // PLAN-0639 M2: route the refresh to the owning root group (design §5 — 事件按
-        // rootId 路由到对应分组刷新). Events without rootId (legacy single-root chain)
-        // keep the pre-M2 primary-root refresh.
-        if (
-            event.rootId &&
-            event.rootId !== primaryRootId.value &&
-            rootTrees.value.has(event.rootId)
-        ) {
+        // task-2091: the event envelope's rootId is the refresh key. No positional
+        // fallback; an event without rootId is a legacy event for the default root.
+        if (event.rootId && event.rootId !== defaultWorkingRootId.value) {
             expandPathDirs(parentDir);
             await refreshRootTree(event.rootId);
             return;
         }
-        await refreshAfterMutation(parentDir);
+        await refreshAfterMutation(
+            parentDir,
+            event.rootId ?? defaultWorkingRootId.value ?? undefined,
+        );
     }
 
-    async function deleteNode(path: string): Promise<boolean> {
+    async function deleteNode(path: string, rootId?: string): Promise<boolean> {
         if (!ensureWritable()) return false;
-        const owningRootId = rootIdOf(path);
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             await (owningRootId
                 ? api.deleteFile(path, requireWorkspaceId(), owningRootId)
                 : api.deleteFile(path, requireWorkspaceId()));
-            closeFile(path);
+            closeFile(path, owningRootId);
             const slash = path.lastIndexOf("/");
-            await refreshAfterMutation(slash >= 0 ? path.substring(0, slash) : "");
+            await refreshAfterMutation(slash >= 0 ? path.substring(0, slash) : "", owningRootId);
             return true;
         } catch (e) {
             const message = humanizeFileError(e, "删除失败"),
@@ -975,15 +1107,15 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function createFile(parentDir: string, name: string): Promise<boolean> {
+    async function createFile(parentDir: string, name: string, rootId?: string): Promise<boolean> {
         if (!ensureWritable()) return false;
         const fullPath = parentDir ? `${parentDir}/${name}` : name,
-            owningRootId = rootIdOf(parentDir);
+            owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             await (owningRootId
                 ? api.writeFile(fullPath, "", requireWorkspaceId(), owningRootId)
                 : api.writeFile(fullPath, "", requireWorkspaceId()));
-            await refreshAfterMutation(parentDir);
+            await refreshAfterMutation(parentDir, owningRootId);
             return true;
         } catch (e) {
             const message = humanizeFileError(e, "创建文件失败"),
@@ -1040,11 +1172,19 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         expandPathChain(dir, true);
     }
 
-    /** Reload the tree while keeping the current expansion state (M3 task 3.4). */
-    async function refreshAfterMutation(keepExpandedDir?: string) {
+    /**
+     * Reload the owning root's tree while keeping the current expansion state.
+     * `rootId` defaults to the Workspace default root; a non-default root refreshes
+     * only its own lazy group.
+     */
+    async function refreshAfterMutation(keepExpandedDir?: string, rootId?: string) {
         // task-602：上下文已关闭（ws-less）时不得借口「mutation 落地」再发一轮树请求。
         if (treeContextClosed) return;
         expandPathDirs(keepExpandedDir ?? "");
+        if (rootId && rootId !== defaultWorkingRootId.value) {
+            await loadRootTree(rootId);
+            return;
+        }
         // PLAN-0365 (root cause C): if a load is already running, its result is
         // stale by definition (the mutation just landed). Register a pending
         // reload so the in-flight loadTree re-runs instead of the refresh being
@@ -1058,7 +1198,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         await loadTree();
     }
 
-    async function renameNode(oldPath: string, newName: string): Promise<boolean> {
+    async function renameNode(oldPath: string, newName: string, rootId?: string): Promise<boolean> {
         const trimmed = newName.trim();
         if (!trimmed || trimmed.includes("/")) {
             // task-59：校验拒绝也是「文件级」的（树没事），而且原文是英文硬编码 ⇒ 只给原因枚举。
@@ -1071,22 +1211,30 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         const slash = oldPath.lastIndexOf("/"),
             newPath = slash >= 0 ? `${oldPath.substring(0, slash + 1)}${trimmed}` : trimmed;
         if (newPath === oldPath) return true;
-        const owningRootId = rootIdOf(oldPath);
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             await (owningRootId
                 ? api.moveFile(oldPath, newPath, requireWorkspaceId(), owningRootId)
                 : api.moveFile(oldPath, newPath, requireWorkspaceId()));
-            if (activeFilePath.value === oldPath) {
-                const file = openFiles.value.get(oldPath);
-                openFiles.value.delete(oldPath);
+            const oldKey = fileKey(owningRootId, oldPath),
+                file = openFiles.value.get(oldKey);
+            if (file) {
+                openFiles.value.delete(oldKey);
                 if (file) {
                     file.path = newPath;
                     file.name = trimmed;
-                    openFiles.value.set(newPath, file);
+                    openFiles.value.set(fileKey(owningRootId, newPath), file);
                 }
-                activeFilePath.value = newPath;
+                if (
+                    activeFileKey.value === oldKey ||
+                    (!activeFileKey.value && activeFilePath.value === oldPath)
+                ) {
+                    activeFilePath.value = newPath;
+                    activeFileRootId.value = owningRootId ?? null;
+                    activeFileKey.value = fileKey(owningRootId, newPath);
+                }
             }
-            await refreshAfterMutation(slash >= 0 ? oldPath.substring(0, slash) : "");
+            await refreshAfterMutation(slash >= 0 ? oldPath.substring(0, slash) : "", owningRootId);
             return true;
         } catch (e) {
             const message = messageOf(e),
@@ -1100,17 +1248,17 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function moveNode(from: string, toDir: string): Promise<boolean> {
+    async function moveNode(from: string, toDir: string, rootId?: string): Promise<boolean> {
         const name = from.split("/").pop() || from,
             to = toDir ? `${toDir}/${name}` : name;
         if (to === from) return true;
-        const owningRootId = rootIdOf(from);
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             await (owningRootId
                 ? api.moveFile(from, to, requireWorkspaceId(), owningRootId)
                 : api.moveFile(from, to, requireWorkspaceId()));
-            closeFile(from);
-            await refreshAfterMutation(toDir);
+            closeFile(from, owningRootId);
+            await refreshAfterMutation(toDir, owningRootId);
             return true;
         } catch (e) {
             const message = messageOf(e),
@@ -1124,7 +1272,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function duplicateNode(path: string): Promise<boolean> {
+    async function duplicateNode(path: string, rootId?: string): Promise<boolean> {
         const slash = path.lastIndexOf("/"),
             dir = slash >= 0 ? path.substring(0, slash) : "",
             base = slash >= 0 ? path.substring(slash + 1) : path,
@@ -1132,11 +1280,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             copyName =
                 dot > 0 ? `${base.substring(0, dot)}-copy${base.substring(dot)}` : `${base}-copy`,
             to = dir ? `${dir}/${copyName}` : copyName;
-        const owningRootId = rootIdOf(path);
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             const wsId = requireWorkspaceId();
             await api.copyFile(path, to, { workspaceId: wsId, rootId: owningRootId });
-            await refreshAfterMutation(dir);
+            await refreshAfterMutation(dir, owningRootId);
             return true;
         } catch (e) {
             const message = messageOf(e),
@@ -1150,7 +1298,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
     }
 
-    async function createDirectory(parentDir: string, name: string): Promise<boolean> {
+    async function createDirectory(
+        parentDir: string,
+        name: string,
+        rootId?: string,
+    ): Promise<boolean> {
         const trimmed = name.trim();
         if (!trimmed || trimmed.includes("/")) {
             setFileOpError(
@@ -1160,12 +1312,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             return false;
         }
         const fullPath = parentDir ? `${parentDir}/${trimmed}` : trimmed,
-            owningRootId = rootIdOf(parentDir);
+            owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
             await (owningRootId
                 ? api.createDirectory(fullPath, requireWorkspaceId(), owningRootId)
                 : api.createDirectory(fullPath, requireWorkspaceId()));
-            await refreshAfterMutation(parentDir);
+            await refreshAfterMutation(parentDir, owningRootId);
             return true;
         } catch (e) {
             const message = messageOf(e),
@@ -1190,8 +1342,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     function highlightFile(path: string) {
         expandPathChain(path, false);
         activeDirPath.value = null;
-        if (openFiles.value.has(path)) {
+        activeDirRootId.value = null;
+        const match = Array.from(openFiles.value.values()).find((file) => file.path === path);
+        if (match) {
+            activeFileKey.value = fileKey(match.rootId, match.path);
             activeFilePath.value = path;
+            activeFileRootId.value = match.rootId ?? null;
         }
     }
 
@@ -1206,10 +1362,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
      * 子项留给详情页。**与 `activeFilePath` 互斥**：开目录清文件、开文件清目录，
      * 否则树上会同时亮两行。</p>
      */
-    function openDirectory(path: string) {
+    function openDirectory(path: string, rootId?: string) {
         expandPathChain(path, true);
         activeFilePath.value = null;
+        activeFileKey.value = null;
+        activeFileRootId.value = null;
         activeDirPath.value = path;
+        activeDirRootId.value = rootId ?? defaultWorkingRootId.value ?? null;
     }
 
     function syncActiveFileToSession() {
@@ -1293,9 +1452,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         return TEXT_EXTENSIONS.has(ext);
     }
 
-    async function executeUpload(targetDir: string, splitPreference?: boolean) {
+    async function executeUpload(targetDir: string, splitPreference?: boolean, rootId?: string) {
         if (!ensureWritable()) return;
-        const owningRootId = rootIdOf(targetDir);
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         for (const item of uploadQueue.value) {
             if (item.status === "cancelled") continue;
             if (item.size > MAX_WORKSPACE_FILE_BYTES) {
@@ -1339,7 +1498,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 item.error = (e as Error).message;
             }
         }
-        await refreshAfterMutation();
+        await refreshAfterMutation(undefined, owningRootId);
     }
 
     async function splitPdf(path: string) {
@@ -1354,13 +1513,14 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         );
     }
 
-    async function loadFullContent(path: string) {
-        const owningRootId = rootIdOf(path);
+    async function loadFullContent(path: string, rootId?: string) {
+        const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
+        const key = resolveOpenFileKey(path, owningRootId);
         try {
             const res = owningRootId
                     ? await api.readFile(path, requireWorkspaceId(), owningRootId)
                     : await api.readFile(path, requireWorkspaceId()),
-                file = openFiles.value.get(path);
+                file = key ? openFiles.value.get(key) : undefined;
             if (file) {
                 file.content = res.content;
                 file.originalContent = res.content;
@@ -1383,12 +1543,16 @@ export const useWorkspaceStore = defineStore("workspace", () => {
      */
     function resetWorkspaceScoped() {
         openFiles.value = new Map();
+        activeFileKey.value = null;
+        activeFileRootId.value = null;
         activeFilePath.value = null;
+        activeDirRootId.value = null;
         expandedPaths.value = new Set();
         setTreeError(null);
         fileOpError.value = null;
         openOutcomes.value = new Map();
         loadedWorkspaceId.value = null;
+        loadedRootId.value = null;
         // PLAN-0639 M2: root grouping is workspace-scoped too — a stale secondary root
         // tree must not leak into the next workspace's groups.
         expandedRootIds.value = new Set();
@@ -1415,8 +1579,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         clearFileOpError,
         workspaceRoots,
         isMultiRoot,
-        primaryRootId,
-        primaryRootPath,
+        defaultWorkingRootId,
+        defaultRoot,
+        rootBlockReason,
+        rootSelectionBlocked,
+        defaultRootHostPath,
         expandedRootIds,
         collapsedRootIds,
         rootTrees,
@@ -1426,8 +1593,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         refreshRootTree,
         rootTreeState,
         openFiles,
+        activeFileKey,
+        activeFileRootId,
         activeFilePath,
         activeDirPath,
+        activeDirRootId,
         activeFile,
         openFileList,
         showImportDialog,

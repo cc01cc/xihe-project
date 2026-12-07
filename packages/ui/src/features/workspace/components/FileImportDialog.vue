@@ -47,7 +47,11 @@ function removeItem(index: number) {
 }
 
 async function handleImport() {
-    await ws.executeUpload(targetDir.value, splitPreference.value);
+    await ws.executeUpload(
+        targetDir.value,
+        splitPreference.value,
+        ws.activeFileRootId ?? ws.activeDirRootId ?? ws.defaultWorkingRootId ?? undefined,
+    );
     if (!ws.uploadQueue.some((item) => item.status === "error")) {
         ws.closeImportDialog();
     }

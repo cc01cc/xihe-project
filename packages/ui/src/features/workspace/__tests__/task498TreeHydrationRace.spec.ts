@@ -75,10 +75,22 @@ vi.mock("../composables/fileService", () => ({
     readFilePreview: vi.fn<() => Promise<string>>(async () => ""),
 }));
 
-type MultiRoot = { id: string; alias: string | null; position: number };
+type MultiRoot = {
+    id: string;
+    alias: string | null;
+    position: number;
+    access: "read" | "write";
+    default: boolean;
+    path?: string | null;
+};
 
 function workspace(id: string, roots: MultiRoot[]) {
-    return { id, name: "ws", roots };
+    return {
+        id,
+        name: "ws",
+        defaultWorkingRootId: roots[0]?.id ?? null,
+        roots,
+    };
 }
 
 beforeEach(() => {
@@ -101,8 +113,8 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
 
         // GET /workspaces/{id} 返回
         (refs.workspace as { value: unknown }).value = workspace("ws-a", [
-            { id: "ws-a", alias: "alpha", position: 0 },
-            { id: "root-2", alias: "beta", position: 1 },
+            { id: "ws-a", alias: "alpha", position: 0, access: "write", default: true },
+            { id: "root-2", alias: "beta", position: 1, access: "write", default: false },
         ]);
         await flushPromises();
 
@@ -120,7 +132,7 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
         expect(apiState.listDirectory).toHaveBeenCalledTimes(0);
 
         (refs.workspace as { value: unknown }).value = workspace("ws-b", [
-            { id: "ws-b", alias: null, position: 0 },
+            { id: "ws-b", alias: null, position: 0, access: "write", default: true },
         ]);
         await flushPromises();
 
@@ -130,7 +142,7 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
 
     it("负向对照：workspace 就绪时调用必须照常加载", async () => {
         (refs.workspace as { value: unknown }).value = workspace("ws-c", [
-            { id: "ws-c", alias: null, position: 0 },
+            { id: "ws-c", alias: null, position: 0, access: "write", default: true },
         ]);
         const ws = useWorkspaceStore();
         await ws.loadTree();
@@ -146,7 +158,7 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
         await flushPromises();
 
         (refs.workspace as { value: unknown }).value = workspace("ws-d", [
-            { id: "ws-d", alias: null, position: 0 },
+            { id: "ws-d", alias: null, position: 0, access: "write", default: true },
         ]);
         await flushPromises();
         expect(apiState.listDirectory, "hydrate 触发的那一次").toHaveBeenCalledTimes(1);
@@ -168,10 +180,10 @@ describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重
 
         // Vue 会把同一 tick 的两次赋值合并成一次 watcher 触发 ⇒ 只剩最终身份
         (refs.workspace as { value: unknown }).value = workspace("ws-hop-a", [
-            { id: "ws-hop-a", alias: null, position: 0 },
+            { id: "ws-hop-a", alias: null, position: 0, access: "write", default: true },
         ]);
         (refs.workspace as { value: unknown }).value = workspace("ws-hop-b", [
-            { id: "ws-hop-b", alias: null, position: 0 },
+            { id: "ws-hop-b", alias: null, position: 0, access: "write", default: true },
         ]);
         await flushPromises();
 

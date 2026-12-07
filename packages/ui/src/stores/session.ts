@@ -55,6 +55,9 @@ function toSession(record: ApiSession): Session {
         contextTemplateLayer: record.contextTemplateLayer,
         contextTemplateId: record.contextTemplateId,
         contextTemplateVersion: record.contextTemplateVersion,
+        workingRootId: record.workingRootId,
+        effectiveWorkingRootId: record.effectiveWorkingRootId,
+        workingRootSource: record.workingRootSource,
         context: createEmptyContext(),
     };
 }

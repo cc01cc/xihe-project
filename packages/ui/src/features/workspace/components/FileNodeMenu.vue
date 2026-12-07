@@ -26,6 +26,8 @@ const { t } = useI18n();
 
 const props = defineProps<{
     node: FileNode;
+    /** task-2091: owning declared root; every mutation is root-scoped. */
+    rootId?: string;
 }>();
 
 const ws = useWorkspaceStore(),
@@ -79,7 +81,7 @@ async function confirmRename() {
     if (!name) return;
     opLoading.value = true;
     try {
-        const ok = await ws.renameNode(props.node.path, name);
+        const ok = await ws.renameNode(props.node.path, name, props.rootId);
         if (ok) {
             toast.success(`Renamed to "${name}"`);
             showRenameModal.value = false;
@@ -94,7 +96,7 @@ async function confirmRename() {
 async function confirmMove() {
     opLoading.value = true;
     try {
-        const ok = await ws.moveNode(props.node.path, moveTarget.value.trim());
+        const ok = await ws.moveNode(props.node.path, moveTarget.value.trim(), props.rootId);
         if (ok) {
             toast.success(`Moved to "${moveTarget.value.trim() || "/"}"`);
             showMoveModal.value = false;
@@ -109,7 +111,7 @@ async function confirmMove() {
 async function confirmDuplicate() {
     opLoading.value = true;
     try {
-        const ok = await ws.duplicateNode(props.node.path);
+        const ok = await ws.duplicateNode(props.node.path, props.rootId);
         if (ok) toast.success("Duplicated");
         else toast.error(ws.treeError ?? "Duplicate failed");
     } finally {
@@ -122,7 +124,11 @@ async function confirmNewFile() {
     if (!name) return;
     opLoading.value = true;
     try {
-        const ok = await ws.createFile(isDir.value ? props.node.path : parentDir.value, name);
+        const ok = await ws.createFile(
+            isDir.value ? props.node.path : parentDir.value,
+            name,
+            props.rootId,
+        );
         if (ok) {
             toast.success(`Created "${name}"`);
             showNewFileModal.value = false;
@@ -139,7 +145,11 @@ async function confirmNewDir() {
     if (!name) return;
     opLoading.value = true;
     try {
-        const ok = await ws.createDirectory(isDir.value ? props.node.path : parentDir.value, name);
+        const ok = await ws.createDirectory(
+            isDir.value ? props.node.path : parentDir.value,
+            name,
+            props.rootId,
+        );
         if (ok) {
             toast.success(`Created directory "${name}"`);
             showNewDirModal.value = false;
@@ -154,7 +164,7 @@ async function confirmNewDir() {
 async function confirmDelete() {
     opLoading.value = true;
     try {
-        const ok = await ws.deleteNode(props.node.path);
+        const ok = await ws.deleteNode(props.node.path, props.rootId);
         if (ok) {
             toast.success(`Deleted "${props.node.path}"`);
             showDeleteModal.value = false;

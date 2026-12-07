@@ -16,7 +16,8 @@ vi.mock("../../../stores/agent", () => ({
 vi.mock("../../../stores/session", () => ({
     useSessionStore: () => ({ sessions: [] }),
 }));
-vi.mock("vue-i18n", () => ({
+vi.mock("vue-i18n", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("vue-i18n")>()),
     useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("../chat/components/ChatPanel.vue", () => ({
@@ -91,9 +92,7 @@ describe("MobileChatSheet sheet height (BL-405)", () => {
      */
     it("keeps the sheet body bounded and the header unshrinkable", async () => {
         const wrapper = await mountOpen();
-        const sheet = document.body.querySelector<HTMLElement>(
-            '[data-testid="mobile-chat-sheet"]',
-        );
+        const sheet = document.body.querySelector<HTMLElement>('[data-testid="mobile-chat-sheet"]');
         expect(sheet).not.toBeNull();
         expect(sheet!.className).toContain("overflow-hidden");
 

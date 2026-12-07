@@ -18,6 +18,9 @@ const {
     selectBranch,
     getSessionParticipants,
     getWorkspaceEnvironment,
+    getSession,
+    listSessionRuns,
+    getChatRunStatus,
     requestMock,
     SESSION_ID,
     ROOT_BRANCH_ID,
@@ -42,6 +45,9 @@ const {
         requestMock: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
         getSessionParticipants:
             vi.fn<(sessionId: string) => Promise<SessionParticipantListResponse>>(),
+        getSession: vi.fn<(sessionId: string) => Promise<unknown>>(),
+        listSessionRuns: vi.fn<(sessionId: string, options?: unknown) => Promise<unknown>>(),
+        getChatRunStatus: vi.fn<(runId: string) => Promise<unknown>>(),
         SESSION_ID: SESSION,
         ROOT_BRANCH_ID: ROOT,
         CHILD_BRANCH_ID: CHILD,
@@ -78,7 +84,14 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
     return {
         ...actual,
-        api: { ...actual.api, getSessionParticipants, getWorkspaceEnvironment },
+        api: {
+            ...actual.api,
+            getSessionParticipants,
+            getWorkspaceEnvironment,
+            getSession,
+            listSessionRuns,
+            getChatRunStatus,
+        },
         request: requestMock,
     };
 });
@@ -177,6 +190,22 @@ beforeEach(() => {
     });
     getWorkspaceEnvironment.mockReset();
     getWorkspaceEnvironment.mockResolvedValue({ executionMode: "windows-host" });
+    getSession.mockReset();
+    getSession.mockResolvedValue({
+        id: SESSION_ID,
+        title: "Session",
+        workingRootId: null,
+        effectiveWorkingRootId: null,
+        workingRootSource: null,
+    });
+    listSessionRuns.mockReset();
+    listSessionRuns.mockResolvedValue({
+        sessionId: SESSION_ID,
+        page: 0,
+        size: 1,
+        runs: [],
+    });
+    getChatRunStatus.mockReset();
     requestMock.mockReset();
     requestMock.mockImplementation((path: string, options?: RequestInit) => {
         if (path.endsWith("/isolation")) {

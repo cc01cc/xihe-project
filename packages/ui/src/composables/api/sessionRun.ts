@@ -7,8 +7,14 @@ import type {
     SessionMonitorResponse,
 } from "../../types";
 import { request, apiPost } from "./_core";
-import { asRecord, normalizeApprovalRequest, isEnumValue, nullableCount } from "./_normalize";
-import type { ApiFollowUpQueueSnapshot } from "./_types";
+import {
+    asRecord,
+    normalizeApprovalRequest,
+    normalizeRunWorkingRoot,
+    isEnumValue,
+    nullableCount,
+} from "./_normalize";
+import type { ApiFollowUpQueueSnapshot, ApiRunWorkingRoot } from "./_types";
 
 export interface DelegationUsageView {
     rootSessionId: string;
@@ -160,6 +166,11 @@ export const sessionRunApi = {
         runMaxTokensCeiling: number | null;
         /** Which accounting mode charged `budgetConsumed`; CP defaults to `growth`. */
         budgetAccounting: "growth" | "cumulative" | null;
+        /**
+         * task-2091: optional frozen Run working-root snapshot. The current public
+         * contract does not project it; the parser accepts it when a CP build does.
+         */
+        workingRoot?: ApiRunWorkingRoot | null;
     }> {
         const payload = await request<unknown>(`/chat/runs/${encodeURIComponent(runId)}`, {
                 method: "GET",
@@ -210,6 +221,7 @@ export const sessionRunApi = {
             runMaxTokens,
             runMaxTokensCeiling,
             budgetAccounting,
+            workingRoot: normalizeRunWorkingRoot(record.workingRoot),
         };
     },
 };

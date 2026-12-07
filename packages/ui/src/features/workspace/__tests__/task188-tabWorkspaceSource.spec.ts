@@ -26,7 +26,21 @@ const { apiStub, authStub, sessionStub } = vi.hoisted(() => ({
     authStub: {
         currentWorkspaceId: "11111111-1111-4111-8111-aaaaaaaaaaaa" as string | null,
         canWriteWorkspace: true,
-        workspace: { name: "ws" },
+        workspace: {
+            id: "11111111-1111-4111-8111-aaaaaaaaaaaa",
+            name: "ws",
+            defaultWorkingRootId: "11111111-1111-4111-8111-aaaaaaaaaaaa",
+            roots: [
+                {
+                    id: "11111111-1111-4111-8111-aaaaaaaaaaaa",
+                    alias: "ws",
+                    position: 0,
+                    access: "write",
+                    default: true,
+                    path: null,
+                },
+            ],
+        },
         refreshWorkspace: vi.fn<() => Promise<void>>(async () => {}),
     },
     sessionStub: {

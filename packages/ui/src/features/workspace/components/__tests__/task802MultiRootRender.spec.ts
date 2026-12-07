@@ -18,8 +18,22 @@ import { api } from "../../../../composables/api";
 
 const WORKSPACE_ID = "1a6cbc63-0000-4000-8000-000000000802";
 
-const PRIMARY = { id: WORKSPACE_ID, alias: "alpha", position: 0, path: "mock/alpha" },
-    SECONDARY = { id: "root-beta-802", alias: "beta", position: 1, path: "mock/beta" };
+const PRIMARY = {
+        id: WORKSPACE_ID,
+        alias: "alpha",
+        position: 0,
+        access: "write" as const,
+        default: true,
+        path: "mock/alpha",
+    },
+    SECONDARY = {
+        id: "root-beta-802",
+        alias: "beta",
+        position: 1,
+        access: "read" as const,
+        default: false,
+        path: "mock/beta",
+    };
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -45,6 +59,7 @@ function patchWorkspace(roots: (typeof PRIMARY)[]) {
             workspaceRole: "OWNER",
             canWrite: true,
             hostPath: "H:/mock/alpha",
+            defaultWorkingRootId: roots.find((root) => root.default)?.id ?? null,
             roots,
         },
     });

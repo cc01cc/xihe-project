@@ -112,7 +112,7 @@ function getIcon(node: FileNode, isExpanded: boolean): Component {
  */
 function handleSelect(node: FileNode) {
     if (node.type === "directory") {
-        ws.openDirectory(node.path);
+        ws.openDirectory(node.path, props.rootId);
         return;
     }
     ws.openFile(node.path, props.rootId);
@@ -128,6 +128,8 @@ function handleSelect(node: FileNode) {
  * <p>落成 data 属性而不是靠 class 猜（沿用本文件 `:76` 的做法）：断言要能点名到行/节点。</p>
  */
 function isActive(node: FileNode): boolean {
+    const activeRootId = node.type === "directory" ? ws.activeDirRootId : ws.activeFileRootId;
+    if (props.rootId && activeRootId && props.rootId !== activeRootId) return false;
     return node.type === "directory"
         ? ws.activeDirPath === node.path
         : ws.activeFilePath === node.path;
@@ -235,7 +237,7 @@ function highlightName(name: string, query?: string): string {
                     right-click keeps working on the badge/entry too (its trigger is `as-child`,
                     so this div is the element that receives the vendor trigger props).
                 -->
-                <FileNodeMenu :node="node">
+                <FileNodeMenu :node="node" :root-id="rootId">
                     <div class="flex items-center gap-1">
                         <button
                             class="flex min-w-0 flex-1 items-center gap-1 py-1 text-sm rounded hover:bg-accent/50 transition-colors select-none text-left"

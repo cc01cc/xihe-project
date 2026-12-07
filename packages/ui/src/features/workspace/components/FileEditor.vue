@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { FileText } from "@lucide/vue";
-import { useWorkspaceStore } from "../stores/workspace";
+import { openFileKey, useWorkspaceStore } from "../stores/workspace";
 import { useAuthStore } from "../../../stores/auth";
 import type { FileNode, OpenFile } from "../../../types";
 import EditorTabBar from "./EditorTabBar.vue";
@@ -32,7 +32,9 @@ const activeFile = computed<OpenFile | null>(() => ws.activeFile);
  */
 const openOutcome = computed<OpenOutcome | null>(() => {
     const f = activeFile.value;
-    return f ? (ws.openOutcomes.get(f.path) ?? null) : null;
+    return f
+        ? (ws.openOutcomes.get(openFileKey(f.rootId, f.path, ws.defaultWorkingRootId)) ?? null)
+        : null;
 });
 /** 面板出现的时机：① 不可解析 / ② 太大（两档）。`content` 与 `unreadable` 不出现。 */
 const showMeta = computed(() => showsMetadata(openOutcome.value) || metaPinned.value);
@@ -70,7 +72,7 @@ const activeDirNode = computed<FileNode | null>(() => {
         }
         return null;
     };
-    return find(ws.fileTree);
+    return find(treeNodesFor(ws.activeDirRootId));
 });
 
 /** 面板要显示的那一条树节点（读已有数据，零请求）。 */
@@ -87,8 +89,14 @@ const metaNode = computed<FileNode | null>(() => {
         }
         return null;
     };
-    return find(ws.fileTree);
+    return find(treeNodesFor(f.rootId));
 });
+
+/** task-2091: read the tree snapshot of the file's own declared root. */
+function treeNodesFor(rootId?: string | null): FileNode[] {
+    if (!rootId || rootId === ws.defaultWorkingRootId) return ws.fileTree;
+    return ws.rootTreeState(rootId).nodes;
+}
 
 /**
  * 截断横幅的**准确**措辞（取代三处重复的 `editorTruncated`）。
@@ -158,13 +166,13 @@ const isCode = computed(() => {
 
 function handleContentUpdate(content: string) {
     const f = activeFile.value;
-    if (f) ws.updateFileContent(f.path, content);
+    if (f) ws.updateFileContent(f.path, content, f.rootId);
 }
 
 function handleSave() {
     if (!canWrite.value) return;
     const f = activeFile.value;
-    if (f) ws.saveFile(f.path);
+    if (f) ws.saveFile(f.path, f.rootId);
 }
 
 function toggleDiff() {
@@ -189,7 +197,7 @@ function handleChunkIndexChange(index: number) {
 
 function handleLoadFullContent() {
     const f = activeFile.value;
-    if (f) ws.loadFullContent(f.path);
+    if (f) ws.loadFullContent(f.path, f.rootId);
 }
 </script>
 
@@ -198,8 +206,9 @@ function handleLoadFullContent() {
         <EditorTabBar
             :open-files="ws.openFileList"
             :active-path="ws.activeFilePath"
-            @select="ws.openFile($event)"
-            @close="ws.closeFile($event)"
+            :active-root-id="ws.activeFileRootId"
+            @select="(path, rootId) => ws.openFile(path, rootId)"
+            @close="(path, rootId) => ws.closeFile(path, rootId)"
         />
 
         <div
@@ -211,7 +220,7 @@ function handleLoadFullContent() {
             <button
                 type="button"
                 class="rounded border border-amber-700/40 px-2 py-0.5 hover:bg-amber-100"
-                @click="ws.reloadOpenFile(activeFile.path)"
+                @click="ws.reloadOpenFile(activeFile.path, activeFile.rootId)"
             >
                 {{ t("workspace.reloadExternalChange") }}
             </button>

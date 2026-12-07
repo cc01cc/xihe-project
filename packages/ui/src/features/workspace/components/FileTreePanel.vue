@@ -91,6 +91,8 @@ const undeclaredNestedRepos = computed(() => nestedRepos.value.filter((repo) => 
 const canDeclareNestedRepo = computed(
     () => props.nestedRepoDeclareEnabled && auth.canWriteWorkspace,
 );
+const canRebindDefault = computed(() => auth.workspace?.workspaceRole === "OWNER");
+const rebindingDefault = ref(false);
 
 async function loadNestedRepos() {
     // task-188：同 store 口径 —— 逐 tab 上下文优先，登录态只作回落（`auth.currentWorkspaceId`
@@ -158,6 +160,7 @@ const filteredTree = computed(() => {
 });
 
 const isEmpty = computed(() => {
+    if (ws.rootSelectionBlocked) return false;
     if (ws.fileTree.length > 0) return false;
     // PLAN-0639 M2: a loaded non-empty secondary root group also enables search.
     if (!ws.isMultiRoot) return true;
@@ -171,11 +174,11 @@ const isEmpty = computed(() => {
 const rootGroups = computed(() => {
     if (!ws.isMultiRoot) return null;
     return ws.workspaceRoots.map((root) => {
-        const isPrimary = root.id === ws.primaryRootId;
+        const isDefault = root.id === ws.defaultWorkingRootId;
         return {
             root,
-            isPrimary,
-            label: rootGroupLabel(root, isPrimary),
+            isDefault,
+            label: rootGroupLabel(root, isDefault),
             expanded: ws.isRootExpanded(root.id),
             state: ws.rootTreeState(root.id),
         };
@@ -184,13 +187,46 @@ const rootGroups = computed(() => {
 
 /**
  * 组头 = workspace 相对路径（B12：两个同末段名的根必须可区分；rootId 才是键）；
- * 回退 alias；主根回退 hostPath 末段；其余回退序号（wire 投影无 path 时，D39-5）。
+ * 回退 alias；默认根可回退 owner 可见的 hostPath 末段；其余回退序号。
  */
-function rootGroupLabel(root: ApiWorkspaceRoot, isPrimary: boolean): string {
+function rootGroupLabel(root: ApiWorkspaceRoot, isDefault: boolean): string {
     if (root.path) return root.path;
     if (root.alias) return root.alias;
-    if (isPrimary && ws.primaryRootPath) return pathLastSegment(ws.primaryRootPath);
+    // Owner-only fallback: CP nulls `hostPath` for ordinary members, and the panel
+    // repeats the gate so a stubbed/stale store cannot disclose it either.
+    if (isDefault && canRebindDefault.value && ws.defaultRootHostPath) {
+        return pathLastSegment(ws.defaultRootHostPath);
+    }
     return t("workspace.rootGroupFallback", { position: root.position + 1 });
+}
+
+const rootBlockedReason = computed(() => {
+    switch (ws.rootBlockReason) {
+        case "no-roots":
+            return t("sessionSettings.workingRootBlockedNoRoots");
+        case "no-default":
+            return t("sessionSettings.workingRootBlockedNoDefault");
+        case "default-missing":
+            return t("sessionSettings.workingRootBlockedDefaultMissing");
+        default:
+            return "";
+    }
+});
+
+async function setWorkspaceDefault(rootId: string): Promise<void> {
+    if (!canRebindDefault.value || rebindingDefault.value) return;
+    const id = readTabWorkspaceId() ?? auth.currentWorkspaceId;
+    if (!id) return;
+    rebindingDefault.value = true;
+    try {
+        await api.updateWorkspace(id, { defaultWorkingRootId: rootId });
+        await auth.refreshWorkspace();
+        toast.success(t("sessionSettings.workingRootDefaultSaved"));
+    } catch {
+        toast.error(t("sessionSettings.workingRootDefaultSaveFailed"));
+    } finally {
+        rebindingDefault.value = false;
+    }
 }
 
 /** Windows 路径先归一化再取末段（workspace 硬规则：转正斜杠后处理）。 */
@@ -427,7 +463,10 @@ function upload() {
         </div>
 
         <!-- Search stays available, but is disabled while the tree is empty (P1-4). -->
-        <div v-if="!isEmpty" class="flex shrink-0 items-center gap-1 px-2 py-1.5">
+        <div
+            v-if="!isEmpty && !ws.rootSelectionBlocked"
+            class="flex shrink-0 items-center gap-1 px-2 py-1.5"
+        >
             <div class="relative flex-1">
                 <Search
                     class="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -472,8 +511,43 @@ function upload() {
             (`TreeNodeList`), so the panel stays a file tree. Advisory only: an empty or
             unavailable discovery list must never break the tree.
         -->
+        <!-- task-2091: a missing/unusable Workspace default is a blocking state,
+             never a silent fallback to position zero. -->
         <div
-            v-if="ws.loading"
+            v-if="ws.rootSelectionBlocked"
+            data-testid="workspace-root-blocked"
+            role="alert"
+            class="mx-2 mt-2 flex flex-col gap-2 rounded-md border border-destructive/40 bg-background px-2 py-2 text-xs text-destructive"
+        >
+            <p class="font-medium">{{ t("sessionSettings.workingRootBlockedTitle") }}</p>
+            <p data-testid="workspace-root-blocked-reason">{{ rootBlockedReason }}</p>
+            <div
+                v-if="canRebindDefault && ws.workspaceRoots.length > 0"
+                class="flex flex-wrap gap-1"
+            >
+                <button
+                    v-for="root in ws.workspaceRoots"
+                    :key="root.id"
+                    type="button"
+                    class="rounded border border-border px-1.5 py-0.5 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                    :disabled="rebindingDefault"
+                    :data-testid="`workspace-root-blocked-set-default-${root.id}`"
+                    @click="setWorkspaceDefault(root.id)"
+                >
+                    {{
+                        t("sessionSettings.workingRootSetDefaultFor", {
+                            name: rootGroupLabel(root, false),
+                        })
+                    }}
+                </button>
+            </div>
+            <p v-else-if="ws.workspaceRoots.length > 0" class="text-muted-foreground">
+                {{ t("sessionSettings.workingRootBlockedOwnerHint") }}
+            </p>
+        </div>
+
+        <div
+            v-else-if="ws.loading"
             data-testid="workspace-tree-loading"
             class="flex flex-1 items-center justify-center"
         >
@@ -555,6 +629,8 @@ function upload() {
                     type="button"
                     data-testid="workspace-tree-root-header"
                     :aria-expanded="group.expanded"
+                    :data-default="group.isDefault ? 'true' : undefined"
+                    :data-access="group.root.access"
                     class="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="group.expanded ? 'bg-accent/40 text-foreground' : ''"
                     @click="ws.toggleRoot(group.root.id)"
@@ -569,20 +645,40 @@ function upload() {
                         class="size-3.5 shrink-0"
                         aria-hidden="true"
                     />
-                    <span class="min-w-0 flex-1 truncate" :title="group.label">{{
-                        group.label
-                    }}</span>
+                    <span
+                        data-testid="workspace-tree-root-label"
+                        class="min-w-0 flex-1 truncate"
+                        :title="group.label"
+                        >{{ group.label }}</span
+                    >
+                    <span
+                        v-if="group.isDefault"
+                        data-testid="workspace-tree-root-default"
+                        class="shrink-0 rounded border border-primary/40 bg-primary/10 px-1 text-[10px] text-primary"
+                    >
+                        {{ t("sessionSettings.workingRootDefaultBadge") }}
+                    </span>
+                    <span
+                        data-testid="workspace-tree-root-access"
+                        class="shrink-0 rounded border border-border px-1 text-[10px]"
+                    >
+                        {{
+                            group.root.access === "read"
+                                ? t("sessionSettings.workingRootAccessRead")
+                                : t("sessionSettings.workingRootAccessWrite")
+                        }}
+                    </span>
                 </button>
                 <div v-if="group.expanded" class="pb-1">
                     <div
-                        v-if="!group.isPrimary && group.state.loading"
+                        v-if="!group.isDefault && group.state.loading"
                         data-testid="workspace-tree-root-loading"
                         class="flex items-center justify-center py-2"
                     >
                         <LoaderCircle class="size-4 text-muted-foreground" aria-hidden="true" />
                     </div>
                     <div
-                        v-else-if="!group.isPrimary && group.state.error"
+                        v-else-if="!group.isDefault && group.state.error"
                         data-testid="workspace-tree-root-error"
                         role="alert"
                         class="mx-1 mt-1 flex items-start gap-2 rounded-md border border-destructive/40 bg-background px-2 py-1.5 text-xs text-destructive"
@@ -599,7 +695,7 @@ function upload() {
                     </div>
                     <p
                         v-else-if="
-                            !group.isPrimary && group.state.loaded && group.state.nodes.length === 0
+                            !group.isDefault && group.state.loaded && group.state.nodes.length === 0
                         "
                         data-testid="workspace-tree-root-empty"
                         class="px-2 py-1.5 text-xs text-muted-foreground"
@@ -607,8 +703,9 @@ function upload() {
                         {{ t("workspace.rootEmpty") }}
                     </p>
                     <FileTree
-                        v-else-if="group.isPrimary"
+                        v-else-if="group.isDefault"
                         :search-query="filteredTree?.query ?? ''"
+                        :root-id="group.root.id"
                         :nested-repos="undeclaredNestedRepos"
                         :nested-repo-can-declare="canDeclareNestedRepo"
                         :nested-repo-declaring="declaringNestedRepo"
@@ -631,6 +728,7 @@ function upload() {
         <div v-else class="flex-1 overflow-y-auto py-1 px-1">
             <FileTree
                 :search-query="filteredTree?.query ?? ''"
+                :root-id="ws.defaultWorkingRootId ?? undefined"
                 :nested-repos="undeclaredNestedRepos"
                 :nested-repo-can-declare="canDeclareNestedRepo"
                 :nested-repo-declaring="declaringNestedRepo"

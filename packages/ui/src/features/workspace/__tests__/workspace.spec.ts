@@ -39,6 +39,20 @@ vi.mock("../../../stores/session", () => ({
 
 vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({
+        workspace: {
+            id: "ws-test",
+            defaultWorkingRootId: "ws-test",
+            roots: [
+                {
+                    id: "ws-test",
+                    alias: "alpha",
+                    position: 0,
+                    access: "write",
+                    default: true,
+                    path: null,
+                },
+            ],
+        },
         currentWorkspaceId: "ws-test",
         canWriteWorkspace: true,
     }),
@@ -146,7 +160,7 @@ describe("workspace store createFile (Q-3 same-mode fix)", () => {
         const store = useWorkspaceStore(),
             result = await store.createFile("src", "new.ts");
         expect(result).toBe(true);
-        expect(mockedApi.writeFile).toHaveBeenCalledWith("src/new.ts", "", "ws-test");
+        expect(mockedApi.writeFile).toHaveBeenCalledWith("src/new.ts", "", "ws-test", "ws-test");
     });
 
     it("returns false and records treeError on failure", async () => {
@@ -185,7 +199,7 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
         mockedApi.moveFile.mockResolvedValue({ success: true });
         const result = await store.renameNode("a.txt", "b.txt");
         expect(result).toBe(true);
-        expect(mockedApi.moveFile).toHaveBeenCalledWith("a.txt", "b.txt", "ws-test");
+        expect(mockedApi.moveFile).toHaveBeenCalledWith("a.txt", "b.txt", "ws-test", "ws-test");
         expect(store.activeFilePath).toBe("b.txt");
         expect(store.openFiles.has("b.txt")).toBe(true);
     });
@@ -212,7 +226,12 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
         });
         const result = await store.moveNode("src/a.txt", "dst");
         expect(result).toBe(true);
-        expect(mockedApi.moveFile).toHaveBeenCalledWith("src/a.txt", "dst/a.txt", "ws-test");
+        expect(mockedApi.moveFile).toHaveBeenCalledWith(
+            "src/a.txt",
+            "dst/a.txt",
+            "ws-test",
+            "ws-test",
+        );
         expect(store.openFiles.has("src/a.txt")).toBe(false);
     });
 
@@ -223,7 +242,7 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
         expect(await store.duplicateNode("src/a.txt")).toBe(true);
         expect(mockedApi.copyFile).toHaveBeenCalledWith("src/a.txt", "src/a-copy.txt", {
             workspaceId: "ws-test",
-            rootId: undefined,
+            rootId: "ws-test",
         });
     });
 
@@ -234,7 +253,7 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
         expect(await store.createDirectory("src", "")).toBe(false);
         expect(await store.createDirectory("src", "a/b")).toBe(false);
         expect(await store.createDirectory("src", "assets")).toBe(true);
-        expect(mockedApi.createDirectory).toHaveBeenCalledWith("src/assets", "ws-test");
+        expect(mockedApi.createDirectory).toHaveBeenCalledWith("src/assets", "ws-test", "ws-test");
     });
 });
 
@@ -254,7 +273,13 @@ describe("workspace store openFile preview routing (PLAN-292 T6)", () => {
 
         await store.openFile("pics/photo.png");
 
-        expect(api.readFileRange).toHaveBeenCalledWith("pics/photo.png", "ws-test");
+        expect(api.readFileRange).toHaveBeenCalledWith(
+            "pics/photo.png",
+            "ws-test",
+            undefined,
+            undefined,
+            "ws-test",
+        );
         expect(store.openFiles.get("pics/photo.png")?.content).toBe("data:image/png;base64,aGk=");
     });
 

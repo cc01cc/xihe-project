@@ -96,7 +96,21 @@ function installSevenPathFixture() {
 }
 
 function setWorkspace(id: string) {
-    (refs.workspace as { value: unknown }).value = { id, name: id, roots: [] };
+    (refs.workspace as { value: unknown }).value = {
+        id,
+        name: id,
+        defaultWorkingRootId: id,
+        roots: [
+            {
+                id,
+                alias: id,
+                position: 0,
+                access: "write",
+                default: true,
+                path: null,
+            },
+        ],
+    };
 }
 
 beforeEach(() => {

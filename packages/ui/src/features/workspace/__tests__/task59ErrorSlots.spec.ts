@@ -61,6 +61,20 @@ vi.mock("../../../stores/session", () => ({
 
 vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({
+        workspace: {
+            id: "ws-test",
+            defaultWorkingRootId: "ws-test",
+            roots: [
+                {
+                    id: "ws-test",
+                    alias: "alpha",
+                    position: 0,
+                    access: "write",
+                    default: true,
+                    path: null,
+                },
+            ],
+        },
         currentWorkspaceId: "ws-test",
         get canWriteWorkspace() {
             return authMock.canWriteWorkspace;

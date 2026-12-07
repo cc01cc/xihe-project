@@ -31,8 +31,22 @@ const WORKSPACE_ID = "ws-multi";
 
 /** CP 的 `roots` 投影（PLAN-0639 M1：`Root[0].id == workspace.id`，这里故意不相等—— 见下条用例）。 */
 const DECLARED_ROOTS = [
-    { id: "mock-root-main", alias: "主根", position: 0, path: "mock/main" },
-    { id: "mock-root-docs", alias: "文档根", position: 1, path: "mock/docs" },
+    {
+        id: "mock-root-main",
+        alias: "主根",
+        position: 0,
+        path: "mock/main",
+        access: "write",
+        default: true,
+    },
+    {
+        id: "mock-root-docs",
+        alias: "文档根",
+        position: 1,
+        path: "mock/docs",
+        access: "read",
+        default: false,
+    },
 ];
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -92,6 +106,7 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
                 id: WORKSPACE_ID,
                 name: "多根工作区",
                 hostPath: "H:/mock/alpha",
+                defaultWorkingRootId: "mock-root-main",
                 roots: DECLARED_ROOTS,
             }),
         );
@@ -113,7 +128,8 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
             "mock-root-docs",
         ]);
         expect(ws.isMultiRoot).toBe(true);
-        expect(ws.primaryRootId).toBe("mock-root-main");
+        expect(ws.defaultWorkingRootId).toBe("mock-root-main");
+        expect(ws.workspaceRoots[1]?.access).toBe("read");
     });
 
     it("wire 上只有 position 而无 path/alias 时仍排序可用，且不把单根错判成多根", async () => {
@@ -121,7 +137,16 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
             makeWorkspace({
                 id: WORKSPACE_ID,
                 name: "单根工作区",
-                roots: [{ id: WORKSPACE_ID, alias: null, position: 0 }],
+                defaultWorkingRootId: WORKSPACE_ID,
+                roots: [
+                    {
+                        id: WORKSPACE_ID,
+                        alias: null,
+                        position: 0,
+                        access: "write",
+                        default: true,
+                    },
+                ],
             }),
         );
 
@@ -133,7 +158,7 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
         const ws = useWorkspaceStore();
         expect(ws.workspaceRoots).toHaveLength(1);
         expect(ws.isMultiRoot).toBe(false);
-        expect(ws.primaryRootId).toBe(WORKSPACE_ID);
+        expect(ws.defaultWorkingRootId).toBe(WORKSPACE_ID);
     });
 
     it("没有 roots 投影的老工作区保持不分组（不抛错、不退化成空根）", async () => {
@@ -143,6 +168,7 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
         expect(useAuthStore().workspace?.roots).toBeUndefined();
         expect(ws.workspaceRoots).toEqual([]);
         expect(ws.isMultiRoot).toBe(false);
-        expect(ws.primaryRootId).toBeNull();
+        expect(ws.defaultWorkingRootId).toBeNull();
+        expect(ws.rootSelectionBlocked).toBe(true);
     });
 });

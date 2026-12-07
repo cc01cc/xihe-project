@@ -15,6 +15,7 @@ import type {
     AgentPrincipalHookAdvisor,
     ApiWorkspaceRoot,
     ApiWorkspace,
+    ApiRunWorkingRoot,
     WorkspaceMappingSurface,
     SessionResponse,
 } from "./_types";
@@ -251,6 +252,8 @@ export function normalizeWorkspaceRoots(value: unknown): ApiWorkspaceRoot[] | un
                 id: record.id,
                 alias: typeof record.alias === "string" ? record.alias : null,
                 position: typeof record.position === "number" ? record.position : index,
+                access: record.access === "read" ? "read" : "write",
+                default: record.default === true,
                 ...(typeof record.path === "string"
                     ? { path: record.path }
                     : record.path === null
@@ -284,6 +287,12 @@ export function normalizeWorkspace(value: unknown): ApiWorkspace | undefined {
             typeof record.hostPath === "string"
                 ? record.hostPath
                 : record.hostPath === null
+                  ? null
+                  : undefined,
+        defaultWorkingRootId:
+            typeof record.defaultWorkingRootId === "string"
+                ? record.defaultWorkingRootId
+                : record.defaultWorkingRootId === null
                   ? null
                   : undefined,
         // task-44：roots 必须同批映射（否则多根在 UI 上恒不可见）。
@@ -414,7 +423,46 @@ export function normalizeSession(
             typeof record.contextTemplateVersion === "number"
                 ? record.contextTemplateVersion
                 : null,
+        workingRootId:
+            typeof record.workingRootId === "string"
+                ? record.workingRootId
+                : record.workingRootId === null
+                  ? null
+                  : undefined,
+        effectiveWorkingRootId:
+            typeof record.effectiveWorkingRootId === "string"
+                ? record.effectiveWorkingRootId
+                : record.effectiveWorkingRootId === null
+                  ? null
+                  : undefined,
+        workingRootSource:
+            record.workingRootSource === "workspace_default" ||
+            record.workingRootSource === "session_override"
+                ? record.workingRootSource
+                : record.workingRootSource === null
+                  ? null
+                  : undefined,
         workspace,
+    };
+}
+
+export function normalizeRunWorkingRoot(value: unknown): ApiRunWorkingRoot | null {
+    const record = asRecord(value);
+    if (!record || typeof record.rootId !== "string" || record.rootId.length === 0) return null;
+    const source = record.source;
+    if (
+        source !== "workspace_default" &&
+        source !== "session_override" &&
+        source !== "continuation" &&
+        source !== "legacy_unresolved"
+    ) {
+        return null;
+    }
+    return {
+        rootId: record.rootId,
+        alias: typeof record.alias === "string" ? record.alias : null,
+        source,
+        resolvedAt: typeof record.resolvedAt === "string" ? record.resolvedAt : null,
     };
 }
 export function normalizeWorkspaceResponse(value: unknown): ApiWorkspace {

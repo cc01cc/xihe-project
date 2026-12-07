@@ -19,7 +19,8 @@ vi.mock("../../../stores/session", () => ({
     useSessionStore: () => ({ sessions: [] }),
 }));
 // cad8e727 added useI18n() to the component setup; other specs mock vue-i18n the same way.
-vi.mock("vue-i18n", () => ({
+vi.mock("vue-i18n", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("vue-i18n")>()),
     useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("../../../components/ui/sheet/Sheet.vue", () => ({

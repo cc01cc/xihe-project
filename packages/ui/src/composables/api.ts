@@ -24,6 +24,7 @@ export type {
     ProblemDetails,
     ApiWorkspaceRoot,
     ApiWorkspace,
+    ApiRunWorkingRoot,
     WorkspaceMappingSurface,
     ApiUserCapabilities,
     ApiSession,

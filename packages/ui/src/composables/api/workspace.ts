@@ -261,7 +261,9 @@ export const workspaceApi = {
         profile?: "strict" | "coding" | "isolated";
         storageMode?: WorkspaceStorageMode;
         hostPath?: string;
-        roots?: { path: string; alias?: string | null }[];
+        roots?: { path: string; alias?: string | null; access?: "read" | "write" }[];
+        /** task-2088: required for a multi-root request; never inferred from position zero. */
+        defaultRootPath?: string;
         executionMode?: WorkspaceExecutionMode;
         /** D-1961 D1: windows-host has no isolation; creation states the caller knows it. */
         acknowledgeNoIsolation?: boolean;
@@ -275,6 +277,7 @@ export const workspaceApi = {
         if (input.hostPath !== undefined) body.hostPath = input.hostPath;
         // PLAN-0639 M1: multi-root creation.  Mutually exclusive with hostPath.
         if (input.roots !== undefined) body.roots = input.roots;
+        if (input.defaultRootPath !== undefined) body.defaultRootPath = input.defaultRootPath;
         if (input.executionMode !== undefined) body.executionMode = input.executionMode;
         // D-1961 D1: only windows-host carries the acknowledgement. Sending `false` on the other
         // modes would look like a general-purpose field CP filters — it is not one: keep it off.
@@ -334,7 +337,11 @@ export const workspaceApi = {
     },
     async updateWorkspace(
         wsId: string,
-        patch: { name?: string; description?: string | null },
+        patch: {
+            name?: string;
+            description?: string | null;
+            defaultWorkingRootId?: string;
+        },
     ): Promise<ApiWorkspace> {
         return normalizeWorkspaceResponse(
             await request<unknown>(`/workspaces/${encodeURIComponent(wsId)}`, {

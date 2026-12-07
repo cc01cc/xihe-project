@@ -24,7 +24,11 @@ export interface ApiWorkspaceRoot {
     id: string;
     alias: string | null;
     position: number;
-    /** PLAN-0641 B12: workspace-relative POSIX path (nullable — primary root / no host visibility). */
+    /** task-2088: declared access axis; the UI never widens it. */
+    access: "read" | "write";
+    /** task-2088: the Workspace default marker. Position zero is never the marker. */
+    default: boolean;
+    /** PLAN-0641 B12: workspace-relative POSIX path (null for the default root / no host visibility). */
     path?: string | null;
 }
 export interface ApiWorkspace {
@@ -37,6 +41,8 @@ export interface ApiWorkspace {
     storageRef?: string;
     storageMode?: WorkspaceStorageMode;
     hostPath?: string | null;
+    /** task-2088: explicit Workspace default working root; null blocks Run admission. */
+    defaultWorkingRootId?: string | null;
     /** PLAN-0639 M1: ordered root projection [{id, alias, position}]. */
     roots?: ApiWorkspaceRoot[];
     executionMode?: WorkspaceExecutionMode;
@@ -54,6 +60,7 @@ export const WORKSPACE_WIRE_FIELDS = [
     "storageRef",
     "storageMode",
     "hostPath",
+    "defaultWorkingRootId",
     "roots",
     "executionMode",
     "workspaceRole",
@@ -98,6 +105,12 @@ export interface ApiSession {
     contextTemplateLayer?: "instance" | "user" | "workspace" | null;
     contextTemplateId?: string | null;
     contextTemplateVersion?: number | null;
+    /** task-2088: explicit Session override; null means inherit the Workspace default. */
+    workingRootId?: string | null;
+    /** task-2088: read-only current effective root for the next Run (detail projection only). */
+    effectiveWorkingRootId?: string | null;
+    /** task-2088: where the effective root came from (detail projection only). */
+    workingRootSource?: "workspace_default" | "session_override" | null;
 }
 export interface ApiFollowUpAttachment {
     id: string;
@@ -134,6 +147,18 @@ export interface ApiFollowUpQueueSnapshot {
     capacityLimit: number;
     pauseReason: string | null;
     items: ApiFollowUpItem[];
+}
+
+/**
+ * task-2091: a Run's frozen working-root snapshot. The public Run read face does not
+ * project it yet (task-2009 merged Workspace/Session fields only), so this type is
+ * consumed by the UI projection when a Run response carries the optional object.
+ */
+export interface ApiRunWorkingRoot {
+    rootId: string;
+    alias?: string | null;
+    source: "workspace_default" | "session_override" | "continuation" | "legacy_unresolved";
+    resolvedAt?: string | null;
 }
 export interface SessionResponse extends ApiSession {
     /** Detail Session requires it; list SessionSummary does not (M2: both shapes share normalize). */
