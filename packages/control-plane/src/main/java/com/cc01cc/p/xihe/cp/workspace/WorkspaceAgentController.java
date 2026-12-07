@@ -1,15 +1,11 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
-import com.cc01cc.p.xihe.cp.agent.AgentMemoryWire;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.AgentMemory;
-import com.cc01cc.p.xihe.cp.service.AgentMemoryService;
-import com.cc01cc.p.xihe.cp.service.AgentMemoryWriteAuthorizer;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalBindingAuthority;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentSpawnSessionReadService;
@@ -21,9 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,19 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/agents")
 public class WorkspaceAgentController {
 
-    /** `additionalProperties: false` on the wire is enforced here: these are the only legal keys. */
-    private static final Set<String> MEMORY_UPDATE_KEYS = Set.of("content", "pinned");
-
     private final AgentPrincipalService agentPrincipalService;
-    private final AgentMemoryService agentMemoryService;
-    private final AgentMemoryWriteAuthorizer memoryWriteAuthorizer;
     private final AgentSpawnSessionReadService spawnSessionReadService;
     private final AgentPrincipalBindingAuthority bindingAuthority;
     private final ConfigService configService;
@@ -53,180 +41,17 @@ public class WorkspaceAgentController {
     private final AuditLogger auditLogger;
 
     public WorkspaceAgentController(AgentPrincipalService agentPrincipalService,
-                                    AgentMemoryService agentMemoryService,
-                                    AgentMemoryWriteAuthorizer memoryWriteAuthorizer,
                                     AgentSpawnSessionReadService spawnSessionReadService,
                                     AgentPrincipalBindingAuthority bindingAuthority,
                                     ConfigService configService,
                                     ObjectMapper objectMapper,
                                     AuditLogger auditLogger) {
         this.agentPrincipalService = agentPrincipalService;
-        this.agentMemoryService = agentMemoryService;
-        this.memoryWriteAuthorizer = memoryWriteAuthorizer;
         this.spawnSessionReadService = spawnSessionReadService;
         this.bindingAuthority = bindingAuthority;
         this.configService = configService;
         this.objectMapper = objectMapper;
         this.auditLogger = auditLogger;
-    }
-
-    /**
-     * PLAN-0629 M1-4 (C) + M1-5: the memory tab of the workspace agent dialog (read face).
-     *
-     * <p>Authorization reuses the list gate: a caller who cannot see the principal in this workspace
-     * gets the same 404 as a principal that does not exist (no existence leak), and the read is scoped
-     * to exactly this {@code (principal, workspace)} pair.</p>
-     *
-     * <p>Archive ruling (Lead 2026-11-03): "删除" is an <b>archive</b>. The write delete is the V99 soft
-     * delete ({@code deleted_at}, no new status value), and reading it back is an explicit query:
-     * {@code status=active} (default) is "what is in effect now", {@code status=retired} is the archived
-     * rows, {@code status=all} is both — every row carries {@code archived}/{@code deletedAt} so the UI
-     * can label 归档 rather than 删除. An unknown value is a 400, never a silent fallback. Candidates
-     * are never listed in any mode.</p>
-     *
-     * @deprecated V107 (user ruling 2026-11-04): memory is subject-scoped, so the canonical route is
-     *     {@code GET /api/v1/agent-principals/{principalId}/memories?workspaceId=…}. This nested route is
-     *     kept as a forwarding alias for the in-flight UI; the workspace here authorizes the call and no
-     *     longer partitions the data.
-     */
-    @Deprecated
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping("/{principalId}/memories")
-    public ResponseEntity<?> memories(@PathVariable String workspaceId, @PathVariable String principalId,
-                                      @RequestParam(value = "status", defaultValue = "active")
-                                      String status) {
-        try {
-            UUID workspace = parseUuid(workspaceId);
-            UUID principal = parseUuid(principalId);
-            boolean visible = agentPrincipalService.listWorkspaceAgents(requireActor(), workspace).stream()
-                    .anyMatch(view -> view.principalId().equals(principal));
-            if (!visible) {
-                return ProblemDetailsHandler.problemResponse(HttpStatus.NOT_FOUND,
-                        "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found");
-            }
-            List<Map<String, Object>> rows = agentMemoryService
-                    .listMemories(principal, AgentMemoryWire.status(status)).stream()
-                    .map(AgentMemoryWire::toView).toList();
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("memories", rows);
-            return ResponseEntity.ok(response);
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * PLAN-0629 M1-5: the API write face of agent memory (the read face sits above).
-     *
-     * <p>Authorization is the {@code MEMORY_WRITE} <b>action atom</b> evaluated in this workspace by
-     * {@link RequesterAuthority} — never a role name. V99 seeds it into no default role, so a normal
-     * account cannot write memory until an explicit grant; {@code SUPER_ADMIN} holds every atom by
-     * definition. The atom is checked <b>before</b> the visibility lookup: a caller without it learns
-     * nothing about which principals exist (no existence oracle), while a caller with it still gets
-     * the same 404 as the read face for a principal outside this workspace.</p>
-     *
-     * <p>Channel and provenance are injected here, never taken from the body: {@code origin=ui} and
-     * {@code sourceRef=<userId>} are the UI channel's frozen values (D29-19), which is also what makes
-     * {@code pinned} legal (only {@code ui}/{@code cli} may pin — V99 CHECK).</p>
-     *
-     * @deprecated V107 (user ruling 2026-11-04): canonical route is
-     *     {@code POST /api/v1/agent-principals/{principalId}/memories?workspaceId=…}; this alias stays for
-     *     the in-flight UI and forwards the same semantics (the row is subject-scoped).
-     */
-    @Deprecated
-    @PreAuthorize("isAuthenticated()")
-    @PostMapping("/{principalId}/memories")
-    public ResponseEntity<?> createMemory(@PathVariable String workspaceId,
-                                          @PathVariable String principalId,
-                                          @RequestBody(required = false) Map<String, Object> body) {
-        try {
-            UUID workspace = parseUuid(workspaceId);
-            UUID principal = parseUuid(principalId);
-            String actor = requireActor();
-            requireMemoryWrite(workspace, principal);
-            AgentMemoryWire.CreateBody parsed = AgentMemoryWire.parseCreate(body);
-            AgentMemory saved = agentMemoryService.remember(new AgentMemoryService.MemoryWrite(
-                    AgentMemoryService.MemoryOwner.agent(principal), workspace, parsed.content(),
-                    AgentMemory.ORIGIN_UI, actor, parsed.pinned(), actor, List.of(),
-                    parsed.slotKey(), parsed.conflict()));
-            return ResponseEntity.status(HttpStatus.CREATED).body(AgentMemoryWire.envelope(saved));
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /** @deprecated V107: canonical route is {@code PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}?workspaceId=…}. */
-    @Deprecated
-    @PreAuthorize("isAuthenticated()")
-    @PatchMapping("/{principalId}/memories/{memoryId}")
-    public ResponseEntity<?> updateMemory(@PathVariable String workspaceId,
-                                          @PathVariable String principalId,
-                                          @PathVariable String memoryId,
-                                          @RequestBody(required = false) Map<String, Object> body) {
-        try {
-            UUID workspace = parseUuid(workspaceId);
-            UUID principal = parseUuid(principalId);
-            UUID memory = parseUuid(memoryId);
-            String actor = requireActor();
-            requireMemoryWrite(workspace, principal);
-            if (body == null || body.isEmpty() || !MEMORY_UPDATE_KEYS.containsAll(body.keySet())) {
-                return AgentMemoryWire.invalidRequest("Body must contain only content and/or pinned");
-            }
-            if (body.containsKey("content") && !(body.get("content") instanceof String)) {
-                return AgentMemoryWire.invalidRequest("content must be a string");
-            }
-            if (body.containsKey("pinned") && !(body.get("pinned") instanceof Boolean)) {
-                return AgentMemoryWire.invalidRequest("pinned must be a boolean");
-            }
-            String content = body.get("content") instanceof String value ? value : null;
-            Boolean pinned = body.get("pinned") instanceof Boolean value ? value : null;
-            AgentMemory saved = agentMemoryService.update(new AgentMemoryService.MemoryUpdate(
-                    principal, workspace, memory, content, pinned, actor));
-            return ResponseEntity.ok(AgentMemoryWire.envelope(saved));
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * Archive one assertion ("归档", Lead ruling 2026-11-03 — <b>not</b> a hard delete).
-     *
-     * <p>V99 already models this as a soft delete ({@code deleted_at}), which is why no new status
-     * value is invented: the row keeps its identity, its audit trail and its dedupe history, while
-     * injection and the default listing stop returning it and the dedupe key is freed. Reading it back
-     * is an explicit opt-in ({@code GET …?includeArchived=true}), so "归档" stays recoverable and
-     * distinguishable from "never existed".</p>
-     *
-     * @deprecated V107: canonical route is
-     *     {@code DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}?workspaceId=…}.
-     */
-    @Deprecated
-    @PreAuthorize("isAuthenticated()")
-    @DeleteMapping("/{principalId}/memories/{memoryId}")
-    public ResponseEntity<?> forgetMemory(@PathVariable String workspaceId,
-                                          @PathVariable String principalId,
-                                          @PathVariable String memoryId) {
-        try {
-            UUID workspace = parseUuid(workspaceId);
-            UUID principal = parseUuid(principalId);
-            UUID memory = parseUuid(memoryId);
-            String actor = requireActor();
-            requireMemoryWrite(workspace, principal);
-            agentMemoryService.forget(principal, workspace, memory, actor);
-            return ResponseEntity.noContent().build();
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-    }
-
-    /**
-     * {@code MEMORY_WRITE} first (no existence oracle), then the workspace agent visibility gate the
-     * read face already uses (404 for a principal outside this workspace).
-     */
-    private void requireMemoryWrite(UUID workspace, UUID principal) {
-        // BL-345: same shared gate as the canonical subject route (MEMORY_WRITE first, then
-        // MEMORY_WRITE_SELF + creator); this deprecated alias must not keep the old semantics.
-        memoryWriteAuthorizer.require(workspace, principal);
     }
 
     /**

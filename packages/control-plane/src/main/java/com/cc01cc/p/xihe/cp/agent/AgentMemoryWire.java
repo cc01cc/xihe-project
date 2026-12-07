@@ -13,13 +13,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The memory wire shapes and the {@code status} vocabulary, shared by the subject-level endpoints
- * ({@link AgentPrincipalMemoryController}) and the deprecated workspace-nested ones
- * ({@code WorkspaceAgentController}).
+ * The memory wire shapes and the {@code status} vocabulary for the subject-level endpoints
+ * ({@link AgentPrincipalMemoryController}).
  *
- * <p>One definition on purpose: the two routes must never drift in what a memory row looks like, or
- * the UI would see two different {@code archived}/{@code origin} semantics depending on which path it
- * happens to call during the migration window.</p>
+ * <p>task-1864 removed the workspace-nested aliases; one definition keeps every remaining read and
+ * write face on the same {@code archived}/{@code origin} semantics.</p>
  *
  * <p>No workspace field (V107 / Lead ruling 2026-11-04): memory is subject-scoped, so a wire view that
  * carried {@code workspaceId} would claim a partition that no longer exists.</p>
@@ -39,8 +37,8 @@ public final class AgentMemoryWire {
     public record CreateBody(String content, boolean pinned, String slotKey, boolean conflict) {}
 
     /**
-     * task-1917: parse the POST body once, for both the subject-level and the deprecated
-     * workspace-nested route. `conflict` without a slot is a 400: a conflict group only exists
+     * task-1917: parse the POST body once for the subject-level route. `conflict` without a slot
+     * is a 400: a conflict group only exists
      * inside one slot, and silently ignoring the flag would report success for a write that
      * cannot mean what the caller asked.
      */

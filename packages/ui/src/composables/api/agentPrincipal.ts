@@ -245,14 +245,17 @@ export const agentPrincipalApi = {
         }
         return parsed;
     },
+    /** task-1864: subject-scoped list; `workspaceId` is the authorization query, not a partition. */
     async getWorkspaceAgentMemories(
-        workspaceId: string,
         principalId: string,
+        workspaceId: string,
         status?: WorkspaceAgentMemoryStatus,
     ): Promise<WorkspaceAgentMemory[]> {
-        const query = status ? `?status=${encodeURIComponent(status)}` : "";
+        const query = `?workspaceId=${encodeURIComponent(workspaceId)}${
+            status ? `&status=${encodeURIComponent(status)}` : ""
+        }`;
         const raw = await request<{ memories?: Array<Record<string, unknown>> }>(
-            `/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(principalId)}/memories${query}`,
+            `/agent-principals/${encodeURIComponent(principalId)}/memories${query}`,
         );
         if (!Array.isArray(raw?.memories)) {
             logger.warn("[agents] memory envelope malformed; treated as empty");
@@ -280,12 +283,12 @@ export const agentPrincipalApi = {
         );
     },
     async createAgentMemory(
-        workspaceId: string,
         principalId: string,
+        workspaceId: string,
         input: WorkspaceAgentMemoryInput,
     ): Promise<void> {
         await request<void>(
-            `/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(principalId)}/memories`,
+            `/agent-principals/${encodeURIComponent(principalId)}/memories?workspaceId=${encodeURIComponent(workspaceId)}`,
             {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -294,13 +297,13 @@ export const agentPrincipalApi = {
         );
     },
     async updateAgentMemory(
-        workspaceId: string,
         principalId: string,
+        workspaceId: string,
         target: { memoryId: string; input: WorkspaceAgentMemoryInput },
     ): Promise<void> {
         const { memoryId, input } = target;
         await request<void>(
-            `/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(principalId)}/memories/${encodeURIComponent(memoryId)}`,
+            `/agent-principals/${encodeURIComponent(principalId)}/memories/${encodeURIComponent(memoryId)}?workspaceId=${encodeURIComponent(workspaceId)}`,
             {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -309,12 +312,12 @@ export const agentPrincipalApi = {
         );
     },
     async deleteAgentMemory(
-        workspaceId: string,
         principalId: string,
+        workspaceId: string,
         memoryId: string,
     ): Promise<void> {
         await request<void>(
-            `/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(principalId)}/memories/${encodeURIComponent(memoryId)}`,
+            `/agent-principals/${encodeURIComponent(principalId)}/memories/${encodeURIComponent(memoryId)}?workspaceId=${encodeURIComponent(workspaceId)}`,
             { method: "DELETE" },
         );
     },

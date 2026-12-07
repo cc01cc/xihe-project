@@ -415,25 +415,52 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
         return "/api/v1/agent-principals/" + principalId + "/memories";
     }
 
+    private String nestedBasePath() {
+        return "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId + "/memories";
+    }
+
     @Test
-    void subjectLevelRouteReadsTheSameRowsAndCarriesNoWorkspaceField() throws Exception {
+    void subjectLevelRouteReadsRowsAndCarriesNoWorkspaceField() throws Exception {
         fixture();
         addGrant("MEMORY_WRITE", "*");
         String id = createdId(createMemory(principalId.toString(), Map.of("content", "Shared across workspaces")));
 
-        ResponseEntity<Map> oldPath = exchange(HttpMethod.GET,
-                "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId
-                        + "/memories?status=active", null);
-        assertEquals(HttpStatus.OK, oldPath.getStatusCode(), String.valueOf(oldPath.getBody()));
         ResponseEntity<Map> newPath = exchange(HttpMethod.GET,
                 subjectBasePath() + "?workspaceId=" + workspaceId + "&status=active", null);
         assertEquals(HttpStatus.OK, newPath.getStatusCode(), String.valueOf(newPath.getBody()));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) newPath.getBody().get("memories");
         assertEquals(1, rows.size(), String.valueOf(newPath.getBody()));
-        assertEquals(id, rows.get(0).get("id"), "the subject route returns the same row as the alias");
+        assertEquals(id, rows.get(0).get("id"), "the subject route returns the persisted row");
         assertFalse(rows.get(0).containsKey("workspaceId"),
                 "V107: a memory row is not owned by a workspace, so the view must not carry one");
+    }
+
+    @Test
+    void workspaceNestedMemoryAliasesAreGone() throws Exception {
+        fixture();
+        addGrant("MEMORY_WRITE", "*");
+        String oldBase = nestedBasePath();
+
+        ResponseEntity<Map> get = exchange(HttpMethod.GET, oldBase + "?status=active", null);
+        assertEquals(HttpStatus.NOT_FOUND, get.getStatusCode(), String.valueOf(get.getBody()));
+
+        ResponseEntity<Map> create = exchange(HttpMethod.POST, oldBase,
+                Map.of("content", "must not write through the retired alias"));
+        assertEquals(HttpStatus.NOT_FOUND, create.getStatusCode(), String.valueOf(create.getBody()));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<Map> update = patchClient.exchange(
+                url(oldBase + "/" + UUID.randomUUID()), HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("content", "retired"), headers), Map.class);
+        assertEquals(HttpStatus.NOT_FOUND, update.getStatusCode(), String.valueOf(update.getBody()));
+
+        ResponseEntity<Void> delete = restClient.exchange(
+                url(oldBase + "/" + UUID.randomUUID()), HttpMethod.DELETE,
+                new HttpEntity<>(headers), Void.class);
+        assertEquals(HttpStatus.NOT_FOUND, delete.getStatusCode(), String.valueOf(delete.getBody()));
     }
 
     @Test

@@ -200,8 +200,8 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         const status = showArchivedMemories.value ? "all" : undefined;
         try {
             const rows = status
-                ? await api.getWorkspaceAgentMemories(opts.workspaceId(), principalId, status)
-                : await api.getWorkspaceAgentMemories(opts.workspaceId(), principalId);
+                ? await api.getWorkspaceAgentMemories(principalId, opts.workspaceId(), status)
+                : await api.getWorkspaceAgentMemories(principalId, opts.workspaceId());
             if (generation !== memoryRequestGeneration) return;
             // CP 未支持归档参数时会 400/404；那不是"列表坏了"，而是降级为只读 active。
             if (status) archiveStatusSupported.value = true;
@@ -307,7 +307,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memoryWriteBusy.value = true;
         memoryActionError.value = "";
         try {
-            await api.createAgentMemory(opts.workspaceId(), principalId, {
+            await api.createAgentMemory(principalId, opts.workspaceId(), {
                 content: memoryCreateContent.value.trim(),
                 pinned: memoryCreatePinned.value,
             });
@@ -340,7 +340,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memoryWriteBusy.value = true;
         memoryActionError.value = "";
         try {
-            await api.updateAgentMemory(opts.workspaceId(), principalId, {
+            await api.updateAgentMemory(principalId, opts.workspaceId(), {
                 memoryId,
                 input: {
                     content: memoryEditContent.value.trim(),
@@ -374,7 +374,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memoryWriteBusy.value = true;
         memoryActionError.value = "";
         try {
-            await api.deleteAgentMemory(opts.workspaceId(), principalId, memoryId);
+            await api.deleteAgentMemory(principalId, opts.workspaceId(), memoryId);
             memoryPendingArchiveId.value = null;
             await loadMemories(principalId);
         } catch (cause) {

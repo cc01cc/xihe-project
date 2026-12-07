@@ -1070,7 +1070,7 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
                 .get('[data-testid="agent-memory-partition-other_users"]')
                 .attributes("disabled"),
         ).toBeDefined();
-        expect(apiMock.getWorkspaceAgentMemories).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID);
+        expect(apiMock.getWorkspaceAgentMemories).toHaveBeenCalledWith(PRINCIPAL_ID, WORKSPACE_ID);
         const items = wrapper.findAll('[data-testid^="agent-memory-item-"]');
         expect(items).toHaveLength(2);
         // 用户裁定 v2：CP 删 type 列 ⇒ UI 不再有 profile/fact 徽标。
@@ -1314,7 +1314,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
             .trigger("click");
         await flushPromises();
 
-        expect(apiMock.createAgentMemory).toHaveBeenCalledWith(WORKSPACE_ID, PRINCIPAL_ID, {
+        expect(apiMock.createAgentMemory).toHaveBeenCalledWith(PRINCIPAL_ID, WORKSPACE_ID, {
             content: "本仓库使用 pnpm",
             pinned: false,
         });
@@ -1337,8 +1337,8 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         await flushPromises();
 
         expect(apiMock.deleteAgentMemory).toHaveBeenCalledWith(
-            WORKSPACE_ID,
             PRINCIPAL_ID,
+            WORKSPACE_ID,
             "memory-1",
         );
         expect(apiMock.getWorkspaceAgentMemories).toHaveBeenCalledTimes(2);
@@ -1392,8 +1392,8 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         await flushPromises();
 
         expect(apiMock.getWorkspaceAgentMemories).toHaveBeenLastCalledWith(
-            WORKSPACE_ID,
             PRINCIPAL_ID,
+            WORKSPACE_ID,
             "all",
         );
     });
@@ -2002,8 +2002,8 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
                     .attributes("aria-expanded"),
             ).toBe("true");
             expect(apiMock.getWorkspaceAgentMemories).toHaveBeenCalledWith(
-                WORKSPACE_ID,
                 PRINCIPAL_ID,
+                WORKSPACE_ID,
             );
             expect(wrapper.get('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
             expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').exists()).toBe(

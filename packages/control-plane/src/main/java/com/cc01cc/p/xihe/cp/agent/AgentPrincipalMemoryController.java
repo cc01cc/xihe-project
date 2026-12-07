@@ -50,8 +50,7 @@ import java.util.UUID;
  *       workspace that authorized the request.</li>
  * </ul>
  *
- * <p>The old workspace-nested routes stay alive as deprecated forwarders
- * ({@link WorkspaceAgentController}) so an older UI cannot break mid-migration.</p>
+ * <p>task-1864 removed the old workspace-nested forwarders; this is the only agent-memory face.</p>
  */
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}/memories")
@@ -257,8 +256,7 @@ public class AgentPrincipalMemoryController {
      * face has always used (404 for a principal outside the authorizing workspace).
      */
     private void requireMemoryWrite(UUID workspace, UUID principal) {
-        // BL-345: MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator; both in the
-        // shared authorizer so this route and the deprecated forwarder cannot drift apart.
+        // BL-345: MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator.
         memoryWriteAuthorizer.require(workspace, principal);
     }
 

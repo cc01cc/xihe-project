@@ -547,7 +547,7 @@ describe("Workspace Agent management API", () => {
         expect(agents[0].permissionsSnapshot).toEqual([]);
     });
 
-    it("reads one agent's memory with both path segments encoded (PLAN-0629 M1-4 C)", async () => {
+    it("reads one subject's memory through the canonical route with workspace authorization", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -564,10 +564,10 @@ describe("Workspace Agent management API", () => {
                 }),
         } as Response);
 
-        const memories = await api.getWorkspaceAgentMemories("workspace/1", "principal 1");
+        const memories = await api.getWorkspaceAgentMemories("principal 1", "workspace/1");
 
         expect(fetchSpy).toHaveBeenCalledWith(
-            "/api/v1/workspaces/workspace%2F1/agents/principal%201/memories",
+            "/api/v1/agent-principals/principal%201/memories?workspaceId=workspace%2F1",
             expect.objectContaining({ headers: expect.any(Object) }),
         );
         // 信封解包：`{memories:[…]}`，字段原样（不推断 pinned、不重排、不造 type/origin）。
@@ -588,10 +588,10 @@ describe("Workspace Agent management API", () => {
             json: () => Promise.resolve({ memories: [] }),
         } as Response);
 
-        await api.getWorkspaceAgentMemories("workspace-1", "principal-1", "all");
+        await api.getWorkspaceAgentMemories("principal-1", "workspace-1", "all");
 
         expect(fetchSpy).toHaveBeenCalledWith(
-            "/api/v1/workspaces/workspace-1/agents/principal-1/memories?status=all",
+            "/api/v1/agent-principals/principal-1/memories?workspaceId=workspace-1&status=all",
             expect.objectContaining({ headers: expect.any(Object) }),
         );
     });
@@ -626,7 +626,7 @@ describe("Workspace Agent management API", () => {
                 }),
         } as Response);
 
-        const memories = await api.getWorkspaceAgentMemories("workspace-1", "principal-1");
+        const memories = await api.getWorkspaceAgentMemories("principal-1", "workspace-1");
 
         expect(memories.map((memory) => memory.id)).toEqual(["ok", "unknown-origin"]);
         // 不受支持的 origin 不渲染 → 解析结果里不带该字段。
@@ -639,8 +639,53 @@ describe("Workspace Agent management API", () => {
             json: () => Promise.resolve({}),
         } as Response);
 
-        await expect(api.getWorkspaceAgentMemories("workspace-1", "principal-1")).resolves.toEqual(
+        await expect(api.getWorkspaceAgentMemories("principal-1", "workspace-1")).resolves.toEqual(
             [],
+        );
+    });
+
+    it("creates memory on the canonical route with workspace as query authorization", async () => {
+        fetchSpy.mockResolvedValueOnce({ ok: true, status: 204 } as Response);
+
+        await api.createAgentMemory("principal 1", "workspace/1", {
+            content: "记住这一点",
+            pinned: true,
+        });
+
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/v1/agent-principals/principal%201/memories?workspaceId=workspace%2F1",
+            expect.objectContaining({
+                method: "POST",
+                body: JSON.stringify({ content: "记住这一点", pinned: true }),
+            }),
+        );
+    });
+
+    it("updates memory on the canonical route and keeps the workspace authorization query", async () => {
+        fetchSpy.mockResolvedValueOnce({ ok: true, status: 204 } as Response);
+
+        await api.updateAgentMemory("principal 1", "workspace/1", {
+            memoryId: "memory 1",
+            input: { content: "更新后的内容", pinned: false },
+        });
+
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/v1/agent-principals/principal%201/memories/memory%201?workspaceId=workspace%2F1",
+            expect.objectContaining({
+                method: "PATCH",
+                body: JSON.stringify({ content: "更新后的内容", pinned: false }),
+            }),
+        );
+    });
+
+    it("archives memory on the canonical route and keeps the workspace authorization query", async () => {
+        fetchSpy.mockResolvedValueOnce({ ok: true, status: 204 } as Response);
+
+        await api.deleteAgentMemory("principal 1", "workspace/1", "memory 1");
+
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/v1/agent-principals/principal%201/memories/memory%201?workspaceId=workspace%2F1",
+            expect.objectContaining({ method: "DELETE" }),
         );
     });
 

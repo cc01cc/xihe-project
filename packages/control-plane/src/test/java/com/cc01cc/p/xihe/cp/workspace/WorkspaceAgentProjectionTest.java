@@ -4,8 +4,6 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.service.AgentMemoryService;
-import com.cc01cc.p.xihe.cp.service.AgentMemoryWriteAuthorizer;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalBindingAuthority;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentSpawnSessionReadService;
@@ -45,8 +43,6 @@ class WorkspaceAgentProjectionTest {
         configService = mock(ConfigService.class);
         controller = new WorkspaceAgentController(
                 agentPrincipalService,
-                mock(AgentMemoryService.class),
-                mock(AgentMemoryWriteAuthorizer.class),
                 mock(AgentSpawnSessionReadService.class),
                 mock(AgentPrincipalBindingAuthority.class),
                 configService,
