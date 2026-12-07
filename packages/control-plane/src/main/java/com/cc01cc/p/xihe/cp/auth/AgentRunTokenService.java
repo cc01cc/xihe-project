@@ -106,6 +106,11 @@ public class AgentRunTokenService {
      * means the previous plaintext is unrecoverable, and the caller is rendering a fresh payload
      * in the same flow — the retried request carries the token minted here.</p>
      *
+     * <p><b>Revocation is durable across rotation.</b> A run whose token was already revoked must
+     * not be made usable again by a later dispatch: the row keeps {@code revoked_at}, so the fresh
+     * digest is a fresh name for a dead credential and {@link #verify} answers {@code REVOKED}
+     * before the run-terminal fallback.</p>
+     *
      * <p>Context columns are taken from the caller and enforced against {@code chat_runs} by the
      * V190 trigger; a caller that disagrees with the run cannot mint a token, it gets a
      * constraint violation rather than a silently widened credential.</p>
@@ -121,7 +126,9 @@ public class AgentRunTokenService {
 
         int updated = entityManager.createNativeQuery(
                         "update agent_run_tokens set token_hash = :hash, issued_at = :issuedAt,"
-                                + " expires_at = :expiresAt, revoked_at = null, issued_by = :issuedBy"
+                                + " expires_at = :expiresAt, issued_by = :issuedBy,"
+                                + " revoked_at = case when revoked_at is null then null"
+                                + "      else greatest(revoked_at, :issuedAt) end"
                                 + " where run_id = cast(:runId as uuid)")
                 .setParameter("hash", hash)
                 .setParameter("issuedAt", Timestamp.from(now))

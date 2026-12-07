@@ -140,9 +140,9 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
         UUID ownerId = UUID.randomUUID();
         entityManager.createNativeQuery("insert into agent_principals"
                         + " (id, name, created_by_user_id, agent_owner_user_id, created_at,"
-                        + "  origin, disabled_at)"
+                        + "  origin, disabled_at, accepts_delegation, content_visibility_policy, data_partition)"
                         + " values (:id, 'disabled-agent', :createdBy, :owner,"
-                        + "  current_timestamp, 'USER', current_timestamp)")
+                        + "  current_timestamp, 'USER', current_timestamp, FALSE, 'ALL', 'principal')")
                 .setParameter("id", principalId)
                 .setParameter("createdBy", ownerId.toString())
                 .setParameter("owner", ownerId)
@@ -151,6 +151,29 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
         String token = service.issue(runId, sessionId, workspaceId, principalId, null).token();
 
         assertEquals(AgentRunTokenService.Status.AGENT_DISABLED, service.verify(token).status());
+    }
+
+    /**
+     * task-1984: a disable revokes the live run credential; the released stream then re-dispatches
+     * the same run ({\code ChatRunExecution.encodeRequest} calls {@code issue} again) and must not
+     * erase that durable marker. The re-issued plaintext is a new name for a dead credential: it
+     * verifies as REVOKED, not VALID, until the run itself terminates.
+     */
+    @Test
+    void aRevokedRowStaysRevokedWhenTheSameRunIsReissued() {
+        String first = service.issue(runId, sessionId, workspaceId, null, null).token();
+        assertEquals(1, service.revokeForRun(runId));
+
+        String second = service.issue(runId, sessionId, workspaceId, null, null).token();
+
+        assertNotEquals(first, second, "the dispatch payload carries a fresh plaintext");
+        assertEquals(AgentRunTokenService.Status.REVOKED, service.verify(second).status(),
+                "the durable revocation survives rotation; a reissue must not resurrect the run");
+        Object revokedAt = entityManager.createNativeQuery(
+                        "select revoked_at from agent_run_tokens where run_id = cast(:runId as uuid)")
+                .setParameter("runId", runId.toString())
+                .getSingleResult();
+        assertNotNull(revokedAt, "the row keeps the revocation timestamp");
     }
 
     @Test
