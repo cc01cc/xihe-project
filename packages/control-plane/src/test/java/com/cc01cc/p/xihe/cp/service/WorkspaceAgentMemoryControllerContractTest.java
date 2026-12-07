@@ -448,6 +448,87 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
         assertEquals(List.of(), listed.getBody().get("memories"));
     }
 
+    // ── task-1917: slotKey / conflict over the HTTP write face ─────────────────────────
+
+    @Test
+    void slotKeyOverHttpSupersedesThePriorValueAndLeavesBothRowsStored() throws Exception {
+        fixture();
+        addGrant("MEMORY_WRITE", workspaceId.toString());
+
+        ResponseEntity<Map> first = createMemory(principalId.toString(),
+                Map.of("content", "The deploy window is 09:00 UTC.", "slotKey", "deploy-window"));
+        assertEquals(HttpStatus.CREATED, first.getStatusCode(), String.valueOf(first.getBody()));
+        UUID priorId = UUID.fromString(createdId(first));
+
+        ResponseEntity<Map> next = createMemory(principalId.toString(),
+                Map.of("content", "The deploy window is 10:30 UTC.", "slotKey", "deploy-window"));
+        assertEquals(HttpStatus.CREATED, next.getStatusCode(), String.valueOf(next.getBody()));
+        UUID nextId = UUID.fromString(createdId(next));
+
+        AgentMemory prior = memories.findById(priorId).orElseThrow();
+        AgentMemory current = memories.findById(nextId).orElseThrow();
+        assertEquals(AgentMemory.STATE_SUPERSEDED, prior.getLifecycleState(),
+                "the HTTP write must reach the same slot writer the service tests pin");
+        assertNull(prior.getDeletedAt(), "supersede is a state transition, never an archive");
+        assertEquals(priorId, current.getSupersedesMemoryId());
+        assertEquals("deploy-window", current.getSlotKey());
+        assertEquals(2, memories.count(), "both rows stay durable");
+
+        ResponseEntity<Map> repeated = createMemory(principalId.toString(),
+                Map.of("content", "The deploy window is 10:30 UTC.", "slotKey", "deploy-window"));
+        assertEquals(nextId.toString(), createdId(repeated),
+                "a repeated slot write is a dedupe hit, not a third row");
+        assertEquals(2, memories.count());
+
+        assertEquals(List.of(nextId.toString()), listMemories("active").stream()
+                .map(row -> row.get("id")).toList(),
+                "injection/list must see only the new slot value");
+    }
+
+    @Test
+    void conflictOverHttpKeepsBothRowsActiveInOneGroup() throws Exception {
+        fixture();
+        addGrant("MEMORY_WRITE", workspaceId.toString());
+
+        UUID firstId = UUID.fromString(createdId(createMemory(principalId.toString(),
+                Map.of("content", "The deploy window is 09:00 UTC.", "slotKey", "deploy-window"))));
+        ResponseEntity<Map> conflicting = createMemory(principalId.toString(),
+                Map.of("content", "The deploy window is 10:30 UTC.",
+                        "slotKey", "deploy-window", "conflict", true));
+        assertEquals(HttpStatus.CREATED, conflicting.getStatusCode(),
+                String.valueOf(conflicting.getBody()));
+        UUID secondId = UUID.fromString(createdId(conflicting));
+
+        AgentMemory first = memories.findById(firstId).orElseThrow();
+        AgentMemory second = memories.findById(secondId).orElseThrow();
+        assertEquals(AgentMemory.STATE_ACTIVE, first.getLifecycleState());
+        assertEquals(AgentMemory.STATE_ACTIVE, second.getLifecycleState());
+        assertNotNull(second.getConflictGroupId());
+        assertEquals(second.getConflictGroupId(), first.getConflictGroupId());
+        assertEquals(2, listMemories("active").size(),
+                "a conflict keeps both facts injectable instead of silently dropping one");
+    }
+
+    @Test
+    void slotFieldsRejectBadShapesWithoutReachingTheTable() throws Exception {
+        fixture();
+        addGrant("MEMORY_WRITE", workspaceId.toString());
+
+        assertInvalid(principalId.toString(),
+                Map.of("content", "x", "conflict", true), "conflict requires slotKey");
+        assertInvalid(principalId.toString(),
+                Map.of("content", "x", "slotKey", ""), "blank slotKey");
+        assertInvalid(principalId.toString(),
+                Map.of("content", "x", "slotKey", 7), "slotKey must be a string");
+        assertInvalid(principalId.toString(),
+                Map.of("content", "x", "slotKey", "s", "conflict", "yes"),
+                "conflict must be a boolean");
+        assertInvalid(principalId.toString(),
+                Map.of("content", "x", "slotKey", "s", "subjectUserId", userId.toString()),
+                "a client cannot choose the owner partition");
+        assertEquals(0, memories.count(), "no rejected write may reach the table");
+    }
+
     @Test
     void subjectLevelWriteKeepsTheAtomGateBeforeExistence() throws Exception {
         fixture();

@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The memory wire shapes and the {@code status} vocabulary, shared by the subject-level endpoints
@@ -25,7 +26,50 @@ import java.util.Map;
  */
 public final class AgentMemoryWire {
 
+    /**
+     * task-1917: the only legal POST keys. `slotKey`/`conflict` are optional; a body without them
+     * keeps the pre-1917 content-only dedupe, so the two faces cannot drift in the migration window.
+     */
+    public static final Set<String> CREATE_KEYS =
+            Set.of("content", "pinned", "slotKey", "conflict");
+
     private AgentMemoryWire() {}
+
+    /** One parsed POST body. Channel and provenance are still injected by the controller. */
+    public record CreateBody(String content, boolean pinned, String slotKey, boolean conflict) {}
+
+    /**
+     * task-1917: parse the POST body once, for both the subject-level and the deprecated
+     * workspace-nested route. `conflict` without a slot is a 400: a conflict group only exists
+     * inside one slot, and silently ignoring the flag would report success for a write that
+     * cannot mean what the caller asked.
+     */
+    public static CreateBody parseCreate(Map<String, Object> body) {
+        if (body == null || !CREATE_KEYS.containsAll(body.keySet())) {
+            throw invalid("Body must contain only content, pinned, slotKey, and conflict");
+        }
+        if (!(body.get("content") instanceof String content)) {
+            throw invalid("content is required and must be a string");
+        }
+        if (body.containsKey("pinned") && !(body.get("pinned") instanceof Boolean)) {
+            throw invalid("pinned must be a boolean");
+        }
+        String slotKey = null;
+        if (body.containsKey("slotKey")) {
+            if (!(body.get("slotKey") instanceof String value) || value.isBlank()) {
+                throw invalid("slotKey must be a non-blank string");
+            }
+            slotKey = value;
+        }
+        if (body.containsKey("conflict") && !(body.get("conflict") instanceof Boolean)) {
+            throw invalid("conflict must be a boolean");
+        }
+        boolean conflict = Boolean.TRUE.equals(body.get("conflict"));
+        if (conflict && slotKey == null) {
+            throw invalid("conflict requires slotKey");
+        }
+        return new CreateBody(content, Boolean.TRUE.equals(body.get("pinned")), slotKey, conflict);
+    }
 
     public static Map<String, Object> envelope(AgentMemory memory) {
         Map<String, Object> response = new LinkedHashMap<>();
@@ -80,5 +124,9 @@ public final class AgentMemoryWire {
 
     public static ResponseEntity<Map<String, Object>> invalidRequest(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
+    }
+
+    private static CpApiException invalid(String detail) {
+        return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
 }

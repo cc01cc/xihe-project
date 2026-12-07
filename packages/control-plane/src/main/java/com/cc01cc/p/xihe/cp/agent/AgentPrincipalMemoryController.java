@@ -58,7 +58,6 @@ import java.util.UUID;
 public class AgentPrincipalMemoryController {
 
     /** `additionalProperties: false` on the wire is enforced here: these are the only legal keys. */
-    private static final Set<String> MEMORY_CREATE_KEYS = Set.of("content", "pinned");
     private static final Set<String> MEMORY_UPDATE_KEYS = Set.of("content", "pinned");
 
     private final AgentPrincipalService agentPrincipalService;
@@ -106,18 +105,11 @@ public class AgentPrincipalMemoryController {
             UUID principal = parseUuid(principalId);
             String actor = requireActor();
             requireMemoryWrite(workspace, principal);
-            if (body == null || !MEMORY_CREATE_KEYS.containsAll(body.keySet())) {
-                return AgentMemoryWire.invalidRequest("Body must contain only content and pinned");
-            }
-            if (!(body.get("content") instanceof String content)) {
-                return AgentMemoryWire.invalidRequest("content is required and must be a string");
-            }
-            if (body.containsKey("pinned") && !(body.get("pinned") instanceof Boolean)) {
-                return AgentMemoryWire.invalidRequest("pinned must be a boolean");
-            }
-            boolean pinned = Boolean.TRUE.equals(body.get("pinned"));
+            AgentMemoryWire.CreateBody parsed = AgentMemoryWire.parseCreate(body);
             AgentMemory saved = agentMemoryService.remember(new AgentMemoryService.MemoryWrite(
-                    principal, workspace, content, AgentMemory.ORIGIN_UI, actor, pinned, actor));
+                    AgentMemoryService.MemoryOwner.agent(principal), workspace, parsed.content(),
+                    AgentMemory.ORIGIN_UI, actor, parsed.pinned(), actor, List.of(),
+                    parsed.slotKey(), parsed.conflict()));
             return ResponseEntity.status(HttpStatus.CREATED).body(AgentMemoryWire.envelope(saved));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
