@@ -3,11 +3,13 @@ package com.cc01cc.p.xihe.cp.service;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -40,6 +42,7 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private AuthorizationGrantRepository grantRepository;
+    @Autowired private ConfigJpaRepository configs;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -51,6 +54,9 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
 
     @AfterEach
     void cleanFixtures() {
+        jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
+        jdbcTemplate.update("DELETE FROM config WHERE domain = 'user-preference'");
+        jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
         if (principalId != null) {
             grantRepository.deleteAll(
@@ -103,6 +109,100 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         assertEquals(false, view.get("truncated"));
     }
 
+    @Test
+    void otherUsersRowsAreOutsideTheVerifiedActingSubjectEvenWhenOneShareName() {
+        fixture();
+        saveAgentMemory("agent private");
+        insertMemory(AgentMemory.OWNER_KIND_USER, otherUserId, null, "other user row");
+        insertMemory(AgentMemory.OWNER_KIND_AGENT_USER, null, otherUserId, "other shared row");
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId,
+                "run-" + UUID.randomUUID(), userId, userId, 24, 4_000);
+
+        assertEquals(List.of("agent private"), contents(view),
+                "the verified acting user must not widen to another user's rows");
+        assertEquals(0, view.get("filteredCount"),
+                "foreign rows are excluded by the owner predicate and never become candidates");
+    }
+
+    @Test
+    void optOutStopsUserAndAgentUserButKeepsAgentMemory() {
+        fixture();
+        saveAgentMemory("agent private");
+        insertMemory(AgentMemory.OWNER_KIND_USER, userId, null, "my user row");
+        insertMemory(AgentMemory.OWNER_KIND_AGENT_USER, null, userId, "my shared row");
+
+        configs.saveAndFlush(config(userId, "true"));
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId,
+                "run-" + UUID.randomUUID(), userId, userId, 24, 4_000);
+
+        assertEquals(List.of("agent private"), contents(view),
+                "opt-out removes the user/agent_user partitions, never the agent's own rows");
+        assertTrue(diagnostics(view).contains(
+                AgentMemoryInjectionService.DIAGNOSTIC_USER_PARTITION_FILTERED));
+    }
+
+    @Test
+    void sensitiveKindRequiresExplicitInjectable() {
+        fixture();
+        AgentMemory sensitive = saveAgentMemory("credential-looking assertion");
+        sensitive.setMemoryKind(AgentMemory.MEMORY_KIND_CREDENTIAL);
+        sensitive.setInjectable(false);
+        memories.saveAndFlush(sensitive);
+        AgentMemory admitted = saveAgentMemory("explicitly injectable identity");
+        admitted.setMemoryKind(AgentMemory.MEMORY_KIND_IDENTITY);
+        admitted.setInjectable(true);
+        memories.saveAndFlush(admitted);
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+
+        assertEquals(List.of("explicitly injectable identity"), contents(view),
+                "a sensitive kind defaults out; the explicit per-row marker admits it");
+        assertEquals(0, diagnostics(view).stream()
+                .filter(AgentMemoryInjectionService.DIAGNOSTIC_SENSITIVE_FILTERED::equals)
+                .count(),
+                "a non-injectable sensitive row is outside the repository candidate set");
+        assertEquals(0, view.get("filteredCount"));
+    }
+
+    @Test
+    void injectionAuditHasNoContentOrLocator() {
+        fixture();
+        String marker = "audit-marker-" + UUID.randomUUID();
+        AgentMemory memory = saveAgentMemory(marker);
+        insertRef(memory.getId(), "file", "docs/private.md",
+                "file:///srv/private/" + marker);
+
+        injection.snapshot(principalId, workspaceId, "run-" + UUID.randomUUID(), userId,
+                userId, 24, 4_000);
+
+        List<String> details = jdbcTemplate.queryForList("""
+                SELECT details FROM audit_logs
+                WHERE action = 'memory_injected' AND resource_id = ?
+                ORDER BY created_at DESC
+                """, String.class, principalId.toString());
+        assertTrue(details.stream().anyMatch(detail -> detail.contains(memory.getId().toString())),
+                "the admitted memory id is the audit's joinable evidence");
+        assertTrue(details.stream().noneMatch(detail -> detail.contains(marker)),
+                "audit must not carry the memory body");
+        assertTrue(details.stream().noneMatch(detail -> detail.contains("file:///srv/private/")),
+                "audit must not carry a raw ref locator");
+    }
+
+    @Test
+    void missingActingUserFailsClosedForUserPartitions() {
+        fixture();
+        saveAgentMemory("agent private");
+        insertMemory(AgentMemory.OWNER_KIND_USER, userId, null, "my user row");
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+
+        assertEquals(List.of("agent private"), contents(view),
+                "no verified acting user means no user partition; absence must not widen");
+        assertEquals(0, view.get("filteredCount"),
+                "the user partition was never read, so nothing was rejected after budget");
+    }
+
     // ---------------------------------------------------------------------------------------
     // fixtures / helpers
     // ---------------------------------------------------------------------------------------
@@ -114,6 +214,11 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
 
     private static List<String> contents(Map<String, Object> view) {
         return entries(view).stream().map(entry -> (String) entry.get("content")).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> diagnostics(Map<String, Object> view) {
+        return (List<String>) view.get("diagnostics");
     }
 
     private void fixture() {
@@ -138,7 +243,7 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         return principalRepository.saveAndFlush(principal).getId();
     }
 
-    private void saveAgentMemory(String content) {
+    private AgentMemory saveAgentMemory(String content) {
         AgentMemory memory = new AgentMemory();
         memory.setOwnerKind(AgentMemory.OWNER_KIND_AGENT);
         memory.setPrincipalId(principalId);
@@ -148,7 +253,7 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         memory.setSourceRef("test-" + UUID.randomUUID());
         memory.setLifecycleState(AgentMemory.STATE_ACTIVE);
         memory.setUpdatedAt(Instant.now());
-        memories.saveAndFlush(memory);
+        return memories.saveAndFlush(memory);
     }
 
     /**
@@ -175,11 +280,29 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
         jdbcTemplate.update("""
                 INSERT INTO memories (
                     owner_kind, user_id, principal_id, subject_user_id, content,
-                    content_sha256, origin, source_ref, lifecycle_state, injectable
-                ) VALUES (?, ?, ?, ?, ?, ?, 'ui', ?, 'active', true)
+                    content_sha256, origin, source_ref, lifecycle_state, memory_kind, injectable
+                ) VALUES (?, ?, ?, ?, ?, ?, 'ui', ?, 'active', 'general', true)
                 """,
                 ownerKind, rowUserId, rowPrincipalId, subjectUserId, content, sha256(content),
                 "test-" + UUID.randomUUID());
+    }
+
+    private void insertRef(UUID memoryId, String refKind, String refId, String locator) {
+        jdbcTemplate.update("""
+                INSERT INTO memory_refs (memory_id, ref_kind, ref_id, locator)
+                VALUES (?, ?, ?, ?)
+                """, memoryId, refKind, refId, locator);
+    }
+
+    private static ConfigEntity config(UUID userId, String value) {
+        ConfigEntity entity = new ConfigEntity();
+        entity.setLayer("user");
+        entity.setUserId(userId);
+        entity.setDomain(MemoryInjectionPrivacyService.DOMAIN);
+        entity.setConfigKey(MemoryInjectionPrivacyService.KEY);
+        entity.setConfigValue(value);
+        entity.setUpdatedBy("privacy-test");
+        return entity;
     }
 
     private static String sha256(String content) {

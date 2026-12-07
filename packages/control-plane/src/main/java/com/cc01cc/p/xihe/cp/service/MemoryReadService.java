@@ -47,4 +47,24 @@ public class MemoryReadService {
         return memories.findInjectableAgentMemories(AgentMemory.OWNER_KIND_AGENT, principalId,
                 AgentMemory.STATE_ACTIVE);
     }
+
+    /** task-1931: the subject's own {@code user} partition. */
+    @Transactional(readOnly = true)
+    public List<AgentMemory> injectableUserMemories(UUID userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        return memories.findInjectableUserMemories(AgentMemory.OWNER_KIND_USER, userId,
+                AgentMemory.STATE_ACTIVE);
+    }
+
+    /** task-1931: the shared partition, scoped to this Agent plus this subject user. */
+    @Transactional(readOnly = true)
+    public List<AgentMemory> injectableAgentUserMemories(UUID principalId, UUID subjectUserId) {
+        if (principalId == null || subjectUserId == null) {
+            return List.of();
+        }
+        return memories.findInjectableAgentUserMemories(AgentMemory.OWNER_KIND_AGENT_USER,
+                principalId, subjectUserId, AgentMemory.STATE_ACTIVE);
+    }
 }

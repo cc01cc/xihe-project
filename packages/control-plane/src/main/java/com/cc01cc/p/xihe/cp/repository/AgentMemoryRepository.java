@@ -77,6 +77,38 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
             @Param("principalId") UUID principalId,
             @Param("lifecycleState") String lifecycleState);
 
+    /** task-1931: the data subject's own {@code user} partition. */
+    @Query("""
+            SELECT memory FROM AgentMemory memory
+            WHERE memory.ownerKind = :ownerKind
+              AND memory.userId = :userId
+              AND memory.lifecycleState = :lifecycleState
+              AND memory.deletedAt IS NULL
+              AND memory.injectable = true
+            ORDER BY memory.pinned DESC, memory.updatedAt DESC
+            """)
+    List<AgentMemory> findInjectableUserMemories(
+            @Param("ownerKind") String ownerKind,
+            @Param("userId") UUID userId,
+            @Param("lifecycleState") String lifecycleState);
+
+    /** task-1931: one Agent's rows for one verified acting user. */
+    @Query("""
+            SELECT memory FROM AgentMemory memory
+            WHERE memory.ownerKind = :ownerKind
+              AND memory.principalId = :principalId
+              AND memory.subjectUserId = :subjectUserId
+              AND memory.lifecycleState = :lifecycleState
+              AND memory.deletedAt IS NULL
+              AND memory.injectable = true
+            ORDER BY memory.pinned DESC, memory.updatedAt DESC
+            """)
+    List<AgentMemory> findInjectableAgentUserMemories(
+            @Param("ownerKind") String ownerKind,
+            @Param("principalId") UUID principalId,
+            @Param("subjectUserId") UUID subjectUserId,
+            @Param("lifecycleState") String lifecycleState);
+
     /**
      * PLAN-0629 M1-5 "归档" view: the same ordering but <b>including</b> soft-deleted rows, so the API
      * can show what was archived (and only the API: injection keeps using the live-only finder above).
