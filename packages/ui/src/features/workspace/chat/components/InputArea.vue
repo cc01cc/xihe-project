@@ -685,7 +685,7 @@ defineExpose({
         safe-area 变量一律带 `0px` 兜底：变量未定义时 calc 非法会让整条 padding 失效。
     -->
     <div
-        class="flex min-w-0 shrink-0 flex-col border-t bg-background pt-1.5 pb-[calc(var(--mobile-safe-area-inset-bottom,0px)+0.375rem)]"
+        class="relative z-10 flex min-w-0 shrink-0 flex-col border-t bg-background pt-1.5 pb-[calc(var(--mobile-safe-area-inset-bottom,0px)+0.375rem)]"
         data-testid="chat-composer"
     >
         <!-- task-130：列宽 token 挂在**带内边距的这一层**上（px-4 从 root 移到这里）。
@@ -694,7 +694,8 @@ defineExpose({
             task-9：行间距 6 → 2（space-y-1.5 → space-y-0.5）+ 根上下内距 8 → 6：composer 是
             常驻占位块，每 1px 都直接从消息视口里扣，而列间距只承担「两栏不要粘成一块」这一件事。 -->
         <div
-            class="mx-auto max-h-[min(18rem,50vh)] w-full max-w-(--chat-column-max) space-y-0.5 overflow-y-auto overscroll-contain px-4"
+            class="mx-auto max-h-[min(18rem,50vh)] w-full max-w-(--chat-column-max) space-y-0.5 overscroll-contain px-4"
+            :class="menuOpen ? 'overflow-visible' : 'overflow-y-auto'"
             data-testid="chat-composer-controls"
         >
             <!--

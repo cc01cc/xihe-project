@@ -73,13 +73,8 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);
-        // task-365 D：固定「会话」页签删除（D-1220 ①）—— 行1 只显示钉住的会话页签。
-        // 「回到这个会话」的入口 = 左栏该工作区分组里的会话行。
-        await page
-            .getByTestId("sidebar-panel")
-            .getByTestId("session-item")
-            .filter({ hasText: sessionTitle })
-            .click();
+        // task-1870：工作区概览页不再常驻会话栏；“回到这个会话”的入口是该页内的最近会话。
+        await page.getByTestId(`recent-sessions-item-${sessionId}`).click();
         await page.waitForURL(`**/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.locator(`text=${userMessage}`)).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -94,9 +89,8 @@ test.describe("Session switch between chat and workspace", () => {
             ],
         });
 
-        await page.goto(`/workbench/${workspaceId}`);
-        // task-365 D：就绪探针从「固定页签可见」换成「左栏面板可见」——
-        // 同一个等待意图（页面已挂载），换一个仍然存在的对象。
+        // task-1870：会话切换器只在会话页挂载；从具体会话开始，再验证它能切到另一条会话。
+        await page.goto(`/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.getByTestId("sidebar-panel")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

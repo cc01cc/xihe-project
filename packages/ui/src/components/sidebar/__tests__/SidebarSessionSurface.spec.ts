@@ -8,11 +8,12 @@ import { useAuthStore } from "../../../stores/auth";
 import { api } from "../../../composables/api";
 
 /**
- * task-1870：会话列表只属于**会话页**。
+ * task-1870 / task-373：会话列表只属于**会话页**。
  *
  * <p>层级是 `工作台（全局 picker） > 工作区（根页/工作区页） > 会话（独立页）`：
  * 工作区根页用页内最近会话索引，工作区其它页与会话无关；工作台 picker 只选工作区。
- * 因此侧栏的「会话搜索 + 会话列表」必须按路由 name 条件渲染，而不是用 CSS 藏。</p>
+ * 独立会话本身也是会话页，必须保留同一份入口。因此侧栏的「会话搜索 + 会话列表」必须
+ * 按路由 name 条件渲染，而不是用 CSS 藏。</p>
  */
 const { pushSpy, routeState } = vi.hoisted(() => ({
     pushSpy: vi.fn<() => Promise<void>>(),
@@ -87,13 +88,22 @@ beforeEach(() => {
     stubWorkspaceData();
 });
 
-describe("Sidebar 会话栏只属于会话页（task-1870）", () => {
+describe("Sidebar 会话栏只属于会话页（task-1870 / task-373）", () => {
     it("renders the session search and list on the session route", async () => {
         const wrapper = await mountSidebar("workbench-session");
 
         expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
         // Work区层级的内容仍在：只摘会话面，不摘整个侧栏。
+        expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("keeps the session search and list on a standalone chat", async () => {
+        const wrapper = await mountSidebar("standalone-chat");
+
+        expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
         wrapper.unmount();
     });

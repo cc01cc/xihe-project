@@ -18,6 +18,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 const WS_A = "11111111-1111-4111-8111-111111111111";
 const WS_B = "22222222-2222-4222-8222-222222222222";
+const ACTIVE_SESSION_ID = "sidebar-active-session";
 
 /**
  * 收集「拉某 workspace 会话」的请求：值是该请求带的 `X-Workspace-Id`。
@@ -134,9 +135,14 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
 
     test("两种空态可区分：一个分组都没有 vs 分组展开但该组无会话", async ({ page }) => {
         await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [] });
+        await setupMockSessions(page, {
+            sessions: [{ id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A }],
+        });
+        await stubGroupedWorkspaceSessions(page, [
+            { id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A },
+        ]);
 
-        // 只有当前工作区，且它没有会话 ⇒ 分组在、组内空
+        // 当前会话在 A；B 没有会话 ⇒ B 分组展开后应显示组内空态。
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
@@ -150,16 +156,24 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
                             ownerId: "user-1",
                             workspaceRole: "OWNER",
                         },
+                        {
+                            id: WS_B,
+                            name: "Beta 工作区",
+                            ownerId: "user-1",
+                            workspaceRole: "OWNER",
+                        },
                     ]),
                 });
             },
         );
-        await page.goto(`/workbench/${WS_A}`);
-        await expect(page.getByTestId("sidebar-empty-no-session")).toBeVisible({
+        await page.goto(`/workbench/${WS_A}/session/${ACTIVE_SESSION_ID}`);
+        const emptyGroup = page.getByTestId(`sidebar-workspace-group-${WS_B}`);
+        await emptyGroup.getByTestId(`sidebar-workspace-group-toggle-${WS_B}`).click();
+        await expect(emptyGroup.getByTestId("sidebar-empty-no-session")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("sidebar-empty-no-workspace")).toHaveCount(0);
-        await expect(page.getByTestId("sidebar-empty-no-session-action")).toBeVisible();
+        await expect(emptyGroup.getByTestId("sidebar-empty-no-session-action")).toBeVisible();
         await capture(page, "sidebar-empty-no-session");
 
         // 一个工作区都没有 ⇒ 另一块，另一个出口（文案也不许相等）
@@ -185,7 +199,12 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
 
     test("loading 态：工作区列表延迟响应时 loading 可见，随后回到 empty", async ({ page }) => {
         await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [] });
+        await setupMockSessions(page, {
+            sessions: [{ id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A }],
+        });
+        await stubGroupedWorkspaceSessions(page, [
+            { id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A },
+        ]);
 
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
@@ -201,19 +220,27 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
                             ownerId: "user-1",
                             workspaceRole: "OWNER",
                         },
+                        {
+                            id: WS_B,
+                            name: "Beta 工作区",
+                            ownerId: "user-1",
+                            workspaceRole: "OWNER",
+                        },
                     ]),
                 });
             },
         );
 
-        await page.goto(`/workbench/${WS_A}`);
+        await page.goto(`/workbench/${WS_A}/session/${ACTIVE_SESSION_ID}`);
         await expect(page.getByTestId("sidebar-groups-loading")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("sidebar-groups-error")).toHaveCount(0);
         await expect(page.getByTestId("sidebar").getByTestId("session-item")).toHaveCount(0);
 
-        await expect(page.getByTestId("sidebar-empty-no-session")).toBeVisible({
+        const emptyGroup = page.getByTestId(`sidebar-workspace-group-${WS_B}`);
+        await emptyGroup.getByTestId(`sidebar-workspace-group-toggle-${WS_B}`).click();
+        await expect(emptyGroup.getByTestId("sidebar-empty-no-session")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("sidebar-groups-loading")).toHaveCount(0);
@@ -232,7 +259,12 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
             page,
         }) => {
             await setupMockAuth(page);
-            await setupMockSessions(page, { sessions: [] });
+            await setupMockSessions(page, {
+                sessions: [{ id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A }],
+            });
+            await stubGroupedWorkspaceSessions(page, [
+                { id: ACTIVE_SESSION_ID, title: "Alpha 会话", workspaceId: WS_A },
+            ]);
 
             let shouldFail = true;
             let workspaceCalls = 0;
@@ -263,12 +295,18 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
                                 ownerId: "user-1",
                                 workspaceRole: "OWNER",
                             },
+                            {
+                                id: WS_B,
+                                name: "Beta 工作区",
+                                ownerId: "user-1",
+                                workspaceRole: "OWNER",
+                            },
                         ]),
                     });
                 },
             );
 
-            await page.goto(`/workbench/${WS_A}`);
+            await page.goto(`/workbench/${WS_A}/session/${ACTIVE_SESSION_ID}`);
             await expect(page.getByTestId("sidebar-groups-error")).toBeVisible({
                 timeout: EXPECT_TIMEOUT_MS,
             });
@@ -280,7 +318,9 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
             await expect(page.getByTestId("sidebar-groups-error")).toHaveCount(0, {
                 timeout: EXPECT_TIMEOUT_MS,
             });
-            await expect(page.getByTestId("sidebar-empty-no-session")).toBeVisible({
+            const emptyGroup = page.getByTestId(`sidebar-workspace-group-${WS_B}`);
+            await emptyGroup.getByTestId(`sidebar-workspace-group-toggle-${WS_B}`).click();
+            await expect(emptyGroup.getByTestId("sidebar-empty-no-session")).toBeVisible({
                 timeout: EXPECT_TIMEOUT_MS,
             });
             expect(workspaceCalls).toBeGreaterThanOrEqual(2);

@@ -136,8 +136,8 @@ test("task-1753：切换工作区后面包屑第二段同步成新区名", async
         [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
     );
 
-    await page.goto(`/workbench/${WS_A}`);
-    await expectBreadcrumb(page, "工作台", WS_A_NAME, "概览");
+    await page.goto(`/workbench/${WS_A}/session/s-a1`);
+    await expectBreadcrumb(page, "工作台", WS_A_NAME, "会话");
 
     const sidebar = page.getByTestId("sidebar");
     const groupB = sidebar.getByTestId(`sidebar-workspace-group-${WS_B}`);

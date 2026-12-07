@@ -91,10 +91,26 @@ test.describe("会话矩阵 M1 — @ typeahead 键盘", () => {
         await input.fill("@");
         const menu = page.getByTestId("chat-input-trigger-menu");
         await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        // 导航到「Owner One」（成员组第一项）再 Enter。
-        await menu.getByText("Owner One").click();
+        // 第一项是 @all；下移到成员组的 Owner One，再走键盘确认。
+        await input.press("ArrowDown");
+        await input.press("Enter");
         await expect(menu, "menu closes after pick").toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
         await expect(input, "mention token inserted").toHaveValue(/@Owner One\s*/, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+    });
+
+    test("指针点击候选：菜单关闭且草稿里出现该名字", async ({ page }) => {
+        await openComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await menu.getByText("Owner One").click();
+        await expect(menu, "menu closes after pointer pick").toBeHidden({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(input, "pointer inserts the mention").toHaveValue(/@Owner One\s*/, {
             timeout: ACTION_TIMEOUT_MS,
         });
     });

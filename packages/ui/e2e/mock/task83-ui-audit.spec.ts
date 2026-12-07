@@ -27,7 +27,7 @@ import type { Page } from "@playwright/test";
 import { contrastRatio } from "../helpers/color";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 // task-89（加法前置）：只复用既有种子函数，不引入第二套登录逻辑。
-import { setupMockAuth } from "./helpers/auth";
+import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 // 复用 src 的预览夹具（auth.ts:32 同源做法）：手抄一份环境 body 必然漂移。
 import { mockWorkspaceEnvironment } from "../../src/preview/mock/data/workspaceEnvironment";
 
@@ -987,7 +987,11 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
     test("侧栏 4 个目标两条量都过（间距到位，不靠加大尺寸）", async ({ page }) => {
-        await gotoPage(page, "/workbench/" + WS + "/settings", "workspace-settings-page");
+        const sessionId = "task83-touch-target-session";
+        await setupMockSessions(page, {
+            sessions: [{ id: sessionId, title: "触控目标审计" }],
+        });
+        await gotoPage(page, "/workbench/" + WS + "/session/" + sessionId, "chat-input");
         await expect(page.getByTestId("sidebar-panel")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });

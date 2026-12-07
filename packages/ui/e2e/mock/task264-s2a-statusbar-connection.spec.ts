@@ -65,7 +65,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
         );
     });
 
-    test("会话页已连接 → 点导航到 environment：面包屑仍可见、连接态归零为未连接", async ({
+    test("会话页已连接 → 返回概览再进入 environment：面包屑仍可见、连接态归零为未连接", async ({
         page,
     }) => {
         await setupMockAuth(page, {});
@@ -75,12 +75,16 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
 
         // ① 会话页（WorkspaceView 订阅 SSE，mock 默认 hold 长流）：连接态必须真到达 connected。
         //    这一腿证明状态栏读数是活的 store 通道，不是硬编码 disconnected。
-        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/`);
+        await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/session/${SESSION_ID}`);
         await expect(connection).toHaveAttribute("data-connection-state", "connected", {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // ② 真实导航动作：点二级导航「环境」（非聊天、不订阅 SSE），不是 page.goto 旁路。
+        // ② 会话页按 task-118 不挂工作区二级导航；用面包屑回概览，再点导航「环境」。
+        await page.getByTestId("workspace-breadcrumb-container").click();
+        await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
         await page.locator('[data-testid="workspace-nav-environment"]').click();
         await expect(page).toHaveURL(/\/environment$/, { timeout: EXPECT_TIMEOUT_MS });
 

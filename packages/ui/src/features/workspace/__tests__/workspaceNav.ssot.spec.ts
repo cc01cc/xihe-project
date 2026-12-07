@@ -68,16 +68,17 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
     });
 
     /**
-     * task-1870：会话列表只属于会话页。判据挂在路由 name 上（`lib/workspacePages.ts`
-     * 的 `isSessionSurfaceRoute`），这里对整张路由表做穷举：除 `workbench-session` 外
-     * 没有任何路由会被当成会话面 —— 工作区根页、工作区各页与工作台 picker 都不得常驻会话栏。
+     * task-1870 / task-373：会话列表只属于会话页。判据挂在路由 name 上
+     * （`lib/workspacePages.ts` 的 `isSessionSurfaceRoute`），这里对整张路由表做穷举：
+     * 只有工作区会话页与独立会话页会被当成会话面 —— 工作区根页、工作区各页与工作台
+     * picker 都不得常驻会话栏。
      */
-    it("会话面判据只认 workbench-session", () => {
+    it("会话面判据只认 workbench-session 与 standalone-chat", () => {
         const sessionNames = router
             .getRoutes()
             .map((record) => record.name)
             .filter((name) => isSessionSurfaceRoute(name));
-        expect(sessionNames).toEqual(["workbench-session"]);
+        expect(sessionNames).toEqual(["workbench-session", "standalone-chat"]);
 
         for (const name of [
             "workbench-home",

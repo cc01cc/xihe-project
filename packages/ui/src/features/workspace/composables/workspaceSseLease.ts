@@ -85,7 +85,7 @@ function hubLeaderConnecting(hub: WorkspaceSseHub): boolean {
 }
 
 function publishHubConnection(hub: WorkspaceSseHub): void {
-    if (activeWorkspaceSseHub !== hub || !hub.connectionStore) return;
+    if (activeWorkspaceSseHub !== hub || !hub.connectionStore || hub.subscribers.size === 0) return;
     hub.connectionStore.publishConnection({
         connected: hub.leader?.isConnected.value ?? false,
         connecting: hubLeaderConnecting(hub),
