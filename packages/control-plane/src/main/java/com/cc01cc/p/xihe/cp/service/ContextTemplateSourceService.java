@@ -1,6 +1,9 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
@@ -40,17 +43,23 @@ public class ContextTemplateSourceService {
     private final ObjectMapper objectMapper;
     private final AgentMemoryInjectionService agentMemoryInjectionService;
     private final SkillCatalogSourceService skillCatalogSourceService;
+    private final AgentActingUserContextResolver actingUserContextResolver;
+    private final AgentPrincipalRepository agentPrincipalRepository;
 
     public ContextTemplateSourceService(RuntimeContextSourceClient runtimeClient,
                                         PolicyEngine policyEngine,
                                         ObjectMapper objectMapper,
                                         AgentMemoryInjectionService agentMemoryInjectionService,
-                                        SkillCatalogSourceService skillCatalogSourceService) {
+                                        SkillCatalogSourceService skillCatalogSourceService,
+                                        AgentActingUserContextResolver actingUserContextResolver,
+                                        AgentPrincipalRepository agentPrincipalRepository) {
         this.runtimeClient = runtimeClient;
         this.policyEngine = policyEngine;
         this.objectMapper = objectMapper;
         this.agentMemoryInjectionService = agentMemoryInjectionService;
         this.skillCatalogSourceService = skillCatalogSourceService;
+        this.actingUserContextResolver = actingUserContextResolver;
+        this.agentPrincipalRepository = agentPrincipalRepository;
     }
 
     public Map<String, Object> resolve(RunContext run, Session session) {
@@ -160,7 +169,50 @@ public class ContextTemplateSourceService {
         } catch (IllegalArgumentException e) {
             return AgentMemoryInjectionService.unavailable(maxEntries, maxTokens, "invalid_agent_principal");
         }
-        return agentMemoryInjectionService.snapshot(principalId, workspaceId, maxEntries, maxTokens);
+        UUID actingForUserId;
+        try {
+            actingForUserId = resolveActingUser(principalId);
+        } catch (RuntimeException unavailable) {
+            return AgentMemoryInjectionService.unavailable(maxEntries, maxTokens,
+                    "acting_user_context_unavailable");
+        }
+        UUID actorUserId = parseRunAuditActor(run);
+        return agentMemoryInjectionService.snapshot(principalId, workspaceId, run.runId(),
+                actorUserId, actingForUserId, maxEntries, maxTokens);
+    }
+
+    /**
+     * task-1931: a {@code user}/{@code agent_user} partition may enter the snapshot only when a
+     * verified run token resolves a subject, and the resolved Session owner is the Run's own user.
+     * The resolver already joins {@code sessions.user_id}; the second equality check here keeps the
+     * audit actor and the injected subject from describing two different people.
+     */
+    private UUID resolveActingUser(UUID principalId) {
+        AgentPrincipal principal = agentPrincipalRepository.findById(principalId).orElse(null);
+        if (principal == null
+                || !AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
+            return null;
+        }
+        AgentActingUserContextResolver.ActingUserContext context =
+                actingUserContextResolver.resolveForPrincipal(principalId).orElse(null);
+        if (context == null) {
+            return null;
+        }
+        return context.actingForUserId();
+    }
+
+    /** The Run's own user is the audit actor; an unparseable id is a failed run, not a wide audit. */
+    private UUID parseRunAuditActor(RunContext run) {
+        if (run.userId() == null || run.userId().isBlank()) {
+            return null;
+        }
+        UUID actor;
+        try {
+            actor = UUID.fromString(run.userId());
+        } catch (IllegalArgumentException malformed) {
+            throw new IllegalStateException("run userId is not a UUID", malformed);
+        }
+        return actor;
     }
 
     /**

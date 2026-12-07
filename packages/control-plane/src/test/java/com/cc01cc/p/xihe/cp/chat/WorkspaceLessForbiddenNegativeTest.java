@@ -10,6 +10,8 @@ import com.cc01cc.p.xihe.cp.runtime.RuntimeContextSourceClient;
 import com.cc01cc.p.xihe.cp.service.AgentMemoryInjectionService;
 import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
+import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,8 +132,11 @@ class WorkspaceLessForbiddenNegativeTest extends AbstractIntegrationTest {
         PolicyEngine policyEngine = mock(PolicyEngine.class);
         AgentMemoryInjectionService memoryService = mock(AgentMemoryInjectionService.class);
         SkillCatalogSourceService skillService = mock(SkillCatalogSourceService.class);
+        AgentActingUserContextResolver actingUsers = mock(AgentActingUserContextResolver.class);
+        AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
         ContextTemplateSourceService service = new ContextTemplateSourceService(
-                runtimeClient, policyEngine, new ObjectMapper(), memoryService, skillService);
+                runtimeClient, policyEngine, new ObjectMapper(), memoryService, skillService,
+                actingUsers, principals);
         ContextTemplateSourceService.RunContext run = new ContextTemplateSourceService.RunContext(
                 UUID.randomUUID().toString(), UUID.randomUUID().toString(), null,
                 UUID.randomUUID().toString(), null, null, null);

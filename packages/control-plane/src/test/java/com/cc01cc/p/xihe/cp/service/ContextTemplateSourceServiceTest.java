@@ -1,12 +1,15 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.PolicyLayer;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeContextSourceClient;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
 import tools.jackson.databind.JsonNode;
@@ -16,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +48,8 @@ class ContextTemplateSourceServiceTest {
     private final PolicyEngine policy = mock(PolicyEngine.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final AgentMemoryInjectionService memoryInjection = mock(AgentMemoryInjectionService.class);
+    private final AgentActingUserContextResolver actingUsers = mock(AgentActingUserContextResolver.class);
+    private final AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
     /** PLAN-0628: only the delegation is asserted here; the listing logic has its own test. */
     private final SkillCatalogSourceService skillCatalog = mock(SkillCatalogSourceService.class);
 
@@ -151,7 +157,7 @@ class ContextTemplateSourceServiceTest {
         session.setId(UUID.fromString(SESSION_ID));
 
         Map<String, Object> sources = new ContextTemplateSourceService(runtime, policy, mapper,
-                memoryInjection, skillCatalog).resolve(run, session);
+                memoryInjection, skillCatalog, actingUsers, principals).resolve(run, session);
 
         assertEquals(2, sources.size());
         assertEquals("truncated", ((Map<?, ?>) sources.get(firstId)).get("status"));
@@ -180,7 +186,7 @@ class ContextTemplateSourceServiceTest {
             session.setId(UUID.fromString(SESSION_ID));
 
             Map<String, Object> sources = new ContextTemplateSourceService(runtime, policy, mapper,
-                    memoryInjection, skillCatalog).resolve(run, session);
+                    memoryInjection, skillCatalog, actingUsers, principals).resolve(run, session);
 
             assertTrue(sources.isEmpty(), "no manifest means no injected source: " + sources);
             assertTrue(appender.list.stream()
@@ -201,7 +207,10 @@ class ContextTemplateSourceServiceTest {
                 "entries", List.of(Map.of("content", "remembered fact")),
                 "truncated", false,
                 "diagnostics", List.of());
-        when(memoryInjection.snapshot(any(), any(), anyInt(), anyInt())).thenReturn(snapshot);
+        when(memoryInjection.snapshot(any(), any(), anyString(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(snapshot);
+        when(principals.findById(UUID.fromString(USER)))
+                .thenReturn(Optional.of(principalWithPartition(AgentPrincipal.DATA_PARTITION_PRINCIPAL)));
 
         String componentSnapshot = "{\"template\":{\"components\":[{\"instanceId\":\"memory-1\","
                 + "\"type\":\"agent_memory\",\"enabled\":true,\"config\":{\"maxEntries\":24,\"maxTokens\":4000}}]}}";
@@ -211,10 +220,11 @@ class ContextTemplateSourceServiceTest {
         session.setId(UUID.fromString(SESSION_ID));
 
         Map<String, Object> sources = new ContextTemplateSourceService(runtime, policy, mapper,
-                memoryInjection, skillCatalog).resolve(run, session);
+                memoryInjection, skillCatalog, actingUsers, principals).resolve(run, session);
 
         assertEquals(snapshot, sources.get("memory-1"));
-        verify(memoryInjection).snapshot(UUID.fromString(USER), UUID.fromString(WORKSPACE), 24, 4000);
+        verify(memoryInjection).snapshot(UUID.fromString(USER), UUID.fromString(WORKSPACE),
+                RUN_ID, UUID.fromString(USER), null, 24, 4000);
     }
 
     @Test
@@ -316,8 +326,16 @@ class ContextTemplateSourceServiceTest {
         Session session = new Session(WORKSPACE, USER, "tree test");
         session.setId(UUID.fromString(SESSION_ID));
         return (Map<String, Object>) new ContextTemplateSourceService(runtime, policy, mapper,
-                memoryInjection, skillCatalog)
+                memoryInjection, skillCatalog, actingUsers, principals)
                 .resolve(run, session).get("component-1");
+    }
+
+    private static AgentPrincipal principalWithPartition(String partition) {
+        AgentPrincipal principal = new AgentPrincipal();
+        principal.setDataPartition(partition);
+        principal.setAgentOwnerUserId(UUID.fromString(USER));
+        principal.setName("test principal");
+        return principal;
     }
 
     private void allowPolicy() {
