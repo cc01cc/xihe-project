@@ -24,7 +24,11 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.nio.charset.StandardCharsets;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 
 @Configuration
 @EnableWebSecurity
@@ -36,6 +40,7 @@ public class SecurityConfig {
     private final PluginKvTokenFilter pluginKvTokenFilter;
     private final boolean pluginEnabled;
     private final boolean metricsScrapeExposed;
+    private final List<String> corsAllowedOrigins;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           InternalTokenFilter internalTokenFilter,
@@ -48,7 +53,9 @@ public class SecurityConfig {
                           // every NIC, so "exporter on" alone must NOT open the endpoint.
                           @Value("${management.prometheus.metrics.export.enabled:false}") boolean metricsEnabled,
                           @Value("${management.server.port:}") String managementPort,
-                          @Value("${management.server.address:}") String managementAddress) {
+                          @Value("${management.server.address:}") String managementAddress,
+                          @Value("${XIHE_CP_CORS_ALLOWED_ORIGINS:${cp.cors.allowed-origins:}}")
+                          String corsAllowedOrigins) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.internalTokenFilter = internalTokenFilter;
         this.pluginKvTokenFilter = pluginKvTokenFilter;
@@ -56,6 +63,7 @@ public class SecurityConfig {
         this.metricsScrapeExposed = metricsEnabled
                 && !managementPort.isBlank()
                 && isLoopback(managementAddress);
+        this.corsAllowedOrigins = parseCorsAllowedOrigins(corsAllowedOrigins);
     }
 
     /**
@@ -241,7 +249,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("*"));
+        configuration.setAllowedOrigins(corsAllowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         // PLAN-0558: let browser clients read the login throttle contract.
@@ -249,6 +257,50 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /**
+     * The packaged launcher is the only source of trusted browser origins. An empty value keeps
+     * CORS closed (same-origin requests do not need a grant); a wildcard is rejected instead of
+     * being normalized because it would erase the per-instance boundary this configuration owns.
+     * Values are exact HTTP origins: scheme, host and optional explicit port, with no path,
+     * query, fragment or user-info.
+     */
+    static List<String> parseCorsAllowedOrigins(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        LinkedHashSet<String> origins = new LinkedHashSet<>();
+        for (String token : raw.split(",")) {
+            String candidate = token.trim();
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            if ("*".equals(candidate)) {
+                throw new IllegalArgumentException("CORS wildcard origin is forbidden");
+            }
+            URI uri;
+            try {
+                uri = URI.create(candidate);
+            } catch (IllegalArgumentException error) {
+                throw new IllegalArgumentException("Invalid CORS origin: " + candidate, error);
+            }
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null
+                    || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                    || uri.getRawUserInfo() != null
+                    || (uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath()))
+                    || uri.getRawQuery() != null
+                    || uri.getRawFragment() != null) {
+                throw new IllegalArgumentException("CORS origin must be an exact http(s) origin: " + candidate);
+            }
+            String normalized = scheme.toLowerCase(Locale.ROOT) + "://"
+                    + host.toLowerCase(Locale.ROOT)
+                    + (uri.getPort() >= 0 ? ":" + uri.getPort() : "");
+            origins.add(normalized);
+        }
+        return List.copyOf(new ArrayList<>(origins));
     }
 }
 

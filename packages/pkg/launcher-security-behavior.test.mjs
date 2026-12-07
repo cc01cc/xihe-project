@@ -142,10 +142,10 @@ function writeLog(box, name, body) {
   return file;
 }
 
-function launcher(box, argv) {
+function launcher(box, argv, env = {}) {
   const result = spawnSync(java, ['-cp', classes, MAIN_CLASS, ...argv], {
     encoding: 'utf8',
-    env: launcherEnv(box),
+    env: { ...launcherEnv(box), ...env },
   });
   return { code: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
@@ -208,7 +208,7 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
     'the attestation line must state the env, the key count and the dev-key switches');
   assert.match(launcherLog, /security: acl launcher\.properties\.tmp entries=/,
     'the tmp file must be hardened BEFORE the atomic move (BL-204 A②)');
-  assert.match(launcherLog, /secrets: wrote .*\(9 keys, atomic move, owner-only ACL\)/,
+  assert.match(launcherLog, /secrets: wrote .*\(10 keys, atomic move, owner-only ACL\)/,
     'the write must report the atomic move and the owner-only ACL');
 });
 
@@ -1848,6 +1848,27 @@ test('task-1828: restore rejects a different app version before touching target 
     '--backup', backup, '--files-only', '--quiet']);
   assert.equal(restored.code, 2);
   assert.match(restored.stderr, /版本不一致/);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
+});
+
+test('task-2095: restore rejects an unknown app version before touching target data', () => {
+  const box = sandbox('restore-unknown-version');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'unknown-version',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'unknown-version');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'before\n', 'utf8');
+  const backup = join(box.root, 'unknown-version-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'unknown-version',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+
+  writeFileSync(join(root, 'config', 'state.txt'), 'target\n', 'utf8');
+
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance',
+    'unknown-version', '--backup', backup, '--files-only', '--quiet'],
+  { XIHE_APP_VERSION: 'unknown' });
+  assert.equal(restored.code, 2);
+  assert.match(restored.stderr, /app 版本未知/);
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 

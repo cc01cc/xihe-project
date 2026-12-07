@@ -654,14 +654,28 @@ final class BackupArchive {
 
     private static void requireSameVersion(String label, String current, String backup)
             throws ArchiveException {
+        if ("app".equals(label)
+                && (isUnknownVersion(current) || isUnknownVersion(backup))) {
+            throw failure("restore app 版本未知：当前 " + displayVersion(current)
+                            + "，备份 " + displayVersion(backup),
+                    "拒绝在 app 版本未知时恢复；先用 --app-version 固化当前实例版本");
+        }
         if (backup == null || backup.isBlank() || current == null || current.isBlank()
-                || "unknown".equalsIgnoreCase(current) || "unknown".equalsIgnoreCase(backup)) {
+                || isUnknownVersion(current) || isUnknownVersion(backup)) {
             return;
         }
         if (!current.equalsIgnoreCase(backup)) {
             throw failure("restore " + label + " 版本不一致：当前 " + current + "，备份 " + backup,
                     "恢复到同版本实例；先按备份版本切换 manifest");
         }
+    }
+
+    private static boolean isUnknownVersion(String value) {
+        return value == null || value.isBlank() || "unknown".equalsIgnoreCase(value.trim());
+    }
+
+    private static String displayVersion(String value) {
+        return isUnknownVersion(value) ? "unknown" : value.trim();
     }
 
     private static void exactKeys(Map<String, Object> object, Set<String> keys, String label) {

@@ -188,7 +188,15 @@ public final class OrgUnitGrantExpander {
                 throw new IllegalStateException(
                         "org_unit_members points at a unit with no org_units row: " + ownUnitId);
             }
+            String centralBoundary = centralBoundary(own, unitsByPath);
             for (String ancestorPath : ancestorPaths(own.path())) {
+                // The JDBC port already stops at the central group, because that is the point
+                // where grant inheritance ends. Do not demand rows above that point here; the
+                // full-prefix check is for a TEAM-only chain, while a central chain is complete
+                // exactly when every row from the central boundary down is present.
+                if (centralBoundary != null && !isAtOrBelow(ancestorPath, centralBoundary)) {
+                    continue;
+                }
                 UnitRow ancestor = unitsByPath.get(ancestorPath);
                 if (ancestor == null) {
                     throw new IllegalStateException("org_units.path is not fully materialised: missing row '"
@@ -224,6 +232,27 @@ public final class OrgUnitGrantExpander {
                 ? requireGovernanceBindings(chainBindings.values())
                 : OrgUnitGovernancePolicy.filterGovernanceRoles(chainBindings.values(), RoleBindingRow::atoms);
         return accepted.stream().map(binding -> toGrant(binding, member)).toList();
+    }
+
+    /**
+     * The nearest central row on this unit's own path (self included), if the loaded rows contain
+     * one. The repository stops its recursive walk AT that row, so this is also the first prefix
+     * the caller is expected to have loaded. A central row remains part of the chain; only rows
+     * above it are absent.
+     */
+    private static String centralBoundary(UnitRow own, Map<String, UnitRow> unitsByPath) {
+        String boundary = null;
+        for (String path : ancestorPaths(own.path())) {
+            UnitRow row = unitsByPath.get(path);
+            if (row != null && stopsInheritance(row)) {
+                boundary = path;
+            }
+        }
+        return boundary;
+    }
+
+    private static boolean isAtOrBelow(String path, String boundary) {
+        return path.equals(boundary) || path.startsWith(boundary + ".");
     }
 
     /**

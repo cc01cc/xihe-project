@@ -8,6 +8,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -25,6 +27,12 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -194,14 +202,14 @@ public final class Launcher {
      */
 
     /**
-     * The 9 properties {@code launcher.properties} must carry. Missing any of them used to flow
+     * The 10 properties {@code launcher.properties} must carry. Missing any of them used to flow
      * into {@code ProcessBuilder.environment().putAll(...)}, which on this JDK does <b>not</b>
      * throw: the PLAN-0650 M0 probe showed the child receives the literal 4-character string
      * {@code null}. A secret of {@code null} is non-blank, so the CP's own prod validator reports
      * no violation — the only place this can be caught is here, before {@code spawn}.
      */
     private static final List<String> REQUIRED_SECRET_KEYS = List.of(
-            "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password",
+            "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password", "pg.backup.password",
             "jwt.secret", "credentials.key", "credentials.fingerprint.key",
             "oauth.encryption.key", "service.token", "admin.password");
 
@@ -1245,6 +1253,7 @@ public final class Launcher {
 
     private void dumpDatabase(Path target) throws Exception {
         requireExistingSecrets();
+        ensureBackupRole();
         Path pgDump = pgPayloadDir().resolve("bin").resolve("pg_dump.exe");
         if (!Files.isRegularFile(pgDump)) {
             throw new LauncherException("找不到 pg_dump：" + pgDump,
@@ -1253,14 +1262,110 @@ public final class Launcher {
         Files.createDirectories(target.getParent());
         ProcessResult result = runProcess(List.of(
                 pgDump.toString(), "-h", "127.0.0.1", "-p", String.valueOf(ports.get("pg")),
-                "-U", "xihe_migrator", "-d", instance.databaseName, "--format=custom",
+                "-U", "xihe_backup", "-d", instance.databaseName, "--format=custom",
                 "--no-password", "--exclude-extension=vector", "--exclude-extension=ltree",
                 "--file", target.toString()), null, "pg_dump",
-                Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
+                Map.of("PGPASSWORD", requireSecret(secrets, "pg.backup.password")));
         if (result.exitCode != 0) {
             throw new LauncherException("数据库备份失败（pg_dump exit=" + result.exitCode + "）："
                     + tail(result.output), "确认实例正在运行，且 migrator 凭据仍有效");
         }
+    }
+
+    /**
+     * Provision the dedicated pg_dump login without widening either long-lived application role.
+     *
+     * <p>{@code document_chunks} and the harness tables use FORCE RLS, so a dump run as
+     * {@code xihe_migrator} cannot read them. The backup login is deliberately narrow: LOGIN,
+     * BYPASSRLS (the bounded exception needed to read every workspace's rows), USAGE on
+     * {@code public}, and SELECT on tables/sequences only. It has no DDL or write grant, and the
+     * migrator/app roles retain NOSUPERUSER NOBYPASSRLS. This uses the PostgreSQL driver already
+     * shipped with the bootstrap payload; it does not add a second parser or a psql dependency.</p>
+     */
+    private void ensureBackupRole() throws Exception {
+        Path driverJar = appPayloadDir().resolve("bootstrap").resolve("postgresql.jar");
+        if (!Files.isRegularFile(driverJar)) {
+            throw new LauncherException("找不到 PostgreSQL JDBC 驱动：" + driverJar,
+                    "安装包不完整（payload/bootstrap/postgresql.jar 缺失），重新安装");
+        }
+        String database = instance.databaseName;
+        String url = "jdbc:postgresql://127.0.0.1:" + ports.get("pg") + "/" + database;
+        Properties connectionProperties = new Properties();
+        connectionProperties.setProperty("user", "xihe_bootstrap");
+        connectionProperties.setProperty("password", requireSecret(secrets, "pg.bootstrap.password"));
+        connectionProperties.setProperty("connectTimeout", "10");
+        String backupPassword = requireSecret(secrets, "pg.backup.password");
+        try (URLClassLoader loader = new URLClassLoader(
+                new URL[]{driverJar.toUri().toURL()}, Launcher.class.getClassLoader())) {
+            Class<?> driverClass = Class.forName("org.postgresql.Driver", true, loader);
+            Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
+            try (Connection connection = driver.connect(url, connectionProperties)) {
+                if (connection == null) {
+                    throw new SQLException("PostgreSQL JDBC driver rejected the URL");
+                }
+                connection.setAutoCommit(true);
+                ensureBackupRole(connection, backupPassword);
+            }
+        } catch (LauncherException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new LauncherException("无法准备数据库备份身份：" + error.getMessage(),
+                    "确认实例正在运行且 PostgreSQL bootstrap 凭据有效");
+        }
+    }
+
+    private static void ensureBackupRole(Connection connection, String backupPassword)
+            throws SQLException {
+        String password = "'" + backupPassword.replace("'", "''") + "'";
+        try (PreparedStatement exists = connection.prepareStatement(
+                "SELECT 1 FROM pg_roles WHERE rolname = 'xihe_backup'");
+             ResultSet result = exists.executeQuery()) {
+            boolean create = !result.next();
+            try (Statement statement = connection.createStatement()) {
+                if (create) {
+                    statement.execute("CREATE ROLE xihe_backup LOGIN PASSWORD " + password
+                            + " NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE");
+                } else {
+                    statement.execute("ALTER ROLE xihe_backup WITH LOGIN PASSWORD " + password
+                            + " NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE");
+                }
+                statement.execute("GRANT CONNECT ON DATABASE " + quoteIdentifier(connection.getCatalog())
+                        + " TO xihe_backup");
+                statement.execute("GRANT USAGE ON SCHEMA public TO xihe_backup");
+                statement.execute("REVOKE CREATE ON SCHEMA public FROM xihe_backup");
+                statement.execute("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM xihe_backup");
+                statement.execute("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM xihe_backup");
+                statement.execute("ALTER DEFAULT PRIVILEGES FOR ROLE xihe_migrator IN SCHEMA public"
+                        + " GRANT SELECT ON TABLES TO xihe_backup");
+                statement.execute("ALTER DEFAULT PRIVILEGES FOR ROLE xihe_migrator IN SCHEMA public"
+                        + " GRANT SELECT ON SEQUENCES TO xihe_backup");
+                statement.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO xihe_backup");
+                statement.execute("GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO xihe_backup");
+            }
+            try (PreparedStatement verify = connection.prepareStatement(
+                    "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'xihe_backup'");
+                 ResultSet checked = verify.executeQuery()) {
+                if (!checked.next() || checked.getBoolean("rolsuper")
+                        || !checked.getBoolean("rolbypassrls")) {
+                    throw new SQLException("xihe_backup must be NOSUPERUSER BYPASSRLS");
+                }
+            }
+            try (PreparedStatement privileges = connection.prepareStatement(
+                    "SELECT has_schema_privilege('xihe_backup', 'public', 'USAGE'),"
+                            + " has_schema_privilege('xihe_backup', 'public', 'CREATE')");
+                 ResultSet checked = privileges.executeQuery()) {
+                if (!checked.next() || !checked.getBoolean(1) || checked.getBoolean(2)) {
+                    throw new SQLException("xihe_backup must have USAGE but not CREATE on public");
+                }
+            }
+        }
+    }
+
+    private static String quoteIdentifier(String identifier) {
+        if (identifier == null || !identifier.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+            throw new IllegalArgumentException("database identifier is not a plain name: " + identifier);
+        }
+        return "\"" + identifier + "\"";
     }
 
     private int restore() throws Exception {
@@ -1377,15 +1482,22 @@ public final class Launcher {
         }
         try {
             bootstrapDatabase();
+            // pg_restore sets row_security=off by default. FORCE RLS tables therefore refuse a
+            // restore run as their owner (xihe_migrator is deliberately NOBYPASSRLS). The
+            // bootstrap role already owns first-run DDL and is the only local login allowed to
+            // bypass RLS; using it here does not weaken the steady-state app/migrator roles. The
+            // archive was dumped with owner statements, so restored objects still end up owned by
+            // xihe_migrator rather than by this temporary session identity.
             ProcessResult restored = runProcess(List.of(
                     pgPayloadDir().resolve("bin").resolve("pg_restore.exe").toString(),
-                    "--clean", "--if-exists", "--no-owner", "--role=xihe_migrator",
+                    "--clean", "--if-exists",
                     "-h", "127.0.0.1", "-p", String.valueOf(ports.get("pg")),
-                    "-U", "xihe_migrator", "-d", instance.databaseName, dump.toString()),
-                    null, "pg_restore", Map.of("PGPASSWORD", requireSecret(secrets, "pg.migrator.password")));
+                    "-U", "xihe_bootstrap", "-d", instance.databaseName, dump.toString()),
+                    null, "pg_restore",
+                    Map.of("PGPASSWORD", requireSecret(secrets, "pg.bootstrap.password")));
             if (restored.exitCode != 0) {
                 throw new LauncherException("数据库恢复失败（pg_restore exit=" + restored.exitCode + "）："
-                        + tail(restored.output), "检查备份完整性和 migrator 权限");
+                        + tail(restored.output), "检查备份完整性和 bootstrap 权限");
             }
         } finally {
             runProcess(List.of(pgCtl.toString(), "stop", "-D", pgData.toString(),
@@ -3210,6 +3322,7 @@ public final class Launcher {
         props.setProperty("pg.bootstrap.password", randomToken(random, 32));
         props.setProperty("pg.migrator.password", randomToken(random, 32));
         props.setProperty("pg.cp.password", randomToken(random, 32));
+        props.setProperty("pg.backup.password", randomToken(random, 32));
         props.setProperty("jwt.secret", randomToken(random, 48));
         props.setProperty("credentials.key", randomBase64(random, 32));
         props.setProperty("credentials.fingerprint.key", randomBase64(random, 32));
@@ -3250,7 +3363,7 @@ public final class Launcher {
      *
      * <p>Why this matters beyond tidiness: the previous path streamed {@code props.store} straight
      * into the target, so a crash mid-write left a truncated file that the next start loaded as
-     * "0 of 9 keys" — and (M0 probe) those missing keys then reached the child as the literal
+     * "0 of 10 keys" — and (M0 probe) those missing keys then reached the child as the literal
      * string {@code null} rather than failing loudly. Atomicity plus a validated read are the two
      * halves of A-2/A-3.
      *
@@ -3976,7 +4089,8 @@ public final class Launcher {
                 Map.of(
                         "XIHE_BOOTSTRAP_PG_PASSWORD", requireSecret(secrets, "pg.bootstrap.password"),
                         "XIHE_MIGRATOR_PG_PASSWORD", requireSecret(secrets, "pg.migrator.password"),
-                        "XIHE_CP_APP_PG_PASSWORD", requireSecret(secrets, "pg.cp.password")));
+                        "XIHE_CP_APP_PG_PASSWORD", requireSecret(secrets, "pg.cp.password"),
+                        "XIHE_BACKUP_PG_PASSWORD", requireSecret(secrets, "pg.backup.password")));
         appendLog(indent(result.output));
         if (result.exitCode != 0) {
             throw new LauncherException("数据库引导失败（exit=" + result.exitCode + "）：" + tail(result.output),
@@ -4030,6 +4144,12 @@ public final class Launcher {
         common.put("XIHE_CP_BASE_URL", cpUrl);
         common.put("XIHE_CP_API_TOKEN", token);
         common.put("XIHE_AGENT_API_TOKEN", token);
+        // task-2095: packaged instances own their browser trust boundary. The UI is served by the
+        // CP on this same origin, so an explicit own-origin grant is enough for normal browser
+        // use; another instance's origin (or an arbitrary localhost port) receives no grant.
+        String corsOrigin = ownOrigin(cpPort);
+        common.put("XIHE_CP_CORS_ALLOWED_ORIGINS", corsOrigin);
+        common.put("XIHE_RUNTIME_CORS_ALLOWED_ORIGINS", corsOrigin);
         // Packaged first install must be able to verify a catalog-default provider. The CP fails
         // closed when cp.egress.allowed-hosts is empty (application.properties), and this launcher
         // builds each child env map from scratch, so neither the catalog nor an operator's exported

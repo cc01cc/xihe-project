@@ -20,7 +20,6 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 use std::path::PathBuf;
 #[cfg(test)]
 use std::sync::atomic::Ordering;
-use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::prelude::*;
 
 mod browser_tools;
@@ -228,10 +227,7 @@ static MCP_SERVICE: OnceLock<StreamableHttpService<XiheRuntime, LocalSessionMana
 /// Internal HTTP surface (frozen routes). Kept as one function so the route
 /// table is exercised by handler tests without starting a listener.
 pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+    let cors = http::cors::cors_layer_from_env();
 
     Router::new()
         .route("/health", get(obs::health))

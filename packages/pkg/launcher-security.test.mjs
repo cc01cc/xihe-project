@@ -129,7 +129,8 @@ test('packaged provider origins come from the shipped catalog, never from loopba
 });
 
 test('task-1730: database credentials and roles are separated, and Agent/Runtime receive no DSN', () => {
-  for (const key of ['pg.bootstrap.password', 'pg.migrator.password', 'pg.cp.password']) {
+  for (const key of ['pg.bootstrap.password', 'pg.migrator.password', 'pg.cp.password',
+    'pg.backup.password']) {
     assert.ok(source.includes(`"${key}"`), `Launcher must generate and require ${key}`);
   }
   assert.ok(source.includes('env.keySet().removeIf(Launcher::isUntrustedChildSecret)'),
@@ -155,6 +156,15 @@ test('task-1730: database credentials and roles are separated, and Agent/Runtime
     'cp app DDL denied',
   ]) {
     assert.ok(bootstrapSource.includes(fragment), `DbBootstrap lost role contract: ${fragment}`);
+  }
+  for (const fragment of [
+    'ensureBackupRole();',
+    'CREATE ROLE xihe_backup LOGIN PASSWORD',
+    'NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE',
+    'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM xihe_backup',
+    '"-U", "xihe_bootstrap", "-d", instance.databaseName',
+  ]) {
+    assert.ok(source.includes(fragment), `Launcher lost backup-role contract: ${fragment}`);
   }
   assert.ok(
     !/CREATE\s+ROLE\s+"?xihe"?\s+LOGIN\s+SUPERUSER/i.test(bootstrapSource),

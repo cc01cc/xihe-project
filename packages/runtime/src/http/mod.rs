@@ -7,6 +7,7 @@
 pub(crate) mod cancel;
 pub(crate) mod checkpoint;
 pub(crate) mod checkpoint_env;
+pub(crate) mod cors;
 pub(crate) mod diagnostics;
 pub(crate) mod errors;
 pub(crate) mod health;

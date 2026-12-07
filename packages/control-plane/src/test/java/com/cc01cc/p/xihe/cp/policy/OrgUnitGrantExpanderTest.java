@@ -228,6 +228,33 @@ class OrgUnitGrantExpanderTest {
     }
 
     /**
+     * The real JDBC read stops its recursive ancestor walk AT the central row, so its row set is
+     * intentionally truncated: a member below the central group receives the central row and its
+     * descendants, never the root above it. The expander must accept that complete-at-the-boundary
+     * chain instead of calling it "not fully materialised" and dropping every workspace default
+     * Agent binding.
+     */
+    @Test
+    void centralBoundaryChainDoesNotRequireRowsAboveTheCentralGroup() {
+        List<OrgUnitGrantExpander.UnitRow> truncated = List.of(
+                new OrgUnitGrantExpander.UnitRow(CENTRAL, "root.g", "central"),
+                new OrgUnitGrantExpander.UnitRow(UNIT_A, "root.g.a", "team"));
+        List<AuthorizationGrant> grants = expander.expand(user(), new OrgUnitGrantExpander.Rows(
+                truncated,
+                memberOf(UNIT_A),
+                List.of(
+                        binding(CENTRAL, ROLE_CENTRAL, "ORG_CENTRAL", MANAGE_ATOMS,
+                                "MANAGE_ORG_UNITS"),
+                        binding(UNIT_A, ROLE_MEMBER_B, "MEMBER_A", READ_ATOMS,
+                                "READ_ORG_UNIT_MEMBERS"))));
+
+        assertEquals(Set.of("ORG_CENTRAL", "MEMBER_A"),
+                grants.stream().map(AuthorizationGrant::getRoleName).collect(Collectors.toSet()),
+                "the central boundary row and every loaded row below it form the effective chain");
+        assertEquals(2, grants.size());
+    }
+
+    /**
      * The direction itself, at the function that implements it: the chain of {@code root.a.b} is
      * {@code [root, root.a, root.a.b]} — its prefixes — and never contains a descendant.
      */
