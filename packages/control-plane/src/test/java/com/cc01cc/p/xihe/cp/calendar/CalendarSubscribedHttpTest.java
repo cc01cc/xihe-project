@@ -120,34 +120,30 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * DEFECT PROBE (task-2021): {@code CalendarService.breakGlassRead} is annotated
-     * {@code @Transactional(readOnly = true)} at CalendarService.java:166, yet the success path
-     * calls {@link CalendarAudit#breakGlass}, which INSERTs into {@code audit_logs}. PostgreSQL
-     * rejects the INSERT with "cannot execute INSERT in a read-only transaction", so the positive
-     * path currently answers 500. This test records the defect instead of asserting the intended
-     * contract; it must be flipped to the full audit assertion once the transaction is writable.
+     * task-2021 requirement 8, defect 1 closed by {@code f2ed7699b}: the positive break-glass read
+     * must answer 200 and write exactly one audit row. In particular, a successful read cannot be
+     * a 500 from "cannot execute INSERT in a read-only transaction"; the transaction boundary is
+     * part of the contract, not an implementation detail.
      */
     @Test
-    void perCalendarBreakGlassCurrentlyFailsBecauseItAuditsInsideAReadOnlyTransaction() {
+    void perCalendarBreakGlassReadsOneCalendarAndWritesOneAuditRow() {
         UUID calendarA = createCalendar("break-glass-a");
         UUID calendarB = createCalendar("break-glass-b");
         createSchedule(calendarA, "break-glass-a-event");
         createSchedule(calendarB, "break-glass-b-event");
         int before = breakGlassRows(adminId);
 
-        ResponseEntity<Map> response = exchangeTolerant(HttpMethod.GET,
+        ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/calendars/" + calendarA + "/break-glass?view=schedule"
                         + "&from=" + FROM + "&to=" + TO + "&reason=incident-4711",
                 null, adminToken);
-        // Current HEAD answers 500 ("cannot execute INSERT in a read-only transaction").
-        // When the service becomes @Transactional (writable), this becomes 200 and the audit row
-        // assertions below must be restored. Either branch is explicit: no silent skip.
-        if (response.getStatusCode() == HttpStatus.INTERNAL_SERVER_ERROR) {
-            assertEquals(before, breakGlassRows(adminId),
-                    "a failed read must not leave a half-written audit row");
-            return;
-        }
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        List<Map<String, Object>> events =
+                (List<Map<String, Object>>) response.getBody().get("events");
+        assertEquals(1, events.size(), "one calendar read returns only that calendar's event");
+        assertEquals("break-glass-a-event", events.get(0).get("title"));
+        assertEquals(false, events.get(0).get("masked"),
+                "an instance admin with a reason gets the full body");
         assertEquals(1, breakGlassRows(adminId) - before,
                 "one break-glass read writes exactly one calendar audit row");
         String detail = jdbc.queryForObject(

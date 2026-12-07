@@ -10,6 +10,7 @@ import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -45,6 +46,7 @@ class CalendarVisibilityHttpTest extends AbstractIntegrationTest {
 
     @Autowired private UserRepository users;
     @Autowired private WorkspaceFixture workspaceFixture;
+    @Autowired private JdbcTemplate jdbc;
 
     private UUID ownerId;
     private UUID memberId;
@@ -250,6 +252,70 @@ class CalendarVisibilityHttpTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void orgSubtreeAudienceAdmitsAMemberBelowTheOwnersUnitAndRejectsAnUnrelatedMember() {
+        UUID ancestorId = insertUser("cal-tree-ancestor");
+        UUID ownerOrgId = insertUser("cal-tree-owner");
+        UUID childId = insertUser("cal-tree-child");
+        String childToken = TestDataFactory.createGlobalToken(childId.toString(),
+                "cal-tree-child@test.local", "USER", 0);
+        String unrelatedToken = TestDataFactory.createGlobalToken(outsiderId.toString(),
+                "cal-outsider@test.local", "USER", 0);
+
+        OrgUnit root = insertOrgUnit(ancestorId, null, "org-root", 0);
+        OrgUnit ownerUnit = insertOrgUnit(ownerOrgId, root, "org-owner", 1);
+        insertOrgUnit(childId, ownerUnit, "org-child", 2);
+        insertOrgUnit(outsiderId, null, "org-unrelated", 0);
+
+        CalendarVisibility.Settings subtreeSettings = new CalendarVisibility.Settings(
+                CalendarVisibility.TIME_FULL_DETAILS,
+                CalendarVisibility.Details.visible(),
+                CalendarVisibility.Management.none(),
+                List.of(CalendarVisibility.AUD_OWNER, CalendarVisibility.AUD_ORG_SUBTREE));
+        UUID calendarId = createCalendarFor("org-subtree", ownerOrgId, subtreeSettings);
+        createOrgSchedule(calendarId, ownerOrgId, "org-subtree-event");
+
+        assertEquals(1, memberEvents(calendarId, childToken).size(),
+                "a descendant of the owner's unit is inside the org_subtree audience");
+        assertEquals("org-subtree-event", memberEvents(calendarId, childToken).get(0).get("title"));
+        assertEquals(List.of(), memberEvents(calendarId, unrelatedToken),
+                "a member in an unrelated root is not inside the owner's subtree");
+        assertEquals(List.of(), memberEvents(calendarId, memberToken),
+                "workspace membership alone is not an org audience match");
+    }
+
+    @Test
+    void orgAncestorsAudienceAdmitsAMemberAboveTheOwnersUnitAndRejectsAnUnrelatedMember() {
+        UUID ancestorId = insertUser("cal-anc-ancestor");
+        UUID ownerOrgId = insertUser("cal-anc-owner");
+        UUID childId = insertUser("cal-anc-child");
+        String ancestorToken = TestDataFactory.createGlobalToken(ancestorId.toString(),
+                "cal-anc-ancestor@test.local", "USER", 0);
+        String childToken = TestDataFactory.createGlobalToken(childId.toString(),
+                "cal-anc-child@test.local", "USER", 0);
+
+        OrgUnit root = insertOrgUnit(ancestorId, null, "anc-root", 0);
+        OrgUnit ownerUnit = insertOrgUnit(ownerOrgId, root, "anc-owner", 1);
+        insertOrgUnit(childId, ownerUnit, "anc-child", 2);
+
+        CalendarVisibility.Settings ancestorSettings = new CalendarVisibility.Settings(
+                CalendarVisibility.TIME_FULL_DETAILS,
+                CalendarVisibility.Details.visible(),
+                CalendarVisibility.Management.none(),
+                List.of(CalendarVisibility.AUD_OWNER, CalendarVisibility.AUD_ORG_ANCESTORS));
+        UUID calendarId = createCalendarFor("org-ancestors", ownerOrgId, ancestorSettings);
+        createOrgSchedule(calendarId, ownerOrgId, "org-ancestors-event");
+
+        assertEquals(1, memberEvents(calendarId, ancestorToken).size(),
+                "an ancestor of the owner's unit is inside the org_ancestors audience");
+        assertEquals("org-ancestors-event",
+                memberEvents(calendarId, ancestorToken).get(0).get("title"));
+        assertEquals(List.of(), memberEvents(calendarId, childToken),
+                "a descendant is not an ancestor, so org_ancestors must not admit it");
+        assertEquals(List.of(), memberEvents(calendarId, outsiderToken),
+                "an unrelated root is not an ancestor of the owner's unit");
+    }
+
+    @Test
     void memberListReadDoesNotContainTheOwnersBody() {
         UUID calendarId = createCalendar("shared-details", workspaceFullSettings());
         createSchedule(calendarId, "shared-details-event", null);
@@ -268,34 +334,32 @@ class CalendarVisibilityHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * DEFECT PROBE (task-2021): a masked projection must not leak {@code occurrenceKey}, but
-     * {@code CalendarEvent.toView} currently publishes the stored key unconditionally, so the
-     * masked row names the exact occurrence. This test pins the defect; flip the assertion to
-     * "not equal to the stored key" once the projection substitutes a placeholder.
+     * task-2021 requirement 3b, defect 2 closed by {@code f2ed7699b}: a masked projection must
+     * publish the fixed placeholder, never the stored occurrence key. This case creates a
+     * non-default workspace calendar with {@code time_title} details so the member really gets a
+     * masked row (busy_only would produce no row), then asserts the placeholder on the wire.
      */
     @Test
-    void maskedProjectionCurrentlyStillLeaksTheStoredOccurrenceKey() {
-        UUID calendarId = createCalendar("shared-key-leak", workspaceFullSettings());
-        createSchedule(calendarId, "shared-key-leak-event", "private");
+    void maskedMemberProjectionPublishesThePlaceholderAndNotTheStoredOccurrenceKey() {
+        CalendarVisibility.Settings titleOnly = new CalendarVisibility.Settings(
+                CalendarVisibility.TIME_TIME_TITLE,
+                CalendarVisibility.Details.visible().onlyTitle(),
+                CalendarVisibility.Management.none(),
+                List.of(CalendarVisibility.AUD_OWNER, CalendarVisibility.AUD_WORKSPACE,
+                        CalendarVisibility.AUD_INSTANCE_ADMIN));
+        UUID calendarId = createCalendar("shared-key-mask", titleOnly);
+        createSchedule(calendarId, "shared-key-mask-event", null);
 
-        ResponseEntity<Map> mine = exchange(HttpMethod.GET,
-                "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId,
-                null, ownerToken);
-        assertEquals(HttpStatus.OK, mine.getStatusCode(), String.valueOf(mine.getBody()));
-        List<Map<String, Object>> events = (List<Map<String, Object>>) mine.getBody().get("events");
-        assertEquals(1, events.size());
-        assertEquals(false, events.get(0).get("masked"),
-                "the owner keeps the full row; the masked reader is the member");
-
-        // A real masked projection is visible through an explicit audience read by a non-owner.
         ResponseEntity<Map> memberList = exchange(HttpMethod.GET,
                 "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId,
                 null, memberToken);
         assertEquals(HttpStatus.OK, memberList.getStatusCode(), String.valueOf(memberList.getBody()));
-        // private narrows the row to busy_only, so the member sees no event row at all; the leak
-        // surface is the owner row here. Assert the stored key is present in the wire shape today.
-        assertEquals("task-2021-shared-key-leak-event", events.get(0).get("occurrenceKey"),
-                "current HEAD publishes the raw key; a future projection must mask or replace it");
+        List<Map<String, Object>> events =
+                (List<Map<String, Object>>) memberList.getBody().get("events");
+        assertEquals(1, events.size(), "time_title exposes the title row to a workspace member");
+        assertEquals("shared-key-mask-event", events.get(0).get("title"));
+        assertEquals(CalendarEvent.MASKED_OCCURRENCE_KEY, events.get(0).get("occurrenceKey"),
+                "a masked projection publishes the fixed placeholder, never the stored key");
     }
 
     private UUID insertUser(String label) {
@@ -318,12 +382,62 @@ class CalendarVisibilityHttpTest extends AbstractIntegrationTest {
         return UUID.fromString((String) created.getBody().get("id"));
     }
 
+    private UUID createCalendarFor(String name, UUID calendarOwnerId,
+                                   CalendarVisibility.Settings settings) {
+        ResponseEntity<Map> created = exchange(HttpMethod.POST, "/api/v1/calendar/calendars",
+                Map.of("ownerPrincipalKind", "human",
+                        "ownerPrincipalId", calendarOwnerId.toString(),
+                        "name", name,
+                        "timezone", "UTC",
+                        "visibility", toWire(settings)),
+                TestDataFactory.createGlobalToken(calendarOwnerId.toString(),
+                        name + "@test.local", "USER", 0));
+        assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
+        return UUID.fromString((String) created.getBody().get("id"));
+    }
+
     private UUID createSchedule(UUID calendarId, String title, String visibility) {
         ResponseEntity<Map> created = exchange(HttpMethod.POST, "/api/v1/calendar/events",
                 scheduleBody(calendarId, title, visibility), ownerToken);
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         assertNotNull(created.getBody().get("id"));
         return UUID.fromString((String) created.getBody().get("id"));
+    }
+
+    private UUID createOrgSchedule(UUID calendarId, UUID calendarOwnerId, String title) {
+        Map<String, Object> body = scheduleBody(calendarId, title);
+        body.remove("workspaceId");
+        ResponseEntity<Map> created = exchange(HttpMethod.POST, "/api/v1/calendar/events",
+                body,
+                TestDataFactory.createGlobalToken(calendarOwnerId.toString(),
+                        title + "@test.local", "USER", 0));
+        assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
+        return UUID.fromString((String) created.getBody().get("id"));
+    }
+
+    private List<Map<String, Object>> memberEvents(UUID calendarId, String bearer) {
+        ResponseEntity<Map> response = exchange(HttpMethod.GET,
+                "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId,
+                null, bearer);
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        return (List<Map<String, Object>>) response.getBody().get("events");
+    }
+
+    private record OrgUnit(UUID id, String path) { }
+
+    private OrgUnit insertOrgUnit(UUID memberId, OrgUnit parent, String name, int depth) {
+        UUID unitId = UUID.randomUUID();
+        String path = parent == null
+                ? unitId.toString().replace("-", "")
+                : parent.path() + "." + unitId.toString().replace("-", "");
+        jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                        + " VALUES (?, ?, ?, ?::ltree, ?, ?)",
+                unitId, parent == null ? null : parent.id(), name + "-" + unitId, path, depth,
+                parent == null ? "root" : "team");
+        jdbc.update("INSERT INTO org_unit_members (org_unit_id, member_kind, member_id)"
+                        + " VALUES (?, 'human', ?)",
+                unitId, memberId);
+        return new OrgUnit(unitId, path);
     }
 
     private Map<String, Object> scheduleBody(UUID calendarId, String title) {

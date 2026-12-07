@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
+import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
 import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
@@ -91,13 +92,14 @@ public class DataSeeder implements CommandLineRunner {
      * because the onboarding path (task-183) must be able to trigger it without this class.
      */
     private final FirstRunContentSeeder contentSeeder;
+    private final CalendarIdentitySupport calendars;
 
     public DataSeeder(UserRepository userRepository, PasswordEncoder passwordEncoder,
                       GrantDefaultService grantDefaultService,
                       com.cc01cc.p.xihe.cp.service.InstanceOwnershipService instanceOwnershipService,
                       com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog systemGrantPresetCatalog,
                       OrgUnitReadRepository orgUnits, OrgUnitMemberRepository orgUnitMembers,
-                      FirstRunContentSeeder contentSeeder,
+                      FirstRunContentSeeder contentSeeder, CalendarIdentitySupport calendars,
                       @Value("${spring.datasource.url:}") String datasourceUrl,
                       @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin) {
         this.userRepository = userRepository;
@@ -112,6 +114,7 @@ public class DataSeeder implements CommandLineRunner {
                 || datasourceUrl.startsWith("jdbc:tc:postgresql:"));
         this.seedAdmin = seedAdmin;
         this.contentSeeder = contentSeeder;
+        this.calendars = calendars;
     }
 
     static String seededAdminPassword() {
@@ -177,6 +180,7 @@ public class DataSeeder implements CommandLineRunner {
         // nothing if the subject is missing (an empty tree 404s the page that needs it) or if the
         // placement is not re-runnable (a restart must not duplicate or move it).
         placeHumanInRootUnit(admin);
+        calendars.ensurePrincipalDefault("human", admin.getId());
         // DSD-1513 (task-148): the content group rides on the seeded admin, so it must stay inside
         // this branch — an instance that is still uninitialised (seed-admin=false, the product
         // default) is seeded by the onboarding path instead (task-183). The call is idempotent and

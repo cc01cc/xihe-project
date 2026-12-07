@@ -25,7 +25,7 @@ class DataSeederOrgPlacementTest {
                         "orgUnit.seedRoot", "root", 0)));
 
         DataSeeder seeder = new DataSeeder(null, null, null, null, null,
-                orgUnits, orgUnitMembers, null, "jdbc:postgresql://localhost/test", false);
+                orgUnits, orgUnitMembers, null, null, "jdbc:postgresql://localhost/test", false);
         User first = new User("first@example.invalid", "hash", "First");
         first.setId(UUID.randomUUID());
 
@@ -41,7 +41,7 @@ class DataSeederOrgPlacementTest {
         when(orgUnits.findUnit(DataSeeder.ROOT_ORG_UNIT_ID)).thenReturn(Optional.empty());
 
         DataSeeder seeder = new DataSeeder(null, null, null, null, null,
-                orgUnits, orgUnitMembers, null, "jdbc:postgresql://localhost/test", false);
+                orgUnits, orgUnitMembers, null, null, "jdbc:postgresql://localhost/test", false);
         User first = new User("first@example.invalid", "hash", "First");
         first.setId(UUID.randomUUID());
 
@@ -61,7 +61,7 @@ class DataSeederOrgPlacementTest {
                         "orgUnit.seedRoot", "root", 0)));
 
         DataSeeder seeder = new DataSeeder(null, null, null, null, null,
-                orgUnits, orgUnitMembers, null, "jdbc:postgresql://localhost/test", false);
+                orgUnits, orgUnitMembers, null, null, "jdbc:postgresql://localhost/test", false);
         User first = new User("first@example.invalid", "hash", "First");
         first.setId(UUID.randomUUID());
 
