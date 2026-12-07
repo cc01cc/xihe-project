@@ -265,109 +265,181 @@ paths:
         '403': { $ref: '#/components/responses/Problem', description: 'NOT_INSTANCE_OWNER — the caller is not the first-run instance owner' }
         '405': { $ref: '#/components/responses/Problem', description: 'Only POST is served; every other method is refused' }
         '409': { $ref: '#/components/responses/Problem', description: 'FIRST_RUN_AGENT_BINDING_FAILED — the seeded subjects do not have a resolvable model intent and are not all already bound' }
-  /api/v1/scratchpad/notes:
+  /api/v1/scratchpad/notebook:
     get:
       tags: [scratchpad]
-      operationId: listScratchpadNotes
-      summary: List the caller's private Scratchpad notes
-      description: The result is restricted to the authenticated principal. Notes follow that owner across workspaces; contextWorkspaceId is only a filter and never an ownership boundary.
+      operationId: readScratchpadNotebook
+      summary: Read the caller's single private notebook metadata
+      description: |
+        D-2006: exactly one private temporary Markdown notebook per effective data subject. The
+        owner is derived from the authenticated caller and can never be named by the request; an
+        Agent reaches the same document through CP-owned MCP tools where the run derives the
+        effective owner. A principal that has never written answers an empty notebook
+        (`id=null`, `revision=0`, `readable=true`), not a 404. Requires the
+        `scratchpad.self_manage` action atom.
       security: [{ bearerAuth: [] }]
-      parameters:
-        - { in: query, name: contextWorkspaceId, required: false, schema: { type: string, format: uuid } }
-        - { in: query, name: q, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
-        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 20, default: 20 } }
-        - { in: query, name: state, required: false, schema: { type: string, enum: [active, recoverable], default: active } }
       responses:
-        '200': { description: Owner's unexpired notes, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteList' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
+        '200': { description: Notebook metadata and text statistics (no body), content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (scratchpad.self_manage not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '405': { description: 'Only GET is served on this path; writes live on the verb subpaths', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/scratchpad/notebook/export:
+    get:
+      tags: [scratchpad]
+      operationId: exportScratchpadNotebook
+      summary: Export the caller's single private notebook verbatim
+      description: |
+        Returns the same metadata block as the read face plus `bodyMarkdown` and `source`.
+        Export is JSON only in MVP; no Markdown renderer is invented CP-side. Requires
+        `scratchpad.self_manage`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Notebook metadata plus bodyMarkdown, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookExport' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/notebook/read:
+    get:
+      tags: [scratchpad]
+      operationId: readScratchpadNotebookRange
+      summary: Read a line/paragraph range, a sample or a search of the notebook
+      description: |
+        One read endpoint, five modes. `lines` (default) and `skip_empty` page numbered lines;
+        `sampled` takes every Nth line (`everyN` >= 2); `paragraphs` pages blank-line separated
+        paragraphs; `search` returns line hits for `query`. `maxLines` is 1..200 and
+        `maxParagraphs` is 1..100 (search caps at 50 hits). A cursor is `cursorRevision` plus
+        either `cursorLine` or `cursorParagraph`; a stale revision is a 409 rather than a
+        shifted read. Response carries the metadata block plus the range fields named below.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: mode, required: false, schema: { type: string, enum: [lines, paragraphs, skip_empty, sampled, search], default: lines } }
+        - { in: query, name: fromLine, required: false, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: fromParagraph, required: false, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: maxLines, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { in: query, name: maxParagraphs, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { in: query, name: everyN, required: false, schema: { type: integer, minimum: 2 }, description: 'sampled mode step.' }
+        - { in: query, name: query, required: false, schema: { type: string }, description: 'search mode needle; trimmed and case-insensitive.' }
+        - { in: query, name: cursorRevision, required: false, schema: { type: integer, format: int64, minimum: 0 } }
+        - { in: query, name: cursorLine, required: false, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: cursorParagraph, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: One range of the notebook, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookRead' } } } }
+        '400': { description: 'INVALID_REQUEST, SCRATCHPAD_RANGE_INVALID or an unknown mode', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'SCRATCHPAD_CURSOR_STALE (the notebook changed after the cursor was issued)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '410': { description: 'SCRATCHPAD_NOTEBOOK_EXPIRED (TTL elapsed; recovery cleanup pending)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/scratchpad/notebook/append:
     post:
       tags: [scratchpad]
-      operationId: createScratchpadNote
-      summary: Create a private Scratchpad note
-      description: Notes are private to the authenticated principal and home in the instance. The request cannot choose the owner; expiration defaults to seven days and accepts 3, 7, or 14 days.
+      operationId: appendScratchpadNotebook
+      summary: Append one block to the caller's notebook
+      description: |
+        A write carries `revision` (the caller's read), `operationKey` (the retry identity) and
+        `body`; `ttlDays` is optional and limited to 3/7/14. The owner is never accepted from the
+        body and retired multi-note fields (`noteId`, `notes`, `title`, `refs`, `scope`,
+        `contextWorkspaceId`, `ownerPrincipalId`) are refused with 400 rather than ignored.
+        The same `operationKey` with identical content is an idempotent replay; with different
+        content it is 409 `SCRATCHPAD_IDEMPOTENCY_CONFLICT`. Requires `scratchpad.self_manage`.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteCreate' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookAppendRequest' } } }
       responses:
-        '201': { description: Created note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
+        '200': { description: Notebook metadata after the write (no body), content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookView' } } } }
+        '400': { description: 'INVALID_REQUEST (missing field, retired field or bad ttlDays)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '429': { $ref: '#/components/responses/Problem', description: SCRATCHPAD_QUOTA_EXCEEDED }
-  /api/v1/scratchpad/notes/{noteId}:
-    parameters:
-      - { in: path, name: noteId, required: true, schema: { type: string, format: uuid } }
-    get:
+        '409': { description: 'SCRATCHPAD_CONFLICT (revision moved) or SCRATCHPAD_IDEMPOTENCY_CONFLICT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '410': { description: 'SCRATCHPAD_NOTEBOOK_EXPIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '429': { description: 'SCRATCHPAD_QUOTA_EXCEEDED (1 MiB notebook capacity)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/scratchpad/notebook/replace-range:
+    post:
       tags: [scratchpad]
-      operationId: getScratchpadNote
-      summary: Read one of the caller's private Scratchpad notes
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: Note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-    patch:
-      tags: [scratchpad]
-      operationId: updateScratchpadNote
-      summary: Update a private note with revision concurrency control
+      operationId: replaceScratchpadNotebookRange
+      summary: Replace one inclusive line range of the caller's notebook
+      description: |
+        `startLine`/`endLine` are 1-based and inclusive; `body` is the replacement block and may
+        be empty to delete the range. An out-of-range pair writes nothing and answers 400
+        `SCRATCHPAD_RANGE_INVALID`. Revision, operationKey and ttlDays behave as on append.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotePatch' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookReplaceRangeRequest' } } }
       responses:
-        '200': { description: Updated note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
+        '200': { description: Notebook metadata after the write, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookView' } } } }
+        '400': { description: 'INVALID_REQUEST or SCRATCHPAD_RANGE_INVALID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem', description: SCRATCHPAD_CONFLICT }
-    delete:
-      tags: [scratchpad]
-      operationId: deleteScratchpadNote
-      summary: Delete one of the caller's private Scratchpad notes
-      security: [{ bearerAuth: [] }]
-      responses:
-        '204': { description: Deleted }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/v1/scratchpad/notes/{noteId}/recover:
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/notebook/clear:
     post:
       tags: [scratchpad]
-      operationId: recoverScratchpadNote
-      summary: Recover an expired private note inside its seven-day recovery window
+      operationId: clearScratchpadNotebook
+      summary: Clear the notebook body while keeping it readable
+      description: |
+        A cleared notebook is empty but readable (revision advances, `readable=true`); only TTL
+        expiry closes reads (D-2006 §8). Body, startLine/endLine and fileId are refused here.
       security: [{ bearerAuth: [] }]
-      parameters:
-        - { in: path, name: noteId, required: true, schema: { type: string, format: uuid } }
       requestBody:
-        required: false
-        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNoteRecover' } } }
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookClearRequest' } } }
       responses:
-        '200': { description: Recovered note, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
+        '200': { description: Notebook metadata after the clear, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookView' } } } }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-  /api/v1/scratchpad/notes/{noteId}/admin-read:
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/notebook/import:
+    post:
+      tags: [scratchpad]
+      operationId: importScratchpadNotebookFile
+      summary: Append a text workspace file to the caller's notebook
+      description: |
+        Import targets the acting user's notebook only (an Agent in the `acting_user` partition
+        writes the user's notebook); a principal-partition Agent is refused with 403
+        `SCRATCHPAD_IMPORT_USER_CONTEXT_REQUIRED`. A missing workspace context is 400
+        `INVALID_WORKSPACE_ID`; a non-text MIME type is 415 `SCRATCHPAD_IMPORT_TEXT_REQUIRED`; a
+        file over 1 MiB is 413 `SCRATCHPAD_IMPORT_TOO_LARGE`. The imported block is prefixed with
+        an `## Imported: <filename>` heading.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookImportRequest' } } }
+      responses:
+        '200': { description: Notebook metadata after the import, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookView' } } } }
+        '400': { description: 'INVALID_REQUEST or INVALID_WORKSPACE_ID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN or SCRATCHPAD_IMPORT_USER_CONTEXT_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'ATTACHMENT_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '413': { description: 'SCRATCHPAD_IMPORT_TOO_LARGE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '415': { description: 'SCRATCHPAD_IMPORT_TEXT_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/scratchpad/notebook/{notebookId}/admin-read:
     get:
       tags: [scratchpad]
-      operationId: adminReadScratchpadNote
-      summary: Break-glass read of a private note
-      description: Requires action:scratchpad.admin_read and a reason. Writes durable audit without note content.
+      operationId: adminReadScratchpadNotebook
+      summary: Break-glass read of one notebook with a reason and a durable notice
+      description: |
+        Requires the `scratchpad.admin_read` action atom and a 1..500 character `reason`.
+        Writes a durable `scratchpad_admin_read` audit and an `instance_admin_access` security
+        notice whose recipient is the notebook owner (the acting user for the `user` partition,
+        the Agent owner otherwise). The notice carries metadata only; `bodyMarkdown` goes back
+        to the admin caller alone.
       security: [{ bearerAuth: [] }]
       parameters:
-        - { in: path, name: noteId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: notebookId, required: true, schema: { type: string, format: uuid } }
         - { in: query, name: reason, required: true, schema: { type: string, minLength: 1, maxLength: 500 } }
       responses:
-        '200': { description: Audited break-glass note read, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNote' } } } }
-        '400': { $ref: '#/components/responses/Problem' }
+        '200': { description: Audited break-glass notebook read, content: { application/json: { schema: { $ref: '#/components/schemas/ScratchpadNotebookExport' } } } }
+        '400': { description: 'INVALID_REQUEST (reason missing or too long)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN (scratchpad.admin_read not held)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'SCRATCHPAD_NOTEBOOK_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/workspaces/current:
     get: { tags: [workspace], operationId: getCurrentWorkspace, summary: Get the caller's current workspace, security: [{ bearerAuth: [] }], responses: { '200': { description: Current workspace, content: { application/json: { schema: { $ref: '#/components/schemas/Workspace' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces:
@@ -910,6 +982,53 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN (MEMORY_WRITE not held in the authorizing workspace)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: 'MEMORY_NOT_FOUND / AGENT_PRINCIPAL_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-principals/{principalId}/memories/export:
+    get:
+      tags: [agent]
+      operationId: exportAgentMemoriesOwn
+      summary: Export every live memory the authenticated subject owns
+      description: |
+        The data subject's own portability face (task-2008). The target user comes ONLY from the
+        authenticated call subject; the `principalId` path segment is shape-checked for a stable
+        400 and can never select another user. Ownership is exactly `owner_kind=user` with
+        `user_id=actor`, or `owner_kind=agent_user` with `subject_user_id=actor`;
+        `owner_kind=agent` rows are never included, even for the Agent owner. Candidate and
+        invalidated rows stay out. Refs carry metadata only (`refKind`, `refId`, coordinates,
+        timestamp) with no locator or excerpt. The bundle is JSON in MVP; no Markdown renderer
+        is invented CP-side. A non-empty request body is refused instead of ignored.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid }, description: 'Shape carrier only; never the export target.' }
+      requestBody:
+        required: false
+        description: 'Must be absent; a non-empty body is 400 INVALID_REQUEST.'
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses:
+        '200': { description: The JSON export bundle, content: { application/json: { schema: { $ref: '#/components/schemas/AgentMemoryExport' } } } }
+        '400': { description: 'INVALID_REQUEST (bad principalId or a non-empty body)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/memories/own/{memoryId}:
+    delete:
+      tags: [agent]
+      operationId: deleteAgentMemoryOwn
+      summary: Soft-delete one memory owned by the authenticated subject
+      description: |
+        User-owned delete, not the Agent archive face: reachable only for a `user`/`agent_user`
+        row, never for an Agent-private row. The same ownership predicate as export applies, so a
+        foreign or Agent-private id is indistinguishable from a missing one (404 `MEMORY_NOT_FOUND`).
+        The row keeps its identity and audit trail (`memory_deleted` with
+        `reason=user_memory_delete`, content hash and ref count only — never the body); it is
+        soft-deleted, unpinned and its refs have `locator`/`excerpt_hash` cleared while the ref
+        rows themselves stay as evidence.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid }, description: 'Shape carrier only; never the delete target.' }
+        - { in: path, name: memoryId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Soft-deleted' }
+        '400': { description: 'INVALID_REQUEST (bad principalId or memoryId)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'MEMORY_NOT_FOUND (also for a foreign or Agent-private row)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/workspaces/{workspaceId}/members:
     get:
       tags: [workspace]
@@ -9635,82 +9754,113 @@ components:
         that endpoint exists.
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
   schemas:
-    ScratchpadNote:
+    ScratchpadNotebookView:
       type: object
       additionalProperties: false
-      required: [id, ownerPrincipalId, homeScope, scope, title, body, refs, revision, ttlDays, expiresAt, createdAt, updatedAt]
+      description: Metadata and text statistics only; the body lives on read/export.
+      required: [id, ownerPrincipalType, ownerPrincipalId, homeScope, revision, ttlDays, expiresAt, deletedAt, createdAt, updatedAt, stats, readable]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: [string, 'null'], format: uuid, description: 'null for a principal that has never written.' }
+        ownerPrincipalType: { type: string, enum: [user, agent_principal] }
         ownerPrincipalId: { type: string, format: uuid }
         homeScope: { type: string, enum: [instance] }
-        contextWorkspaceId:
-          type: string
-          format: uuid
-          nullable: true
-          description: Context label only; never an ownership or visibility boundary.
-        scope: { type: string, enum: [private] }
-        title: { type: string, minLength: 1, maxLength: 200 }
-        body: { type: string, minLength: 1, maxLength: 8000 }
-        refs:
-          type: array
-          maxItems: 50
-          items:
-            type: object
-            additionalProperties: false
-            required: [kind, id]
-            properties:
-              kind: { type: string, enum: [task, decision, run, session] }
-              id: { type: string, maxLength: 128 }
-        revision: { type: integer, format: int64, minimum: 0 }
+        revision: { type: integer, format: int64, minimum: 0, description: '0 for an empty notebook; each accepted write advances it by one.' }
         ttlDays: { type: integer, enum: [3, 7, 14] }
-        expiresAt: { type: string, format: date-time }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-    ScratchpadNoteList:
+        expiresAt: { type: [string, 'null'], format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: [string, 'null'], format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        stats: { $ref: '#/components/schemas/ScratchpadNotebookStats' }
+        readable: { type: boolean, description: 'false only after TTL expiry; a cleared notebook stays readable.' }
+    ScratchpadNotebookStats:
       type: object
       additionalProperties: false
-      required: [notes]
+      required: [lines, nonEmptyLines, paragraphs, codePoints, utf8Bytes]
       properties:
-        notes:
-          type: array
-          items: { $ref: '#/components/schemas/ScratchpadNote' }
-    ScratchpadNoteRef:
+        lines: { type: integer, minimum: 0 }
+        nonEmptyLines: { type: integer, minimum: 0 }
+        paragraphs: { type: integer, minimum: 0 }
+        codePoints: { type: integer, minimum: 0 }
+        utf8Bytes: { type: integer, minimum: 0 }
+    ScratchpadNotebookExport:
+      allOf:
+        - { $ref: '#/components/schemas/ScratchpadNotebookView' }
+        - type: object
+          required: [bodyMarkdown, source]
+          properties:
+            bodyMarkdown: { type: string }
+            source: { type: string, enum: [notebook.export, notebook.admin_read] }
+    ScratchpadNotebookCursor:
       type: object
       additionalProperties: false
-      required: [kind, id]
-      properties:
-        kind: { type: string, enum: [task, decision, run, session] }
-        id: { type: string, maxLength: 128 }
-    ScratchpadNoteCreate:
-      type: object
-      additionalProperties: false
-      required: [title, body]
-      properties:
-        title: { type: string, minLength: 1, maxLength: 200 }
-        body: { type: string, minLength: 1, maxLength: 8000 }
-        ttlDays: { type: integer, enum: [3, 7, 14], default: 7 }
-        refs:
-          type: array
-          maxItems: 50
-          items: { $ref: '#/components/schemas/ScratchpadNoteRef' }
-    ScratchpadNotePatch:
-      type: object
-      additionalProperties: false
-      required: [revision]
+      required: [revision, nextLine]
       properties:
         revision: { type: integer, format: int64, minimum: 0 }
-        title: { type: string, minLength: 1, maxLength: 200 }
-        body: { type: string, minLength: 1, maxLength: 8000 }
-        ttlDays: { type: integer, enum: [3, 7, 14] }
-        refs:
-          type: array
-          maxItems: 50
-          items: { $ref: '#/components/schemas/ScratchpadNoteRef' }
-    ScratchpadNoteRecover:
+        nextLine: { type: integer, minimum: 1 }
+        nextParagraph: { type: integer, minimum: 1, description: 'Present only for the paragraphs mode.' }
+    ScratchpadNotebookRead:
+      allOf:
+        - { $ref: '#/components/schemas/ScratchpadNotebookView' }
+        - type: object
+          required: [mode, truncated, sampled, cursor, source]
+          properties:
+            text: { type: string, description: 'Present for lines, paragraphs, skip_empty and sampled modes.' }
+            fromLine: { type: integer, minimum: 0 }
+            toLine: { type: integer, minimum: 0 }
+            fromParagraph: { type: integer, minimum: 0 }
+            toParagraph: { type: integer, minimum: 0 }
+            hits:
+              type: array
+              description: 'Present for search mode only.'
+              items:
+                type: object
+                additionalProperties: false
+                required: [line, text]
+                properties:
+                  line: { type: integer, minimum: 1 }
+                  text: { type: string }
+            mode: { type: string, enum: [lines, paragraphs, skip_empty, sampled, search] }
+            truncated: { type: boolean }
+            sampled: { type: boolean }
+            cursor: { $ref: '#/components/schemas/ScratchpadNotebookCursor' }
+            source: { type: string, enum: [notebook.read, notebook.search] }
+    ScratchpadNotebookAppendRequest:
       type: object
       additionalProperties: false
+      required: [revision, operationKey, body]
       properties:
-        ttlDays: { type: integer, enum: [3, 7, 14], default: 7 }
+        revision: { type: integer, format: int64, minimum: 0 }
+        operationKey: { type: string, minLength: 1, maxLength: 128 }
+        body: { type: string, minLength: 1 }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+    ScratchpadNotebookReplaceRangeRequest:
+      type: object
+      additionalProperties: false
+      required: [revision, operationKey, startLine, endLine]
+      properties:
+        revision: { type: integer, format: int64, minimum: 0 }
+        operationKey: { type: string, minLength: 1, maxLength: 128 }
+        startLine: { type: integer, minimum: 1 }
+        endLine: { type: integer, minimum: 0, description: 'Inclusive; 0 is accepted only for the empty-notebook special case with startLine=1.' }
+        body: { type: string, description: 'Replacement block; omitted or empty deletes the range.' }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+    ScratchpadNotebookClearRequest:
+      type: object
+      additionalProperties: false
+      required: [revision, operationKey]
+      properties:
+        revision: { type: integer, format: int64, minimum: 0 }
+        operationKey: { type: string, minLength: 1, maxLength: 128 }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
+    ScratchpadNotebookImportRequest:
+      type: object
+      additionalProperties: false
+      required: [revision, operationKey, fileId]
+      properties:
+        revision: { type: integer, format: int64, minimum: 0 }
+        operationKey: { type: string, minLength: 1, maxLength: 128 }
+        fileId: { type: string, minLength: 1, description: 'A text workspace attachment visible to the acting user in the request workspace context.' }
+        ttlDays: { type: integer, enum: [3, 7, 14] }
     McpBudgetCapInput:
       type: object
       additionalProperties: false
@@ -10822,13 +10972,57 @@ components:
     EffectiveCapView: { type: object, additionalProperties: false, required: [principalId, workspaceId, effectiveCap, capSource, provenance, defaultGrants, bound], properties: { principalId: { type: string, format: uuid }, workspaceId: { type: string, format: uuid }, effectiveCap: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, description: 'task-448 (D-1286): the LIVE resolveCapFor evaluation (binding atoms retained to the principal effective ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot.' }, capSource: { type: object, additionalProperties: false, required: [binding], properties: { binding: { type: string, enum: [binding-snapshot, role-binding], description: 'Hit source of the binding atoms at the capability-atom layer: binding-snapshot = a cap binding row; role-binding = workspace role grants (no binding row).' } } }, provenance: { type: object, additionalProperties: false, required: [principalGrantIds, bindingGrantIds, grantSources], properties: { principalGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the principal effective atoms.' }, bindingGrantIds: { type: array, items: { type: string, format: uuid }, description: 'P1-1: grant-row ids behind the binding atoms (role-binding case; empty for binding-snapshot).' }, grantSources: { type: object, additionalProperties: { type: string, enum: [assigned, preset, spawn, template, credential_binding, agent_default, plugin_binding, org_unit, agent_ownership, unknown] }, description: 'task-87: grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty, and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row, extra key = contract drift). Vocabulary: the six persisted ck_grants_source values (assigned/spawn/template/credential_binding/agent_default/plugin_binding; task-933/V186 replaced preset with assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary) and three labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with :252-262), and this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label is kept so a future persisted org-unit row is not mislabelled. agent_ownership is field-derived (D-2002): the AGENT_OWNER_* atoms come from agent_principal.agent_owner_user_id at read time, never from a stored grant row, so this label exists only in the provenance vocabulary. unknown is DEFENSIVE ONLY: V38 source NOT NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears only if a mapping-layer/regression hands an out-of-vocabulary string to the read face, and it never falls back to a default such as preset.' } } }, defaultGrants: { type: object, additionalProperties: false, required: [readFace], properties: { readFace: { type: array, items: { type: string }, description: 'P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the atom layer, no role special-case). task-481: the item value is the membership marker token (`workspace-member`), NOT a role-name list.' } } }, bound: { type: boolean, description: 'Whether a cap binding row exists (false = role-binding reach).' } } }
     AgentMemoryView: { type: object, additionalProperties: false, required: [id, pinned, createdAt, updatedAt, origin, archived, deletedAt, content], properties: { id: { type: string, format: uuid }, origin: { type: string, enum: [manual, run], description: 'PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).' }, pinned: { type: boolean, description: 'Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.' }, createdAt: { type: string, format: date-time, description: 'PLAN-0629 M1-5: when the assertion was first written; an edit keeps it.' }, updatedAt: { type: string, format: date-time }, archived: { type: boolean, description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.' }, deletedAt: { type: [string, 'null'], format: date-time, description: 'When it was archived; null while live.' }, content: { type: string, description: 'Stored (normalized) content; the UI truncates for display.' } } }
     AgentMemoryListResponse: { type: object, additionalProperties: false, required: [memories], properties: { memories: { type: array, items: { $ref: '#/components/schemas/AgentMemoryView' } } } }
+    AgentMemoryExport:
+      type: object
+      additionalProperties: false
+      required: [format, userId, exportedAt, memories]
+      properties:
+        format: { type: string, enum: [json] }
+        userId: { type: string, format: uuid }
+        exportedAt: { type: string, format: date-time }
+        memories:
+          type: array
+          items: { $ref: '#/components/schemas/AgentMemoryExportRow' }
+    AgentMemoryExportRow:
+      type: object
+      additionalProperties: false
+      required: [id, ownerKind, principalId, subjectUserId, content, origin, sourceRef, lifecycleState, pinned, importance, confidence, createdAt, updatedAt, refs]
+      properties:
+        id: { type: string, format: uuid }
+        ownerKind: { type: string, enum: [user, agent_user] }
+        principalId: { type: [string, 'null'], format: uuid }
+        subjectUserId: { type: [string, 'null'], format: uuid }
+        content: { type: string }
+        origin: { type: string, description: 'Stored channel (ui/cli/tool/passive.*), unlike the UI bucket on AgentMemoryView.' }
+        sourceRef: { type: [string, 'null'] }
+        lifecycleState: { type: string }
+        pinned: { type: boolean }
+        importance: { type: [number, 'null'] }
+        confidence: { type: [number, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        refs:
+          type: array
+          items: { $ref: '#/components/schemas/AgentMemoryExportRef' }
+    AgentMemoryExportRef:
+      type: object
+      additionalProperties: false
+      description: 'Metadata only: no locator and no excerpt content.'
+      required: [refKind, refId, workspaceId, sessionId, runId, createdAt]
+      properties:
+        refKind: { type: string }
+        refId: { type: string }
+        workspaceId: { type: [string, 'null'], format: uuid }
+        sessionId: { type: [string, 'null'], format: uuid }
+        runId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
     AgentMemoryCreateRequest: { type: object, additionalProperties: false, required: [content], properties: { content: { type: string, minLength: 1, maxLength: 8000, description: 'Normalised server-side (NFC -> trim -> collapse whitespace -> drop zero-width); 1..8000 characters after normalisation.' }, pinned: { type: boolean, default: false, description: 'Only the ui/cli channels may pin; this endpoint is the ui channel.' } } }
     AgentUserDataConsentRequest:
       type: object
       additionalProperties: false
       required: [resourceType, resourceId, expiresAt]
       properties:
-        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_notebook] }
         resourceId: { type: string, minLength: 1, maxLength: 200 }
         expiresAt: { type: string, format: date-time }
     AgentUserDataConsentView:
@@ -10838,7 +11032,7 @@ components:
       properties:
         consentId: { type: string, format: uuid }
         agentPrincipalId: { type: string, format: uuid }
-        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_notebook] }
         resourceId: { type: string }
         grantedAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
@@ -13087,7 +13281,7 @@ components:
         notificationType: { type: string, enum: [agent_owner_access, instance_admin_access] }
         actorUserId: { type: string, format: uuid }
         agentPrincipalId: { type: [string, 'null'], format: uuid }
-        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_note] }
+        resourceType: { type: string, enum: [memory, calendar_event, scratchpad_notebook] }
         resourceId: { type: string, minLength: 1 }
         reason: { type: string, maxLength: 500 }
         result: { type: string, enum: [allowed] }

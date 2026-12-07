@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**486** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 385 · 服务间 101
+- 规模：**489** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 388 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（481 / 486 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（484 / 489 个操作带 tag）。
 
-## public（366 operations · 公开 · 17 tags）
+## public（368 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -152,7 +152,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（36）
+### agent（38）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -165,6 +165,8 @@
 | `GET /api/v1/agent-principals/{principalId}/governance` | `getAgentPrincipalGovernance` | `bearerAuth` | Read Agent governance and privacy-safe participation summaries | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/memories` | `listAgentMemories` | `bearerAuth` | List one agent's memory (subject-level, V107) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/memories` | `createAgentMemory` | `bearerAuth` | Write one agent memory assertion (subject-level, V107) | 公开 |
+| `GET /api/v1/agent-principals/{principalId}/memories/export` | `exportAgentMemoriesOwn` | `bearerAuth` | Export every live memory the authenticated subject owns | 公开 |
+| `DELETE /api/v1/agent-principals/{principalId}/memories/own/{memoryId}` | `deleteAgentMemoryOwn` | `bearerAuth` | Soft-delete one memory owned by the authenticated subject | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `updateAgentMemory` | `bearerAuth` | Edit one agent memory assertion (subject-level, V107) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}` | `deleteAgentMemory` | `bearerAuth` | Archive (soft-delete) one agent memory assertion (subject-level, V107) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/owner` | `transferAgentPrincipalOwner` | `bearerAuth` | Transfer the Agent Owner of one principal | 公开 |
@@ -580,7 +582,7 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（19 operations · 未归组，按 path 前缀兜底）
+## 其它（20 operations · 未归组，按 path 前缀兜底）
 
 ### /api/v1（5）
 
@@ -605,17 +607,18 @@
 | `GET /api/v1/browser-tools/allowlist` | `getBrowserToolsAllowlist` | `bearerAuth` | Read the effective browser origin allowlist | 公开 |
 | `PUT /api/v1/browser-tools/allowlist` | `putBrowserToolsAllowlist` | `bearerAuth` | Replace the browser origin allowlist | 公开 |
 
-### scratchpad（7）
+### scratchpad（8）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/scratchpad/notes` | `listScratchpadNotes` | `bearerAuth` | List the caller's private Scratchpad notes | 公开 |
-| `POST /api/v1/scratchpad/notes` | `createScratchpadNote` | `bearerAuth` | Create a private Scratchpad note | 公开 |
-| `GET /api/v1/scratchpad/notes/{noteId}` | `getScratchpadNote` | `bearerAuth` | Read one of the caller's private Scratchpad notes | 公开 |
-| `PATCH /api/v1/scratchpad/notes/{noteId}` | `updateScratchpadNote` | `bearerAuth` | Update a private note with revision concurrency control | 公开 |
-| `DELETE /api/v1/scratchpad/notes/{noteId}` | `deleteScratchpadNote` | `bearerAuth` | Delete one of the caller's private Scratchpad notes | 公开 |
-| `GET /api/v1/scratchpad/notes/{noteId}/admin-read` | `adminReadScratchpadNote` | `bearerAuth` | Break-glass read of a private note | 公开 |
-| `POST /api/v1/scratchpad/notes/{noteId}/recover` | `recoverScratchpadNote` | `bearerAuth` | Recover an expired private note inside its seven-day recovery window | 公开 |
+| `GET /api/v1/scratchpad/notebook` | `readScratchpadNotebook` | `bearerAuth` | Read the caller's single private notebook metadata | 公开 |
+| `POST /api/v1/scratchpad/notebook/append` | `appendScratchpadNotebook` | `bearerAuth` | Append one block to the caller's notebook | 公开 |
+| `POST /api/v1/scratchpad/notebook/clear` | `clearScratchpadNotebook` | `bearerAuth` | Clear the notebook body while keeping it readable | 公开 |
+| `GET /api/v1/scratchpad/notebook/export` | `exportScratchpadNotebook` | `bearerAuth` | Export the caller's single private notebook verbatim | 公开 |
+| `POST /api/v1/scratchpad/notebook/import` | `importScratchpadNotebookFile` | `bearerAuth` | Append a text workspace file to the caller's notebook | 公开 |
+| `GET /api/v1/scratchpad/notebook/read` | `readScratchpadNotebookRange` | `bearerAuth` | Read a line/paragraph range, a sample or a search of the notebook | 公开 |
+| `POST /api/v1/scratchpad/notebook/replace-range` | `replaceScratchpadNotebookRange` | `bearerAuth` | Replace one inclusive line range of the caller's notebook | 公开 |
+| `GET /api/v1/scratchpad/notebook/{notebookId}/admin-read` | `adminReadScratchpadNotebook` | `bearerAuth` | Break-glass read of one notebook with a reason and a durable notice | 公开 |
 
 ### user-layouts（4）
 
