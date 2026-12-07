@@ -1,10 +1,11 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplatePreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
@@ -16,15 +17,15 @@ import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplatePresetRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplateRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +82,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private AgentTemplateService agentTemplateService;
-    @Autowired private ConfigJpaRepository configJpaRepository;
+    @Autowired private AgentTemplateRepository agentTemplateRepository;
+    @Autowired private AgentTemplatePresetRepository agentTemplatePresetRepository;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -91,7 +93,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     private UUID workspaceId;
     private final List<UUID> seededRoleBindingIds = new ArrayList<>();
     private final List<UUID> principalIds = new ArrayList<>();
-    private final List<UUID> configIds = new ArrayList<>();
+    private final List<UUID> templateIds = new ArrayList<>();
+    private final List<UUID> presetIds = new ArrayList<>();
 
     @BeforeEach
     void initPatchClient() {
@@ -117,8 +120,10 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
             principalRepository.deleteById(principalId);
         }
         principalIds.clear();
-        configJpaRepository.deleteAllById(configIds);
-        configIds.clear();
+        agentTemplateRepository.deleteAllById(templateIds);
+        templateIds.clear();
+        agentTemplatePresetRepository.deleteAllById(presetIds);
+        presetIds.clear();
         if (workspaceId != null) {
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
@@ -228,9 +233,9 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     // ---------------------------------------------------------------------------------------
 
     /**
-     * The walkthrough's chain, without any mock: a template stored in the config domain declares
-     * {@code hooks} → {@link AgentTemplateService#resolveForCreation} (the production resolver) must
-     * carry them into the snapshot → the created principal must land them in
+     * The walkthrough's chain, without any mock: a template table row declares {@code hooks} →
+     * {@link AgentTemplateService#resolveForCreation} (the production resolver) must carry them into
+     * the snapshot → the created principal must land them in
      * {@code agent_principals.hooks}.
      *
      * <p>Boundary, stated on purpose so nobody later reads it as a missing migration: this fixes the
@@ -243,8 +248,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         fixture();
         UUID roleId = UUID.randomUUID();
         UUID templateId = UUID.randomUUID();
-        saveConfigLayer("presets", rolesArray(roleId, "guard", "read"));
-        saveConfigLayer("templates", templatesArray(templateId, "Frozen guard", roleId, HOOKS_JSON));
+        seedUserTemplate(templateId, roleId, "guard", "Frozen guard", HOOKS_JSON);
 
         AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
                 adminUserId.toString(), null, templateId.toString());
@@ -265,8 +269,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         fixture();
         UUID roleId = UUID.randomUUID();
         UUID templateId = UUID.randomUUID();
-        saveConfigLayer("presets", rolesArray(roleId, "plain", "read"));
-        saveConfigLayer("templates", templatesArray(templateId, "Plain template", roleId, null));
+        seedUserTemplate(templateId, roleId, "plain", "Plain template", null);
 
         AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
                 adminUserId.toString(), null, templateId.toString());
@@ -530,45 +533,32 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertEquals("INVALID_REQUEST", response.getBody().get("code"), why);
     }
 
-    /** One user-layer config row (the assembled document shape: one row per document key). */
-    private void saveConfigLayer(String configKey, JsonNode value) {
-        ConfigEntity entity = new ConfigEntity();
-        entity.setLayer("user");
-        entity.setUserId(adminUserId);
-        entity.setDomain("agent-config");
-        entity.setConfigKey(configKey);
-        entity.setConfigValue(value.toString());
-        entity.setUpdatedBy("test-fixture");
-        configIds.add(configJpaRepository.saveAndFlush(entity).getId());
-    }
+    /** The table-only fixture that replaced the retired agent-config presets/templates arrays. */
+    private void seedUserTemplate(UUID templateId, UUID presetId, String presetName,
+                                  String templateName, String hooksJson) {
+        AgentTemplatePreset preset = new AgentTemplatePreset();
+        preset.setScope(AgentTemplate.SCOPE_USER);
+        preset.setScopeId(adminUserId);
+        preset.setPresetId(presetId);
+        preset.setName(presetName);
+        preset.setPermissions(readJson("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"));
+        presetIds.add(agentTemplatePresetRepository.saveAndFlush(preset).getId());
 
-    private JsonNode rolesArray(UUID roleId, String name, String... actionClasses) {
-        ObjectNode role = objectMapper.createObjectNode();
-        role.put("id", roleId.toString());
-        role.put("name", name);
-        ArrayNode permissions = role.putArray("permissions");
-        for (String actionClass : actionClasses) {
-            permissions.addObject().put("actionClass", actionClass).put("resource", "*");
-        }
-        ArrayNode roles = objectMapper.createArrayNode();
-        roles.add(role);
-        return roles;
-    }
-
-    private JsonNode templatesArray(UUID templateId, String name, UUID roleId, String hooksJson) {
-        ObjectNode template = objectMapper.createObjectNode();
-        template.put("id", templateId.toString());
-        template.put("name", name);
-        template.put("description", name + " description");
-        template.put("systemPrompt", "You are a fixture agent.");
-        template.put("toolMode", "none");
-        template.put("presetId", roleId.toString());
+        AgentTemplate template = new AgentTemplate();
+        template.setId(templateId);
+        template.setScope(AgentTemplate.SCOPE_USER);
+        template.setScopeId(adminUserId);
+        template.setName(templateName);
+        template.setDescription(templateName + " description");
+        template.setSystemPrompt("You are a fixture agent.");
+        template.setToolMode(AgentTemplate.TOOL_MODE_NONE);
+        template.setDefaultGrants(objectMapper.createArrayNode());
+        template.setPresetId(presetId);
+        template.setCreatedBy(adminUserId);
         if (hooksJson != null) {
-            template.set("hooks", readJson(hooksJson));
+            template.setHooks(readJson(hooksJson));
         }
-        ArrayNode templates = objectMapper.createArrayNode();
-        templates.add(template);
-        return templates;
+        templateIds.add(agentTemplateRepository.saveAndFlush(template).getId());
     }
 
     /**

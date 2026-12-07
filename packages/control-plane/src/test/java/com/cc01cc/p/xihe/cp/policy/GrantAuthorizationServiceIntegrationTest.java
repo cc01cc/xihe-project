@@ -8,9 +8,10 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplatePreset;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
@@ -21,9 +22,10 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplatePresetRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplateRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
@@ -95,7 +97,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private AgentTemplateService agentTemplateService;
 
     @Autowired
-    private ConfigJpaRepository configJpaRepository;
+    private AgentTemplateRepository agentTemplateRepository;
+
+    @Autowired
+    private AgentTemplatePresetRepository agentTemplatePresetRepository;
 
     @Autowired
     private com.cc01cc.p.xihe.cp.repository.GrantPresetRepository accessRoleRepository;
@@ -127,21 +132,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private final List<UUID> chatRunIds = new ArrayList<>();
     private final List<UUID> grantIds = new ArrayList<>();
     private final List<WorkspaceAgentId> workspaceAgentIds = new ArrayList<>();
-    private final List<UUID> configIds = new ArrayList<>();
-    /** Seeded config rows this fixture merged into: id -> the document to put back in {@code @AfterEach}. */
-    private final java.util.Map<UUID, String> mergedConfigOriginals = new java.util.LinkedHashMap<>();
+    private final List<UUID> templateIds = new ArrayList<>();
+    private final List<UUID> presetIds = new ArrayList<>();
 
     @AfterEach
     void cleanFixtures() {
         SecurityContextHolder.clearContext();
-        // PLAN-0625: the instance agent-config rows are product seeds (V97/V98). The fixture appends
-        // to them, so the shared rows are restored byte-identical before the fixture's own rows go.
-        mergedConfigOriginals.forEach((id, originalValue) -> configJpaRepository.findById(id).ifPresent(row -> {
-            row.setConfigValue(originalValue);
-            configJpaRepository.saveAndFlush(row);
-        }));
-        mergedConfigOriginals.clear();
-        configJpaRepository.deleteAllById(configIds);
         grantRepository.deleteAllById(grantIds);
         if (parentRunId != null) {
             jdbcTemplate.update("DELETE FROM agent_run_tokens WHERE run_id = ?", parentRunId);
@@ -158,6 +154,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                     GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId));
             agentPrincipalRepository.deleteById(principalId);
         }
+        agentTemplateRepository.deleteAllById(templateIds);
+        templateIds.clear();
+        agentTemplatePresetRepository.deleteAllById(presetIds);
+        presetIds.clear();
         if (unjoinedWorkspaceId != null) {
             workspaceRepository.deleteById(unjoinedWorkspaceId);
         }
@@ -614,38 +614,41 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
         // read@*/write@* 已由 ensureUserDefault 物化（uq_grants_role_atom），此测试不再手插。
 
-        String userRoleId = UUID.randomUUID().toString();
-        String workspaceRoleId = UUID.randomUUID().toString();
-        String instanceRoleId = UUID.randomUUID().toString();
-        String userTemplateId = UUID.randomUUID().toString();
-        String workspaceTemplateId = UUID.randomUUID().toString();
-        String instanceTemplateId = UUID.randomUUID().toString();
-        ConfigEntity userRoles = saveTemplateConfig("user", UUID.fromString(userId), null, "presets",
-                roleConfig(userRoleId, "User role", atoms("read", "write")).toString());
-        ConfigEntity userTemplates = saveTemplateConfig("user", UUID.fromString(userId), null, "templates",
-                templateConfig(userTemplateId, "User template", userRoleId, "user prompt v1").toString());
-        saveTemplateConfig("workspace", null, workspaceId, "presets",
-                roleConfig(workspaceRoleId, "Workspace role", atoms("read")).toString());
-        saveTemplateConfig("workspace", null, workspaceId, "templates",
-                templateConfig(workspaceTemplateId, "Workspace template", workspaceRoleId, "workspace prompt").toString());
-        saveTemplateConfig("instance", null, null, "presets",
-                roleConfig(instanceRoleId, "Instance role", atoms("read")).toString());
-        saveTemplateConfig("instance", null, null, "templates",
-                templateConfig(instanceTemplateId, "Instance template", instanceRoleId, "instance prompt").toString());
+        UUID userRoleId = UUID.randomUUID();
+        UUID workspaceRoleId = UUID.randomUUID();
+        UUID instanceRoleId = UUID.randomUUID();
+        UUID userTemplateId = UUID.randomUUID();
+        UUID workspaceTemplateId = UUID.randomUUID();
+        UUID instanceTemplateId = UUID.randomUUID();
+        UUID userPresetRowId = createTablePreset(
+                AgentTemplate.SCOPE_USER, UUID.fromString(userId), userRoleId, "User role", "read", "write");
+        UUID userTemplateRowId = createTableTemplate(
+                userTemplateId, AgentTemplate.SCOPE_USER, UUID.fromString(userId),
+                "User template", userRoleId, "user prompt v1");
+        createTablePreset(
+                AgentTemplate.SCOPE_WORKSPACE, workspaceId, workspaceRoleId, "Workspace role", "read");
+        createTableTemplate(
+                workspaceTemplateId, AgentTemplate.SCOPE_WORKSPACE, workspaceId,
+                "Workspace template", workspaceRoleId, "workspace prompt");
+        createTablePreset(
+                AgentTemplate.SCOPE_INSTANCE, null, instanceRoleId, "Instance role", "read");
+        createTableTemplate(
+                instanceTemplateId, AgentTemplate.SCOPE_INSTANCE, null,
+                "Instance template", instanceRoleId, "instance prompt");
 
         AgentTemplateService.ResolvedTemplate userTemplate = agentTemplateService.resolveForCreation(
-                userId, workspaceId.toString(), userTemplateId);
+                userId, workspaceId.toString(), userTemplateId.toString());
         assertEquals("user", userTemplate.sourceLayer());
         assertEquals("User role", userTemplate.snapshot().path("presetName").asText());
         assertEquals("user prompt v1", userTemplate.snapshot().path("systemPrompt").asText());
         assertEquals("openai", userTemplate.snapshot().path("provider").asText());
         assertEquals("test-model", userTemplate.snapshot().path("model").asText());
         AgentTemplateService.ResolvedTemplate workspaceTemplate = agentTemplateService.resolveForCreation(
-                userId, workspaceId.toString(), workspaceTemplateId);
+                userId, workspaceId.toString(), workspaceTemplateId.toString());
         assertEquals("workspace", workspaceTemplate.sourceLayer());
         assertEquals("Workspace role", workspaceTemplate.snapshot().path("presetName").asText());
         assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), instanceTemplateId),
+                        userId, workspaceId.toString(), instanceTemplateId.toString()),
                 "non-admin users cannot enumerate or select instance templates");
         AgentTemplateService.ResolvedTemplate defaultTemplate = agentTemplateService.resolveForCreation(
                 userId, workspaceId.toString(), null);
@@ -669,91 +672,44 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                         + "instance USER ∪ workspace WS_OWNER)");
 
         AgentPrincipal principal = agentPrincipalService.createPrincipal(
-                userId, "TemplateBoundPrincipal", userTemplateId, userTemplate.snapshot());
+                userId, "TemplateBoundPrincipal", userTemplateId.toString(), userTemplate.snapshot());
         principalId = principal.getId();
-        ConfigEntity updatedUserTemplates = configJpaRepository.findById(userTemplates.getId()).orElseThrow();
-        updatedUserTemplates.setConfigValue(templateConfig(
-                userTemplateId, "User template", userRoleId, "user prompt v2").toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
+        AgentTemplate updatedUserTemplate = agentTemplateRepository.findById(userTemplateRowId).orElseThrow();
+        updatedUserTemplate.setSystemPrompt("user prompt v2");
+        agentTemplateRepository.saveAndFlush(updatedUserTemplate);
         assertEquals("user prompt v2", agentTemplateService.resolveForCreation(
-                userId, workspaceId.toString(), userTemplateId).snapshot().path("systemPrompt").asText());
+                userId, workspaceId.toString(), userTemplateId.toString())
+                .snapshot().path("systemPrompt").asText());
         assertEquals("user prompt v1", agentPrincipalRepository.findById(principalId).orElseThrow()
                         .getTemplateSnapshot().path("systemPrompt").asText(),
-                "existing principal snapshots must not follow later ConfigService changes");
+                "existing principal snapshots must not follow later template table changes");
 
-        ConfigEntity updatedUserRoles = configJpaRepository.findById(userRoles.getId()).orElseThrow();
-        updatedUserRoles.setConfigValue(roleConfig(userRoleId, "Updated user role", atoms("read")).toString());
-        configJpaRepository.saveAndFlush(updatedUserRoles);
+        AgentTemplatePreset updatedUserPreset = agentTemplatePresetRepository.findById(userPresetRowId)
+                .orElseThrow();
+        updatedUserPreset.setName("Updated user role");
+        updatedUserPreset.setPermissions(atoms("read"));
+        agentTemplatePresetRepository.saveAndFlush(updatedUserPreset);
         AgentTemplateService.ResolvedTemplate changedRole = agentTemplateService.resolveForCreation(
-                userId, workspaceId.toString(), userTemplateId);
+                userId, workspaceId.toString(), userTemplateId.toString());
         assertEquals("Updated user role", changedRole.snapshot().path("presetName").asText());
         assertEquals(atoms("read"), changedRole.snapshot().path("permissions"));
         assertEquals("User role", agentPrincipalRepository.findById(principalId).orElseThrow()
                         .getTemplateSnapshot().path("presetName").asText(),
-                "existing principal role snapshots must not follow later role config changes");
-        updatedUserRoles.setConfigValue(roleConfig(userRoleId, "User role", atoms("read", "write")).toString());
-        configJpaRepository.saveAndFlush(updatedUserRoles);
+                "existing principal role snapshots must not follow later preset table changes");
 
-        updatedUserTemplates.setConfigValue(templateConfig(
-                userTemplateId, "User template", workspaceRoleId, "invalid cross-layer role reference").toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
+        updatedUserTemplate.setPresetId(workspaceRoleId);
+        agentTemplateRepository.saveAndFlush(updatedUserTemplate);
         assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), userTemplateId),
-                "template role references must resolve within the template's own config layer");
-        updatedUserTemplates.setConfigValue(templateConfig(
-                userTemplateId, "User template", userRoleId, "user prompt v2").toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
-
-        ArrayNode invalidTemplates = templateConfig(userTemplateId, "User template", userRoleId, "user prompt v2");
-        ((ObjectNode) invalidTemplates.get(0)).put("unexpected", true);
-        updatedUserTemplates.setConfigValue(invalidTemplates.toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
-        assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), userTemplateId),
-                "template config with unknown fields must fail schema validation");
-        updatedUserTemplates.setConfigValue(templateConfig(
-                userTemplateId, "User template", userRoleId, "user prompt v2").toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
-
-        ArrayNode duplicatedTemplates = (ArrayNode) objectMapper.readTree(updatedUserTemplates.getConfigValue());
-        duplicatedTemplates.add(duplicatedTemplates.get(0).deepCopy());
-        updatedUserTemplates.setConfigValue(duplicatedTemplates.toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
-        assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), userTemplateId),
-                "template IDs must be unique within each readable config layer");
-        updatedUserTemplates.setConfigValue(templateConfig(
-                userTemplateId, "User template", userRoleId, "user prompt v2").toString());
-        configJpaRepository.saveAndFlush(updatedUserTemplates);
-
-        ArrayNode duplicatedRoles = (ArrayNode) objectMapper.readTree(updatedUserRoles.getConfigValue());
-        duplicatedRoles.add(duplicatedRoles.get(0).deepCopy());
-        updatedUserRoles.setConfigValue(duplicatedRoles.toString());
-        configJpaRepository.saveAndFlush(updatedUserRoles);
-        assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), userTemplateId),
-                "role IDs must be unique within the template's config layer");
-        updatedUserRoles.setConfigValue(roleConfig(userRoleId, "User role", atoms("read", "write")).toString());
-        configJpaRepository.saveAndFlush(updatedUserRoles);
-
-        ArrayNode shadowingTemplates = (ArrayNode) objectMapper.readTree(
-                configJpaRepository.findByWorkspaceIdAndDomainAndConfigKey(workspaceId, "agent-config", "templates")
-                        .orElseThrow().getConfigValue());
-        shadowingTemplates.add(templateConfig(
-                userTemplateId, "Shadow template", workspaceRoleId, "shadow prompt").get(0));
-        ConfigEntity workspaceTemplates = configJpaRepository.findByWorkspaceIdAndDomainAndConfigKey(
-                workspaceId, "agent-config", "templates").orElseThrow();
-        workspaceTemplates.setConfigValue(shadowingTemplates.toString());
-        configJpaRepository.saveAndFlush(workspaceTemplates);
-        assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
-                        userId, workspaceId.toString(), userTemplateId),
-                "visible duplicate template IDs must fail rather than silently choose a layer");
+                        userId, workspaceId.toString(), userTemplateId.toString()),
+                "template preset references must resolve within the template's own scope");
+        updatedUserTemplate.setPresetId(userRoleId);
+        agentTemplateRepository.saveAndFlush(updatedUserTemplate);
 
         // PLAN-0610 W4a: the instance template layer is readable with cap:instance:admin, which a
         // binding provides (the retired users.role column no longer authorizes).
         grantInstanceAdmin(UUID.fromString(userId));
         AgentTemplateService.ResolvedTemplate instanceTemplate = agentTemplateService.resolveForCreation(
-                userId, null, instanceTemplateId);
+                userId, null, instanceTemplateId.toString());
         assertEquals("instance", instanceTemplate.sourceLayer());
     }
 
@@ -849,29 +805,37 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         authzContext.invalidateAll();
     }
 
-    private ArrayNode roleConfig(String id, String name, ArrayNode permissions) {
-        ObjectNode role = objectMapper.createObjectNode();
-        role.put("id", id);
-        role.put("name", name);
-        role.set("permissions", permissions);
-        ArrayNode result = objectMapper.createArrayNode();
-        result.add(role);
-        return result;
+    private UUID createTablePreset(String scope, UUID scopeId, UUID presetId, String name,
+                                   String... actionClasses) {
+        AgentTemplatePreset preset = new AgentTemplatePreset();
+        preset.setScope(scope);
+        preset.setScopeId(scopeId);
+        preset.setPresetId(presetId);
+        preset.setName(name);
+        preset.setPermissions(atoms(actionClasses));
+        UUID rowId = agentTemplatePresetRepository.saveAndFlush(preset).getId();
+        presetIds.add(rowId);
+        return rowId;
     }
 
-    private ArrayNode templateConfig(String id, String name, String roleId, String systemPrompt) {
-        ObjectNode template = objectMapper.createObjectNode();
-        template.put("id", id);
-        template.put("name", name);
-        template.put("description", name + " description");
-        template.put("systemPrompt", systemPrompt);
-        template.put("toolMode", "workspace");
-        template.put("provider", "openai");
-        template.put("model", "test-model");
-        template.put("presetId", roleId);
-        ArrayNode result = objectMapper.createArrayNode();
-        result.add(template);
-        return result;
+    private UUID createTableTemplate(UUID templateId, String scope, UUID scopeId, String name,
+                                     UUID presetId, String systemPrompt) {
+        AgentTemplate template = new AgentTemplate();
+        template.setId(templateId);
+        template.setScope(scope);
+        template.setScopeId(scopeId);
+        template.setName(name);
+        template.setDescription(name + " description");
+        template.setSystemPrompt(systemPrompt);
+        template.setToolMode(AgentTemplate.TOOL_MODE_WORKSPACE);
+        template.setDefaultGrants(atoms("read"));
+        template.setPresetId(presetId);
+        template.setModelIntent(objectMapper.createObjectNode()
+                .put("provider", "openai")
+                .put("model", "test-model"));
+        UUID rowId = agentTemplateRepository.saveAndFlush(template).getId();
+        templateIds.add(rowId);
+        return rowId;
     }
 
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
@@ -925,60 +889,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 new WorkspaceAgentId(principalId, workspace)).orElseThrow();
         binding.setPermissionsSnapshot(cap);
         workspaceAgentRepository.saveAndFlush(binding);
-    }
-
-    private ConfigEntity saveTemplateConfig(String layer, UUID ownerUserId, UUID ownerWorkspaceId,
-                                            String key, String value) {
-        if ("instance".equals(layer)) {
-            // PLAN-0625 (V97/V98) seeds the instance layer with the guard role + template, and
-            // uq_config_instance_scope allows exactly one (domain, config_key) row per layer — a blind
-            // insert therefore dies on the product seed. Merge the fixture's entries into the existing
-            // document instead of assuming an empty layer (0566 precedent), and restore it afterwards.
-            var seeded = configJpaRepository.findByLayerAndDomainAndConfigKey(layer, "agent-config", key);
-            if (seeded.isPresent()) {
-                return mergeIntoSeededConfig(seeded.get(), value);
-            }
-        }
-        ConfigEntity entity = new ConfigEntity();
-        entity.setLayer(layer);
-        entity.setUserId(ownerUserId);
-        entity.setWorkspaceId(ownerWorkspaceId);
-        entity.setDomain("agent-config");
-        entity.setConfigKey(key);
-        entity.setConfigValue(value);
-        entity.setUpdatedBy("test-fixture");
-        ConfigEntity saved = configJpaRepository.saveAndFlush(entity);
-        configIds.add(saved.getId());
-        return saved;
-    }
-
-    /**
-     * Appends the fixture entries whose {@code id} is not already present. Idempotent on purpose: the
-     * fixture must not depend on how many entries a future seed ships.
-     */
-    private ConfigEntity mergeIntoSeededConfig(ConfigEntity seeded, String fixtureDocument) {
-        try {
-            var merged = (ArrayNode) objectMapper.readTree(seeded.getConfigValue());
-            for (var addition : (ArrayNode) objectMapper.readTree(fixtureDocument)) {
-                boolean present = false;
-                for (var existing : merged) {
-                    if (existing.path("id").asText().equals(addition.path("id").asText())) {
-                        present = true;
-                        break;
-                    }
-                }
-                if (!present) {
-                    merged.add(addition);
-                }
-            }
-            mergedConfigOriginals.putIfAbsent(seeded.getId(), seeded.getConfigValue());
-            seeded.setConfigValue(merged.toString());
-            seeded.setUpdatedBy("test-fixture");
-            return configJpaRepository.saveAndFlush(seeded);
-        } catch (tools.jackson.core.JacksonException | ClassCastException cause) {
-            throw new IllegalStateException(
-                    "Seeded agent-config document is not a JSON array: id=" + seeded.getId(), cause);
-        }
     }
 
     /**
