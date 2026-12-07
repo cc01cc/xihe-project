@@ -124,28 +124,32 @@ test.describe("Chat", () => {
             (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
         );
 
-        const groupToggle = page.getByTestId(
-            "sidebar-workspace-group-toggle-11111111-1111-4111-8111-111111111111",
+        // task-1441：概览页主 CTA 是「新建会话」，落到本工作区的会话面。
+        await page.getByTestId("workspace-overview-open-sessions").click();
+        const agentlessCreate = page.getByTestId("workspace-create-agentless-session");
+        // 没有默认 Agent 时，产品先打开选择对话框；`isVisible()` 会在对话框挂载前抢先返回 false。
+        await expect(agentlessCreate).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        const created = page.waitForResponse(
+            (response) =>
+                response.request().method() === "POST" &&
+                /\/api\/v1\/workspaces\/[^/]+\/sessions$/.test(
+                    new URL(response.url()).pathname,
+                ) &&
+                response.status() === 201,
         );
-        await expect(groupToggle).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await groupToggle.click();
-
-        // task-1441：工作区行「＋新建会话」是常显、一步直达的入口；搜索行旧菜单已退场。
-        await page
-            .getByTestId("sidebar-workspace-group-new-11111111-1111-4111-8111-111111111111")
-            .click();
+        await agentlessCreate.click();
+        await created;
 
         await expect(page).toHaveURL(
             (url) =>
-                url.pathname === "/workbench/11111111-1111-4111-8111-111111111111" ||
-                /\/(workbench\/11111111-1111-4111-8111-111111111111\/session\/|chat\/)/.test(
-                    url.pathname,
+                url.pathname.startsWith(
+                    "/workbench/11111111-1111-4111-8111-111111111111/session/",
                 ),
             { timeout: EXPECT_TIMEOUT_MS },
         );
-        await expect(
-            page.getByTestId("sidebar-session-list").getByTestId("session-item"),
-        ).toHaveCount(1, { timeout: EXPECT_TIMEOUT_MS });
+        await expect(page.getByTestId("sidebar-session-list")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
     });
 
     test("shows sidebar with server sessions", async ({ page }) => {
@@ -177,14 +181,8 @@ test.describe("Chat", () => {
         await expect(page).toHaveURL(
             (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
         );
-        const groupToggle = page.getByTestId(
-            "sidebar-workspace-group-toggle-11111111-1111-4111-8111-111111111111",
-        );
-        await expect(groupToggle).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await groupToggle.click();
-        // task-352：空态文案已从「暂无会话」改成「这个工作区暂无会话」，且判据应钉 testid
-        // （`sidebar-empty-no-session` = 分组展开但该组无会话），不再钉文案 —— 文案改一次就红一次。
-        await expect(page.getByTestId("sidebar-empty-no-session")).toBeVisible({
+        // task-352 的当前对应物：概览页「最近会话」空态。
+        await expect(page.getByTestId("recent-sessions-empty")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expectPlatformScreenshot(page, "chat-sidebar-empty.png");
@@ -306,16 +304,18 @@ test.describe("Chat", () => {
         await textarea.fill("Keep going");
         await textarea.press("Enter");
 
-        const stopButton = page.locator(
-            'button[aria-label="chat.stop"], button[aria-label="停止生成"]',
-        );
+        const stopButton = page.getByTestId("chat-stop-button");
         await expect(stopButton).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
         await stopButton.click();
 
-        await expect(
-            page.locator('button[aria-label="chat.send"], button[aria-label="发送"]'),
-        ).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("chat-stop-button")).toHaveCount(0, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        // 发送成功会清空草稿，空草稿时 send 正常为 disabled；这里只验“已回到可发送形态”。
+        await expect(page.getByTestId("chat-send-button")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
     });
 
     test("shows a retryable stream error and recovers through retry", async ({ page }) => {
