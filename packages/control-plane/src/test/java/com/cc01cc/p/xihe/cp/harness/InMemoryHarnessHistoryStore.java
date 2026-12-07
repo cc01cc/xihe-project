@@ -18,6 +18,7 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
     private final Map<String, HarnessEventChunk> chunks = new LinkedHashMap<>();
     private final Map<String, HarnessAttachmentLink> links = new LinkedHashMap<>();
     private final Map<UUID, SourceIdentity> identities = new LinkedHashMap<>();
+    private final Map<UUID, SessionMetadata> metadata = new LinkedHashMap<>();
     private final Set<String> usableFiles = new LinkedHashSet<>();
 
     @Override
@@ -84,12 +85,36 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
         sources.values().stream()
                 .filter(source -> source.id().equals(batch.session().sourceId()))
                 .findFirst()
-                .ifPresent(source -> identities.put(batch.session().id(),
-                        new SourceIdentity(
-                                source.sourceKind(),
-                                null,
-                                batch.format() == null ? null : batch.format().formatVersion(),
-                                batch.format() == null ? null : batch.format().adapterVersion())));
+                .ifPresent(source -> {
+                    identities.put(batch.session().id(),
+                            new SourceIdentity(
+                                    source.sourceKind(),
+                                    null,
+                                    batch.format() == null
+                                            ? null : batch.format().formatVersion(),
+                                    batch.format() == null
+                                            ? null : batch.format().adapterVersion()));
+                    metadata.put(batch.session().id(), new SessionMetadata(
+                            batch.session().id(),
+                            source.id(),
+                            source.sourceKind(),
+                            source.label(),
+                            source.sourceId(),
+                            batch.session().sourceSessionId(),
+                            null,
+                            batch.format() == null ? null : batch.format().formatVersion(),
+                            batch.format() == null ? null : batch.format().adapterVersion(),
+                            batch.format() == null
+                                    ? null : batch.format().normalizedSchemaVersion(),
+                            batch.format() == null ? "unknown" : batch.format().completeness(),
+                            batch.format() == null ? null : batch.format().projectionDomain(),
+                            "high",
+                            "test-fixture",
+                            batch.session().visibility().name().toLowerCase(
+                                    java.util.Locale.ROOT),
+                            batch.session().ownerPrincipalId(),
+                            batch.session().lastImportedAt()));
+                });
         for (EventBatch eventBatch : batch.events()) {
             HarnessEvent event = eventBatch.event();
             events.put(eventKey(workspaceId, event.id()), event);
@@ -122,6 +147,34 @@ final class InMemoryHarnessHistoryStore implements HarnessHistoryStore {
     @Override
     public Optional<SourceIdentity> sourceIdentity(UUID workspaceId, UUID sessionId) {
         return Optional.ofNullable(identities.get(sessionId));
+    }
+
+    @Override
+    public Optional<SessionMetadata> sessionMetadata(UUID workspaceId, UUID sessionId) {
+        return Optional.ofNullable(metadata.get(sessionId));
+    }
+
+    @Override
+    public List<SourceMetadata> listSourceMetadata(UUID workspaceId) {
+        String prefix = scope(workspaceId) + "\0";
+        return sources.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(prefix))
+                .map(Map.Entry::getValue)
+                .map(source -> new SourceMetadata(
+                        source.id(),
+                        source.sourceKind(),
+                        source.sourceId(),
+                        source.label(),
+                        source.ownerPrincipalId(),
+                        source.visibility().name().toLowerCase(java.util.Locale.ROOT),
+                        null,
+                        null,
+                        null,
+                        "high",
+                        "test-fixture",
+                        source.createdAt(),
+                        source.lastImportAt()))
+                .toList();
     }
 
     @Override

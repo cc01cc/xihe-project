@@ -17,6 +17,7 @@ HTTP delta 归 `spec/harness-history-delta.md`。本文件不复制第二份正�
 | --- | --- |
 | `../files/harness-history-import.md` | 三层模型、版本轴、投影域、raw replay、导入协议 |
 | `../harness-history-delta.md` | 已实现最小 HTTP delta 与待实现版本化字段 |
+| `history-read-face.md` | task-1840 浏览/搜索/读取契约草稿 |
 
 ## 域命名
 

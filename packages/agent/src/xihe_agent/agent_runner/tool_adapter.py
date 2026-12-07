@@ -263,7 +263,11 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 tool_name=tool_spec.name,
                 workspace_id=self._context.metadata.get("workspaceId"),
             )
-            if credential_tool or tool_spec.name.startswith("scratchpad_"):
+            if (
+                credential_tool
+                or tool_spec.name.startswith("scratchpad_")
+                or tool_spec.name.startswith("harness_history_")
+            ):
                 entity_refs = []
             # PLAN-0649 M1 (spec §1/§2): the tool reports the protocol `is_error`
             # flag and CP's shape-checked `refusal_code`. Neither is derived from

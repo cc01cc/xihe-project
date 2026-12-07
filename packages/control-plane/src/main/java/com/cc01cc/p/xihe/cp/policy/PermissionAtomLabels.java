@@ -143,6 +143,10 @@ public final class PermissionAtomLabels {
                 "管理自己的临时便签", "Manage own Scratchpad notes");
         put(labels, ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
                 "紧急读取私有便签", "Break-glass read of private Scratchpad notes");
+        put(labels, ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH,
+                "搜索导入历史", "Search imported harness history");
+        put(labels, ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ,
+                "读取导入历史正文", "Read imported harness history");
         // PLAN-0673 M2 (D-166, 2026-11-05): the subset-bypass atom — SUPER_ADMIN-only by default.
         put(labels, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM,
                 "授予任意原子（旁路）", "Grant any atom (bypass)");

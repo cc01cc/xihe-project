@@ -40,8 +40,9 @@ class SkillReadFaceTest {
     // the tripwire, not the authority — the authority is ToolFaceRegistry itself.
     // 41 through V172 (TEAM_TASK_MANAGE) + V178 (task-108: SESSION_PERMISSION_CONFIGURE) = 42,
     // + task-835 approval atom (V183) = 43, + task-935 clone (V187) = 44,
-    // + task-1695 collaboration + task-1708 automation + Scratchpad faces = 54.
-    private static final int BUILTIN_ACTION_CLASS_COUNT = 54;
+    // Current HEAD also carries the D-2002 Agent Owner atoms; task-1840 adds the two
+    // harness-history faces, taking the current total to 64.
+    private static final int BUILTIN_ACTION_CLASS_COUNT = 64;
 
     @Test
     void skillReadResolvesToTheExistingReadFace() {

@@ -201,7 +201,9 @@ class P0ManagementAtomSeedMigrationTest {
         // DECISION_PROPOSE, DECISION_EFFECTIVE, WORKSPACE_TASK_MANAGE and CALENDAR_WRITE.
         // task-1708 (V227) added AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE (50 -> 52).
         // task-1783 (V237) added SCRATCHPAD_SELF_MANAGE and SCRATCHPAD_ADMIN_READ (52 -> 54).
-        assertEquals(54, PermissionAtomCatalog.actionAtoms().size(),
+        // D-2002 added the eight Agent Owner atoms (54 -> 62).
+        // task-1840 (V285) added HARNESS_HISTORY_SEARCH and HARNESS_HISTORY_READ (62 -> 64).
+        assertEquals(64, PermissionAtomCatalog.actionAtoms().size(),
                 "17 original + N1/N10 (M1) + N2-N9 (M2 T2.1) + GRANT_ANY_ATOM (PLAN-0673 M2, D-166)"
                         + " = 29, plus the four PLAN-0691 plugin atoms (V137) = 33, minus the BL-312"
                         + " removal = 32, plus the PLAN-0750 M1 restore = 33, plus PLAN-0766"
@@ -212,6 +214,8 @@ class P0ManagementAtomSeedMigrationTest {
                         + " SESSION_PERMISSION_CONFIGURE = 42; plus V183 ACTION_APPROVE = 43;"
                         + " plus V187 ACTION_CLONE = 44; plus task-1695 collaboration faces = 50;"
                         + " plus task-1708 automation and task-1783 Scratchpad faces = 54;"
+                        + " plus D-2002 Agent Owner atoms = 62;"
+                        + " plus task-1840 harness-history search/read = 64;"
                         + " the same arithmetic is frozen in"
                         + " SkillReadFaceTest.BUILTIN_ACTION_CLASS_COUNT");
         assertEquals(3, PermissionAtomCatalog.capabilityAtoms().size());
@@ -250,6 +254,40 @@ class P0ManagementAtomSeedMigrationTest {
                 "an agent principal must never hold AUTOMATION_MANAGE");
         assertFalse(forbidden.contains(canonicalAtom(self)),
                 "AUTOMATION_SELF_MANAGE is intentionally bindable to an agent principal");
+    }
+
+    @Test
+    void harnessHistoryAtomsFollowTheV285RulingAndBackfillLegacyBindings() throws SQLException {
+        String search = ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH;
+        String read = ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ;
+
+        for (UUID role : java.util.List.of(
+                SUPER_ADMIN_ID, ADMIN_ID, USER_ROLE_ID, AGENT_USER_ID)) {
+            assertEquals(1, atomCount(role, search), "role " + role + " must hold search");
+            assertEquals(1, atomCount(role, read), "role " + role + " must hold read");
+        }
+        assertEquals(0, atomCount(WS_OWNER_ID, search),
+                "V285 leaves workspace roles alone; the USER grant already reaches the workspace");
+        assertEquals(0, atomCount(WS_OWNER_ID, read),
+                "V285 leaves workspace roles alone; the USER grant already reaches the workspace");
+
+        assertEquals(1, grantCount(search),
+                "the legacy USER+ADMIN subject receives exactly one search row");
+        assertEquals(1, grantCount(read),
+                "the legacy USER+ADMIN subject receives exactly one read row");
+        assertEquals(1, scalar("SELECT count(*) FROM flyway_schema_history"
+                        + " WHERE version = '285' AND success"),
+                "V285 must be applied exactly once");
+
+        assertTrue(ToolFaceRegistry.builtinActionClasses().containsAll(
+                        java.util.List.of(search, read)),
+                "both new atoms must be in the evaluator vocabulary");
+        assertFalse(PermissionAtomCatalog.agentPrincipalForbiddenAtoms().contains(
+                        canonicalAtom(search)),
+                "the default agent must be allowed to search imported history");
+        assertFalse(PermissionAtomCatalog.agentPrincipalForbiddenAtoms().contains(
+                        canonicalAtom(read)),
+                "the default agent must be allowed to read imported history explicitly");
     }
 
     private static int atomCount(UUID roleId, String actionClass) throws SQLException {

@@ -5,6 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -149,8 +152,68 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
         });
     }
 
+    @Override
+    public List<ItemView> listRecentItems(
+            UUID workspaceId, String viewerPrincipalId, int limit) {
+        requireWorkspace(workspaceId);
+        if (viewerPrincipalId == null || viewerPrincipalId.isBlank()) {
+            return List.of();
+        }
+        int bounded = Math.max(1, Math.min(limit, 200));
+        return inWorkspace(workspaceId, ignored -> jdbc.query(
+                "SELECT i.id, i.import_id, h.source_kind, h.source_id,"
+                        + " h.owner_user_id, i.source_session_id, i.status, i.completeness,"
+                        + " i.format_family, i.format_version, i.adapter_version,"
+                        + " i.normalized_schema_version, i.projection_domain,"
+                        + " i.detection_confidence, i.detection_evidence,"
+                        + " i.event_count, i.chunk_count, i.attachment_count,"
+                        + " i.error_code, i.error_detail, i.started_at, i.finished_at"
+                        + " FROM harness_import_items i"
+                        + " JOIN harness_imports h ON h.workspace_id = i.workspace_id"
+                        + " AND h.id = i.import_id"
+                        + " WHERE i.workspace_id = ? AND h.owner_user_id = ?::uuid"
+                        + " ORDER BY i.started_at DESC, i.id DESC"
+                        + " LIMIT ?",
+                (rs, rowNum) -> new ItemView(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("import_id", UUID.class),
+                        rs.getString("source_kind"),
+                        rs.getString("source_id"),
+                        rs.getObject("owner_user_id", UUID.class).toString(),
+                        rs.getString("source_session_id"),
+                        rs.getString("status"),
+                        rs.getString("completeness"),
+                        rs.getString("format_family"),
+                        integer(rs, "format_version"),
+                        rs.getString("adapter_version"),
+                        rs.getString("normalized_schema_version"),
+                        rs.getString("projection_domain"),
+                        rs.getString("detection_confidence"),
+                        rs.getString("detection_evidence"),
+                        rs.getInt("event_count"),
+                        rs.getInt("chunk_count"),
+                        rs.getInt("attachment_count"),
+                        rs.getString("error_code"),
+                        rs.getString("error_detail"),
+                        instant(rs, "started_at"),
+                        instant(rs, "finished_at")),
+                workspaceId, viewerPrincipalId, bounded));
+    }
+
     private static String value(Enum<?> value) {
         return value == null ? null : value.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static Integer integer(java.sql.ResultSet rs, String column)
+            throws java.sql.SQLException {
+        Number value = (Number) rs.getObject(column);
+        return value == null ? null : value.intValue();
+    }
+
+    private static Instant instant(java.sql.ResultSet rs, String column)
+            throws java.sql.SQLException {
+        Timestamp value = rs.getTimestamp(column);
+        return value == null ? null : value.toInstant();
     }
 
     private static UUID principalId(String value) {

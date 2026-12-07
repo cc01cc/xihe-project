@@ -27,11 +27,16 @@ from typing import Any
 from loguru import logger
 
 from xihe_agent.adapters.handoff_tools import HANDOFF_CLIENT_KEY, handoff_tool_faces
-from xihe_agent.adapters.team_task_tools import TEAM_TASK_CLIENT_KEY
+from xihe_agent.adapters.harness_history_tools import HARNESS_HISTORY_CLIENT_KEY
 from xihe_agent.adapters.scratchpad_tools import SCRATCHPAD_CLIENT_KEY
+from xihe_agent.adapters.team_task_tools import TEAM_TASK_CLIENT_KEY
 from xihe_agent.agent_runner.handoff_client import build_handoff_client
-from xihe_agent.agent_runner.team_task_client import build_team_task_client, team_task_tool_faces
+from xihe_agent.agent_runner.harness_history_client import (
+    build_harness_history_client,
+    harness_history_tool_faces,
+)
 from xihe_agent.agent_runner.scratchpad_client import build_scratchpad_client, scratchpad_tool_faces
+from xihe_agent.agent_runner.team_task_client import build_team_task_client, team_task_tool_faces
 from xihe_agent.interfaces.tool import BaseAgentTool
 
 #: The default grant set: each entry names a CP-owned face group, the context.metadata key
@@ -41,6 +46,12 @@ GRANT_SET: tuple[tuple[str, str, Callable[[Any], Any], Callable[[], list[BaseAge
     ("team_task", TEAM_TASK_CLIENT_KEY, build_team_task_client, team_task_tool_faces),
     ("scratchpad", SCRATCHPAD_CLIENT_KEY, build_scratchpad_client, scratchpad_tool_faces),
     ("handoff", HANDOFF_CLIENT_KEY, build_handoff_client, handoff_tool_faces),
+    (
+        "harness_history",
+        HARNESS_HISTORY_CLIENT_KEY,
+        build_harness_history_client,
+        harness_history_tool_faces,
+    ),
 )
 
 

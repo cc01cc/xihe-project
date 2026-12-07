@@ -126,7 +126,9 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE,
             ToolFaceRegistry.ACTION_AUTOMATION_MANAGE,
             ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE,
-            ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ);
+            ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
+            ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH,
+            ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ);
 
     static final List<String> CAPABILITY_ATOM_NAMES = List.of(
             PermissionAtomCatalog.CAP_INSTANCE_SUPER,
@@ -222,7 +224,11 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
-                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
+                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
+                // task-1840: browsing imported history is a workspace-filtered read face, so it
+                // belongs to the ordinary account/agent default rather than a separate grant.
+                wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
+                wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
 
         /** Agent default: the human base minus exec; execution is an explicit WS_RUNNER grant. */
         private static final List<SystemGrantPresetCatalog.AtomRef> AGENT_BASE_ATOMS = List.of(
@@ -239,7 +245,11 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_DECISION_PROPOSE),
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
-                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
+                wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
+                // task-1840: search/read are split atoms, but both are ordinary agent read faces;
+                // the CP catalog still applies workspace + owner visibility before returning rows.
+                wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
+                wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
 
         /** Registration defaults; ADMIN and SUPER_ADMIN inherit these through their seed concat. */
         private static final List<SystemGrantPresetCatalog.AtomRef> USER_DEFAULT_ATOMS = concat(

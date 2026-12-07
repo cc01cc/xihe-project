@@ -149,6 +149,13 @@ public class ToolFaceRegistry {
     public static final String ACTION_SCRATCHPAD_SELF_MANAGE = "scratchpad.self_manage";
     public static final String ACTION_SCRATCHPAD_ADMIN_READ = "scratchpad.admin_read";
     /**
+     * task-1840: imported-harness history is a workspace-filtered data plane. Search reads
+     * metadata only; read is the explicit body-injection face. They are separate atoms so a
+     * principal may browse candidates without being allowed to pull bodies into context.
+     */
+    public static final String ACTION_HARNESS_HISTORY_SEARCH = "harness_history.search";
+    public static final String ACTION_HARNESS_HISTORY_READ = "harness_history.read";
+    /**
      * task-1708: manage the caller's own automation subscriptions. Default-granted to every human
      * account and to the default agent principal; it never authorizes another owner's rows.
      */
@@ -533,6 +540,10 @@ public class ToolFaceRegistry {
                 // this set.
                 ACTION_AUTOMATION_SELF_MANAGE, ACTION_AUTOMATION_MANAGE,
                 ACTION_SCRATCHPAD_SELF_MANAGE, ACTION_SCRATCHPAD_ADMIN_READ,
+                // task-1840 (V285): the imported-history browse/read pair. Search is metadata-only;
+                // read is the explicit body-injection face. Both are default-granted to USER and
+                // AGENT_USER because the catalog already narrows by workspace and viewer principal.
+                ACTION_HARNESS_HISTORY_SEARCH, ACTION_HARNESS_HISTORY_READ,
                 // task-835 (approval contract §2.3): approval authority is an atom, so the
                 // vocabulary must know it before any evaluator can ask (action:approve, resource).
                 ACTION_APPROVE,

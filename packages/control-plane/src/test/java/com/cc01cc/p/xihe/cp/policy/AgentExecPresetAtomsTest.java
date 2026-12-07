@@ -53,7 +53,11 @@ class AgentExecPresetAtomsTest {
                 // task-1708 (V227): an agent owns and manages its own automation subscriptions.
                 ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE,
                 // scratchpad owner-only atom joins the default agent surface.
-                ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE));
+                ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE,
+                // task-1840: imported-history browse/read are ordinary agent defaults; the CP
+                // catalog still narrows rows by workspace and viewer principal.
+                ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH,
+                ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
         // R2: the default workspace role — same removal, so the intersection cannot re-admit exec.
         table.put(SystemGrantPresetCatalog.WS_EDITOR, Set.of(
                 ToolFaceRegistry.ACTION_READ,

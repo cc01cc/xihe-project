@@ -38,8 +38,9 @@ class PluginBindingAuthorizationTest {
     // is recorded separately from any regression this card could introduce.
     // task-188 MVP⑤ (V172): TEAM_TASK_MANAGE joined the vocabulary (40 -> 41), followed by
     // SESSION_PERMISSION_CONFIGURE, ACTION_APPROVE and ACTION_CLONE (44), then the five
-    // task-1695 collaboration, task-1708 automation, and the Scratchpad faces.
-    private static final int ACTION_ATOM_COUNT = 54;
+    // Current HEAD also carries the D-2002 Agent Owner atoms; task-1840 adds the two
+    // harness-history faces, taking the current total to 64.
+    private static final int ACTION_ATOM_COUNT = 64;
 
     @Test
     void pluginAtomsJoinTheCatalogWithTheSpecifiedScopes() {

@@ -52,6 +52,7 @@ import { consumeRouteFocus } from "./focusTarget";
 // 资源页宿主映射（PLAN-0772 M2 引入；PLAN-0773 M4-2 / task-210 搬到 `lib/resourceViews.ts`
 // —— 工作区资源页要复用同一批视图组件，映射只能有一份，否则新增资源时两处必然漂）。
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
+import { harnessHistoryRoute } from "../features/harness";
 
 const RESOURCE_TOOL_DESCRIPTORS_ROUTE = "resources-tool-descriptors";
 const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
@@ -115,6 +116,7 @@ const router = createRouter({
             path: "/",
             redirect: "/workbench",
         },
+        harnessHistoryRoute,
         {
             // task-34 / task-1655：旧模块入口 /workspace → /workbench。工作区容器已迁到
             // `/workbench/:workspaceId/**`；这里只保留旧模块入口这一个 redirect，

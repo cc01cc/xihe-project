@@ -81,7 +81,10 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             // task-1695: every member may propose a decision and write their own calendar.
             "DECISION_PROPOSE", "CALENDAR_WRITE",
             // task-1708: every human owns their automation subscriptions.
-            "AUTOMATION_SELF_MANAGE"));
+            "AUTOMATION_SELF_MANAGE",
+            // task-1840: imported-history search and explicit read are ordinary USER defaults;
+            // workspace and viewer-principal filtering stays in the catalog.
+            "harness_history.search", "harness_history.read"));
 
     /**
      * spec §4.1 ADMIN row / evidence matrix full-allow column: five rows plus the
@@ -146,7 +149,9 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             // the request-scoped sentinel, so it covers exactly the resource of the request.
             "approve",
             // task-1708: ADMIN inherits SELF from USER and adds the workspace-wide manage atom.
-            "AUTOMATION_SELF_MANAGE", "AUTOMATION_MANAGE"));
+            "AUTOMATION_SELF_MANAGE", "AUTOMATION_MANAGE",
+            // task-1840: both atoms arrive through USER_DEFAULT_ATOMS.
+            "harness_history.search", "harness_history.read"));
 
     /** spec §2.1: vocabulary members that never enter a built-in default set. */
     private static final List<String> OUT_OF_DEFAULT_VOCABULARY = List.of(

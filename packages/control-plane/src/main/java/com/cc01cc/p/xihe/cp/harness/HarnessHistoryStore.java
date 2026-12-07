@@ -47,6 +47,19 @@ public interface HarnessHistoryStore {
         return Optional.empty();
     }
 
+    /**
+     * Read model for the browse/Agent face. Stores without persisted format
+     * metadata may keep the empty defaults; the reader then labels the session
+     * as {@code unverified} instead of inventing a version.
+     */
+    default Optional<SessionMetadata> sessionMetadata(UUID workspaceId, UUID sessionId) {
+        return Optional.empty();
+    }
+
+    default List<SourceMetadata> listSourceMetadata(UUID workspaceId) {
+        return List.of();
+    }
+
     Optional<HarnessEvent> findEvent(
             UUID workspaceId, UUID sessionId, String sourceEventId);
 
@@ -95,6 +108,51 @@ public interface HarnessHistoryStore {
             String formatFamily,
             Integer formatVersion,
             String adapterVersion) {
+    }
+
+    record SessionMetadata(
+            UUID sessionId,
+            UUID sourceRowId,
+            String sourceKind,
+            String sourceLabel,
+            String sourceId,
+            String sourceSessionId,
+            String formatFamily,
+            Integer formatVersion,
+            String adapterVersion,
+            String normalizedSchemaVersion,
+            String completeness,
+            String projectionDomain,
+            String detectionConfidence,
+            String detectionEvidence,
+            String visibility,
+            String ownerPrincipalId,
+            Instant lastImportedAt) {
+
+        public boolean metadataOnly() {
+            return "metadata_only".equalsIgnoreCase(completeness);
+        }
+
+        public boolean unverified() {
+            return detectionConfidence != null
+                    && !"high".equalsIgnoreCase(detectionConfidence);
+        }
+    }
+
+    record SourceMetadata(
+            UUID id,
+            String sourceKind,
+            String sourceId,
+            String label,
+            String ownerPrincipalId,
+            String visibility,
+            String formatFamily,
+            Integer formatVersion,
+            String adapterVersion,
+            String detectionConfidence,
+            String detectionEvidence,
+            Instant createdAt,
+            Instant lastImportAt) {
     }
 
     record HarnessSource(

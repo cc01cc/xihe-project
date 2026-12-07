@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.harness;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -20,6 +22,17 @@ public interface HarnessIngressStore {
     void updateSourceDetection(UUID workspaceId, UUID sourceRowId,
             HarnessFormatRegistry.Detection detection,
             HarnessFormatRegistry.Resolution resolution);
+
+    /**
+     * Latest per-session detection/outcome rows for the browse face. These rows
+     * explain {@code metadata_only}, {@code unverified} and failed imports even
+     * when no normalized session row exists. Defaults to empty for stores that
+     * do not persist the ingress ledger.
+     */
+    default List<ItemView> listRecentItems(
+            UUID workspaceId, String viewerPrincipalId, int limit) {
+        return List.of();
+    }
 
     record Start(
             UUID workspaceId,
@@ -51,5 +64,36 @@ public interface HarnessIngressStore {
             int attachmentCount,
             String errorCode,
             String errorDetail) {
+    }
+
+    record ItemView(
+            UUID id,
+            UUID importId,
+            String sourceKind,
+            String sourceId,
+            String ownerPrincipalId,
+            String sourceSessionId,
+            String status,
+            String completeness,
+            String formatFamily,
+            Integer formatVersion,
+            String adapterVersion,
+            String normalizedSchemaVersion,
+            String projectionDomain,
+            String detectionConfidence,
+            String detectionEvidence,
+            int eventCount,
+            int chunkCount,
+            int attachmentCount,
+            String errorCode,
+            String errorDetail,
+            Instant startedAt,
+            Instant finishedAt) {
+
+        public boolean metadataOnly() {
+            return "metadata_only".equalsIgnoreCase(completeness)
+                    || "metadata_only".equalsIgnoreCase(status)
+                    || "unverified".equalsIgnoreCase(detectionConfidence);
+        }
     }
 }
