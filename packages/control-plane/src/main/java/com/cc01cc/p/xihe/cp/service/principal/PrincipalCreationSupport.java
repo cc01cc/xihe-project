@@ -89,6 +89,22 @@ class PrincipalCreationSupport {
                                           JsonNode allowedModels, JsonNode hooks,
                                           String origin, String presetId, List<UUID> roleIds,
                                           String authorizationAction) {
+        return createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider,
+                defaultModelName, allowedModels, hooks, origin, presetId, roleIds, authorizationAction,
+                null, null);
+    }
+
+    /**
+     * task-1914: clone provenance is carried as two nullable ids. They are written in the same
+     * insert as the principal so a clone can never appear without the chain it came from.
+     */
+    public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
+                                          JsonNode templateSnapshot,
+                                          String defaultModelProvider, String defaultModelName,
+                                          JsonNode allowedModels, JsonNode hooks,
+                                          String origin, String presetId, List<UUID> roleIds,
+                                          String authorizationAction,
+                                          UUID clonedFromPrincipalId, UUID cloneRootPrincipalId) {
         // D-180 锁序：instance mutex 是第一把锁（GrantPresetAdmin/BindingAdmin 同协议），之后才
         // ①锁角色行（validateGrantableRoles，稳定序）②写主体/绑定/用户。
         s.binding.lockInstanceMutex();
@@ -142,6 +158,8 @@ class PrincipalCreationSupport {
         principal.setTemplateId(templateId);
         principal.setTemplateSnapshot(templateSnapshot.deepCopy());
         principal.setCreatedByUserId(actorId.toString());
+        principal.setClonedFromPrincipalId(clonedFromPrincipalId);
+        principal.setCloneRootPrincipalId(cloneRootPrincipalId);
         principal.setAgentOwnerUserId(resolveAgentOwner(actorId));
         principal.setDefaultModelProvider(defaultModelProvider);
         principal.setDefaultModelName(defaultModelName);

@@ -201,6 +201,16 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot, defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
                     authorizationAction);
     }
+    @Transactional
+    public AgentPrincipal createClone(String actorUserId, String name, String templateId,
+                JsonNode templateSnapshot, String defaultModelProvider, String defaultModelName,
+                JsonNode allowedModels, JsonNode hooks, String origin, String presetId,
+                List<UUID> roleIds, String authorizationAction,
+                UUID clonedFromPrincipalId, UUID cloneRootPrincipalId) {
+        return this.creation.createPrincipal(actorUserId, name, templateId, templateSnapshot,
+                defaultModelProvider, defaultModelName, allowedModels, hooks, origin, presetId,
+                roleIds, authorizationAction, clonedFromPrincipalId, cloneRootPrincipalId);
+    }
     @Transactional(readOnly = true)
     public String resolveSystemInstructionsForRun(String principalId) { return this.creation.resolveSystemInstructionsForRun(principalId); }
     @Transactional(readOnly = true, noRollbackFor = CpApiException.class)

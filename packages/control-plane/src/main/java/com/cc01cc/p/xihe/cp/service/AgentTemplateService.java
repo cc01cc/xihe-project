@@ -1,10 +1,13 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.agent.AgentTemplateScope;
 import com.cc01cc.p.xihe.cp.config.ConfigDomainSchema;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
+import com.cc01cc.p.xihe.cp.entity.AgentTemplatePreset;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
@@ -15,6 +18,9 @@ import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplatePresetRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentTemplateRepository;
+import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
@@ -78,6 +84,10 @@ public class AgentTemplateService {
                     + "the user asks about workspace files, directories, or commands, then answer "
                     + "with the tool results.";
 
+    private final AgentTemplateRepository templateRepository;
+    private final AgentTemplatePresetRepository presetRepository;
+    private final AgentTemplateCrudService templateCrud;
+    private final AgentPrincipalRepository agentPrincipalRepository;
     private final ConfigService configService;
     private final ConfigDomainSchema schemaValidator;
     private final UserRepository userRepository;
@@ -91,7 +101,11 @@ public class AgentTemplateService {
     private final AuthzContext authzContext;
     private final RequesterAuthority requesterAuthority;
 
-    public AgentTemplateService(ConfigService configService,
+    public AgentTemplateService(AgentTemplateRepository templateRepository,
+                                AgentTemplatePresetRepository presetRepository,
+                                AgentTemplateCrudService templateCrud,
+                                AgentPrincipalRepository agentPrincipalRepository,
+                                ConfigService configService,
                                 ConfigDomainSchema schemaValidator,
                                 UserRepository userRepository,
                                 WorkspaceRepository workspaceRepository,
@@ -103,6 +117,10 @@ public class AgentTemplateService {
                                 CredentialService credentialService,
                                 AuthzContext authzContext,
                                 RequesterAuthority requesterAuthority) {
+        this.templateRepository = templateRepository;
+        this.presetRepository = presetRepository;
+        this.templateCrud = templateCrud;
+        this.agentPrincipalRepository = agentPrincipalRepository;
         this.configService = configService;
         this.schemaValidator = schemaValidator;
         this.userRepository = userRepository;
@@ -128,39 +146,33 @@ public class AgentTemplateService {
         if (templateId == null || templateId.isBlank()) {
             return new ResolvedTemplate("default", defaultSnapshot(actorId));
         }
-        parseUuid(templateId, "INVALID_TEMPLATE_ID");
+        UUID templateUuid = parseUuid(templateId, "INVALID_TEMPLATE_ID");
 
-        List<ConfigScope> readableScopes = new ArrayList<>();
+        List<AgentTemplateScope> readableScopes = new ArrayList<>();
         if (workspaceUuid != null) {
-            readableScopes.add(new ConfigScope("workspace", null, workspaceUuid));
+            readableScopes.add(AgentTemplateScope.workspace(workspaceUuid));
         }
         // PLAN-0766: the shared default layer is readable by every authenticated caller.
-        readableScopes.add(new ConfigScope("workspace-default", null, null));
-        readableScopes.add(new ConfigScope("user", actorId, null));
+        readableScopes.add(AgentTemplateScope.workspaceDefault());
+        readableScopes.add(AgentTemplateScope.user(actorId));
         // PLAN-0610 W4a (round-3 P1-4): the instance layer is a capability, not a role name. The
         // legacy `users.role == ADMIN` read is gone; a SUPER_ADMIN holder satisfies instance:admin
         // too (its role seed carries every capability atom).
         if (canReadInstanceContent(actorId)) {
-            readableScopes.add(new ConfigScope("instance", null, null));
+            readableScopes.add(AgentTemplateScope.instance());
         }
 
         List<ResolvedTemplate> matches = new ArrayList<>();
-        for (ConfigScope scope : readableScopes) {
-            ObjectNode config = loadLayerConfig(scope);
-            if (config == null) {
-                continue;
-            }
-            String storedTemplateId = findTemplate(config, templateId, scope.layer());
-            if (storedTemplateId != null) {
-                matches.add(new ResolvedTemplate(scope.layer(),
-                        snapshotFromTemplate(config, storedTemplateId, actorId)));
+        for (AgentTemplateScope scope : readableScopes) {
+            for (AgentTemplate template : findTemplates(scope, templateUuid)) {
+                matches.add(new ResolvedTemplate(scope.name(), snapshotFromTemplate(template, actorId)));
             }
         }
         if (matches.isEmpty()) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_TEMPLATE_NOT_FOUND",
                     "No readable Agent template matches the selected ID");
         }
-        if (matches.size() != 1) {
+        if (matches.size() > 1) {
             throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_ID_AMBIGUOUS",
                     "The selected Agent template ID appears in multiple readable config layers");
         }
@@ -176,9 +188,9 @@ public class AgentTemplateService {
     @Transactional(readOnly = true)
     public TemplateListView listForCaller(String actorUserId, String layer, UUID workspaceId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
-        User actor = userRepository.findById(actorId)
+        userRepository.findById(actorId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
-        ConfigScope scope;
+        AgentTemplateScope scope;
         if (layer == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "layer must be one of instance, user, workspace");
@@ -190,25 +202,26 @@ public class AgentTemplateService {
                     throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                             "Instance Agent templates are readable by ADMIN only");
                 }
-                scope = new ConfigScope("instance", null, null);
+                scope = AgentTemplateScope.instance();
             }
-            case "user" -> scope = new ConfigScope("user", actorId, null);
-            case "workspace-default" -> scope = new ConfigScope("workspace-default", null, null);
+            case "user" -> scope = AgentTemplateScope.user(actorId);
+            case "workspace-default" -> scope = AgentTemplateScope.workspaceDefault();
             case "workspace" -> {
                 if (workspaceId == null) {
                     throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                             "workspaceId is required for the workspace layer");
                 }
                 requireReadableWorkspace(actorId, workspaceId);
-                scope = new ConfigScope("workspace", null, workspaceId);
+                scope = AgentTemplateScope.workspace(workspaceId);
             }
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "layer must be one of instance, user, workspace");
         }
-        ObjectNode config = loadLayerConfig(scope);
-        ArrayNode templates = config == null
-                ? objectMapper.createArrayNode() : listTemplates(config, scope.layer());
-        return new TemplateListView(scope.layer(), scope.workspaceId(), templates);
+        ArrayNode rows = objectMapper.createArrayNode();
+        for (AgentTemplate template : listTemplates(scope)) {
+            rows.add(toListView(template, objectMapper));
+        }
+        return new TemplateListView(scope.name(), scope.id(), rows);
     }
 
     /**
@@ -251,13 +264,17 @@ public class AgentTemplateService {
         ConfigScope scope = new ConfigScope(layer, userId, workspaceId);
         ObjectNode parsed = parseLayer(scope, merged);
         validatePresetIds(parsed, layer);
-        listTemplates(parsed, layer);
+        validateLayerTemplates(parsed, layer);
         requirePresetPermissionsWithinUserGrants(actorId, workspaceId, parsed);
 
         Map<String, String> changed = changedEntries(before, entries);
         if (!changed.isEmpty()) {
             configService.putLayer(layer, DOMAIN, changed, actorId.toString(), userId, workspaceId);
         }
+        // task-1914: the table is the only store new readers see. The legacy document keys above
+        // are kept for the existing config route's audit/import compatibility, but every accepted
+        // write is mirrored into the table in the same transaction so the two cannot diverge.
+        upsertTemplatesFromLayer(layer, scope.userId(), scope.workspaceId(), parsed);
         auditConfigChange(actorId, layer, userId, workspaceId, before, merged, changed.keySet());
         List<String> removedIds = removedListIds(before, entries);
         if (!removedIds.isEmpty()) {
@@ -285,7 +302,7 @@ public class AgentTemplateService {
         ConfigScope scope = new ConfigScope("instance", null, null);
         ObjectNode parsed = parseLayer(scope, merged);
         validatePresetIds(parsed, "instance");
-        listTemplates(parsed, "instance");
+        validateLayerTemplates(parsed, "instance");
         requirePresetPermissionsWithinUserGrants(actorId, null, parsed);
 
         Map<String, String> changed = changedEntries(before, importedEntries);
@@ -352,10 +369,38 @@ public class AgentTemplateService {
             }
             default -> throw new ConfigService.ConfigAccessException("Template layer is not writable");
         }
-        if (!"workspace-default".equals(layer)) {
+        // task-1914: a workspace-default template is the same shared deployment-wide asset as the
+        // config layer, so it keeps that layer's dedicated atom. Requiring CREATE_TEMPLATE here would
+        // make the dedicated atom unreachable and let a USER-scope template writer edit the default
+        // set every workspace inherits.
+        if ("workspace-default".equals(layer)) {
+            requireUserAction(actorId, null,
+                    ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG, "*");
+        } else {
             requireUserAction(actorId, workspaceId, ToolFaceRegistry.ACTION_CREATE_TEMPLATE, actionResource);
         }
     }
+
+    /** The same write gate, expressed as a scope. Kept thin so both routes share one policy. */
+    
+
+    
+
+    
+
+    /**
+     * task-1914: a template's declared atoms are the ceiling a created principal inherits. They must
+     * stay inside the writer's own grants, or a template would become a privilege-escalation path
+     * around role binding. Evaluation is per atom, on the writer's user grants, at the scope's
+     * workspace when the scope is a workspace.
+     */
+    
+
+    
+
+    
+
+    
 
     private void requireUserAction(UUID actorId, UUID workspaceId, String actionClass, String resource) {
         try {
@@ -676,7 +721,7 @@ public class AgentTemplateService {
                                                 UUID userId, UUID workspaceId) {
         try {
             ObjectNode config = parseLayer(new ConfigScope(layer, userId, workspaceId), entries);
-            ArrayNode templates = listTemplates(config, layer);
+            ArrayNode templates = validateLayerTemplates(config, layer);
             Map<String, JsonNode> result = new LinkedHashMap<>();
             for (JsonNode template : templates) {
                 result.put(text(template, "id"), template);
@@ -730,7 +775,7 @@ public class AgentTemplateService {
     }
 
     /** Validates the layer's templates[] entries without merging or picking another layer. */
-    private ArrayNode listTemplates(ObjectNode config, String layer) {
+    private ArrayNode validateLayerTemplates(ObjectNode config, String layer) {
         ArrayNode templates = (ArrayNode) config.get("templates");
         ArrayNode presets = (ArrayNode) config.get("presets");
         Set<String> seenTemplateIds = new HashSet<>();
@@ -867,6 +912,194 @@ public class AgentTemplateService {
         return snapshot;
     }
 
+    /**
+     * task-1914: mirror one accepted legacy document write into the table, in the same transaction.
+     * Presets are upserted first so the template's FK-equivalent reference always resolves. Rows the
+     * caller removed from the document are archived rather than deleted (a principal may already
+     * hold a frozen snapshot that names them).
+     */
+    private void upsertTemplatesFromLayer(String layer, UUID userId, UUID workspaceId, ObjectNode config) {
+        String scope = layer;
+        UUID scopeId = "user".equals(layer) ? userId : "workspace".equals(layer) ? workspaceId : null;
+        Set<UUID> liveIds = new HashSet<>();
+        ArrayNode presetsNode = (ArrayNode) config.get("presets");
+        for (JsonNode preset : presetsNode) {
+            UUID presetId = parseUuid(text(preset, "id"), "INVALID_TEMPLATE_PRESET_ID");
+            AgentTemplatePreset row = (scopeId == null
+                    ? presetRepository.findByScopeAndScopeIdIsNullAndPresetId(scope, presetId)
+                    : presetRepository.findByScopeAndScopeIdAndPresetId(scope, scopeId, presetId))
+                    .orElseGet(AgentTemplatePreset::new);
+            row.setScope(scope);
+            row.setScopeId(scopeId);
+            row.setPresetId(presetId);
+            row.setName(text(preset, "name"));
+            JsonNode permissions = preset.get("permissions");
+            row.setPermissions(permissions == null ? objectMapper.createArrayNode() : permissions.deepCopy());
+            presetRepository.save(row);
+        }
+        for (JsonNode template : ((ArrayNode) config.get("templates"))) {
+            UUID templateId = parseUuid(text(template, "id"), "INVALID_TEMPLATE_ID");
+            UUID presetId = parseUuid(text(template, "presetId"), "INVALID_TEMPLATE_PRESET_ID");
+            if ((scopeId == null
+                    ? presetRepository.findByScopeAndScopeIdIsNullAndPresetId(scope, presetId)
+                    : presetRepository.findByScopeAndScopeIdAndPresetId(scope, scopeId, presetId))
+                    .isEmpty()) {
+                throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "Template preset reference is missing from its scope");
+            }
+            AgentTemplate row = templateRepository.findById(templateId).orElseGet(AgentTemplate::new);
+            row.setId(templateId);
+            row.setScope(scope);
+            row.setScopeId(scopeId);
+            row.setName(text(template, "name"));
+            row.setDescription(text(template, "description"));
+            row.setSystemPrompt(text(template, "systemPrompt"));
+            row.setToolMode(text(template, "toolMode"));
+            row.setPresetId(presetId);
+            ObjectNode modelIntent = objectMapper.createObjectNode();
+            String provider = text(template, "provider");
+            String model = text(template, "model");
+            if (provider != null) {
+                modelIntent.put("provider", provider);
+            }
+            if (model != null) {
+                modelIntent.put("model", model);
+            }
+            row.setModelIntent(modelIntent.isEmpty() ? null : modelIntent);
+            if (SYSTEM_GUARD_TEMPLATE_IDS.contains(templateId.toString())) {
+                row.setCategory(AgentTemplate.CATEGORY_SYSTEM);
+                row.setTemplateKind(text(template, "template_kind"));
+                row.setEnabled(template.path("enabled").asBoolean(false));
+                JsonNode grants = template.get("default_grants");
+                row.setDefaultGrants(grants == null ? objectMapper.createArrayNode() : grants.deepCopy());
+                JsonNode subscriptions = template.get("trigger_subscriptions");
+                row.setTriggerSubscriptions(subscriptions == null ? null : subscriptions.deepCopy());
+            }
+            JsonNode hooks = template.get("hooks");
+            row.setHooks(hooks == null || hooks.isNull() ? null : hooks.deepCopy());
+            row.setStatus(AgentTemplate.STATUS_ACTIVE);
+            templateRepository.save(row);
+            liveIds.add(templateId);
+        }
+        for (AgentTemplate existing : listTemplates(new AgentTemplateScope(scope, scopeId))) {
+            if (!liveIds.contains(existing.getId()) && AgentTemplate.STATUS_ACTIVE.equals(existing.getStatus())) {
+                existing.setStatus(AgentTemplate.STATUS_ARCHIVED);
+                templateRepository.save(existing);
+            }
+        }
+    }
+
+    /**
+     * task-1914: the storage read for one scope. The repository is the only place that knows
+     * whether a scope is deployment-wide (null id) or user/workspace scoped; the service never
+     * builds a merged cross-scope query.
+     */
+    private List<AgentTemplate> findTemplates(AgentTemplateScope scope, UUID templateId) {
+        return scope.id() == null
+                ? templateRepository.findByScopeAndScopeIdIsNullAndId(scope.name(), templateId)
+                        .map(List::of).orElse(List.of())
+                : templateRepository.findByScopeAndScopeIdAndId(scope.name(), scope.id(), templateId)
+                        .map(List::of).orElse(List.of());
+    }
+
+    private List<AgentTemplate> listTemplates(AgentTemplateScope scope) {
+        return scope.id() == null
+                ? templateRepository.findByScopeAndScopeIdIsNullOrderByCreatedAtAsc(scope.name())
+                : templateRepository.findByScopeAndScopeIdOrderByCreatedAtAsc(scope.name(), scope.id());
+    }
+
+    /** The wire row keeps the historical templates[] shape (id/name/presetId/...) and adds the table fields. */
+    static ObjectNode toListView(AgentTemplate template, ObjectMapper objectMapper) {
+        ObjectNode row = objectMapper.createObjectNode();
+        row.put("id", template.getId().toString());
+        row.put("name", template.getName());
+        row.put("description", template.getDescription());
+        row.put("systemPrompt", template.getSystemPrompt());
+        row.put("toolMode", template.getToolMode());
+        row.put("presetId", template.getPresetId().toString());
+        row.put("scope", template.getScope());
+        row.put("version", template.getVersion());
+        row.put("status", template.getStatus());
+        if (template.getCategory() != null) {
+            row.put("category", template.getCategory());
+        }
+        if (template.getTemplateKind() != null) {
+            row.put("template_kind", template.getTemplateKind());
+        }
+        if (template.isSystem()) {
+            row.put("enabled", template.isEnabled());
+            if (template.getDefaultGrants() != null) {
+                row.set("default_grants", template.getDefaultGrants().deepCopy());
+            }
+            if (template.getTriggerSubscriptions() != null) {
+                row.set("trigger_subscriptions", template.getTriggerSubscriptions().deepCopy());
+            }
+        }
+        JsonNode modelIntent = template.getModelIntent();
+        if (modelIntent != null && modelIntent.isObject()) {
+            String provider = modelIntent.path("provider").isTextual()
+                    ? modelIntent.path("provider").asText() : null;
+            String model = modelIntent.path("model").isTextual()
+                    ? modelIntent.path("model").asText() : null;
+            if (provider != null) {
+                row.put("provider", provider);
+            }
+            if (model != null) {
+                row.put("model", model);
+            }
+        }
+        if (template.getHooks() != null && !template.getHooks().isNull()) {
+            row.set("hooks", template.getHooks().deepCopy());
+        }
+        return row;
+    }
+
+    /** The frozen principal snapshot is derived from a table row, never from stored config JSON. */
+    private JsonNode snapshotFromTemplate(AgentTemplate template, UUID creatorId) {
+        AgentTemplatePreset preset = (template.getScopeId() == null
+                ? presetRepository.findByScopeAndScopeIdIsNullAndPresetId(template.getScope(), template.getPresetId())
+                : presetRepository.findByScopeAndScopeIdAndPresetId(
+                        template.getScope(), template.getScopeId(), template.getPresetId()))
+                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
+                        "Template preset reference is missing from its scope"));
+        ObjectNode snapshot = objectMapper.createObjectNode();
+        snapshot.put("templateId", template.getId().toString());
+        snapshot.put("templateName", template.getName());
+        snapshot.put("presetId", template.getPresetId().toString());
+        snapshot.put("presetName", preset.getName());
+        snapshot.put("description", template.getDescription());
+        String systemPrompt = template.getSystemPrompt();
+        snapshot.put("systemPrompt", systemPrompt);
+        snapshot.put("toolMode", template.getToolMode());
+        JsonNode modelIntent = template.getModelIntent();
+        if (modelIntent != null && modelIntent.isObject()) {
+            copyTextIfPresent(modelIntent, snapshot, "provider");
+            copyTextIfPresent(modelIntent, snapshot, "model");
+        }
+        snapshot.set("permissions", preset.getPermissions().deepCopy());
+        if (template.isSystem()) {
+            snapshot.put("category", AgentTemplate.CATEGORY_SYSTEM);
+            if (template.getTemplateKind() != null) {
+                snapshot.put("template_kind", template.getTemplateKind());
+            }
+            snapshot.put("enabled", template.isEnabled());
+            snapshot.set("default_grants", template.getDefaultGrants().deepCopy());
+            if (template.getTriggerSubscriptions() != null) {
+                snapshot.set("trigger_subscriptions", template.getTriggerSubscriptions().deepCopy());
+            }
+        }
+        // PLAN-0625 D25-09 (Gap H): hooks are part of the capability face, and the template is the
+        // declaration source of the preset guard's subscriptions. Without this copy the snapshot
+        // dropped them and `AgentPrincipalService.createPrincipalFromTemplate` read a missing node
+        // for ever, so a guard created from the builtin template landed with `hooks = NULL`.
+        JsonNode hooks = template.getHooks();
+        if (hooks != null && !hooks.isNull()) {
+            snapshot.set("hooks", hooks.deepCopy());
+        }
+        withInitialPersona(snapshot, systemPrompt, creatorId);
+        return snapshot;
+    }
+
     private ObjectNode parseLayer(ConfigScope scope, Map<String, String> entries) {
         ObjectNode config = objectMapper.createObjectNode();
         for (Map.Entry<String, String> entry : entries.entrySet()) {
@@ -916,75 +1149,6 @@ public class AgentTemplateService {
             }
         }
         return matchedId;
-    }
-
-    private JsonNode snapshotFromTemplate(ObjectNode config, String templateId, UUID creatorId) {
-        ArrayNode templates = (ArrayNode) config.get("templates");
-        JsonNode template = null;
-        for (JsonNode candidate : templates) {
-            if (templateId.equals(text(candidate, "id"))) {
-                template = candidate;
-                break;
-            }
-        }
-        if (template == null) {
-            throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_TEMPLATE_NOT_FOUND", "Agent template not found");
-        }
-
-        String presetId = text(template, "presetId");
-        parseUuid(presetId, "INVALID_TEMPLATE_PRESET_ID");
-        ArrayNode presets = (ArrayNode) config.get("presets");
-        JsonNode preset = null;
-        for (JsonNode candidate : presets) {
-            if (presetId.equals(text(candidate, "id"))) {
-                if (preset != null) {
-                    throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
-                            "Template preset ID is not unique in its config layer");
-                }
-                preset = candidate;
-            }
-        }
-        if (preset == null) {
-            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
-                    "Template preset reference is missing from its config layer");
-        }
-
-        ObjectNode snapshot = objectMapper.createObjectNode();
-        snapshot.put("templateId", templateId);
-        snapshot.put("templateName", text(template, "name"));
-        snapshot.put("presetId", presetId);
-        snapshot.put("presetName", text(preset, "name"));
-        snapshot.put("description", text(template, "description"));
-        String systemPrompt = text(template, "systemPrompt");
-        snapshot.put("systemPrompt", systemPrompt);
-        snapshot.put("toolMode", text(template, "toolMode"));
-        copyTextIfPresent(template, snapshot, "provider");
-        copyTextIfPresent(template, snapshot, "model");
-        snapshot.set("permissions", preset.get("permissions").deepCopy());
-        if (SYSTEM_GUARD_TEMPLATE_IDS.contains(templateId)) {
-            snapshot.put("category", "system");
-            copyTextIfPresent(template, snapshot, "template_kind");
-            if (template.has("enabled")) {
-                snapshot.put("enabled", template.path("enabled").asBoolean(false));
-            }
-            if (template.has("default_grants")) {
-                snapshot.set("default_grants", template.get("default_grants").deepCopy());
-            }
-            if (template.has("trigger_subscriptions")) {
-                snapshot.set("trigger_subscriptions", template.get("trigger_subscriptions").deepCopy());
-            }
-        }
-        // PLAN-0625 D25-09 (Gap H): hooks are part of the capability face, and the template is the
-        // declaration source of the preset guard's subscriptions. Without this copy the snapshot
-        // dropped them and `AgentPrincipalService.createPrincipalFromTemplate` read a missing node
-        // for ever, so a guard created from the builtin template landed with `hooks = NULL`.
-        // `null`/absent stays absent (no node), which the create path reads as "no subscriptions".
-        JsonNode hooks = template.get("hooks");
-        if (hooks != null && !hooks.isNull()) {
-            snapshot.set("hooks", hooks.deepCopy());
-        }
-        withInitialPersona(snapshot, systemPrompt, creatorId);
-        return snapshot;
     }
 
     /**

@@ -117,6 +117,17 @@ public class AgentPrincipal {
     private JsonNode allowedModels;
 
     /**
+     * task-1914: clone provenance. {@code clonedFromPrincipalId} is the immediate source of this
+     * clone and {@code cloneRootPrincipalId} the principal that started the clone chain. Neither is
+     * an ownership relation: D-2002 ownership stays {@link #agentOwnerUserId}.
+     */
+    @Column(name = "cloned_from_principal_id", columnDefinition = "uuid")
+    private UUID clonedFromPrincipalId;
+
+    @Column(name = "clone_root_principal_id", columnDefinition = "uuid")
+    private UUID cloneRootPrincipalId;
+
+    /**
      * task-1889: target-side consent — may another principal name this Agent as a spawn target?
      * The default is {@code true} so the historical delegation graph keeps working; only an
      * explicit target-side refusal excludes this Agent from new spawns.
@@ -192,6 +203,16 @@ public class AgentPrincipal {
 
     public JsonNode getAllowedModels() { return allowedModels; }
     public void setAllowedModels(JsonNode allowedModels) { this.allowedModels = allowedModels; }
+
+    public UUID getClonedFromPrincipalId() { return clonedFromPrincipalId; }
+    public void setClonedFromPrincipalId(UUID clonedFromPrincipalId) {
+        this.clonedFromPrincipalId = clonedFromPrincipalId;
+    }
+
+    public UUID getCloneRootPrincipalId() { return cloneRootPrincipalId; }
+    public void setCloneRootPrincipalId(UUID cloneRootPrincipalId) {
+        this.cloneRootPrincipalId = cloneRootPrincipalId;
+    }
 
     public boolean isAcceptsDelegation() { return acceptsDelegation; }
     public void setAcceptsDelegation(boolean acceptsDelegation) { this.acceptsDelegation = acceptsDelegation; }
