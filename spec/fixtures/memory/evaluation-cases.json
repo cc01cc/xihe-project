@@ -66,15 +66,17 @@
     {
       "id": "update.same-slot-new-value",
       "category": "update",
-      "mode": "observed-gap",
-      "assertion": "updateCasesRecordMissingSupersedeWriter",
+      "mode": "match",
+      "assertion": "updateCasesSupersedeThePreviousSlotValue",
       "owner": "aliceAgent",
       "sourceRef": "fixture:deploy-window-slot",
       "prior": {
-        "content": "The deploy window is 09:00 UTC."
+        "content": "The deploy window is 09:00 UTC.",
+        "slotKey": "deploy-window"
       },
       "next": {
-        "content": "The deploy window is 10:30 UTC."
+        "content": "The deploy window is 10:30 UTC.",
+        "slotKey": "deploy-window"
       },
       "expect": {
         "activeContent": [
@@ -84,16 +86,7 @@
           "The deploy window is 09:00 UTC."
         ],
         "supersedesLinked": true
-      },
-      "observed": {
-        "activeContent": [
-          "The deploy window is 09:00 UTC.",
-          "The deploy window is 10:30 UTC."
-        ],
-        "supersededContent": [],
-        "supersedesLinked": false
-      },
-      "gap": "task-1917: no same-key writer sets lifecycle_state=superseded or supersedes_memory_id."
+      }
     },
     {
       "id": "isolation.alice-agent-scope",

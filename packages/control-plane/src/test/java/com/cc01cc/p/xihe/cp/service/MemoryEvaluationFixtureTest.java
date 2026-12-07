@@ -162,9 +162,9 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                     extractionCase(testCase);
                     matched++;
                 }
-                case "updateCasesRecordMissingSupersedeWriter" -> {
+                case "updateCasesSupersedeThePreviousSlotValue" -> {
                     updateCase(testCase);
-                    gaps++;
+                    matched++;
                 }
                 case "isolationCasesKeepOwnerPartitionsDisjoint" -> {
                     isolationCase(testCase);
@@ -286,28 +286,33 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         memories.deleteAll();
         aliasContents.clear();
         String owner = text(testCase, "owner");
+        String slotKey = text(testCase.path("prior"), "slotKey");
+        assertNotNull(slotKey, caseLabel(testCase) + " must name the slot the two writes share");
+        assertEquals(slotKey, text(testCase.path("next"), "slotKey"),
+                caseLabel(testCase) + " must use the same slot for the update");
         UUID prior = memoryService.remember(new AgentMemoryService.MemoryWrite(
                 owner(owner), workspaceId, text(testCase.path("prior"), "content"),
                 AgentMemory.ORIGIN_UI, text(testCase, "sourceRef"), false,
-                userFor(owner).toString(), List.of())).getId();
+                userFor(owner).toString(), List.of(), slotKey, false)).getId();
         UUID next = memoryService.remember(new AgentMemoryService.MemoryWrite(
                 owner(owner), workspaceId, text(testCase.path("next"), "content"),
                 AgentMemory.ORIGIN_UI, text(testCase, "sourceRef"), false,
-                userFor(owner).toString(), List.of())).getId();
+                userFor(owner).toString(), List.of(), slotKey, false)).getId();
 
-        JsonNode observed = testCase.path("observed");
-        assertEquals(contentMap(observed.path("activeContent")),
+        JsonNode expect = testCase.path("expect");
+        assertEquals(contentMap(expect.path("activeContent")),
                 activeContentRows(principalUuid(owner)), caseLabel(testCase) + " activeContents");
-        assertEquals(stringList(observed.path("supersededContent")),
-                List.of(), caseLabel(testCase) + " supersededContent");
-        assertFalse(observed.path("supersedesLinked").asBoolean());
+        assertEquals(stringList(expect.path("supersededContent")),
+                supersededContentRows(principalUuid(owner)),
+                caseLabel(testCase) + " supersededContent");
+        assertTrue(expect.path("supersedesLinked").asBoolean(),
+                caseLabel(testCase) + " must link the replacement to the superseded row");
         assertEquals(2, memories.count(), "both assertions remain durable");
         AgentMemory priorRow = memories.findById(prior).orElseThrow();
         AgentMemory nextRow = memories.findById(next).orElseThrow();
-        assertNull(priorRow.getSupersedesMemoryId());
         assertNull(priorRow.getConflictGroupId());
-        assertNull(nextRow.getSupersedesMemoryId());
-        assertEquals(AgentMemory.STATE_ACTIVE, priorRow.getLifecycleState());
+        assertEquals(prior, nextRow.getSupersedesMemoryId());
+        assertEquals(AgentMemory.STATE_SUPERSEDED, priorRow.getLifecycleState());
         assertEquals(AgentMemory.STATE_ACTIVE, nextRow.getLifecycleState());
     }
 
@@ -701,6 +706,16 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
 
     private List<String> activeContentRows(UUID principalId) {
         return memoryService.activeMemories(principalId).stream()
+                .map(AgentMemory::getContent)
+                .sorted()
+                .toList();
+    }
+
+    private List<String> supersededContentRows(UUID principalId) {
+        return memories.findByOwnerKindAndPrincipalIdAndLifecycleStateOrderByPinnedDescUpdatedAtDesc(
+                        AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_SUPERSEDED)
+                .stream()
+                .filter(row -> row.getDeletedAt() == null)
                 .map(AgentMemory::getContent)
                 .sorted()
                 .toList();

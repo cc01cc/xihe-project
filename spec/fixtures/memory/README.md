@@ -29,6 +29,7 @@
 | `owner` | `memories.owner_kind` 与 `user_id` / `principal_id` |
 | `state` | `memories.lifecycle_state` |
 | `origin` | `memories.origin` |
+| `slotKey` | `memories.slot_key` |
 | `content` | `memories.content` 与服务端 `content_sha256` |
 | `expiresAt` | `memories.expires_at` |
 | `memoryKind` | `memories.memory_kind` |
@@ -65,7 +66,8 @@ runner 的断言消息包含 `case id`、`memory alias` 与 fixture 生成的稳
 
 ## 当前已知差集
 
-- 同槽新值还没有 supersede 写链，两个显式写入会同时保持 active。
+- 本轮无已知差集。`update.same-slot-new-value` 已由 V281 的显式槽键写链覆盖：
+  同槽新值把旧行置 `superseded` 并写 `supersedes_memory_id`，冲突保留双方 active。
 
-这些条目在 `manifest.json` 的 `knownGaps` 与对应 case 的 `gap` 中重复登记；
+后续若出现实现缺口，仍在 `manifest.json` 的 `knownGaps` 与对应 case 的 `gap` 中登记；
 实现落地后应改为 `mode=match`，而不是删除失败证据。

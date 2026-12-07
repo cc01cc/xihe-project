@@ -35,6 +35,7 @@
     "owner": "memories.owner_kind plus user_id, principal_id and subject_user_id",
     "state": "memories.lifecycle_state",
     "origin": "memories.origin",
+    "slotKey": "memories.slot_key",
     "content": "memories.content plus server-computed content_sha256",
     "pinned": "memories.pinned plus pinned_by",
     "expiresAt": "memories.expires_at",
@@ -77,12 +78,5 @@
     "capPercent": 4,
     "capTokens": 320
   },
-  "knownGaps": [
-    {
-      "id": "memory.same-key-supersede-writer-missing",
-      "status": "observed-gap",
-      "observed": "Two explicit writes that differ only in content both stay active; supersedes_memory_id is not populated.",
-      "owner": "task-1917"
-    }
-  ]
+  "knownGaps": []
 }
