@@ -24,6 +24,7 @@ import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,9 +39,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -60,6 +73,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and leave the row non-terminal rather than pretending the cancellation succeeded.</p>
  */
 class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
+
+    private static final Duration SSE_TIMEOUT = Duration.ofSeconds(10);
 
     @Autowired private WorkspaceFixture workspaces;
     @Autowired private WorkspaceAgentRepository workspaceAgents;
@@ -82,9 +97,12 @@ class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
     private UUID agentId;
     private UUID sessionId;
     private UUID participantId;
+    private final List<SseStream> openStreams = new CopyOnWriteArrayList<>();
 
     @AfterEach
     void clearTenant() {
+        openStreams.forEach(SseStream::close);
+        openStreams.clear();
         com.cc01cc.p.xihe.cp.config.TenantContext.clear();
     }
 
@@ -98,11 +116,19 @@ class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
         ChatRun run = newCancellingRun("failure-run");
         var token = issue(run);
         assertEquals(AgentRunTokenService.Status.VALID, runTokens.verify(token.token()).status());
+        SseStream stream = openSse("lifecycle-failure");
 
         ResponseEntity<Map> disabled = restClient.exchange(
                 url("/api/v1/agent-principals/" + agentId + "/disable"), HttpMethod.POST,
                 new HttpEntity<>(null, headers(ownerToken)), Map.class);
         assertEquals(HttpStatus.NO_CONTENT, disabled.getStatusCode(), String.valueOf(disabled.getBody()));
+        SseFrame lifecycleFrame = waitForFrame(stream, frame ->
+                "agent_principal_disabled".equals(frame.event())
+                        && frame.data().contains("\"principalId\":\"" + agentId + "\""));
+        assertTrue(lifecycleFrame.data().contains(
+                        "\"cancellationFailures\":[\"" + run.getId() + "\"]"),
+                "failure frame must name the run that did not reach a terminal state: "
+                        + lifecycleFrame.data());
 
         // Durable revocation is the lifecycle guarantee; it is not a claim that the run row is
         // terminal. The row must stay non-terminal when the real cancellation path cannot settle it.
@@ -329,5 +355,80 @@ class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Workspace-Id", workspaceId.toString());
         return headers;
+    }
+
+    private SseStream openSse(String connectionId) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(
+                url("/api/v1/events?sessionId=" + sessionId + "&connectionId=" + connectionId))
+                .toURL().openConnection();
+        connection.setRequestProperty("Authorization", "Bearer " + ownerToken);
+        connection.setRequestProperty("Accept", "text/event-stream");
+        connection.setRequestProperty("X-XH-SSE-Connection-Id", connectionId);
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout((int) SSE_TIMEOUT.toMillis());
+        SseStream stream = new SseStream(connection);
+        openStreams.add(stream);
+        Thread.ofPlatform().name("agent-lifecycle-sse-" + connectionId)
+                .start(stream::readFrames);
+        waitForFrame(stream, frame -> frame.data().contains("\"type\":\"connected\""));
+        return stream;
+    }
+
+    private SseFrame waitForFrame(SseStream stream, Predicate<SseFrame> condition) {
+        return Awaitility.await().atMost(SSE_TIMEOUT).until(() -> {
+            if (stream.readFailure != null) {
+                throw new IllegalStateException("SSE reader failed", stream.readFailure);
+            }
+            Optional<SseFrame> match = stream.frames.stream().filter(condition).findFirst();
+            return match.orElse(null);
+        }, frame -> frame != null);
+    }
+
+    private record SseFrame(String event, String data, Instant receivedAt) {
+    }
+
+    private static final class SseStream {
+        private final HttpURLConnection connection;
+        private final List<SseFrame> frames = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean closed = new AtomicBoolean();
+        private volatile IOException readFailure;
+
+        private SseStream(HttpURLConnection connection) {
+            this.connection = connection;
+        }
+
+        private void readFrames() {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String event = null;
+                StringBuilder data = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.startsWith("event:")) {
+                        event = line.substring("event:".length()).trim();
+                    } else if (line.startsWith("data:")) {
+                        if (!data.isEmpty()) {
+                            data.append('\n');
+                        }
+                        data.append(line.substring("data:".length()).trim());
+                    } else if (line.isEmpty()) {
+                        if (!data.isEmpty()) {
+                            frames.add(new SseFrame(event, data.toString(), Instant.now()));
+                        }
+                        event = null;
+                        data.setLength(0);
+                    }
+                }
+            } catch (IOException exception) {
+                if (!closed.get()) {
+                    readFailure = exception;
+                }
+            }
+        }
+
+        private void close() {
+            closed.set(true);
+            connection.disconnect();
+        }
     }
 }
