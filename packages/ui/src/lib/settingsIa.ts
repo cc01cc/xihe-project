@@ -681,6 +681,12 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     path: "/settings/browser-tools",
                 },
                 {
+                    id: "file-storage",
+                    labelKey: "files.storage.title",
+                    pageTitleKey: "files.storage.title",
+                    path: "/settings/file-storage",
+                },
+                {
                     id: "config-locks",
                     labelKey: "settings.ia.navConfigLocks",
                     pageTitleKey: "settings.configLockTitle",

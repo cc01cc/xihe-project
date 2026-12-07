@@ -411,6 +411,12 @@ const router = createRouter({
                     meta: { settingsLayer: "instance" },
                 },
                 {
+                    path: "file-storage",
+                    name: "settings-file-storage",
+                    component: () => import("../views/settings/FileStorageSettingsView.vue"),
+                    meta: { settingsLayer: "instance" },
+                },
+                {
                     path: "config-locks",
                     name: "settings-config-locks",
                     component: () => import("../views/settings/ConfigLocksView.vue"),
