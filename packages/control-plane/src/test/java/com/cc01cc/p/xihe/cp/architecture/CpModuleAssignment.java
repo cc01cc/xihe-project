@@ -78,6 +78,14 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.equals("PassiveMemoryJudge")) {
             return "principal";
         }
+        // task-2008: the user-owned export/delete face sits in `cp.service` beside the rest of the
+        // memory family, and its only caller is the subject-level memory controller; it joins the
+        // same principal slice as AgentMemory*/MemoryWrite*. Without this registration the
+        // architecture import aborts with "Unassigned mixed-package production type:
+        // ...MemoryExportService".
+        if (name.startsWith("MemoryExportService")) {
+            return "principal";
+        }
         // task-2006 (D-2009): the structured write face lives in `cp.service` next to the memory
         // family (`AgentMemory*`, which the "Agent" prefix above already sends to `principal`).
         // Its only callers are AgentMemoryService and the passive writer, so it joins the same
