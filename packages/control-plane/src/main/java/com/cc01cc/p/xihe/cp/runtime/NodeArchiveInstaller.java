@@ -55,7 +55,12 @@ final class NodeArchiveInstaller {
         this.http = http;
     }
 
-    void download(Path archive, ProgressListener progress) throws IOException, InterruptedException {
+    NodeArchiveInstaller(NodeRelease release, ObjectMapper json) {
+        this(release, json, HttpClient.newHttpClient());
+    }
+
+    void download(Path archive, HttpClient http, ProgressListener progress)
+            throws IOException, InterruptedException {
         Files.createDirectories(archive.getParent());
         if ("file".equalsIgnoreCase(release.sourceUri().getScheme())) {
             copyLocal(archive, progress);
@@ -69,7 +74,7 @@ final class NodeArchiveInstaller {
         Exception lastFailure = null;
         for (int attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
             try {
-                downloadOnce(archive, progress);
+                downloadOnce(archive, http, progress);
                 return;
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -202,7 +207,7 @@ final class NodeArchiveInstaller {
         progress.update(ManagedRuntimeService.STATE_DOWNLOADING, size, release.archiveBytes());
     }
 
-    private void downloadOnce(Path archive, ProgressListener progress)
+    private void downloadOnce(Path archive, HttpClient http, ProgressListener progress)
             throws IOException, InterruptedException {
         long offset = Files.isRegularFile(archive) ? Files.size(archive) : 0L;
         if (offset > release.archiveBytes()) {

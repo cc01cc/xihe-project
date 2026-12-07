@@ -72,6 +72,35 @@ interface ManagedNodeRuntimeStatus {
     checkedAt: string;
 }
 
+interface NodeDownloadProxyView {
+    source: "instance" | "legacy_config" | "environment" | "direct" | string;
+    selection: string | null;
+    proxyKey: string | null;
+    protocol: string | null;
+    host: string | null;
+    port: number | null;
+    credentialId: string | null;
+    noProxy: string[];
+    legacyConfig: string | null;
+    environment: string | null;
+    direct: boolean;
+    instanceDefaultSelection: string | null;
+    approvedProxyKeys: string[];
+    allowDirect: boolean | null;
+    revision: number;
+    configError: string | null;
+}
+
+interface NodeDownloadProxyTestResult {
+    source: string;
+    proxyKey: string | null;
+    endpoint: string | null;
+    result: string;
+    httpStatus: number | null;
+    elapsedMs: number;
+    errorCode: string | null;
+}
+
 /**
  * task-1494 · 实例「MCP」工具页（资源区 · 工具组）。
  *
@@ -104,6 +133,17 @@ const nodeRuntimeLoading = ref(false);
 const nodeRuntimeSubmitting = ref(false);
 const nodeRuntimeInstallConfirmOpen = ref(false);
 const nodeRuntimeUninstallConfirmOpen = ref(false);
+const nodeProxy = ref<NodeDownloadProxyView | null>(null);
+const nodeProxyCause = ref<unknown>(null);
+const nodeProxySubmitting = ref(false);
+const nodeProxyTest = ref<NodeDownloadProxyTestResult | null>(null);
+const nodeProxyTestCause = ref<unknown>(null);
+const nodeProxyEntry = ref({
+    proxyKey: "",
+    url: "http://",
+    credentialId: "",
+    noProxy: "",
+});
 let nodeRuntimePollTimer: ReturnType<typeof setInterval> | null = null;
 
 const countLabel = computed(() =>
@@ -134,6 +174,23 @@ const nodeRuntimeVariant = computed<"default" | "outline" | "destructive">(() =>
     }
     return "outline";
 });
+
+function nodeProxySourceLabel(source: string): string {
+    if (source === "instance") {
+        return t("settings.downloadProxy.sourceInstance");
+    }
+    if (source === "legacy_config") {
+        return t("settings.downloadProxy.sourceLegacyConfig");
+    }
+    if (source === "environment") {
+        return t("settings.downloadProxy.sourceEnvironment");
+    }
+    return t("settings.downloadProxy.sourceDirect");
+}
+
+function nodeProxyEndpoint(view: NodeDownloadProxyView): string {
+    return view.host ? `${view.host}${view.port ? `:${view.port}` : ""}` : "—";
+}
 
 function transportLabel(transport: string): string {
     if (transport === "sse") return t("settings.instanceResources.mcp.transportSse");
@@ -281,6 +338,92 @@ async function loadCredentialOptions(): Promise<void> {
     }
 }
 
+async function loadNodeProxy(): Promise<void> {
+    if (!canManage.value) return;
+    nodeProxyCause.value = null;
+    try {
+        nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy`);
+        nodeProxyEntry.value = {
+            proxyKey: nodeProxy.value.proxyKey ?? "",
+            url: nodeProxy.value.host
+                ? `http://${nodeProxy.value.host}:${nodeProxy.value.port ?? 80}`
+                : "http://",
+            credentialId: nodeProxy.value.credentialId ?? "",
+            noProxy: nodeProxy.value.noProxy.join(", "),
+        };
+    } catch (cause) {
+        nodeProxyCause.value = cause;
+        logger.warn("Failed to load the Node download proxy", cause);
+    }
+}
+
+async function testNodeProxy(): Promise<void> {
+    if (nodeProxySubmitting.value) return;
+    nodeProxySubmitting.value = true;
+    nodeProxyTest.value = null;
+    nodeProxyTestCause.value = null;
+    try {
+        const urlValue = nodeProxyEntry.value.url.trim();
+        const body =
+            urlValue && urlValue !== "http://"
+                ? {
+                      host: new URL(urlValue).hostname,
+                      port: new URL(urlValue).port ? Number(new URL(urlValue).port) : 80,
+                      protocol: "http",
+                      credentialId: nodeProxyEntry.value.credentialId || null,
+                      noProxy: nodeProxyEntry.value.noProxy
+                          .split(/[,\s]+/)
+                          .map((value) => value.trim())
+                          .filter(Boolean),
+                  }
+                : {};
+        nodeProxyTest.value = await request<NodeDownloadProxyTestResult>(
+            `${NODE_RUNTIME_PATH}/proxy/test`,
+            { method: "POST", body: JSON.stringify(body) },
+        );
+    } catch (cause) {
+        nodeProxyTestCause.value = cause;
+    } finally {
+        nodeProxySubmitting.value = false;
+    }
+}
+
+function parseProxyUrl(raw: string): { host: string; port: number } {
+    const url = new URL(raw.trim());
+    const port = url.port ? Number(url.port) : 80;
+    return { host: url.hostname, port };
+}
+
+async function saveNodeProxyEntry(): Promise<void> {
+    if (nodeProxySubmitting.value) return;
+    nodeProxySubmitting.value = true;
+    nodeProxyCause.value = null;
+    try {
+        const endpoint = parseProxyUrl(nodeProxyEntry.value.url);
+        const noProxy = nodeProxyEntry.value.noProxy
+            .split(/[,\s]+/)
+            .map((value) => value.trim())
+            .filter(Boolean);
+        nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy/entry`, {
+            method: "PUT",
+            body: JSON.stringify({
+                proxyKey: nodeProxyEntry.value.proxyKey.trim(),
+                label: nodeProxyEntry.value.proxyKey.trim(),
+                protocol: "http",
+                host: endpoint.host,
+                port: endpoint.port,
+                credentialId: nodeProxyEntry.value.credentialId || null,
+                noProxy,
+            }),
+        });
+        toast.success(t("settings.downloadProxy.saved"));
+    } catch (cause) {
+        nodeProxyCause.value = cause;
+    } finally {
+        nodeProxySubmitting.value = false;
+    }
+}
+
 watch(
     [() => auth.isAuthenticated, canManage],
     ([authenticated, allowed]) => {
@@ -292,11 +435,14 @@ watch(
             loadCause.value = null;
             loading.value = false;
             nodeRuntimeLoading.value = false;
+            nodeProxy.value = null;
+            nodeProxyCause.value = null;
             return;
         }
         void load();
         void loadCredentialOptions();
         void loadNodeRuntime();
+        void loadNodeProxy();
     },
     { immediate: true },
 );
@@ -584,6 +730,200 @@ async function confirmDelete(): Promise<void> {
                                 · {{ nodeRuntime.errorDetail }}
                             </span>
                         </p>
+
+                        <section
+                            data-testid="instance-node-download-proxy"
+                            class="rounded-md border border-border p-3"
+                        >
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-medium">
+                                        {{ t("settings.downloadProxy.title") }}
+                                    </p>
+                                    <p class="mt-0.5 text-xs text-muted-foreground">
+                                        {{ t("settings.downloadProxy.scopeNote") }}
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    data-testid="instance-node-download-proxy-test"
+                                    :disabled="nodeProxySubmitting || !nodeProxy"
+                                    @click="testNodeProxy"
+                                >
+                                    <Loader2
+                                        v-if="nodeProxySubmitting"
+                                        class="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {{ t("settings.downloadProxy.test") }}
+                                </Button>
+                            </div>
+
+                            <p
+                                v-if="nodeProxyCause"
+                                data-testid="instance-node-download-proxy-error"
+                                class="mt-2 rounded-md border border-destructive/30 px-2 py-1 text-xs text-destructive"
+                            >
+                                {{ t("settings.instanceResources.actionFailed") }}
+                                <Button variant="ghost" size="sm" @click="loadNodeProxy">
+                                    {{ t("settings.errorSurface.retry") }}
+                                </Button>
+                            </p>
+                            <dl
+                                v-else-if="nodeProxy"
+                                class="mt-2 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs"
+                            >
+                                <dt class="text-muted-foreground">
+                                    {{ t("settings.downloadProxy.source") }}
+                                </dt>
+                                <dd data-testid="instance-node-download-proxy-source">
+                                    {{ nodeProxySourceLabel(nodeProxy.source) }}
+                                </dd>
+                                <dt class="text-muted-foreground">
+                                    {{ t("settings.downloadProxy.endpoint") }}
+                                </dt>
+                                <dd class="break-all font-mono">
+                                    {{ nodeProxyEndpoint(nodeProxy) }}
+                                </dd>
+                                <dt class="text-muted-foreground">
+                                    {{ t("settings.downloadProxy.credential") }}
+                                </dt>
+                                <dd class="break-all font-mono">
+                                    {{
+                                        nodeProxy.credentialId
+                                            ? credentialLabel(nodeProxy.credentialId)
+                                            : t("settings.downloadProxy.credentialNone")
+                                    }}
+                                </dd>
+                                <dt class="text-muted-foreground">
+                                    {{ t("settings.downloadProxy.noProxy") }}
+                                </dt>
+                                <dd class="break-all font-mono">
+                                    {{
+                                        nodeProxy.noProxy.length
+                                            ? nodeProxy.noProxy.join(" · ")
+                                            : t("settings.downloadProxy.noProxyNone")
+                                    }}
+                                </dd>
+                            </dl>
+
+                            <p
+                                v-if="nodeProxy?.configError"
+                                data-testid="instance-node-download-proxy-config-error"
+                                class="mt-2 text-xs text-destructive"
+                            >
+                                {{
+                                    t("settings.downloadProxy.configError", {
+                                        detail: nodeProxy.configError,
+                                    })
+                                }}
+                            </p>
+                            <p
+                                v-if="nodeProxy?.legacyConfig"
+                                class="mt-2 text-xs text-muted-foreground"
+                            >
+                                {{ t("settings.downloadProxy.legacyHint") }}
+                            </p>
+                            <p
+                                v-if="nodeProxyTest"
+                                data-testid="instance-node-download-proxy-test-result"
+                                class="mt-2 text-xs"
+                            >
+                                <template v-if="nodeProxyTest.result === 'direct'">
+                                    {{ t("settings.downloadProxy.testDirect") }}
+                                </template>
+                                <template v-else>
+                                    {{
+                                        t("settings.downloadProxy.testReachable", {
+                                            status: nodeProxyTest.httpStatus ?? "—",
+                                            ms: nodeProxyTest.elapsedMs,
+                                        })
+                                    }}
+                                </template>
+                            </p>
+                            <p
+                                v-if="nodeProxyTestCause"
+                                data-testid="instance-node-download-proxy-test-error"
+                                class="mt-2 text-xs text-destructive"
+                            >
+                                {{
+                                    t("settings.downloadProxy.testFailed", {
+                                        code: "NODE_PROXY_TEST_FAILED",
+                                    })
+                                }}
+                            </p>
+
+                            <form
+                                class="mt-3 grid gap-2 text-xs sm:grid-cols-2"
+                                data-testid="instance-node-download-proxy-form"
+                                @submit.prevent="saveNodeProxyEntry"
+                            >
+                                <label class="grid gap-1">
+                                    <span class="text-muted-foreground">
+                                        {{ t("settings.downloadProxy.entryKey") }}
+                                    </span>
+                                    <input
+                                        v-model="nodeProxyEntry.proxyKey"
+                                        class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                                        data-testid="instance-node-download-proxy-key"
+                                        required
+                                    />
+                                </label>
+                                <label class="grid gap-1">
+                                    <span class="text-muted-foreground">
+                                        {{ t("settings.downloadProxy.entryUrl") }}
+                                    </span>
+                                    <input
+                                        v-model="nodeProxyEntry.url"
+                                        class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                                        data-testid="instance-node-download-proxy-url"
+                                        required
+                                    />
+                                </label>
+                                <label class="grid gap-1">
+                                    <span class="text-muted-foreground">
+                                        {{ t("settings.downloadProxy.entryCredential") }}
+                                    </span>
+                                    <select
+                                        v-model="nodeProxyEntry.credentialId"
+                                        class="rounded-md border border-border bg-background px-2 py-1"
+                                        data-testid="instance-node-download-proxy-credential"
+                                    >
+                                        <option value="">
+                                            {{ t("settings.downloadProxy.credentialNone") }}
+                                        </option>
+                                        <option
+                                            v-for="credential in credentialOptions"
+                                            :key="credential.id"
+                                            :value="credential.id"
+                                        >
+                                            {{ credential.label }}
+                                        </option>
+                                    </select>
+                                </label>
+                                <label class="grid gap-1">
+                                    <span class="text-muted-foreground">
+                                        {{ t("settings.downloadProxy.entryNoProxy") }}
+                                    </span>
+                                    <input
+                                        v-model="nodeProxyEntry.noProxy"
+                                        class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                                        data-testid="instance-node-download-proxy-no-proxy"
+                                    />
+                                </label>
+                                <div class="sm:col-span-2">
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        data-testid="instance-node-download-proxy-save"
+                                        :disabled="nodeProxySubmitting"
+                                    >
+                                        {{ t("settings.downloadProxy.entrySubmit") }}
+                                    </Button>
+                                </div>
+                            </form>
+                        </section>
                     </CardContent>
                 </Card>
 

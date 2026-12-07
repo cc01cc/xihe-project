@@ -62,6 +62,25 @@ const runtime = {
     checkedAt: "2026-12-01T00:00:00Z",
 };
 
+const proxyView = {
+    source: "instance",
+    selection: "proxy:corp-out",
+    proxyKey: "corp-out",
+    protocol: "http",
+    host: "proxy.corp.test",
+    port: 8080,
+    credentialId: "cred-1",
+    noProxy: [".internal"],
+    legacyConfig: null,
+    environment: null,
+    direct: false,
+    instanceDefaultSelection: "proxy:corp-out",
+    approvedProxyKeys: ["corp-out"],
+    allowDirect: false,
+    revision: 1,
+    configError: null,
+};
+
 const catalog = {
     version: 1,
     updatedAt: "2026-12-01",
@@ -102,6 +121,21 @@ beforeEach(() => {
     mockedCredentials.mockResolvedValue({ credentials: [], count: 0 });
     mockedRequest.mockImplementation(async (path: string) => {
         if (path === "/instance/mcp/runtimes/node") return runtime as never;
+        if (path === "/instance/mcp/runtimes/node/proxy") return proxyView as never;
+        if (path === "/instance/mcp/runtimes/node/proxy/test") {
+            return {
+                source: "instance",
+                proxyKey: "corp-out",
+                endpoint: "proxy.corp.test:8080",
+                result: "reachable",
+                httpStatus: 200,
+                elapsedMs: 5,
+                errorCode: null,
+            } as never;
+        }
+        if (path === "/instance/mcp/runtimes/node/proxy/entry") {
+            return proxyView as never;
+        }
         if (path === "/instance/mcp/catalog") return catalog as never;
         throw new Error(`unexpected request: ${path}`);
     });
@@ -132,6 +166,53 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
                 String(path).endsWith("/runtimes/node/install"),
             ),
         ).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it("显示运行时下载代理的生效来源，测试结果不含凭据值", async () => {
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-testid="instance-node-download-proxy-source"]').text(),
+        ).toContain("实例配置");
+        await wrapper.find('[data-testid="instance-node-download-proxy-test"]').trigger("click");
+        await flushPromises();
+        const result = wrapper.find('[data-testid="instance-node-download-proxy-test-result"]');
+        expect(result.text()).toContain("200");
+        expect(wrapper.text()).not.toContain("cred-1");
+        wrapper.unmount();
+    });
+
+    it("保存代理条目走同一 registry 端点，并提交 host/port/凭据引用", async () => {
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        await wrapper.find('[data-testid="instance-node-download-proxy-key"]').setValue("corp-out");
+        await wrapper
+            .find('[data-testid="instance-node-download-proxy-url"]')
+            .setValue("http://proxy.corp.test:8080");
+        await wrapper.find('[data-testid="instance-node-download-proxy-form"]').trigger("submit");
+        await flushPromises();
+
+        const call = mockedRequest.mock.calls.find(([path]) =>
+            String(path).endsWith("/proxy/entry"),
+        );
+        expect(call).toBeTruthy();
+        const body = JSON.parse(String((call?.[1] as { body?: string } | undefined)?.body));
+        expect(body).toMatchObject({
+            proxyKey: "corp-out",
+            protocol: "http",
+            host: "proxy.corp.test",
+            port: 8080,
+        });
+        expect(body.credentialId).toBe("cred-1");
+        // The request carries the reference only; the test fixture never contains a plaintext.
+        expect(JSON.stringify(body)).not.toContain("proxy-secret");
         wrapper.unmount();
     });
 });

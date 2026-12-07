@@ -54,6 +54,7 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
     private final NodeRelease release;
     private final AuditLogger audit;
     private final NodeArchiveInstaller archiveInstaller;
+    private final NodeDownloadProxyResolver proxies;
     private final ReentrantLock installLock = new ReentrantLock();
     private volatile OperationProgress progress;
 
@@ -73,18 +74,19 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             @Value("${cp.mcp.node.win-x64.bytes:37762649}") long winX64Bytes,
             @Value("${cp.mcp.node.win-arm64.bytes:33802073}") long winArm64Bytes,
             AuditLogger audit,
-            ObjectMapper json) {
+            ObjectMapper json,
+            NodeDownloadProxyResolver proxies) {
         this(
                 resolveRoot(rootRaw),
                 NodeRelease.resolve(versionRaw, mirrorBaseRaw, archivePathRaw,
                         winX64Sha256, winArm64Sha256, winX64Bytes, winArm64Bytes),
                 audit,
                 json,
-                proxyRaw);
+                proxies);
     }
 
     NodeRuntimeManager(Path root, NodeRelease release, AuditLogger audit, ObjectMapper json) {
-        this(root, release, audit, json, "");
+        this(root, release, audit, json, null);
     }
 
     private NodeRuntimeManager(
@@ -92,12 +94,12 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             NodeRelease release,
             AuditLogger audit,
             ObjectMapper json,
-            String proxyRaw) {
+            NodeDownloadProxyResolver proxies) {
         this.root = root.toAbsolutePath().normalize();
         this.release = release;
         this.audit = audit;
-        this.archiveInstaller = new NodeArchiveInstaller(
-                release, json, NodeHttpSupport.newHttpClient(proxyRaw));
+        this.proxies = proxies;
+        this.archiveInstaller = new NodeArchiveInstaller(release, json);
     }
 
     @Override
@@ -174,9 +176,15 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             Files.createDirectories(staging);
             progress = new OperationProgress(STATE_DOWNLOADING, 0L, release.archiveBytes(),
                     null, null);
+            NodeDownloadProxyResolver.Decision proxy = proxies == null
+                    ? new NodeDownloadProxyResolver.Decision(
+                            NodeDownloadProxyResolver.SOURCE_DIRECT, "direct", null, null,
+                            null, 0, null, null, List.of())
+                    : proxies.resolve();
             Path archive = staging.resolve(release.archiveName());
-            archiveInstaller.download(archive, (state, downloaded, total) ->
-                    progress = new OperationProgress(state, downloaded, total, null, null));
+            archiveInstaller.download(archive, NodeHttpSupport.newHttpClient(proxy),
+                    (state, downloaded, total) ->
+                            progress = new OperationProgress(state, downloaded, total, null, null));
             progress = new OperationProgress(STATE_VERIFYING, release.archiveBytes(),
                     release.archiveBytes(), null, null);
             progress = new OperationProgress(STATE_INSTALLING, release.archiveBytes(),
@@ -206,6 +214,8 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                         AUDIT_RESOURCE, kind(),
                         "version=" + release.version() + " platform=" + release.platform()
                                 + " source=" + release.sourceKind()
+                                + " proxySource=" + proxy.source()
+                                + " proxyKey=" + proxy.proxyKey()
                                 + " archiveSha256=" + release.archiveSha256()
                                 + " bytes=" + installed.installedBytes());
             } catch (RuntimeException auditFailure) {

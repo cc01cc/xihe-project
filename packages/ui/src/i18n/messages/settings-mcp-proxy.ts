@@ -1,0 +1,103 @@
+/**
+ * task-1062 · settings 域分片（根键 `settings`），属 实例 MCP 运行时下载代理设置。
+ * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
+ * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
+ */
+export const i18nRoot = "settings";
+
+export const shardMessages = {
+    "zh-Hans": {
+        downloadProxy: {
+            title: "运行时下载代理",
+            scopeNote: "只影响 Node/MCP 运行时下载，不影响 Provider 或浏览器出口。",
+            source: "生效来源",
+            sourceInstance: "实例配置",
+            sourceLegacyConfig: "旧配置（cp.mcp.node.proxy）",
+            sourceEnvironment: "环境变量",
+            sourceDirect: "直连",
+            endpoint: "代理地址",
+            credential: "认证凭据",
+            credentialNone: "未引用凭据",
+            noProxy: "noProxy",
+            noProxyNone: "无",
+            test: "测试连接",
+            testing: "测试中…",
+            testDirect: "当前为直连，无需测试代理。",
+            testReachable: "代理可达（HTTP {status}，{ms} ms）",
+            testUnsupported: "当前下载链路只支持 http 代理；该协议暂不能测试。",
+            testFailed: "测试失败：{code}",
+            edit: "配置代理",
+            editTitle: "配置运行时下载代理",
+            editHint: "只写实例级代理策略；凭据只保存引用，不会回显值。",
+            defaultSelection: "默认选择",
+            defaultDirect: "直连",
+            approvedKeys: "批准的代理键",
+            approvedKeysHint: "逗号分隔 registry 键；只允许 node_download 类型。",
+            entryKey: "代理键（registry）",
+            entryKeyHint: "仅字母/数字/点/下划线/连字符；保存后作为引用键。",
+            entryUrl: "代理 URL",
+            entryUrlHint: "例如 http://proxy.corp.test:8080；当前下载链路只支持 http 代理。",
+            entryCredential: "认证凭据引用",
+            entryNoProxy: "noProxy",
+            entryNoProxyHint: "逗号分隔；支持域名后缀与 *。",
+            entrySubmit: "保存并设为默认",
+            allowDirect: "允许直连",
+            save: "保存",
+            saving: "保存中…",
+            saved: "运行时下载代理已保存",
+            saveFailed: "保存失败：{code}",
+            configError: "当前配置不可用：{detail}",
+            legacyHint: "旧配置只读展示；要修改请用上面的实例代理策略。",
+        },
+    },
+    en: {
+        downloadProxy: {
+            title: "Runtime download proxy",
+            scopeNote: "Affects Node/MCP runtime downloads only; not Provider or browser egress.",
+            source: "Effective source",
+            sourceInstance: "Instance configuration",
+            sourceLegacyConfig: "Legacy config (cp.mcp.node.proxy)",
+            sourceEnvironment: "Environment",
+            sourceDirect: "Direct",
+            endpoint: "Proxy endpoint",
+            credential: "Credential reference",
+            credentialNone: "No credential referenced",
+            noProxy: "noProxy",
+            noProxyNone: "None",
+            test: "Test connection",
+            testing: "Testing…",
+            testDirect: "Currently direct; there is no proxy to test.",
+            testReachable: "Proxy reachable (HTTP {status}, {ms} ms)",
+            testUnsupported:
+                "The download path currently supports http proxies only; this protocol cannot be tested.",
+            testFailed: "Test failed: {code}",
+            edit: "Configure proxy",
+            editTitle: "Configure runtime download proxy",
+            editHint:
+                "Writes only the instance proxy policy; credentials are stored as references and are never echoed.",
+            defaultSelection: "Default selection",
+            defaultDirect: "Direct",
+            approvedKeys: "Approved proxy keys",
+            approvedKeysHint:
+                "Comma-separated registry keys; only node_download entries are accepted.",
+            entryKey: "Registry proxy key",
+            entryKeyHint:
+                "Letters, digits, dot, underscore or hyphen only; becomes the reference key.",
+            entryUrl: "Proxy URL",
+            entryUrlHint:
+                "e.g. http://proxy.corp.test:8080; the download path supports http proxies only.",
+            entryCredential: "Credential reference",
+            entryNoProxy: "noProxy",
+            entryNoProxyHint: "Comma-separated; domain suffixes and * are supported.",
+            entrySubmit: "Save and set as default",
+            allowDirect: "Allow direct",
+            save: "Save",
+            saving: "Saving…",
+            saved: "Runtime download proxy saved",
+            saveFailed: "Save failed: {code}",
+            configError: "Current configuration is not usable: {detail}",
+            legacyHint:
+                "The legacy value is shown read-only; change the instance proxy policy above instead.",
+        },
+    },
+};

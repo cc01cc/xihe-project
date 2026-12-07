@@ -210,6 +210,12 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         KNOWN_GAPS.put("/api/v1/calendar/calendars/{}/events", "task-2021");
         KNOWN_GAPS.put("/api/v1/calendar/calendars/{}/break-glass", "task-2021");
 
+        // task-1990: the managed Node download proxy read/write/test surface is live in CP.
+        // task-2009 owns the OpenAPI window; remove these three entries when it lands.
+        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy", "task-1990");
+        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/entry", "task-1990");
+        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/test", "task-1990");
+
         // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path
         //      升级抓到的两条债（setWorkspaceAgentCap 轴错位、files/{fileId} 的 delete 残留）
