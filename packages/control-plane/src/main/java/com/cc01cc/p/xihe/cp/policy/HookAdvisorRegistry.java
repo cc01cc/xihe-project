@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Shape (stored on {@code agent_principals.hooks}, camelCase):
  * <pre>{@code
- * { "advisors": [ { "kind": "guard", "on": ["approval.requested"] } ] }
+ * { "advisors": [ { "kind": "guard", "on": ["approval.requested"], "enabled": true } ] }
  * }</pre>
  * Validation is one place — {@link #validateSubscriptions(JsonNode)} — shared by the create and
  * update write paths so the wire and the service can never disagree.
@@ -49,6 +49,14 @@ public class HookAdvisorRegistry {
             "run.context.assembled",
             "tool.surface.assembled",
             "skill.surface.assembled");
+
+    /**
+     * task-1912: the optional per-advisor opt-in. Absent means "disabled" for every guard event
+     * and "enabled" for the historical approval fact (the pre-existing behaviour must not
+     * regress); an explicit {@code false} always disables. This field only drives the durable
+     * subscription projection — it never changes which advisor kinds are registered.
+     */
+    public static final String ENABLED_FIELD = "enabled";
 
     private final List<HookAdvisor> advisors;
 
@@ -175,6 +183,10 @@ public class HookAdvisorRegistry {
             if (kind.isBlank()) {
                 throw invalid("hooks.advisors[].kind must be a non-empty string");
             }
+            JsonNode enabled = entry.get(ENABLED_FIELD);
+            if (enabled != null && !enabled.isNull() && !enabled.isBoolean()) {
+                throw invalid("hooks.advisors[].enabled must be boolean");
+            }
             JsonNode on = entry.path("on");
             if (!on.isArray() || on.isEmpty()) {
                 throw invalid("hooks.advisors[].on must be a non-empty array of action classes");
@@ -187,6 +199,54 @@ public class HookAdvisorRegistry {
             }
         }
         return hooks.deepCopy();
+    }
+
+    /**
+     * Whether one advisor declaration opts this event in.
+     *
+     * <p>Approval keeps its historical auto-enable when the field is absent; the three assembled
+     * guard events are opt-in (task-1924) and need an explicit {@code "enabled": true}. An explicit
+     * {@code false} always wins, so a single declaration can carry one enabled and one disabled
+     * action.</p>
+     */
+    public static boolean isEnabled(JsonNode hooks, String kind, String actionClass) {
+        if (hooks == null || kind == null || actionClass == null) {
+            return false;
+        }
+        for (JsonNode entry : hooks.path("advisors")) {
+            if (!kind.equals(entry.path("kind").asText(""))) {
+                continue;
+            }
+            if (!declares(entry, actionClass)) {
+                continue;
+            }
+            return isEnabled(entry, actionClass);
+        }
+        return false;
+    }
+
+    /** Same opt-in rule, read from the one advisor entry that declared this action class. */
+    public static boolean isEnabled(JsonNode advisorEntry, String actionClass) {
+        if (advisorEntry == null || actionClass == null || !advisorEntry.isObject()) {
+            return false;
+        }
+        if (!declares(advisorEntry, actionClass)) {
+            return false;
+        }
+        JsonNode enabled = advisorEntry.get(ENABLED_FIELD);
+        if (enabled != null && enabled.isBoolean()) {
+            return enabled.asBoolean();
+        }
+        return ACTION_APPROVAL_REQUESTED.equals(actionClass);
+    }
+
+    private static boolean declares(JsonNode advisorEntry, String actionClass) {
+        for (JsonNode action : advisorEntry.path("on")) {
+            if (actionClass.equals(action.asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static CpApiException invalid(String detail) {

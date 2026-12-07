@@ -419,6 +419,41 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         }
     }
 
+    /**
+     * task-1912: the opt-in is the declaration's own {@code enabled}, not a second API. Setting
+     * it on the assembled guard entry must flip the durable row; clearing it must cancel pending
+     * deliveries without touching the approval fact.
+     */
+    @Test
+    void anExplicitEnabledFlagTurnsAGuardSubscriptionOnAndOffWithoutATestRoute() {
+        fixture();
+        String on = "{\"advisors\":[{\"kind\":\"tool-guard\",\"on\":[\"tool.surface.assembled\"],"
+                + "\"enabled\":true}]}";
+        UUID principalId = createPrincipal("ToolGuardOptedIn", on);
+        bindToWorkspace(principalId);
+
+        assertEquals("true", subscriptionEnabled(principalId, "tool.surface.assembled"),
+                "an explicit enabled:true must survive the projection");
+
+        Map<String, Object> body = hooksBody(plainJson(
+                "{\"advisors\":[{\"kind\":\"tool-guard\","
+                        + "\"on\":[\"tool.surface.assembled\"],\"enabled\":false}]}"));
+        ResponseEntity<Map> response = patch(principalId, body, globalToken());
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+
+        assertEquals("false", subscriptionEnabled(principalId, "tool.surface.assembled"),
+                "turning the declaration off must disable the durable row");
+    }
+
+    private String subscriptionEnabled(UUID principalId, String eventType) {
+        return String.valueOf(jdbcTemplate.queryForMap("""
+                SELECT enabled
+                FROM trigger_subscriptions
+                WHERE owner_principal_kind = 'agent' AND owner_principal_id = ?
+                  AND event_type = ?
+                """, principalId, eventType).get("enabled"));
+    }
+
     // ---------------------------------------------------------------------------------------
     // fixtures / helpers
     // ---------------------------------------------------------------------------------------

@@ -336,7 +336,7 @@ public class PrincipalSettingsSupport {
                     workspaces.add(binding.getId().getWorkspaceId());
                 }
             }
-            java.util.Map<String, Set<String>> eventsByKind = principal == null
+            java.util.Map<String, java.util.Map<String, Boolean>> eventsByKind = principal == null
                     || principal.getDisabledAt() != null
                     ? java.util.Map.of() : advisorEvents(principal.getHooks());
             List<ExistingAdvice> existing = jdbc.query("""
@@ -358,24 +358,29 @@ public class PrincipalSettingsSupport {
                 String key = row.workspaceId() + "\u0000" + row.eventType() + "\u0000"
                         + row.advisorKind();
                 boolean desired = workspaces.contains(row.workspaceId())
-                        && eventsByKind.getOrDefault(row.advisorKind(), Set.of())
-                                .contains(row.eventType());
+                        && eventsByKind.getOrDefault(row.advisorKind(), java.util.Map.of())
+                                .containsKey(row.eventType());
                 if (desired) {
                     found.add(key);
-                    // task-1924: only the historical approval fact auto-enables. A guard event
-                    // starts disabled and stays disabled until the explicit lifecycle enable, so
-                    // a seed can never become product traffic through a reconcile.
-                    boolean autoEnable =
-                            HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED.equals(row.eventType());
-                    if (autoEnable && !row.enabled()) {
+                    // task-1912/1924: the declaration's own `enabled` decides. Absent means the
+                    // historical approval auto-enable, and every assembled guard event stays
+                    // disabled until the operator sets `enabled: true` on the advisor entry.
+                    boolean enabled = eventsByKind.getOrDefault(row.advisorKind(), java.util.Map.of())
+                            .getOrDefault(row.eventType(), Boolean.FALSE);
+                    if (enabled != row.enabled()) {
                         jdbc.update("""
                                 UPDATE trigger_subscriptions
-                                SET enabled = TRUE,
-                                    enabled_since = CURRENT_TIMESTAMP,
+                                SET enabled = ?,
+                                    enabled_since = CASE WHEN ? THEN CURRENT_TIMESTAMP
+                                                         ELSE enabled_since END,
                                     revision = revision + 1,
                                     updated_at = CURRENT_TIMESTAMP
                                 WHERE id = ?
-                                """, row.id());
+                                """, enabled, enabled, row.id());
+                        if (!enabled) {
+                            deliveries.cancelPendingForSubscription(row.id(),
+                                    "advice_hook_disabled");
+                        }
                     }
                 } else if (row.enabled()) {
                     jdbc.update("""
@@ -389,18 +394,22 @@ public class PrincipalSettingsSupport {
                 }
             }
             for (UUID workspaceId : workspaces) {
-                for (java.util.Map.Entry<String, Set<String>> entry : eventsByKind.entrySet()) {
-                    for (String eventType : entry.getValue()) {
+                for (java.util.Map.Entry<String, java.util.Map<String, Boolean>> entry
+                        : eventsByKind.entrySet()) {
+                    for (java.util.Map.Entry<String, Boolean> event : entry.getValue().entrySet()) {
+                        String eventType = event.getKey();
                         String key = workspaceId + "\u0000" + eventType + "\u0000" + entry.getKey();
                         if (!found.contains(key)) {
-                            insert(workspaceId, principalId, entry.getKey(), eventType);
+                            insert(workspaceId, principalId, entry.getKey(), eventType,
+                                    event.getValue());
                         }
                     }
                 }
             }
         }
 
-        private void insert(UUID workspaceId, UUID principalId, String kind, String eventType) {
+        private void insert(UUID workspaceId, UUID principalId, String kind, String eventType,
+                            boolean enabled) {
             ObjectNode actionSpec = mapper.createObjectNode();
             actionSpec.put("advisorKind", kind);
             jdbc.update("""
@@ -410,32 +419,35 @@ public class PrincipalSettingsSupport {
                         revision, created_by_principal_kind, created_by_principal_id
                     ) VALUES (?, ?, 'agent', ?, ?, '{}'::jsonb, 'advice',
                               'advise', ?::jsonb,
-                              CASE WHEN ? = 'approval.requested' THEN TRUE ELSE FALSE END,
+                              ?,
                               CURRENT_TIMESTAMP, 0, 'agent', ?)
                     ON CONFLICT DO NOTHING
                     """, UUID.randomUUID(), workspaceId, principalId, eventType,
-                    actionSpec.toString(), eventType, principalId);
+                    actionSpec.toString(), enabled, principalId);
         }
 
-        private static java.util.Map<String, Set<String>> advisorEvents(JsonNode hooks) {
+        private static java.util.Map<String, java.util.Map<String, Boolean>> advisorEvents(
+                JsonNode hooks) {
             if (hooks == null || !hooks.isObject()) {
                 return java.util.Map.of();
             }
-            java.util.Map<String, Set<String>> byKind = new java.util.LinkedHashMap<>();
+            java.util.Map<String, java.util.Map<String, Boolean>> byKind =
+                    new java.util.LinkedHashMap<>();
             for (JsonNode advisor : hooks.path("advisors")) {
                 String kind = advisor.path("kind").asText("").trim();
                 if (kind.isEmpty()) {
                     continue;
                 }
-                Set<String> events = new HashSet<>();
+                java.util.Map<String, Boolean> events = new java.util.LinkedHashMap<>();
                 for (JsonNode action : advisor.path("on")) {
                     String eventType = action.asText("");
                     if (HookAdvisorRegistry.ALLOWED_ACTION_CLASSES.contains(eventType)) {
-                        events.add(eventType);
+                        events.put(eventType,
+                                HookAdvisorRegistry.isEnabled(advisor, eventType));
                     }
                 }
                 if (!events.isEmpty()) {
-                    byKind.put(kind, Set.copyOf(events));
+                    byKind.put(kind, java.util.Map.copyOf(events));
                 }
             }
             return java.util.Map.copyOf(byKind);
