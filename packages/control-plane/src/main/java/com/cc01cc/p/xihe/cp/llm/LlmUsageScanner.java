@@ -3,7 +3,14 @@ package com.cc01cc.p.xihe.cp.llm;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CoderResult;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 /**
  * Extracts provider usage from the raw response while the bytes are relayed byte-for-byte
@@ -90,6 +97,7 @@ public final class LlmUsageScanner {
 
         private final String shape;
         private final ObjectMapper mapper;
+        private final Utf8StreamDecoder decoder = new Utf8StreamDecoder();
         private final StringBuilder line = new StringBuilder();
         private LlmUsage latest = LlmUsage.EMPTY;
 
@@ -100,9 +108,12 @@ public final class LlmUsageScanner {
 
         /** Feed forwarded bytes; parsing failures are ignored (usage is best-effort, never fatal). */
         public void feed(byte[] buffer, int offset, int length) {
-            String chunk = new String(buffer, offset, length, StandardCharsets.UTF_8);
-            for (int i = 0; i < chunk.length(); i++) {
-                char c = chunk.charAt(i);
+            consume(decoder.feed(buffer, offset, length));
+        }
+
+        private void consume(String text) {
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
                 if (c == '\n') {
                     consumeLine();
                 } else if (c != '\r') {
@@ -113,6 +124,7 @@ public final class LlmUsageScanner {
 
         /** Flush any trailing partial line (a non-SSE body arrives as one unterminated blob). */
         public void finish() {
+            consume(decoder.finish());
             if (line.length() > 0) {
                 consumeLine();
             }
@@ -146,6 +158,69 @@ public final class LlmUsageScanner {
                 }
             } catch (Exception ignored) {
                 // best-effort: a non-JSON data line is not a usage carrier
+            }
+        }
+    }
+
+    /**
+     * Incremental UTF-8 decoder. A chunk may end in the middle of a multi-byte code point, so the
+     * unconsumed tail is carried into the next {@link #feed(byte[], int, int)} call.
+     */
+    static final class Utf8StreamDecoder {
+
+        private final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+        private byte[] pending = new byte[0];
+
+        String feed(byte[] buffer, int offset, int length) {
+            Objects.checkFromIndexSize(offset, length, buffer.length);
+            ByteBuffer input = inputWithPending(buffer, offset, length);
+            CharBuffer output = CharBuffer.allocate(input.remaining() + 1);
+            CoderResult result = decoder.decode(input, output, false);
+            throwIfError(result);
+            pending = remainingBytes(input);
+            output.flip();
+            return output.toString();
+        }
+
+        String finish() {
+            ByteBuffer input = inputWithPending(new byte[0], 0, 0);
+            CharBuffer output = CharBuffer.allocate(input.remaining() + 1);
+            CoderResult result = decoder.decode(input, output, true);
+            throwIfError(result);
+            result = decoder.flush(output);
+            throwIfError(result);
+            pending = remainingBytes(input);
+            output.flip();
+            return output.toString();
+        }
+
+        private ByteBuffer inputWithPending(byte[] buffer, int offset, int length) {
+            if (pending.length == 0) {
+                return ByteBuffer.wrap(buffer, offset, length);
+            }
+            ByteBuffer input = ByteBuffer.allocate(pending.length + length);
+            input.put(pending);
+            input.put(buffer, offset, length);
+            input.flip();
+            return input;
+        }
+
+        private static byte[] remainingBytes(ByteBuffer input) {
+            byte[] remaining = new byte[input.remaining()];
+            input.get(remaining);
+            return remaining;
+        }
+
+        private static void throwIfError(CoderResult result) {
+            if (!result.isError()) {
+                return;
+            }
+            try {
+                result.throwException();
+            } catch (CharacterCodingException e) {
+                throw new IllegalStateException("Unexpected UTF-8 decoding failure", e);
             }
         }
     }

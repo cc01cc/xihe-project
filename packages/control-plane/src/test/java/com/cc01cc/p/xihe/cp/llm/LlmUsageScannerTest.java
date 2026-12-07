@@ -121,6 +121,56 @@ class LlmUsageScannerTest {
         assertEquals(4L, scanner.latest().outputTokens());
     }
 
+    @Test
+    void streamScannerDecodesEveryUtf8ByteBoundary() {
+        String text = "data: {\"note\":\"中🙂é\",\"usage\":"
+                + "{\"prompt_tokens\":11,\"completion_tokens\":22}}\n\n";
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        LlmUsageScanner.StreamScanner whole = new LlmUsageScanner.StreamScanner("chat-completions", mapper);
+        feed(whole, text);
+        whole.finish();
+        assertEquals(11L, whole.latest().inputTokens());
+        for (int split = 1; split < bytes.length; split++) {
+            LlmUsageScanner.Utf8StreamDecoder decoder = new LlmUsageScanner.Utf8StreamDecoder();
+            String decoded = decoder.feed(bytes, 0, split)
+                    + decoder.feed(bytes, split, bytes.length - split)
+                    + decoder.finish();
+            assertEquals(text, decoded, "decoded split at byte " + split);
+            LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("chat-completions", mapper);
+            scanner.feed(bytes, 0, split);
+            scanner.feed(bytes, split, bytes.length - split);
+            scanner.finish();
+            assertEquals(11L, scanner.latest().inputTokens(), "split at byte " + split);
+            assertEquals(22L, scanner.latest().outputTokens(), "split at byte " + split);
+        }
+    }
+
+    @Test
+    void utf8DecoderPreservesMultibyteCharactersAcrossEveryByteBoundary() {
+        String text = "ASCII|中|🙂|é|终";
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        for (int split = 1; split < bytes.length; split++) {
+            LlmUsageScanner.Utf8StreamDecoder decoder = new LlmUsageScanner.Utf8StreamDecoder();
+            String first = decoder.feed(bytes, 0, split);
+            String second = decoder.feed(bytes, split, bytes.length - split);
+            assertEquals(text, first + second + decoder.finish(), "split at byte " + split);
+        }
+    }
+
+    @Test
+    void streamScannerDecodesOneByteChunks() {
+        String text = "data: {\"note\":\"中🙂é\",\"usage\":"
+                + "{\"prompt_tokens\":31,\"completion_tokens\":41}}\n\n";
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("chat-completions", mapper);
+        for (int i = 0; i < bytes.length; i++) {
+            scanner.feed(bytes, i, 1);
+        }
+        scanner.finish();
+        assertEquals(31L, scanner.latest().inputTokens());
+        assertEquals(41L, scanner.latest().outputTokens());
+    }
+
     private void feed(LlmUsageScanner.StreamScanner scanner, String text) {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         scanner.feed(bytes, 0, bytes.length);

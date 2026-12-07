@@ -53,31 +53,83 @@ public final class McpProxyProtocol {
     }
 
     public String unwrapSseToJson(String body) {
-        if (body == null || body.isBlank() || !body.stripLeading().startsWith("data:")) {
+        if (body == null || body.isBlank()) {
             return body;
         }
         String candidate = null;
-        for (String line : body.split("\n")) {
-            String trimmed = line.trim();
-            if (!trimmed.startsWith("data:")) {
+        StringBuilder eventData = new StringBuilder();
+        boolean eventHasData = false;
+        boolean sawSseField = false;
+        boolean sawCompleteEvent = false;
+        int lineStart = 0;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c != '\n' && c != '\r') {
                 continue;
             }
-            String payload = trimmed.substring("data:".length()).trim();
-            if (payload.isEmpty()) {
+            String line = body.substring(lineStart, i);
+            if (c == '\r' && i + 1 < body.length() && body.charAt(i + 1) == '\n') {
+                i++;
+            }
+            lineStart = i + 1;
+            if (line.isEmpty()) {
+                sawCompleteEvent |= eventHasData;
+                candidate = parseEventData(eventData, eventHasData, candidate);
+                eventData.setLength(0);
+                eventHasData = false;
                 continue;
             }
-            try {
-                JsonNode node = objectMapper.readTree(payload);
-                if (node.has("result") || node.has("error")) {
-                    candidate = payload;
+            if (line.charAt(0) == ':') {
+                sawSseField = true;
+                continue;
+            }
+            int colon = line.indexOf(':');
+            String field = colon < 0 ? line : line.substring(0, colon);
+            String value = colon < 0 ? "" : line.substring(colon + 1);
+            if (!value.isEmpty() && value.charAt(0) == ' ') {
+                value = value.substring(1);
+            }
+            switch (field) {
+                case "data" -> {
+                    sawSseField = true;
+                    if (eventHasData) {
+                        eventData.append('\n');
+                    }
+                    eventData.append(value);
+                    eventHasData = true;
                 }
-            } catch (Exception e) {
-                logger.debug("Ignoring non-JSON SSE data line: {}", e.getMessage());
+                case "event", "id", "retry" -> sawSseField = true;
+                default -> {
+                    // Unknown SSE fields are ignored by the EventSource processing model.
+                }
             }
         }
         if (candidate == null) {
-            logger.warn("SSE response without a JSON-RPC result/error payload; returning raw body");
+            if (sawSseField && sawCompleteEvent) {
+                logger.warn("SSE response without a JSON-RPC result/error payload; returning raw body");
+            } else {
+                logger.debug("Response is not a complete SSE event; returning raw body");
+            }
             return body;
+        }
+        return candidate;
+    }
+
+    private String parseEventData(StringBuilder eventData, boolean eventHasData, String candidate) {
+        if (!eventHasData) {
+            return candidate;
+        }
+        String payload = eventData.toString();
+        if (payload.isBlank()) {
+            return candidate;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(payload);
+            if (node.isObject() && (node.has("result") || node.has("error"))) {
+                return payload;
+            }
+        } catch (Exception e) {
+            logger.debug("Ignoring non-JSON SSE event data: {}", e.getMessage());
         }
         return candidate;
     }
