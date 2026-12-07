@@ -2,8 +2,12 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Check } from "@lucide/vue";
-import type { CalendarSubscription, CalendarSubscriptionGroup } from "./calendarIdentity";
-import { identityDotClass } from "./calendarIdentity";
+import {
+    CALENDAR_SUBSCRIPTION_GROUPS,
+    timeVisibilityLabelKey,
+    type CalendarSubscription,
+    type CalendarSubscriptionGroup,
+} from "./calendarSubscriptions";
 
 const { t } = useI18n();
 
@@ -11,10 +15,10 @@ const props = defineProps<{
     subscriptions: CalendarSubscription[];
 }>();
 const emit = defineEmits<{
-    "toggle-subscription": [key: string];
+    "toggle-subscription": [calendarId: string];
 }>();
 
-const GROUPS: readonly CalendarSubscriptionGroup[] = ["personal", "agent", "member"];
+const GROUPS: readonly CalendarSubscriptionGroup[] = CALENDAR_SUBSCRIPTION_GROUPS;
 const groupedSubscriptions = computed(() =>
     GROUPS.map((group) => ({
         group,
@@ -24,7 +28,7 @@ const groupedSubscriptions = computed(() =>
 );
 
 function toggle(subscription: CalendarSubscription): void {
-    emit("toggle-subscription", subscription.identity.key);
+    emit("toggle-subscription", subscription.calendarId);
 }
 </script>
 
@@ -42,11 +46,19 @@ function toggle(subscription: CalendarSubscription): void {
             <div v-else class="mt-1 space-y-0.5">
                 <button
                     v-for="subscription in item.rows"
-                    :key="subscription.identity.key"
+                    :key="subscription.calendarId"
                     type="button"
                     class="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :aria-pressed="subscription.visible"
-                    :data-testid="`calendar-source-${subscription.identity.key}`"
+                    :aria-label="
+                        t('workspaceNav.calendarSidebar.subscriptionToggleLabel', {
+                            name: subscription.name,
+                            visibility: t(timeVisibilityLabelKey(subscription.timeVisibility)),
+                        })
+                    "
+                    :data-testid="`calendar-source-${subscription.calendarId}`"
+                    :data-calendar-id="subscription.calendarId"
+                    :data-time-visibility="subscription.timeVisibility"
                     @click="toggle(subscription)"
                 >
                     <span
@@ -59,18 +71,12 @@ function toggle(subscription: CalendarSubscription): void {
                     >
                         <Check v-if="subscription.visible" class="size-3" aria-hidden="true" />
                     </span>
+                    <span class="min-w-0 flex-1 truncate">{{ subscription.name }}</span>
                     <span
-                        class="size-2 shrink-0 rounded-full"
-                        :class="identityDotClass(subscription.identity)"
-                        aria-hidden="true"
-                    />
-                    <span class="min-w-0 flex-1 truncate">
-                        {{
-                            subscription.identity.label ??
-                            t("workspaceNav.calendarSidebar.identityFallback", {
-                                id: subscription.identity.id.slice(0, 8),
-                            })
-                        }}
+                        class="shrink-0 rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground"
+                        :data-testid="`calendar-source-visibility-${subscription.calendarId}`"
+                    >
+                        {{ t(timeVisibilityLabelKey(subscription.timeVisibility)) }}
                     </span>
                 </button>
             </div>

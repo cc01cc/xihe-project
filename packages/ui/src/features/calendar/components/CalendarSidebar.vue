@@ -14,7 +14,7 @@ import {
 import CalendarMiniMonth from "./CalendarMiniMonth.vue";
 import CalendarSubscriptionList from "./CalendarSubscriptionList.vue";
 import type { CalendarBusyBlock } from "./calendarTypes";
-import type { CalendarSubscription } from "./calendarIdentity";
+import type { CalendarSubscription, CalendarMemberFilter } from "./calendarSubscriptions";
 
 const { t } = useI18n();
 
@@ -25,12 +25,15 @@ const props = defineProps<{
     busyError: string;
     busyWindowLabel: string;
     subscriptions: CalendarSubscription[];
+    members: CalendarMemberFilter;
+    memberOptions: { principalId: string; label: string }[];
     newEventLabel?: string;
 }>();
 const emit = defineEmits<{
     selectDate: [date: Date];
     newEvent: [];
-    "toggle-subscription": [key: string];
+    "toggle-subscription": [calendarId: string];
+    "toggle-member": [principalId: string];
 }>();
 
 const sourcesOpen = ref(false);
@@ -38,6 +41,13 @@ const sourcesOpen = ref(false);
 
 <template>
     <aside class="flex min-w-0 flex-col gap-2 lg:gap-4" data-testid="calendar-sidebar">
+        <div class="hidden lg:block">
+            <CalendarMiniMonth
+                :anchor="anchor"
+                :busy-blocks="busyBlocks"
+                @select="emit('selectDate', $event)"
+            />
+        </div>
         <Button
             class="w-full justify-start"
             size="sm"
@@ -83,6 +93,35 @@ const sourcesOpen = ref(false);
                             :subscriptions="subscriptions"
                             @toggle-subscription="emit('toggle-subscription', $event)"
                         />
+                        <section class="mt-3" data-testid="calendar-member-filter">
+                            <h3 class="text-[11px] font-medium text-muted-foreground">
+                                {{ t("workspaceNav.calendarSidebar.memberFilterTitle") }}
+                            </h3>
+                            <p
+                                v-if="memberOptions.length === 0"
+                                class="mt-1 text-[11px] text-muted-foreground"
+                            >
+                                {{ t("workspaceNav.calendarSidebar.memberFilterEmpty") }}
+                            </p>
+                            <div v-else class="mt-1 flex flex-wrap gap-1">
+                                <button
+                                    v-for="option in memberOptions"
+                                    :key="option.principalId"
+                                    type="button"
+                                    class="rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :class="
+                                        members.includes(option.principalId)
+                                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                            : 'border-border text-muted-foreground hover:bg-muted'
+                                    "
+                                    :aria-pressed="members.includes(option.principalId)"
+                                    :data-testid="`calendar-member-${option.principalId}`"
+                                    @click="emit('toggle-member', option.principalId)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
+                        </section>
                         <p v-if="busyLoading" class="mt-1 text-[11px] text-muted-foreground">
                             {{ t("workspaceNav.calendarSidebar.teamLoading") }}
                         </p>
@@ -95,14 +134,6 @@ const sourcesOpen = ref(false);
                     </div>
                 </SheetContent>
             </Sheet>
-        </div>
-
-        <div class="hidden lg:block">
-            <CalendarMiniMonth
-                :anchor="anchor"
-                :busy-blocks="busyBlocks"
-                @select="emit('selectDate', $event)"
-            />
         </div>
 
         <section
@@ -118,6 +149,32 @@ const sourcesOpen = ref(false);
                     @toggle-subscription="emit('toggle-subscription', $event)"
                 />
             </div>
+            <section class="mt-3" data-testid="calendar-member-filter-desktop">
+                <h3 class="text-[11px] font-medium text-muted-foreground">
+                    {{ t("workspaceNav.calendarSidebar.memberFilterTitle") }}
+                </h3>
+                <p v-if="memberOptions.length === 0" class="mt-1 text-[11px] text-muted-foreground">
+                    {{ t("workspaceNav.calendarSidebar.memberFilterEmpty") }}
+                </p>
+                <div v-else class="mt-1 flex flex-wrap gap-1">
+                    <button
+                        v-for="option in memberOptions"
+                        :key="option.principalId"
+                        type="button"
+                        class="rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            members.includes(option.principalId)
+                                ? 'border-selected-indicator bg-selected-bg text-selected-fg'
+                                : 'border-border text-muted-foreground hover:bg-muted'
+                        "
+                        :aria-pressed="members.includes(option.principalId)"
+                        :data-testid="`calendar-member-desktop-${option.principalId}`"
+                        @click="emit('toggle-member', option.principalId)"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+            </section>
             <p class="mt-2 text-[11px] leading-snug text-muted-foreground">
                 {{ t("workspaceNav.calendarSidebar.availabilityHint") }}
             </p>

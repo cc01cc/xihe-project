@@ -8,7 +8,11 @@ import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
-import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
+import {
+    presentCauseError,
+    presentLocalError,
+    type ErrorPresentation,
+} from "../../../lib/errorMessages";
 import CalendarEventCard from "../components/CalendarEventCard.vue";
 import CalendarEventForm from "../components/CalendarEventForm.vue";
 import CalendarEventList from "../components/CalendarEventList.vue";
@@ -29,12 +33,15 @@ import {
 import {
     CALENDAR_STATUSES,
     CALENDAR_STATUS_LABEL_KEYS,
-    mergeCalendarSubscriptions,
     parseStatusQuery,
     statusQueryValue,
-    visibleForSubscriptions,
-    type CalendarSubscription,
 } from "../components/calendarIdentity";
+import {
+    cachedCalendarUserId,
+    createCalendarSubscriptionController,
+    filterCalendarEvents,
+    requestCalendars,
+} from "../components/calendarSubscriptions";
 import {
     addCalendarDays,
     buildCalendarDayLayout,
@@ -84,21 +91,28 @@ const busyBlocks = ref<CalendarBusyBlock[]>([]);
 const busyLoading = ref(false);
 const busyError = ref("");
 const statusFilter = ref<CalendarStatus[]>(parseStatusQuery(route.query.status));
-const subscriptions = ref<CalendarSubscription[]>([]);
+const subscriptionState = createCalendarSubscriptionController({
+    query: () => route.query,
+    replaceQuery: (query) => {
+        void router.replace({ query });
+    },
+    userId: cachedCalendarUserId,
+    workspaceId: () => workspaceId.value || null,
+});
+const { subscriptions, memberFilter, selectedCalendarId, memberOptions } = subscriptionState;
 let loadSequence = 0;
 let busySequence = 0;
 const focusTarget = computed(() => parseFocusTarget(route.query));
 const focusedCalendarId = computed(() => focusIdFor(focusTarget.value, "calendar"));
 
 const visibleEvents = computed(() =>
-    events.value.filter(
-        (event) =>
-            visibleForSubscriptions(event, subscriptions.value) &&
-            (statusFilter.value.length === 0 || statusFilter.value.includes(event.status)),
-    ),
+    filterCalendarEvents({
+        events: events.value,
+        subscriptions: subscriptions.value,
+        members: memberFilter.value,
+        statuses: statusFilter.value,
+    }),
 );
-const visibleBusyBlocks = computed(() => busyBlocks.value);
-
 function initialAnchorDate(): Date {
     const requested = String(route.query.anchor ?? "").trim();
     const parsed = requested ? new Date(`${requested}T00:00:00`) : null;
@@ -347,52 +361,58 @@ async function load(): Promise<void> {
         await calendarFocus.resolve();
         if (sequence !== loadSequence) return;
         const view = activeView.value;
-        const loaded = await requestCalendarEvents(view, windowFor(view));
+        const [loaded, loadedCalendars] = await Promise.all([
+            requestCalendarEvents(view, windowFor(view)),
+            requestCalendars(headers()),
+        ]);
         if (sequence !== loadSequence) return;
+        if (subscriptionState.hydrate(loadedCalendars, loaded).missingCalendarId) {
+            events.value = [];
+            error.value = presentLocalError(t("workspaceNav.calendarPage.eventCalendarMissing"));
+            return;
+        }
         events.value = loaded;
-        subscriptions.value = mergeCalendarSubscriptions(subscriptions.value, loaded);
         calendarFocus.applyLoaded(loaded);
         syncActualSelection();
-        if (
-            selectedGridEventId.value &&
-            !events.value.some((event) => event.id === selectedGridEventId.value)
-        ) {
+        if (!events.value.some((event) => event.id === selectedGridEventId.value))
             selectedGridEventId.value = "";
-        }
     } catch (cause) {
         if (sequence !== loadSequence) return;
         events.value = [];
+        subscriptions.value = [];
         error.value = presentCauseError(t, cause, t("workspaceNav.calendarPage.loadFailed"));
     } finally {
         if (sequence === loadSequence) loading.value = false;
     }
 }
 
-function toggleSubscription(key: string): void {
-    const subscription = subscriptions.value.find((item) => item.identity.key === key);
-    if (subscription) subscription.visible = !subscription.visible;
+function toggleSubscription(calendarId: string): void {
+    subscriptionState.toggleSubscription(calendarId);
 }
 
-function toggleStatus(status: string): void {
-    const typed = status as CalendarStatus;
-    const next = statusFilter.value.includes(typed)
-        ? statusFilter.value.filter((item) => item !== typed)
-        : [...statusFilter.value, typed];
+function toggleMember(principalId: string): void {
+    subscriptionState.toggleMember(principalId);
+}
+function commitStatus(next: CalendarStatus[]): void {
     statusFilter.value = next;
-    const query = { ...route.query };
-    const value = statusQueryValue(next);
-    if (value) query.status = value;
-    else delete query.status;
-    void router.replace({ query });
-}
-
-function toggleProposedOnly(): void {
-    statusFilter.value = statusFilter.value.includes("proposed") ? [] : ["proposed"];
     const query = { ...route.query };
     const value = statusQueryValue(statusFilter.value);
     if (value) query.status = value;
     else delete query.status;
     void router.replace({ query });
+}
+
+function toggleStatus(status: string): void {
+    const typed = status as CalendarStatus;
+    commitStatus(
+        statusFilter.value.includes(typed)
+            ? statusFilter.value.filter((item) => item !== typed)
+            : [...statusFilter.value, typed],
+    );
+}
+
+function toggleProposedOnly(): void {
+    commitStatus(statusFilter.value.includes("proposed") ? [] : ["proposed"]);
 }
 
 async function loadBusy(): Promise<void> {
@@ -442,8 +462,9 @@ async function createEvent(input: CalendarEventInput): Promise<void> {
             method: "POST",
             headers: headers(),
             body: JSON.stringify({
-                workspaceId: workspaceId.value || null,
                 ...input,
+                workspaceId: workspaceId.value || null,
+                calendarId: selectedCalendarId.value || null,
             }),
         });
         formOpen.value = false;
@@ -507,11 +528,8 @@ watch([workspaceId, activeView, scheduleLayout, actualLayout, anchorDate], () =>
 watch(focusedCalendarId, async (focusedId, previousId) => {
     if (focusedId === previousId) return;
     selectedGridEventId.value = "";
-    if (!focusedId) {
-        calendarFocus.reset();
-        return;
-    }
-    await calendarFocus.resolve();
+    if (!focusedId) calendarFocus.reset();
+    else await calendarFocus.resolve();
 });
 
 onMounted(() => {
@@ -576,8 +594,11 @@ onMounted(() => {
                 :busy-error="busyError"
                 :busy-window-label="busyWindowLabel"
                 :subscriptions="subscriptions"
+                :members="memberFilter"
+                :member-options="memberOptions"
                 @select-date="selectDate"
                 @new-event="openForm"
+                @toggle-member="toggleMember"
                 :new-event-label="
                     activeView === 'actual'
                         ? t('workspaceNav.calendarPage.addActual')
@@ -688,7 +709,7 @@ onMounted(() => {
                         >
                             <CalendarWeekView
                                 :events="visibleEvents"
-                                :busy-blocks="visibleBusyBlocks"
+                                :busy-blocks="busyBlocks"
                                 :anchor="anchorDate"
                                 @select="selectGridEventAt"
                             />
@@ -826,7 +847,7 @@ onMounted(() => {
                         >
                             <CalendarWeekView
                                 :events="visibleEvents"
-                                :busy-blocks="visibleBusyBlocks"
+                                :busy-blocks="busyBlocks"
                                 :anchor="anchorDate"
                                 mode="actual"
                                 @select="selectGridEventAt"

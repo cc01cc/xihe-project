@@ -9,6 +9,39 @@ export type CalendarAvailability = "free" | "busy" | "tentative";
 export type CalendarDisturbance = "silent" | "async" | "urgent" | "live";
 export type CalendarAgentQuestionPolicy = "allowed" | "async_only" | "blocked";
 export type CalendarVisibility = "private" | "workspace";
+export type CalendarTimeVisibility = "none" | "busy_only" | "time_title" | "full_details";
+
+export interface CalendarVisibilityProjection {
+    timeVisibility: CalendarTimeVisibility;
+    details?: {
+        title?: boolean;
+        description?: boolean;
+        participants?: boolean;
+        refs?: boolean;
+        conclusion?: boolean;
+    };
+    management?: {
+        readDetails?: boolean;
+        writeEvents?: boolean;
+        manage?: boolean;
+        cancel?: boolean;
+    };
+    audiences?: string[];
+    explicitPrincipals?: string[];
+}
+
+export interface CalendarListEntry {
+    id: string;
+    name: string;
+    ownerPrincipalKind: "human" | "agent";
+    ownerPrincipalId: string;
+    workspaceId: string | null;
+    accessGroup: "mine" | "agent" | "member";
+    effectiveVisibility: CalendarVisibilityProjection;
+    writeEvents: boolean;
+    defaultCalendar: boolean;
+    status?: "active" | "archived";
+}
 
 export interface CalendarParticipant {
     type: "human" | "agent";
@@ -24,6 +57,7 @@ export interface CalendarRef {
 export interface CalendarEventRow {
     id: string;
     workspaceId: string | null;
+    calendarId?: string;
     ownerUserId: string;
     creatorType: "human" | "agent";
     createdByUserId: string | null;
@@ -39,6 +73,7 @@ export interface CalendarEventRow {
     disturbance: CalendarDisturbance;
     agentQuestionPolicy: CalendarAgentQuestionPolicy;
     visibility: CalendarVisibility;
+    effectiveVisibility?: CalendarVisibilityProjection;
     occurrenceKey: string;
     participants: CalendarParticipant[];
     refs: CalendarRef[];
@@ -55,6 +90,7 @@ export interface CalendarEventRow {
 }
 
 export interface CalendarEventInput {
+    calendarId?: string | null;
     view: CalendarViewKind;
     title: string;
     description: string | null;

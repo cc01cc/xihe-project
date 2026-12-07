@@ -5,7 +5,7 @@ import CalendarView from "../../pages/CalendarView.vue";
 import { i18n } from "../../../../i18n";
 import { request } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
-import type { CalendarEventRow } from "../calendarTypes";
+import type { CalendarEventRow, CalendarListEntry } from "../calendarTypes";
 
 const routeState = vi.hoisted(() => ({
     query: {} as Record<string, string>,
@@ -43,6 +43,7 @@ function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
     return {
         id: "evt-1",
         workspaceId: "ws-1",
+        calendarId: "cal-1",
         ownerUserId: "user-1",
         creatorType: "human",
         createdByUserId: "user-1",
@@ -58,6 +59,7 @@ function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
         disturbance: "async",
         agentQuestionPolicy: "allowed",
         visibility: "private",
+        effectiveVisibility: { timeVisibility: "full_details" },
         occurrenceKey: "weekly:2026-12-02",
         participants: [{ type: "human", id: "user-1", label: "owner" }],
         refs: [],
@@ -73,6 +75,48 @@ function event(overrides: Partial<CalendarEventRow> = {}): CalendarEventRow {
         updatedAt: "2026-12-01T00:00:00Z",
         ...overrides,
     };
+}
+
+function calendar(
+    overrides: Partial<CalendarListEntry> & Pick<CalendarListEntry, "id">,
+): CalendarListEntry {
+    return {
+        id: overrides.id,
+        name: "产品日历",
+        ownerPrincipalKind: "human",
+        ownerPrincipalId: "user-1",
+        workspaceId: "ws-1",
+        accessGroup: "mine",
+        effectiveVisibility: { timeVisibility: "full_details" },
+        writeEvents: true,
+        defaultCalendar: true,
+        status: "active",
+        ...overrides,
+    };
+}
+
+function calendarsResponse(...rows: CalendarListEntry[]): { calendars: CalendarListEntry[] } {
+    return {
+        calendars: rows.map((row) =>
+            i18n.global.locale.value === "en"
+                ? Object.assign(row, { name: "Product calendar" })
+                : row,
+        ),
+    };
+}
+
+function calendarFor(eventRow: CalendarEventRow): CalendarListEntry {
+    const isAgent = eventRow.creatorType === "agent";
+    return calendar({
+        id: eventRow.calendarId ?? "cal-1",
+        name: isAgent ? "Agent 日历" : "产品日历",
+        ownerPrincipalKind: isAgent ? "agent" : "human",
+        ownerPrincipalId: isAgent
+            ? (eventRow.createdByAgentPrincipalId ?? "agent-1")
+            : eventRow.ownerUserId,
+        accessGroup: isAgent ? "agent" : "mine",
+        effectiveVisibility: eventRow.effectiveVisibility,
+    });
 }
 
 function identityVariables(element: { attributes(name: string): string | undefined }) {
@@ -96,6 +140,10 @@ async function mountView(options: { attach?: boolean } = {}): Promise<VueWrapper
 
 beforeEach(() => {
     vi.clearAllMocks();
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+        const key = localStorage.key(index);
+        if (key?.startsWith("xihe-calendar-subscriptions:")) localStorage.removeItem(key);
+    }
     replaceSpy.mockClear();
     i18n.global.locale.value = "zh-Hans";
     setRouteQuery({ workspaceId: "ws-1" });
@@ -120,12 +168,19 @@ beforeEach(() => {
                 ],
             };
         }
+        if (path === "/calendar/calendars") {
+            return calendarsResponse(calendar({ id: "cal-1" }));
+        }
         return event();
     }) as never);
 });
 
 afterEach(() => {
     vi.useRealTimers();
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+        const key = localStorage.key(index);
+        if (key?.startsWith("xihe-calendar-subscriptions:")) localStorage.removeItem(key);
+    }
     i18n.global.locale.value = "zh-Hans";
     wrapper?.unmount();
     wrapper = null;
@@ -182,6 +237,7 @@ describe("CalendarView", () => {
                 };
             }
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -229,6 +285,7 @@ describe("CalendarView", () => {
                 };
             }
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -322,9 +379,8 @@ describe("CalendarView", () => {
                     ],
                 };
             }
-            if (path.includes("/calendar/availability?")) {
-                return { blocks: [] };
-            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -399,6 +455,8 @@ describe("CalendarView", () => {
                     ],
                 };
             }
+            if (path === "/calendar/calendars")
+                return calendarsResponse(calendarFor(event({ status: "accepted" })));
             return event({ status: "accepted" });
         }) as never);
 
@@ -453,9 +511,8 @@ describe("CalendarView", () => {
             if (path.startsWith("/calendar/events?")) {
                 return { events: [event()] };
             }
-            if (path.includes("/calendar/availability?")) {
-                return { blocks: [] };
-            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -525,9 +582,8 @@ describe("CalendarView", () => {
             if (path.startsWith("/calendar/events?")) {
                 return { events: [event()] };
             }
-            if (path.includes("/calendar/availability?")) {
-                return { blocks: [] };
-            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -546,6 +602,7 @@ describe("CalendarView", () => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -580,6 +637,7 @@ describe("CalendarView", () => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -605,6 +663,7 @@ describe("CalendarView", () => {
             if (path.includes("view=actual")) return { events: [] };
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -654,6 +713,7 @@ describe("CalendarView", () => {
             }
             if (path.startsWith("/calendar/events?")) return { events: [event()] };
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -694,9 +754,17 @@ describe("CalendarView", () => {
                     ],
                 };
             }
-            if (path.includes("/calendar/availability?")) {
-                return { blocks: [] };
-            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendarFor(
+                        event({
+                            status: "proposed",
+                            creatorType: "agent",
+                            title: "Agent 提议的日程",
+                        }),
+                    ),
+                );
             return event({ status: "accepted" });
         }) as never);
 
@@ -762,6 +830,7 @@ describe("CalendarView", () => {
                 };
             }
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -792,6 +861,7 @@ describe("CalendarView", () => {
                 };
             }
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -818,6 +888,7 @@ describe("CalendarView", () => {
                 };
             }
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(event()));
             return event();
         }) as never);
 
@@ -886,6 +957,7 @@ describe("CalendarView", () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?")) return { events: [first, second] };
             if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars") return calendarsResponse(calendarFor(first));
             return first;
         }) as never);
         setRouteQuery({ workspaceId: "ws-1", focus: "calendar:evt-1" });
@@ -936,11 +1008,207 @@ describe("CalendarView", () => {
         expect(view.get('[data-testid="calendar-subscription-group-member"]').text()).toContain(
             "成员",
         );
-        const personal = personalGroup.get('[data-testid="calendar-source-human:user-1"]');
+        const personal = personalGroup.get('[data-testid="calendar-source-cal-1"]');
         expect(personal.attributes("aria-pressed")).toBe("true");
         await personal.trigger("click");
         expect(personal.attributes("aria-pressed")).toBe("false");
         expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(false);
+    });
+
+    it("derives the three subscription groups only from calendars accessGroup", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({
+                        id: "cal-mine",
+                        name: "我的",
+                        ownerPrincipalId: "user-1",
+                        accessGroup: "mine",
+                    }),
+                    calendar({
+                        id: "cal-agent",
+                        name: "Agent 日历",
+                        ownerPrincipalKind: "agent",
+                        ownerPrincipalId: "agent-1",
+                        accessGroup: "agent",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                    calendar({
+                        id: "cal-member",
+                        name: "同事日历",
+                        ownerPrincipalId: "user-2",
+                        accessGroup: "member",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const groups = [
+            view.get('[data-testid="calendar-subscription-group-personal"]'),
+            view.get('[data-testid="calendar-subscription-group-agent"]'),
+            view.get('[data-testid="calendar-subscription-group-member"]'),
+        ];
+        expect(groups[0]!.findAll("[data-calendar-id]")).toHaveLength(1);
+        expect(groups[1]!.findAll("[data-calendar-id]")).toHaveLength(1);
+        expect(groups[2]!.findAll("[data-calendar-id]")).toHaveLength(1);
+        expect(view.find('[data-testid="calendar-subscription-group-workspace"]').exists()).toBe(
+            false,
+        );
+        expect(
+            groups[0]!
+                .get('[data-testid="calendar-source-cal-mine"]')
+                .attributes("data-time-visibility"),
+        ).toBe("full_details");
+    });
+
+    it("filters by calendarId, keeps other calendars, and persists the toggle", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?"))
+                return {
+                    events: [
+                        event({ id: "mine-evt", calendarId: "cal-mine", title: "我的事件" }),
+                        event({
+                            id: "peer-evt",
+                            calendarId: "cal-member",
+                            ownerUserId: "user-2",
+                            title: "同事事件",
+                        }),
+                    ],
+                };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({ id: "cal-mine", name: "我的" }),
+                    calendar({
+                        id: "cal-member",
+                        name: "同事日历",
+                        ownerPrincipalId: "user-2",
+                        accessGroup: "member",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-layout-list"]').trigger("click");
+        await flushPromises();
+        expect(view.find('[data-testid="calendar-event-mine-evt"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-event-peer-evt"]').exists()).toBe(true);
+
+        const peerToggle = view.get(
+            '[data-testid="calendar-subscription-group-member"] [data-testid="calendar-source-cal-member"]',
+        );
+        await peerToggle.trigger("click");
+        expect(view.find('[data-testid="calendar-event-mine-evt"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-event-peer-evt"]').exists()).toBe(false);
+        expect(localStorage.length).toBeGreaterThan(0);
+    });
+
+    it("restores a member filter from members= together with status=", async () => {
+        setRouteQuery({
+            workspaceId: "ws-1",
+            anchor: "2026-12-02",
+            members: "user-2",
+            status: "proposed",
+        });
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?"))
+                return {
+                    events: [
+                        event({
+                            id: "mine-proposed",
+                            calendarId: "cal-mine",
+                            ownerUserId: "user-1",
+                            status: "proposed",
+                            title: "我的待确认",
+                        }),
+                        event({
+                            id: "peer-proposed",
+                            calendarId: "cal-member",
+                            ownerUserId: "user-2",
+                            status: "proposed",
+                            title: "同事待确认",
+                        }),
+                    ],
+                };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({ id: "cal-mine", name: "我的" }),
+                    calendar({
+                        id: "cal-member",
+                        name: "同事日历",
+                        ownerPrincipalId: "user-2",
+                        accessGroup: "member",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-layout-list"]').trigger("click");
+        await flushPromises();
+        expect(view.find('[data-testid="calendar-event-mine-proposed"]').exists()).toBe(false);
+        expect(view.find('[data-testid="calendar-event-peer-proposed"]').exists()).toBe(true);
+        expect(view.find('[data-testid="calendar-member-desktop-user-2"]').exists()).toBe(true);
+        expect(
+            view.get('[data-testid="calendar-member-desktop-user-2"]').attributes("aria-pressed"),
+        ).toBe("true");
+        await view.get('[data-testid="calendar-member-desktop-user-2"]').trigger("click");
+        const query = replaceSpy.mock.calls.at(-1)?.[0]?.query as Record<string, unknown>;
+        expect(query).not.toHaveProperty("members");
+        expect(query.status).toBe("proposed");
+    });
+
+    it("posts a create event with the selected writable calendarId", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({ id: "cal-default", name: "默认" }),
+                    calendar({
+                        id: "cal-write",
+                        name: "可写",
+                        defaultCalendar: false,
+                    }),
+                    calendar({
+                        id: "cal-readonly",
+                        name: "只读",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        await view.get('[data-testid="calendar-source-cal-write"]').trigger("click");
+        expect(
+            view.get('[data-testid="calendar-source-cal-write"]').attributes("aria-pressed"),
+        ).toBe("false");
+        await view.get('[data-testid="calendar-sidebar-new"]').trigger("click");
+        await view.get('[data-testid="calendar-form-title"]').setValue("写入测试");
+        await view.get('[data-testid="calendar-event-form"]').trigger("submit");
+        await flushPromises();
+        const create = mockedRequest.mock.calls.find(([path]) => path === "/calendar/events");
+        expect(create?.[1]).toEqual(
+            expect.objectContaining({
+                method: "POST",
+                body: expect.stringContaining('"calendarId":"cal-default"'),
+            }),
+        );
+        expect(view.find('[data-testid="calendar-source-cal-readonly"]').exists()).toBe(true);
     });
 
     it("keeps the mobile sidebar compact while preserving desktop calendars", async () => {

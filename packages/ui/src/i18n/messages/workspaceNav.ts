@@ -124,6 +124,15 @@ export const messages = {
                     member: "成员",
                     empty: "暂无可见日历",
                 },
+                visibility: {
+                    none: "不可见",
+                    busy_only: "仅忙闲",
+                    time_title: "时间与标题",
+                    full_details: "完整详情",
+                },
+                subscriptionToggleLabel: "{name}，{visibility}，切换事件显示",
+                memberFilterTitle: "成员筛选",
+                memberFilterEmpty: "暂无成员日历",
             },
             calendarPage: {
                 title: "日历",
@@ -159,6 +168,8 @@ export const messages = {
                     statusLabel: "状态筛选",
                     proposedOnly: "仅看待确认",
                 },
+                calendarsLoadFailed: "日历订阅加载失败",
+                eventCalendarMissing: "事件缺少所属日历，无法判断订阅",
                 emptyScheduleTitle: "还没有安排",
                 emptyScheduleBody: "新建一个日程，或接受智能体或他人提出的时间。",
                 emptyActualTitle: "还没有实际活动",
@@ -187,6 +198,8 @@ export const messages = {
                     conclusion: "实际结论（可选）",
                     conclusionHint: "可留空；保存后立即进入实际视图。",
                     preparation: "开启会前准备（只登记偏好，不在此页创建提醒）",
+                    calendar: "写入日历",
+                    defaultCalendar: "{name}（默认）",
                     saveSchedule: "创建日程",
                     saveActual: "保存实际活动",
                     saving: "保存中…",
@@ -409,6 +422,15 @@ export const messages = {
                     member: "Members",
                     empty: "No visible calendars",
                 },
+                visibility: {
+                    none: "Not visible",
+                    busy_only: "Availability only",
+                    time_title: "Time and title",
+                    full_details: "Full details",
+                },
+                subscriptionToggleLabel: "{name}, {visibility}, toggle event visibility",
+                memberFilterTitle: "Member filter",
+                memberFilterEmpty: "No member calendars",
             },
             calendarPage: {
                 title: "Calendar",
@@ -445,6 +467,9 @@ export const messages = {
                     statusLabel: "Status filter",
                     proposedOnly: "Awaiting confirmation",
                 },
+                calendarsLoadFailed: "Could not load calendar subscriptions",
+                eventCalendarMissing:
+                    "An event is missing its calendar, so subscriptions cannot resolve.",
                 emptyScheduleTitle: "No scheduled events",
                 emptyScheduleBody:
                     "Create an event, or accept a time proposed by an Agent or teammate.",
@@ -475,6 +500,8 @@ export const messages = {
                     conclusionHint: "Optional. Saving adds it to Actual immediately.",
                     preparation:
                         "Turn on meeting prep (registers the preference only; reminders are created elsewhere)",
+                    calendar: "Calendar",
+                    defaultCalendar: "{name} (default)",
                     saveSchedule: "Create event",
                     saveActual: "Save actual activity",
                     saving: "Saving…",
