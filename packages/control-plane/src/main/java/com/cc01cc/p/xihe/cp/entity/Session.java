@@ -33,6 +33,13 @@ public class Session {
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
 
+    /**
+     * task-2088: optional Session override of the Workspace default working root. {@code null}
+     * means "inherit the Workspace default at each Run admission".
+     */
+    @Column(name = "working_root_id", columnDefinition = "uuid")
+    private UUID workingRootId;
+
     @Column(name = "user_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String userId;
@@ -163,6 +170,9 @@ public class Session {
 
     public String getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(String workspaceId) { this.workspaceId = workspaceId; }
+
+    public UUID getWorkingRootId() { return workingRootId; }
+    public void setWorkingRootId(UUID workingRootId) { this.workingRootId = workingRootId; }
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }

@@ -80,7 +80,10 @@ public class SessionController {
      */
     private Map<String, Object> view(Session session) {
         UUID primaryPrincipalId = sessionParticipantService.primaryPrincipalIdFor(session.getId()).orElse(null);
-        return SessionViews.toView(session, primaryPrincipalId);
+        var effective = sessionService.effectiveWorkingRoot(session).orElse(null);
+        return SessionViews.toView(session, primaryPrincipalId,
+                effective == null ? null : effective.rootId(),
+                effective == null ? null : effective.source());
     }
 
     /**
@@ -252,7 +255,9 @@ public class SessionController {
                     title, modelProvider, modelName, providerConnectionId,
                     request == null ? null : request.connectionRevision(), selection,
                     request != null && Boolean.TRUE.equals(request.confirmedTypeChange()),
-                    request != null && Boolean.TRUE.equals(request.clearModelBinding()));
+                    request != null && Boolean.TRUE.equals(request.clearModelBinding()),
+                    request == null ? null : request.workingRootId(),
+                    request != null && Boolean.TRUE.equals(request.clearWorkingRoot()));
             return ResponseEntity.ok(view(session));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -357,6 +362,7 @@ public class SessionController {
         // when entering a workspace. Omitting this field makes direct workspace
         // navigation create a duplicate session.
         view.put("workspaceId", session.getWorkspaceId());
+        view.put("workingRootId", session.getWorkingRootId());
         // PLAN-0689 A2c: the list projection's agentPrincipalId is the PRIMARY participant
         // principal (resolved once per page by `list()`), not the sessions column.
         view.put("agentPrincipalId", agentPrincipalId == null ? null : agentPrincipalId.toString());
@@ -385,9 +391,11 @@ public class SessionController {
     public record UpdateSessionRequest(String title, String modelProvider, String modelName,
                                        String providerConnectionId, Long connectionRevision,
                                        String contextTemplateLayer, String contextTemplateId, Integer contextTemplateVersion,
-                                       Boolean confirmedTypeChange, Boolean clearModelBinding) {
+                                       Boolean confirmedTypeChange, Boolean clearModelBinding,
+                                       String workingRootId, Boolean clearWorkingRoot) {
         public UpdateSessionRequest(String title, String modelProvider, String modelName, String providerConnectionId) {
-            this(title, modelProvider, modelName, providerConnectionId, null, null, null, null, null, false);
+            this(title, modelProvider, modelName, providerConnectionId, null, null, null, null,
+                    null, false, null, false);
         }
     }
 

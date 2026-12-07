@@ -30,6 +30,7 @@ final class WorkspaceWireView {
         view.put("storageRef", workspace.getStorageRef());
         view.put("storageMode", workspace.getStorageMode());
         view.put("hostPath", canSeeHostPaths ? workspace.getHostPath() : null);
+        view.put("defaultWorkingRootId", workspace.getDefaultWorkingRootId());
         view.put("roots", roots == null ? List.of() : roots.stream()
                 .map(root -> rootToMap(workspace, root, canSeeHostPaths)).toList());
         view.put("executionMode", workspace.getExecutionMode());
@@ -49,6 +50,8 @@ final class WorkspaceWireView {
         view.put("id", root.getId());
         view.put("alias", root.getAlias());
         view.put("position", root.getPosition());
+        view.put("default", root.getId() != null
+                && root.getId().equals(workspace.getDefaultWorkingRootId()));
         view.put("access", root.getAccess() == null ? WorkspaceRoot.ACCESS_WRITE : root.getAccess());
         view.put("path", canSeePaths ? workspaceRelativeRootPath(workspace, root) : null);
         return view;

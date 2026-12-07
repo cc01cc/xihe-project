@@ -11,9 +11,9 @@ import java.util.UUID;
 /**
  * PLAN-0639 M1: one root of a multi-root workspace.
  *
- * <p>Root[0] (position = 0) has {@code id = workspaceId} (primary-root invariant).
- * Shadow repos are per-root ({@code <hostRoot>/.xihe-shadow/<rootId>.git}); the row here
- * is the CP-side durable record that both the execution spec and the read projection consume.</p>
+ * <p>task-2088: every declared root is an independent entity. {@code id} is the stable identity;
+ * {@code position} is display order only. A historical row may still use the workspace id as its
+ * id, but no consumer may derive primary-root semantics from that equality.</p>
  */
 @Entity
 @Table(name = "workspace_roots")
@@ -38,7 +38,7 @@ public class WorkspaceRoot {
     @Column(name = "host_path", nullable = false, columnDefinition = "TEXT")
     private String hostPath;
 
-    /** D-1982 (V232): the read/write axis of this additional root. */
+    /** D-1982 (V232): the read/write axis of this declared root. */
     @Column(name = "access", nullable = false, length = 8)
     private String access = ACCESS_WRITE;
 

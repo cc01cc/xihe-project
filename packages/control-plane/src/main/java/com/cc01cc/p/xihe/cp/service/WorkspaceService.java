@@ -1,4 +1,5 @@
 package com.cc01cc.p.xihe.cp.service;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
@@ -159,7 +160,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
 
     Workspace createWorkspaceLocked(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
-            List<WorkspaceRoot> validatedRoots,
+            List<WorkspaceRoot> validatedRoots, String defaultRootPath,
             String executionMode, String idempotencyKey, String requestHash,
             WorkspaceEnvDeclaration runtimeEnv) {
         this.lifecycle.requireNonBlank(name, "name");
@@ -178,13 +179,19 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
         // the only remaining owner fact (V89 dropped workspaces.owner_id and workspace_users).
         memberships.assign(workspace.getId(), UUID.fromString(ownerId), WorkspaceRole.OWNER,
                 UUID.fromString(ownerId));
-        // PLAN-0639 M1: persist root rows (root[0].id = workspace.id for the primary root).
-        for (int i = 0; i < validatedRoots.size(); i++) {
-            WorkspaceRoot root = validatedRoots.get(i);
-            root.setId(i == 0 ? workspace.getId() : UUID.randomUUID());
+        // task-2088: every declared root gets its own stable UUID; position is display order only.
+        for (WorkspaceRoot root : validatedRoots) {
+            root.setId(UUID.randomUUID());
             root.setWorkspaceId(workspace.getId());
             root.setCreatedBy("user:" + ownerId);
             workspaceRootRepository.save(root);
+        }
+        WorkspaceRoot defaultRoot = selectDefaultRoot(validatedRoots, defaultRootPath);
+        if (defaultRoot != null) {
+            workspace.setDefaultWorkingRootId(defaultRoot.getId());
+            workspace.setHostPath(defaultRoot.getHostPath());
+            workspace.setAccess(defaultRoot.getAccess());
+            workspace = workspaceRepository.save(workspace);
         }
         String initialSpec = "docker".equals(executionMode)
                 ? "{\"image\":\"" + image + "\",\"profile\":\"" + profile + "\"}"
@@ -210,10 +217,35 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
         return workspace;
     }
 
+    private static WorkspaceRoot selectDefaultRoot(List<WorkspaceRoot> roots,
+                                                   String defaultRootPath) {
+        if (roots == null || roots.isEmpty()) {
+            return null;
+        }
+        if (defaultRootPath == null || defaultRootPath.isBlank()) {
+            if (roots.size() == 1) {
+                return roots.get(0);
+            }
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "DEFAULT_WORKING_ROOT_REQUIRED",
+                    "A multi-root workspace must name defaultRootPath explicitly");
+        }
+        for (WorkspaceRoot root : roots) {
+            if (PathKey.sameLexical(root.getHostPath(), defaultRootPath)) {
+                return root;
+            }
+        }
+        throw new CpApiException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "DEFAULT_WORKING_ROOT_INVALID",
+                "defaultRootPath does not match a declared root");
+    }
+
     // ---------------------------------------------------------------- PLAN-0639: multi-root
 
     /**
-     * 声明根路径解析：绝对路径原样归一化；相对路径按主根 hostPath 解析为绝对路径。
+     * 历史声明根路径解析：绝对路径原样归一化；相对路径按 Workspace hostPath 解析为绝对路径。
      *
      * <p>task-1167（1164 的两条同族残留，都出自这一个函数）：</p>
      *
@@ -319,6 +351,20 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
         return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
                 hostPath, roots, executionMode, idempotencyKey, runtimeEnv);
     }
+
+    /**
+     * task-2088: create with an explicit default working root. The controller calls this overload
+     * only when the request named {@code defaultRootPath}, so existing callers keep their exact
+     * mock/overload shape.
+     */
+    @Transactional
+    public Workspace createWorkspaceWithRuntimeEnv(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            List<Map<String, String>> roots, String defaultRootPath, String executionMode,
+            String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
+        return this.creation.createWorkspace(name, description, ownerId, profile, image, storageMode,
+                hostPath, roots, defaultRootPath, executionMode, idempotencyKey, runtimeEnv);
+    }
     @Transactional(readOnly = true)
     public Optional<Workspace> findCurrentWorkspace(String userId) { return this.access.findCurrentWorkspace(userId); }
     @Transactional(readOnly = true)
@@ -385,6 +431,18 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
     public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description,
             WorkspaceEnvDeclaration runtimeEnv) {
         return this.lifecycle.updateWorkspace(workspaceId, ownerId, name, description, runtimeEnv);
+    }
+
+    /** task-2088: rebind the Workspace default working root; only subsequent Runs observe it. */
+    @Transactional
+    public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description,
+            WorkspaceEnvDeclaration runtimeEnv, String defaultWorkingRootId) {
+        Workspace workspace = this.lifecycle.updateWorkspace(workspaceId, ownerId, name, description,
+                runtimeEnv);
+        if (defaultWorkingRootId != null && !defaultWorkingRootId.isBlank()) {
+            this.roots.setDefaultRoot(workspaceId, defaultWorkingRootId, ownerId);
+        }
+        return workspace;
     }
     @Transactional
     public Workspace changeExecutionMode(String workspaceId, String actorId, boolean admin,
@@ -466,10 +524,10 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
      * PLAN-0639 M1: soft-delete a root.  Shadow repo is archived in-place; historical slices
      * are frozen-readable but execute-revert is rejected with 409 ROOT_DELETED.
      *
-     * <p>PLAN-0639 task-17: the primary root ({@code rootId == workspaceId}, position 0) is
-     * immutable — {@code captureRoots} always puts it first, so a deletable primary root would
-     * contradict the "a deleted root stops capturing" rule. DELETE on it answers
-     * {@code 409 PRIMARY_ROOT_IMMUTABLE}.</p>
+     * <p>task-2088: the Workspace default root is protected only while it is the current default
+     * ({@code 409 DEFAULT_WORKING_ROOT_IN_USE}); an unarchived Session override and a non-terminal
+     * Run snapshot also block deletion. A historical root id equal to the Workspace id has no
+     * special protection. Once released, the root is soft-deleted and future captures stop.</p>
      */
     @Transactional
     public void deleteRoot(String workspaceId, String rootId, String actorId) { this.roots.deleteRoot(workspaceId, rootId, actorId); }

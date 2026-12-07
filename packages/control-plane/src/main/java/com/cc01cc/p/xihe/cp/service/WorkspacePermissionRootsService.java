@@ -46,9 +46,9 @@ import java.util.UUID;
      * atoms; an AGENT run reads the binding cap intersected with the agent-principal grant path.
      * The grant vocabulary still has one {@code fs:} namespace per <b>workspace</b>, so the
      * implementation can only narrow on the <b>access axis</b>: a subject without write/exec/delete
-     * file atoms loses write on the primary root and {@code .git}; a subject without read file atoms
-     * gets no roots at all (fail closed). Per-additional-root membership is not expressible and
-     * remains UNMEASURED.</p>
+     * file atoms loses write on every declared root and {@code .git}; a subject without read file
+     * atoms gets no roots at all (fail closed). Per-root membership is not expressible and remains
+     * UNMEASURED.</p>
  */
 @Service
 public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader {
@@ -113,39 +113,34 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
     }
 
     /**
-     * The declared roots of one workspace: primary first, then additional roots.
+     * The declared roots of one workspace, in display order.
      *
-     * <p>The primary root has no {@code workspace_roots} row; its access lives on
-     * {@code workspaces.access}. A relative additional root is resolved against the primary path
-     * with the one existing converter ({@link WorkspaceService#absoluteRootPath}).
-     * {@code .git} is appended only when the directory actually exists — a workspace without a
-     * repository must not get a phantom root.</p>
+     * <p>task-2088: every root is an entity row; the Workspace host path no longer synthesizes a
+     * phantom primary. Each root may add a derived {@code <rootId>:git} metadata root when the
+     * directory exists. A relative/non-absolute row is fail-closed and skipped here; admission
+     * cannot use it as a working root.</p>
      */
     @Transactional(readOnly = true)
     public List<Root> declaredRoots(String workspaceId) {
-        Workspace workspace = requireWorkspace(workspaceId);
+        requireWorkspace(workspaceId);
         List<Root> result = new ArrayList<>();
-        String primary = workspace.getHostPath();
-        if (primary != null && !primary.isBlank()) {
-            String primaryAccess = accessOf(workspace.getAccess());
-            result.add(new Root(workspaceId, PathKey.runtimeHostPath(primary),
-                    primaryAccess));
-            Path git = gitDirectory(primary);
-            if (git != null) {
-                result.add(new Root(workspaceId + ":git", PathKey.runtimeHostPath(git.toString()),
-                        primaryAccess));
-            }
-        }
         for (WorkspaceRoot root : roots.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(
                 UUID.fromString(workspaceId))) {
-            if (root.getId() == null || root.getId().toString().equals(workspaceId)) {
+            if (root.getId() == null) {
                 continue;
             }
-            String resolved = WorkspaceExecutionSpecService.absoluteRootPath(primary, root.getHostPath());
-            if (resolved == null) {
+            String lexical = PathKey.lexical(root.getHostPath());
+            if (lexical == null || lexical.isBlank() || !isAbsolute(lexical)) {
                 continue;
             }
-            result.add(new Root(root.getId().toString(), resolved, accessOf(root.getAccess())));
+            String resolved = PathKey.runtimeHostPath(lexical);
+            String rootAccess = accessOf(root.getAccess());
+            result.add(new Root(root.getId().toString(), resolved, rootAccess));
+            Path git = gitDirectory(resolved);
+            if (git != null) {
+                String gitPath = PathKey.runtimeHostPath(PathKey.lexical(git.toString()));
+                result.add(new Root(root.getId() + ":git", gitPath, rootAccess));
+            }
         }
         return List.copyOf(result);
     }
@@ -157,9 +152,8 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
     }
 
     /**
-     * Root set frozen into one Run. {@code workspace} keeps the whole declaration (primary write
-     * plus additional roots at their own access). {@code scoped} resolves the subject's file atoms
-     * and applies the two provable rules:
+     * Root set frozen into one Run. {@code workspace} keeps the whole declaration at each root's
+     * access. {@code scoped} resolves the subject's file atoms and applies the two provable rules:
      *
      * <ul>
      *   <li>no write/exec/delete file atom ⇒ every surviving root becomes read and
@@ -378,10 +372,18 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         return Workspace.ACCESS_READ.equals(value) ? ACCESS_READ : ACCESS_WRITE;
     }
 
-    /** The {@code .git} directory when it exists; null for a non-repository or unreadable path. */
-    private static Path gitDirectory(String workspaceRoot) {
+    private static boolean isAbsolute(String lexical) {
         try {
-            Path candidate = Paths.get(workspaceRoot).resolve(".git");
+            return Paths.get(PathKey.runtimeHostPath(lexical)).isAbsolute();
+        } catch (RuntimeException invalid) {
+            return false;
+        }
+    }
+
+    /** The {@code .git} directory when it exists; null for a non-repository or unreadable path. */
+    private static Path gitDirectory(String rootPath) {
+        try {
+            Path candidate = Paths.get(rootPath).resolve(".git");
             return Files.isDirectory(candidate) ? candidate.toAbsolutePath().normalize() : null;
         } catch (RuntimeException unavailable) {
             return null;

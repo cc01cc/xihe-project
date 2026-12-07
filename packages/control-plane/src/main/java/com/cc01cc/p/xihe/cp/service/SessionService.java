@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.chat.SessionAgentDefaults;
 import com.cc01cc.p.xihe.cp.chat.SessionProviderDefaults;
 import com.cc01cc.p.xihe.cp.chat.WorkspaceSessionDefaultRoster;
@@ -20,6 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionBranchRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionForkRequestRepository;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkingRootService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -63,6 +65,12 @@ public class SessionService {
     /** task-106 (field injection like {@link #sessionProviderDefaults}): default agent for new sessions. */
     @org.springframework.beans.factory.annotation.Autowired
     private SessionAgentDefaults sessionAgentDefaults;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WorkingRootService workingRoots;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cc01cc.p.xihe.cp.audit.AuditLogger workingRootAudit;
 
     private final SessionRepository sessionRepository;
     private final SessionParticipantService sessionParticipantService;
@@ -260,6 +268,21 @@ public class SessionService {
                                       String modelProvider, String modelName,
                                       String providerConnectionId, String agentPrincipalId,
                                       ContextTemplateService.TemplateSelection templateSelection) {
+        return createAgentSession(userId, workspaceId, title, modelProvider, modelName,
+                providerConnectionId, agentPrincipalId, templateSelection, null);
+    }
+
+    /**
+     * task-2088: an optional Session working-root override. {@code null} means "inherit the
+     * Workspace default at each Run admission"; a non-null value must be an active root of the
+     * Session's workspace.
+     */
+    @Transactional
+    public Session createAgentSession(String userId, String workspaceId, String title,
+                                      String modelProvider, String modelName,
+                                      String providerConnectionId, String agentPrincipalId,
+                                      ContextTemplateService.TemplateSelection templateSelection,
+                                      String workingRootId) {
         // PLAN-0647 D-678: a workspace-less session has no workspace binding to check. The workspace
         // branch below stays byte-identical for every existing caller.
         if (workspaceId != null) {
@@ -283,6 +306,7 @@ public class SessionService {
         multiuserUsage.requireSessionCreateAllowed(UUID.fromString(userId));
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
+        applyWorkingRootOverride(session, workspaceId, workingRootId, false);
         // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
         // （agent 主体默认 → 生效 model-config profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
         // 裸会话从此是不允许落地的状态。
@@ -393,6 +417,7 @@ public class SessionService {
         child.setSpawnedFromSessionId(source.getId());
         child.setSpawnedFromRunId(UUID.fromString(anchorRunId));
         child.setSpawnedAt(Instant.now());
+        child.setWorkingRootId(source.getWorkingRootId());
         bindProviderConnection(child, userId, workspaceId,
                 source.getProviderConnectionId(), source.getModelProvider());
         // DEV-017 §3: a fork copies the source's frozen document and never re-merges the upper
@@ -578,6 +603,20 @@ public class SessionService {
                                  String provider, String model, String connectionId, Long revision,
                                  ContextTemplateService.TemplateSelection selection, boolean confirmed,
                                  boolean clearModelBinding) {
+        return updateBinding(sessionId, userId, workspaceId, title, provider, model, connectionId,
+                revision, selection, confirmed, clearModelBinding, null, false);
+    }
+
+    /**
+     * task-2088: the PATCH surface may also set or clear the Session working-root override. The
+     * change only affects subsequent Runs; an active Run keeps its frozen snapshot.
+     */
+    @Transactional
+    public Session updateBinding(String sessionId, String userId, String workspaceId, String title,
+                                 String provider, String model, String connectionId, Long revision,
+                                 ContextTemplateService.TemplateSelection selection, boolean confirmed,
+                                 boolean clearModelBinding, String workingRootId,
+                                 boolean clearWorkingRoot) {
         Session session = lockCurrentForMutation(sessionId, userId, workspaceId);
         boolean binding = provider != null || model != null || connectionId != null || revision != null || selection != null;
         if (clearModelBinding && binding) {
@@ -593,6 +632,7 @@ public class SessionService {
             session.setContextTemplateId(null);
             session.setContextTemplateVersion(null);
         }
+        applyWorkingRootOverride(session, workspaceId, workingRootId, clearWorkingRoot);
         if (title != null) {
             if (title.isBlank()) {
                 throw ApiRequestTemplateService.invalid("title must not be blank");
@@ -623,6 +663,67 @@ public class SessionService {
             bindApiTemplate(session, selection);
         }
         return sessionRepository.save(session);
+    }
+
+    /**
+     * The effective root projection for the Session read face. It never re-resolves for an active
+     * Run; it only names the explicit override or the Workspace current default.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<WorkingRootService.Effective> effectiveWorkingRoot(Session session) {
+        if (workingRoots != null) {
+            return workingRoots.effective(session);
+        }
+        return session == null || session.getWorkingRootId() == null
+                ? java.util.Optional.empty()
+                : java.util.Optional.of(new WorkingRootService.Effective(
+                        session.getWorkingRootId(), WorkingRootService.SOURCE_SESSION_OVERRIDE));
+    }
+
+    private void applyWorkingRootOverride(Session session, String workspaceId, String workingRootId,
+                                          boolean clearWorkingRoot) {
+        if (clearWorkingRoot) {
+            if (session.getWorkingRootId() != null) {
+                session.setWorkingRootId(null);
+                recordWorkingRootChange(session, null, true);
+            }
+            return;
+        }
+        if (workingRootId == null) {
+            return;
+        }
+        if (workingRootId.isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "WORKING_ROOT_INVALID",
+                    "workingRootId must not be blank");
+        }
+        if (workspaceId == null || workspaceId.isBlank()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "WORKING_ROOT_INVALID",
+                    "An independent Session cannot have a working root");
+        }
+        if (workingRoots == null) {
+            throw new IllegalStateException("WorkingRootService is unavailable");
+        }
+        WorkspaceRoot root = workingRoots.requireOverrideRoot(workspaceId, workingRootId);
+        if (!root.getId().equals(session.getWorkingRootId())) {
+            session.setWorkingRootId(root.getId());
+            recordWorkingRootChange(session, root.getId(), false);
+        }
+    }
+
+    private void recordWorkingRootChange(Session session, UUID rootId, boolean cleared) {
+        if (workingRootAudit == null || session == null || session.getId() == null) {
+            return;
+        }
+        try {
+            workingRootAudit.recordDurableChange(session.getUserId(),
+                    session.getWorkspaceId(), "session_working_root_changed", "session",
+                    session.getId().toString(),
+                    cleared ? "cleared=true" : "rootId=" + rootId);
+        } catch (RuntimeException auditUnavailable) {
+            logger.warn("[LIFECYCLE] service=cp event=session_working_root_audit_failed"
+                            + " sessionId={} failureType={}", session.getId(),
+                    auditUnavailable.getClass().getSimpleName());
+        }
     }
 
     @Transactional

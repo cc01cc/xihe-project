@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.service.SessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +33,9 @@ public class WorkspaceSessionController {
     private final SessionCreationService sessionCreationService;
     private final SessionParticipantService sessionParticipantService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SessionService sessionService;
+
     public WorkspaceSessionController(SessionCreationService sessionCreationService,
                                       SessionParticipantService sessionParticipantService) {
         this.sessionCreationService = sessionCreationService;
@@ -49,8 +53,12 @@ public class WorkspaceSessionController {
             // PLAN-0689 A2c: the created view's agentPrincipalId is the PRIMARY participant row
             // (null when the Session has none — display class, no exception, no column fallback).
             UUID primaryPrincipalId = sessionParticipantService.primaryPrincipalIdFor(session.getId()).orElse(null);
+            var effective = sessionService == null ? null
+                    : sessionService.effectiveWorkingRoot(session).orElse(null);
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(SessionViews.toView(session, primaryPrincipalId));
+                    .body(SessionViews.toView(session, primaryPrincipalId,
+                            effective == null ? null : effective.rootId(),
+                            effective == null ? null : effective.source()));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }

@@ -56,6 +56,9 @@ public class ChatRun {
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
 
+    @jakarta.persistence.Embedded
+    private RunWorkingRootSnapshot workingRoot = new RunWorkingRootSnapshot();
+
     @Column(name = "idempotency_key", nullable = false, length = 128)
     private String idempotencyKey;
 
@@ -362,6 +365,9 @@ public class ChatRun {
     public void setUserId(String userId) { this.userId = userId; }
     public String getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(String workspaceId) { this.workspaceId = workspaceId; }
+    public RunWorkingRootSnapshot getWorkingRoot() {
+        return workingRoot == null ? (workingRoot = new RunWorkingRootSnapshot()) : workingRoot;
+    }
     public String getIdempotencyKey() { return idempotencyKey; }
     public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
     public String getRequestHash() { return requestHash; }

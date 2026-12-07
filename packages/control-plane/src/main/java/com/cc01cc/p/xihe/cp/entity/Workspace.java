@@ -44,9 +44,14 @@ public class Workspace {
     private String hostPath;
 
     /**
-     * D-1982 (V232): access of the primary root ({@link #hostPath}); the primary root has no
-     * {@code workspace_roots} row, so its read/write axis lives here.
+     * task-2088: the Workspace default working root. It must reference an active
+     * {@code workspace_roots} row of this workspace. {@link #hostPath}/{@link #access} below are
+     * the legacy projection of that default root until V287 drops them.
      */
+    @Column(name = "default_working_root_id", columnDefinition = "uuid")
+    private UUID defaultWorkingRootId;
+
+    /** task-2088: legacy projection of {@link #defaultWorkingRootId}; never the root identity. */
     @Column(name = "access", nullable = false, length = 8)
     private String access = ACCESS_WRITE;
 
@@ -116,6 +121,11 @@ public class Workspace {
 
     public String getHostPath() { return hostPath; }
     public void setHostPath(String hostPath) { this.hostPath = hostPath; }
+
+    public UUID getDefaultWorkingRootId() { return defaultWorkingRootId; }
+    public void setDefaultWorkingRootId(UUID defaultWorkingRootId) {
+        this.defaultWorkingRootId = defaultWorkingRootId;
+    }
 
     public String getAccess() { return access; }
     public void setAccess(String access) { this.access = access; }

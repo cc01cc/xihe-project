@@ -284,6 +284,33 @@ class WorkspaceLifecycleSupport {
         return result instanceof Number n && n.longValue() > 0;
     }
 
+    /** task-2088: a Session explicitly overriding its working root blocks root deletion. */
+    boolean hasUnarchivedSessionUsingWorkingRoot(String workspaceId, UUID rootId) {
+        String sql = "SELECT COUNT(*) FROM sessions "
+                + "WHERE workspace_id = CAST(:workspaceId AS uuid) "
+                + "AND working_root_id = CAST(:rootId AS uuid) "
+                + "AND archived = false";
+        Object result = s.entityManager.createNativeQuery(sql)
+                .setParameter("workspaceId", workspaceId)
+                .setParameter("rootId", rootId)
+                .getSingleResult();
+        return result instanceof Number n && n.longValue() > 0;
+    }
+
+    /** task-2088: a non-terminal Run that froze this root blocks root deletion. */
+    boolean hasNonTerminalRunUsingWorkingRoot(String workspaceId, UUID rootId) {
+        String sql = "SELECT COUNT(*) FROM chat_runs "
+                + "WHERE workspace_id = CAST(:workspaceId AS uuid) "
+                + "AND working_root_id = CAST(:rootId AS uuid) "
+                + "AND status IN ('accepted','queued','running','streaming','awaiting_approval',"
+                + "'awaiting_child','dispatching','cancelling')";
+        Object result = s.entityManager.createNativeQuery(sql)
+                .setParameter("workspaceId", workspaceId)
+                .setParameter("rootId", rootId)
+                .getSingleResult();
+        return result instanceof Number n && n.longValue() > 0;
+    }
+
     void requireNonBlank(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(

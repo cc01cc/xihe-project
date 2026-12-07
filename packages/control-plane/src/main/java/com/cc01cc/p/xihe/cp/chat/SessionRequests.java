@@ -21,15 +21,17 @@ public final class SessionRequests {
     public record CreateSessionRequest(String title, String modelProvider, String modelName,
                                        String providerConnectionId, String agentPrincipalId,
                                        String workspaceId, String contextTemplateLayer,
-                                       String contextTemplateId, Integer contextTemplateVersion) {}
+                                       String contextTemplateId, Integer contextTemplateVersion,
+                                       String workingRootId) {}
 
     /** PLAN-0608: shared request mapping for both creation surfaces. */
     public static SessionCreationService.Params paramsFrom(CreateSessionRequest request) {
         if (request == null) {
-            return new SessionCreationService.Params(null, null, null, null, null, null);
+            return new SessionCreationService.Params(null, null, null, null, null, null, null);
         }
         return new SessionCreationService.Params(request.title(), request.modelProvider(), request.modelName(),
-                request.providerConnectionId(), request.agentPrincipalId(), templateSelection(request));
+                request.providerConnectionId(), request.agentPrincipalId(), templateSelection(request),
+                request.workingRootId());
     }
 
     private static ContextTemplateService.TemplateSelection templateSelection(CreateSessionRequest request) {

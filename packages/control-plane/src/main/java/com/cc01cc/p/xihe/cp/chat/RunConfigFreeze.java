@@ -5,7 +5,9 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
 import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
@@ -20,13 +22,17 @@ import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkingRootService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -69,6 +75,8 @@ public class RunConfigFreeze {
     private ProviderConnectionService providerConnections;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ChatRunRepository chatRuns;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WorkingRootService workingRoots;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
@@ -95,6 +103,7 @@ public class RunConfigFreeze {
         run.setModelBindingFingerprint(
                 fingerprint(provider, model, providerConnectionId, connectionRevision));
         run.setPermissionSnapshot(permissionPath(run, session, !bound, responder));
+        freezeWorkingRoot(run, session);
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
     }
 
@@ -254,6 +263,37 @@ public class RunConfigFreeze {
         child.setPermissionSnapshot(source.getPermissionSnapshot());
         child.setTemplateVersion(source.getTemplateVersion());
         child.setModelBindingFingerprint(source.getModelBindingFingerprint());
+        inheritWorkingRoot(child, source);
+    }
+
+    /**
+     * task-2088: a continuation copies the parent's working-root snapshot verbatim. A parent
+     * without a snapshot or whose root path disappeared fails closed; it never re-resolves the
+     * Workspace default or Session override.
+     */
+    private static void inheritWorkingRoot(ChatRun child, ChatRun source) {
+        if (source.getWorkingRoot().getRootId() == null
+                || source.getWorkingRoot().getHostPath() == null
+                || source.getWorkingRoot().getHostPath().isBlank()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_SNAPSHOT_MISSING",
+                    "The source Run has no frozen working-root snapshot");
+        }
+        try {
+            if (!Files.isDirectory(Path.of(PathKey.runtimeHostPath(
+                    source.getWorkingRoot().getHostPath())))) {
+                throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_UNAVAILABLE",
+                        "The source Run's working root is no longer accessible");
+            }
+        } catch (CpApiException api) {
+            throw api;
+        } catch (RuntimeException invalidPath) {
+            throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_INVALID",
+                    "The source Run's working-root path is invalid");
+        }
+        child.getWorkingRoot().setRootId(source.getWorkingRoot().getRootId());
+        child.getWorkingRoot().setHostPath(source.getWorkingRoot().getHostPath());
+        child.getWorkingRoot().setSource(WorkingRootService.SOURCE_CONTINUATION);
+        child.getWorkingRoot().setResolvedAt(java.time.Instant.now());
     }
 
     /**
@@ -362,6 +402,28 @@ public class RunConfigFreeze {
             logger.warn("[LIFECYCLE] service=cp event=run_roots_freeze_unavailable"
                             + " sessionId={} workspaceId={} reason={}",
                     session.getId(), session.getWorkspaceId(), unavailable.getMessage());
+        }
+    }
+
+    /**
+     * Resolve the Run's working root once and write it beside the frozen permission roots. The
+     * membership check consumes the just-written snapshot, so the two facts cannot disagree.
+     */
+    private void freezeWorkingRoot(ChatRun run, Session session) {
+        if (workingRoots == null) {
+            return;
+        }
+        WorkingRootService.Resolved resolved = workingRoots.resolveForRun(session);
+        workingRoots.requireInPermissionSnapshot(resolved, run.getPermissionSnapshot());
+        run.getWorkingRoot().setRootId(resolved.rootId());
+        run.getWorkingRoot().setHostPath(resolved.hostPath());
+        run.getWorkingRoot().setSource(resolved.source());
+        run.getWorkingRoot().setResolvedAt(resolved.resolvedAt());
+        if (run.getPermissionSnapshot() instanceof ObjectNode root) {
+            ObjectNode working = root.putObject("workingRoot");
+            working.put("rootId", resolved.rootId().toString());
+            working.put("source", resolved.source());
+            working.put("resolvedAt", resolved.resolvedAt().toString());
         }
     }
 

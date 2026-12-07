@@ -32,7 +32,8 @@ public class SessionCreationService {
     /** Everything the session row needs, resolved by the calling controller. */
     public record Params(String title, String modelProvider, String modelName,
                          String providerConnectionId, String agentPrincipalId,
-                         ContextTemplateService.TemplateSelection templateSelection) {}
+                         ContextTemplateService.TemplateSelection templateSelection,
+                         String workingRootId) {}
 
     private final SessionService sessionService;
     private final WorkspaceService workspaceService;
@@ -76,7 +77,8 @@ public class SessionCreationService {
                     params == null ? null : params.modelName(),
                     params == null ? null : params.providerConnectionId(),
                     params == null ? null : params.agentPrincipalId(),
-                    params == null ? null : params.templateSelection());
+                    params == null ? null : params.templateSelection(),
+                    params == null ? null : params.workingRootId());
             logger.info("[LIFECYCLE] service=cp event=session_created sessionId={} workspaceId=null source=workspaceless",
                     session.getId());
             return session;
@@ -125,13 +127,22 @@ public class SessionCreationService {
         // written, with the same 503 BACKEND_DISABLED the other workspace operations return.
         sessionService.requireBackendUsableWorkspace(workspaceId);
 
-        Session session = sessionService.createAgentSession(userId, workspaceId,
-                params == null ? null : params.title(),
-                params == null ? null : params.modelProvider(),
-                params == null ? null : params.modelName(),
-                params == null ? null : params.providerConnectionId(),
-                params == null ? null : params.agentPrincipalId(),
-                params == null ? null : params.templateSelection());
+        String workingRootId = params == null ? null : params.workingRootId();
+        Session session;
+        if (workingRootId == null) {
+            session = sessionService.createAgentSession(userId, workspaceId,
+                    params == null ? null : params.title(),
+                    params == null ? null : params.modelProvider(),
+                    params == null ? null : params.modelName(),
+                    params == null ? null : params.providerConnectionId(),
+                    params == null ? null : params.agentPrincipalId(),
+                    params == null ? null : params.templateSelection());
+        } else {
+            session = sessionService.createAgentSession(userId, workspaceId,
+                    params.title(), params.modelProvider(), params.modelName(),
+                    params.providerConnectionId(), params.agentPrincipalId(),
+                    params.templateSelection(), workingRootId);
+        }
         logger.info("[LIFECYCLE] service=cp event=session_created sessionId={} workspaceId={} source={}",
                 session.getId(), workspaceId, resolution.source());
         return session;

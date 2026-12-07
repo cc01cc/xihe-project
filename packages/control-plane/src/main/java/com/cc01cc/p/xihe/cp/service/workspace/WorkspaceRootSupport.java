@@ -6,6 +6,8 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,6 +61,7 @@ class WorkspaceRootSupport {
         List<WorkspaceRoot> validated = s.creation.normalizeRoots(List.of(entry), workspace.getStorageMode());
 
         WorkspaceRoot root = validated.get(0);
+        requireUsableRootPath(root.getHostPath());
 
         // PLAN-0639 M1: pre-check against active roots to map DB unique-key violations to 409.
         String canonical = root.getHostPath();
@@ -107,19 +110,31 @@ class WorkspaceRootSupport {
         Workspace workspace = s.access.requireActiveWorkspace(workspaceId);
         s.access.requireOwnerOrAdmin(workspace, actorId);
 
-        if (rootId.equals(workspaceId)) {
-            throw new CpApiException(
-                    org.springframework.http.HttpStatus.CONFLICT,
-                    "PRIMARY_ROOT_IMMUTABLE",
-                    "The primary root cannot be deleted: it equals the workspace itself");
-        }
-
         WorkspaceRoot root = s.workspaceRootRepository.findByIdAndDeletedAtIsNull(UUID.fromString(rootId))
                 .filter(r -> r.getWorkspaceId().equals(UUID.fromString(workspaceId)))
                 .orElseThrow(() -> new CpApiException(
                         org.springframework.http.HttpStatus.NOT_FOUND,
                         "ROOT_NOT_FOUND",
                         "Root not found or already deleted"));
+
+        if (root.getId().equals(workspace.getDefaultWorkingRootId())) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "DEFAULT_WORKING_ROOT_IN_USE",
+                    "The default working root cannot be deleted; rebind the default first");
+        }
+        if (s.lifecycle.hasUnarchivedSessionUsingWorkingRoot(workspaceId, root.getId())) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "SESSION_WORKING_ROOT_IN_USE",
+                    "A Session explicitly overrides its working root to this root");
+        }
+        if (s.lifecycle.hasNonTerminalRunUsingWorkingRoot(workspaceId, root.getId())) {
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "ROOT_IN_USE",
+                    "A non-terminal Run froze this root as its working root");
+        }
 
         // Guard: refuse if any non-terminal run has slices attributed to this root.
         if (s.lifecycle.hasNonTerminalRunForRoot(workspaceId, rootId)) {
@@ -143,6 +158,46 @@ class WorkspaceRootSupport {
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId));
         Workspace currentWorkspace = workspace;
         scheduleAfterCommit(() -> pushWorkspaceRegistration(currentWorkspace, remainingRoots));
+    }
+
+    /**
+     * task-2088: rebind the Workspace default root. The change is audited and only future Run
+     * admissions observe it; existing Run snapshots and Session overrides are untouched.
+     */
+    public WorkspaceRoot setDefaultRoot(String workspaceId, String rootId, String actorId) {
+        Workspace workspace = s.workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
+                .orElseThrow(() -> new CpApiException(
+                        org.springframework.http.HttpStatus.NOT_FOUND,
+                        "WORKSPACE_NOT_FOUND",
+                        "Workspace not found"));
+        s.access.requireOwnerOrAdmin(workspace, actorId);
+        UUID parsedRootId;
+        try {
+            parsedRootId = UUID.fromString(rootId);
+        } catch (RuntimeException malformed) {
+            throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "WORKING_ROOT_INVALID", "defaultWorkingRootId must be a root UUID");
+        }
+        WorkspaceRoot root = s.workspaceRootRepository.findByIdAndDeletedAtIsNull(parsedRootId)
+                .filter(candidate -> candidate.getWorkspaceId().equals(workspace.getId()))
+                .orElseThrow(() -> new CpApiException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "WORKING_ROOT_INVALID",
+                        "The default root must be an active root of this workspace"));
+        requireUsableRootPath(root.getHostPath());
+
+        UUID previous = workspace.getDefaultWorkingRootId();
+        if (root.getId().equals(previous)) {
+            return root;
+        }
+        workspace.setDefaultWorkingRootId(root.getId());
+        workspace.setHostPath(root.getHostPath());
+        workspace.setAccess(root.getAccess());
+        s.workspaceRepository.save(workspace);
+        s.auditLogger.recordDurableChange(actorId, workspaceId,
+                "workspace_default_working_root_changed", "workspace", workspaceId,
+                "from=" + previous + " to=" + root.getId());
+        return root;
     }
 
     public WorkspaceRoot patchRoot(String workspaceId, String rootId, String actorId,
@@ -192,6 +247,10 @@ class WorkspaceRootSupport {
         }
 
         s.workspaceRootRepository.save(root);
+        if (root.getId().equals(workspace.getDefaultWorkingRootId())) {
+            workspace.setAccess(root.getAccess());
+            s.workspaceRepository.save(workspace);
+        }
         // PLAN-0641 T2.4: alias/position changes must not keep stale discovery answers.
         s.nestedReposCache.evict(workspaceId);
         return root;
@@ -220,31 +279,26 @@ class WorkspaceRootSupport {
                 || !"direct_attach".equals(workspace.getStorageMode())) {
             return false;
         }
-        String primaryPath = workspace.getHostPath();
-        if (primaryPath == null || primaryPath.isBlank()) {
+        WorkspaceRoot defaultRoot = roots == null ? null : roots.stream()
+                .filter(root -> root != null && root.getId() != null
+                        && root.getId().equals(workspace.getDefaultWorkingRootId()))
+                .findFirst()
+                .orElse(null);
+        if (defaultRoot == null) {
+            WorkspaceService.logger.warn("WORKSPACE_REGISTRATION_SKIPPED workspaceId={} reason={}",
+                    workspace.getId(), "no default working root");
             return false;
         }
-        // task-1164: primaryPath is the STORED lexical form, so a drive-root workspace holds "c:".
-        // The Runtime registration route rejects that with 400 (`Path::is_absolute()` is false for
-        // a bare drive letter), which used to surface as 502. Wrap on the way out only.
-        String outboundPrimary = PathKey.runtimeHostPath(primaryPath);
+        String outboundPrimary = PathKey.runtimeHostPath(defaultRoot.getHostPath());
         List<Map<String, String>> payload = new java.util.ArrayList<>();
-        payload.add(Map.of("rootId", workspace.getId().toString(), "hostPath", outboundPrimary,
-                "access", workspace.getAccess() == null
-                        ? Workspace.ACCESS_WRITE : workspace.getAccess()));
         if (roots != null) {
             for (WorkspaceRoot root : roots) {
                 if (root == null || root.getId() == null || root.getHostPath() == null
                         || root.getHostPath().isBlank()) {
                     continue;
                 }
-                if (root.getId().equals(workspace.getId())) {
-                    continue; // 主根已按 workspace 身份放在首位
-                }
-                // 声明根行可能保存 workspace 相对路径（legacy hostPath 形态）；Runtime 注册
-                // 契约要求绝对宿主路径，这里统一解析到绝对路径再下发（T7.2 实测 400 修复）。
                 payload.add(Map.of("rootId", root.getId().toString(),
-                        "hostPath", WorkspaceService.absoluteRootPath(primaryPath, root.getHostPath()),
+                        "hostPath", PathKey.runtimeHostPath(root.getHostPath()),
                         "access", root.getAccess() == null
                                 ? WorkspaceRoot.ACCESS_WRITE : root.getAccess()));
             }
@@ -253,6 +307,31 @@ class WorkspaceRootSupport {
                 ? "windows-host" : workspace.getExecutionMode();
         return s.runtimeWorkspaceClient.registerWorkspace(
                 workspace.getId().toString(), outboundPrimary, executionMode, payload);
+    }
+
+    private static void requireUsableRootPath(String hostPath) {
+        String lexical = PathKey.lexical(hostPath);
+        if (lexical == null || lexical.isBlank()) {
+            throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "WORKING_ROOT_INVALID", "The root path is not a plain absolute path");
+        }
+        try {
+            Path candidate = Path.of(PathKey.runtimeHostPath(lexical));
+            if (!candidate.isAbsolute()) {
+                throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "WORKING_ROOT_INVALID", "The root path must be absolute");
+            }
+            if (!Files.isDirectory(candidate)) {
+                throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "WORKING_ROOT_UNAVAILABLE",
+                        "The root path is not an accessible directory");
+            }
+        } catch (CpApiException api) {
+            throw api;
+        } catch (RuntimeException invalidPath) {
+            throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "WORKING_ROOT_INVALID", "The root path is invalid");
+        }
     }
 
     public boolean registerWorkspaceWithRuntimeBestEffort(String workspaceId) {

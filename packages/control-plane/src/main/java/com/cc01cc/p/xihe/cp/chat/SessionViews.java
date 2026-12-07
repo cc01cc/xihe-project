@@ -26,9 +26,29 @@ public final class SessionViews {
      * (display class: never an exception, never a fallback to the column).
      */
     public static Map<String, Object> toView(Session session, UUID agentPrincipalId) {
+        return toView(session, agentPrincipalId, null, null);
+    }
+
+    /**
+     * task-2088: the Session read carries both the explicit override and the current effective
+     * root. The effective value is supplied by the caller from one bounded lookup; it is never a
+     * frozen Run value.
+     */
+    public static Map<String, Object> toView(Session session, UUID agentPrincipalId,
+                                             UUID effectiveWorkingRootId,
+                                             String workingRootSource) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId());
         view.put("workspaceId", session.getWorkspaceId());
+        view.put("workingRootId", session.getWorkingRootId());
+        UUID effective = effectiveWorkingRootId;
+        String source = workingRootSource;
+        if (effective == null && session.getWorkingRootId() != null) {
+            effective = session.getWorkingRootId();
+            source = "session_override";
+        }
+        view.put("effectiveWorkingRootId", effective);
+        view.put("workingRootSource", source);
         view.put("agentPrincipalId", agentPrincipalId == null ? null : agentPrincipalId.toString());
         view.put("title", session.getTitle());
         view.put("modelProvider", session.getModelProvider());

@@ -6,9 +6,12 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -47,13 +50,25 @@ class WorkspaceCreationSupport {
             String profile, String image, String storageMode, String hostPath,
             String executionMode, String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
         return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
-                null, executionMode, idempotencyKey, runtimeEnv);
+                null, null, executionMode, idempotencyKey, runtimeEnv);
     }
 
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String executionMode, String idempotencyKey,
             WorkspaceEnvDeclaration runtimeEnv) {
+        return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
+                roots, null, executionMode, idempotencyKey, runtimeEnv);
+    }
+
+    /**
+     * task-2088: the explicit default-root surface. A multi-root workspace must name the default by
+     * path; the array position is never treated as the default.
+     */
+    public Workspace createWorkspace(String name, String description, String ownerId,
+            String profile, String image, String storageMode, String hostPath,
+            List<Map<String, String>> roots, String defaultRootPath, String executionMode,
+            String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
         s.lifecycle.requireNonBlank(ownerId, "ownerId");
         String normalizedStorageMode = normalizeStorageMode(storageMode);
         String normalizedExecutionMode = normalizeExecutionMode(executionMode, normalizedStorageMode);
@@ -76,17 +91,21 @@ class WorkspaceCreationSupport {
             // task-958 (R50/R54/R55): only windows-host can address every declared root.
             WorkspaceBackendPolicy.requireRootCountSupported(normalizedExecutionMode, roots.size());
             validatedRoots = normalizeRoots(roots, normalizedStorageMode);
-            normalizedHostPath = validatedRoots.get(0).getHostPath();
+            normalizedHostPath = null;
         } else {
             normalizedHostPath = normalizeHostPath(hostPath, normalizedStorageMode);
-            validatedRoots = List.of();
+            validatedRoots = legacyRoot(normalizedHostPath, normalizedStorageMode);
         }
+        String selectedDefaultRootPath = selectDefaultRootPath(validatedRoots, defaultRootPath);
+        String projectedHostPath = selectedDefaultRootPath == null
+                ? normalizedHostPath : selectedDefaultRootPath;
 
         String normalizedProfile = s.probe.normalizeProfileForExecution(profile, normalizedExecutionMode);
         String normalizedImage = s.probe.normalizeImageForExecution(image, normalizedExecutionMode);
         String normalizedIdempotencyKey = normalizeIdempotencyKey(idempotencyKey);
         String requestHash = requestHash(name, description, normalizedProfile, normalizedImage,
-                normalizedStorageMode, normalizedHostPath, normalizedExecutionMode, normalizedEnv);
+                normalizedStorageMode, projectedHostPath, normalizedExecutionMode, normalizedEnv,
+                rootsFingerprint(validatedRoots), selectedDefaultRootPath);
 
         if (normalizedIdempotencyKey != null) {
             Optional<Workspace> existing = s.workspaceRepository
@@ -105,15 +124,72 @@ class WorkspaceCreationSupport {
         }
 
         if ("direct_attach".equals(normalizedStorageMode)) {
-            s.probe.probeDirectAttach(normalizedStorageMode, normalizedHostPath, normalizedExecutionMode);
+            s.probe.probeDirectAttach(normalizedStorageMode, projectedHostPath, normalizedExecutionMode);
         }
 
         // MULTIUSER-001: idempotent replays above returned before this gate, so only a
         // genuinely new workspace counts. The gate locks the owner row before counting.
         s.multiuserUsage.requireWorkspaceCreateAllowed(UUID.fromString(ownerId));
         return s.createWorkspaceLocked(name, description, ownerId, normalizedProfile, normalizedImage,
-                normalizedStorageMode, normalizedHostPath, validatedRoots, normalizedExecutionMode,
-                normalizedIdempotencyKey, requestHash, normalizedEnv);
+                normalizedStorageMode, projectedHostPath, validatedRoots, selectedDefaultRootPath,
+                normalizedExecutionMode, normalizedIdempotencyKey, requestHash, normalizedEnv);
+    }
+
+    private static List<WorkspaceRoot> legacyRoot(String hostPath, String storageMode) {
+        if (!"direct_attach".equals(storageMode) || hostPath == null || hostPath.isBlank()) {
+            return List.of();
+        }
+        WorkspaceRoot root = new WorkspaceRoot();
+        root.setPosition(0);
+        root.setHostPath(hostPath);
+        root.setAccess(WorkspaceRoot.ACCESS_WRITE);
+        return List.of(root);
+    }
+
+    /**
+     * Select the default root by explicit path. A single root is unambiguous; a multi-root create
+     * without a selection fails instead of falling back to position 0.
+     */
+    String selectDefaultRootPath(List<WorkspaceRoot> roots, String requestedDefaultRootPath) {
+        if (roots == null || roots.isEmpty()) {
+            if (requestedDefaultRootPath != null && !requestedDefaultRootPath.isBlank()) {
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "DEFAULT_WORKING_ROOT_INVALID",
+                        "defaultRootPath was provided without any declared roots");
+            }
+            return null;
+        }
+        if (requestedDefaultRootPath == null || requestedDefaultRootPath.isBlank()) {
+            if (roots.size() == 1) {
+                return roots.get(0).getHostPath();
+            }
+            throw new CpApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "DEFAULT_WORKING_ROOT_REQUIRED",
+                    "A multi-root workspace must name defaultRootPath explicitly");
+        }
+        for (WorkspaceRoot root : roots) {
+            if (PathKey.sameLexical(root.getHostPath(), requestedDefaultRootPath)) {
+                return root.getHostPath();
+            }
+        }
+        throw new CpApiException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "DEFAULT_WORKING_ROOT_INVALID",
+                "defaultRootPath does not match a declared root");
+    }
+
+    private static String rootsFingerprint(List<WorkspaceRoot> roots) {
+        if (roots == null || roots.isEmpty()) {
+            return "";
+        }
+        List<String> entries = new ArrayList<>();
+        for (WorkspaceRoot root : roots) {
+            entries.add(root.getPosition() + ":" + root.getHostPath() + ":"
+                    + root.getAccess());
+        }
+        return String.join("\n", entries);
     }
 
     String normalizeStorageMode(String storageMode) {
@@ -204,6 +280,28 @@ class WorkspaceCreationSupport {
                         org.springframework.http.HttpStatus.BAD_REQUEST,
                         "INVALID_REQUEST",
                         "roots[" + i + "].path is ambiguous or not a plain path: " + path);
+            }
+            String hostPath = PathKey.runtimeHostPath(canonical);
+            Path candidate;
+            try {
+                candidate = Path.of(hostPath);
+            } catch (RuntimeException invalidPath) {
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "INVALID_ROOT_PATH",
+                        "roots[" + i + "].path is not a valid host path: " + path);
+            }
+            if (!candidate.isAbsolute()) {
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "INVALID_ROOT_PATH",
+                        "roots[" + i + "].path must be an absolute host directory");
+            }
+            if (!Files.isDirectory(candidate)) {
+                throw new CpApiException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "WORKING_ROOT_UNAVAILABLE",
+                        "roots[" + i + "].path is not an accessible directory: " + path);
             }
             if (!seenPaths.add(canonical)) {
                 throw new CpApiException(
@@ -297,10 +395,20 @@ class WorkspaceCreationSupport {
     String requestHash(String name, String description, String profile, String image,
             String storageMode, String hostPath, String executionMode,
             WorkspaceEnvDeclaration runtimeEnv) {
+        return requestHash(name, description, profile, image, storageMode, hostPath,
+                executionMode, runtimeEnv, "", null);
+    }
+
+    String requestHash(String name, String description, String profile, String image,
+            String storageMode, String hostPath, String executionMode,
+            WorkspaceEnvDeclaration runtimeEnv, String rootsFingerprint,
+            String defaultRootPath) {
         java.util.ArrayList<String> parts = new java.util.ArrayList<>(java.util.Arrays.asList(
                 name == null ? "" : name.trim(), description == null ? "" : description,
                 profile == null ? "" : profile, image == null ? "" : image,
                 storageMode, hostPath == null ? "" : hostPath, executionMode));
+        parts.add(rootsFingerprint == null ? "" : rootsFingerprint);
+        parts.add(defaultRootPath == null ? "" : defaultRootPath);
         if (runtimeEnv != null && !runtimeEnv.isEmpty()) {
             parts.add(runtimeEnv.canonicalFingerprint());
         }

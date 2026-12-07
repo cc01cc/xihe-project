@@ -253,14 +253,20 @@ public class WorkspaceController {
             String storageMode = request == null ? null : request.storageMode();
             String hostPath = request == null ? null : request.hostPath();
             List<Map<String, String>> roots = request == null ? null : request.roots();
+            String defaultRootPath = request == null ? null : request.defaultRootPath();
             String executionMode = request == null ? null : request.executionMode();
             // D-1961 D1: the ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
             WorkspaceBackendPolicy.requireNoIsolationAck(executionMode,
                     request != null && request.isNoIsolationAcknowledged());
-            Workspace workspace = workspaceService.createWorkspaceWithRuntimeEnv(
-                    name, description, userId, profile, image,
-                    storageMode, hostPath, roots, executionMode, idempotencyKey,
-                    request == null ? null : request.runtimeEnv());
+            Workspace workspace = defaultRootPath == null
+                    ? workspaceService.createWorkspaceWithRuntimeEnv(
+                            name, description, userId, profile, image,
+                            storageMode, hostPath, roots, executionMode, idempotencyKey,
+                            request == null ? null : request.runtimeEnv())
+                    : workspaceService.createWorkspaceWithRuntimeEnv(
+                            name, description, userId, profile, image,
+                            storageMode, hostPath, roots, defaultRootPath, executionMode,
+                            idempotencyKey, request == null ? null : request.runtimeEnv());
             // toView already returns a ResponseEntity. Nesting it as the body
             // serializes `{body, headers, statusCode}` and hides workspace.id
             // from the UI response.
@@ -285,8 +291,12 @@ public class WorkspaceController {
             String name = request == null ? null : request.name();
             String description = request == null ? null : request.description();
             WorkspaceEnvDeclaration runtimeEnv = request == null ? null : request.runtimeEnv();
-            Workspace workspace = workspaceService.updateWorkspace(workspaceId, userId, name, description,
-                    runtimeEnv);
+            String defaultWorkingRootId = request == null ? null : request.defaultWorkingRootId();
+            Workspace workspace = defaultWorkingRootId == null
+                    ? workspaceService.updateWorkspace(workspaceId, userId, name, description,
+                            runtimeEnv)
+                    : workspaceService.updateWorkspace(workspaceId, userId, name, description,
+                            runtimeEnv, defaultWorkingRootId);
             return toView(workspace, userId, false);
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -440,7 +450,8 @@ public class WorkspaceController {
             List<Map<String, String>> roots,
             String executionMode,
             Boolean acknowledgeNoIsolation,
-            WorkspaceEnvDeclaration runtimeEnv) {
+            WorkspaceEnvDeclaration runtimeEnv,
+            String defaultRootPath) {
         /** D-1961 D1: absent means false. Name differs from the component: a record cannot override
          *  an accessor with a different return type ({@code Boolean} vs {@code boolean}). */
         public boolean isNoIsolationAcknowledged() {
@@ -450,28 +461,38 @@ public class WorkspaceController {
         /** Back-compat for the pre-1664 acknowledgement call sites. */
         public CreateWorkspaceRequest(String name, String description, String profile, String image,
                 String storageMode, String hostPath, List<Map<String, String>> roots,
+                String executionMode, Boolean acknowledgeNoIsolation, WorkspaceEnvDeclaration runtimeEnv) {
+            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
+                    acknowledgeNoIsolation, runtimeEnv, null);
+        }
+
+        /** Back-compat for the pre-2088 10-arg call sites. */
+        public CreateWorkspaceRequest(String name, String description, String profile, String image,
+                String storageMode, String hostPath, List<Map<String, String>> roots,
                 String executionMode, Boolean acknowledgeNoIsolation) {
             this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
-                    acknowledgeNoIsolation, null);
+                    acknowledgeNoIsolation, null, null);
         }
 
         /** Back-compat for the pre-D-1961 8-arg call sites (no acknowledgement). */
         public CreateWorkspaceRequest(String name, String description, String profile, String image,
                 String storageMode, String hostPath, List<Map<String, String>> roots, String executionMode) {
             this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
-                    null, null);
+                    null, null, null);
         }
 
         /** Back-compat for the pre-0639 7-arg call sites. */
         public CreateWorkspaceRequest(String name, String description, String profile,
                 String image, String storageMode, String hostPath, String executionMode) {
             this(name, description, profile, image, storageMode, hostPath, null, executionMode,
-                    null, null);
+                    null, null, null);
         }
     }
     public record UpdateWorkspaceRequest(String name, String description,
-            WorkspaceEnvDeclaration runtimeEnv) {}
+            WorkspaceEnvDeclaration runtimeEnv, String defaultWorkingRootId) {
+        public UpdateWorkspaceRequest(String name, String description,
+                WorkspaceEnvDeclaration runtimeEnv) {
+            this(name, description, runtimeEnv, null);
+        }
+    }
 }
-
-
-
