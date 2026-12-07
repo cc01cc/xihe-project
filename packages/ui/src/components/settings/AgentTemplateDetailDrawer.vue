@@ -848,10 +848,12 @@ watch(
                         class="mt-0.5 size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                     />
-                    <span>
-                        CP write face absent: PATCH /agent-principals/{principalId}/apply-template
-                        (missing); this drawer sends no request.
-                    </span>
+                    <div class="space-y-1">
+                        <p>{{ t(K + "syncHint") }}</p>
+                        <p class="font-mono text-xs text-muted-foreground">
+                            PATCH /agent-principals/{principalId}/apply-template
+                        </p>
+                    </div>
                 </div>
             </div>
             <DialogFooter>
