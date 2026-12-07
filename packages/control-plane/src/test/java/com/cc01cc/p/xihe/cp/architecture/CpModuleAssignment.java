@@ -156,6 +156,12 @@ final class CpModuleAssignment implements SliceAssignment {
                 || name.startsWith("SkillGuardAdvisor")) {
             return "policy";
         }
+        // task-1912: the central-group grant reader answers from org-unit rows (the
+        // OrgUnit* / grant family registered below), not from the chat-lane "Guard" types. Keep
+        // it in the policy slice so `policy → repository` stays the edge that already exists.
+        if (name.startsWith("GuardConfigureGrantReader")) {
+            return "policy";
+        }
         // PLAN-0610: the dynamic RBAC slice (roles / grant_preset_atoms / grant_preset_bindings) is part of the
         // authorization surface, so its entities, repositories and admin services belong to "policy"
         // rather than growing a new module for one capability family. MemberView is the public

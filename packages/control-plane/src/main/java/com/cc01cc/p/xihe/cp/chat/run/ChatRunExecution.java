@@ -320,6 +320,13 @@ final class ChatRunExecution {
                 // Fail-open: never blocks the run.
                 c.lifecycle.recordContextFingerprint(ctx.runId, ctx.sessionId, ctx.userId, ctx.workspaceId, ctx.persistedRun, ctx.content,
                         ctx.componentSources, ctx.agentInstructions, ctx.runConfig, ctx.agentRequest);
+                // task-1912: the assembled surfaces are facts the run decides here, before the first
+                // provider POST. Publishing them is gated on an enabled advice subscription, and a
+                // publish failure never blocks the run (advice input, not an execution gate).
+                c.eventPublisher.publishEvent(new GuardSurfaceFacts.SurfacesAssembled(
+                        ctx.sessionId, ctx.workspaceId, ctx.userId, ctx.runId,
+                        ctx.effectiveResponder == null ? null : ctx.effectiveResponder.principalId(),
+                        ctx.persistedRun, ctx.content, ctx.toolMode, ctx.componentSources));
 
                 // PLAN-0341 T1.1 (decision #2/#3): at-most-once overflow retry.
                 // On CONTEXT_OVERFLOW: force-compact (bypass cooldown) → preflight →

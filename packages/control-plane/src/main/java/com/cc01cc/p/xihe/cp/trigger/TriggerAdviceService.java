@@ -6,6 +6,7 @@ import tools.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,12 +27,20 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Executes durable {@code advice} deliveries for {@code approval.requested}.
+ * Executes durable {@code advice} deliveries for the five guard input events.
  *
  * <p>The automation worker deliberately ignores this handler kind. An advice delivery has exactly
  * one bounded attempt: success, timeout, exception and an empty/ask result all settle durably,
  * and only a presented allow/deny patches the approval summary. No retry, ChatRun, Session or
  * Workspace Job is created here.</p>
+ *
+ * <p>task-1912 adds the three assembled-surface facts ({@code run.context.assembled},
+ * {@code tool.surface.assembled}, {@code skill.surface.assembled}). Their advice is evaluated from
+ * the event payload itself, and a presented allow may <b>apply</b> a narrowing when the guard holds
+ * a central-group configure grant: the before/after pair is persisted once in
+ * {@code guard_surface_applications} (revertible, unique per delivery) and the delivery settles as
+ * {@code advice:apply:<surface>}. Anything else — ask, deny, no grant, a widening recommendation or
+ * an exception — settles as advice only and leaves the run untouched.</p>
  */
 @Component
 public class TriggerAdviceService {
@@ -41,16 +50,20 @@ public class TriggerAdviceService {
     private final JdbcTemplate jdbc;
     private final TriggerDeliveryStore deliveries;
     private final TriggerAdvicePort advice;
+    private final AssembledSurfaceAdviceExecutor assembled;
     private final TransactionTemplate transaction;
     private final long timeoutMillis;
     private final int batchSize;
     private final String leaseOwner = "advice-" + UUID.randomUUID();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
+    @Autowired
     public TriggerAdviceService(
             JdbcTemplate jdbc,
             TriggerDeliveryStore deliveries,
             TriggerAdvicePort advice,
+            GuardApplyPort apply,
+            GuardSurfaceApplyStore applyStore,
             PlatformTransactionManager transactionManager,
             @Value("${cp.trigger.advice-timeout-ms:2000}") long timeoutMillis,
             @Value("${cp.trigger.advice-batch-size:20}") int batchSize) {
@@ -58,8 +71,22 @@ public class TriggerAdviceService {
         this.deliveries = deliveries;
         this.advice = advice;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.assembled = new AssembledSurfaceAdviceExecutor(jdbc, deliveries, advice, apply,
+                applyStore, transactionManager, leaseOwner);
         this.timeoutMillis = Math.max(1L, timeoutMillis);
         this.batchSize = Math.max(1, batchSize);
+    }
+
+    /**
+     * Approval-only fixture form (task-1709/1911 tests construct it directly). The assembled path
+     * is present but has no guard side wired, so every assembled delivery settles as advice.
+     */
+    public TriggerAdviceService(JdbcTemplate jdbc, TriggerDeliveryStore deliveries,
+                                TriggerAdvicePort advice,
+                                PlatformTransactionManager transactionManager,
+                                long timeoutMillis, int batchSize) {
+        this(jdbc, deliveries, advice, GuardApplyPort.unavailable(), null, transactionManager,
+                timeoutMillis, batchSize);
     }
 
     @Scheduled(fixedDelayString = "${cp.trigger.advice-interval-ms:250}",
@@ -175,10 +202,9 @@ public class TriggerAdviceService {
             return null;
         }
         if (subscription.handlerKind() != TriggerTypes.HandlerKind.ADVICE
-                || subscription.actionKind() != TriggerTypes.ActionKind.ADVISE
-                || subscription.eventType() != TriggerTypes.EventType.APPROVAL_REQUESTED) {
+                || subscription.actionKind() != TriggerTypes.ActionKind.ADVISE) {
             finishAsk(deliveryId, "advice:ask:invalid_subscription",
-                    "delivery is not an approval advice subscription");
+                    "delivery is not an advice subscription");
             return null;
         }
         String advisorKind = subscription.actionSpec().path("advisorKind").asText("");
@@ -192,9 +218,6 @@ public class TriggerAdviceService {
                     "advisor kind is not registered");
             return null;
         }
-        JsonNode payload = event.payload();
-        String requestId = payload.path("requestId").asText("");
-        String sessionId = payload.path("sessionId").asText("");
         UUID principalId = subscription.ownerPrincipalId();
         UUID workspaceId = event.workspaceId();
         if (!"agent".equals(subscription.ownerPrincipalKind())
@@ -204,6 +227,13 @@ public class TriggerAdviceService {
                     "advice owner has no active workspace binding");
             return null;
         }
+        if (subscription.eventType() != TriggerTypes.EventType.APPROVAL_REQUESTED) {
+            assembled.execute(deliveryId, context, advisorKind, this::finishAsk);
+            return null;
+        }
+        JsonNode payload = event.payload();
+        String requestId = payload.path("requestId").asText("");
+        String sessionId = payload.path("sessionId").asText("");
         Optional<UUID> participantId = participant(sessionId, principalId);
         if (participantId.isEmpty()) {
             finishAsk(deliveryId, "advice:ask:not_participant",
@@ -232,6 +262,10 @@ public class TriggerAdviceService {
         return applyAdvice(deliveryId, requestId, advisorKind, evaluation);
     }
 
+    /**
+     * task-1911: patches the approval summary with presented verdicts. Kept separate from the
+     * assembled path because only an approval row has a {@code policy_summary} to merge into.
+     */
     private String applyAdvice(UUID deliveryId, String requestId, String advisorKind,
                                TriggerAdvicePort.AdviceEvaluation evaluation) {
         String result = transaction.execute(status -> {

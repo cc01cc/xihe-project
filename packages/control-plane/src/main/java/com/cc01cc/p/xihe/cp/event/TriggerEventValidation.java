@@ -60,6 +60,27 @@ public final class TriggerEventValidation {
                     throw invalid("event payload refs must be an array");
                 }
             }
+            case RUN_CONTEXT_ASSEMBLED -> {
+                requireFields(payload, "runId", "sessionId", "budgetUsed", "budgetLimit",
+                        "compressed", "sources", "refs");
+                requireArray(payload, "sources");
+                requireArray(payload, "refs");
+            }
+            case TOOL_SURFACE_ASSEMBLED -> {
+                requireFields(payload, "runId", "sessionId", "toolMode", "taskSummary",
+                        "availableTools", "allowedTools", "callHistory", "refs");
+                requireArray(payload, "availableTools");
+                requireArray(payload, "allowedTools");
+                requireArray(payload, "callHistory");
+                requireArray(payload, "refs");
+            }
+            case SKILL_SURFACE_ASSEMBLED -> {
+                requireFields(payload, "runId", "sessionId", "taskSummary", "boundSkills",
+                        "hitRecords", "refs");
+                requireArray(payload, "boundSkills");
+                requireArray(payload, "hitRecords");
+                requireArray(payload, "refs");
+            }
             case WEBHOOK_RECEIVED -> {
                 requireFields(payload, "externalEventId", "receivedAt", "contentType",
                         "bodySha256", "body");
@@ -68,6 +89,12 @@ public final class TriggerEventValidation {
                     throw invalid("webhook payload body and bodySha256 are invalid");
                 }
             }
+        }
+    }
+
+    private static void requireArray(ObjectNode payload, String field) {
+        if (!payload.path(field).isArray()) {
+            throw invalid("event payload " + field + " must be an array");
         }
     }
 

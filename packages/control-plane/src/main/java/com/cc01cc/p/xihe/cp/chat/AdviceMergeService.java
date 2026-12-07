@@ -65,6 +65,28 @@ public class AdviceMergeService {
         return advisors.stream().map(advisor -> adviseOne(approval, advisor, invocation)).toList();
     }
 
+    /**
+     * task-1912: evaluates the same advisors for an <b>assembled-surface</b> fact.
+     *
+     * <p>The approval form above is one event shape; the assembled guards are another. Both go
+     * through this one evaluation seam and the same fail-closed normalisation (null/failure ⇒
+     * {@code ask}), so a new advice catalog entry cannot accidentally get a second, more lenient
+     * error policy. The merge target differs: an assembled fact has no approval row, so its
+     * presentation is settled on the delivery and (when applied) recorded in the durable apply
+     * table instead of {@code policy_summary}.</p>
+     */
+    public List<Advice> advise(String actionClass, JsonNode payload, UUID sessionId, UUID runId,
+                               UUID participantId, UUID workspaceId, List<HookAdvisor> advisors) {
+        if (advisors == null || advisors.isEmpty()) {
+            return List.of();
+        }
+        HookInvocation invocation = new HookInvocation(actionClass, payload, sessionId, runId,
+                participantId, workspaceId);
+        return advisors.stream()
+                .map(advisor -> adviseOne(invocation, advisor, runId))
+                .toList();
+    }
+
     private Advice adviseOne(ChatApproval approval, HookAdvisor advisor, HookInvocation invocation) {
         try {
             HookVerdict verdict = advisor.advise(invocation);
@@ -75,6 +97,22 @@ public class AdviceMergeService {
         } catch (RuntimeException failure) {
             logger.warn("[LIFECYCLE] service=cp event=hook_advisor_failed requestId={} kind={} failureType={}",
                     approval.getRequestId(), advisor.kind(), failure.getClass().getSimpleName());
+            return new Advice(advisor.kind(), HookVerdict.ask(
+                    "advisor failed: " + failure.getClass().getSimpleName()));
+        }
+    }
+
+    private Advice adviseOne(HookInvocation invocation, HookAdvisor advisor, UUID runId) {
+        try {
+            HookVerdict verdict = advisor.advise(invocation);
+            if (verdict == null) {
+                return new Advice(advisor.kind(), HookVerdict.ask("advisor returned no verdict"));
+            }
+            return new Advice(advisor.kind(), verdict);
+        } catch (RuntimeException failure) {
+            logger.warn("[LIFECYCLE] service=cp event=hook_advisor_failed runId={} kind={}"
+                            + " failureType={}", runId, advisor.kind(),
+                    failure.getClass().getSimpleName());
             return new Advice(advisor.kind(), HookVerdict.ask(
                     "advisor failed: " + failure.getClass().getSimpleName()));
         }

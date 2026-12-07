@@ -5,8 +5,11 @@ import com.cc01cc.p.xihe.cp.policy.HookAdvisor;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import com.cc01cc.p.xihe.cp.policy.HookVerdict;
 import com.cc01cc.p.xihe.cp.trigger.TriggerAdvicePort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -23,6 +26,9 @@ import java.util.UUID;
  */
 @Component
 public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(ChatTriggerAdviceAdapter.class);
 
     private final JdbcTemplate jdbc;
     private final AdviceMergeService advice;
@@ -70,6 +76,41 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
         List<AdviceMergeService.Advice> verdicts =
                 advice.advise(row, participantId, workspaceId, selected);
         boolean presented = verdicts != null && verdicts.stream().anyMatch(this::presented);
+        return evaluation(verdicts, presented, (existing, now) ->
+                advice.mergePolicySummary(existing, verdicts, now));
+    }
+
+    /**
+     * task-1912: the assembled-surface advice path. The event payload is exactly what the producer
+     * published (the guard advisors read only those fields), and the selected advisor set comes from
+     * the durable subscription's {@code advisorKind}. Presentation is returned to the caller; there
+     * is no approval row to patch, so the merge arm is a no-op.
+     */
+    @Override
+    public AdviceEvaluation evaluateAssembled(String eventType, Object payload, UUID sessionId,
+                                              UUID runId, UUID principalId, UUID workspaceId,
+                                              String advisorKind) {
+        List<HookAdvisor> selected = advisors.byKind(advisorKind);
+        if (selected.isEmpty()) {
+            return TriggerAdvicePort.noAdvice();
+        }
+        JsonNode node = payloadNode(payload);
+        if (node == null) {
+            logger.warn("[LIFECYCLE] service=cp event=assembled_advice_payload_invalid eventType={}"
+                    + " advisorKind={}", eventType, advisorKind);
+            return TriggerAdvicePort.noAdvice();
+        }
+        List<AdviceMergeService.Advice> verdicts = advice.advise(
+                eventType, node, sessionId, runId, principalId, workspaceId, selected);
+        boolean presented = verdicts != null && verdicts.stream().anyMatch(this::presented);
+        return evaluation(verdicts, presented, (existing, now) -> existing);
+    }
+
+    private AdviceEvaluation evaluation(List<AdviceMergeService.Advice> verdicts,
+                                        boolean presented, Merge merge) {
+        Decision decision = presented
+                ? presentation(verdicts, merge)
+                : Decision.none();
         return new AdviceEvaluation() {
             @Override
             public boolean presented() {
@@ -77,10 +118,62 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
             }
 
             @Override
+            public Decision decision() {
+                return decision;
+            }
+
+            @Override
             public String mergePolicySummary(String existing, Instant now) {
-                return advice.mergePolicySummary(existing, verdicts, now);
+                return merge.policySummary(existing, now);
             }
         };
+    }
+
+    /**
+     * The presentation is the first presented verdict of the selected advisor set. Deny wins over
+     * allow (the merge service already refuses to downgrade a stored deny), and the reason is the
+     * advisor's bounded, display-safe text.
+     */
+    private Decision presentation(List<AdviceMergeService.Advice> verdicts, Merge merge) {
+        HookVerdict deny = firstVerdict(verdicts, HookVerdict.DENY);
+        HookVerdict allow = firstVerdict(verdicts, HookVerdict.ALLOW);
+        HookVerdict chosen = deny != null ? deny : allow;
+        if (chosen == null) {
+            return Decision.none();
+        }
+        return new Decision(true, chosen.decision(), chosen.reason());
+    }
+
+    private static HookVerdict firstVerdict(List<AdviceMergeService.Advice> verdicts,
+                                            String decision) {
+        if (verdicts == null) {
+            return null;
+        }
+        for (AdviceMergeService.Advice value : verdicts) {
+            if (value != null && value.verdict() != null
+                    && decision.equals(value.verdict().decision())) {
+                return value.verdict();
+            }
+        }
+        return null;
+    }
+
+    private static JsonNode payloadNode(Object payload) {
+        if (payload == null) {
+            return null;
+        }
+        if (payload instanceof JsonNode node) {
+            return node;
+        }
+        if (payload instanceof com.cc01cc.p.xihe.cp.event.TriggerRecords.EventFact fact) {
+            return fact.payload();
+        }
+        return null;
+    }
+
+    /** A lazy merge arm so the assembled path never computes an approval patch it cannot use. */
+    interface Merge {
+        String policySummary(String existing, Instant now);
     }
 
     private ChatApproval load(String requestId) {
@@ -116,17 +209,7 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
     }
 
     private static AdviceEvaluation noAdvice() {
-        return new AdviceEvaluation() {
-            @Override
-            public boolean presented() {
-                return false;
-            }
-
-            @Override
-            public String mergePolicySummary(String existing, Instant now) {
-                return existing;
-            }
-        };
+        return TriggerAdvicePort.noAdvice();
     }
 
     private static Instant timestamp(Timestamp value) {
