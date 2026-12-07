@@ -133,7 +133,7 @@ public class LauncherManifestCommand {
         if (output.exitCode() != 0) {
             throw mapFailure(output);
         }
-        return read(request.expected());
+        return read();
     }
 
     Path dataRoot() {
