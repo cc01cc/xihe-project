@@ -87,7 +87,7 @@ function unknownFor(name: string): string[] {
 /** 行内摘要：只列真正覆盖了的键（未填 = 回落默认值，不算覆盖）。 */
 function overriddenKeys(row: ModelRowDraft): string {
     const labels = fields
-        .filter((field) => (row.values[field.key] ?? "").trim() !== "")
+        .filter((field) => String(row.values[field.key] ?? "").trim() !== "")
         .map((field) => t(`settings.ctx.${field.key}`));
     return labels.length > 0 ? labels.join("、") : t("settings.notSet");
 }
