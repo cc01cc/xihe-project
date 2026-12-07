@@ -38,6 +38,8 @@ import static org.mockito.Mockito.when;
  */
 class ContextSourceRefreshServiceTest extends AbstractH2Test {
 
+    private static final String ROOT = UUID.randomUUID().toString();
+
     @Autowired
     private ContextSourceRefreshService refreshService;
 
@@ -59,6 +61,16 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
     @MockitoBean
     private RuntimeContextSourceClient runtimeContextSourceClient;
 
+    private String refresh(String sessionId, String workspaceId, String userId) {
+        return refreshService.refreshForRoot(sessionId, workspaceId, userId, ROOT, true);
+    }
+
+    private String refresh(String sessionId, String workspaceId, String userId,
+                           boolean refreshRootAgentsMd) {
+        return refreshService.refreshForRoot(
+                sessionId, workspaceId, userId, ROOT, refreshRootAgentsMd);
+    }
+
     private Workspace createWorkspace(String userId) {
         Workspace ws = TestDataFactory.directAttachWorkspace("test-ws");
         ws = workspaceRepository.save(ws);
@@ -68,8 +80,10 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
 
     /** PLAN-0382 upgraded git-facts response (has observedAt → env_status computable). */
     private void stubFacts(boolean repository) {
-        when(runtimeContextSourceClient.readGitFacts(anyString())).thenReturn(Optional.of(Map.of(
+        when(runtimeContextSourceClient.readGitFacts(anyString(), anyString())).thenReturn(Optional.of(Map.of(
                 "isRepository", repository,
+                "branch", repository ? "main" : "",
+                "head", repository ? "abc123" : "",
                 "observedAt", "2026-10-01T00:00:00Z",
                 "cwd", "/workspace",
                 "platform", "linux",
@@ -92,6 +106,16 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         return epoch.get(field).asText();
     }
 
+    private ObjectNode projectedEnvRoot(String sessionId, String rootId) {
+        ObjectNode context = projectionService.project(sessionId, 0L);
+        ObjectNode epoch = (ObjectNode) context.get("epoch");
+        if (epoch == null || !epoch.path("env_roots").isObject()) {
+            return null;
+        }
+        var root = epoch.path("env_roots").get(rootId);
+        return root instanceof ObjectNode node ? node : null;
+    }
+
     private long sourceEventCount(String sessionId) {
         return eventStoreService.read(sessionId, 0L).stream()
                 .filter(e -> "context.source_changed".equals(e.getEventType()))
@@ -105,26 +129,26 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         Workspace ws = createWorkspace(userId);
         stubFacts(false);
 
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.error(null))
                 .thenReturn(SourceRead.content("Rules v1."))
                 .thenReturn(SourceRead.content("Rules v2."));
 
-        String transientFailure = refreshService.refreshForRun(sessionId, ws.getId().toString(), userId, true);
+        String transientFailure = refresh(sessionId, ws.getId().toString(), userId, true);
         assertThat(transientFailure).isEqualTo(ContextSourceRefreshService.L1_UNAVAILABLE);
-        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId)).isFalse();
+        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId, ROOT)).isFalse();
 
-        String firstSuccess = refreshService.refreshForRun(sessionId, ws.getId().toString(), userId, true);
+        String firstSuccess = refresh(sessionId, ws.getId().toString(), userId, true);
         assertThat(firstSuccess).isIn(ContextSourceRefreshService.STATUS_CREATED, ContextSourceRefreshService.STATUS_UPDATED);
-        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId)).isTrue();
+        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId, ROOT)).isTrue();
         assertThat(projectedEpochText(sessionId, "l1_rendered")).contains("Rules v1.");
 
         // per_session reuses the successful CP event snapshot while env still
         // refreshes independently; later Runtime changes do not mutate this Session.
-        String reused = refreshService.refreshForRun(sessionId, ws.getId().toString(), userId, false);
+        String reused = refresh(sessionId, ws.getId().toString(), userId, false);
         assertThat(reused).isEqualTo(ContextSourceRefreshService.STATUS_UNCHANGED);
         assertThat(projectedEpochText(sessionId, "l1_rendered")).contains("Rules v1.");
-        verify(runtimeContextSourceClient, times(2)).readAgents(anyString());
+        verify(runtimeContextSourceClient, times(2)).readAgents(anyString(), anyString());
     }
 
     @Test
@@ -133,16 +157,16 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
         stubFacts(false);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.absent())
                 .thenReturn(SourceRead.content("late file"));
 
-        assertThat(refreshService.refreshForRun(sessionId, ws.getId().toString(), userId, true))
+        assertThat(refresh(sessionId, ws.getId().toString(), userId, true))
                 .isEqualTo(ContextSourceRefreshService.L1_MISSING);
-        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId)).isTrue();
-        refreshService.refreshForRun(sessionId, ws.getId().toString(), userId, false);
+        assertThat(refreshService.hasSuccessfulSessionL1Snapshot(sessionId, ROOT)).isTrue();
+        refresh(sessionId, ws.getId().toString(), userId, false);
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo(ContextSourceRefreshService.L1_MISSING);
-        verify(runtimeContextSourceClient, times(1)).readAgents(anyString());
+        verify(runtimeContextSourceClient, times(1)).readAgents(anyString(), anyString());
     }
 
     @Test
@@ -150,11 +174,11 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("You are a helpful assistant."));
         stubFacts(false);
 
-        String status = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String status = refresh(sessionId, ws.getId().toString(), userId);
 
         assertThat(status).isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
         assertThat(sourceEventCount(sessionId)).isEqualTo(1);
@@ -170,11 +194,11 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.absent());
         stubFacts(false);
 
-        String status = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String status = refresh(sessionId, ws.getId().toString(), userId);
 
         // spec §3: found:false is a legal absence — recorded as missing, not an error.
         assertThat(status).isEqualTo(ContextSourceRefreshService.L1_MISSING);
@@ -188,12 +212,12 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.absent());
         stubFacts(false);
 
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
 
         // l1 double rule: (hash empty, status=missing) already projected → skip.
         assertThat(sourceEventCount(sessionId)).isEqualTo(1);
@@ -204,15 +228,15 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Injected rules."));
         stubFacts(false);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("ok");
 
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.error(null)); // transport
-        String status = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String status = refresh(sessionId, ws.getId().toString(), userId);
 
         // Q2=A fail-closed: slot emptied + explicit status, no stale L1.
         assertThat(status).isEqualTo(ContextSourceRefreshService.L1_UNAVAILABLE);
@@ -226,11 +250,11 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.error(404)); // 4xx → failed per wire table
         stubFacts(false);
 
-        String status = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String status = refresh(sessionId, ws.getId().toString(), userId);
 
         assertThat(status).isEqualTo(ContextSourceRefreshService.L1_FAILED);
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("failed");
@@ -241,13 +265,13 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Injected rules."));
         stubFacts(false);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
 
         // T0.5/B6: ChatController catch path records the failure state explicitly.
-        refreshService.markSourceUnavailable(sessionId, ws.getId().toString(), userId);
+        refreshService.markSourceUnavailable(sessionId, ws.getId().toString(), userId, ROOT);
 
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("unavailable");
         assertThat(projectedEpochText(sessionId, "l1_rendered")).isEmpty();
@@ -257,16 +281,16 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
     void secondSessionWithSameContentStillGetsFirstInject() {
         String userId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("You are a helpful assistant."));
         stubFacts(false);
 
         String firstSessionId = UUID.randomUUID().toString();
-        String first = refreshService.refresh(firstSessionId, ws.getId().toString(), userId);
+        String first = refresh(firstSessionId, ws.getId().toString(), userId);
         assertThat(first).isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
 
         String secondSessionId = UUID.randomUUID().toString();
-        String second = refreshService.refresh(secondSessionId, ws.getId().toString(), userId);
+        String second = refresh(secondSessionId, ws.getId().toString(), userId);
         // Workspace hash matches, but session L1 is empty → must inject (I1).
         assertThat(second).isIn(ContextSourceRefreshService.STATUS_CREATED, ContextSourceRefreshService.STATUS_UPDATED);
         assertThat(sourceEventCount(secondSessionId)).isEqualTo(1);
@@ -277,15 +301,15 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("You are a helpful assistant."));
         stubFacts(false);
 
-        String first = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String first = refresh(sessionId, ws.getId().toString(), userId);
         assertThat(first).isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
         long afterFirst = sourceEventCount(sessionId);
 
-        String second = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String second = refresh(sessionId, ws.getId().toString(), userId);
         assertThat(second).isEqualTo(ContextSourceRefreshService.STATUS_UNCHANGED);
         assertThat(sourceEventCount(sessionId)).isEqualTo(afterFirst);
     }
@@ -295,14 +319,14 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("You are a helpful assistant."));
         stubFacts(false);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
 
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("You are a coding assistant."));
-        String status = refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        String status = refresh(sessionId, ws.getId().toString(), userId);
 
         assertThat(status).isEqualTo(ContextSourceRefreshService.STATUS_UPDATED);
     }
@@ -312,17 +336,17 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Rules."));
         stubFacts(false);
 
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         long envEvents = eventStoreService.read(sessionId, 0L).stream()
                 .filter(e -> "context.env_updated".equals(e.getEventType()))
                 .count();
         assertThat(envEvents).isEqualTo(1);
 
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         long envAfterSecond = eventStoreService.read(sessionId, 0L).stream()
                 .filter(e -> "context.env_updated".equals(e.getEventType()))
                 .count();
@@ -335,19 +359,19 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Rules."));
         stubFacts(true);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("ok");
 
-        when(runtimeContextSourceClient.readGitFacts(anyString())).thenReturn(Optional.empty());
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        when(runtimeContextSourceClient.readGitFacts(anyString(), anyString())).thenReturn(Optional.empty());
+        refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("unavailable");
 
         // T3.4: Runtime comes back → status recovers (idempotent flip-back).
         stubFacts(true);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("ok");
     }
 
@@ -356,10 +380,10 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Rules."));
         stubFacts(false);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
 
         // T3.4: projection rebuild (event replay) is deterministic for the
         // epoch/env/source state — metadata.updated_at is a per-call clock
@@ -374,19 +398,100 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         String userId = UUID.randomUUID().toString();
         String sessionId = UUID.randomUUID().toString();
         Workspace ws = createWorkspace(userId);
-        when(runtimeContextSourceClient.readAgents(anyString()))
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
                 .thenReturn(SourceRead.content("Rules."));
         stubFacts(true);
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("ok");
         String lkgBranch = projectedEpochText(sessionId, "env_branch");
 
         // Runtime unreachable on the next refresh: values preserved, status flips.
-        when(runtimeContextSourceClient.readGitFacts(anyString())).thenReturn(Optional.empty());
-        refreshService.refresh(sessionId, ws.getId().toString(), userId);
+        when(runtimeContextSourceClient.readGitFacts(anyString(), anyString())).thenReturn(Optional.empty());
+        refresh(sessionId, ws.getId().toString(), userId);
 
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("unavailable");
         assertThat(projectedEpochText(sessionId, "env_branch")).isEqualTo(lkgBranch);
         assertThat(projectedEpochText(sessionId, "env_platform")).isEqualTo("linux");
+    }
+
+    @Test
+    void rootsHaveIndependentL1SnapshotsAndRebuildableCacheRows() {
+        String userId = UUID.randomUUID().toString();
+        String sessionId = UUID.randomUUID().toString();
+        Workspace ws = createWorkspace(userId);
+        String rootA = UUID.randomUUID().toString();
+        String rootB = UUID.randomUUID().toString();
+        stubFacts(false);
+        when(runtimeContextSourceClient.readAgents(ws.getId().toString(), rootA))
+                .thenReturn(SourceRead.content("root A rules"));
+        when(runtimeContextSourceClient.readAgents(ws.getId().toString(), rootB))
+                .thenReturn(SourceRead.content("root B rules"));
+
+        assertThat(refreshService.refreshForRoot(
+                sessionId, ws.getId().toString(), userId, rootA, true))
+                .isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
+        assertThat(projectedEpochText(sessionId, "l1_root_id")).isEqualTo(rootA);
+        assertThat(projectedEpochText(sessionId, "l1_rendered")).contains("root A rules");
+
+        assertThat(refreshService.refreshForRoot(
+                sessionId, ws.getId().toString(), userId, rootB, true))
+                .isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
+        assertThat(projectedEpochText(sessionId, "l1_root_id")).isEqualTo(rootB);
+        assertThat(projectedEpochText(sessionId, "l1_rendered")).contains("root B rules");
+
+        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
+                ws.getId().toString(), ContextSourceRefreshService.rootCacheKey(rootA))).isPresent();
+        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
+                ws.getId().toString(), ContextSourceRefreshService.rootCacheKey(rootB))).isPresent();
+        assertThat(sourceHashRepository.findByWorkspaceIdAndSourceKey(
+                ws.getId().toString(), ContextSourceRefreshService.SOURCE_KEY)).isEmpty();
+
+        assertThat(refreshService.refreshForRoot(
+                sessionId, ws.getId().toString(), userId, rootB, true))
+                .isEqualTo(ContextSourceRefreshService.STATUS_UNCHANGED);
+    }
+
+    @Test
+    void envGitFactsAreStoredForEveryTouchedRootWithoutOverwritingEachOther() {
+        String userId = UUID.randomUUID().toString();
+        String sessionId = UUID.randomUUID().toString();
+        Workspace ws = createWorkspace(userId);
+        String rootA = UUID.randomUUID().toString();
+        String rootB = UUID.randomUUID().toString();
+        when(runtimeContextSourceClient.readAgents(anyString(), anyString()))
+                .thenReturn(SourceRead.content("root rules"));
+        when(runtimeContextSourceClient.readGitFacts(ws.getId().toString(), rootA))
+                .thenReturn(Optional.of(Map.of(
+                        "rootId", rootA,
+                        "isRepository", true,
+                        "branch", "main",
+                        "head", "aaaa1111",
+                        "observedAt", "2026-12-08T00:00:00Z",
+                        "cwd", ".",
+                        "platform", "windows",
+                        "shell", "pwsh")));
+        when(runtimeContextSourceClient.readGitFacts(ws.getId().toString(), rootB))
+                .thenReturn(Optional.of(Map.of(
+                        "rootId", rootB,
+                        "isRepository", true,
+                        "branch", "feature/root-b",
+                        "head", "bbbb2222",
+                        "observedAt", "2026-12-08T00:01:00Z",
+                        "cwd", ".",
+                        "platform", "linux",
+                        "shell", "bash")));
+
+        refreshService.refreshForRoot(sessionId, ws.getId().toString(), userId, rootA, true);
+        refreshService.refreshForRoot(sessionId, ws.getId().toString(), userId, rootB, true);
+
+        ObjectNode envA = projectedEnvRoot(sessionId, rootA);
+        ObjectNode envB = projectedEnvRoot(sessionId, rootB);
+        assertThat(envA).isNotNull();
+        assertThat(envB).isNotNull();
+        assertThat(envA.path("branch").asText()).isEqualTo("main");
+        assertThat(envA.path("platform").asText()).isEqualTo("windows");
+        assertThat(envB.path("branch").asText()).isEqualTo("feature/root-b");
+        assertThat(envB.path("platform").asText()).isEqualTo("linux");
+        assertThat(projectedEpochText(sessionId, "env_branch")).isEqualTo("feature/root-b");
     }
 }

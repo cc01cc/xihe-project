@@ -255,9 +255,16 @@ class NestedEntry:
 
     path: str
     content: str
+    root_id: str = ""
 
     def depth(self) -> int:
         return len([part for part in self.path.replace("\\", "/").split("/") if part])
+
+    def key(self) -> str:
+        return f"{self.root_id}:{self.path}" if self.root_id else self.path
+
+    def display_path(self) -> str:
+        return f"{self.root_id}:{self.path}" if self.root_id else self.path
 
 
 @dataclass(frozen=True)
@@ -314,26 +321,26 @@ def charge_nested_for_touch(
     truncated = False
     call_chars = 0
     for entry in reversed(ordered):  # nearest first
-        if entry.path in already:
+        if entry.key() in already:
             continue
         body = entry.content
         if len(body) > NESTED_CHARS_PER_FILE:
             body = _safe_utf8_cut(body, NESTED_CHARS_PER_FILE) + TRUNCATION_MARKER
             truncated = True
         if call_chars + len(body) > NESTED_CHARS_PER_CALL:
-            denied.append(entry.path)
+            denied.append(entry.display_path())
             truncated = True
             break
         run_chars = sum(len(text) for _, text in admitted)
         if run_chars + len(body) > NESTED_CHARS_PER_RUN:
-            denied.append(entry.path)
+            denied.append(entry.display_path())
             truncated = True
             break
         tokens = min(int(count_tokens(body)), NESTED_TOKENS_PER_FILE)
-        if not ledger.try_charge("nested", entry.path, tokens):
-            denied.append(entry.path)
+        if not ledger.try_charge("nested", entry.key(), tokens):
+            denied.append(entry.display_path())
             break
-        admitted.append((entry.path, body))
+        admitted.append((entry.display_path(), body))
         call_chars += len(body)
     admitted.sort(key=lambda item: (len([p for p in item[0].split("/") if p]), item[0]))
     return NestedInjection(entries=tuple(admitted), denied=tuple(denied), truncated=truncated)

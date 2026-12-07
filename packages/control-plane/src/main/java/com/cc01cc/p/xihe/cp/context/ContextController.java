@@ -6,6 +6,7 @@ import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.context.service.ContextSourceRefreshService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.context.service.NestedAgentsMdResolver;
+import com.cc01cc.p.xihe.cp.context.service.WorkingRootContextResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -34,17 +35,20 @@ public class ContextController {
     private final ContextAccessService accessService;
     private final ContextEventResponseMapper responseMapper;
     private final NestedAgentsMdResolver nestedAgentsMdResolver;
+    private final WorkingRootContextResolver workingRoots;
 
     public ContextController(ContextService contextService,
                              ContextSourceRefreshService sourceRefreshService,
                              ContextAccessService accessService,
                              ContextEventResponseMapper responseMapper,
-                             NestedAgentsMdResolver nestedAgentsMdResolver) {
+                             NestedAgentsMdResolver nestedAgentsMdResolver,
+                             WorkingRootContextResolver workingRoots) {
         this.contextService = contextService;
         this.sourceRefreshService = sourceRefreshService;
         this.accessService = accessService;
         this.responseMapper = responseMapper;
         this.nestedAgentsMdResolver = nestedAgentsMdResolver;
+        this.workingRoots = workingRoots;
     }
 
     @PreAuthorize("hasAuthority('cap:internal_service')")
@@ -156,15 +160,21 @@ public class ContextController {
 
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/refresh-sources")
-    public ResponseEntity<?> refreshSources(@PathVariable String sessionId) {
+    public ResponseEntity<?> refreshSources(
+            @PathVariable String sessionId,
+            @RequestParam(name = "runId", required = false) String runId) {
         if (!verifyAccess(sessionId)) {
             return forbidden();
         }
-        String status = sourceRefreshService.refresh(
-                sessionId, resolveWorkspaceId(sessionId), resolveUserId(sessionId));
+        String workspaceId = resolveWorkspaceId(sessionId);
+        WorkingRootContextResolver.Binding binding =
+                workingRoots.requireRunRoot(runId, sessionId, workspaceId, null);
+        String status = sourceRefreshService.refreshForRoot(
+                sessionId, workspaceId, resolveUserId(sessionId), binding.rootId(), true);
         return ResponseEntity.ok(Map.of(
                 "status", status,
-                "sourceKey", "AGENTS.md"));
+                "sourceKey", "AGENTS.md",
+                "rootId", binding.rootId()));
     }
 
     /**
@@ -195,10 +205,18 @@ public class ContextController {
         }
         String tool = rawTool instanceof String value ? value : "";
         String path = rawPath instanceof String value ? value : "";
+        String runId = body.get("runId") instanceof String value ? value : "";
+        String requestedRootId = body.get("rootId") instanceof String value ? value : "";
+        String workspaceId = resolveWorkspaceId(sessionId);
+        WorkingRootContextResolver.Binding binding =
+                workingRoots.requireRunRoot(runId, sessionId, workspaceId, requestedRootId);
         NestedAgentsMdResolver.Resolution resolution = nestedAgentsMdResolver.resolve(
-                sessionId, resolveUserId(sessionId), resolveWorkspaceId(sessionId), tool, path);
+                sessionId, resolveUserId(sessionId), workspaceId, binding.rootId(), tool, path);
+        sourceRefreshService.observeRootFacts(sessionId, workspaceId, resolveUserId(sessionId),
+                binding.rootId(), binding.workingRootId());
         List<Map<String, Object>> entries = resolution.entries().stream()
                 .map(entry -> Map.<String, Object>of(
+                        "rootId", entry.rootId(),
                         "path", entry.path(),
                         "content", entry.content(),
                         "truncated", entry.truncated()))

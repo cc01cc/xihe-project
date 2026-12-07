@@ -177,6 +177,9 @@ class AgentContext(AgentContextApplyMixin):
                 summary_hash=payload.get("summary_hash", ""),
                 l1_rendered=payload.get("l1_rendered", ""),
                 l1_status=payload.get("l1_status", prev_epoch.l1_status if prev_epoch else ""),
+                l1_root_id=payload.get(
+                    "l1_root_id", prev_epoch.l1_root_id if prev_epoch else ""
+                ),
                 env_branch=prev_epoch.env_branch if prev_epoch else "",
                 env_head=prev_epoch.env_head if prev_epoch else "",
                 env_is_repository=prev_epoch.env_is_repository if prev_epoch else False,
@@ -185,6 +188,15 @@ class AgentContext(AgentContextApplyMixin):
                 env_cwd=payload.get("env_cwd", prev_epoch.env_cwd if prev_epoch else None),
                 env_platform=payload.get("env_platform", prev_epoch.env_platform if prev_epoch else None),
                 env_shell=payload.get("env_shell", prev_epoch.env_shell if prev_epoch else None),
+                env_roots=(
+                    {
+                        str(root_id): dict(facts)
+                        for root_id, facts in payload.get("env_roots", {}).items()
+                        if isinstance(root_id, str) and isinstance(facts, dict)
+                    }
+                    if isinstance(payload.get("env_roots"), dict)
+                    else (prev_epoch.env_roots if prev_epoch else {})
+                ),
             )
         elif event_type == "runtime.state_cleared":
             self.clear_runtime_state()
@@ -225,6 +237,7 @@ class AgentContext(AgentContextApplyMixin):
                 # PLAN-0382 T2.1: compaction must not drop env/source state
                 # (mirrors CP applyCompaction — replay parity, current-state §2).
                 l1_status=prev.l1_status,
+                l1_root_id=prev.l1_root_id,
                 env_branch=prev.env_branch,
                 env_head=prev.env_head,
                 env_is_repository=prev.env_is_repository,
@@ -233,6 +246,7 @@ class AgentContext(AgentContextApplyMixin):
                 env_cwd=prev.env_cwd,
                 env_platform=prev.env_platform,
                 env_shell=prev.env_shell,
+                env_roots=prev.env_roots,
             )
         elif event_type == "context.prune":
             # PLAN-0341 T1.2: anti-resurrection — replace matching tool results
@@ -240,6 +254,18 @@ class AgentContext(AgentContextApplyMixin):
             self._apply_prune_tombstones(payload)
         elif event_type == "context.env_updated":
             prev = self.epoch or ContextEpoch(epoch_id="", baseline_hash="", system_messages=[])
+            env_roots = dict(prev.env_roots)
+            if isinstance(payload.get("env_roots"), dict):
+                env_roots = {
+                    str(root_id): dict(facts)
+                    for root_id, facts in payload["env_roots"].items()
+                    if isinstance(root_id, str) and isinstance(facts, dict)
+                }
+            root_id = str(payload.get("root_id") or "")
+            working_root_id = str(payload.get("working_root_id") or "")
+            working_projection = (
+                not root_id or not working_root_id or root_id == working_root_id
+            )
             self.epoch = ContextEpoch(
                 epoch_id=prev.epoch_id,
                 baseline_hash=prev.baseline_hash,
@@ -248,17 +274,27 @@ class AgentContext(AgentContextApplyMixin):
                 source_hash=prev.source_hash,
                 summary_hash=prev.summary_hash,
                 l1_rendered=prev.l1_rendered,
-                env_branch=payload.get("branch", ""),
-                env_head=payload.get("head", ""),
-                env_is_repository=bool(payload.get("is_repository", False)),
+                env_branch=payload.get("branch", prev.env_branch)
+                if working_projection else prev.env_branch,
+                env_head=payload.get("head", prev.env_head)
+                if working_projection else prev.env_head,
+                env_is_repository=bool(payload.get("is_repository", prev.env_is_repository))
+                if working_projection else prev.env_is_repository,
                 # PLAN-0382: new keys copy-on-present (mirror CP applyEnvUpdated);
                 # legacy events preserve the previous state/fact values.
                 l1_status=prev.l1_status,
-                env_status=payload.get("env_status", prev.env_status),
-                env_observed_at=payload.get("env_observed_at", prev.env_observed_at),
-                env_cwd=payload.get("env_cwd", prev.env_cwd),
-                env_platform=payload.get("env_platform", prev.env_platform),
-                env_shell=payload.get("env_shell", prev.env_shell),
+                l1_root_id=prev.l1_root_id,
+                env_status=payload.get("env_status", prev.env_status)
+                if working_projection else prev.env_status,
+                env_observed_at=payload.get("env_observed_at", prev.env_observed_at)
+                if working_projection else prev.env_observed_at,
+                env_cwd=payload.get("env_cwd", prev.env_cwd)
+                if working_projection else prev.env_cwd,
+                env_platform=payload.get("env_platform", prev.env_platform)
+                if working_projection else prev.env_platform,
+                env_shell=payload.get("env_shell", prev.env_shell)
+                if working_projection else prev.env_shell,
+                env_roots=env_roots,
             )
         elif event_type == "taskplan.created":
             self.metadata["task_plan"] = {

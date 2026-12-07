@@ -95,6 +95,7 @@ class AgentContextApplyMixin:
             source_hash=previous.source_hash,
             summary_hash=summary_hash,
             l1_rendered=previous.l1_rendered,
+            l1_root_id=previous.l1_root_id,
             env_branch=previous.env_branch,
             env_head=previous.env_head,
             env_is_repository=previous.env_is_repository,
@@ -104,6 +105,7 @@ class AgentContextApplyMixin:
             env_cwd=previous.env_cwd,
             env_platform=previous.env_platform,
             env_shell=previous.env_shell,
+            env_roots=previous.env_roots,
         )
 
 
@@ -257,6 +259,8 @@ class AgentContextApplyMixin:
                 summary_hash=prev.summary_hash,
                 l1_rendered="",
                 l1_status=l1_status,
+                l1_root_id=str(payload.get("root_id") or payload.get("working_root_id")
+                              or prev.l1_root_id or ""),
                 env_branch=prev.env_branch,
                 env_head=prev.env_head,
                 env_is_repository=prev.env_is_repository,
@@ -265,6 +269,7 @@ class AgentContextApplyMixin:
                 env_cwd=prev.env_cwd,
                 env_platform=prev.env_platform,
                 env_shell=prev.env_shell,
+                env_roots=prev.env_roots,
             )
             self.metadata["context_sources"] = {
                 "status": status,
@@ -291,6 +296,8 @@ class AgentContextApplyMixin:
             summary_hash=prev.summary_hash,
             l1_rendered=payload.get("rendered_text", ""),
             l1_status=l1_status,
+            l1_root_id=str(payload.get("root_id") or payload.get("working_root_id")
+                          or prev.l1_root_id or ""),
             env_branch=prev.env_branch,
             env_head=prev.env_head,
             env_is_repository=prev.env_is_repository,
@@ -299,6 +306,7 @@ class AgentContextApplyMixin:
             env_cwd=prev.env_cwd,
             env_platform=prev.env_platform,
             env_shell=prev.env_shell,
+            env_roots=prev.env_roots,
         )
         self.metadata["context_sources"] = {
             "status": status,
@@ -324,6 +332,16 @@ class AgentContextApplyMixin:
         # PLAN-0416 D2: see _epoch_has_content — an all-empty epoch object is
         # CP's placeholder, not a baseline, and must not become a ContextEpoch.
         if epoch_raw and _epoch_has_content(epoch_raw):
+            raw_env_roots = epoch_raw.get("env_roots")
+            env_roots = (
+                {
+                    str(root_id): dict(facts)
+                    for root_id, facts in raw_env_roots.items()
+                    if isinstance(root_id, str) and isinstance(facts, dict)
+                }
+                if isinstance(raw_env_roots, dict)
+                else {}
+            )
             ctx.epoch = ContextEpoch(
                 epoch_id=epoch_raw.get("epoch_id", ""),
                 baseline_hash=epoch_raw.get("baseline_hash", epoch_raw.get("source_hash", "")),
@@ -354,6 +372,8 @@ class AgentContextApplyMixin:
                 env_cwd=epoch_raw.get("env_cwd"),
                 env_platform=epoch_raw.get("env_platform"),
                 env_shell=epoch_raw.get("env_shell"),
+                l1_root_id=str(epoch_raw.get("l1_root_id", "") or ""),
+                env_roots=env_roots,
             )
         return ctx
 
@@ -398,6 +418,8 @@ class AgentContextApplyMixin:
             out["env_is_repository"] = True
         if epoch.l1_status:
             out["l1_status"] = epoch.l1_status
+        if epoch.l1_root_id:
+            out["l1_root_id"] = epoch.l1_root_id
         if epoch.env_status:
             out["env_status"] = epoch.env_status
         if epoch.env_observed_at:
@@ -408,4 +430,6 @@ class AgentContextApplyMixin:
             out["env_platform"] = epoch.env_platform
         if epoch.env_shell is not None:
             out["env_shell"] = epoch.env_shell
+        if epoch.env_roots:
+            out["env_roots"] = epoch.env_roots
         return out

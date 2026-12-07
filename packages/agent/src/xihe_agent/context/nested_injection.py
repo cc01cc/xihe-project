@@ -148,7 +148,14 @@ def entries_from_resolution(payload: dict[str, Any]) -> list[NestedEntry]:
         path = raw.get("path")
         content = raw.get("content")
         if isinstance(path, str) and path and isinstance(content, str) and content.strip():
-            entries.append(NestedEntry(path=path, content=content))
+                root_id = raw.get("rootId")
+                entries.append(
+                    NestedEntry(
+                        path=path,
+                        content=content,
+                        root_id=root_id if isinstance(root_id, str) else "",
+                    )
+                )
     return entries
 
 
@@ -158,6 +165,8 @@ async def resolve_and_render(
     context: Any,
     tool_name: str,
     path: str,
+    root_id: str | None = None,
+    run_id: str | None = None,
 ) -> str:
     """Resolve the chain through CP, charge the ledger and render the block.
 
@@ -168,11 +177,16 @@ async def resolve_and_render(
     """
     if tool_name not in JIT_FILE_TOOLS or not isinstance(path, str) or not path.strip():
         return ""
+    epoch_root_id = getattr(getattr(context, "epoch", None), "l1_root_id", "")
+    explicit_root_id = root_id or (epoch_root_id if isinstance(epoch_root_id, str) else "")
+    execution_run_id = run_id or str(context.metadata.get("runId") or "")
     try:
         payload = await client.resolve_nested_agents(
             session_id=context.aggregate_id,
             tool=tool_name,
             path=path,
+            root_id=explicit_root_id,
+            run_id=execution_run_id,
         )
     except Exception as error:  # injection must never break the tool call
         logger.warning(

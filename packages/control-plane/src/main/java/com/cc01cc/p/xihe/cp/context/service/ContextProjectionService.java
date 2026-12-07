@@ -1072,10 +1072,12 @@ public class ContextProjectionService {
         epoch.put("epoch_id", "");
         epoch.put("source_hash", "");
         epoch.put("summary_hash", "");
+        epoch.put("l1_root_id", "");
         epoch.set("system_messages", objectMapper.createArrayNode());
         epoch.set("l1_sources", objectMapper.createArrayNode());
         epoch.put("l1_rendered", "");
         epoch.set("sources", objectMapper.createArrayNode());
+        epoch.set("env_roots", objectMapper.createObjectNode());
         context.set("epoch", epoch);
     }
 
@@ -1109,10 +1111,14 @@ public class ContextProjectionService {
         // PLAN-0382: restore state/fact keys when an epoch payload carries them
         // (additive; absent keys keep the spec §5 legacy inference).
         for (String field : java.util.List.of(
-                "l1_status", "env_status", "env_cwd", "env_platform", "env_shell", "env_observed_at")) {
+                "l1_status", "l1_root_id", "env_status", "env_cwd", "env_platform", "env_shell",
+                "env_observed_at")) {
             if (payload.has(field)) {
                 epoch.set(field, payload.get(field));
             }
+        }
+        if (payload.has("env_roots") && payload.get("env_roots").isObject()) {
+            epoch.set("env_roots", payload.get("env_roots").deepCopy());
         }
         ArrayNode sources = objectMapper.createArrayNode();
         if (payload.has("snapshot") && payload.get("snapshot").has("sources")) {
@@ -1165,6 +1171,11 @@ public class ContextProjectionService {
                 payload.get("sources").forEach(l1::add);
             }
         }
+        if (payload.hasNonNull("root_id")) {
+            epoch.put("l1_root_id", payload.path("root_id").asText());
+        } else if (payload.hasNonNull("working_root_id")) {
+            epoch.put("l1_root_id", payload.path("working_root_id").asText());
+        }
         if (l1Status != null) {
             epoch.put("l1_status", l1Status);
         }
@@ -1173,6 +1184,9 @@ public class ContextProjectionService {
         ObjectNode sourcesMeta = objectMapper.createObjectNode();
         sourcesMeta.put("status", status);
         sourcesMeta.put("source_hash", hash);
+        if (epoch.hasNonNull("l1_root_id")) {
+            sourcesMeta.put("root_id", epoch.path("l1_root_id").asText());
+        }
         sourcesMeta.put("updated_at", Instant.now().toString());
         meta.set("context_sources", sourcesMeta);
     }
@@ -1202,17 +1216,27 @@ public class ContextProjectionService {
             emptyContextSlots(context);
             epoch = (ObjectNode) context.get("epoch");
         }
-        epoch.put("env_branch", payload.path("branch").asText(""));
-        epoch.put("env_head", payload.path("head").asText(""));
-        epoch.put("env_is_repository", payload.path("is_repository").asBoolean(false));
-        // PLAN-0382 (additive): status/observation + Runtime-reported env facts.
-        // Old events lack these keys → keys stay unwritten → readers apply the
-        // spec §5 legacy table (no env_status → unknown).
-        copyEnvFact(payload, epoch, "env_status");
-        copyEnvFact(payload, epoch, "env_cwd");
-        copyEnvFact(payload, epoch, "env_platform");
-        copyEnvFact(payload, epoch, "env_shell");
-        copyEnvFact(payload, epoch, "env_observed_at");
+        if (payload.has("env_roots") && payload.get("env_roots").isObject()) {
+            epoch.set("env_roots", payload.get("env_roots").deepCopy());
+        }
+        String rootId = payload.path("root_id").asText("");
+        String workingRootId = payload.path("working_root_id").asText("");
+        boolean workingProjection = rootId.isBlank()
+                || workingRootId.isBlank()
+                || rootId.equals(workingRootId);
+        if (workingProjection) {
+            epoch.put("env_branch", payload.path("branch").asText(""));
+            epoch.put("env_head", payload.path("head").asText(""));
+            epoch.put("env_is_repository", payload.path("is_repository").asBoolean(false));
+            // PLAN-0382 (additive): status/observation + Runtime-reported env facts.
+            // Old events lack these keys → keys stay unwritten → readers apply the
+            // spec §5 legacy table (no env_status → unknown).
+            copyEnvFact(payload, epoch, "env_status");
+            copyEnvFact(payload, epoch, "env_cwd");
+            copyEnvFact(payload, epoch, "env_platform");
+            copyEnvFact(payload, epoch, "env_shell");
+            copyEnvFact(payload, epoch, "env_observed_at");
+        }
     }
 
     private static void copyEnvFact(ObjectNode payload, ObjectNode epoch, String field) {

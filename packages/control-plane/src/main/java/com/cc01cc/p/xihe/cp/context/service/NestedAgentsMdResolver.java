@@ -19,10 +19,10 @@ import java.util.Map;
  *
  * <p>Contract frozen by the M0/M1 rulings:
  * <ul>
- *   <li>chain starts at the touched path's directory, walking <b>up</b> to the workspace
- *       root and stops there — the upper bound is the workspace root, never the git root
- *       (Runtime cannot read outside the workspace);</li>
- *   <li>the <b>workspace-root</b> {@code AGENTS.md} is <b>not</b> part of the chain: it is
+ *   <li>chain starts at the touched path's directory, walking <b>up</b> to the explicit
+ *       declared root and stops there — it never crosses into a parent directory or parent
+ *       declared root;</li>
+ *   <li>the <b>declared-root</b> {@code AGENTS.md} is <b>not</b> part of the chain: it is
  *       already injected eagerly by {@code root_agents_md}/L1, so including it would double
  *       the root rules and let eviction reach the root (D27-21);</li>
  *   <li>at most {@link #MAX_ANCESTORS} sub-directory layers are returned, keeping the
@@ -68,7 +68,7 @@ public class NestedAgentsMdResolver {
     }
 
     /** One ancestor file. {@code truncated} marks a read cut at {@link #MAX_FILE_BYTES}. */
-    public record Entry(String path, String content, boolean truncated) { }
+    public record Entry(String rootId, String path, String content, boolean truncated) { }
 
     /** Resolution outcome: {@code ready | truncated | failed | unavailable}. */
     public record Resolution(String status, List<Entry> entries, List<String> diagnostics) {
@@ -82,12 +82,17 @@ public class NestedAgentsMdResolver {
      * @param sessionId    session the run belongs to (access + policy scope)
      * @param userId       requesting user (policy context)
      * @param workspaceId  workspace the touched path lives in (Runtime scope)
+     * @param rootId       explicit declared root selected by the tool call
      * @param tool         tool that touched the path; {@code list_directory} means the path
      *                     itself is the directory, everything else treats it as a file
      * @param touchedPath  workspace-relative path reported by the tool
      */
-    public Resolution resolve(String sessionId, String userId, String workspaceId,
+    public Resolution resolve(String sessionId, String userId, String workspaceId, String rootId,
                               String tool, String touchedPath) {
+        if (rootId == null || rootId.isBlank() || rootId.endsWith(":git")
+                || rootId.contains("/") || rootId.contains("\\") || rootId.contains("..")) {
+            return new Resolution("failed", List.of(), List.of("nested_agents_md_root_invalid"));
+        }
         String normalized = normalizeTouchedPath(touchedPath);
         if (normalized == null) {
             logger.warn("nested AGENTS.md resolve rejected an unsafe path sessionId={} workspaceId={}",
@@ -110,7 +115,7 @@ public class NestedAgentsMdResolver {
             String filePath = directory + "/" + AGENTS_FILE;
             String policyBody;
             try {
-                policyBody = policyBody(filePath);
+                policyBody = policyBody(rootId, filePath);
             } catch (Exception serializationError) {
                 logger.warn("nested AGENTS.md policy request serialization failed sessionId={} errorType={}",
                         sessionId, serializationError.getClass().getName());
@@ -132,7 +137,8 @@ public class NestedAgentsMdResolver {
                 diagnostics.add(DIAG_POLICY_DENIED);
                 continue;
             }
-            RuntimeContextSourceClient.SourceRead read = runtimeClient.readFile(workspaceId, filePath);
+            RuntimeContextSourceClient.SourceRead read =
+                    runtimeClient.readFile(workspaceId, rootId, filePath);
             if (read.kind() == RuntimeContextSourceClient.SourceReadKind.ABSENT) {
                 continue;
             }
@@ -153,7 +159,7 @@ public class NestedAgentsMdResolver {
                 cut = true;
                 truncated = true;
             }
-            entries.add(new Entry(filePath, content, cut));
+            entries.add(new Entry(rootId, filePath, content, cut));
         }
         String status = truncated ? "truncated" : "ready";
         logger.debug("nested AGENTS.md resolved sessionId={} tool={} entries={} diagnostics={}",
@@ -161,9 +167,9 @@ public class NestedAgentsMdResolver {
         return new Resolution(status, entries, diagnostics);
     }
 
-    private String policyBody(String filePath) throws Exception {
+    private String policyBody(String rootId, String filePath) throws Exception {
         return objectMapper.writeValueAsString(Map.of("params",
-                Map.of("arguments", Map.of("path", filePath))));
+                Map.of("arguments", Map.of("path", filePath, "rootId", rootId))));
     }
 
     /**

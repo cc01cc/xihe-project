@@ -48,6 +48,56 @@ def test_agent_context_snapshot_roundtrip():
     assert restored.runtime_state == {"key": "value"}
 
 
+def test_continuation_snapshot_preserves_frozen_root_instructions_and_facts():
+    epoch = ContextEpoch(
+        epoch_id="epoch-root",
+        baseline_hash="root-hash",
+        system_messages=["You are xihe"],
+        source_hash="root-hash",
+        l1_rendered="root A rules",
+        l1_status="ok",
+        l1_root_id="root-a",
+        env_status="ok",
+        env_branch="main",
+        env_head="abc123",
+        env_is_repository=True,
+        env_roots={
+            "root-a": {
+                "root_id": "root-a",
+                "status": "ok",
+                "is_repository": True,
+                "branch": "main",
+                "head": "abc123",
+                "cwd": ".",
+                "platform": "windows",
+                "shell": "pwsh",
+                "source": "runtime_root_read",
+            },
+            "root-b": {
+                "root_id": "root-b",
+                "status": "unavailable",
+                "is_repository": False,
+                "branch": "",
+                "head": "",
+                "cwd": "vendor",
+                "platform": None,
+                "shell": None,
+                "source": "unavailable",
+            },
+        },
+    )
+    restored = AgentContext.from_snapshot(AgentContext(
+        aggregate_id="session-1",
+        epoch=epoch,
+    ).to_snapshot())
+
+    assert restored.epoch is not None
+    assert restored.epoch.l1_root_id == "root-a"
+    assert restored.epoch.l1_rendered == "root A rules"
+    assert restored.epoch.env_roots["root-a"]["branch"] == "main"
+    assert restored.epoch.env_roots["root-b"]["status"] == "unavailable"
+
+
 def test_agent_context_empty():
     ctx = AgentContext.empty("session-2")
     assert ctx.aggregate_id == "session-2"

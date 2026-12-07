@@ -62,13 +62,16 @@ public class MentionPathResolver {
     private final RuntimeContextSourceClient runtimeClient;
     private final PolicyEngine policyEngine;
     private final ObjectMapper objectMapper;
+    private final WorkingRootContextResolver workingRoots;
 
     public MentionPathResolver(RuntimeContextSourceClient runtimeClient,
                                PolicyEngine policyEngine,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                               WorkingRootContextResolver workingRoots) {
         this.runtimeClient = runtimeClient;
         this.policyEngine = policyEngine;
         this.objectMapper = objectMapper;
+        this.workingRoots = workingRoots;
     }
 
     /**
@@ -97,6 +100,13 @@ public class MentionPathResolver {
      * @param isParticipantToken tokens already claimed by the session roster
      */
     public Resolution resolve(String sessionId, String userId, String workspaceId,
+                              String content, Predicate<String> isParticipantToken) {
+        WorkingRootContextResolver.Binding binding = workingRoots.currentRun(sessionId, workspaceId);
+        return resolve(sessionId, userId, workspaceId, binding.rootId(), content, isParticipantToken);
+    }
+
+    /** Explicit-root seam used after a caller already resolved the Run snapshot. */
+    public Resolution resolve(String sessionId, String userId, String workspaceId, String rootId,
                               String content, Predicate<String> isParticipantToken) {
         if (content == null || content.isBlank() || !content.contains("@")) {
             return Resolution.empty();
@@ -132,7 +142,8 @@ public class MentionPathResolver {
             if (policy == null) {
                 policy = policyEngine.loadContext(userId, workspaceId, sessionId);
             }
-            Entry entry = resolveOne(policy, sessionId, userId, workspaceId, normalized, diagnostics);
+            Entry entry = resolveOne(policy, sessionId, userId, workspaceId, rootId,
+                    normalized, diagnostics);
             if (entry != null) {
                 entries.add(entry);
             }
@@ -179,10 +190,11 @@ public class MentionPathResolver {
     }
 
     private Entry resolveOne(PolicyContext policy, String sessionId, String userId,
-                             String workspaceId, String path, List<String> diagnostics) {
+                             String workspaceId, String rootId, String path,
+                             List<String> diagnostics) {
         String readFileBody;
         try {
-            readFileBody = policyBody(path);
+            readFileBody = policyBody(rootId, path);
         } catch (Exception serializationError) {
             logger.warn("mention path policy request serialization failed sessionId={} errorType={}",
                     sessionId, serializationError.getClass().getName());
@@ -206,7 +218,8 @@ public class MentionPathResolver {
             return null;
         }
 
-        RuntimeContextSourceClient.SourceRead read = runtimeClient.readFile(workspaceId, path);
+        RuntimeContextSourceClient.SourceRead read =
+                runtimeClient.readFile(workspaceId, rootId, path);
         if (read.kind() == RuntimeContextSourceClient.SourceReadKind.ERROR) {
             diagnostics.add(diagFor(read.failureStatus()));
             return null;
@@ -230,7 +243,7 @@ public class MentionPathResolver {
             return null;
         }
         RuntimeContextSourceClient.DirectoryRead directory =
-                runtimeClient.listDirectory(workspaceId, path);
+                runtimeClient.listDirectory(workspaceId, rootId, path);
         if (directory.entries().isEmpty()) {
             // Neither a readable file nor a listable directory: stay literal, report nothing.
             return null;
@@ -250,8 +263,8 @@ public class MentionPathResolver {
         return "unavailable".equals(failureStatus) ? DIAG_RUNTIME_UNAVAILABLE : DIAG_RUNTIME_FAILED;
     }
 
-    private String policyBody(String path) throws Exception {
+    private String policyBody(String rootId, String path) throws Exception {
         return objectMapper.writeValueAsString(Map.of("params",
-                Map.of("arguments", Map.of("path", path))));
+                Map.of("arguments", Map.of("path", path, "rootId", rootId))));
     }
 }

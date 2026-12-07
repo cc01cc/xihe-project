@@ -22,7 +22,7 @@ from xihe_agent.context.nested_injection import (
     render_nested_blocks,
     resolve_and_render,
 )
-from xihe_agent.interfaces.context import AgentContext
+from xihe_agent.interfaces.context import AgentContext, ContextEpoch
 
 
 class _FakeClient:
@@ -31,8 +31,20 @@ class _FakeClient:
         self.error = error
         self.calls: list[dict[str, str]] = []
 
-    async def resolve_nested_agents(self, session_id: str, tool: str, path: str):
-        self.calls.append({"session_id": session_id, "tool": tool, "path": path})
+    async def resolve_nested_agents(
+        self,
+        session_id: str,
+        tool: str,
+        path: str,
+        root_id: str | None = None,
+        run_id: str | None = None,
+    ):
+        call = {"session_id": session_id, "tool": tool, "path": path}
+        if root_id:
+            call["root_id"] = root_id
+        if run_id:
+            call["run_id"] = run_id
+        self.calls.append(call)
         if self.error is not None:
             raise self.error
         return self.payload
@@ -133,6 +145,47 @@ async def test_second_touch_of_the_same_chain_injects_nothing_new():
     )
     assert first
     assert second == "", "per-run dedupe must stop re-injecting the same ancestor"
+
+
+@pytest.mark.asyncio
+async def test_root_identity_is_sent_and_same_relative_path_across_roots_is_distinct():
+    context = AgentContext.empty("session-1")
+    context.metadata["runId"] = "run-2090"
+    context.set_epoch(ContextEpoch(
+        epoch_id="e",
+        baseline_hash="",
+        system_messages=[],
+        l1_status="ok",
+        l1_rendered="root A rules",
+        l1_root_id="root-a",
+    ))
+    client = _FakeClient({
+        "status": "ready",
+        "entries": [
+            {"rootId": "root-a", "path": "src/AGENTS.md", "content": "A rules", "truncated": False},
+            {"rootId": "root-b", "path": "src/AGENTS.md", "content": "B rules", "truncated": False},
+        ],
+        "diagnostics": [],
+    })
+
+    text = await resolve_and_render(
+        client=client,
+        context=context,
+        tool_name="read_file",
+        path="src/a.ts",
+        root_id="root-b",
+        run_id="run-2090",
+    )
+
+    assert client.calls == [{
+        "session_id": "session-1",
+        "tool": "read_file",
+        "path": "src/a.ts",
+        "root_id": "root-b",
+        "run_id": "run-2090",
+    }]
+    assert 'source="root-a:src/AGENTS.md"' in text
+    assert 'source="root-b:src/AGENTS.md"' in text
 
 
 @pytest.mark.asyncio

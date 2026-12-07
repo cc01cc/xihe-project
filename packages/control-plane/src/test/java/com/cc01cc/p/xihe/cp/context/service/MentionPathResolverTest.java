@@ -39,11 +39,13 @@ class MentionPathResolverTest {
     private static final String SESSION_ID = "session-1";
     private static final String USER = "user-1";
     private static final String WORKSPACE = "workspace-1";
+    private static final String ROOT = "root-1";
 
     private final RuntimeContextSourceClient runtime = mock(RuntimeContextSourceClient.class);
     private final PolicyEngine policy = mock(PolicyEngine.class);
+    private final WorkingRootContextResolver roots = mock(WorkingRootContextResolver.class);
     private final MentionPathResolver resolver =
-            new MentionPathResolver(runtime, policy, new ObjectMapper());
+            new MentionPathResolver(runtime, policy, new ObjectMapper(), roots);
 
     private void allowPolicy() {
         when(policy.loadContext(USER, WORKSPACE, SESSION_ID)).thenReturn(PolicyContext.EMPTY);
@@ -57,10 +59,10 @@ class MentionPathResolverTest {
     @Test
     void fileMentionIsInlinedWithPathAndContent() {
         allowPolicy();
-        when(runtime.readFile(WORKSPACE, "docs/guide.md"))
+        when(runtime.readFile(WORKSPACE, ROOT, "docs/guide.md"))
                 .thenReturn(RuntimeContextSourceClient.SourceRead.content("hello"));
 
-        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE,
+        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT,
                 "please read @docs/guide.md thanks", token -> false);
 
         assertEquals(1, result.entries().size());
@@ -76,11 +78,11 @@ class MentionPathResolverTest {
     void oversizedFileIsTruncatedToTheSharedByteBound() {
         allowPolicy();
         String huge = "x".repeat(NestedAgentsMdResolver.MAX_FILE_BYTES + 5000);
-        when(runtime.readFile(WORKSPACE, "big.txt"))
+        when(runtime.readFile(WORKSPACE, ROOT, "big.txt"))
                 .thenReturn(RuntimeContextSourceClient.SourceRead.content(huge));
 
         MentionPathResolver.Resolution result =
-                resolver.resolve(SESSION_ID, USER, WORKSPACE, "@big.txt", token -> false);
+                resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT, "@big.txt", token -> false);
 
         MentionPathResolver.Entry entry = result.entries().get(0);
         assertTrue(entry.truncated());
@@ -91,15 +93,15 @@ class MentionPathResolverTest {
     @Test
     void directoryMentionCarriesTheBoundedTopLevelListing() {
         allowPolicy();
-        when(runtime.readFile(WORKSPACE, "src/chat")).thenReturn(RuntimeContextSourceClient.SourceRead.absent());
-        when(runtime.listDirectory(WORKSPACE, "src/chat")).thenReturn(
+        when(runtime.readFile(WORKSPACE, ROOT, "src/chat")).thenReturn(RuntimeContextSourceClient.SourceRead.absent());
+        when(runtime.listDirectory(WORKSPACE, ROOT, "src/chat")).thenReturn(
                 new RuntimeContextSourceClient.DirectoryRead(List.of(
                         new RuntimeContextSourceClient.DirectoryEntry("components", "src/chat/components", true, false),
                         new RuntimeContextSourceClient.DirectoryEntry("store.ts", "src/chat/store.ts", false, false)),
                         "ok", 200));
 
         MentionPathResolver.Resolution result =
-                resolver.resolve(SESSION_ID, USER, WORKSPACE, "@src/chat", token -> false);
+                resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT, "@src/chat", token -> false);
 
         MentionPathResolver.Entry entry = result.entries().get(0);
         assertEquals("directory", entry.kind());
@@ -126,7 +128,7 @@ class MentionPathResolverTest {
         }
 
         allowPolicy();
-        assertTrue(resolver.resolve(SESSION_ID, USER, WORKSPACE,
+        assertTrue(resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT,
                 "@/etc/passwd @../other-workspace/src/app.ts @C:/Windows/system32/cmd.exe",
                 token -> false).entries().isEmpty());
         // Unsafe tokens never reach Runtime: rejection happens before any read.
@@ -143,7 +145,7 @@ class MentionPathResolverTest {
         List<MentionParser.RosterEntry> roster = List.of(new MentionParser.RosterEntry(
                 java.util.UUID.randomUUID(), "AGENT", "src/app.ts", "MEMBER", "WHEN_MENTIONED", null));
 
-        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE,
+        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT,
                 "@src/app.ts", token -> !MentionParser.parse("@" + token, roster).mentions().isEmpty());
 
         assertTrue(result.entries().isEmpty());
@@ -156,11 +158,11 @@ class MentionPathResolverTest {
         allowPolicy();
 
         MentionPathResolver.Resolution result =
-                resolver.resolve(SESSION_ID, USER, WORKSPACE, "@all", token -> false);
+                resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT, "@all", token -> false);
 
         assertTrue(result.entries().isEmpty());
         assertTrue(result.diagnostics().isEmpty());
-        verify(runtime, never()).readFile(anyString(), anyString());
+        verify(runtime, never()).readFile(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -171,20 +173,20 @@ class MentionPathResolverTest {
                 PolicyVerdict.of(PolicyEffect.ASK, null, PolicyLayer.BUILTIN, "manual", "approval"));
 
         MentionPathResolver.Resolution result =
-                resolver.resolve(SESSION_ID, USER, WORKSPACE, "@docs/guide.md", token -> false);
+                resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT, "@docs/guide.md", token -> false);
 
         assertTrue(result.entries().isEmpty());
         assertEquals(List.of(MentionPathResolver.DIAG_POLICY_ASK), result.diagnostics());
-        verify(runtime, never()).readFile(anyString(), anyString());
+        verify(runtime, never()).readFile(anyString(), anyString(), anyString());
     }
 
     @Test
     void duplicateMentionsOfOnePathAreResolvedOnce() {
         allowPolicy();
-        when(runtime.readFile(WORKSPACE, "docs/guide.md"))
+        when(runtime.readFile(WORKSPACE, ROOT, "docs/guide.md"))
                 .thenReturn(RuntimeContextSourceClient.SourceRead.content("hello"));
 
-        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE,
+        MentionPathResolver.Resolution result = resolver.resolve(SESSION_ID, USER, WORKSPACE, ROOT,
                 "@docs/guide.md and again @docs/guide.md", token -> false);
 
         assertEquals(1, result.entries().size());

@@ -102,7 +102,12 @@ def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], to
         )
         epoch = run.agent_context.epoch
         source_status = getattr(epoch, "l1_status", "") if epoch else ""
-        source = {"kind": "context_projection", "status": source_status or "unknown"}
+        root_id = getattr(epoch, "l1_root_id", "") if epoch else ""
+        source = {
+            "kind": "context_projection",
+            "status": source_status or "unknown",
+            "rootId": root_id or "unknown",
+        }
         if source_status == "ok":
             content, cut = _safe_utf8(getattr(epoch, "l1_rendered", "") or "", max(0, cfg["maxBytes"]))
             status = "empty" if not content else ("truncated" if cut else "ready")
@@ -323,7 +328,14 @@ def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], to
     elif kind == "runtime_environment":
         cfg = _config(component, ("fields", "maxTokens", "sourceStatus"))
         epoch = run.agent_context.epoch
-        owner_status = getattr(epoch, "env_status", "") if epoch else ""
+        root_id = getattr(epoch, "l1_root_id", "") if epoch else ""
+        env_roots = getattr(epoch, "env_roots", {}) if epoch else {}
+        working_facts = env_roots.get(root_id) if root_id and isinstance(env_roots, dict) else None
+        owner_status = (
+            str(working_facts.get("status") or "unknown")
+            if isinstance(working_facts, dict)
+            else (getattr(epoch, "env_status", "") if epoch else "")
+        )
         status = "ready" if owner_status in {"ok", "not_repository"} else owner_status or "unknown"
         if status in {"failed", "unavailable"}:
             raise ContextBuildError(f"runtime environment source is {status}")
@@ -336,11 +348,50 @@ def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], to
             diagnostics = ("runtime_environment_missing",)
         facts: dict[str, Any] = {}
         if epoch and owner_status in {"ok", "not_repository"}:
-            allowed = set(cfg["fields"] if isinstance(cfg["fields"], list) else [])
-            values = {"cwd": epoch.env_cwd, "platform": epoch.env_platform, "shell": epoch.env_shell, "git": {"isRepository": epoch.env_is_repository, "branch": epoch.env_branch, "head": epoch.env_head}}
-            facts = {key: values[key] for key in allowed if key in values}
-        source = {"kind": "context_projection", "status": owner_status or "unknown"}
-        items = (facts,) if facts else ()
+            allowed = list(cfg["fields"] if isinstance(cfg["fields"], list) else [])
+            if isinstance(env_roots, dict) and env_roots:
+                roots: dict[str, dict[str, Any]] = {}
+                for rid in sorted(env_roots):
+                    raw = env_roots.get(rid)
+                    if not isinstance(raw, dict):
+                        continue
+                    values = {
+                        "cwd": raw.get("cwd"),
+                        "platform": raw.get("platform"),
+                        "shell": raw.get("shell"),
+                        "git": {
+                            "isRepository": bool(raw.get("is_repository", False)),
+                            "branch": raw.get("branch") or "",
+                            "head": raw.get("head") or "",
+                        },
+                        "status": raw.get("status") or "unknown",
+                        "source": raw.get("source") or "unknown",
+                    }
+                    roots[rid] = {key: values[key] for key in allowed if key in values}
+                facts = {"workingRootId": root_id or "unknown", "roots": roots}
+            else:
+                # Legacy event shape: label the only projection explicitly instead of
+                # implying the workspace owns every non-working root as well.
+                values = {
+                    "cwd": epoch.env_cwd,
+                    "platform": epoch.env_platform,
+                    "shell": epoch.env_shell,
+                    "git": {
+                        "isRepository": epoch.env_is_repository,
+                        "branch": epoch.env_branch,
+                        "head": epoch.env_head,
+                    },
+                    "status": owner_status,
+                    "source": "legacy_workspace_projection",
+                }
+                selected = {key: values[key] for key in allowed if key in values}
+                facts = {"workingRootId": root_id or "unknown", "roots": {"unknown": selected}}
+        source = {
+            "kind": "context_projection",
+            "status": owner_status or "unknown",
+            "rootId": root_id or "unknown",
+        }
+        items = tuple(facts.get("roots", {}).values()) if facts else ()
         content = "Runtime environment: " + str(facts) if facts else None
         if content:
             message = TextMessage("system", content)
@@ -348,16 +399,32 @@ def _render(component: dict[str, Any], run: ChatRunContext, tools: list[Any], to
             if _tokens([message], token_counter) > budget:
                 # Prefer the useful factual fields in declared order and stay within budget.
                 allowed_fields = cfg["fields"] if isinstance(cfg["fields"], list) else []
-                selected: dict[str, Any] = {}
+                selected_fields: list[str] = []
+                selected_roots: dict[str, dict[str, Any]] = {}
                 for key in allowed_fields:
-                    if key in facts:
-                        candidate = {**selected, key: facts[key]}
-                        candidate_message = TextMessage("system", "Runtime environment: " + str(candidate))
-                        if _tokens([candidate_message], token_counter) <= budget:
-                            selected = candidate
-                facts = selected
+                    candidate_fields = [*selected_fields, key]
+                    candidate_roots: dict[str, dict[str, Any]] = {}
+                    raw_roots = facts.get("roots", {})
+                    if isinstance(raw_roots, dict):
+                        for rid, raw in raw_roots.items():
+                            if isinstance(raw, dict):
+                                candidate_roots[rid] = {
+                                    field: raw[field] for field in candidate_fields if field in raw
+                                }
+                    candidate = {
+                        "workingRootId": facts.get("workingRootId", "unknown"),
+                        "roots": candidate_roots,
+                    }
+                    candidate_message = TextMessage("system", "Runtime environment: " + str(candidate))
+                    if _tokens([candidate_message], token_counter) <= budget:
+                        selected_fields = candidate_fields
+                        selected_roots = candidate_roots
+                facts = {
+                    "workingRootId": facts.get("workingRootId", "unknown"),
+                    "roots": selected_roots,
+                } if selected_roots else {}
                 content = "Runtime environment: " + str(facts) if facts else None
-                items = (facts,) if facts else ()
+                items = tuple(facts.get("roots", {}).values()) if facts else ()
                 status = "truncated" if facts else "empty"
                 cut = True
             if content:

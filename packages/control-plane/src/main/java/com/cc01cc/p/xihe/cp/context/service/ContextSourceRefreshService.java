@@ -18,34 +18,25 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * PLAN-0340: per-run context source refresh with L1-slot replacement events.
  *
- * <p>PLAN-0382 (Q2=A frozen, spec §3): {@code context.source_changed} carries
- * {@code l1_status} ({@code ok|missing|unavailable|failed|unknown}); the legacy
- * {@code status} key keeps its emission vocabulary and gains {@code missing} and
- * {@code unavailable}. Content reads emit {@code created}/{@code updated} plus
- * {@code l1_status=ok}; an absent file ({@code found:false}) is a legal
- * {@code missing} (never an error); transport/5xx failures emit
- * {@code unavailable} and 4xx/parse failures emit {@code failed} — both are
- * fail-closed for this run (no stale L1 injection, no unmarked {@code sources}
- * fallback, BL-48).
- *
- * <p>Env facts refresh runs on every path now, keeps last-known-good values
- * when Runtime is unreachable and only flips {@code env_status=unavailable}
- * (spec §2.1 idempotency double rule: value-set + status dedupe, status flips
- * always emit, {@code observedAt} never triggers an event).
+ * <p>task-2090 makes every source, hash and cache entry root-scoped. The Run's frozen working root
+ * is resolved once by {@link WorkingRootContextResolver}; continuation never re-reads Workspace or
+ * Session defaults. Nested instructions are separate, tool-triggered additions on the Agent ledger.
  */
 @Service
 public class ContextSourceRefreshService {
 
     private static final Logger logger = LoggerFactory.getLogger(ContextSourceRefreshService.class);
 
-    /** Frozen source key for workspace-root AGENTS.md (M1 single-path). */
     public static final String SOURCE_KEY = "AGENTS.md";
     public static final String SOURCE_PATH = "AGENTS.md";
 
@@ -54,14 +45,12 @@ public class ContextSourceRefreshService {
     public static final String STATUS_UNCHANGED = "unchanged";
     public static final String STATUS_FAILED = "failed";
 
-    /** PLAN-0382 l1_status five values (spec §3). */
     public static final String L1_OK = "ok";
     public static final String L1_MISSING = "missing";
     public static final String L1_UNAVAILABLE = "unavailable";
     public static final String L1_FAILED = "failed";
     public static final String L1_UNKNOWN = "unknown";
 
-    /** PLAN-0382 env_status four values (spec §3). */
     public static final String ENV_OK = "ok";
     public static final String ENV_NOT_REPOSITORY = "not_repository";
     public static final String ENV_UNAVAILABLE = "unavailable";
@@ -75,109 +64,126 @@ public class ContextSourceRefreshService {
     private final RuntimeContextSourceClient runtimeContextSourceClient;
     private final ContextProjectionService projectionService;
     private final ObjectMapper objectMapper;
+    private final WorkingRootContextResolver workingRoots;
 
     public ContextSourceRefreshService(ContextService contextService,
                                        ContextSourceHashRepository sourceHashRepository,
                                        RuntimeContextSourceClient runtimeContextSourceClient,
                                        ContextProjectionService projectionService,
-                                       ObjectMapper objectMapper) {
+                                       ObjectMapper objectMapper,
+                                       WorkingRootContextResolver workingRoots) {
         this.contextService = contextService;
         this.sourceHashRepository = sourceHashRepository;
         this.runtimeContextSourceClient = runtimeContextSourceClient;
         this.projectionService = projectionService;
         this.objectMapper = objectMapper;
+        this.workingRoots = workingRoots;
     }
 
-    /**
-     * Refresh sources for one chat run. Always attempts a read; compares against
-     * the workspace hash AND the session's last injected L1 hash (first inject
-     * must not be suppressed by another session's hash).
-     *
-     * @return status token for logging and the U2 SSE gate
-     *         ({@code created|updated|unchanged|missing|unavailable|failed})
-     */
     @Transactional
     public String refreshForRun(String sessionId, String workspaceId, String userId) {
         return refreshForRun(sessionId, workspaceId, userId, true);
     }
 
     @Transactional
-    public String refreshForRun(String sessionId, String workspaceId, String userId, boolean refreshRootAgentsMd) {
+    public String refreshForRun(String sessionId, String workspaceId, String userId,
+                                boolean refreshRootAgentsMd) {
+        WorkingRootContextResolver.Binding binding = workingRoots.currentRun(sessionId, workspaceId);
+        return refreshForRoot(sessionId, workspaceId, userId, binding.rootId(), refreshRootAgentsMd);
+    }
+
+    /** Production and test seam for one already-validated frozen root. */
+    @Transactional
+    public String refreshForRoot(String sessionId, String workspaceId, String userId,
+                                 String rootId, boolean refreshRootAgentsMd) {
         String result = refreshRootAgentsMd
-                ? refreshRootAgents(sessionId, workspaceId, userId)
+                ? refreshRootAgents(sessionId, workspaceId, userId, rootId)
                 : STATUS_UNCHANGED;
-        // PLAN-0382: env facts refresh on EVERY path, independent of the root
-        // AGENTS.md source-refresh policy selected by the template component.
-        refreshEnvFacts(sessionId, workspaceId, userId);
+        refreshEnvFacts(sessionId, workspaceId, userId, rootId, rootId);
         return result;
     }
 
-    /** Backward-compatible explicit refresh path for existing callers/tests. */
+    /** Manual refresh path: still resolves the current Run snapshot; never a default root. */
     @Transactional
     public String refresh(String sessionId, String workspaceId, String userId) {
         return refreshForRun(sessionId, workspaceId, userId, true);
     }
 
-    /**
-     * A per_session root source pins the first successful content read or
-     * explicit found:false observation. Transient unknown/unavailable/failed
-     * states are not pinned and are retried on a later Run.
-     */
     @Transactional(readOnly = true)
     public boolean hasSuccessfulSessionL1Snapshot(String sessionId) {
-        String status = projectedL1Status(sessionId);
-        if (L1_OK.equals(status) || L1_MISSING.equals(status)) {
-            return true;
+        String runId = org.slf4j.MDC.get("chatRunId");
+        if (runId == null || runId.isBlank()) {
+            return false;
         }
-        return status == null && lastSessionL1Hash(sessionId) != null;
+        try {
+            var run = workingRoots.requireRun(runId, sessionId, null);
+            String rootId = run.getWorkingRoot().getRootId() == null
+                    ? null : run.getWorkingRoot().getRootId().toString();
+            return hasSuccessfulSessionL1Snapshot(sessionId, rootId);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
-    private String refreshRootAgents(String sessionId, String workspaceId, String userId) {
+    @Transactional(readOnly = true)
+    public boolean hasSuccessfulSessionL1Snapshot(String sessionId, String rootId) {
+        String status = projectedL1Status(sessionId);
+        String projectedRoot = projectedL1RootId(sessionId);
+        if (status == null && lastSessionL1Hash(sessionId, rootId) != null) {
+            return Objects.equals(projectedRoot, rootId);
+        }
+        return Objects.equals(projectedRoot, rootId)
+                && (L1_OK.equals(status) || L1_MISSING.equals(status));
+    }
+
+    private String refreshRootAgents(String sessionId, String workspaceId, String userId,
+                                     String rootId) {
         SourceRead read;
         try {
-            read = runtimeContextSourceClient.readAgents(workspaceId);
+            read = runtimeContextSourceClient.readAgents(workspaceId, rootId);
         } catch (Exception e) {
             logger.warn(LogRedactor.redact(
-                    "Runtime source fetch failed workspaceId=" + workspaceId + " err=" + e.getMessage()));
+                    "Runtime source fetch failed workspaceId=" + workspaceId
+                            + " rootId=" + rootId + " err=" + e.getMessage()));
             read = SourceRead.error(null);
         }
 
-        String result;
         if (read.kind() == SourceReadKind.ABSENT) {
-            result = emitMissing(sessionId, workspaceId, userId);
-        } else if (read.kind() == SourceReadKind.ERROR) {
-            String failureStatus = read.failureStatus();
-            emitSourceState(sessionId, workspaceId, userId, failureStatus);
-            result = failureStatus;
-        } else {
-            result = ingestContent(sessionId, workspaceId, userId, read.content());
+            return emitMissing(sessionId, workspaceId, userId, rootId);
         }
-        return result;
+        if (read.kind() == SourceReadKind.ERROR) {
+            String failureStatus = read.failureStatus();
+            emitSourceState(sessionId, workspaceId, userId, rootId, failureStatus);
+            return failureStatus;
+        }
+        return ingestContent(sessionId, workspaceId, userId, rootId, read.content());
     }
 
-    /** CONTENT branch: a successful read, including a legal empty file (l1_status=ok). */
-    private String ingestContent(String sessionId, String workspaceId, String userId, String content) {
+    private String ingestContent(String sessionId, String workspaceId, String userId,
+                                 String rootId, String content) {
         String text = content == null ? "" : content;
         boolean truncated = false;
         byte[] raw = text.getBytes(StandardCharsets.UTF_8);
-        int maxBytes = DEFAULT_AGENTS_MD_MAX_BYTES;
-        if (raw.length > maxBytes) {
-            text = new String(raw, 0, maxBytes, StandardCharsets.UTF_8);
+        if (raw.length > DEFAULT_AGENTS_MD_MAX_BYTES) {
+            text = cutUtf8(text, DEFAULT_AGENTS_MD_MAX_BYTES);
             truncated = true;
         }
         String hash = sha256(text.getBytes(StandardCharsets.UTF_8));
 
-        String lastInjected = lastSessionL1Hash(sessionId);
+        String lastInjected = lastSessionL1Hash(sessionId, rootId);
         boolean firstOrChanged = lastInjected == null || !lastInjected.equals(hash);
 
+        String scopedKey = rootCacheKey(rootId);
         Optional<ContextSourceHash> existing = sourceHashRepository
-                .findByWorkspaceIdAndSourceKey(workspaceId, SOURCE_KEY);
-        String prevWorkspaceHash = existing.map(ContextSourceHash::getHash).orElse(null);
-        boolean created = prevWorkspaceHash == null;
+                .findByWorkspaceIdAndSourceKey(workspaceId, scopedKey);
+        String prevRootHash = existing.map(ContextSourceHash::getHash).orElse(null);
+        boolean created = prevRootHash == null;
+
+        // The old workspace-scoped row is rebuildable and can never represent all roots.
+        sourceHashRepository.deleteByWorkspaceIdAndSourceKey(workspaceId, SOURCE_KEY);
 
         if (!firstOrChanged) {
-            // Session already has this content in L1; keep workspace row fresh.
-            upsertWorkspaceHash(workspaceId, hash, existing.orElse(null));
+            upsertRootHash(workspaceId, scopedKey, hash, existing.orElse(null));
             return STATUS_UNCHANGED;
         }
 
@@ -189,12 +195,15 @@ public class ContextSourceRefreshService {
         payload.put("status", created ? STATUS_CREATED : STATUS_UPDATED);
         payload.put("l1_status", L1_OK);
         payload.put("source_hash", hash);
-        payload.put("baseline_hash", hash); // legacy field; L1 uses source_hash
+        payload.put("baseline_hash", hash);
         payload.put("rendered_text", rendered);
+        payload.put("root_id", rootId);
+        payload.put("working_root_id", rootId);
         ArrayNode sources = payload.putArray("sources");
         ObjectNode src = sources.addObject();
         src.put("key", SOURCE_KEY);
         src.put("path", SOURCE_PATH);
+        src.put("root_id", rootId);
         src.put("source_type", "agents_md");
         src.put("content", text);
         src.put("content_hash", hash);
@@ -202,37 +211,31 @@ public class ContextSourceRefreshService {
         src.put("bytes", raw.length);
         src.put("state", L1_OK);
 
-        Map<String, Object> eventPayload = objectMapper.convertValue(payload, Map.class);
-        contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed", eventPayload);
-        upsertWorkspaceHash(workspaceId, hash, existing.orElse(null));
+        contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed",
+                objectMapper.convertValue(payload, Map.class));
+        upsertRootHash(workspaceId, scopedKey, hash, existing.orElse(null));
         logger.info(LogRedactor.redact(
-                "context sources refreshed sessionId=" + sessionId + " status=" + payload.get("status").asText()
+                "context sources refreshed sessionId=" + sessionId + " rootId=" + rootId
+                        + " status=" + payload.get("status").asText()
                         + " hashPrefix=" + hash.substring(0, Math.min(8, hash.length()))));
         return payload.get("status").asText();
     }
 
-    /**
-     * PLAN-0382 spec §3: found:false clears any injected L1 with an explicit
-     * {@code missing} mark (legal absence — never an error/告警). Idempotent per
-     * the l1 double rule: hash empty + status already missing → no event.
-     */
-    private String emitMissing(String sessionId, String workspaceId, String userId) {
-        if (L1_MISSING.equals(projectedL1Status(sessionId)) && lastSessionL1Hash(sessionId) == null) {
+    private String emitMissing(String sessionId, String workspaceId, String userId, String rootId) {
+        if (L1_MISSING.equals(projectedL1Status(sessionId))
+                && Objects.equals(projectedL1RootId(sessionId), rootId)
+                && lastSessionL1Hash(sessionId, rootId) == null) {
             return L1_MISSING;
         }
-        emitSourceState(sessionId, workspaceId, userId, L1_MISSING);
+        emitSourceState(sessionId, workspaceId, userId, rootId, L1_MISSING);
         return L1_MISSING;
     }
 
-    /**
-     * PLAN-0382 Q2=A: emit a cleared L1 slot with an explicit status
-     * ({@code missing|unavailable|failed}). Fail-closed for this run: the slot
-     * is emptied with its state mark, so replay can never fall back to the old
-     * {@code sources} array unmarked (BL-48 — projection clears it too).
-     * Idempotent: identical (hash empty, status) already projected → skip.
-     */
-    private void emitSourceState(String sessionId, String workspaceId, String userId, String l1Status) {
-        if (l1Status.equals(projectedL1Status(sessionId)) && lastSessionL1Hash(sessionId) == null) {
+    private void emitSourceState(String sessionId, String workspaceId, String userId,
+                                 String rootId, String l1Status) {
+        if (l1Status.equals(projectedL1Status(sessionId))
+                && Objects.equals(projectedL1RootId(sessionId), rootId)
+                && lastSessionL1Hash(sessionId, rootId) == null) {
             return;
         }
         ObjectNode payload = objectMapper.createObjectNode();
@@ -240,119 +243,153 @@ public class ContextSourceRefreshService {
         payload.put("l1_status", l1Status);
         payload.put("source_hash", "");
         payload.put("rendered_text", "");
+        payload.put("root_id", rootId);
+        payload.put("working_root_id", rootId);
         payload.putArray("sources");
         contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed",
                 objectMapper.convertValue(payload, Map.class));
         logger.info(LogRedactor.redact(
-                "context source state sessionId=" + sessionId + " l1_status=" + l1Status));
+                "context source state sessionId=" + sessionId + " rootId=" + rootId
+                        + " l1_status=" + l1Status));
     }
 
-    /**
-     * PLAN-0382 T0.5/B6: {@code ChatController.refreshForRun} used to swallow
-     * refresh exceptions without any event, so an old {@code l1_status=ok}
-     * survived as if fresh (fail-open bypass of the frozen fail-closed policy).
-     * This method records the failure state explicitly; the run itself still
-     * continues (availability), but the L1 slot is fail-closed for it.
-     */
     @Transactional
     public void markSourceUnavailable(String sessionId, String workspaceId, String userId) {
+        WorkingRootContextResolver.Binding binding = workingRoots.currentRun(sessionId, workspaceId);
+        markSourceUnavailable(sessionId, workspaceId, userId, binding.rootId());
+    }
+
+    @Transactional
+    public void markSourceUnavailable(String sessionId, String workspaceId, String userId,
+                                      String rootId) {
         try {
-            emitSourceState(sessionId, workspaceId, userId, L1_UNAVAILABLE);
+            emitSourceState(sessionId, workspaceId, userId, rootId, L1_UNAVAILABLE);
         } catch (Exception e) {
-            // Last resort: never let the failure marker break the run it protects.
             logger.warn(LogRedactor.redact(
-                    "emit source unavailable failed sessionId=" + sessionId + " err=" + e.getMessage()));
+                    "emit source unavailable failed sessionId=" + sessionId
+                            + " rootId=" + rootId + " err=" + e.getMessage()));
         }
     }
 
     /**
-     * PLAN-0382 T1.2/T1.4 (spec §2.1 value-source table + idempotency double rule):
-     * env facts emission.
-     *
-     * <ul>
-     *   <li>Runtime reachable: {@code env_status = not_repository | ok}; new fact
-     *       keys ({@code cwd/platform/shell/observedAt}) map to {@code env_cwd/
-     *       env_platform/env_shell/env_observed_at}; a response missing the new
-     *       keys (Runtime &lt; PLAN-0427, mixed deployment) records
-     *       {@code env_status=unknown} with null fields.</li>
-     *   <li>Runtime unreachable: keep every last-known-good value, only flip
-     *       {@code env_status=unavailable} (never rewrite LKG to empty).</li>
-     *   <li>Emit only when the six value fields or the status changed;
-     *       {@code observedAt} never triggers an event by itself.</li>
-     * </ul>
+     * First touch of another permission root records that root's env/Git facts without changing the
+     * Run's frozen working-root projection.
      */
-    private void refreshEnvFacts(String sessionId, String workspaceId, String userId) {
-        Optional<Map<String, Object>> factsOpt = runtimeContextSourceClient.readGitFacts(workspaceId);
+    @Transactional
+    public void observeRootFacts(String sessionId, String workspaceId, String userId,
+                                 String rootId, String workingRootId) {
+        refreshEnvFacts(sessionId, workspaceId, userId, rootId, workingRootId);
+    }
+
+    private void refreshEnvFacts(String sessionId, String workspaceId, String userId,
+                                 String rootId, String workingRootId) {
+        Optional<Map<String, Object>> factsOpt;
+        try {
+            factsOpt = runtimeContextSourceClient.readGitFacts(workspaceId, rootId);
+        } catch (RuntimeException unavailable) {
+            factsOpt = Optional.empty();
+        }
         ObjectNode context = projectionService.project(sessionId, 0L);
-        ObjectNode epoch = (ObjectNode) context.get("epoch");
+        ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
+        Map<String, Object> previousRoots = previousEnvRoots(epoch);
+        Map<String, Object> previous = asMap(previousRoots.get(rootId));
 
-        String prevBranch = epochPath(epoch, "env_branch");
-        String prevHead = epochPath(epoch, "env_head");
-        boolean prevIsRepo = epoch != null && epoch.path("env_is_repository").asBoolean(false);
-        String prevCwd = epochPathOrNull(epoch, "env_cwd");
-        String prevPlatform = epochPathOrNull(epoch, "env_platform");
-        String prevShell = epochPathOrNull(epoch, "env_shell");
-        String prevObservedAt = epochPathOrNull(epoch, "env_observed_at");
-        String prevStatus = epochPathOrNull(epoch, "env_status");
+        Map<String, Object> next = factsOpt.isEmpty()
+                ? unavailableFacts(rootId, previous)
+                : factsFromRuntime(rootId, factsOpt.get());
 
-        String status;
-        String branch;
-        String head;
-        boolean isRepository;
-        String cwd;
-        String platform;
-        String shell;
-        String observedAt;
-
-        if (factsOpt.isEmpty()) {
-            // Unreachable: keep last-known-good values, flip the status only.
-            status = ENV_UNAVAILABLE;
-            branch = prevBranch;
-            head = prevHead;
-            isRepository = prevIsRepo;
-            cwd = prevCwd;
-            platform = prevPlatform;
-            shell = prevShell;
-            observedAt = prevObservedAt;
-        } else {
-            Map<String, Object> facts = factsOpt.get();
-            isRepository = Boolean.TRUE.equals(facts.get("isRepository"));
-            branch = factText(facts, "branch");
-            head = factText(facts, "head");
-            // Mixed deployment (spec §5): old Runtime never sends observedAt.
-            boolean upgraded = facts.containsKey("observedAt");
-            status = !upgraded ? ENV_UNKNOWN : (isRepository ? ENV_OK : ENV_NOT_REPOSITORY);
-            cwd = upgraded ? factTextOrNull(facts, "cwd") : null;
-            platform = upgraded ? factTextOrNull(facts, "platform") : null;
-            shell = upgraded ? factTextOrNull(facts, "shell") : null;
-            observedAt = upgraded ? factTextOrNull(facts, "observedAt")
-                    : java.time.Instant.now().toString();
+        Map<String, Object> comparableNext = comparableRoot(next);
+        Map<String, Object> comparablePrevious = comparableRoot(previous);
+        if (Objects.equals(comparableNext, comparablePrevious)) {
+            return;
         }
 
-        boolean statusChanged = !java.util.Objects.equals(status, prevStatus);
-        boolean valuesChanged = !branch.equals(prevBranch)
-                || !head.equals(prevHead)
-                || isRepository != prevIsRepo
-                || !java.util.Objects.equals(cwd, prevCwd)
-                || !java.util.Objects.equals(platform, prevPlatform)
-                || !java.util.Objects.equals(shell, prevShell);
-        if (!statusChanged && !valuesChanged) {
-            return; // double rule 1: value-set + status identical → no event.
-        }
-
+        Map<String, Object> merged = new TreeMap<>(previousRoots);
+        merged.put(rootId, next);
         ObjectNode payload = objectMapper.createObjectNode();
-        // Legacy keys (readers predating PLAN-0382).
-        payload.put("branch", branch);
-        payload.put("head", head);
-        payload.put("is_repository", isRepository);
-        // PLAN-0382 keys (additive).
-        payload.put("env_status", status);
-        putNullable(payload, "env_cwd", cwd);
-        putNullable(payload, "env_platform", platform);
-        putNullable(payload, "env_shell", shell);
-        putNullable(payload, "env_observed_at", observedAt);
+        payload.put("root_id", rootId);
+        payload.put("working_root_id", workingRootId);
+        payload.set("env_roots", objectMapper.valueToTree(merged));
+        payload.put("root_env_status", String.valueOf(next.getOrDefault("status", ENV_UNKNOWN)));
+        if (Objects.equals(rootId, workingRootId)) {
+            payload.put("branch", String.valueOf(next.getOrDefault("branch", "")));
+            payload.put("head", String.valueOf(next.getOrDefault("head", "")));
+            payload.put("is_repository", Boolean.TRUE.equals(next.get("is_repository")));
+            payload.put("env_status", String.valueOf(next.getOrDefault("status", ENV_UNKNOWN)));
+            putNullable(payload, "env_cwd", textOrNull(next.get("cwd")));
+            putNullable(payload, "env_platform", textOrNull(next.get("platform")));
+            putNullable(payload, "env_shell", textOrNull(next.get("shell")));
+            putNullable(payload, "env_observed_at", textOrNull(next.get("observed_at")));
+        }
         contextService.appendEvent(sessionId, workspaceId, userId, "context.env_updated",
                 objectMapper.convertValue(payload, Map.class));
+    }
+
+    private Map<String, Object> factsFromRuntime(String rootId, Map<String, Object> facts) {
+        boolean repository = Boolean.TRUE.equals(facts.get("isRepository"));
+        String branch = factText(facts, "branch");
+        String head = factText(facts, "head");
+        boolean upgraded = facts.containsKey("observedAt");
+        String status;
+        if (!upgraded) {
+            status = ENV_UNKNOWN;
+        } else if (repository) {
+            status = branch.isBlank() || head.isBlank() ? ENV_UNKNOWN : ENV_OK;
+        } else {
+            status = ENV_NOT_REPOSITORY;
+        }
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("root_id", rootId);
+        root.put("status", status);
+        root.put("is_repository", repository);
+        root.put("branch", branch);
+        root.put("head", head);
+        root.put("cwd", upgraded ? factTextOrNull(facts, "cwd") : null);
+        root.put("platform", upgraded ? factTextOrNull(facts, "platform") : null);
+        root.put("shell", upgraded ? factTextOrNull(facts, "shell") : null);
+        Object executableDirs = facts.get("executableDirs");
+        root.put("executable_dirs", executableDirs instanceof List<?> list ? List.copyOf(list) : List.of());
+        root.put("source", factTextOrNull(facts, "source"));
+        root.put("observed_at", upgraded ? factTextOrNull(facts, "observedAt")
+                : java.time.Instant.now().toString());
+        return root;
+    }
+
+    private static Map<String, Object> unavailableFacts(String rootId, Map<String, Object> previous) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("root_id", rootId);
+        root.put("status", ENV_UNAVAILABLE);
+        root.put("is_repository", Boolean.TRUE.equals(previous.get("is_repository")));
+        root.put("branch", textOrEmpty(previous.get("branch")));
+        root.put("head", textOrEmpty(previous.get("head")));
+        root.put("cwd", previous.get("cwd"));
+        root.put("platform", previous.get("platform"));
+        root.put("shell", previous.get("shell"));
+        root.put("executable_dirs", previous.getOrDefault("executable_dirs", List.of()));
+        root.put("source", "unavailable");
+        root.put("observed_at", previous.get("observed_at"));
+        return root;
+    }
+
+    private static Map<String, Object> comparableRoot(Map<String, Object> root) {
+        Map<String, Object> comparable = new LinkedHashMap<>(root);
+        comparable.remove("observed_at");
+        return comparable;
+    }
+
+    private Map<String, Object> previousEnvRoots(ObjectNode epoch) {
+        Map<String, Object> roots = new TreeMap<>();
+        if (epoch == null || !epoch.path("env_roots").isObject()) {
+            return roots;
+        }
+        epoch.path("env_roots").properties().forEach(entry ->
+                roots.put(entry.getKey(), objectMapper.convertValue(entry.getValue(), Map.class)));
+        return roots;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
     }
 
     private static String factText(Map<String, Object> facts, String key) {
@@ -365,15 +402,12 @@ public class ContextSourceRefreshService {
         return value == null ? null : String.valueOf(value);
     }
 
-    private static String epochPath(ObjectNode epoch, String field) {
-        return epoch == null ? "" : epoch.path(field).asText("");
+    private static String textOrNull(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
-    private static String epochPathOrNull(ObjectNode epoch, String field) {
-        if (epoch == null || !epoch.has(field) || epoch.get(field).isNull()) {
-            return null;
-        }
-        return epoch.get(field).asText(null);
+    private static String textOrEmpty(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 
     private static void putNullable(ObjectNode payload, String field, String value) {
@@ -384,10 +418,9 @@ public class ContextSourceRefreshService {
         }
     }
 
-    /** Legacy projection read: l1_status of the projected epoch, or null when absent. */
     private String projectedL1Status(String sessionId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
-        ObjectNode epoch = (ObjectNode) context.get("epoch");
+        ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
         if (epoch == null || !epoch.hasNonNull("l1_status")) {
             return null;
         }
@@ -395,20 +428,43 @@ public class ContextSourceRefreshService {
         return status.isBlank() ? null : status;
     }
 
-    private void upsertWorkspaceHash(String workspaceId, String hash, ContextSourceHash existing) {
-        ContextSourceHash row = existing != null ? existing : new ContextSourceHash(workspaceId, SOURCE_KEY, hash);
+    private String projectedL1RootId(String sessionId) {
+        ObjectNode context = projectionService.project(sessionId, 0L);
+        ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
+        if (epoch == null || !epoch.hasNonNull("l1_root_id")) {
+            return null;
+        }
+        String rootId = epoch.get("l1_root_id").asText();
+        return rootId.isBlank() ? null : rootId;
+    }
+
+    private void upsertRootHash(String workspaceId, String scopedKey, String hash,
+                                ContextSourceHash existing) {
+        ContextSourceHash row = existing != null
+                ? existing : new ContextSourceHash(workspaceId, scopedKey, hash);
         row.setHash(hash);
         sourceHashRepository.save(row);
     }
 
-    private String lastSessionL1Hash(String sessionId) {
+    private String lastSessionL1Hash(String sessionId, String rootId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
-        ObjectNode epoch = (ObjectNode) context.get("epoch");
-        if (epoch == null || !epoch.hasNonNull("source_hash")) {
+        ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
+        if (epoch == null || !Objects.equals(projectedRoot(epoch), rootId)) {
+            return null;
+        }
+        if (!epoch.hasNonNull("source_hash")) {
             return null;
         }
         String hash = epoch.get("source_hash").asText();
         return hash.isBlank() ? null : hash;
+    }
+
+    private static String projectedRoot(ObjectNode epoch) {
+        return epoch.hasNonNull("l1_root_id") ? epoch.get("l1_root_id").asText() : null;
+    }
+
+    public static String rootCacheKey(String rootId) {
+        return rootId + ":" + SOURCE_KEY;
     }
 
     static String sha256(byte[] content) {
@@ -419,5 +475,14 @@ public class ContextSourceRefreshService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 not available", e);
         }
+    }
+
+    private static String cutUtf8(String text, int maxBytes) {
+        byte[] raw = text.getBytes(StandardCharsets.UTF_8);
+        int limit = Math.min(maxBytes, raw.length);
+        while (limit > 0 && limit < raw.length && (raw[limit] & 0xC0) == 0x80) {
+            limit--;
+        }
+        return new String(raw, 0, limit, StandardCharsets.UTF_8);
     }
 }

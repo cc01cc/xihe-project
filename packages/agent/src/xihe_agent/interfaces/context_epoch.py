@@ -287,6 +287,7 @@ _EPOCH_TEXT_KEYS = (
     "summary_hash",
     "l1_rendered",
     "l1_status",
+    "l1_root_id",
     "env_status",
     "env_branch",
     "env_head",
@@ -320,7 +321,8 @@ def _epoch_has_content(raw: Any) -> bool:
         value = raw.get(key)
         if isinstance(value, list) and len(value) > 0:
             return True
-    return bool(raw.get("env_is_repository"))
+    env_roots = raw.get("env_roots")
+    return bool(raw.get("env_is_repository")) or (isinstance(env_roots, dict) and bool(env_roots))
 
 
 @dataclass(frozen=True)
@@ -338,6 +340,8 @@ class ContextEpoch:
     # table (source_hash non-empty → ok, else unknown). Clearing statuses
     # (failed/unavailable/missing) are fail-closed markers.
     l1_status: str = ""
+    #: task-2090: the declared root that supplied the frozen root AGENTS.md.
+    l1_root_id: str = ""
     env_branch: str = ""
     env_head: str = ""
     env_is_repository: bool = False
@@ -348,3 +352,6 @@ class ContextEpoch:
     env_cwd: str | None = None
     env_platform: str | None = None
     env_shell: str | None = None
+    #: task-2090: rootId -> root-scoped Runtime facts. The legacy env_* fields above are only the
+    #: working-root projection; they must never be interpreted as facts shared by every root.
+    env_roots: dict[str, dict[str, Any]] = field(default_factory=dict)

@@ -465,7 +465,7 @@ def test_system_source_without_platform_text_is_missing_not_silent():
         ("conversation_history", {"selection": "all_within_budget", "maxTokens": 50, "includeCompaction": True}, None, {}, "empty"),
         ("tool_definitions", {"selection": "all_authorized", "includeDescriptions": True, "includeSchemas": True, "maxTools": 3, "maxTokens": 200}, None, {}, "empty"),
         ("workspace_tree", {"root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10}, None, {IID: {"status": "ready", "source": "runtime_workspace", "items": ["src"], "truncated": False, "diagnostics": []}}, "ready"),
-        ("runtime_environment", {"fields": ["platform", "git"], "maxTokens": 30, "sourceStatus": "fresh"}, ContextEpoch("e", "", [], env_status="ok", env_platform="linux"), {}, "ready"),
+        ("runtime_environment", {"fields": ["platform", "git"], "maxTokens": 120, "sourceStatus": "fresh"}, ContextEpoch("e", "", [], env_status="ok", env_platform="linux"), {}, "ready"),
     ],
 )
 def test_first_batch_component_resolution(kind, config, epoch, sources, expected_status):
@@ -473,3 +473,80 @@ def test_first_batch_component_resolution(kind, config, epoch, sources, expected
     result = build_context(run, [], "").components[0]
     assert result.type == kind
     assert result.status == expected_status
+
+
+def test_runtime_environment_renders_every_root_and_marks_the_working_root():
+    epoch = ContextEpoch(
+        epoch_id="e",
+        baseline_hash="",
+        system_messages=[],
+        l1_status="ok",
+        l1_root_id="root-a",
+        env_status="ok",
+        env_roots={
+            "root-a": {
+                "status": "ok",
+                "is_repository": True,
+                "branch": "main",
+                "head": "abc123",
+                "cwd": ".",
+                "platform": "windows",
+                "shell": "pwsh",
+                "source": "runtime_root_read",
+            },
+            "root-b": {
+                "status": "not_repository",
+                "is_repository": False,
+                "branch": "",
+                "head": "",
+                "cwd": "vendor",
+                "platform": "windows",
+                "shell": "pwsh",
+                "source": "runtime_root_read",
+            },
+        },
+    )
+    run = _run("{{component:" + IID + "}}", [_component("runtime_environment", {
+        "fields": ["cwd", "platform", "git", "status", "source"],
+        "maxTokens": 400,
+        "sourceStatus": "fresh",
+    })], epoch=epoch)
+
+    result = build_context(run, [], "").components[0]
+    assert result.status == "ready"
+    assert result.source["rootId"] == "root-a"
+    assert result.items[0]["git"]["branch"] == "main"
+    assert result.items[1]["git"]["isRepository"] is False
+    assert "root-a" in result.content and "root-b" in result.content
+    assert result.content.count("Runtime environment") == 1
+
+
+def test_root_scope_fingerprint_matches_the_cp_golden_vector():
+    from xihe_agent.llm.provider_fingerprint import sha256_hex
+
+    payload = {
+        "workingRootId": "root-a",
+        "roots": {
+            "root-a": {
+                "status": "ok",
+                "is_repository": True,
+                "branch": "main",
+                "head": "abc123",
+                "cwd": ".",
+                "platform": "windows",
+                "shell": "pwsh",
+                "source": "runtime_root_read",
+            },
+            "root-b": {
+                "status": "unavailable",
+                "is_repository": False,
+                "branch": "",
+                "head": "",
+                "cwd": "sub",
+                "platform": "linux",
+                "shell": "xihe-shell",
+                "source": "unavailable",
+            },
+        },
+    }
+    assert sha256_hex(payload) == "9d2c97b68321b16c66d4771f86fc95001d7d31b7bf6b50a3fe8a486b06e834ab"

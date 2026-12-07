@@ -71,6 +71,8 @@ class CPContextServiceClient:
         session_id: str,
         tool: str,
         path: str,
+        root_id: str | None = None,
+        run_id: str | None = None,
     ) -> dict[str, Any]:
         """PLAN-0627 M1 (D27-06): resolve the ancestor AGENTS.md chain for a path.
 
@@ -79,9 +81,14 @@ class CPContextServiceClient:
         Agent never reads the workspace itself and never bypasses CP policy.
         """
         url = f"{self._base_url}/internal/v1/context/{session_id}/agents-md/resolve"
+        payload: dict[str, str] = {"tool": tool, "path": path}
+        if root_id:
+            payload["rootId"] = root_id
+        if run_id:
+            payload["runId"] = run_id
         response = await self._client.post(
             url,
-            json={"tool": tool, "path": path},
+            json=payload,
             headers=self._headers(),
         )
         response.raise_for_status()
