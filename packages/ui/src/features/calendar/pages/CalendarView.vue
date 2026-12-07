@@ -40,7 +40,8 @@ import {
     cachedCalendarUserId,
     createCalendarSubscriptionController,
     filterCalendarEvents,
-    requestCalendars,
+    loadCalendarSurface,
+    requestCalendarEvents,
 } from "../components/calendarSubscriptions";
 import {
     addCalendarDays,
@@ -292,23 +293,6 @@ function openPeekEvent(eventId: string): void {
     actualLayout.value = "week";
 }
 
-async function requestCalendarEvents(
-    view: CalendarViewKind,
-    window: CalendarDateWindow,
-): Promise<CalendarEventRow[]> {
-    const query = new URLSearchParams({
-        view,
-        from: window.from,
-        to: window.to,
-    });
-    if (workspaceId.value) query.set("workspaceId", workspaceId.value);
-    const response = await request<{ events: CalendarEventRow[] }>(
-        `/calendar/events?${query.toString()}`,
-        { headers: headers() },
-    );
-    return Array.isArray(response.events) ? response.events : [];
-}
-
 const calendarFocus = useCalendarFocus({
     compactViewport: compactCalendarViewport,
     focusedId: focusedCalendarId,
@@ -320,7 +304,8 @@ const calendarFocus = useCalendarFocus({
     activeView,
     scheduleLayout,
     actualLayout,
-    requestEvents: requestCalendarEvents,
+    requestEvents: (view, window) =>
+        requestCalendarEvents({ view, window, workspaceId: workspaceId.value, headers: headers() }),
 });
 
 function syncMonthSelection(date: Date): void {
@@ -361,18 +346,36 @@ async function load(): Promise<void> {
         await calendarFocus.resolve();
         if (sequence !== loadSequence) return;
         const view = activeView.value;
-        const [loaded, loadedCalendars] = await Promise.all([
-            requestCalendarEvents(view, windowFor(view)),
-            requestCalendars(headers()),
-        ]);
+        const surface = await loadCalendarSurface(headers(), () =>
+            requestCalendarEvents({
+                view,
+                window: windowFor(view),
+                workspaceId: workspaceId.value,
+                headers: headers(),
+            }),
+        );
         if (sequence !== loadSequence) return;
-        if (subscriptionState.hydrate(loadedCalendars, loaded).missingCalendarId) {
+        if (!surface.ok) {
+            events.value = [];
+            subscriptions.value = [];
+            error.value = presentCauseError(
+                t,
+                surface.cause,
+                t(
+                    surface.source === "calendars"
+                        ? "workspaceNav.calendarPage.calendarsLoadFailed"
+                        : "workspaceNav.calendarPage.loadFailed",
+                ),
+            );
+            return;
+        }
+        if (subscriptionState.hydrate(surface.calendars, surface.events).missingCalendarId) {
             events.value = [];
             error.value = presentLocalError(t("workspaceNav.calendarPage.eventCalendarMissing"));
             return;
         }
-        events.value = loaded;
-        calendarFocus.applyLoaded(loaded);
+        events.value = surface.events;
+        calendarFocus.applyLoaded(surface.events);
         syncActualSelection();
         if (!events.value.some((event) => event.id === selectedGridEventId.value))
             selectedGridEventId.value = "";
@@ -596,6 +599,7 @@ onMounted(() => {
                 :subscriptions="subscriptions"
                 :members="memberFilter"
                 :member-options="memberOptions"
+                v-model:selected-calendar-id="selectedCalendarId"
                 @select-date="selectDate"
                 @new-event="openForm"
                 @toggle-member="toggleMember"

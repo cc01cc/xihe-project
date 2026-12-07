@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { CalendarPlus } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "../../../components/ui/button";
@@ -27,16 +27,19 @@ const props = defineProps<{
     subscriptions: CalendarSubscription[];
     members: CalendarMemberFilter;
     memberOptions: { principalId: string; label: string }[];
+    selectedCalendarId: string;
     newEventLabel?: string;
 }>();
 const emit = defineEmits<{
     selectDate: [date: Date];
     newEvent: [];
+    "update:selectedCalendarId": [calendarId: string];
     "toggle-subscription": [calendarId: string];
     "toggle-member": [principalId: string];
 }>();
 
 const sourcesOpen = ref(false);
+const writableCalendars = computed(() => props.subscriptions.filter((row) => row.writeEvents));
 </script>
 
 <template>
@@ -48,6 +51,34 @@ const sourcesOpen = ref(false);
                 @select="emit('selectDate', $event)"
             />
         </div>
+        <label
+            v-if="writableCalendars.length > 0"
+            class="flex min-w-0 flex-col gap-1 text-[11px] text-muted-foreground"
+        >
+            <span>{{ t("workspaceNav.calendarPage.form.calendar") }}</span>
+            <select
+                class="h-8 min-w-0 rounded border border-border bg-background px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="calendar-create-calendar"
+                :value="selectedCalendarId"
+                @change="
+                    emit('update:selectedCalendarId', ($event.target as HTMLSelectElement).value)
+                "
+            >
+                <option
+                    v-for="calendar in writableCalendars"
+                    :key="calendar.calendarId"
+                    :value="calendar.calendarId"
+                >
+                    {{
+                        calendar.defaultCalendar
+                            ? t("workspaceNav.calendarPage.form.defaultCalendar", {
+                                  name: calendar.name,
+                              })
+                            : calendar.name
+                    }}
+                </option>
+            </select>
+        </label>
         <Button
             class="w-full justify-start"
             size="sm"

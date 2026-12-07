@@ -6,8 +6,10 @@ import type {
     CalendarListEntry,
     CalendarStatus,
     CalendarTimeVisibility,
+    CalendarViewKind,
     CalendarVisibilityProjection,
 } from "./calendarTypes";
+import type { CalendarDateWindow } from "./calendarTime";
 
 export type CalendarSubscriptionGroup = "personal" | "agent" | "member";
 export type CalendarMemberFilter = string[];
@@ -205,6 +207,44 @@ export async function requestCalendars(
         headers,
     });
     return Array.isArray(response.calendars) ? response.calendars : [];
+}
+
+export async function requestCalendarEvents(input: {
+    view: CalendarViewKind;
+    window: CalendarDateWindow;
+    workspaceId: string;
+    headers: Record<string, string> | undefined;
+}): Promise<CalendarEventRow[]> {
+    const { view, window, workspaceId, headers } = input;
+    const query = new URLSearchParams({
+        view,
+        from: window.from,
+        to: window.to,
+    });
+    if (workspaceId) query.set("workspaceId", workspaceId);
+    const response = await request<{ events: CalendarEventRow[] }>(
+        `/calendar/events?${query.toString()}`,
+        { headers },
+    );
+    return Array.isArray(response.events) ? response.events : [];
+}
+
+export type CalendarSurfaceLoad =
+    | { ok: true; calendars: CalendarListEntry[]; events: CalendarEventRow[] }
+    | { ok: false; source: "calendars" | "events"; cause: unknown };
+
+export async function loadCalendarSurface(
+    headers: Record<string, string> | undefined,
+    loadEvents: () => Promise<CalendarEventRow[]>,
+): Promise<CalendarSurfaceLoad> {
+    const [calendars, events] = await Promise.allSettled([requestCalendars(headers), loadEvents()]);
+    if (calendars.status === "rejected") {
+        return { ok: false, source: "calendars", cause: calendars.reason };
+    }
+    if (events.status === "rejected") {
+        return { ok: false, source: "events", cause: events.reason };
+    }
+    return { ok: true, calendars: calendars.value, events: events.value };
 }
 
 export function filterCalendarEvents(input: {

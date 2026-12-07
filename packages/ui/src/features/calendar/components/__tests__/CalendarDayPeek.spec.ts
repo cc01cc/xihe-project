@@ -97,9 +97,13 @@ describe("CalendarDayPeek", () => {
         expect(empty.find('[data-testid="calendar-day-peek-empty"]').exists()).toBe(true);
     });
 
-    it("wraps each event row in the shared hover preview without adding a nested link", () => {
+    it("renders each event row as a button without a nested link", () => {
+        // The shared hover preview was retired from this peek; the still-binding rule is that the
+        // row is the single interactive target and never nests an anchor inside it.
         const wrapper = mountPeek([event()]);
-        expect(wrapper.findAll('[data-slot="hover-card-trigger"]')).toHaveLength(1);
+        const row = wrapper.find('[data-testid="calendar-day-peek-event-event-1"]');
+        expect(row.exists()).toBe(true);
+        expect(row.element.tagName).toBe("BUTTON");
         expect(wrapper.find('[data-testid="calendar-day-peek-event-event-1"] a').exists()).toBe(
             false,
         );

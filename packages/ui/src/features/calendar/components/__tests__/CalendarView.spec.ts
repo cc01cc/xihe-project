@@ -1067,6 +1067,35 @@ describe("CalendarView", () => {
         ).toBe("full_details");
     });
 
+    it("shows a calendars load error and does not fall back to events", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path === "/calendar/calendars") throw new Error("calendar list offline");
+            if (path.startsWith("/calendar/events?")) return { events: [event()] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const error = view.get('[data-testid="calendar-error"]');
+        expect(error.text()).toContain("日历订阅加载失败");
+        expect(view.find('[data-testid="calendar-tab-schedule"]').exists()).toBe(false);
+        expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(false);
+    });
+
+    it("shows an error when an event has no calendarId", async () => {
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path === "/calendar/calendars") return calendarsResponse(calendar({ id: "cal-1" }));
+            if (path.startsWith("/calendar/events?"))
+                return { events: [event({ calendarId: undefined })] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        expect(view.get('[data-testid="calendar-error"]').text()).toContain("事件缺少所属日历");
+        expect(view.find('[data-testid="calendar-event-evt-1"]').exists()).toBe(false);
+    });
+
     it("filters by calendarId, keeps other calendars, and persists the toggle", async () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?"))
@@ -1110,6 +1139,20 @@ describe("CalendarView", () => {
         expect(view.find('[data-testid="calendar-event-mine-evt"]').exists()).toBe(true);
         expect(view.find('[data-testid="calendar-event-peer-evt"]').exists()).toBe(false);
         expect(localStorage.length).toBeGreaterThan(0);
+
+        view.unmount();
+        const reloaded = await mountView();
+        await reloaded.get('[data-testid="calendar-layout-list"]').trigger("click");
+        await flushPromises();
+        expect(reloaded.find('[data-testid="calendar-event-mine-evt"]').exists()).toBe(true);
+        expect(reloaded.find('[data-testid="calendar-event-peer-evt"]').exists()).toBe(false);
+        expect(
+            reloaded
+                .get(
+                    '[data-testid="calendar-subscription-group-member"] [data-testid="calendar-source-cal-member"]',
+                )
+                .attributes("aria-pressed"),
+        ).toBe("false");
     });
 
     it("restores a member filter from members= together with status=", async () => {
@@ -1193,10 +1236,13 @@ describe("CalendarView", () => {
         }) as never);
 
         const view = await mountView();
-        await view.get('[data-testid="calendar-source-cal-write"]').trigger("click");
-        expect(
-            view.get('[data-testid="calendar-source-cal-write"]').attributes("aria-pressed"),
-        ).toBe("false");
+        const createCalendar = view.get('[data-testid="calendar-create-calendar"]');
+        const optionValues = createCalendar
+            .findAll("option")
+            .map((option) => option.attributes("value"));
+        expect(new Set(optionValues)).toEqual(new Set(["cal-default", "cal-write"]));
+        expect(optionValues).not.toContain("cal-readonly");
+        await createCalendar.setValue("cal-write");
         await view.get('[data-testid="calendar-sidebar-new"]').trigger("click");
         await view.get('[data-testid="calendar-form-title"]').setValue("写入测试");
         await view.get('[data-testid="calendar-event-form"]').trigger("submit");
@@ -1205,7 +1251,7 @@ describe("CalendarView", () => {
         expect(create?.[1]).toEqual(
             expect.objectContaining({
                 method: "POST",
-                body: expect.stringContaining('"calendarId":"cal-default"'),
+                body: expect.stringContaining('"calendarId":"cal-write"'),
             }),
         );
         expect(view.find('[data-testid="calendar-source-cal-readonly"]').exists()).toBe(true);
