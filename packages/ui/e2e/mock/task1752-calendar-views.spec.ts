@@ -288,7 +288,7 @@ test.describe("task-1752 calendar week/month read model", () => {
         await expect(page.getByTestId("calendar-month-day-2026-12-02")).toContainText("单日评审");
         await expect(page.getByTestId("calendar-month-day-2026-12-02")).toContainText("跨日上线");
 
-        await page.getByTestId("calendar-month-day-2026-12-03").click({
+        await page.getByTestId("calendar-month-date-2026-12-03").click({
             timeout: ACTION_TIMEOUT_MS,
         });
         await expect(page.getByTestId("calendar-layout-month")).toHaveAttribute(
@@ -299,9 +299,9 @@ test.describe("task-1752 calendar week/month read model", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("calendar-week-view")).toHaveCount(0);
-        await expect(page.getByTestId("calendar-month-day-2026-12-03")).toHaveAttribute(
-            "aria-pressed",
-            "true",
+        await expect(page.getByTestId("calendar-month-date-2026-12-03")).toHaveAttribute(
+            "aria-current",
+            "date",
         );
         await expect(page.getByTestId("calendar-day-peek")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -351,7 +351,16 @@ test.describe("task-1752 calendar week/month read model", () => {
 
         await switchLayout(page, "week");
         await expect(page.getByTestId("calendar-week-view")).toContainText("这一周还没有安排");
-        await expect(page.getByTestId("calendar-source-team")).toContainText("团队忙闲");
+        const sidebar = page.getByTestId("calendar-sidebar");
+        await expect(sidebar.getByTestId("calendar-subscription-group-personal")).toContainText(
+            "Task 1752",
+        );
+        await expect(sidebar.getByTestId("calendar-subscription-group-agent")).toContainText(
+            "暂无可见日历",
+        );
+        await expect(sidebar.getByTestId("calendar-subscription-group-member")).toContainText(
+            "暂无可见日历",
+        );
         await expect(page.locator('[data-testid^="calendar-week-busy-"]')).toHaveCount(0);
         await expect(page.getByTestId("calendar-week-event-evt-single-2026-12-02")).toHaveCount(0);
 
@@ -443,23 +452,36 @@ test.describe("task-1815 mobile calendar readability", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("calendar-month-grid")).toHaveCount(0);
-        await expect(page.getByTestId("calendar-layout-month")).toHaveCount(0);
+        const monthLayout = page.getByTestId("calendar-layout-month");
+        await expect(monthLayout).toBeVisible();
 
         const event = page.getByTestId("calendar-event-evt-mobile-agenda");
         await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(event).toContainText(
             "Final release readiness review with the full project team",
         );
-        await expect(page.getByTestId("calendar-mobile-source-filter")).toBeVisible();
-
-        const personal = page.getByTestId("calendar-source-personal-mobile");
-        const team = page.getByTestId("calendar-source-team-mobile");
+        await expect(page.getByTestId("calendar-sidebar-sources-mobile")).toBeVisible();
+        await page.getByTestId("calendar-sidebar-sources-mobile").click({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        const sources = page.getByTestId("calendar-sources-sheet");
+        await expect(sources).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        const personal = sources.getByTestId(`calendar-source-${CALENDAR_ID}`);
         await expect(personal).toHaveAttribute("aria-pressed", "true");
-        await expect(team).toHaveAttribute("aria-pressed", "true");
         await personal.click({ timeout: ACTION_TIMEOUT_MS });
         await expect(event).toHaveCount(0);
         await personal.click({ timeout: ACTION_TIMEOUT_MS });
         await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+
+        await page.keyboard.press("Escape");
+        await monthLayout.click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("calendar-month-grid")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await page.getByTestId("calendar-layout-list").click({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("calendar-mobile-agenda")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
     });
 
     test("keeps an actual record's title and source readable on mobile", async ({ page }) => {
@@ -496,7 +518,7 @@ test.describe("task-1815 mobile calendar readability", () => {
         await expect(event).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(event).toContainText("Agent completed the production smoke test");
         await expect(event.getByTestId("calendar-actual-source")).toHaveText("智能体上报");
-        await expect(page.getByTestId("calendar-mobile-source-filter")).toBeVisible();
+        await expect(page.getByTestId("calendar-sidebar-sources-mobile")).toBeVisible();
     });
 });
 
